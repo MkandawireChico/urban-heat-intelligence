@@ -256,7 +256,7 @@ class EvidenceRecordResponse(BaseModel):
     review_status: Literal["unreviewed", "screened", "appraised", "excluded"]
     linked_decisions: list[str]
     source_version: str
-    last_reviewed: str | None = None
+    last_reviewed: date | None = None
     reviewer_notes: str
 
     @field_validator("source_url")
@@ -274,8 +274,12 @@ class EvidenceRecordResponse(BaseModel):
                 raise ValueError(
                     "Appraised records require last_reviewed and documented reviewer_notes"
                 )
-        if self.relevance_to_blantyre == "direct" and not self.geography.strip():
-            raise ValueError("Direct Blantyre relevance requires a recorded geography")
+        if self.last_reviewed is not None and self.last_reviewed > date.today():
+            raise ValueError("last_reviewed cannot be in the future")
+        if self.relevance_to_blantyre == "direct" and "blantyre" not in self.geography.casefold():
+            raise ValueError(
+                "Direct Blantyre relevance requires evidence geographically situated in Blantyre"
+            )
         return self
 
 
