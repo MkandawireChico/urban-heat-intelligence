@@ -216,6 +216,10 @@ def update_decision_record(
         previous_record = json.loads(current["record_json"])
         old_status = previous_record["status"]
         new_status = record["status"]
+        if old_status in {"approved", "rejected", "superseded"} and new_status == old_status:
+            raise DecisionConflictError(
+                "Terminal decisions cannot be edited; create a new record or supersede the decision"
+            )
         if new_status != old_status and new_status not in ALLOWED_TRANSITIONS[old_status]:
             raise DecisionConflictError(
                 f"Invalid decision lifecycle transition: {old_status} -> {new_status}"
