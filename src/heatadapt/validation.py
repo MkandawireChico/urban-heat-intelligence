@@ -43,6 +43,16 @@ def _parser() -> argparse.ArgumentParser:
         type=float,
         metavar=("WEST", "SOUTH", "EAST", "NORTH"),
     )
+
+    zonal_parser = subparsers.add_parser(
+        "summarise-worldpop-by-area",
+        help="Aggregate WorldPop people-per-cell estimates by polygon",
+    )
+    zonal_parser.add_argument("raster", help="WorldPop population GeoTIFF")
+    zonal_parser.add_argument("boundary", help="Polygon GeoJSON or other GeoPandas-readable file")
+    zonal_parser.add_argument("--id-field", default="source_id")
+    zonal_parser.add_argument("--metadata-sidecar", help="Optional WorldPop raster JSON sidecar")
+    zonal_parser.add_argument("--output", help="Optional JSON output path")
     csv_parser = subparsers.add_parser(
         "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
     )
@@ -86,6 +96,45 @@ def main(argv: Sequence[str] | None = None) -> int:
             if result["valid_csv_structure"] is False:
                 exit_code = 1
 
+
+        elif args.command == "summarise-worldpop-by-area":
+            import geopandas as gpd
+
+            from heatadapt.zonal import summarise_worldpop_population_by_area
+
+            areas = gpd.read_file(args.boundary)
+            summaries = summarise_worldpop_population_by_area(
+                args.raster,
+                areas,
+                args.id_field,
+                boundary_file=args.boundary,
+                metadata_path=args.metadata_sidecar,
+            )
+            result = {
+                "record_type": "worldpop_population_by_area",
+                "aggregation_method": (
+                    "Sum of valid people-per-cell values whose cell centres fall "
+                    "inside each polygon; no interpolation or partial-cell allocation."
+                ),
+                "area_count": len(summaries),
+                "areas": summaries,
+                "limitations": [
+                    "Population values are modelled estimates, not census counts.",
+                    "NoData is excluded and never imputed; zero-valued valid cells are retained.",
+                    "A zero valid fraction does not mean zero population.",
+                    "Overlapping polygons can count the same raster cells more than once.",
+                    "The operation does not test boundary legal authority or positional accuracy.",
+                    "Coverage is based on raster cell centres, not fractional polygon area.",
+                    "Results require source, temporal, CRS and analytical fitness review.",
+                ],
+            }
+            if args.output:
+                output_path = __import__("pathlib").Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\\n",
+                    encoding="utf-8",
+                )
         elif args.command == "inspect-worldpop-raster":
             from heatadapt.raster import inspect_worldpop_population_raster
 
