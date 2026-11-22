@@ -1,6 +1,5 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/schemas/decision-log.schema.json",
   "title": "Urban Heat Intelligence decision log",
   "type": "object",
   "additionalProperties": false,
