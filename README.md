@@ -182,3 +182,24 @@ The equity assessment workspace implements provisional calculations for seven ca
 ## Decision traceability
 
 The decision register supports schema-validated record creation, versioned revisions, current-record listing and audit-history verification. Records are stored in a SQLite ledger with append-only events linked by SHA-256 hashes. See [the decision traceability protocol](docs/DECISION_TRACEABILITY.md) for lifecycle rules, API endpoints and deployment limitations. The development API does not yet enforce authentication or role-based permissions.
+
+
+To aggregate a downloaded WorldPop raster into polygon planning areas, use
+the file-aware zonal command:
+
+```bash
+heatadapt-validate summarise-worldpop-by-area \
+  data/processed/worldpop_blantyre_2025_100m.tif \
+  data/boundaries/processed/blantyre_wards_2018.geojson \
+  --id-field source_id \
+  --metadata-sidecar data/processed/worldpop_blantyre_2025_100m.tif.json \
+  --output reports/blantyre_ward_population_2025.json
+```
+
+The report preserves raster and boundary hashes, valid and NoData cell counts,
+zero-valued cells, valid-cell fraction and modelled population sums. Cell
+centres determine polygon inclusion. NoData is not imputed and a polygon with
+no valid cells receives a null estimate. The sidecar checksum must match the
+raster bytes and, when the boundary is supplied, its recorded boundary hash
+must match. Overlapping polygons can double-count cells. This is a screening
+aggregation, not an authoritative census or proof of ward boundary status.
