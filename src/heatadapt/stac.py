@@ -189,7 +189,7 @@ def select_comparable_scenes(
                 )
                 if acquired.tzinfo is None:
                     acquired = acquired.replace(tzinfo=UTC)
-                acquired = acquired.astimezone(timezone.utc)
+                acquired = acquired.astimezone(UTC)
             except ValueError:
                 reason = "invalid_acquisition_timestamp"
         elif reason is None:
