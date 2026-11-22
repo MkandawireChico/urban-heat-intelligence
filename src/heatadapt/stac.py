@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime, timezone
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -123,9 +124,6 @@ def search_stac_scenes(
             )
         )
     return records
-
-
-from datetime import datetime, timezone
 
 
 @dataclass(frozen=True, slots=True)
