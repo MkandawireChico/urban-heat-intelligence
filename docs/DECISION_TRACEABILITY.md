@@ -90,3 +90,16 @@ Updates require an expected version. A stale version returns a conflict instead 
 ### Deployment controls
 
 The database location is configured with `HEATADAPT_DECISION_DB`. The default path is inside the repository data directory and is suitable only for local development. Production deployment must mount persistent storage, restrict database access, back up the ledger, and protect write endpoints with authenticated role-based permissions. The hash chain is tamper-evident, not a substitute for access control, digital signatures, external audit anchoring or backups. The current API does not yet implement user authentication or role permissions.
+
+
+### Scenario-analysis linkage
+
+The scenario workbench can append a completed ranking sensitivity comparison to an eligible decision record. The appended version preserves:
+- The exact user-supplied planning-area, intervention and weighting inputs.
+- The API response, including scenario-specific ranks, scores, rank summaries and lifecycle-cost assumptions.
+- A unique analysis-run identifier and recording timestamp.
+- An interpretation notice explaining that scenario counts are not probabilities and inputs are not verified measurements.
+
+The linkage is stored under `method.parameters.scenario_sensitivity`. A corresponding `scenario_only` assumption is added with `unvalidated` status. The attachment creates a new version and audit event; it does not modify earlier versions or create a data-source claim. Only proposed and active review records are eligible in the interface.
+
+Approved, rejected and superseded records are terminal. The API rejects edits which preserve a terminal status. A new decision record or an allowed superseding transition is required instead.
