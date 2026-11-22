@@ -139,7 +139,8 @@ def test_scenario_analysis_is_preserved_in_decision_audit_version(tmp_path, monk
     assert response.status_code == 200
     saved = client.get("/api/v1/decisions/HTTP-DEC-001").json()
     assert saved["version"] == 2
-    assert saved["record"]["method"]["parameters"]["scenario_sensitivity"]["analysis_run_id"] == "run-001"
+    analysis = saved["record"]["method"]["parameters"]["scenario_sensitivity"]
+    assert analysis["analysis_run_id"] == "run-001"
     history = client.get("/api/v1/decisions/HTTP-DEC-001/history").json()
     assert history["verified"] is True
     assert len(history["events"]) == 2
@@ -150,9 +151,17 @@ def test_approved_decision_cannot_be_silently_edited(tmp_path, monkeypatch):
     client.post("/api/v1/decisions", json={"record": record()})
     revised = record()
     revised["status"] = "evidence_review"
-    assert client.put("/api/v1/decisions/HTTP-DEC-001", json={"record": revised, "expected_version": 1}).status_code == 200
+    first_update = client.put(
+        "/api/v1/decisions/HTTP-DEC-001",
+        json={"record": revised, "expected_version": 1},
+    )
+    assert first_update.status_code == 200
     revised["status"] = "reviewed"
-    assert client.put("/api/v1/decisions/HTTP-DEC-001", json={"record": revised, "expected_version": 2}).status_code == 200
+    second_update = client.put(
+        "/api/v1/decisions/HTTP-DEC-001",
+        json={"record": revised, "expected_version": 2},
+    )
+    assert second_update.status_code == 200
     revised["status"] = "approved"
     revised["constraints"] = [{"constraint": "Land access", "status": "pass"}]
     revised["review"] = {
@@ -168,8 +177,14 @@ def test_approved_decision_cannot_be_silently_edited(tmp_path, monkeypatch):
         "rationale": "All required review conditions are met",
         "conditions": [],
     }
-    approved = client.put("/api/v1/decisions/HTTP-DEC-001", json={"record": revised, "expected_version": 3})
+    approved = client.put(
+        "/api/v1/decisions/HTTP-DEC-001",
+        json={"record": revised, "expected_version": 3},
+    )
     assert approved.status_code == 200
     revised["title"] = "Edited after approval"
-    blocked = client.put("/api/v1/decisions/HTTP-DEC-001", json={"record": revised, "expected_version": 4})
+    blocked = client.put(
+        "/api/v1/decisions/HTTP-DEC-001",
+        json={"record": revised, "expected_version": 4},
+    )
     assert blocked.status_code == 409
