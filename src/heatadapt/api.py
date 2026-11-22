@@ -20,7 +20,16 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import assess_metadata
-from heatadapt.decision_log import (\n    DecisionConflictError,\n    DecisionRecordError,\n    create_decision_record,\n    get_decision_history,\n    get_decision_record,\n    list_decision_records,\n    update_decision_record,\n    verify_decision_history,\n)
+from heatadapt.decision_log import (
+    DecisionConflictError,
+    DecisionRecordError,
+    create_decision_record,
+    get_decision_history,
+    get_decision_record,
+    list_decision_records,
+    update_decision_record,
+    verify_decision_history,
+)
 from heatadapt.equity import EquityObservation, calculate_equity_metric
 from heatadapt.geojson import validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
@@ -228,7 +237,12 @@ class EquityMetricRequest(BaseModel):
 
 class EquityMetricResponse(BaseModel):
     metric_id: str
-    status: Literal[\n        "blocked_missing_data",\n        "blocked_quality_gate",\n        "not_calculable",\n        "calculated_provisional",\n    ]
+    status: Literal[
+        "blocked_missing_data",
+        "blocked_quality_gate",
+        "not_calculable",
+        "calculated_provisional",
+    ]
     value: float | None
     unit: str
     formula: str
