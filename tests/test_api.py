@@ -194,6 +194,7 @@ def test_rank_sensitivity_endpoint_returns_user_defined_scenarios() -> None:
     assert "not probabilities" in result["method_notice"]
     assert len(result["results"]) == 2
     assert all(len(item["scenario_ranks"]) == 2 for item in result["results"])
+    assert all(item["evidence_confidence"] == 0.5 for item in result["results"])
 
 
 def test_rank_sensitivity_rejects_single_scenario() -> None:
