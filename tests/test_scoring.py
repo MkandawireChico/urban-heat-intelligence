@@ -78,8 +78,10 @@ def test_weight_sensitivity_reports_rank_variation_without_probabilities() -> No
 
 
 def test_weight_sensitivity_requires_two_scenarios() -> None:
+    area = PlanningArea("a", "Area A", 0.5, 0.5, 0.5)
+    option = InterventionOption("o", "a", "shade", 10, 1, 0.5, 0.5)
     with pytest.raises(ValueError, match="At least two"):
-        compare_weight_scenarios([], [], {"single": ScoringWeights()})
+        compare_weight_scenarios([area], [option], {"single": ScoringWeights()})
 
 
 def test_weight_sensitivity_rejects_duplicate_option_ids() -> None:
@@ -105,3 +107,12 @@ def test_non_finite_weights_are_rejected() -> None:
         ScoringWeights(heat=float("nan"))
     with pytest.raises(ValueError, match="weights"):
         ScoringWeights(heat=1e308, population=1e308)
+
+
+def test_weight_sensitivity_rejects_empty_area_or_option_lists() -> None:
+    scenarios = {"first": ScoringWeights(), "second": ScoringWeights(heat=0.4)}
+    with pytest.raises(ValueError, match="planning area"):
+        compare_weight_scenarios([], [], scenarios)
+    area = PlanningArea("a", "Area A", 0.5, 0.5, 0.5)
+    with pytest.raises(ValueError, match="intervention option"):
+        compare_weight_scenarios([area], [], scenarios)
