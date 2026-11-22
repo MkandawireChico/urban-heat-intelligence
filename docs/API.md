@@ -85,3 +85,25 @@ The endpoint returns check-level states: `pass`, `warning`, `fail` or `not_asses
 ## Evidence register
 
 `GET /api/v1/evidence` returns source records and explicit review metadata. The initial register is empty by design. Records require unique IDs and HTTPS source URLs. An appraised record must include a review date and reviewer notes. A direct Blantyre relevance label requires a geographic scope identifying Blantyre. These are structural safeguards, not independent source verification or an endorsement of study quality. See `docs/EVIDENCE_REGISTER.md`.
+
+## Equity metrics
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/equity/metrics/calculate` | Calculate one of seven candidate equity indicators from explicit numerator and denominator inputs |
+
+The request records source IDs and versions, geography, boundary version and reference period. Quality, privacy and spatial-temporal compatibility are declared gates. The API records those declarations but does not independently verify the underlying source files. Results are provisional. Missing values and zero denominators are not converted to zero. No local ward metric is preloaded or inferred. See `docs/EQUITY_ASSESSMENT_ENGINE.md`.
+
+## Decision register and audit history
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/decisions` | Create a schema-validated proposed decision record |
+| GET | `/api/v1/decisions` | List latest record versions |
+| GET | `/api/v1/decisions/{decision_id}` | Read the latest record |
+| PUT | `/api/v1/decisions/{decision_id}` | Append a new version using an expected-version precondition |
+| GET | `/api/v1/decisions/{decision_id}/history` | Inspect immutable events and verify the hash chain |
+
+The ledger uses SQLite and SHA-256 linked event hashes. New records must start as proposed. Updates follow the declared lifecycle and stale versions return a conflict. Approved records require a named reviewer, decision-maker, dated review and decision, an approved outcome and no unresolved failed or pending constraints.
+
+The default SQLite path is development-only. Set `HEATADAPT_DECISION_DB` to a persistent mounted location in a deployment. The current API does not yet enforce authentication or role-based permissions. Hash-chain verification is tamper-evident, not a substitute for access control, backups or independent audit anchoring.
