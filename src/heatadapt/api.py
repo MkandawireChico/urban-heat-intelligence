@@ -11,7 +11,7 @@ import os
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException
@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import assess_metadata
+from heatadapt.decision_log import (\n    DecisionConflictError,\n    DecisionRecordError,\n    create_decision_record,\n    get_decision_history,\n    get_decision_record,\n    list_decision_records,\n    update_decision_record,\n    verify_decision_history,\n)
 from heatadapt.equity import EquityObservation, calculate_equity_metric
 from heatadapt.geojson import validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
@@ -238,6 +239,42 @@ class EquityMetricResponse(BaseModel):
     boundary_version: str
     reference_period: str
     limitations: list[str]
+
+
+
+class DecisionRecordWrite(BaseModel):
+    """Complete schema-validated decision record submitted for creation."""
+
+    record: dict[str, Any]
+
+
+class DecisionRecordUpdate(BaseModel):
+    """Complete replacement record with optimistic version precondition."""
+
+    record: dict[str, Any]
+    expected_version: int = Field(ge=1)
+
+
+class DecisionRecordEnvelope(BaseModel):
+    decision_id: str
+    version: int
+    record_hash: str
+    record: dict[str, Any]
+
+
+class DecisionHistoryEvent(BaseModel):
+    version: int
+    action: Literal["created", "updated"]
+    record: dict[str, Any]
+    previous_hash: str
+    event_hash: str
+    recorded_at: str
+
+
+class DecisionHistoryResponse(BaseModel):
+    decision_id: str
+    verified: bool
+    events: list[DecisionHistoryEvent]
 
 
 class DataQualityAssessmentRequest(BaseModel):
