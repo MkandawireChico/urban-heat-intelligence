@@ -54,7 +54,6 @@ def valid_record():
         "exclusions": [],
         "review": {
             "reviewer": "",
-            "review_date": "",
             "comments": "",
             "unresolved_conditions": [],
         },
