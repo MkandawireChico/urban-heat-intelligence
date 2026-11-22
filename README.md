@@ -32,7 +32,9 @@ Geospatial foundation in progress. The repository includes dataset and boundary 
 - `docs/GEOSPATIAL_PROCESSING.md`: satellite indicator formulas, QA rules, zonal summaries and raster workflow.
 - `docs/GEOJSON_BOUNDARY_WORKFLOW.md`: boundary intake and validation rules.
 - `data/catalogue.json`: machine-readable dataset provenance register.
-- `src/heatadapt/`: core Python decision-support and input-validation package.
+- `src/heatadapt/`: core Python decision-support, input-validation and FastAPI service package.
+- `web/`: React + TypeScript application, responsive workspace and data-readiness interface.
+- `docs/API.md`: API setup, endpoint contract and data semantics.
 - `tests/`: automated tests.
 
 ## Development
@@ -110,3 +112,24 @@ The command writes a GeoTIFF and a JSON provenance sidecar. Inspect the raster
 grid, nodata and valid-cell population sum before using it in exposure
 calculations. See the geospatial processing guide for the interpretation
 limits.
+
+## Web application and API
+
+Start the API from the repository root:
+
+```bash
+python -m pip install -e ".[dev,api]"
+heatadapt-api
+```
+
+In a second terminal, start the frontend:
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+The web application runs at `http://localhost:5173`. The API runs at `http://127.0.0.1:8000`.
+
+The current frontend is an application foundation. It includes the main navigation and module workspaces, and reads data-readiness information from the API. It does not yet display spatial measurements or intervention results. See [the API contract](docs/API.md).
