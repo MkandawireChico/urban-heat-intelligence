@@ -9,12 +9,12 @@ from heatadapt.tabular import inspect_csv
 
 def test_csv_inspection_reports_hash_missingness_and_duplicate_keys(tmp_path) -> None:
     raw = (
-        "ward_id,ward_name,population\n"
-        "01,Central,100\n"
-        "02,South,\n"
-        "01,Central,120\n"
-        "\n"
-    ).encode("utf-8")
+        b"ward_id,ward_name,population\n"
+        b"01,Central,100\n"
+        b"02,South,\n"
+        b"01,Central,120\n"
+        b"\n"
+    )
     path = tmp_path / "wards.csv"
     path.write_bytes(raw)
 
