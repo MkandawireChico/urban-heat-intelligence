@@ -121,7 +121,8 @@ def inspect_csv(
                         else:
                             seen_keys.add(key)
         except csv.Error as error:
-            raise ValueError(f"Malformed CSV content near line {reader.line_num}: {error}") from error
+            message = f"Malformed CSV content near line {reader.line_num}: {error}"
+            raise ValueError(message) from error
 
     return CSVInspection(
         file_size_bytes=file_size,
