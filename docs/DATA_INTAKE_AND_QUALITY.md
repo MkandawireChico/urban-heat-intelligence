@@ -189,3 +189,25 @@ The optional expected total is a comparison value supplied by the operator, not 
 The inspector requires a single-band floating-point raster with EPSG:4326, a declared NoData value and a finite north-up grid. It does not reproject, resample, aggregate by ward, clip, repair, impute or promote a catalogue record. CRS metadata does not establish positional accuracy. Population estimates remain modelled people-per-cell values, not census counts. The checksum does not authenticate the publisher. Source authority, licence compliance, product release, year, age/sex layer, pixel interpretation and fitness for the intended planning use still require independent review.
 
 The WorldPop raster download sidecar also binds the requested geometry to the original boundary file path and SHA-256 when invoked through `heatadapt-data-intake worldpop-raster`. This links the downloaded population surface to the exact boundary file used for the request. A file path is contextual metadata; the checksum is the content identity. The API request geometry is retained in the sidecar for reproducibility.
+
+
+## WorldPop population aggregation by planning area
+
+The `heatadapt-validate summarise-worldpop-by-area` command aggregates the WorldPop people-per-cell raster against a polygon layer. It reprojects polygon geometries to the raster CRS for the spatial operation, then uses a bounded raster window for each polygon. A cell contributes when its centre falls inside the polygon (`all_touched=False`). The function does not resample, interpolate, allocate partial cells or fill NoData.
+
+Example:
+
+```bash
+heatadapt-validate summarise-worldpop-by-area \
+  data/intake/worldpop_blantyre_2025.tif \
+  data/boundaries/processed/blantyre_wards.geojson \
+  --id-field ward_code \
+  --metadata-sidecar data/intake/worldpop_blantyre_2025.tif.json \
+  --output reports/blantyre_ward_population_2025.json
+```
+
+Each polygon record includes its identifier, valid pixel count, NoData count, valid-pixel fraction, sum of modelled people-per-cell estimates, valid zero-cell count, minimum and maximum cell values, raster SHA-256, boundary SHA-256 and data year when the sidecar is supplied. A polygon with no valid pixels receives a null population estimate. Null is not converted to zero. A valid population estimate of zero is retained when valid cells are present and their values are zero.
+
+When a sidecar is supplied, its raster checksum must match the actual raster bytes and it must identify the population layer. If a boundary file is supplied, its checksum must match the boundary hash recorded in the sidecar. This prevents silently pairing a raster with a different boundary file. The sidecar is optional for exploratory aggregation, but production analysis should retain and validate acquisition provenance.
+
+The operation does not prove that polygons are authoritative, current or mutually exclusive. Overlapping polygons can count the same cells more than once. Coverage is a cell-centre count, not fractional area coverage. A low valid fraction needs investigation and no universal acceptance threshold is assumed. Results are provisional until source release, reference year, boundary lineage, CRS, resolution, NoData handling and analytical fitness are reviewed. Population estimates are not census counts, household registers or real-time population.
