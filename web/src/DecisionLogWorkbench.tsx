@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useState } from "react";
+import { AlertCircle, Clock3, FilePlus2, History, RefreshCw, ShieldCheck } from "lucide-react";
+
+type DecisionRecord = {
+  decision_id: string;
+  title: string;
+  question: string;
+  status: string;
+  geography: { analysis_unit: string; boundary_dataset_id: string; boundary_version: string };
+  options: { option_id: string; description: string; disposition: string; reason?: string }[];
+  evidence_links: { evidence_id: string; source_version: string; limitations: string[] }[];
+  data_links: { dataset_id: string; version: string; validation_status: string }[];
+  assumptions: { assumption_id: string; description: string; origin: string; validation_status: string; owner: string }[];
+  method: { description: string; version: string; parameters: Record<string, unknown> };
+  constraints: { constraint: string; status: string }[];
+  equity_assessment: { status: string; assessment_id: string; unresolved_impacts: string[] };
+  uncertainty: string[];
+  missing_data: string[];
+  exclusions: { item: string; reason: string }[];
+  review: { reviewer: string; review_date: string; comments: string; unresolved_conditions: string[] };
+  decision: { outcome: string; decision_maker: string; rationale: string; conditions: string[] };
+  monitoring: { indicator: string; owner: string; cadence: string; review_trigger: string }[];
+};
+type Envelope = { decision_id: string; version: number; record_hash: string; record: DecisionRecord };
+type History = { decision_id: string; verified: boolean; events: { version: number; action: string; event_hash: string; recorded_at: string; record: DecisionRecord }[] };
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+
+function makeRecord(title: string, question: string, unit: string, boundaryId: string, boundaryVersion: string): DecisionRecord {
+  const id = `DEC-${Date.now().toString(36).toUpperCase()}`;
+  return {
+    decision_id: id,
+    title,
+    question,
+    status: "proposed",
+    geography: { analysis_unit: unit, boundary_dataset_id: boundaryId, boundary_version: boundaryVersion },
+    options: [],
+    evidence_links: [],
+    data_links: [],
+    assumptions: [],
+    method: { description: "Method to be declared before alternatives are compared.", version: "1.0.0", parameters: {} },
+    constraints: [],
+    equity_assessment: { status: "not_assessed", assessment_id: "", unresolved_impacts: ["Equity assessment pending"] },
+    uncertainty: ["Uncertainty assessment pending"],
+    missing_data: ["Evidence and data links have not yet been added"],
+    exclusions: [],
+    review: { reviewer: "", review_date: "", comments: "", unresolved_conditions: [] },
+    decision: { outcome: "pending", decision_maker: "", rationale: "", conditions: [] },
+    monitoring: [],
+  };
+}
+
+export default function DecisionLogWorkbench() {
+  const [records, setRecords] = useState<Envelope[]>([]);
+  const [title, setTitle] = useState("");
+  const [question, setQuestion] = useState("");
+  const [unit, setUnit] = useState("Blantyre planning area");
+  const [boundaryId, setBoundaryId] = useState("world-bank-malawi-city-extents");
+  const [boundaryVersion, setBoundaryVersion] = useState("provisional-2018-source");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [history, setHistory] = useState<History | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const loadRecords = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/decisions`);
+      if (!response.ok) throw new Error("Decision register is unavailable.");
+      setRecords(await response.json() as Envelope[]);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to load decision records.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadRecords(); }, [loadRecords]);
+
+  async function createRecord(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/decisions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ record: makeRecord(title.trim(), question.trim(), unit.trim(), boundaryId.trim(), boundaryVersion.trim()) }),
+      });
+      const result = await response.json() as Envelope | { detail?: string };
+      if (!response.ok) throw new Error("detail" in result && result.detail ? result.detail : "Decision record creation failed.");
+      setTitle("");
+      setQuestion("");
+      await loadRecords();
+      setSelected((result as Envelope).decision_id);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to create decision record.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function viewHistory(decisionId: string) {
+    setSelected(decisionId);
+    setHistory(null);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}/history`);
+      if (!response.ok) throw new Error("Decision history is unavailable.");
+      setHistory(await response.json() as History);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to load decision history.");
+    }
+  }
+
+  return <div className="decision-workbench">
+    <div className="decision-intro"><div><h2>Decision register</h2><p>Record the question, geography and review trail before a planning choice is made.</p></div><button type="button" className="decision-refresh" onClick={() => void loadRecords()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
+    <div className="decision-warning"><ShieldCheck size={16}/><span>Development ledger. Records are schema-validated and versioned, but user authentication, role permissions and production backups are not yet implemented. Do not enter confidential or personal information.</span></div>
+    <form className="decision-create-form" onSubmit={createRecord}>
+      <h3><FilePlus2 size={15}/> Create a proposed decision</h3>
+      <label className="decision-field"><span>Decision title</span><input required maxLength={180} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Appraise shaded public waiting areas"/></label>
+      <label className="decision-field"><span>Decision question</span><textarea required maxLength={1000} rows={2} value={question} onChange={event => setQuestion(event.target.value)} placeholder="What planning question needs a documented answer?"/></label>
+      <div className="decision-fields">
+        <label className="decision-field"><span>Analysis unit</span><input required value={unit} onChange={event => setUnit(event.target.value)}/></label>
+        <label className="decision-field"><span>Boundary dataset ID</span><input required value={boundaryId} onChange={event => setBoundaryId(event.target.value)}/></label>
+        <label className="decision-field"><span>Boundary version</span><input required value={boundaryVersion} onChange={event => setBoundaryVersion(event.target.value)}/></label>
+      </div>
+      <div className="decision-create-footer"><span>New records start as proposed. No approval is implied.</span><button type="submit" disabled={saving}>{saving ? "Saving…" : "Create decision record"}</button></div>
+    </form>
+    {error && <div className="decision-error" role="alert"><AlertCircle size={15}/>{error}</div>}
+    <section className="decision-list-section">
+      <div className="decision-list-heading"><div><h3>Recorded decisions</h3><p>{records.length} records in the current ledger</p></div><span className="decision-count">{records.length}</span></div>
+      {loading && <p className="decision-empty">Loading decision register…</p>}
+      {!loading && records.length === 0 && <div className="decision-empty"><Clock3 size={20}/><strong>No decision records yet</strong><span>Create a proposed record to start an auditable review trail.</span></div>}
+      <div className="decision-record-list">{records.map(item => <article className={selected === item.decision_id ? "decision-record decision-record--active" : "decision-record"} key={item.decision_id}>
+        <div className="decision-record-main"><span>{item.decision_id} · VERSION {item.version}</span><strong>{item.record.title}</strong><p>{item.record.question}</p><small>{item.record.geography.analysis_unit} · {item.record.status.replace(/_/g, " ")}</small></div>
+        <button type="button" onClick={() => void viewHistory(item.decision_id)}><History size={14}/> Audit history</button>
+      </article>)}</div>
+    </section>
+    {history && <section className="decision-history">
+      <div className="decision-list-heading"><div><h3>Audit history · {history.decision_id}</h3><p>Append-only version events and integrity check.</p></div><span className={history.verified ? "decision-verified" : "decision-unverified"}>{history.verified ? "Chain verified" : "Verification failed"}</span></div>
+      {history.events.map(event => <article className="decision-event" key={event.version}><span>VERSION {event.version} · {event.action.toUpperCase()}</span><strong>{event.record.status.replace(/_/g, " ")}</strong><small>{new Date(event.recorded_at).toLocaleString()}</small><code>{event.event_hash}</code></article>)}
+    </section>}
+  </div>;
+}
