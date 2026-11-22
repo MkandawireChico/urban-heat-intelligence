@@ -13,7 +13,7 @@ import tempfile
 from dataclasses import asdict
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -850,14 +850,14 @@ def data_quality_assess(
     tags=["data"],
 )
 async def intake_geojson(
-    file: UploadFile = File(...),
-    dataset_id: str = Form(..., min_length=1, max_length=120),
-    source_name: str = Form(..., min_length=1, max_length=200),
-    source_url: str = Form(..., min_length=12, max_length=2048),
-    licence: str = Form(..., min_length=1, max_length=120),
-    intended_use: str = Form(..., min_length=1, max_length=500),
-    id_field: str = Form(default="source_id", max_length=120),
-    name_field: str = Form(default="ward_name", max_length=120),
+    file: Annotated[UploadFile, File()],
+    dataset_id: Annotated[str, Form(min_length=1, max_length=120)],
+    source_name: Annotated[str, Form(min_length=1, max_length=200)],
+    source_url: Annotated[str, Form(min_length=12, max_length=2048)],
+    licence: Annotated[str, Form(min_length=1, max_length=120)],
+    intended_use: Annotated[str, Form(min_length=1, max_length=500)],
+    id_field: Annotated[str, Form(max_length=120)] = "source_id",
+    name_field: Annotated[str, Form(max_length=120)] = "ward_name",
 ) -> GeoJSONIntakeResponse:
     """Store an uploaded polygon GeoJSON by content hash after structural inspection."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
@@ -890,14 +890,23 @@ async def intake_geojson(
                 temporary_path, id_field=id_field, name_field=name_field
             )
         except (OSError, ValueError) as error:
-            raise HTTPException(status_code=422, detail=f"GeoJSON inspection failed: {error}") from error
+            raise HTTPException(
+                status_code=422,
+                detail=f"GeoJSON inspection failed: {error}",
+            ) from error
 
     stored_filename = f"{inspection.sha256}.geojson"
     stored_path = INTAKE_STORAGE_PATH / stored_filename
     if metadata_path.exists():
-        raise HTTPException(status_code=409, detail="dataset_id already has an intake record")
+        raise HTTPException(
+            status_code=409,
+            detail="dataset_id already has an intake record",
+        )
     if stored_path.exists():
-        raise HTTPException(status_code=409, detail="Identical file content has already been ingested")
+        raise HTTPException(
+            status_code=409,
+            detail="Identical file content has already been ingested",
+        )
 
     inspected_at = datetime.now(UTC).isoformat()
     manifest = {
@@ -922,16 +931,28 @@ async def intake_geojson(
     except OSError as error:
         stored_path.unlink(missing_ok=True)
         metadata_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=500, detail="Unable to persist the intake record") from error
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to persist the intake record",
+        ) from error
 
     has_identifier_issues = bool(
         inspection.missing_id_count or inspection.missing_name_count or inspection.duplicate_ids
     )
     limitations = [
-        "Structural inspection checked Polygon and MultiPolygon rings and WGS84 coordinate ranges.",
+        (
+            "Structural inspection checked Polygon and MultiPolygon rings and "
+            "WGS84 coordinate ranges."
+        ),
         "Coordinate ranges do not prove the source CRS or positional accuracy.",
-        "The upload does not establish source authority, licence compliance or legal boundary status.",
-        "Topology, overlaps, gaps and completeness against an authoritative boundary were not assessed.",
+        (
+            "The upload does not establish source authority, licence compliance or "
+            "legal boundary status."
+        ),
+        (
+            "Topology, overlaps, gaps and completeness against an authoritative "
+            "boundary were not assessed."
+        ),
         "The dataset catalogue was not promoted; independent review is required before analytical use.",
     ]
     return GeoJSONIntakeResponse(
