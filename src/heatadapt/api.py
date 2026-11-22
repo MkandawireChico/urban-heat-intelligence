@@ -20,8 +20,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import assess_metadata
-from heatadapt.geojson import validate_boundary_geojson
 from heatadapt.equity import EquityObservation, calculate_equity_metric
+from heatadapt.geojson import validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.scoring import compare_weight_scenarios
 
@@ -227,7 +227,7 @@ class EquityMetricRequest(BaseModel):
 
 class EquityMetricResponse(BaseModel):
     metric_id: str
-    status: Literal["blocked_missing_data", "blocked_quality_gate", "not_calculable", "calculated_provisional"]
+    status: Literal[\n        "blocked_missing_data",\n        "blocked_quality_gate",\n        "not_calculable",\n        "calculated_provisional",\n    ]
     value: float | None
     unit: str
     formula: str
