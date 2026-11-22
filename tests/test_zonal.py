@@ -281,3 +281,42 @@ def test_landsat_temperature_summary_returns_null_for_no_valid_pixels(tmp_path):
     assert result[0]["status"] == "no_valid_pixels"
     assert result[0]["valid_fraction"] == 0.0
     assert result[0]["median_celsius"] is None
+
+
+def test_landsat_temperature_summary_applies_explicit_coverage_threshold(tmp_path):
+    from heatadapt.zonal import summarise_landsat_temperature_by_area
+
+    raster = tmp_path / "partial-lst.tif"
+    _write_landsat_temperature(raster, [[20, -9999], [24, -9999]])
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["partial"]},
+        geometry=[box(0, 0, 2, 2)],
+        crs="EPSG:32636",
+    )
+
+    result = summarise_landsat_temperature_by_area(
+        raster, areas, "ward_code", minimum_valid_fraction=0.75
+    )
+
+    assert result[0]["valid_fraction"] == 0.5
+    assert result[0]["minimum_valid_fraction"] == 0.75
+    assert result[0]["status"] == "insufficient_coverage"
+
+
+def test_landsat_temperature_summary_rejects_invalid_coverage_threshold(tmp_path):
+    import pytest
+
+    from heatadapt.zonal import summarise_landsat_temperature_by_area
+
+    raster = tmp_path / "lst.tif"
+    _write_landsat_temperature(raster, [[20]])
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["A"]},
+        geometry=[box(0, 1, 1, 2)],
+        crs="EPSG:32636",
+    )
+
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        summarise_landsat_temperature_by_area(
+            raster, areas, "ward_code", minimum_valid_fraction=1.5
+        )
