@@ -7,6 +7,7 @@ measurements or infer that a downloaded dataset has passed scientific review.
 from __future__ import annotations
 
 import os
+from dataclasses import asdict
 from pathlib import Path
 from typing import Literal
 
@@ -69,7 +70,7 @@ class ReadinessResponse(BaseModel):
 def get_catalogue() -> list[DatasetResponse]:
     """Load the current source register from the repository catalogue."""
     records = load_catalogue(CATALOGUE_PATH)
-    return [DatasetResponse(**record.__dict__) for record in records]
+    return [DatasetResponse(**asdict(record)) for record in records]
 
 
 def readiness_label(status: Status) -> tuple[str, str]:
