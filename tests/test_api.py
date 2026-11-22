@@ -111,3 +111,26 @@ def test_boundary_endpoint_marks_invalid_geojson_without_returning_geometry(
     result = response.json()
     assert result["status"] == "invalid"
     assert result["geojson"] is None
+
+
+def test_intervention_catalogue_is_reference_only() -> None:
+    from heatadapt.api import interventions
+
+    payload = interventions()
+    assert payload.status == "reference_catalogue"
+    assert len(payload.interventions) >= 5
+    assert "no Blantyre-specific feasibility" in payload.notice
+    for item in payload.interventions:
+        assert item.planning_requirements
+        assert item.lifecycle_obligations
+        assert item.equity_considerations
+        assert item.evidence_requirements
+        assert item.limitations
+
+
+def test_intervention_catalogue_ids_are_unique() -> None:
+    from heatadapt.api import interventions
+
+    payload = interventions()
+    ids = [item.intervention_id for item in payload.interventions]
+    assert len(ids) == len(set(ids))
