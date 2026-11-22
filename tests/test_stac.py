@@ -99,3 +99,81 @@ def test_rejects_invalid_search_parameters(overrides, message):
 
     with pytest.raises(ValueError, match=message):
         stac.search_stac_scenes(**arguments)
+
+
+def test_select_comparable_scenes_applies_explicit_temporal_and_sensor_rules():
+    from heatadapt.stac import SceneRecord, select_comparable_scenes
+
+    def scene(scene_id, acquired, cloud, platform="landsat-8", level="L2SP"):
+        return SceneRecord(
+            item_id=scene_id,
+            collection_id="landsat-c2-l2",
+            acquired_at=acquired,
+            cloud_cover_percent=cloud,
+            platform=platform,
+            instruments=("OLI", "TIRS"),
+            assets={},
+            geometry=None,
+            processing_level=level,
+        )
+
+    candidates = [
+        scene("scene-b", "2025-11-15T07:40:00Z", 18),
+        scene("scene-a", "2025-10-15T07:40:00Z", 12),
+        scene("cloudy", "2025-10-25T07:40:00Z", 65),
+        scene("other-platform", "2025-10-20T07:40:00Z", 10, platform="landsat-9"),
+        scene("wrong-level", "2025-10-22T07:40:00Z", 10, level="L1TP"),
+        scene("outside-window", "2025-12-15T07:40:00Z", 10),
+    ]
+    selection = select_comparable_scenes(
+        candidates,
+        start_date="2025-10-01",
+        end_date="2025-11-30",
+        max_cloud_cover=30,
+        allowed_platforms=["landsat-8"],
+        required_processing_level="L2SP",
+        target_months=[10, 11],
+    )
+
+    assert [item.item_id for item in selection.selected] == ["scene-a", "scene-b"]
+    assert {item["reason"] for item in selection.rejected} == {
+        "cloud_cover_above_limit",
+        "platform_not_allowed",
+        "processing_level_mismatch",
+        "outside_date_window",
+    }
+    assert selection.criteria["timezone"] == "UTC"
+
+
+def test_select_comparable_scenes_rejects_missing_metadata_and_invalid_window():
+    from heatadapt.stac import SceneRecord, select_comparable_scenes
+
+    missing = SceneRecord(
+        item_id="missing",
+        collection_id="landsat-c2-l2",
+        acquired_at=None,
+        cloud_cover_percent=None,
+        platform=None,
+        instruments=(),
+        assets={},
+        geometry=None,
+        processing_level=None,
+    )
+    with pytest.raises(ValueError, match="Only 0 scenes"):
+        select_comparable_scenes(
+            [missing],
+            start_date="2025-10-01",
+            end_date="2025-11-30",
+            max_cloud_cover=30,
+            allowed_platforms=["landsat-8"],
+            required_processing_level="L2SP",
+        )
+    with pytest.raises(ValueError, match="must not precede"):
+        select_comparable_scenes(
+            [],
+            start_date="2025-11-30",
+            end_date="2025-10-01",
+            max_cloud_cover=30,
+            allowed_platforms=["landsat-8"],
+            required_processing_level="L2SP",
+        )
