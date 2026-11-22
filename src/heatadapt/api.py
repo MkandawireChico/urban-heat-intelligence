@@ -77,10 +77,22 @@ def readiness_label(status: Status) -> tuple[str, str]:
     """Map acquisition state to a cautious user-facing label and explanation."""
     labels: dict[Status, tuple[str, str]] = {
         "planned": ("Not retrieved", "Source identified; local data has not been retrieved."),
-        "assessed": ("Source assessed", "Metadata reviewed; local data retrieval or validation is pending."),
-        "downloaded": ("Downloaded · validation pending", "A copy is recorded, but download does not establish authority or analytical suitability."),
-        "verified": ("Verified", "The documented verification workflow has passed for the registered purpose."),
-        "rejected": ("Rejected", "This source is not approved for the registered analytical purpose."),
+        "assessed": (
+            "Source assessed",
+            "Metadata reviewed; local data retrieval or validation is pending.",
+        ),
+        "downloaded": (
+            "Downloaded · validation pending",
+            "A copy is recorded, but download does not establish authority or analytical suitability.",
+        ),
+        "verified": (
+            "Verified",
+            "The documented verification workflow has passed for the registered purpose.",
+        ),
+        "rejected": (
+            "Rejected",
+            "This source is not approved for the registered analytical purpose.",
+        ),
     }
     return labels[status]
 
