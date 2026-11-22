@@ -41,20 +41,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             records = load_catalogue(args.path)
             result = {"valid": True, "dataset_count": len(records)}
         elif args.command == "inspect-geojson":
-            summary = inspect_boundary_geojson(
+            inspection = inspect_boundary_geojson(
                 args.path, id_field=args.id_field, name_field=args.name_field
             )
             result = {
                 "valid_geojson_structure": True,
-                "file_size_bytes": summary.file_size_bytes,
-                "sha256": summary.sha256,
-                "feature_count": summary.feature_count,
-                "geometry_types": list(summary.geometry_types),
-                "bounds_wgs84": summary.bounds_wgs84,
-                "unique_id_count": summary.unique_id_count,
-                "missing_id_count": summary.missing_id_count,
-                "missing_name_count": summary.missing_name_count,
-                "duplicate_ids": list(summary.duplicate_ids),
+                "file_size_bytes": inspection.file_size_bytes,
+                "sha256": inspection.sha256,
+                "feature_count": inspection.feature_count,
+                "geometry_types": list(inspection.geometry_types),
+                "bounds_wgs84": inspection.bounds_wgs84,
+                "unique_id_count": inspection.unique_id_count,
+                "missing_id_count": inspection.missing_id_count,
+                "missing_name_count": inspection.missing_name_count,
+                "duplicate_ids": list(inspection.duplicate_ids),
                 "limitations": [
                     "Structural validation does not establish topology, positional accuracy "
                     "or administrative authority.",
@@ -62,12 +62,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ],
             }
         else:
-            summary = validate_boundary_geojson(args.path)
+            boundary_summary = validate_boundary_geojson(args.path)
             result = {
                 "valid": True,
-                "feature_count": summary.feature_count,
-                "geometry_types": list(summary.geometry_types),
-                "bounds_wgs84": summary.bounds,
+                "feature_count": boundary_summary.feature_count,
+                "geometry_types": list(boundary_summary.geometry_types),
+                "bounds_wgs84": boundary_summary.bounds,
             }
     except (OSError, ValueError) as error:
         print(f"Validation failed: {error}", file=sys.stderr)
