@@ -72,19 +72,18 @@ def test_boundary_endpoint_returns_only_structurally_validated_geojson(
     monkeypatch, tmp_path
 ) -> None:
     boundary_path = tmp_path / "wards.geojson"
+    feature_template = {
+        "type": "Feature",
+        "properties": {"TA_NAME": "Test Ward"},
+        "geometry": {
+            "type": "Polygon",
+            "coordinates": [[[34.0, -15.7], [34.1, -15.7], [34.1, -15.8],
+                             [34.0, -15.7]]],
+        },
+    }
     payload = {
         "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "properties": {"ward": "Test Ward"},
-                "geometry": {
-                    "type": "Polygon",
-                    "coordinates": [[[34.0, -15.7], [34.1, -15.7], [34.1, -15.8],
-                                     [34.0, -15.7]]],
-                },
-            }
-        ],
+        "features": [feature_template for _ in range(26)],
     }
     boundary_path.write_text(json.dumps(payload), encoding="utf-8")
     monkeypatch.setenv("HEATADAPT_BOUNDARY_GEOJSON", str(boundary_path))
@@ -94,7 +93,7 @@ def test_boundary_endpoint_returns_only_structurally_validated_geojson(
     assert response.status_code == 200
     result = response.json()
     assert result["status"] == "available"
-    assert result["feature_count"] == 1
+    assert result["feature_count"] == 26
     assert result["geojson"]["type"] == "FeatureCollection"
     assert "does not certify" in result["validation_note"]
 
