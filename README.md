@@ -142,3 +142,25 @@ The adaptation workspace reads the generic intervention reference catalogue from
 The scenario workspace accepts user-entered normalised planning indicators, intervention assumptions and at least two alternative weight sets. It reports rank variation and undiscounted lifecycle cost using the entered cost unit. All values are user-supplied assumptions unless independently sourced and verified. Scenario counts are not probabilities, and the screening score is not a measured cooling or health effect.
 
 See `docs/SCENARIO_SENSITIVITY.md` for the formula, interpretation rules and known limitations.
+
+## File-level intake checks
+
+Inspect a candidate GeoJSON boundary and record its SHA-256, feature IDs, duplicate identifiers and spatial bounds:
+
+```bash
+heatadapt-validate inspect-geojson path/to/wards.geojson \
+  --id-field ward_code --name-field ward_name
+```
+
+Inspect a CSV table for row-width errors, missing values, required columns and duplicate join keys:
+
+```bash
+heatadapt-validate inspect-csv path/to/ward_indicators.csv \
+  --required-column ward_code \
+  --required-column indicator_value \
+  --key-column ward_code
+```
+
+These commands inspect local file bytes and structural properties. They do not certify administrative authority, positional accuracy, semantic correctness, units, source licence or analytical fitness. Review the detailed [data intake and quality protocol](docs/DATA_INTAKE_AND_QUALITY.md) before promoting any dataset.
+
+The [evidence register protocol](docs/EVIDENCE_REGISTER.md) defines how original publications and datasets are recorded, critically appraised and linked to planning decisions. The register starts empty until sources are checked.
