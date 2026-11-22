@@ -44,6 +44,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run a validation command and return a process exit code."""
     args = _parser().parse_args(argv)
     result: dict[str, object]
+    exit_code = 0
     try:
         if args.command == "catalogue":
             records = load_catalogue(args.path)
@@ -58,7 +59,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             result = {
                 "valid_csv_structure": inspection.malformed_row_count == 0
-                and not inspection.missing_required_columns,
+                and not inspection.missing_required_columns
+                and inspection.duplicate_key_count == 0,
                 **inspection.to_dict(),
                 "limitations": [
                     "Structural checks do not validate units, semantic correctness, "
@@ -67,6 +69,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "Duplicate-key checks apply only to rows with all selected key fields populated.",
                 ],
             }
+            if result["valid_csv_structure"] is False:
+                exit_code = 1
         elif args.command == "inspect-geojson":
             inspection = inspect_boundary_geojson(
                 args.path, id_field=args.id_field, name_field=args.name_field
@@ -101,7 +105,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     print(json.dumps(result, indent=2))
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":
