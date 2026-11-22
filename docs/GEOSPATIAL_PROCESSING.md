@@ -564,3 +564,22 @@ The threshold is an analysis parameter, not a universal quality standard.
 Choose and document it before comparing areas. A high threshold improves
 temporal support but reduces spatial coverage. Always inspect the count raster
 and report the threshold alongside any composite-derived statistic.
+
+
+## Ward-level Landsat surface-temperature summaries
+
+The `summarise_landsat_temperature_by_area` function and `heatadapt-validate summarise-lst-by-area` command calculate per-area summaries from a processed, single-band Landsat Celsius LST raster. The input must carry the processing pipeline metadata tags `units=degrees_Celsius` and `quantity=satellite_land_surface_temperature`.
+
+Processing uses a bounded raster window for each polygon. Polygons are reprojected to the raster CRS; raster pixels are not reprojected or resampled. Pixel inclusion follows the cell-centre rule. The report includes intersecting and valid pixel counts, valid fraction, mean, median, 10th and 90th percentiles, minimum, maximum, raster SHA-256 and optional boundary-file SHA-256. Areas outside the raster and areas with no valid pixels receive explicit statuses and null statistics.
+
+Example:
+
+```bash
+heatadapt-validate summarise-lst-by-area \
+  data/processed/blantyre-lst-median.tif \
+  data/boundaries/blantyre-wards.geojson \
+  --id-field ward_code \
+  --output data/processed/ward-lst-summary.json
+```
+
+The valid fraction measures raster support inside each polygon. It is not population coverage, heat exposure or a measure of equity. Cloud and QA masks can create spatially uneven missingness. These summaries describe satellite land-surface temperature at acquisition times, not air temperature, indoor temperature, personal exposure, health outcomes or intervention cooling. Review acquisition dates, observation counts, source authority, spatial alignment and boundary fitness before comparing wards.
