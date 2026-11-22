@@ -258,6 +258,7 @@ def summarise_landsat_temperature_by_area(
     id_field: str,
     *,
     boundary_file: str | Path | None = None,
+    minimum_valid_fraction: float | None = None,
 ) -> list[dict[str, str | int | float | None]]:
     """Summarise validated Landsat surface temperature by planning area.
 
@@ -265,6 +266,8 @@ def summarise_landsat_temperature_by_area(
     processing pipeline. Uses bounded per-polygon windows and cell-centre
     inclusion. Percentiles describe valid satellite surface-temperature
     pixels only; they are not air-temperature or human-exposure estimates.
+    An optional operator-selected coverage threshold screens sparse results.
+    It does not certify analytical fitness.
     """
     import hashlib
 
@@ -272,6 +275,8 @@ def summarise_landsat_temperature_by_area(
     from rasterio.features import geometry_window
     from rasterio.windows import transform as window_transform
 
+    if minimum_valid_fraction is not None and not 0.0 <= minimum_valid_fraction <= 1.0:
+        raise ValueError("minimum_valid_fraction must be between 0 and 1")
     if areas.empty:
         raise ValueError("Planning-area layer contains no features")
     if areas.crs is None:
@@ -360,12 +365,23 @@ def summarise_landsat_temperature_by_area(
             valid_values = values[selected]
             pixels = int(inside.sum())
             valid_count = int(valid_values.size)
+            valid_fraction = valid_count / pixels if pixels else None
+            status = "no_valid_pixels"
+            if valid_count:
+                status = (
+                    "insufficient_coverage"
+                    if minimum_valid_fraction is not None
+                    and valid_fraction is not None
+                    and valid_fraction < minimum_valid_fraction
+                    else "review_required"
+                )
             summaries.append({
                 id_field: identifier,
-                "status": "review_required" if valid_count else "no_valid_pixels",
+                "status": status,
+                "minimum_valid_fraction": minimum_valid_fraction,
                 "pixels_in_area": pixels,
                 "valid_pixels": valid_count,
-                "valid_fraction": valid_count / pixels if pixels else None,
+                "valid_fraction": valid_fraction,
                 "mean_celsius": float(valid_values.mean()) if valid_count else None,
                 "median_celsius": float(np.median(valid_values)) if valid_count else None,
                 "p10_celsius": (
