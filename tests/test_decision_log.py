@@ -119,8 +119,7 @@ def test_invalid_lifecycle_transition_is_rejected(tmp_path, monkeypatch):
     record = valid_record()
     create_decision_record(record)
     revised = copy.deepcopy(record)
-    revised["status"] = "approved"
-    revised["decision"]["outcome"] = "approved"
+    revised["status"] = "superseded"
     with pytest.raises(DecisionConflictError, match="Invalid decision lifecycle"):
         update_decision_record("DEC-001", revised, expected_version=1)
 
