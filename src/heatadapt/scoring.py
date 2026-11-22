@@ -121,6 +121,10 @@ def compare_weight_scenarios(
     Scenario frequencies are counts over the supplied alternatives. They are
     not probabilities, forecasts, or evidence of intervention effectiveness.
     """
+    if not areas:
+        raise ValueError("At least one planning area is required")
+    if not options:
+        raise ValueError("At least one intervention option is required")
     if len(scenarios) < 2:
         raise ValueError("At least two named weight scenarios are required")
     if any(not scenario_id.strip() for scenario_id in scenarios):
