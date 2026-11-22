@@ -953,7 +953,10 @@ async def intake_geojson(
             "Topology, overlaps, gaps and completeness against an authoritative "
             "boundary were not assessed."
         ),
-        "The dataset catalogue was not promoted; independent review is required before analytical use.",
+        (
+            "The dataset catalogue was not promoted; independent review is required "
+            "before analytical use."
+        ),
     ]
     return GeoJSONIntakeResponse(
         intake_status="uploaded_pending_review",
