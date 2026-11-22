@@ -5,8 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
 from collections.abc import Sequence
+from pathlib import Path
 
 from heatadapt.catalogue import load_catalogue
 from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
