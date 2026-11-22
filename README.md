@@ -173,3 +173,77 @@ The equity assessment protocol defines distributional need, reach, benefit incid
 The decision traceability protocol records evidence, datasets, assumptions, methods, constraints, equity review, uncertainty, missing data, exclusions, accountability and monitoring. An empty decision-log template and JSON Schema are provided in data/decision_log_template.json and schemas/decision-log.schema.json.
 
 See docs/EQUITY_ASSESSMENT.md, docs/EQUITY_METRIC_SPECIFICATION.md and docs/DECISION_TRACEABILITY.md. These are governance specifications, not evidence of measured local equity or approved interventions.
+
+
+## Equity assessment
+
+The equity assessment workspace implements provisional calculations for seven candidate indicators. See [the equity assessment engine specification](docs/EQUITY_ASSESSMENT_ENGINE.md) for endpoint contracts, provenance requirements and calculation safeguards. No Blantyre equity values are preloaded; missing and zero denominators block calculation.
+
+## Decision traceability
+
+The decision register supports schema-validated record creation, versioned revisions, current-record listing and audit-history verification. Records are stored in a SQLite ledger with append-only events linked by SHA-256 hashes. See [the decision traceability protocol](docs/DECISION_TRACEABILITY.md) for lifecycle rules, API endpoints and deployment limitations. The development API does not yet enforce authentication or role-based permissions.
+
+
+To aggregate a downloaded WorldPop raster into polygon planning areas, use
+the file-aware zonal command:
+
+```bash
+heatadapt-validate summarise-worldpop-by-area \
+  data/processed/worldpop_blantyre_2025_100m.tif \
+  data/boundaries/processed/blantyre_wards_2018.geojson \
+  --id-field source_id \
+  --metadata-sidecar data/processed/worldpop_blantyre_2025_100m.tif.json \
+  --output reports/blantyre_ward_population_2025.json
+```
+
+The report preserves raster and boundary hashes, valid and NoData cell counts,
+zero-valued cells, valid-cell fraction and modelled population sums. Cell
+centres determine polygon inclusion. NoData is not imputed and a polygon with
+no valid cells receives a null estimate. The sidecar checksum must match the
+raster bytes and, when the boundary is supplied, its recorded boundary hash
+must match. Overlapping polygons can double-count cells. This is a screening
+aggregation, not an authoritative census or proof of ward boundary status.
+
+
+Ward-level Landsat surface-temperature summaries:
+
+```bash
+heatadapt-validate summarise-lst-by-area \
+  data/processed/blantyre-lst-median.tif \
+  data/boundaries/blantyre-wards.geojson \
+  --id-field ward_code \
+  --output data/processed/ward-lst-summary.json
+```
+
+This command requires a processed Celsius LST raster with explicit pipeline metadata. It reports valid-pixel coverage and distribution statistics by polygon. Satellite land-surface temperature is not air temperature or personal heat exposure.
+
+
+## Landsat median composites
+
+Create a per-pixel median from at least two quality-masked, aligned single-band rasters:
+
+```bash
+heatadapt-validate median-composite \
+  --inputs data/processed/scene_1_lst.tif data/processed/scene_2_lst.tif \
+  --output data/processed/lst-median.tif \
+  --observation-count-output data/processed/lst-observation-count.tif \
+  --minimum-observations 2
+```
+
+The minimum observation count is an explicit analyst choice. Pixels below the threshold are NoData in the median, while the count raster retains their valid observation counts. The command records input checksums and available scene identifiers. It does not select a season, harmonise sensors, or establish temporal comparability. Review acquisition dates, cloud and QA masks, sensor and processing-level consistency before interpreting a composite. A median of satellite land-surface temperature is not air temperature or personal heat exposure.
+
+
+For an optional, analyst-defined coverage screen, add `--minimum-valid-fraction 0.75` to the LST summary command. This marks areas below the supplied valid-pixel fraction as `insufficient_coverage`. No default threshold is applied. The threshold is a screening choice, not a universal quality standard.
+
+
+Inspect polygon overlaps and, when an independent study-area extent is available, gaps:
+
+```bash
+heatadapt-validate inspect-boundary-partition \
+  data/boundaries/wards.geojson \
+  --id-field ward_code \
+  --study-area data/boundaries/study-area.geojson \
+  --output reports/boundary-partition.json
+```
+
+Without `--study-area`, the command reports positive-area overlaps but does not infer gaps. Diagnostics do not establish boundary authority or positional accuracy.

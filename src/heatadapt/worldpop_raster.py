@@ -45,6 +45,8 @@ def download_population_raster(
     endpoint: str = DEFAULT_WORLDPOP_API,
     timeout_seconds: float = 120.0,
     force: bool = False,
+    boundary_sha256: str | None = None,
+    boundary_file: str | None = None,
 ) -> PopulationRasterMetadata:
     """Download WorldPop people-per-cell GeoTIFF clipped to a polygon.
 
@@ -59,6 +61,11 @@ def download_population_raster(
     if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be a positive finite number")
     _validate_geometry(geometry)
+    if boundary_sha256 is not None and (
+        len(boundary_sha256) != 64
+        or any(character not in "0123456789abcdefABCDEF" for character in boundary_sha256)
+    ):
+        raise ValueError("boundary_sha256 must be a 64-character hexadecimal digest")
 
     output_path = Path(output_path)
     metadata_path = output_path.with_suffix(output_path.suffix + ".json")
@@ -131,6 +138,11 @@ def download_population_raster(
     sidecar = {
         "record_type": "worldpop_population_raster",
         "retrieved_at_utc": datetime.now(UTC).isoformat(),
+        "source_boundary": {
+            "file": boundary_file,
+            "sha256": boundary_sha256,
+            "geometry_supplied_to_api": geometry,
+        },
         "request": {
             "year": year,
             "resolution": resolution,

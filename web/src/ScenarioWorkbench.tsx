@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertCircle, Plus, Play, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
 
 type DraftArea = { area_id: string; name: string; heat_exposure: string; population_exposure: string; social_vulnerability: string; data_confidence: string };
@@ -7,6 +7,16 @@ type DraftWeights = { heat: string; population: string; vulnerability: string; f
 type DraftScenario = { scenario_id: string; weights: DraftWeights };
 type ResultItem = { option_id: string; area_id: string; intervention_type: string; evidence_confidence: number; scenario_ranks: Record<string, number>; scenario_scores: Record<string, number>; best_rank: number; worst_rank: number; mean_rank: number; top_rank_count: number; lifecycle_cost: number };
 type ResultPayload = { status: "scenario_estimate"; method_notice: string; scenario_count: number; maintenance_years: number; cost_unit: string; results: ResultItem[] };
+type DecisionRecord = {
+  decision_id: string;
+  title: string;
+  status: string;
+  method: { description: string; version: string; parameters: Record<string, unknown>; software_version?: string; analysis_run_id?: string };
+  assumptions: { assumption_id: string; description: string; origin: string; validation_status: string; owner: string; [key: string]: unknown }[];
+  uncertainty: string[];
+  [key: string]: unknown;
+};
+type DecisionEnvelope = { decision_id: string; version: number; record_hash: string; record: DecisionRecord };
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const emptyArea = (): DraftArea => ({ area_id: "", name: "", heat_exposure: "", population_exposure: "", social_vulnerability: "", data_confidence: "" });
@@ -33,6 +43,27 @@ export default function ScenarioWorkbench() {
   const [result, setResult] = useState<ResultPayload | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [requestSnapshot, setRequestSnapshot] = useState<Record<string, unknown> | null>(null);
+  const [decisionRecords, setDecisionRecords] = useState<DecisionEnvelope[]>([]);
+  const [selectedDecisionId, setSelectedDecisionId] = useState("");
+  const [attaching, setAttaching] = useState(false);
+  const [attachMessage, setAttachMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/v1/decisions`)
+      .then(async response => {
+        if (!response.ok) throw new Error("Decision register unavailable");
+        return await response.json() as DecisionEnvelope[];
+      })
+      .then(records => { if (active) setDecisionRecords(records); })
+      .catch(() => { if (active) setDecisionRecords([]); });
+    return () => { active = false; };
+  }, []);
+
+  const attachableDecisions = decisionRecords.filter(item =>
+    ["proposed", "evidence_review", "on_hold", "reviewed"].includes(item.record.status)
+  );
 
   const updateArea = (index: number, key: keyof DraftArea, value: string) => setAreas(current => current.map((item, i) => i === index ? { ...item, [key]: value } : item));
   const updateOption = (index: number, key: keyof DraftOption, value: string) => setOptions(current => current.map((item, i) => i === index ? { ...item, [key]: value } : item));
@@ -80,9 +111,78 @@ export default function ScenarioWorkbench() {
         throw new Error(detail ?? "Scenario analysis request failed.");
       }
       setResult(body);
+      setRequestSnapshot(payload);
+      setAttachMessage("");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to run this scenario.");
     } finally { setLoading(false); }
+  }
+
+
+  async function attachScenarioToDecision() {
+    if (!result || !requestSnapshot || !selectedDecisionId) return;
+    const selectedDecision = decisionRecords.find(item => item.decision_id === selectedDecisionId);
+    if (!selectedDecision) {
+      setAttachMessage("Select an available decision record.");
+      return;
+    }
+    setAttaching(true);
+    setAttachMessage("");
+    const analysisRunId = crypto.randomUUID();
+    const record = selectedDecision.record;
+    const updatedRecord: DecisionRecord = {
+      ...record,
+      method: {
+        ...record.method,
+        description: "Scenario sensitivity comparison. Original user-supplied inputs and calculated outputs are retained in the audit record.",
+        parameters: {
+          ...record.method.parameters,
+          scenario_sensitivity: {
+            analysis_run_id: analysisRunId,
+            recorded_at: new Date().toISOString(),
+            request: requestSnapshot,
+            result,
+            interpretation: "Descriptive ranking sensitivity only. Scenario counts are not probabilities. Inputs are not verified measurements.",
+          },
+        },
+        analysis_run_id: analysisRunId,
+      },
+      assumptions: [
+        ...record.assumptions,
+        {
+          assumption_id: `SCENARIO-${analysisRunId}`,
+          description: "Scenario sensitivity inputs and outputs attached from the scenario workbench.",
+          origin: "scenario_only",
+          validation_status: "unvalidated",
+          owner: "User-supplied",
+          source_or_rationale: "Captured from the scenario workbench; not a measured dataset.",
+          consequence_if_wrong: "Priority rankings and lifecycle cost comparisons may change if the assumptions are inaccurate.",
+        },
+      ],
+      uncertainty: [
+        ...record.uncertainty,
+        "Scenario inputs and outputs are estimates based on user-supplied assumptions, not observed Blantyre conditions or measured intervention effects.",
+      ],
+    };
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(selectedDecisionId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expected_version: selectedDecision.version, record: updatedRecord }),
+      });
+      const body = await response.json() as DecisionEnvelope | { detail?: string };
+      if (!response.ok) {
+        const detail = "detail" in body && body.detail ? body.detail : "Unable to append the scenario to the decision record.";
+        throw new Error(detail);
+      }
+      const saved = body as DecisionEnvelope;
+      setDecisionRecords(current => current.map(item => item.decision_id === saved.decision_id ? saved : item));
+      setAttachMessage(`Scenario analysis saved as version ${saved.version} of ${saved.decision_id}. The previous versions remain in the audit history.`);
+    } catch (caught) {
+      setAttachMessage(caught instanceof Error ? caught.message : "Unable to save scenario analysis.");
+    } finally {
+      setAttaching(false);
+    }
   }
 
   return <section className="scenario-workbench">
@@ -100,8 +200,17 @@ export default function ScenarioWorkbench() {
 
       <div className="scenario-settings"><NumberField label="Maintenance period (years)" value={maintenanceYears} onChange={setMaintenanceYears} min={0} max={50} step="1"/><label className="scenario-field"><span>Cost unit</span><input value={costUnit} onChange={event => setCostUnit(event.target.value)} placeholder="MWK, USD or user-defined units"/></label></div>
       {error && <div className="scenario-error" role="alert"><AlertCircle size={15}/>{error}</div>}
-      <div className="scenario-submit-row"><button className="button button--primary" type="submit" disabled={loading}><Play size={14}/>{loading ? "Running comparison…" : "Run sensitivity comparison"}</button><button className="scenario-reset" type="button" onClick={() => {setAreas([emptyArea()]);setOptions([emptyOption(),emptyOption()]);setScenarios([emptyScenario("baseline"),emptyScenario("alternative")]);setResult(null);setError("");}}><RotateCcw size={13}/> Reset inputs</button></div>
+      <div className="scenario-submit-row"><button className="button button--primary" type="submit" disabled={loading}><Play size={14}/>{loading ? "Running comparison…" : "Run sensitivity comparison"}</button><button className="scenario-reset" type="button" onClick={() => {setAreas([emptyArea()]);setOptions([emptyOption(),emptyOption()]);setScenarios([emptyScenario("baseline"),emptyScenario("alternative")]);setResult(null);setRequestSnapshot(null);setAttachMessage("");setError("");}}><RotateCcw size={13}/> Reset inputs</button></div>
     </form>
-    {result && <div className="scenario-results" aria-live="polite"><div className="scenario-results-heading"><div><h3>Ranking sensitivity results</h3><p>{result.scenario_count} user-defined scenarios · {result.maintenance_years} maintenance years</p></div><span className="scenario-result-state">Calculated</span></div><div className="scenario-result-notice">{result.method_notice}</div><div className="scenario-result-table-wrap"><table className="scenario-result-table"><thead><tr><th>Option</th><th>Best rank</th><th>Worst rank</th><th>Mean rank</th><th>Evidence confidence</th><th>Top rank count</th><th>Lifecycle cost ({result.cost_unit})</th></tr></thead><tbody>{result.results.map(item => <tr key={item.option_id}><td><strong>{item.option_id}</strong><small>{item.intervention_type} · {item.area_id}</small><div className="scenario-rank-details">{Object.entries(item.scenario_ranks).map(([name,rank]) => <span key={name}>{name}: #{rank} · score {item.scenario_scores[name]?.toFixed(3) ?? "n/a"}</span>)}</div></td><td>{item.best_rank}</td><td>{item.worst_rank}</td><td>{item.mean_rank.toFixed(2)}</td><td>{Math.round(item.evidence_confidence * 100)}%</td><td>{item.top_rank_count}/{result.scenario_count}</td><td>{item.lifecycle_cost.toLocaleString()}</td></tr>)}</tbody></table></div><p className="scenario-results-foot">Mean rank is a descriptive average across the scenarios supplied. Top-rank count is a count, not a probability. All costs are undiscounted.</p></div>}
+    {result && <div className="scenario-results" aria-live="polite"><div className="scenario-results-heading"><div><h3>Ranking sensitivity results</h3><p>{result.scenario_count} user-defined scenarios · {result.maintenance_years} maintenance years</p></div><span className="scenario-result-state">Calculated</span></div><div className="scenario-result-notice">{result.method_notice}</div>
+    <div className="scenario-attach-panel">
+      <div><h4>Preserve this analysis in a decision record</h4><p>Stores the exact user-supplied inputs, ranking results and interpretation notice as a new auditable record version.</p></div>
+      {attachableDecisions.length > 0 ? <div className="scenario-attach-controls">
+        <label className="scenario-field"><span>Decision record</span><select value={selectedDecisionId} onChange={event => setSelectedDecisionId(event.target.value)}><option value="">Select a proposed or active decision</option>{attachableDecisions.map(item => <option key={item.decision_id} value={item.decision_id}>{item.decision_id} · {item.record.title} · v{item.version}</option>)}</select></label>
+        <button type="button" onClick={() => void attachScenarioToDecision()} disabled={attaching || !selectedDecisionId}>{attaching ? "Saving audit version…" : "Attach analysis"}</button>
+      </div> : <p className="scenario-attach-empty">No eligible decision records are available. Create a proposed record in the Decision register first.</p>}
+      {attachMessage && <p className="scenario-attach-message" role="status">{attachMessage}</p>}
+    </div>
+    <div className="scenario-result-table-wrap"><table className="scenario-result-table"><thead><tr><th>Option</th><th>Best rank</th><th>Worst rank</th><th>Mean rank</th><th>Evidence confidence</th><th>Top rank count</th><th>Lifecycle cost ({result.cost_unit})</th></tr></thead><tbody>{result.results.map(item => <tr key={item.option_id}><td><strong>{item.option_id}</strong><small>{item.intervention_type} · {item.area_id}</small><div className="scenario-rank-details">{Object.entries(item.scenario_ranks).map(([name,rank]) => <span key={name}>{name}: #{rank} · score {item.scenario_scores[name]?.toFixed(3) ?? "n/a"}</span>)}</div></td><td>{item.best_rank}</td><td>{item.worst_rank}</td><td>{item.mean_rank.toFixed(2)}</td><td>{Math.round(item.evidence_confidence * 100)}%</td><td>{item.top_rank_count}/{result.scenario_count}</td><td>{item.lifecycle_cost.toLocaleString()}</td></tr>)}</tbody></table></div><p className="scenario-results-foot">Mean rank is a descriptive average across the scenarios supplied. Top-rank count is a count, not a probability. All costs are undiscounted.</p></div>}
   </section>;
 }

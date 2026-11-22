@@ -404,3 +404,208 @@ Use the existing Landsat scaling and QA functions. Do not interpret the output
 as near-surface air temperature or direct human heat exposure. The asset
 downloader verifies TIFF signatures and records checksums; raster readability,
 grid alignment and QA completeness still require downstream validation.
+
+
+### Aggregate the WorldPop surface by ward
+
+Once a raster and a boundary file have passed independent source and geometry
+review, calculate ward-level sums with:
+
+```bash
+heatadapt-validate summarise-worldpop-by-area \
+  data/processed/worldpop_blantyre_2025_100m.tif \
+  data/boundaries/processed/blantyre_wards_2018.geojson \
+  --id-field source_id \
+  --metadata-sidecar data/processed/worldpop_blantyre_2025_100m.tif.json \
+  --output reports/blantyre_ward_population_2025.json
+```
+
+The operation sums valid people-per-cell estimates whose cell centres fall
+inside each polygon. It reports valid cells, NoData cells, valid fraction,
+valid zero cells, raster and boundary checksums, product year and resolution.
+A ward with no valid cells receives a null estimate. Do not replace null with
+zero. The optional sidecar check prevents pairing a raster with a different
+boundary file from the one used for acquisition.
+
+This is a cell-centre zonal sum. It does not allocate partial cells, resolve
+overlapping polygons, test boundary authority or correct positional errors.
+Overlapping ward geometries can double-count population. Inspect boundary
+topology and source lineage before interpreting totals. WorldPop values are
+modelled estimates, not census counts. No Blantyre ward totals are published
+until an approved boundary and validated raster are available.
+
+
+## Landsat ST_QA uncertainty screening
+
+The scene downloader includes the Collection 2 Level-2 `st_qa` asset by
+default. ST_QA stores surface-temperature uncertainty. Its scale factor is
+0.01 Kelvin per stored unit. The file processor accepts the ST_QA raster as
+an optional input and applies a maximum uncertainty threshold only when the
+operator supplies one. There is no default threshold.
+
+Example:
+
+```python
+from heatadapt.raster import process_landsat_surface_temperature
+
+summary = process_landsat_surface_temperature(
+    "scene/lwir11.tif",
+    "scene/qa_pixel.tif",
+    "processed/scene_lst_celsius.tif",
+    qa_radsat_path="scene/qa_radsat.tif",
+    st_qa_path="scene/st_qa.tif",
+    max_st_uncertainty_kelvin=1.5,
+)
+```
+
+The threshold is an explicit analysis choice, not a universal quality standard.
+Pixels above the threshold are masked. ST_QA must share the exact dimensions,
+CRS and affine transform of the temperature raster. If the threshold is
+omitted, ST_QA is not used to exclude pixels. The output records whether the
+threshold was applied and its value in the raster band tags.
+
+The processor also respects input raster masks and non-finite values for the
+temperature and QA_PIXEL bands. QA_RADSAT masks non-zero saturation flags when
+provided. These checks do not replace scene-level inspection of acquisition
+date, processing metadata, cloud distance, emissivity, atmospheric correction,
+valid-pixel coverage or seasonal comparability.
+
+Do not treat ST_QA as a direct measure of air-temperature accuracy or human
+exposure. It describes uncertainty associated with the satellite surface
+temperature product. The resulting layer is still land-surface temperature
+at satellite overpass time.
+
+
+The Landsat file processor reads and writes native raster blocks rather than
+loading the complete scene and QA bands into memory. This bounds working memory
+to the current source block for each input. The output preserves the source
+grid, CRS and dimensions, and records `processing_mode=native_block_windows`
+in its band metadata. Processing remains single-scene and does not reproject,
+clip, harmonise acquisitions or create a multi-scene composite.
+
+
+## Multi-scene median composites
+
+The `median_composite` function accepts at least two already processed,
+quality-masked, single-band rasters. Every input must have declared NoData
+metadata and exactly matching dimensions, CRS and affine transform. The
+function does not reproject, resample, harmonise sensors or select scenes.
+
+Processing runs over the reference raster's native block windows. Each output
+pixel receives the median of valid observations and a companion UInt16 raster
+records the number of valid observations contributing to that pixel. Pixels
+with no valid observations retain NoData in the median and zero in the count
+raster. At most 65,535 input scenes are accepted to avoid count overflow.
+
+Both outputs record the processing mode and input provenance. Provenance
+includes each input filename, SHA-256 checksum, acquisition timestamp and
+source scene ID when those tags are present. Missing acquisition metadata is
+recorded as `not_recorded`, not inferred. The checksum identifies exact input
+bytes, including metadata tags.
+
+A median composite is not automatically a seasonal climatology. Select scenes
+using a documented seasonal window, comparable acquisition conditions,
+consistent processing levels and spatial coverage. Inspect the observation
+count raster before interpreting spatial patterns. Uneven observation counts,
+cloud masking, sensor differences and acquisition timing can affect the
+composite. A median of satellite land-surface temperature observations is not
+air temperature, human heat exposure or a measured intervention cooling effect.
+
+
+Run the composite from the command line after reviewing and processing the
+selected scenes:
+
+```bash
+heatadapt-validate median-composite \
+  --inputs data/processed/scene-20251015-lst.tif data/processed/scene-20251031-lst.tif \
+  --output data/processed/blantyre-lst-median.tif \
+  --observation-count-output data/processed/blantyre-lst-observation-count.tif
+```
+
+The command prints a JSON summary with input checksums, scene identifiers,
+valid output coverage and value range. Keep the JSON output with the analysis
+record. Use a documented acquisition window and inspect per-pixel observation
+counts before using the median surface in ward-level comparisons.
+
+
+## Temporal and sensor comparability rules
+
+STAC search narrows candidate scenes by collection, study-area geometry, date
+range and cloud-cover property. The additional
+`select_comparable_scenes` function applies an explicit, auditable selection
+policy before downloading or compositing. Supply inclusive UTC calendar-date
+bounds, a maximum scene cloud-cover percentage, the permitted platform list,
+the required processing level and optional target calendar months.
+
+Scenes are rejected when acquisition time, cloud cover, platform or processing
+level is missing. The selector also rejects invalid timestamps, scenes outside
+the requested dates or months, clouds above the chosen limit, unapproved
+platforms, processing-level mismatches and duplicate or missing scene IDs.
+Selected scenes are sorted by acquisition timestamp and scene ID. The returned
+selection record retains each rejection reason and all filter criteria.
+
+The analyst must choose the date window and target months to match the
+research question. A calendar-month filter does not establish equivalent
+weather, antecedent rainfall, surface moisture, phenology or atmospheric
+conditions. Platform and processing-level consistency alone do not perform
+cross-scene radiometric or atmospheric harmonisation. Record the rationale for
+the chosen dates, cloud threshold, platform and processing level.
+
+## Minimum valid-observation coverage
+
+The median-composite command accepts `--minimum-observations`, defaulting to
+one. Pixels with fewer valid observations than this threshold are set to NoData
+in the median output. The companion count raster preserves the actual number
+of valid inputs at each pixel, including pixels below the threshold. The JSON
+summary reports the accepted pixel fraction and the number of pixels failing
+the threshold.
+
+The threshold is an analysis parameter, not a universal quality standard.
+Choose and document it before comparing areas. A high threshold improves
+temporal support but reduces spatial coverage. Always inspect the count raster
+and report the threshold alongside any composite-derived statistic.
+
+
+## Ward-level Landsat surface-temperature summaries
+
+The `summarise_landsat_temperature_by_area` function and `heatadapt-validate summarise-lst-by-area` command calculate per-area summaries from a processed, single-band Landsat Celsius LST raster. The input must carry the processing pipeline metadata tags `units=degrees_Celsius` and `quantity=satellite_land_surface_temperature`.
+
+Processing uses a bounded raster window for each polygon. Polygons are reprojected to the raster CRS; raster pixels are not reprojected or resampled. Pixel inclusion follows the cell-centre rule. The report includes intersecting and valid pixel counts, valid fraction, mean, median, 10th and 90th percentiles, minimum, maximum, raster SHA-256 and optional boundary-file SHA-256. Areas outside the raster and areas with no valid pixels receive explicit statuses and null statistics.
+
+Example:
+
+```bash
+heatadapt-validate summarise-lst-by-area \
+  data/processed/blantyre-lst-median.tif \
+  data/boundaries/blantyre-wards.geojson \
+  --id-field ward_code \
+  --output data/processed/ward-lst-summary.json
+```
+
+The valid fraction measures raster support inside each polygon. It is not population coverage, heat exposure or a measure of equity. Cloud and QA masks can create spatially uneven missingness. These summaries describe satellite land-surface temperature at acquisition times, not air temperature, indoor temperature, personal exposure, health outcomes or intervention cooling. Review acquisition dates, observation counts, source authority, spatial alignment and boundary fitness before comparing wards.
+
+
+## Ward-level LST coverage screening
+
+The `summarise-lst-by-area` command reports valid pixel coverage for each polygon. An analyst who has justified a project-specific screening rule can supply `--minimum-valid-fraction` between 0 and 1. Areas below the supplied threshold receive status `insufficient_coverage`; areas without valid pixels remain `no_valid_pixels`. No threshold is imposed by default.
+
+The threshold is an operator-selected screening rule, not a universal scientific standard and not proof of representativeness. Reports retain the observed valid fraction and the selected threshold. Coverage is based on raster cell centres and does not represent population coverage. Cloud and QA masks can create spatially patterned missingness, so compare acquisition conditions and missingness patterns before comparing ward statistics.
+
+
+## Boundary partition diagnostics
+
+Run `heatadapt-validate inspect-boundary-partition` to measure positive-area overlaps between polygons. The command transforms geometries to EPSG:6933 before calculating areas, reports pairwise overlaps, the sum of feature areas and the union area.
+
+Gap measurements require an independently supplied study-area extent:
+
+```bash
+heatadapt-validate inspect-boundary-partition \
+  data/boundaries/wards.geojson \
+  --id-field ward_code \
+  --study-area data/boundaries/approved-study-area.geojson \
+  --output reports/boundary-partition.json
+```
+
+The report measures gaps inside the supplied extent, coverage fraction and polygon area outside the extent. Without an extent, the command does not infer gaps from the ward layer itself. Shared edges are not overlaps. Small positive-area slivers are reported rather than silently removed.
+
+This is a geometric diagnostic, not proof of legal authority, positional accuracy, completeness or administrative correctness. The extent must be independently sourced and documented. The EPSG:6933 planar area calculation is suitable for comparative diagnostics, not cadastral surveying.

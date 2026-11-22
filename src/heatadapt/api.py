@@ -8,19 +8,32 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import tempfile
 from dataclasses import asdict
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import assess_metadata
-from heatadapt.geojson import validate_boundary_geojson
+from heatadapt.decision_log import (
+    DecisionConflictError,
+    DecisionRecordError,
+    create_decision_record,
+    get_decision_history,
+    get_decision_record,
+    list_decision_records,
+    update_decision_record,
+    verify_decision_history,
+)
+from heatadapt.equity import EquityObservation, calculate_equity_metric
+from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.scoring import compare_weight_scenarios
 
@@ -28,6 +41,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue.json"
 INTERVENTIONS_PATH = PROJECT_ROOT / "data" / "interventions.json"
 EVIDENCE_PATH = PROJECT_ROOT / "data" / "evidence_register.json"
+DEFAULT_INTAKE_DIR = PROJECT_ROOT / "data" / "intake" / "uploads"
+INTAKE_STORAGE_PATH = Path(os.getenv("HEATADAPT_INTAKE_DIR", str(DEFAULT_INTAKE_DIR)))
+MAX_GEOJSON_UPLOAD_BYTES = 10 * 1024 * 1024
+
 DEFAULT_BOUNDARY_PATH = (
     PROJECT_ROOT / "data" / "boundaries" / "processed" / "blantyre_wards_2018.geojson"
 )
@@ -196,6 +213,90 @@ class InterventionCatalogueResponse(BaseModel):
 
 
 
+
+class EquityMetricRequest(BaseModel):
+    """Declared metric inputs and review gates; values are not fetched from source files."""
+
+    metric_id: Literal["EQ-01", "EQ-02", "EQ-03", "EQ-04", "EQ-05", "EQ-06", "EQ-07"]
+    numerator: float | None = Field(default=None, allow_inf_nan=False)
+    denominator: float | None = Field(default=None, allow_inf_nan=False)
+    comparison_numerator: float | None = Field(default=None, allow_inf_nan=False)
+    comparison_denominator: float | None = Field(default=None, allow_inf_nan=False)
+    unit: str = Field(default="proportion", min_length=1, max_length=40)
+    source_ids: list[str] = Field(min_length=1, max_length=20)
+    source_versions: list[str] = Field(min_length=1, max_length=20)
+    geography: str = Field(min_length=1, max_length=200)
+    boundary_version: str = Field(min_length=1, max_length=120)
+    reference_period: str = Field(min_length=1, max_length=80)
+    quality_gate_passed: bool = False
+    privacy_reviewed: bool = False
+    spatial_temporal_compatibility_confirmed: bool = False
+
+    @model_validator(mode="after")
+    def validate_provenance_cardinality(self) -> EquityMetricRequest:
+        if len(self.source_ids) != len(self.source_versions):
+            raise ValueError("Each source ID must have a corresponding source version")
+        if len(set(self.source_ids)) != len(self.source_ids):
+            raise ValueError("Source IDs must be unique")
+        return self
+
+
+class EquityMetricResponse(BaseModel):
+    metric_id: str
+    status: Literal[
+        "blocked_missing_data",
+        "blocked_quality_gate",
+        "not_calculable",
+        "calculated_provisional",
+    ]
+    value: float | None
+    unit: str
+    formula: str
+    explanation: str
+    source_ids: list[str]
+    source_versions: list[str]
+    geography: str
+    boundary_version: str
+    reference_period: str
+    limitations: list[str]
+
+
+
+class DecisionRecordWrite(BaseModel):
+    """Complete schema-validated decision record submitted for creation."""
+
+    record: dict[str, Any]
+
+
+class DecisionRecordUpdate(BaseModel):
+    """Complete replacement record with optimistic version precondition."""
+
+    record: dict[str, Any]
+    expected_version: int = Field(ge=1)
+
+
+class DecisionRecordEnvelope(BaseModel):
+    decision_id: str
+    version: int
+    record_hash: str
+    record: dict[str, Any]
+
+
+class DecisionHistoryEvent(BaseModel):
+    version: int
+    action: Literal["created", "updated"]
+    record: dict[str, Any]
+    previous_hash: str
+    event_hash: str
+    recorded_at: str
+
+
+class DecisionHistoryResponse(BaseModel):
+    decision_id: str
+    verified: bool
+    events: list[DecisionHistoryEvent]
+
+
 class DataQualityAssessmentRequest(BaseModel):
     """User-submitted file metadata and quality summary; not a file upload."""
 
@@ -232,6 +333,58 @@ class DataQualityAssessmentResponse(BaseModel):
     sha256_recorded: str
     checksum_verified: bool
     checks: list[QualityCheckResponse]
+    limitations: list[str]
+
+
+class GeoJSONIntakeListItem(BaseModel):
+    """Persisted upload manifest summary; no claim of verification or approval."""
+
+    dataset_id: str
+    original_filename: str
+    stored_filename: str
+    file_size_bytes: int
+    sha256: str
+    source_name: str
+    source_url: str
+    licence: str
+    intended_use: str
+    inspected_at_utc: str
+    intake_status: Literal["uploaded_pending_review"]
+    catalogue_promoted: Literal[False]
+
+
+class GeoJSONIntakeListResponse(BaseModel):
+    count: int
+    records: list[GeoJSONIntakeListItem]
+    notice: str
+
+
+class GeoJSONIntakeResponse(BaseModel):
+    """File-aware upload result. Upload never confers source authority or analytical approval."""
+
+    intake_status: Literal["uploaded_pending_review"]
+    decision_gate: Literal["hold", "review_required"]
+    dataset_id: str
+    original_filename: str
+    stored_filename: str
+    file_size_bytes: int
+    sha256: str
+    feature_count: int
+    geometry_types: list[str]
+    bounds_wgs84: tuple[float, float, float, float]
+    unique_id_count: int
+    missing_id_count: int
+    missing_name_count: int
+    duplicate_ids: list[str]
+    id_field: str
+    name_field: str
+    source_name: str
+    source_url: str
+    licence: str
+    intended_use: str
+    inspected_at_utc: str
+    authority_confirmed: Literal[False] = False
+    catalogue_promoted: Literal[False] = False
     limitations: list[str]
 
 
@@ -578,6 +731,128 @@ def data_readiness() -> ReadinessResponse:
 
 
 
+
+@app.post(
+    "/api/v1/equity/metrics/calculate",
+    response_model=EquityMetricResponse,
+    tags=["equity"],
+)
+def calculate_equity(request: EquityMetricRequest) -> EquityMetricResponse:
+    """Calculate a provisional metric from explicitly supplied, gated inputs."""
+    observation = EquityObservation(
+        metric_id=request.metric_id,
+        numerator=request.numerator,
+        denominator=request.denominator,
+        comparison_numerator=request.comparison_numerator,
+        comparison_denominator=request.comparison_denominator,
+        unit=request.unit,
+        source_ids=tuple(request.source_ids),
+        source_versions=tuple(request.source_versions),
+        geography=request.geography,
+        boundary_version=request.boundary_version,
+        reference_period=request.reference_period,
+        quality_gate_passed=request.quality_gate_passed,
+        privacy_reviewed=request.privacy_reviewed,
+        spatial_temporal_compatibility_confirmed=request.spatial_temporal_compatibility_confirmed,
+    )
+    result = calculate_equity_metric(observation)
+    return EquityMetricResponse(
+        metric_id=result.metric_id,
+        status=result.status,
+        value=result.value,
+        unit=result.unit,
+        formula=result.formula,
+        explanation=result.explanation,
+        source_ids=list(result.source_ids),
+        source_versions=list(result.source_versions),
+        geography=result.geography,
+        boundary_version=result.boundary_version,
+        reference_period=result.reference_period,
+        limitations=list(result.limitations),
+    )
+
+
+
+@app.post(
+    "/api/v1/decisions",
+    response_model=DecisionRecordEnvelope,
+    status_code=201,
+    tags=["decisions"],
+)
+def create_decision(request: DecisionRecordWrite) -> dict[str, Any]:
+    """Create a schema-validated decision and immutable version-one event."""
+    try:
+        return create_decision_record(request.record)
+    except DecisionConflictError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except DecisionRecordError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/decisions",
+    response_model=list[DecisionRecordEnvelope],
+    tags=["decisions"],
+)
+def list_decisions() -> list[dict[str, Any]]:
+    """List current decision versions."""
+    return list_decision_records()
+
+
+@app.get(
+    "/api/v1/decisions/{decision_id}",
+    response_model=DecisionRecordEnvelope,
+    tags=["decisions"],
+)
+def read_decision(decision_id: str) -> dict[str, Any]:
+    """Read the latest version of one decision record."""
+    record = get_decision_record(decision_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Decision record not found")
+    return record
+
+
+@app.put(
+    "/api/v1/decisions/{decision_id}",
+    response_model=DecisionRecordEnvelope,
+    tags=["decisions"],
+)
+def revise_decision(
+    decision_id: str,
+    request: DecisionRecordUpdate,
+) -> dict[str, Any]:
+    """Append a new version; prior audit events are preserved."""
+    try:
+        return update_decision_record(
+            decision_id,
+            request.record,
+            request.expected_version,
+        )
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail="Decision record not found") from error
+    except DecisionConflictError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except DecisionRecordError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/decisions/{decision_id}/history",
+    response_model=DecisionHistoryResponse,
+    tags=["decisions"],
+)
+def read_decision_history(decision_id: str) -> dict[str, Any]:
+    """Return the version history and whether its hash chain verifies."""
+    events = get_decision_history(decision_id)
+    if events is None:
+        raise HTTPException(status_code=404, detail="Decision record not found")
+    return {
+        "decision_id": decision_id,
+        "verified": verify_decision_history(decision_id),
+        "events": events,
+    }
+
+
 @app.post(
     "/api/v1/data-quality/assess",
     response_model=DataQualityAssessmentResponse,
@@ -589,6 +864,178 @@ def data_quality_assess(
     """Assess submitted QA metadata without claiming to inspect the source file."""
     report = assess_metadata(**request.model_dump())
     return DataQualityAssessmentResponse.model_validate(report.to_dict())
+
+
+
+
+@app.get(
+    "/api/v1/data-intake/geojson",
+    response_model=GeoJSONIntakeListResponse,
+    tags=["data"],
+)
+def list_geojson_intake() -> GeoJSONIntakeListResponse:
+    """List persisted GeoJSON upload manifests without promoting catalogue status."""
+    if not INTAKE_STORAGE_PATH.is_dir():
+        records: list[GeoJSONIntakeListItem] = []
+    else:
+        records = []
+        for manifest_path in sorted(INTAKE_STORAGE_PATH.glob("*.json")):
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                records.append(GeoJSONIntakeListItem.model_validate(manifest))
+            except (OSError, ValueError) as error:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Unable to read intake manifest {manifest_path.name}",
+                ) from error
+    return GeoJSONIntakeListResponse(
+        count=len(records),
+        records=records,
+        notice=(
+            "All listed uploads remain pending independent review. "
+            "Listing does not verify authority or promote catalogue status."
+        ),
+    )
+
+
+@app.post(
+    "/api/v1/data-intake/geojson",
+    response_model=GeoJSONIntakeResponse,
+    tags=["data"],
+)
+async def intake_geojson(
+    file: Annotated[UploadFile, File()],
+    dataset_id: Annotated[str, Form(min_length=1, max_length=120)],
+    source_name: Annotated[str, Form(min_length=1, max_length=200)],
+    source_url: Annotated[str, Form(min_length=12, max_length=2048)],
+    licence: Annotated[str, Form(min_length=1, max_length=120)],
+    intended_use: Annotated[str, Form(min_length=1, max_length=500)],
+    id_field: Annotated[str, Form(max_length=120)] = "source_id",
+    name_field: Annotated[str, Form(max_length=120)] = "ward_name",
+) -> GeoJSONIntakeResponse:
+    """Store an uploaded polygon GeoJSON by content hash after structural inspection."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
+        raise HTTPException(
+            status_code=422,
+            detail="dataset_id must use letters, numbers, dots, underscores or hyphens",
+        )
+    parsed_url = urlparse(source_url)
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        raise HTTPException(status_code=422, detail="source_url must be a valid HTTPS URL")
+    if not id_field.strip() or not name_field.strip():
+        raise HTTPException(status_code=422, detail="Identifier and name fields must not be blank")
+    original_name = (file.filename or "uploaded.geojson").replace("\\", "/").rsplit("/", 1)[-1]
+    if Path(original_name).suffix.casefold() not in {".geojson", ".json"}:
+        raise HTTPException(status_code=415, detail="Upload must use a .geojson or .json filename")
+    raw = await file.read(MAX_GEOJSON_UPLOAD_BYTES + 1)
+    await file.close()
+    if not raw:
+        raise HTTPException(status_code=422, detail="Uploaded GeoJSON file is empty")
+    if len(raw) > MAX_GEOJSON_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="GeoJSON upload exceeds the 10 MiB limit")
+
+    INTAKE_STORAGE_PATH.mkdir(parents=True, exist_ok=True)
+    metadata_path = INTAKE_STORAGE_PATH / f"{dataset_id}.json"
+    with tempfile.TemporaryDirectory(prefix="uhi-geojson-") as temporary_directory:
+        temporary_path = Path(temporary_directory) / "upload.geojson"
+        temporary_path.write_bytes(raw)
+        try:
+            inspection = inspect_boundary_geojson(
+                temporary_path, id_field=id_field, name_field=name_field
+            )
+        except (OSError, ValueError) as error:
+            raise HTTPException(
+                status_code=422,
+                detail=f"GeoJSON inspection failed: {error}",
+            ) from error
+
+    stored_filename = f"{inspection.sha256}.geojson"
+    stored_path = INTAKE_STORAGE_PATH / stored_filename
+    if metadata_path.exists():
+        raise HTTPException(
+            status_code=409,
+            detail="dataset_id already has an intake record",
+        )
+    if stored_path.exists():
+        raise HTTPException(
+            status_code=409,
+            detail="Identical file content has already been ingested",
+        )
+
+    inspected_at = datetime.now(UTC).isoformat()
+    manifest = {
+        "dataset_id": dataset_id,
+        "original_filename": original_name,
+        "stored_filename": stored_filename,
+        "file_size_bytes": inspection.file_size_bytes,
+        "sha256": inspection.sha256,
+        "source_name": source_name.strip(),
+        "source_url": source_url,
+        "licence": licence.strip(),
+        "intended_use": intended_use.strip(),
+        "id_field": id_field,
+        "name_field": name_field,
+        "inspected_at_utc": inspected_at,
+        "intake_status": "uploaded_pending_review",
+        "catalogue_promoted": False,
+    }
+    try:
+        stored_path.write_bytes(raw)
+        metadata_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    except OSError as error:
+        stored_path.unlink(missing_ok=True)
+        metadata_path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to persist the intake record",
+        ) from error
+
+    has_identifier_issues = bool(
+        inspection.missing_id_count or inspection.missing_name_count or inspection.duplicate_ids
+    )
+    limitations = [
+        (
+            "Structural inspection checked Polygon and MultiPolygon rings and "
+            "WGS84 coordinate ranges."
+        ),
+        "Coordinate ranges do not prove the source CRS or positional accuracy.",
+        (
+            "The upload does not establish source authority, licence compliance or "
+            "legal boundary status."
+        ),
+        (
+            "Topology, overlaps, gaps and completeness against an authoritative "
+            "boundary were not assessed."
+        ),
+        (
+            "The dataset catalogue was not promoted; independent review is required "
+            "before analytical use."
+        ),
+    ]
+    return GeoJSONIntakeResponse(
+        intake_status="uploaded_pending_review",
+        decision_gate="hold" if has_identifier_issues else "review_required",
+        dataset_id=dataset_id,
+        original_filename=original_name,
+        stored_filename=stored_filename,
+        file_size_bytes=inspection.file_size_bytes,
+        sha256=inspection.sha256,
+        feature_count=inspection.feature_count,
+        geometry_types=list(inspection.geometry_types),
+        bounds_wgs84=inspection.bounds_wgs84,
+        unique_id_count=inspection.unique_id_count,
+        missing_id_count=inspection.missing_id_count,
+        missing_name_count=inspection.missing_name_count,
+        duplicate_ids=list(inspection.duplicate_ids),
+        id_field=id_field,
+        name_field=name_field,
+        source_name=source_name.strip(),
+        source_url=source_url,
+        licence=licence.strip(),
+        intended_use=intended_use.strip(),
+        inspected_at_utc=inspected_at,
+        limitations=limitations,
+    )
 
 
 @app.post(

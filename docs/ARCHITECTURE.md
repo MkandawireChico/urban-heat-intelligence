@@ -85,3 +85,10 @@ A React + TypeScript application foundation is implemented under `web/`. It prov
 ### Equity assessment and decision traceability
 
 The equity assessment is governed by explicit metric definitions, population denominators, source and spatial compatibility gates, privacy checks and review states. No equity metric is calculated from missing or unverified inputs. Composite equity scoring is deferred. The decision traceability protocol links evidence and data versions, assumptions, methods, constraints, equity review, uncertainty, exclusions, accountable decisions and monitoring. A JSON Schema defines the machine-readable decision-log contract. These additions are protocol and schema foundations; runtime API persistence and interface workflows are future work.
+
+
+### WorldPop population surface aggregation
+
+The WorldPop zonal aggregation path is implemented in `heatadapt.zonal`. It reads each planning polygon using a bounded raster window, applies the cell-centre inclusion rule, excludes NoData and non-finite cells, retains valid zero-valued cells and sums people-per-cell estimates. Output records include valid-cell coverage, population summaries and SHA-256 identities for the raster and optional boundary input. When an acquisition sidecar is supplied, its raster checksum and population-layer declaration are checked, and the supplied boundary checksum must match the sidecar.
+
+This path is distinct from generic indicator zonal summaries. It enforces the expected WorldPop single-band floating-point EPSG:4326 grid and does not reproject or resample population pixels. The command-line report is a reproducible screening output. It does not prove polygon authority, resolve overlaps, allocate partial pixels or turn modelled estimates into census counts. No ward-level population outputs are committed because no validated Blantyre population raster and approved ward boundary have been ingested.

@@ -80,3 +80,28 @@ Publish enough information to reproduce a decision while protecting personal dat
 ## Starter template
 
 The machine-readable empty template is in data/decision_log_template.json. It contains no decisions or fabricated examples.
+
+## Application ledger implementation
+
+The API exposes create, list, read, revise and history endpoints under `/api/v1/decisions`. Each complete record is validated against `schemas/decision-log.schema.json` before storage. The SQLite ledger stores the current snapshot and append-only version events. Each event includes a SHA-256 hash linked to the previous event. A history endpoint verifies the chain and current snapshot.
+
+Updates require an expected version. A stale version returns a conflict instead of silently overwriting a newer review. Decision status changes follow the declared lifecycle. An approved record requires a named reviewer, a dated review, an approved outcome, a named decision-maker and date, and no unresolved failed or pending constraints.
+
+### Deployment controls
+
+The database location is configured with `HEATADAPT_DECISION_DB`. The default path is inside the repository data directory and is suitable only for local development. Production deployment must mount persistent storage, restrict database access, back up the ledger, and protect write endpoints with authenticated role-based permissions. The hash chain is tamper-evident, not a substitute for access control, digital signatures, external audit anchoring or backups. The current API does not yet implement user authentication or role permissions.
+
+
+### Scenario-analysis linkage
+
+The scenario workbench can append a completed ranking sensitivity comparison to an eligible decision record. The appended version preserves:
+- The exact user-supplied planning-area, intervention and weighting inputs.
+- The API response, including scenario-specific ranks, scores, rank summaries and lifecycle-cost assumptions.
+- A unique analysis-run identifier and recording timestamp.
+- An interpretation notice explaining that scenario counts are not probabilities and inputs are not verified measurements.
+
+The linkage is stored under `method.parameters.scenario_sensitivity`. A corresponding `scenario_only` assumption is added with `unvalidated` status. The attachment creates a new version and audit event; it does not modify earlier versions or create a data-source claim. Only proposed and active review records are eligible in the interface.
+
+Approved, rejected and superseded records are terminal. The API rejects edits which preserve a terminal status. A new decision record or an allowed superseding transition is required instead.
+
+Equity assessment results can also be attached from the equity workbench. The complete request and response are appended under `method.parameters.equity_assessments`. The corresponding assumption is marked `user_supplied` and `unvalidated`, because provenance and quality-gate declarations are not independently checked by the calculation endpoint. Blocked and non-calculable assessments are retained too, so missing evidence and failed gates remain visible in the decision trail.

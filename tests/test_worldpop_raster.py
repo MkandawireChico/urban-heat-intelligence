@@ -51,6 +51,8 @@ def test_download_population_raster_writes_geotiff_and_provenance(tmp_path, monk
         POLYGON,
         year=2025,
         output_path=output,
+        boundary_sha256="a" * 64,
+        boundary_file="blantyre_city.geojson",
     )
 
     assert output.read_bytes() == TIFF_BYTES
@@ -60,6 +62,8 @@ def test_download_population_raster_writes_geotiff_and_provenance(tmp_path, monk
     assert sidecar["metadata"]["file_sha256"] == result.file_sha256
     assert sidecar["request"]["year"] == 2025
     assert sidecar["request"]["resolution"] == "100m"
+    assert sidecar["source_boundary"]["sha256"] == "a" * 64
+    assert sidecar["source_boundary"]["file"] == "blantyre_city.geojson"
     assert sidecar["metadata"]["total_population"] == 12345.6
     assert captured["url"] == "https://api.worldpop.org/v3/raster"
     assert captured["body"]["geojson"] == POLYGON
@@ -118,4 +122,19 @@ def test_download_validates_resolution_and_year(tmp_path):
     with pytest.raises(ValueError, match="2015 through 2030"):
         worldpop_raster.download_population_raster(
             POLYGON, year=2031, output_path=tmp_path / "b.tif"
+        )
+
+
+def test_download_rejects_invalid_boundary_checksum_before_network_request(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        worldpop_raster,
+        "urlopen",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("network must not run")),
+    )
+    with pytest.raises(ValueError, match="64-character hexadecimal"):
+        worldpop_raster.download_population_raster(
+            POLYGON,
+            year=2025,
+            output_path=tmp_path / "population.tif",
+            boundary_sha256="not-a-checksum",
         )

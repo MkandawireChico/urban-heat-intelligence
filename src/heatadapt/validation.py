@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from heatadapt.catalogue import load_catalogue
 from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
@@ -30,6 +31,70 @@ def _parser() -> argparse.ArgumentParser:
     inspect_parser.add_argument("path", help="Path to a GeoJSON FeatureCollection")
     inspect_parser.add_argument("--id-field", default="source_id")
     inspect_parser.add_argument("--name-field", default="ward_name")
+    partition_parser = subparsers.add_parser(
+        "inspect-boundary-partition",
+        help="Measure polygon overlaps and optional gaps against a study-area extent",
+    )
+    partition_parser.add_argument("boundary", help="Polygon boundary dataset")
+    partition_parser.add_argument("--id-field", default="source_id")
+    partition_parser.add_argument(
+        "--study-area",
+        help="Optional independent polygon extent used to measure gaps and outside area",
+    )
+    partition_parser.add_argument("--output", help="Optional JSON report path")
+
+    worldpop_parser = subparsers.add_parser(
+        "inspect-worldpop-raster",
+        help="Inspect WorldPop GeoTIFF bytes, grid, NoData and population values",
+    )
+    worldpop_parser.add_argument("path", help="Path to a WorldPop people-per-cell GeoTIFF")
+    worldpop_parser.add_argument("--expected-total-population", type=float)
+    worldpop_parser.add_argument(
+        "--expected-bounds",
+        nargs=4,
+        type=float,
+        metavar=("WEST", "SOUTH", "EAST", "NORTH"),
+    )
+
+    zonal_parser = subparsers.add_parser(
+        "summarise-worldpop-by-area",
+        help="Aggregate WorldPop people-per-cell estimates by polygon",
+    )
+    zonal_parser.add_argument("raster", help="WorldPop population GeoTIFF")
+    zonal_parser.add_argument("boundary", help="Polygon GeoJSON or other GeoPandas-readable file")
+    zonal_parser.add_argument("--id-field", default="source_id")
+    zonal_parser.add_argument("--metadata-sidecar", help="Optional WorldPop raster JSON sidecar")
+    zonal_parser.add_argument("--output", help="Optional JSON output path")
+    composite_parser = subparsers.add_parser(
+        "median-composite",
+        help="Create a provenance-rich median composite from quality-masked rasters",
+    )
+    composite_parser.add_argument(
+        "--inputs", nargs="+", required=True, help="At least two aligned single-band GeoTIFFs"
+    )
+    composite_parser.add_argument("--output", required=True, help="Median GeoTIFF output")
+    composite_parser.add_argument(
+        "--observation-count-output", required=True, help="Valid-observation count GeoTIFF"
+    )
+    composite_parser.add_argument(
+        "--minimum-observations",
+        type=int,
+        default=1,
+        help="Minimum valid scenes required per output pixel (default: 1)",
+    )
+    lst_zonal_parser = subparsers.add_parser(
+        "summarise-lst-by-area",
+        help="Summarise processed Landsat surface temperature by polygon",
+    )
+    lst_zonal_parser.add_argument("raster", help="Processed Celsius LST GeoTIFF")
+    lst_zonal_parser.add_argument("boundary", help="Polygon GeoJSON or GeoPandas-readable file")
+    lst_zonal_parser.add_argument("--id-field", default="source_id")
+    lst_zonal_parser.add_argument(
+        "--minimum-valid-fraction",
+        type=float,
+        help="Optional operator-selected coverage threshold between 0 and 1",
+    )
+    lst_zonal_parser.add_argument("--output", help="Optional JSON report path")
     csv_parser = subparsers.add_parser(
         "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
     )
@@ -49,6 +114,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "catalogue":
             records = load_catalogue(args.path)
             result = {"valid": True, "dataset_count": len(records)}
+        elif args.command == "inspect-boundary-partition":
+            import geopandas as gpd
+
+            from heatadapt.boundary import inspect_polygon_partition
+
+            boundaries = gpd.read_file(args.boundary)
+            extent = gpd.read_file(args.study_area) if args.study_area else None
+            result = inspect_polygon_partition(
+                boundaries,
+                args.id_field,
+                study_area=extent,
+            )
+            if args.output:
+                output_path = Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\\n",
+                    encoding="utf-8",
+                )
         elif args.command == "inspect-csv":
             delimiters = {None: None, ",": ",", ";": ";", "tab": "\\t", "|": "|"}
             inspection = inspect_csv(
@@ -71,6 +155,158 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ],
             }
             if result["valid_csv_structure"] is False:
+                exit_code = 1
+
+
+        elif args.command == "summarise-worldpop-by-area":
+            import geopandas as gpd
+
+            from heatadapt.zonal import summarise_worldpop_population_by_area
+
+            areas = gpd.read_file(args.boundary)
+            summaries = summarise_worldpop_population_by_area(
+                args.raster,
+                areas,
+                args.id_field,
+                boundary_file=args.boundary,
+                metadata_path=args.metadata_sidecar,
+            )
+            result = {
+                "record_type": "worldpop_population_by_area",
+                "aggregation_method": (
+                    "Sum of valid people-per-cell values whose cell centres fall "
+                    "inside each polygon; no interpolation or partial-cell allocation."
+                ),
+                "area_count": len(summaries),
+                "areas": summaries,
+                "limitations": [
+                    "Population values are modelled estimates, not census counts.",
+                    "NoData is excluded and never imputed; zero-valued valid cells are retained.",
+                    "A zero valid fraction does not mean zero population.",
+                    "Overlapping polygons can count the same raster cells more than once.",
+                    "The operation does not test boundary legal authority or positional accuracy.",
+                    "Coverage is based on raster cell centres, not fractional polygon area.",
+                    "Results require source, temporal, CRS and analytical fitness review.",
+                ],
+            }
+            if args.output:
+                output_path = Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8",
+                )
+        elif args.command == "summarise-lst-by-area":
+            import geopandas as gpd
+
+            from heatadapt.zonal import summarise_landsat_temperature_by_area
+
+            areas = gpd.read_file(args.boundary)
+            summaries = summarise_landsat_temperature_by_area(
+                args.raster,
+                areas,
+                args.id_field,
+                boundary_file=args.boundary,
+                minimum_valid_fraction=args.minimum_valid_fraction,
+            )
+            result = {
+                "record_type": "landsat_lst_by_area",
+                "summary_method": (
+                    "Valid Celsius LST pixels whose cell centres fall inside each polygon; "
+                    "no interpolation or partial-cell allocation."
+                ),
+                "area_count": len(summaries),
+                "minimum_valid_fraction": args.minimum_valid_fraction,
+                "areas": summaries,
+                "limitations": [
+                    (
+                        "A coverage threshold is an operator-selected screening rule, "
+                        "not a validation standard."
+                    ),
+                    (
+                        "Satellite land-surface temperature is not air temperature "
+                        "or personal exposure."
+                    ),
+                    "Valid pixel coverage describes raster support, not population coverage.",
+                    "Cloud and QA masking can create spatially uneven missingness.",
+                    (
+                        "The operation does not validate boundary legal authority "
+                        "or positional accuracy."
+                    ),
+                    "Area summaries require source, temporal, CRS and analytical fitness review.",
+                ],
+            }
+            if args.output:
+                output_path = Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8",
+                )
+        elif args.command == "median-composite":
+            from heatadapt.composite import median_composite
+
+            result = {
+                "record_type": "landsat_median_composite",
+                **median_composite(
+                    args.inputs,
+                    args.output,
+                    args.observation_count_output,
+                    minimum_observations=args.minimum_observations,
+                ),
+                "limitations": [
+                    "Inputs must already be quality-masked and use the same grid and CRS.",
+                    "The operation does not harmonise sensors or acquisition conditions.",
+                    "Uneven acquisition dates and valid observation counts affect interpretation.",
+                    "The result is satellite land-surface temperature, not air temperature "
+                    "or personal exposure.",
+                    "A median composite does not estimate intervention cooling effects.",
+                ],
+            }
+        elif args.command == "inspect-worldpop-raster":
+            from heatadapt.raster import inspect_worldpop_population_raster
+
+            expected_bounds = (
+                (
+                    args.expected_bounds[0],
+                    args.expected_bounds[1],
+                    args.expected_bounds[2],
+                    args.expected_bounds[3],
+                )
+                if args.expected_bounds is not None
+                else None
+            )
+            inspection = inspect_worldpop_population_raster(
+                args.path,
+                expected_total_population=args.expected_total_population,
+                expected_bounds=expected_bounds,
+            )
+            result = {
+                "valid_raster_structure": inspection["valid_pixel_count"] > 0,
+                "decision_gate": (
+                    "review_required" if inspection["valid_pixel_count"] > 0 else "hold"
+                ),
+                **inspection,
+                "limitations": [
+                    "The checksum identifies file bytes; it does not authenticate the publisher.",
+                    "EPSG:4326 metadata and coordinate bounds do not prove positional accuracy.",
+                    "Population values are modelled people-per-cell estimates, not census counts.",
+                    "NoData cells are excluded, not imputed. Valid zero cells remain in the sum.",
+                    (
+                        "No ward aggregation, reprojection, resampling or boundary "
+                        "alignment was performed."
+                    ),
+                    (
+                        "An expected-total difference is descriptive; no tolerance "
+                        "threshold is assumed."
+                    ),
+                    (
+                        "Source authority, licence compliance and fitness for a named "
+                        "planning use require review."
+                    ),
+                ],
+            }
+            if result["valid_raster_structure"] is False:
                 exit_code = 1
         elif args.command == "inspect-geojson":
             geojson_inspection = inspect_boundary_geojson(
