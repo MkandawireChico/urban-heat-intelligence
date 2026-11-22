@@ -168,7 +168,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "Inputs must already be quality-masked and use the same grid and CRS.",
                     "The operation does not harmonise sensors or acquisition conditions.",
                     "Uneven acquisition dates and valid observation counts affect interpretation.",
-                    "The result is satellite land-surface temperature, not air temperature or personal exposure.",
+                    "The result is satellite land-surface temperature, not air temperature "
+                    "or personal exposure.",
                     "A median composite does not estimate intervention cooling effects.",
                 ],
             }
