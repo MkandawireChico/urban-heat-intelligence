@@ -169,6 +169,15 @@ def get_boundary() -> BoundaryResponse:
 
     try:
         summary = validate_boundary_geojson(path)
+        if summary.feature_count != 26:
+            return BoundaryResponse(
+                status="invalid",
+                validation_note=(
+                    "Expected 26 ward polygons from the registered source; "
+                    f"found {summary.feature_count}. Geometry is not returned."
+                ),
+                **common,
+            )
         geojson = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         return BoundaryResponse(
