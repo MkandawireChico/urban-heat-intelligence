@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timezone
 from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 from pystac_client import Client
@@ -188,7 +188,7 @@ def select_comparable_scenes(
                     scene.acquired_at.replace("Z", "+00:00")
                 )
                 if acquired.tzinfo is None:
-                    acquired = acquired.replace(tzinfo=timezone.utc)
+                    acquired = acquired.replace(tzinfo=UTC)
                 acquired = acquired.astimezone(timezone.utc)
             except ValueError:
                 reason = "invalid_acquisition_timestamp"
