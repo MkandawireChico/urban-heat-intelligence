@@ -44,3 +44,7 @@
 @media(max-width:650px){.equity-attach-controls{align-items:stretch;flex-direction:column}.equity-attach-controls button{width:100%}}
 
 .decision-event-attachment{display:flex;flex-direction:column;gap:3px;padding:7px 8px;border-left:2px solid #8caecc;background:#f6f9fc}.decision-event-attachment b{color:#5d738b;font-size:8px}.decision-event-attachment span{color:#8997a7;font-size:7px;line-height:1.45;overflow-wrap:anywhere}
+
+/* File-aware GeoJSON intake */
+.geojson-intake-workbench{margin-top:18px}.geojson-intake-workbench .quality-heading p{max-width:650px}.geojson-intake-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.geojson-intake-summary>div{display:flex;flex-direction:column;gap:4px;padding:9px;border:1px solid #e4ebf2;border-radius:7px;background:#fbfcfe;min-width:0}.geojson-intake-summary span{color:#8a98a9;font-size:8px}.geojson-intake-summary strong{color:#526a82;font-size:10px;overflow-wrap:anywhere}.geojson-intake-workbench .quality-limitations code{overflow-wrap:anywhere;word-break:break-all}.geojson-intake-workbench .quality-limitations p{display:flex;align-items:flex-start;gap:6px;overflow-wrap:anywhere}
+@media(max-width:650px){.geojson-intake-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
