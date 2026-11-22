@@ -1,7 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, CheckCircle2, FileUp, ShieldAlert } from "lucide-react";
 
+type IntakeRecord = {
+  dataset_id: string;
+  original_filename: string;
+  file_size_bytes: number;
+  sha256: string;
+  source_name: string;
+  source_url: string;
+  licence: string;
+  intended_use: string;
+  inspected_at_utc: string;
+  intake_status: "uploaded_pending_review";
+  catalogue_promoted: false;
+};
 type IntakeReport = {
   intake_status: "uploaded_pending_review";
   decision_gate: "hold" | "review_required";
@@ -31,6 +44,28 @@ export default function GeoJSONIntakeWorkbench() {
   const [report, setReport] = useState<IntakeReport | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [inventory, setInventory] = useState<IntakeRecord[]>([]);
+  const [inventoryError, setInventoryError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/v1/data-intake/geojson`)
+      .then(async response => {
+        if (!response.ok) throw new Error("Intake inventory is unavailable.");
+        return await response.json() as { records: IntakeRecord[] };
+      })
+      .then(payload => {
+        if (active) {
+          setInventory(payload.records);
+          setInventoryError("");
+        }
+      })
+      .catch(reason => {
+        if (active) setInventoryError(reason instanceof Error ? reason.message : "Unable to load intake inventory.");
+      });
+    return () => { active = false; };
+  }, [refreshKey]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,6 +94,7 @@ export default function GeoJSONIntakeWorkbench() {
         throw new Error("detail" in payload && payload.detail ? payload.detail : "GeoJSON intake failed.");
       }
       setReport(payload as IntakeReport);
+      setRefreshKey(value => value + 1);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Intake service unavailable.");
     } finally {
@@ -100,5 +136,16 @@ export default function GeoJSONIntakeWorkbench() {
       </div>
       <div className="quality-limitations"><strong>SHA-256 checksum</strong><p><code>{report.sha256}</code></p><p><CheckCircle2 size={13}/> Recomputed from uploaded file bytes and stored with the original file.</p><strong>Validation boundaries</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
     </div>}
+    <div className="geojson-inventory">
+      <div className="geojson-inventory-heading"><div><span className="quality-eyebrow">PERSISTED INTAKE REGISTER</span><h3>Uploaded spatial files</h3><p>Original uploads and provenance manifests stored by the API.</p></div><span>{inventory.length} records</span></div>
+      {inventoryError && <div className="quality-error" role="alert"><AlertCircle size={15}/>{inventoryError}</div>}
+      {!inventoryError && inventory.length === 0 && <p className="geojson-inventory-empty">No GeoJSON files have been uploaded to this environment.</p>}
+      {inventory.map(item => <article className="geojson-inventory-item" key={item.dataset_id}>
+        <div className="geojson-inventory-item-main"><strong>{item.dataset_id}</strong><span>{item.original_filename} · {item.file_size_bytes.toLocaleString()} bytes</span><small>{item.source_name} · {item.licence}</small></div>
+        <div className="geojson-inventory-item-status"><span>Pending review</span><code>{item.sha256.slice(0, 12)}…</code></div>
+        <small className="geojson-inventory-date">{new Date(item.inspected_at_utc).toLocaleString()}</small>
+      </article>)}
+      <p className="geojson-inventory-notice">Inventory entries are not verified datasets. Catalogue status remains unchanged until an independent review process is completed.</p>
+    </div>
   </section>;
 }
