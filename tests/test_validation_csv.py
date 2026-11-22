@@ -41,6 +41,6 @@ def test_inspect_csv_command_returns_nonzero_for_missing_required_column(
     ])
     output = json.loads(capsys.readouterr().out)
 
-    assert exit_code == 0
+    assert exit_code == 1
     assert output["valid_csv_structure"] is False
     assert output["missing_required_columns"] == ["population"]
