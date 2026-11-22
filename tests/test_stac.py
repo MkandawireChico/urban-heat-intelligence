@@ -14,14 +14,22 @@ class FakeSearch:
                 "id": "S2A_TEST_SCENE",
                 "collection": "sentinel-2-l2a",
                 "geometry": {"type": "Polygon", "coordinates": []},
+                "bbox": [33.7, -15.9, 35.0, -14.5],
                 "properties": {
                     "datetime": "2025-10-15T08:12:00Z",
                     "eo:cloud_cover": 7.5,
                     "platform": "sentinel-2a",
                     "instruments": ["msi"],
+                    "processing:level": "L2A",
+                    "proj:epsg": 32736,
+                    "gsd": 10,
                 },
                 "assets": {
-                    "B04": {"href": "https://example.test/B04.jp2"},
+                    "B04": {
+                        "href": "https://example.test/B04.jp2",
+                        "type": "image/jp2",
+                        "roles": ["data"],
+                    },
                     "thumbnail": {"href": "https://example.test/preview.jpg"},
                     "metadata": {"title": "metadata without href"},
                 },
@@ -56,6 +64,11 @@ def test_search_stac_scenes_returns_auditable_metadata(monkeypatch):
     assert len(scenes) == 1
     assert scenes[0].item_id == "S2A_TEST_SCENE"
     assert scenes[0].cloud_cover_percent == 7.5
+    assert scenes[0].processing_level == "L2A"
+    assert scenes[0].epsg == 32736
+    assert scenes[0].ground_sample_distance_meters == 10
+    assert scenes[0].bbox == (33.7, -15.9, 35.0, -14.5)
+    assert scenes[0].asset_metadata["B04"]["roles"] == ["data"]
     assert scenes[0].assets == {
         "B04": "https://example.test/B04.jp2",
         "thumbnail": "https://example.test/preview.jpg",
