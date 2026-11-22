@@ -63,3 +63,13 @@ The POST scenario endpoint accepts user-supplied planning-area indicators, inter
 - Scores are screening indices, not estimates of cooling, air temperature, health outcomes or causal effects.
 
 All submitted values are user assumptions unless independently sourced and verified outside this endpoint. The API does not infer or fetch local measurements.
+
+## Evidence register
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/evidence` | Return evidence metadata, appraisal status and local-relevance assessments |
+
+The register is stored in `data/evidence_register.json`. Records separate source identity, publication details, geography, climate context, spatial and temporal scope, method, setting, findings, limitations, Blantyre relevance and review status. The initial register is intentionally empty. Do not add a citation until the original source has been checked.
+
+Review status describes workflow progress, not scientific endorsement. Local relevance is a separate judgement from methodological appraisal. Evidence from another city, population or climate zone must not be labelled direct Blantyre evidence without a documented basis. Findings and limitations should be concise, faithful to the source and specific about the outcome measured. A study reporting land-surface temperature must not be represented as measuring air temperature or personal heat exposure.
