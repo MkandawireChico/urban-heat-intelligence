@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import BoundaryMap from "./BoundaryMap";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Activity, BarChart3, BookOpen, Check,
@@ -48,27 +49,7 @@ function SectionHeading({ title, detail, action }: { title: string; detail?: str
   return <div className="section-heading"><div><h2>{title}</h2>{detail && <p>{detail}</p>}</div>{action}</div>;
 }
 function EmptyMap() {
-  const [layers, setLayers] = useState({ wards: true, population: false, temperature: false });
-  return <div className="map-panel">
-    <div className="map-toolbar">
-      <div className="map-toolbar-title"><Globe2 size={16} /><span>Blantyre spatial overview</span><StatusPill status="provisional">Boundary provisional</StatusPill></div>
-      <button className="icon-button" aria-label="Map layer settings" onClick={() => setLayers(v => ({...v, wards: !v.wards}))}><Layers3 size={17}/></button>
-    </div>
-    <div className="map-empty">
-      <div className="map-grid" />
-      <div className="map-empty-content">
-        <div className="map-empty-icon"><Map size={24}/></div>
-        <h3>Spatial data is not connected yet</h3>
-        <p>The provisional 2018 ward boundary package is available for intake. No verified heat or population layers are loaded.</p>
-        <div className="map-layer-list">
-          <button className={layers.wards ? "layer-toggle is-on" : "layer-toggle"} onClick={() => setLayers(v => ({...v, wards: !v.wards}))}><span className="layer-swatch layer-swatch--boundary"/><span>Ward boundaries</span><span>{layers.wards ? "On" : "Off"}</span></button>
-          <button className={layers.population ? "layer-toggle is-on" : "layer-toggle"} onClick={() => setLayers(v => ({...v, population: !v.population}))}><span className="layer-swatch layer-swatch--population"/><span>Population surface</span><span>{layers.population ? "On" : "Off"}</span></button>
-          <button className={layers.temperature ? "layer-toggle is-on" : "layer-toggle"} onClick={() => setLayers(v => ({...v, temperature: !v.temperature}))}><span className="layer-swatch layer-swatch--heat"/><span>Surface temperature</span><span>{layers.temperature ? "On" : "Off"}</span></button>
-        </div>
-      </div>
-    </div>
-    <div className="map-footer"><span><Info size={13}/> Layer controls are a UI preview. No map geometry is currently rendered.</span><span>Blantyre, Malawi</span></div>
-  </div>;
+  return <BoundaryMap />;
 }
 type ReadinessRecord = {
   dataset_id: string;
