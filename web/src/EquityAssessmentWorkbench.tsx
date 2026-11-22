@@ -83,6 +83,8 @@ export default function EquityAssessmentWorkbench() {
   function changeMetric(value: MetricId) {
     setMetricId(value);
     setResult(null);
+    setRequestSnapshot(null);
+    setAttachMessage("");
     setError("");
   }
 
