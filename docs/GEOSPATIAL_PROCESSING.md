@@ -482,3 +482,31 @@ to the current source block for each input. The output preserves the source
 grid, CRS and dimensions, and records `processing_mode=native_block_windows`
 in its band metadata. Processing remains single-scene and does not reproject,
 clip, harmonise acquisitions or create a multi-scene composite.
+
+
+## Multi-scene median composites
+
+The `median_composite` function accepts at least two already processed,
+quality-masked, single-band rasters. Every input must have declared NoData
+metadata and exactly matching dimensions, CRS and affine transform. The
+function does not reproject, resample, harmonise sensors or select scenes.
+
+Processing runs over the reference raster's native block windows. Each output
+pixel receives the median of valid observations and a companion UInt16 raster
+records the number of valid observations contributing to that pixel. Pixels
+with no valid observations retain NoData in the median and zero in the count
+raster. At most 65,535 input scenes are accepted to avoid count overflow.
+
+Both outputs record the processing mode and input provenance. Provenance
+includes each input filename, SHA-256 checksum, acquisition timestamp and
+source scene ID when those tags are present. Missing acquisition metadata is
+recorded as `not_recorded`, not inferred. The checksum identifies exact input
+bytes, including metadata tags.
+
+A median composite is not automatically a seasonal climatology. Select scenes
+using a documented seasonal window, comparable acquisition conditions,
+consistent processing levels and spatial coverage. Inspect the observation
+count raster before interpreting spatial patterns. Uneven observation counts,
+cloud masking, sensor differences and acquisition timing can affect the
+composite. A median of satellite land-surface temperature observations is not
+air temperature, human heat exposure or a measured intervention cooling effect.
