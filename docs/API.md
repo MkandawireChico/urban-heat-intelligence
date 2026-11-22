@@ -81,3 +81,7 @@ Review status describes workflow progress, not scientific endorsement. Local rel
 | POST | `/api/v1/data-quality/assess` | Screen submitted file metadata and independent QA summary counts |
 
 The endpoint returns check-level states: `pass`, `warning`, `fail` or `not_assessed`. A blocking issue produces a `hold` gate. Otherwise, the result still requires manual review. The endpoint does not accept file bytes, recompute hashes, inspect spatial/raster contents, persist reports or promote a dataset to verified. See `docs/DATA_INTAKE_AND_QUALITY.md` for the full contract and limitations.
+
+## Evidence register
+
+`GET /api/v1/evidence` returns source records and explicit review metadata. The initial register is empty by design. Records require unique IDs and HTTPS source URLs. An appraised record must include a review date and reviewer notes. A direct Blantyre relevance label requires a geographic scope identifying Blantyre. These are structural safeguards, not independent source verification or an endorsement of study quality. See `docs/EVIDENCE_REGISTER.md`.
