@@ -1,0 +1,101 @@
+import { useState } from "react";
+import { AlertCircle, Plus, Play, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
+
+type DraftArea = { area_id: string; name: string; heat_exposure: string; population_exposure: string; social_vulnerability: string; data_confidence: string };
+type DraftOption = { option_id: string; area_id: string; intervention_type: string; capital_cost: string; annual_maintenance_cost: string; benefit_potential: string; feasibility: string; co_benefit: string };
+type DraftWeights = { heat: string; population: string; vulnerability: string; feasibility: string; co_benefit: string };
+type DraftScenario = { scenario_id: string; weights: DraftWeights };
+type ResultItem = { option_id: string; area_id: string; intervention_type: string; scenario_ranks: Record<string, number>; scenario_scores: Record<string, number>; best_rank: number; worst_rank: number; mean_rank: number; top_rank_count: number; lifecycle_cost: number };
+type ResultPayload = { status: "scenario_estimate"; method_notice: string; scenario_count: number; maintenance_years: number; cost_unit: string; results: ResultItem[] };
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+const emptyArea = (): DraftArea => ({ area_id: "", name: "", heat_exposure: "", population_exposure: "", social_vulnerability: "", data_confidence: "" });
+const emptyOption = (): DraftOption => ({ option_id: "", area_id: "", intervention_type: "", capital_cost: "", annual_maintenance_cost: "", benefit_potential: "", feasibility: "", co_benefit: "" });
+const equalWeights = (): DraftWeights => ({ heat: "0.2", population: "0.2", vulnerability: "0.2", feasibility: "0.2", co_benefit: "0.2" });
+const emptyScenario = (id: string): DraftScenario => ({ scenario_id: id, weights: equalWeights() });
+const numberValue = (value: string, label: string): number => {
+  if (value.trim() === "") throw new Error(`Enter ${label}.`);
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) throw new Error(`${label} must be a finite number.`);
+  return parsed;
+};
+
+function NumberField({ label, value, onChange, min, max, step = "any" }: { label: string; value: string; onChange: (value: string) => void; min?: number; max?: number; step?: string }) {
+  return <label className="scenario-field"><span>{label}</span><input type="number" min={min} max={max} step={step} value={value} onChange={event => onChange(event.target.value)} required/></label>;
+}
+
+export default function ScenarioWorkbench() {
+  const [areas, setAreas] = useState<DraftArea[]>([emptyArea()]);
+  const [options, setOptions] = useState<DraftOption[]>([emptyOption(), emptyOption()]);
+  const [scenarios, setScenarios] = useState<DraftScenario[]>([emptyScenario("baseline"), emptyScenario("alternative")]);
+  const [maintenanceYears, setMaintenanceYears] = useState("5");
+  const [costUnit, setCostUnit] = useState("MWK");
+  const [result, setResult] = useState<ResultPayload | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const updateArea = (index: number, key: keyof DraftArea, value: string) => setAreas(current => current.map((item, i) => i === index ? { ...item, [key]: value } : item));
+  const updateOption = (index: number, key: keyof DraftOption, value: string) => setOptions(current => current.map((item, i) => i === index ? { ...item, [key]: value } : item));
+  const updateScenario = (index: number, key: keyof DraftWeights, value: string) => setScenarios(current => current.map((item, i) => i === index ? { ...item, weights: { ...item.weights, [key]: value } } : item));
+
+  async function runScenario(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true); setError(""); setResult(null);
+    try {
+      const payload = {
+        planning_areas: areas.map(area => ({
+          area_id: area.area_id.trim(), name: area.name.trim(),
+          heat_exposure: numberValue(area.heat_exposure, "heat exposure (0 to 1)"),
+          population_exposure: numberValue(area.population_exposure, "population exposure (0 to 1)"),
+          social_vulnerability: numberValue(area.social_vulnerability, "social vulnerability (0 to 1)"),
+          data_confidence: numberValue(area.data_confidence, "data confidence (0 to 1)"),
+        })),
+        options: options.map(option => ({
+          option_id: option.option_id.trim(), area_id: option.area_id.trim(), intervention_type: option.intervention_type.trim(),
+          capital_cost: numberValue(option.capital_cost, "capital cost"),
+          annual_maintenance_cost: numberValue(option.annual_maintenance_cost, "annual maintenance cost"),
+          benefit_potential: numberValue(option.benefit_potential, "assumed benefit potential (0 to 1)"),
+          feasibility: numberValue(option.feasibility, "feasibility (0 to 1)"),
+          co_benefit: numberValue(option.co_benefit, "co-benefit (0 to 1)"),
+        })),
+        scenarios: Object.fromEntries(scenarios.map(scenario => [scenario.scenario_id.trim(), {
+          heat: numberValue(scenario.weights.heat, "heat weight"),
+          population: numberValue(scenario.weights.population, "population weight"),
+          vulnerability: numberValue(scenario.weights.vulnerability, "vulnerability weight"),
+          feasibility: numberValue(scenario.weights.feasibility, "feasibility weight"),
+          co_benefit: numberValue(scenario.weights.co_benefit, "co-benefit weight"),
+        }])),
+        maintenance_years: numberValue(maintenanceYears, "maintenance years"),
+        cost_unit: costUnit.trim() || "user-defined units",
+      };
+      const response = await fetch(`${API_BASE}/api/v1/scenarios/rank-sensitivity`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      });
+      const body = await response.json() as ResultPayload & { detail?: string };
+      if (!response.ok) throw new Error(body.detail ?? "Scenario analysis request failed.");
+      setResult(body);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to run this scenario.");
+    } finally { setLoading(false); }
+  }
+
+  return <section className="scenario-workbench">
+    <div className="scenario-intro"><div><h2>Build a ranking sensitivity comparison</h2><p>Enter normalised planning assumptions and compare how priorities change under different weighting choices.</p></div><span className="scenario-input-label"><SlidersHorizontal size={14}/> User-defined assumptions</span></div>
+    <div className="scenario-warning"><AlertCircle size={16}/><span>Use 0 to 1 for normalised indicators. Entered values are assumptions, not observed Blantyre measurements. Equal weights are starting values only. Do not treat scenario counts as probabilities.</span></div>
+    <form onSubmit={runScenario}>
+      <div className="scenario-section-heading"><div><span>01</span><div><h3>Planning areas</h3><p>Enter one or more ward or planning-unit records.</p></div></div><button type="button" className="scenario-add" onClick={() => setAreas(current => [...current, emptyArea()])}><Plus size={14}/> Add area</button></div>
+      {areas.map((area, index) => <div className="scenario-entry" key={index}><div className="scenario-entry-heading"><strong>Planning area {index + 1}</strong>{areas.length > 1 && <button type="button" aria-label={`Remove planning area ${index + 1}`} onClick={() => setAreas(current => current.filter((_, i) => i !== index))}><Trash2 size={14}/></button>}</div><div className="scenario-fields scenario-fields--area"><label className="scenario-field"><span>Area ID</span><input value={area.area_id} onChange={event => updateArea(index,"area_id",event.target.value)} placeholder="e.g. ward-01" required/></label><label className="scenario-field"><span>Area name</span><input value={area.name} onChange={event => updateArea(index,"name",event.target.value)} placeholder="Planning area name" required/></label><NumberField label="Heat exposure" value={area.heat_exposure} onChange={v => updateArea(index,"heat_exposure",v)} min={0} max={1}/><NumberField label="Population exposure" value={area.population_exposure} onChange={v => updateArea(index,"population_exposure",v)} min={0} max={1}/><NumberField label="Social vulnerability" value={area.social_vulnerability} onChange={v => updateArea(index,"social_vulnerability",v)} min={0} max={1}/><NumberField label="Data confidence" value={area.data_confidence} onChange={v => updateArea(index,"data_confidence",v)} min={0} max={1}/></div></div>)}
+
+      <div className="scenario-section-heading"><div><span>02</span><div><h3>Intervention options</h3><p>Provide costs and potential scores as explicit assumptions.</p></div></div><button type="button" className="scenario-add" onClick={() => setOptions(current => [...current, emptyOption()])}><Plus size={14}/> Add option</button></div>
+      {options.map((option, index) => <div className="scenario-entry" key={index}><div className="scenario-entry-heading"><strong>Option {index + 1}</strong>{options.length > 1 && <button type="button" aria-label={`Remove option ${index + 1}`} onClick={() => setOptions(current => current.filter((_, i) => i !== index))}><Trash2 size={14}/></button>}</div><div className="scenario-fields"><label className="scenario-field"><span>Option ID</span><input value={option.option_id} onChange={event => updateOption(index,"option_id",event.target.value)} placeholder="e.g. shade-ward-01" required/></label><label className="scenario-field"><span>Area ID</span><select value={option.area_id} onChange={event => updateOption(index,"area_id",event.target.value)} required><option value="">Select planning area</option>{areas.map(area => <option key={area.area_id} value={area.area_id}>{area.name || area.area_id || "Unnamed area"}</option>)}</select></label><label className="scenario-field"><span>Intervention type</span><input value={option.intervention_type} onChange={event => updateOption(index,"intervention_type",event.target.value)} placeholder="e.g. public shade" required/></label><NumberField label="Capital cost" value={option.capital_cost} onChange={v => updateOption(index,"capital_cost",v)} min={0}/><NumberField label="Annual maintenance" value={option.annual_maintenance_cost} onChange={v => updateOption(index,"annual_maintenance_cost",v)} min={0}/><NumberField label="Assumed benefit potential" value={option.benefit_potential} onChange={v => updateOption(index,"benefit_potential",v)} min={0} max={1}/><NumberField label="Feasibility" value={option.feasibility} onChange={v => updateOption(index,"feasibility",v)} min={0} max={1}/><NumberField label="Co-benefit" value={option.co_benefit} onChange={v => updateOption(index,"co_benefit",v)} min={0} max={1}/></div></div>)}
+
+      <div className="scenario-section-heading"><div><span>03</span><div><h3>Weighting scenarios</h3><p>Compare at least two alternative sets of decision weights.</p></div></div><button type="button" className="scenario-add" onClick={() => setScenarios(current => [...current, emptyScenario(`scenario-${current.length + 1}`)])}><Plus size={14}/> Add scenario</button></div>
+      {scenarios.map((scenario, index) => <div className="scenario-entry" key={index}><div className="scenario-entry-heading"><label className="scenario-field scenario-name"><span>Scenario name</span><input value={scenario.scenario_id} onChange={event => setScenarios(current => current.map((item,i) => i === index ? {...item,scenario_id:event.target.value} : item))} required/></label>{scenarios.length > 2 && <button type="button" aria-label={`Remove scenario ${index + 1}`} onClick={() => setScenarios(current => current.filter((_,i) => i !== index))}><Trash2 size={14}/></button>}</div><div className="scenario-fields scenario-fields--weights">{(["heat","population","vulnerability","feasibility","co_benefit"] as const).map(key => <NumberField key={key} label={key.replace("_"," ")} value={scenario.weights[key]} onChange={v => updateScenario(index,key,v)} min={0}/>)}</div></div>)}
+
+      <div className="scenario-settings"><NumberField label="Maintenance period (years)" value={maintenanceYears} onChange={setMaintenanceYears} min={0} max={50} step="1"/><label className="scenario-field"><span>Cost unit</span><input value={costUnit} onChange={event => setCostUnit(event.target.value)} placeholder="MWK, USD or user-defined units"/></label></div>
+      {error && <div className="scenario-error"><AlertCircle size={15}/>{error}</div>}
+      <div className="scenario-submit-row"><button className="button button--primary" type="submit" disabled={loading}><Play size={14}/>{loading ? "Running comparison…" : "Run sensitivity comparison"}</button><button className="scenario-reset" type="button" onClick={() => {setAreas([emptyArea()]);setOptions([emptyOption(),emptyOption()]);setScenarios([emptyScenario("baseline"),emptyScenario("alternative")]);setResult(null);setError("");}}><RotateCcw size={13}/> Reset inputs</button></div>
+    </form>
+    {result && <div className="scenario-results"><div className="scenario-results-heading"><div><h3>Ranking sensitivity results</h3><p>{result.scenario_count} user-defined scenarios · {result.maintenance_years} maintenance years</p></div><span className="scenario-result-state">Calculated</span></div><div className="scenario-result-notice">{result.method_notice}</div><div className="scenario-result-table-wrap"><table className="scenario-result-table"><thead><tr><th>Option</th><th>Best rank</th><th>Worst rank</th><th>Mean rank</th><th>Top rank count</th><th>Lifecycle cost ({result.cost_unit})</th></tr></thead><tbody>{result.results.map(item => <tr key={item.option_id}><td><strong>{item.option_id}</strong><small>{item.intervention_type} · {item.area_id}</small><div className="scenario-rank-details">{Object.entries(item.scenario_ranks).map(([name,rank]) => <span key={name}>{name}: #{rank}</span>)}</div></td><td>{item.best_rank}</td><td>{item.worst_rank}</td><td>{item.mean_rank.toFixed(2)}</td><td>{item.top_rank_count}/{result.scenario_count}</td><td>{item.lifecycle_cost.toLocaleString()}</td></tr>)}</tbody></table></div><p className="scenario-results-foot">Mean rank is a descriptive average across the scenarios supplied. Top-rank count is a count, not a probability. All costs are undiscounted.</p></div>}
+  </section>;
+}
