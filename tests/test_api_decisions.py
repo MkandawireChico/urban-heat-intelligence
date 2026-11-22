@@ -188,3 +188,42 @@ def test_approved_decision_cannot_be_silently_edited(tmp_path, monkeypatch):
         json={"record": revised, "expected_version": 4},
     )
     assert blocked.status_code == 409
+
+
+def test_equity_assessment_is_preserved_with_unvalidated_provenance(tmp_path, monkeypatch):
+    monkeypatch.setenv("HEATADAPT_DECISION_DB", str(tmp_path / "equity.sqlite3"))
+    client.post("/api/v1/decisions", json={"record": record()})
+    revised = record()
+    revised["status"] = "evidence_review"
+    revised["method"]["parameters"]["equity_assessments"] = [{
+        "analysis_run_id": "equity-run-001",
+        "request": {
+            "metric_id": "EQ-01",
+            "source_ids": ["population-grid"],
+            "source_versions": ["2025-v1"],
+            "quality_gate_passed": True,
+        },
+        "result": {
+            "metric_id": "EQ-01",
+            "status": "calculated_provisional",
+            "value": 0.45,
+        },
+        "interpretation": "Review declarations are not independently verified",
+    }]
+    revised["assumptions"].append({
+        "assumption_id": "EQUITY-equity-run-001",
+        "description": "Attached EQ-01 assessment",
+        "origin": "user_supplied",
+        "validation_status": "unvalidated",
+        "owner": "User-supplied",
+    })
+    response = client.put(
+        "/api/v1/decisions/HTTP-DEC-001",
+        json={"record": revised, "expected_version": 1},
+    )
+    assert response.status_code == 200
+    saved = client.get("/api/v1/decisions/HTTP-DEC-001").json()
+    assessments = saved["record"]["method"]["parameters"]["equity_assessments"]
+    assert assessments[0]["analysis_run_id"] == "equity-run-001"
+    assert saved["record"]["assumptions"][-1]["validation_status"] == "unvalidated"
+    assert client.get("/api/v1/decisions/HTTP-DEC-001/history").json()["verified"] is True
