@@ -136,9 +136,9 @@ class ScoringWeightsInput(BaseModel):
 class RankSensitivityRequest(BaseModel):
     """Explicitly supplied alternatives for a non-probabilistic sensitivity check."""
 
-    planning_areas: list[PlanningAreaInput] = Field(min_length=1)
-    options: list[InterventionOptionInput] = Field(min_length=1)
-    scenarios: dict[str, ScoringWeightsInput] = Field(min_length=2)
+    planning_areas: list[PlanningAreaInput] = Field(min_length=1, max_length=100)
+    options: list[InterventionOptionInput] = Field(min_length=1, max_length=200)
+    scenarios: dict[str, ScoringWeightsInput] = Field(min_length=2, max_length=20)
     maintenance_years: int = Field(default=5, ge=0, le=50)
     cost_unit: str = Field(default="user-defined units", min_length=1, max_length=40)
 
