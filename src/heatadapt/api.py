@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from dataclasses import asdict
 from pathlib import Path
-from typing import Literal, cast
+from typing import Literal
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -155,7 +155,7 @@ def data_readiness() -> ReadinessResponse:
     )}
     items: list[ReadinessItem] = []
     for record in records:
-        label, note = readiness_label(cast(Status, record.status))
+        label, note = readiness_label(record.status)
         items.append(
             ReadinessItem(
                 dataset_id=record.dataset_id,
