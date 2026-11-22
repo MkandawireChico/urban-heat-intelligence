@@ -164,3 +164,12 @@ heatadapt-validate inspect-csv path/to/ward_indicators.csv \
 These commands inspect local file bytes and structural properties. They do not certify administrative authority, positional accuracy, semantic correctness, units, source licence or analytical fitness. Review the detailed [data intake and quality protocol](docs/DATA_INTAKE_AND_QUALITY.md) before promoting any dataset.
 
 The [evidence register protocol](docs/EVIDENCE_REGISTER.md) defines how original publications and datasets are recorded, critically appraised and linked to planning decisions. The register starts empty until sources are checked.
+
+
+## Equity and decision governance
+
+The equity assessment protocol defines distributional need, reach, benefit incidence, cost burden, procedural participation and distributional change. Quantitative measures remain blocked until their source, denominator, spatial, temporal, uncertainty and privacy gates pass. No Blantyre ward equity scores are pre-populated.
+
+The decision traceability protocol records evidence, datasets, assumptions, methods, constraints, equity review, uncertainty, missing data, exclusions, accountability and monitoring. An empty decision-log template and JSON Schema are provided in data/decision_log_template.json and schemas/decision-log.schema.json.
+
+See docs/EQUITY_ASSESSMENT.md, docs/EQUITY_METRIC_SPECIFICATION.md and docs/DECISION_TRACEABILITY.md. These are governance specifications, not evidence of measured local equity or approved interventions.

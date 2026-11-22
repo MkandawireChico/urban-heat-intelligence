@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Urban Heat Intelligence decision log",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "status", "notice", "records"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "status": {"const": "decision_log"},
+    "notice": {"type": "string", "minLength": 1},
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["decision_id", "title", "question", "status", "geography", "options", "evidence_links", "data_links", "assumptions", "method", "constraints", "equity_assessment", "uncertainty", "missing_data", "exclusions", "review", "decision", "monitoring"],
+        "properties": {
+          "decision_id": {"type": "string", "minLength": 1},
+          "title": {"type": "string", "minLength": 1},
+          "question": {"type": "string", "minLength": 1},
+          "status": {"enum": ["proposed", "evidence_review", "on_hold", "reviewed", "approved", "rejected", "superseded"]},
+          "geography": {"type": "object", "required": ["analysis_unit", "boundary_dataset_id", "boundary_version"], "properties": {"analysis_unit": {"type": "string"}, "boundary_dataset_id": {"type": "string"}, "boundary_version": {"type": "string"}}, "additionalProperties": false},
+          "options": {"type": "array", "items": {"type": "object", "required": ["option_id", "description", "disposition"], "properties": {"option_id": {"type": "string"}, "description": {"type": "string"}, "disposition": {"enum": ["considered", "shortlisted", "excluded", "selected", "status_quo"]}, "reason": {"type": "string"}}, "additionalProperties": false}},
+          "evidence_links": {"type": "array", "items": {"type": "object", "required": ["evidence_id", "source_version", "limitations"], "properties": {"evidence_id": {"type": "string"}, "source_version": {"type": "string"}, "limitations": {"type": "array", "items": {"type": "string"}}}, "additionalProperties": false}},
+          "data_links": {"type": "array", "items": {"type": "object", "required": ["dataset_id", "version", "validation_status"], "properties": {"dataset_id": {"type": "string"}, "version": {"type": "string"}, "file_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}, "processing_run_id": {"type": "string"}, "validation_status": {"enum": ["planned", "assessed", "downloaded", "verified", "rejected"]}}, "additionalProperties": false}},
+          "assumptions": {"type": "array", "items": {"type": "object", "required": ["assumption_id", "description", "origin", "validation_status", "owner"], "properties": {"assumption_id": {"type": "string"}, "description": {"type": "string"}, "value": {}, "range": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}, "unit": {"type": "string"}, "reference_period": {"type": "string"}, "origin": {"enum": ["user_supplied", "literature_derived", "expert_elicited", "scenario_only"]}, "source_or_rationale": {"type": "string"}, "owner": {"type": "string"}, "recorded_date": {"type": "string", "format": "date"}, "validation_status": {"enum": ["unvalidated", "partially_validated", "validated"]}, "consequence_if_wrong": {"type": "string"}}, "additionalProperties": false}},
+          "method": {"type": "object", "required": ["description", "version", "parameters"], "properties": {"description": {"type": "string"}, "version": {"type": "string"}, "parameters": {"type": "object"}, "software_version": {"type": "string"}, "analysis_run_id": {"type": "string"}}, "additionalProperties": false},
+          "constraints": {"type": "array", "items": {"type": "object", "required": ["constraint", "status"], "properties": {"constraint": {"type": "string"}, "status": {"enum": ["pass", "fail", "pending", "not_applicable"]}, "evidence": {"type": "string"}, "owner": {"type": "string"}}, "additionalProperties": false}},
+          "equity_assessment": {"type": "object", "required": ["status", "assessment_id", "unresolved_impacts"], "properties": {"status": {"enum": ["not_assessed", "blocked", "provisional", "reviewed"]}, "assessment_id": {"type": "string"}, "unresolved_impacts": {"type": "array", "items": {"type": "string"}}}, "additionalProperties": false},
+          "uncertainty": {"type": "array", "items": {"type": "string"}},
+          "missing_data": {"type": "array", "items": {"type": "string"}},
+          "exclusions": {"type": "array", "items": {"type": "object", "required": ["item", "reason"], "properties": {"item": {"type": "string"}, "reason": {"type": "string"}}, "additionalProperties": false}},
+          "review": {"type": "object", "required": ["reviewer", "review_date", "comments", "unresolved_conditions"], "properties": {"reviewer": {"type": "string"}, "review_date": {"type": "string", "format": "date"}, "comments": {"type": "string"}, "unresolved_conditions": {"type": "array", "items": {"type": "string"}}}, "additionalProperties": false},
+          "decision": {"type": "object", "required": ["outcome", "decision_maker", "rationale", "conditions"], "properties": {"outcome": {"enum": ["pending", "approved", "rejected", "deferred"]}, "decision_maker": {"type": "string"}, "rationale": {"type": "string"}, "conditions": {"type": "array", "items": {"type": "string"}}, "decision_date": {"type": "string", "format": "date"}, "dissent": {"type": "array", "items": {"type": "string"}}}, "additionalProperties": false},
+          "monitoring": {"type": "array", "items": {"type": "object", "required": ["indicator", "owner", "cadence", "review_trigger"], "properties": {"indicator": {"type": "string"}, "owner": {"type": "string"}, "cadence": {"type": "string"}, "review_trigger": {"type": "string"}, "baseline": {"type": "string"}}, "additionalProperties": false}},
+          "supersedes": {"type": "string"}
+        }
+      }
+    }
+  }
+}

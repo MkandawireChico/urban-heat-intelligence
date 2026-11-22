@@ -80,3 +80,8 @@ A React + TypeScript application foundation is implemented under `web/`. It prov
 7. Scenario and uncertainty analysis.
 8. API and map interface.
 9. Local review, validation, and deployment.
+
+
+### Equity assessment and decision traceability
+
+The equity assessment is governed by explicit metric definitions, population denominators, source and spatial compatibility gates, privacy checks and review states. No equity metric is calculated from missing or unverified inputs. Composite equity scoring is deferred. The decision traceability protocol links evidence and data versions, assumptions, methods, constraints, equity review, uncertainty, exclusions, accountable decisions and monitoring. A JSON Schema defines the machine-readable decision-log contract. These additions are protocol and schema foundations; runtime API persistence and interface workflows are future work.
