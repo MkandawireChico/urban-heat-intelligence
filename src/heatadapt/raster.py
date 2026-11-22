@@ -196,7 +196,12 @@ def inspect_worldpop_population_raster(
             raise ValueError("WorldPop raster must use a finite north-up, unrotated grid")
 
         bounds = source.bounds
-        bounds_wgs84 = [float(bounds.left), float(bounds.bottom), float(bounds.right), float(bounds.top)]
+        bounds_wgs84 = [
+            float(bounds.left),
+            float(bounds.bottom),
+            float(bounds.right),
+            float(bounds.top),
+        ]
         if (
             bounds.left < -180
             or bounds.right > 180
