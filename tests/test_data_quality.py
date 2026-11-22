@@ -95,3 +95,11 @@ def test_missing_quality_inputs_are_marked_not_assessed() -> None:
             "raster_nodata",
         }
     )
+
+
+def test_invalid_geometry_count_cannot_exceed_feature_count() -> None:
+    result = assess(feature_count=5, invalid_geometry_count=6)
+
+    check = next(item for item in result.checks if item.check_id == "invalid_geometries")
+    assert check.status == "fail"
+    assert result.decision_gate == "hold"
