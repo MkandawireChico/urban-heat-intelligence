@@ -714,6 +714,87 @@ def calculate_equity(request: EquityMetricRequest) -> EquityMetricResponse:
     )
 
 
+
+@app.post(
+    "/api/v1/decisions",
+    response_model=DecisionRecordEnvelope,
+    status_code=201,
+    tags=["decisions"],
+)
+def create_decision(request: DecisionRecordWrite) -> dict[str, Any]:
+    """Create a schema-validated decision and immutable version-one event."""
+    try:
+        return create_decision_record(request.record)
+    except DecisionConflictError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except DecisionRecordError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/decisions",
+    response_model=list[DecisionRecordEnvelope],
+    tags=["decisions"],
+)
+def list_decisions() -> list[dict[str, Any]]:
+    """List current decision versions."""
+    return list_decision_records()
+
+
+@app.get(
+    "/api/v1/decisions/{decision_id}",
+    response_model=DecisionRecordEnvelope,
+    tags=["decisions"],
+)
+def read_decision(decision_id: str) -> dict[str, Any]:
+    """Read the latest version of one decision record."""
+    record = get_decision_record(decision_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Decision record not found")
+    return record
+
+
+@app.put(
+    "/api/v1/decisions/{decision_id}",
+    response_model=DecisionRecordEnvelope,
+    tags=["decisions"],
+)
+def revise_decision(
+    decision_id: str,
+    request: DecisionRecordUpdate,
+) -> dict[str, Any]:
+    """Append a new version; prior audit events are preserved."""
+    try:
+        return update_decision_record(
+            decision_id,
+            request.record,
+            request.expected_version,
+        )
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail="Decision record not found") from error
+    except DecisionConflictError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except DecisionRecordError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/decisions/{decision_id}/history",
+    response_model=DecisionHistoryResponse,
+    tags=["decisions"],
+)
+def read_decision_history(decision_id: str) -> dict[str, Any]:
+    """Return the version history and whether its hash chain verifies."""
+    events = get_decision_history(decision_id)
+    if events is None:
+        raise HTTPException(status_code=404, detail="Decision record not found")
+    return {
+        "decision_id": decision_id,
+        "verified": verify_decision_history(decision_id),
+        "events": events,
+    }
+
+
 @app.post(
     "/api/v1/data-quality/assess",
     response_model=DataQualityAssessmentResponse,
