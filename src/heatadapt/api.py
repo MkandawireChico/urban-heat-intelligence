@@ -83,7 +83,8 @@ def readiness_label(status: Status) -> tuple[str, str]:
         ),
         "downloaded": (
             "Downloaded · validation pending",
-            "A copy is recorded, but download does not establish authority or analytical suitability.",
+            "A copy is recorded, but download does not establish authority "
+            "or analytical suitability.",
         ),
         "verified": (
             "Verified",
