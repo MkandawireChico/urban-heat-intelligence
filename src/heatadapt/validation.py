@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 from collections.abc import Sequence
 
 from heatadapt.catalogue import load_catalogue
@@ -129,10 +130,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ],
             }
             if args.output:
-                output_path = __import__("pathlib").Path(args.output)
+                output_path = Path(args.output)
                 output_path.parent.mkdir(parents=True, exist_ok=True)
                 output_path.write_text(
-                    json.dumps(result, indent=2, sort_keys=True) + "\\n",
+                    json.dumps(result, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8",
                 )
         elif args.command == "inspect-worldpop-raster":
