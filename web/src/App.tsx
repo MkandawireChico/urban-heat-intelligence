@@ -6,7 +6,7 @@ import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Activity, BarChart3, BookOpen, Check,
   ChevronDown, ChevronRight, CircleHelp, ClipboardList, Database,
-  Download, FileCheck2, Globe2, Layers3, Leaf, Map, Menu, Search,
+  Download, FileCheck2, Leaf, Map, Menu, Search,
   Settings2, ShieldCheck, SlidersHorizontal, Sparkles, ThermometerSun,
   Trees, Users, X, AlertCircle, Clock3, Info,
 } from "lucide-react";
