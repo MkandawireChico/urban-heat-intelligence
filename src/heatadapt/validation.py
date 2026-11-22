@@ -30,6 +30,19 @@ def _parser() -> argparse.ArgumentParser:
     inspect_parser.add_argument("path", help="Path to a GeoJSON FeatureCollection")
     inspect_parser.add_argument("--id-field", default="source_id")
     inspect_parser.add_argument("--name-field", default="ward_name")
+
+    worldpop_parser = subparsers.add_parser(
+        "inspect-worldpop-raster",
+        help="Inspect WorldPop GeoTIFF bytes, grid, NoData and population values",
+    )
+    worldpop_parser.add_argument("path", help="Path to a WorldPop people-per-cell GeoTIFF")
+    worldpop_parser.add_argument("--expected-total-population", type=float)
+    worldpop_parser.add_argument(
+        "--expected-bounds",
+        nargs=4,
+        type=float,
+        metavar=("WEST", "SOUTH", "EAST", "NORTH"),
+    )
     csv_parser = subparsers.add_parser(
         "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
     )
@@ -71,6 +84,36 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ],
             }
             if result["valid_csv_structure"] is False:
+                exit_code = 1
+
+        elif args.command == "inspect-worldpop-raster":
+            from heatadapt.raster import inspect_worldpop_population_raster
+
+            expected_bounds = (
+                tuple(args.expected_bounds) if args.expected_bounds is not None else None
+            )
+            inspection = inspect_worldpop_population_raster(
+                args.path,
+                expected_total_population=args.expected_total_population,
+                expected_bounds=expected_bounds,
+            )
+            result = {
+                "valid_raster_structure": inspection["valid_pixel_count"] > 0,
+                "decision_gate": (
+                    "review_required" if inspection["valid_pixel_count"] > 0 else "hold"
+                ),
+                **inspection,
+                "limitations": [
+                    "The checksum identifies file bytes; it does not authenticate the publisher.",
+                    "EPSG:4326 metadata and coordinate bounds do not prove positional accuracy.",
+                    "Population values are modelled people-per-cell estimates, not census counts.",
+                    "NoData cells are excluded, not imputed. Valid zero cells remain in the sum.",
+                    "No ward aggregation, reprojection, resampling or boundary alignment was performed.",
+                    "An expected-total difference is descriptive; no tolerance threshold is assumed.",
+                    "Source authority, licence compliance and fitness for a named planning use require review.",
+                ],
+            }
+            if result["valid_raster_structure"] is False:
                 exit_code = 1
         elif args.command == "inspect-geojson":
             geojson_inspection = inspect_boundary_geojson(
