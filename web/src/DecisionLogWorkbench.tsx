@@ -23,7 +23,20 @@ type DecisionRecord = {
   monitoring: { indicator: string; owner: string; cadence: string; review_trigger: string }[];
 };
 type Envelope = { decision_id: string; version: number; record_hash: string; record: DecisionRecord };
+type AuditEquityItem = { analysis_run_id?: string; result?: { metric_id?: string; status?: string; value?: number | null } };
+type AuditScenarioItem = { analysis_run_id?: string; result?: { scenario_count?: number; results?: unknown[] } };
 type History = { decision_id: string; verified: boolean; events: { version: number; action: string; event_hash: string; recorded_at: string; record: DecisionRecord }[] };
+
+function getAuditAttachments(record: DecisionRecord) {
+  const parameters = record.method.parameters;
+  const rawScenario = parameters.scenario_sensitivity;
+  const scenario = typeof rawScenario === "object" && rawScenario !== null
+    ? rawScenario as AuditScenarioItem
+    : null;
+  const rawEquity = parameters.equity_assessments;
+  const equity = Array.isArray(rawEquity) ? rawEquity as AuditEquityItem[] : [];
+  return { scenario, equity };
+}
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
@@ -142,7 +155,17 @@ export default function DecisionLogWorkbench() {
     </section>
     {history && <section className="decision-history">
       <div className="decision-list-heading"><div><h3>Audit history · {history.decision_id}</h3><p>Append-only version events and integrity check.</p></div><span className={history.verified ? "decision-verified" : "decision-unverified"}>{history.verified ? "Chain verified" : "Verification failed"}</span></div>
-      {history.events.map(event => <article className="decision-event" key={event.version}><span>VERSION {event.version} · {event.action.toUpperCase()}</span><strong>{event.record.status.replace(/_/g, " ")}</strong><small>{new Date(event.recorded_at).toLocaleString()}</small><code>{event.event_hash}</code></article>)}
+      {history.events.map(event => {
+        const attachments = getAuditAttachments(event.record);
+        return <article className="decision-event" key={event.version}>
+          <span>VERSION {event.version} · {event.action.toUpperCase()}</span>
+          <strong>{event.record.status.replace(/_/g, " ")}</strong>
+          <small>{new Date(event.recorded_at).toLocaleString()}</small>
+          {attachments.scenario && <div className="decision-event-attachment"><b>Scenario sensitivity</b><span>{attachments.scenario.result?.scenario_count ?? "?"} scenarios · {attachments.scenario.result?.results?.length ?? 0} options · {attachments.scenario.analysis_run_id ?? "run ID unavailable"}</span></div>}
+          {attachments.equity.map((item, index) => <div className="decision-event-attachment" key={item.analysis_run_id ?? index}><b>Equity assessment · {item.result?.metric_id ?? "metric"}</b><span>{item.result?.status?.replace(/_/g, " ") ?? "status unavailable"} · {item.analysis_run_id ?? "run ID unavailable"}</span></div>)}
+          <code>{event.event_hash}</code>
+        </article>;
+      })}
     </section>}
   </div>;
 }
