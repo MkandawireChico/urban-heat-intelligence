@@ -99,6 +99,7 @@ class RankSensitivity:
     option_id: str
     area_id: str
     intervention_type: str
+    evidence_confidence: float
     scenario_ranks: dict[str, int]
     scenario_scores: dict[str, float]
     best_rank: int
@@ -155,6 +156,9 @@ def compare_weight_scenarios(
                 option_id=option_id,
                 area_id=option.area_id,
                 intervention_type=option.intervention_type,
+                evidence_confidence=next(
+                    area.data_confidence for area in areas if area.area_id == option.area_id
+                ),
                 scenario_ranks=ranks,
                 scenario_scores=scores_by_option[option_id],
                 best_rank=min(rank_values),
