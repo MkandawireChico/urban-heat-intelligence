@@ -138,7 +138,8 @@ def assess_metadata(
         else:
             checks.append(QualityCheck(
                 "feature_count", "Vector feature count", "pass",
-                f"{feature_count} features reported; uniqueness and completeness are not established.",
+                f"{feature_count} features reported; uniqueness and completeness "
+                "are not established.",
             ))
     else:
         checks.append(QualityCheck(
@@ -173,10 +174,15 @@ def assess_metadata(
         ))
 
     if missing_required_count is not None or required_value_count is not None:
-        if missing_required_count is None or required_value_count is None or required_value_count <= 0:
+        if (
+            missing_required_count is None
+            or required_value_count is None
+            or required_value_count <= 0
+        ):
             checks.append(QualityCheck(
                 "required_attributes", "Required attribute completeness", "warning",
-                "Missing and total required-value counts must both be supplied, with a positive total.",
+                "Missing and total required-value counts must both be supplied, "
+                "with a positive total.",
             ))
         elif missing_required_count > required_value_count:
             checks.append(QualityCheck(
@@ -189,7 +195,8 @@ def assess_metadata(
             checks.append(QualityCheck(
                 "required_attributes", "Required attribute completeness",
                 "pass" if missing_required_count == 0 else "warning",
-                f"{missing_required_count} of {required_value_count} required values missing ({missing_pct:.1f}%).",
+                f"{missing_required_count} of {required_value_count} required values "
+                f"missing ({missing_pct:.1f}%).",
             ))
     else:
         checks.append(QualityCheck(
@@ -232,9 +239,13 @@ def assess_metadata(
         checksum_verified=False,
         checks=tuple(checks),
         limitations=(
-            "The API assessed submitted metadata and summary counts; it did not read or inspect the file.",
-            "The SHA-256 digest format was checked, but the digest was not recomputed from file bytes.",
-            "A passing check does not establish source authority, licence compliance, positional accuracy, topology, completeness or fitness for a particular analysis.",
+            "The API assessed submitted metadata and summary counts; "
+            "it did not read or inspect the file.",
+            "The SHA-256 digest format was checked, but the digest was not "
+            "recomputed from file bytes.",
+            "A passing check does not establish source authority, licence compliance, "
+            "positional accuracy, topology, completeness or fitness for a "
+            "particular analysis.",
             "No automated verification or promotion to the verified catalogue state occurs.",
         ),
     )
