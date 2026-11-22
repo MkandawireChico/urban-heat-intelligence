@@ -1,0 +1,107 @@
+# Data intake and quality assessment
+
+## Scope
+
+The intake pipeline separates source discovery, file acquisition, structural validation, quality screening and analytical approval. These are different states. A file being downloaded or having a well-formed checksum string does not establish that the file is authentic, authoritative, complete or suitable for a specific analysis.
+
+## Acquisition states
+
+| State | Meaning |
+| --- | --- |
+| planned | Source identified; no local copy recorded |
+| assessed | Source metadata and intended use reviewed |
+| downloaded | Local copy obtained; validation remains pending |
+| verified | Documented checks for a named purpose have passed |
+| rejected | Source is not approved for the registered purpose |
+
+The catalogue status is not changed automatically by the metadata assessment endpoint.
+
+## Existing intake commands
+
+The `heatadapt-data-intake` CLI supports:
+
+- `worldpop`: request modelled population aggregates for polygon features.
+- `worldpop-raster`: retrieve a clipped WorldPop people-per-cell GeoTIFF.
+- `landsat`: discover Landsat Collection 2 Level-2 scenes through STAC without downloading imagery.
+
+The CLI records input boundary hashes and retrieval metadata in generated outputs. Do not interpret a successful request as validation of source authority or suitability. Network retrieval and large raster processing are separate from the metadata-only API assessment.
+
+## Metadata quality assessment API
+
+`POST /api/v1/data-quality/assess` accepts file identity metadata and optional summary counts from an independent validation process.
+
+Required fields:
+- `dataset_id`
+- `file_name`
+- `file_size_bytes`
+- `sha256` (64 hexadecimal characters)
+- `retrieved_date`
+
+Optional fields:
+- `data_start`, `data_end`
+- `declared_crs`, `expected_crs`
+- `feature_count`, `invalid_geometry_count`
+- `missing_required_count`, `required_value_count`
+- `nodata_cell_count`, `total_cell_count`
+
+The endpoint returns individual checks as pass, warning, fail or not assessed. It does not calculate a single quality score.
+
+### Decision gate
+
+- `hold`: a blocking issue was identified, such as an invalid digest format, non-positive file size, reversed/future observation dates, CRS mismatch, zero reported features, invalid geometries or impossible count relationships.
+- `review_required`: no blocking issue was identified in the supplied fields. A human review is still required.
+
+Missing checks remain `not_assessed`. A non-zero missing-value or NoData count is reported as a warning with its denominator. Thresholds are not silently assumed.
+
+## Verification boundaries
+
+The current endpoint does not receive file bytes. It does not:
+- Recompute SHA-256 from the file.
+- Open GeoTIFF, GeoPackage, shapefile, CSV or GeoJSON content.
+- Inspect coordinate metadata, geometry topology, raster masks or actual attribute values.
+- Check source signatures, authority, licensing or chain of custody.
+- Persist an immutable report or update catalogue status.
+
+The digest is recorded and its string format checked only. A CRS comparison is based on supplied labels. Geometry, attribute and NoData counts are user-submitted summaries. The UI therefore calls the result a metadata assessment, not file verification.
+
+## Required next-stage file validators
+
+Before a dataset is promoted to verified, a file-aware validator should independently:
+1. Read file bytes and recompute SHA-256.
+2. Identify the actual format and reject extension/content mismatches.
+3. Read CRS from the file and compare the full CRS definition, not only an untrusted label.
+4. Inspect spatial bounds, geometry validity, feature IDs, duplicates and required fields.
+5. Check raster dimensions, transform, resolution, band units, masks, NoData and scale/offset metadata.
+6. Check temporal coverage, duplicate observations and gaps.
+7. Compare coverage against the approved study boundary and record the method.
+8. Confirm licence, attribution, source version and permitted reuse.
+9. Produce a versioned report with tool versions, parameters, timestamps and file hash.
+10. Obtain reviewer approval for a named analytical purpose.
+
+## Dataset-specific checks
+
+### Administrative boundaries
+Confirm custodian, legal or planning status, administrative hierarchy, effective date, CRS, feature count, unique identifiers, geometry validity, topology, gaps, overlaps and boundary lineage. A structurally valid polygon file is not proof of legal authority.
+
+### WorldPop
+Record product release, year, population type, age/sex layer where relevant, pixel resolution, CRS, NoData, units, download endpoint, file hash and dataset DOI. Modelled population counts are not household registers or real-time counts.
+
+### Landsat
+Record sensor, collection, processing level, product ID, acquisition time, cloud cover, QA_PIXEL and QA_RADSAT handling, scale and offset, pixel size, projection, valid-pixel fraction and compositing method. Land-surface temperature is not air temperature or personal heat exposure.
+
+### Tabular indicators
+Record encoding, delimiter, decimal convention, units, missing-value codes, duplicate keys, geographic join keys, reference period, disclosure constraints and source definitions.
+
+## Reproducibility and retention
+
+Every production transformation should record:
+- Input dataset IDs and SHA-256 hashes.
+- Source versions and retrieval timestamps.
+- Code commit and dependency versions.
+- CRS and resampling method.
+- Spatial and temporal filters.
+- NoData and QA masking rules.
+- Aggregation and denominator definitions.
+- Output hash and validation report reference.
+
+Do not overwrite source files. Preserve raw inputs as immutable originals and write derived outputs to versioned locations. Access controls and retention periods must follow source licence and applicable data governance requirements.
