@@ -5,6 +5,7 @@ import DatasetRegister from "./DatasetRegister";
 import WardProfiles from "./WardProfiles";
 import InterventionLibrary from "./InterventionLibrary";
 import ScenarioWorkbench from "./ScenarioWorkbench";
+import EvidenceLibrary from "./EvidenceLibrary";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Activity, BarChart3, BookOpen, Check,
