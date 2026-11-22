@@ -319,7 +319,9 @@ def get_boundary() -> BoundaryResponse:
         "boundary_id": "blantyre-wards-world-bank-2018",
         "name": "Blantyre ward boundaries",
         "source_name": "World Bank Malawi City Extents",
-        "source_url": "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents",
+        "source_url": (
+            "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents"
+        ),
         "download_url": (
             "https://datacatalogfiles.worldbank.org/ddh-published/0042046/1/"
             "DR0052566/mwi_blantyrecity.zip"
