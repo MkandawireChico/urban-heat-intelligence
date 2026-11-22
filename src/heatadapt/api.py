@@ -21,7 +21,7 @@ from heatadapt.geojson import validate_boundary_geojson
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue.json"
-DEFAULT_BOUNDARY_PATH = PROJECT_ROOT / "data" / "boundaries" / "blantyre_wards.geojson"
+DEFAULT_BOUNDARY_PATH = PROJECT_ROOT / "data" / "boundaries" / "processed" / "blantyre_wards_2018.geojson"
 
 Status = Literal["planned", "assessed", "downloaded", "verified", "rejected"]
 BoundaryStatus = Literal["missing", "available", "invalid"]
