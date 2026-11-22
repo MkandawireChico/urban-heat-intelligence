@@ -77,4 +77,4 @@ class ScoringWeights:
         if any(not isfinite(value) or value < 0 for value in values):
             raise ValueError("Scoring weights must not be negative")
         if not isfinite(sum(values)) or sum(values) <= 0:
-            raise ValueError("At least one scoring weight must be positive")
+            raise ValueError("Scoring weights must have a finite, positive total")
