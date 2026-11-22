@@ -203,3 +203,16 @@ no valid cells receives a null estimate. The sidecar checksum must match the
 raster bytes and, when the boundary is supplied, its recorded boundary hash
 must match. Overlapping polygons can double-count cells. This is a screening
 aggregation, not an authoritative census or proof of ward boundary status.
+
+
+Ward-level Landsat surface-temperature summaries:
+
+```bash
+heatadapt-validate summarise-lst-by-area \
+  data/processed/blantyre-lst-median.tif \
+  data/boundaries/blantyre-wards.geojson \
+  --id-field ward_code \
+  --output data/processed/ward-lst-summary.json
+```
+
+This command requires a processed Celsius LST raster with explicit pipeline metadata. It reports valid-pixel coverage and distribution statistics by polygon. Satellite land-surface temperature is not air temperature or personal heat exposure.
