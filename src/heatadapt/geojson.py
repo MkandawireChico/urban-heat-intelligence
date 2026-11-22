@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from dataclasses import dataclass
@@ -18,6 +19,22 @@ class BoundarySummary:
     feature_count: int
     geometry_types: tuple[str, ...]
     bounds: tuple[float, float, float, float]
+
+
+
+@dataclass(frozen=True, slots=True)
+class GeoJSONInspection:
+    """File-aware GeoJSON inspection summary; not a topology or authority certificate."""
+
+    file_size_bytes: int
+    sha256: str
+    feature_count: int
+    geometry_types: tuple[str, ...]
+    bounds_wgs84: tuple[float, float, float, float]
+    unique_id_count: int
+    missing_id_count: int
+    missing_name_count: int
+    duplicate_ids: tuple[str, ...]
 
 
 def _positions(value: object) -> list[Position]:
@@ -88,4 +105,55 @@ def validate_boundary_geojson(path: str | Path) -> BoundarySummary:
         feature_count=len(features),
         geometry_types=tuple(sorted(geometry_types)),
         bounds=(min(longitudes), min(latitudes), max(longitudes), max(latitudes)),
+    )
+
+
+def inspect_boundary_geojson(
+    path: str | Path,
+    *,
+    id_field: str = "source_id",
+    name_field: str = "ward_name",
+) -> GeoJSONInspection:
+    """Inspect actual GeoJSON bytes, calculate SHA-256 and report identifier completeness."""
+    source = Path(path)
+    raw = source.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"Invalid GeoJSON JSON: {error}") from error
+
+    summary = validate_boundary_geojson(source)
+    features = payload["features"]
+    identifiers: list[str] = []
+    missing_id_count = 0
+    missing_name_count = 0
+    for index, feature in enumerate(features):
+        properties = feature.get("properties") or {}
+        feature_id = feature.get("id", properties.get(id_field))
+        if feature_id is None or not str(feature_id).strip():
+            missing_id_count += 1
+        else:
+            identifiers.append(str(feature_id).strip())
+        name = properties.get(name_field)
+        if name is None or not str(name).strip():
+            missing_name_count += 1
+
+    seen: set[str] = set()
+    duplicates: set[str] = set()
+    for identifier in identifiers:
+        if identifier in seen:
+            duplicates.add(identifier)
+        seen.add(identifier)
+
+    return GeoJSONInspection(
+        file_size_bytes=len(raw),
+        sha256=digest,
+        feature_count=summary.feature_count,
+        geometry_types=summary.geometry_types,
+        bounds_wgs84=summary.bounds,
+        unique_id_count=len(seen),
+        missing_id_count=missing_id_count,
+        missing_name_count=missing_name_count,
+        duplicate_ids=tuple(sorted(duplicates)),
     )
