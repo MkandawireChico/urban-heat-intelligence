@@ -268,7 +268,7 @@ class EvidenceRecordResponse(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def validate_appraisal_record(self) -> "EvidenceRecordResponse":
+    def validate_appraisal_record(self) -> EvidenceRecordResponse:
         if self.review_status == "appraised":
             if self.last_reviewed is None or not self.reviewer_notes.strip():
                 raise ValueError(
@@ -292,7 +292,7 @@ class EvidenceRegisterResponse(BaseModel):
     records: list[EvidenceRecordResponse]
 
     @model_validator(mode="after")
-    def require_unique_evidence_ids(self) -> "EvidenceRegisterResponse":
+    def require_unique_evidence_ids(self) -> EvidenceRegisterResponse:
         identifiers = [record.evidence_id for record in self.records]
         if len(identifiers) != len(set(identifiers)):
             raise ValueError("Evidence record IDs must be unique")
