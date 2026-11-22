@@ -119,7 +119,7 @@ def test_intervention_catalogue_is_reference_only() -> None:
     payload = interventions()
     assert payload.status == "reference_catalogue"
     assert len(payload.interventions) >= 5
-    assert "no Blantyre-specific feasibility" in payload.notice
+    assert "not a systematic evidence review" in payload.notice
     for item in payload.interventions:
         assert item.planning_requirements
         assert item.lifecycle_obligations
