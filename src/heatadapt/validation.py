@@ -65,6 +65,12 @@ def _parser() -> argparse.ArgumentParser:
     composite_parser.add_argument(
         "--observation-count-output", required=True, help="Valid-observation count GeoTIFF"
     )
+    composite_parser.add_argument(
+        "--minimum-observations",
+        type=int,
+        default=1,
+        help="Minimum valid scenes required per output pixel (default: 1)",
+    )
     csv_parser = subparsers.add_parser(
         "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
     )
@@ -156,6 +162,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     args.inputs,
                     args.output,
                     args.observation_count_output,
+                    minimum_observations=args.minimum_observations,
                 ),
                 "limitations": [
                     "Inputs must already be quality-masked and use the same grid and CRS.",
