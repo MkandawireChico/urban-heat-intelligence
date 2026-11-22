@@ -184,3 +184,53 @@ def test_summarise_worldpop_by_area_cli_writes_reproducible_report(tmp_path, cap
     assert saved["areas"][0]["population_estimate_people"] == 10.0
     assert saved["areas"][0]["valid_pixels"] == 2
     assert saved["areas"][0]["zero_population_pixels"] == 1
+
+
+def test_median_composite_cli_writes_median_and_observation_count(tmp_path, capsys):
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    first = tmp_path / "scene-one.tif"
+    second = tmp_path / "scene-two.tif"
+    for path, values, scene_id in [
+        (first, [[10.0, 20.0], [30.0, -9999.0]], "scene-one"),
+        (second, [[20.0, 30.0], [40.0, -9999.0]], "scene-two"),
+    ]:
+        with rasterio.open(
+            path,
+            "w",
+            driver="GTiff",
+            width=2,
+            height=2,
+            count=1,
+            dtype="float32",
+            crs="EPSG:32636",
+            transform=from_origin(600000, 8300000, 30, 30),
+            nodata=-9999.0,
+        ) as dataset:
+            dataset.write(np.asarray(values, dtype="float32"), 1)
+            dataset.update_tags(source_scene_id=scene_id)
+
+    median = tmp_path / "median.tif"
+    counts = tmp_path / "counts.tif"
+    exit_code = main([
+        "median-composite",
+        "--inputs",
+        str(first),
+        str(second),
+        "--output",
+        str(median),
+        "--observation-count-output",
+        str(counts),
+    ])
+    output = json.loads(capsys.readouterr().out)
+
+    assert exit_code == 0
+    assert output["record_type"] == "landsat_median_composite"
+    assert output["input_count"] == 2
+    assert output["processing_mode"] == "native_block_windows"
+    with rasterio.open(median) as dataset:
+        assert dataset.read(1).tolist() == [[15.0, 25.0], [35.0, -9999.0]]
+    with rasterio.open(counts) as dataset:
+        assert dataset.read(1).tolist() == [[2, 2], [2, 0]]
