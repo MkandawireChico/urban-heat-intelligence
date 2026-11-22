@@ -133,7 +133,10 @@ def download_landsat_scene_assets(
         "interpretation": [
             "lwir11 is the Landsat Collection 2 Level-2 surface-temperature band.",
             "qa_pixel and qa_radsat support quality masking before analysis.",
-            "st_qa stores surface-temperature uncertainty and needs an explicit threshold to mask pixels.",
+            (
+                "st_qa stores surface-temperature uncertainty and needs an "
+                "explicit threshold to mask pixels."
+            ),
             "Surface temperature is land-surface temperature, not near-surface air temperature.",
             "SAS signatures are intentionally excluded from this metadata file.",
         ],
