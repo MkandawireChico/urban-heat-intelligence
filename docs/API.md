@@ -25,7 +25,7 @@ The local service listens on `http://127.0.0.1:8000`. Interactive API documentat
 
 ## Boundary configuration
 
-The default boundary path is `data/boundaries/blantyre_wards.geojson`. Set `HEATADAPT_BOUNDARY_GEOJSON` to use a different local GeoJSON FeatureCollection.
+The default boundary path is `data/boundaries/processed/blantyre_wards_2018.geojson`. Set `HEATADAPT_BOUNDARY_GEOJSON` to use a different local GeoJSON FeatureCollection.
 
 The endpoint returns one of three explicit states:
 
