@@ -28,6 +28,8 @@ def process_landsat_surface_temperature(
     qa_pixel_path: str | Path,
     output_path: str | Path,
     qa_radsat_path: str | Path | None = None,
+    st_qa_path: str | Path | None = None,
+    max_st_uncertainty_kelvin: float | None = None,
 ) -> dict[str, int | float | str]:
     """Convert Landsat ST and QA GeoTIFFs into a masked Celsius GeoTIFF.
 
@@ -40,6 +42,13 @@ def process_landsat_surface_temperature(
     input_paths = [Path(st_band_path), Path(qa_pixel_path)]
     if qa_radsat_path is not None:
         input_paths.append(Path(qa_radsat_path))
+    if st_qa_path is not None:
+        input_paths.append(Path(st_qa_path))
+    if max_st_uncertainty_kelvin is not None:
+        if not np.isfinite(max_st_uncertainty_kelvin) or max_st_uncertainty_kelvin < 0:
+            raise ValueError("max_st_uncertainty_kelvin must be finite and non-negative")
+        if st_qa_path is None:
+            raise ValueError("st_qa_path is required when an ST_QA threshold is supplied")
     if output.resolve() in {path.resolve() for path in input_paths}:
         raise ValueError("Output path must differ from every input path")
 
@@ -53,18 +62,44 @@ def process_landsat_surface_temperature(
         if st_src.crs is None:
             raise ValueError("Input rasters must declare a CRS")
 
-        st_dn = st_src.read(1)
-        qa_pixel = qa_src.read(1)
-        invalid = (st_dn == LANDSAT_C2_FILL_VALUE) | (
-            (qa_pixel & LANDSAT_C2_EXCLUDED_QA_PIXEL_BITS) != 0
+        st_band = st_src.read(1, masked=True)
+        qa_band = qa_src.read(1, masked=True)
+        st_dn = np.asarray(st_band.data)
+        qa_pixel = np.asarray(qa_band.data)
+        invalid = (
+            np.ma.getmaskarray(st_band)
+            | np.ma.getmaskarray(qa_band)
+            | ~np.isfinite(st_dn)
+            | ~np.isfinite(qa_pixel)
+            | (st_dn == LANDSAT_C2_FILL_VALUE)
+            | ((qa_pixel.astype(np.uint32) & LANDSAT_C2_EXCLUDED_QA_PIXEL_BITS) != 0)
         )
+        if st_qa_path is not None:
+            with rasterio.open(st_qa_path) as st_qa_src:
+                if st_qa_src.count != 1:
+                    raise ValueError("ST_QA input must contain one band")
+                _require_matching_grid(st_src, st_qa_src, "ST_QA")
+                st_qa_band = st_qa_src.read(1, masked=True)
+                st_qa_values = np.asarray(st_qa_band.data, dtype=np.float32)
+                st_qa_invalid = (
+                    np.ma.getmaskarray(st_qa_band) | ~np.isfinite(st_qa_values)
+                )
+                if max_st_uncertainty_kelvin is not None:
+                    uncertainty_kelvin = st_qa_values * 0.01
+                    invalid |= st_qa_invalid | (
+                        uncertainty_kelvin > max_st_uncertainty_kelvin
+                    )
 
         if qa_radsat_path is not None:
             with rasterio.open(qa_radsat_path) as qa_radsat_src:
                 if qa_radsat_src.count != 1:
                     raise ValueError("QA_RADSAT input must contain one band")
                 _require_matching_grid(st_src, qa_radsat_src, "QA_RADSAT")
-                invalid |= qa_radsat_src.read(1) != 0
+                saturation_band = qa_radsat_src.read(1, masked=True)
+                invalid |= (
+                    np.ma.getmaskarray(saturation_band)
+                    | (np.asarray(saturation_band.data) != 0)
+                )
 
         temperature_c = (
             st_dn.astype(np.float32) * LANDSAT_C2_ST_SCALE
@@ -97,6 +132,13 @@ def process_landsat_surface_temperature(
                 kelvin_to_celsius_offset=str(KELVIN_TO_CELSIUS),
                 masked_qa_pixel_bits="0,1,2,3,4,5",
                 qa_radsat_applied=str(qa_radsat_path is not None).lower(),
+                st_qa_applied=str(st_qa_path is not None).lower(),
+                st_qa_threshold_kelvin=(
+                    str(max_st_uncertainty_kelvin)
+                    if max_st_uncertainty_kelvin is not None
+                    else "not_applied"
+                ),
+                st_qa_scale_factor_kelvin="0.01",
                 interpretation_limit=(
                     "Land-surface temperature at satellite overpass; "
                     "not air temperature or personal heat exposure"
