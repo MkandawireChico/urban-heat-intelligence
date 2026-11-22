@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "status": "reference_catalogue",
-  "notice": "This catalogue describes intervention types for planning discussion. It contains no Blantyre-specific feasibility assessment, measured cooling effect, unit cost, or health-impact estimate.",
+  "notice": "This is a generic planning checklist, not a systematic evidence review or a Blantyre-specific recommendation. It contains no local feasibility assessment, measured cooling effect, unit cost, or health-impact estimate.",
   "interventions": [
     {
       "intervention_id": "urban-tree-canopy",
