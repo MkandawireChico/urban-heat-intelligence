@@ -194,3 +194,90 @@ def test_worldpop_population_aggregation_requires_worldpop_geographic_grid(tmp_p
 
     with pytest.raises(ValueError, match="EPSG:4326"):
         summarise_worldpop_population_by_area(raster, areas, "ward_code")
+
+
+def _write_landsat_temperature(path, values, *, nodata=-9999.0):
+    array = np.asarray(values, dtype="float32")
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=array.shape[1],
+        height=array.shape[0],
+        count=1,
+        dtype="float32",
+        crs="EPSG:32636",
+        transform=from_origin(0, 2, 1, 1),
+        nodata=nodata,
+    ) as dataset:
+        dataset.write(array, 1)
+        dataset.update_tags(
+            1,
+            units="degrees_Celsius",
+            quantity="satellite_land_surface_temperature",
+        )
+
+
+def test_landsat_temperature_summary_reports_coverage_and_distribution(tmp_path):
+    from heatadapt.zonal import summarise_landsat_temperature_by_area
+
+    raster = tmp_path / "lst.tif"
+    boundary = tmp_path / "wards.geojson"
+    boundary.write_text("boundary source bytes", encoding="utf-8")
+    _write_landsat_temperature(raster, [[20, 22], [24, -9999]])
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["north", "south"]},
+        geometry=[box(0, 1, 2, 2), box(0, 0, 2, 1)],
+        crs="EPSG:32636",
+    )
+
+    result = summarise_landsat_temperature_by_area(
+        raster, areas, "ward_code", boundary_file=boundary
+    )
+
+    assert result[0]["status"] == "review_required"
+    assert result[0]["valid_pixels"] == 2
+    assert result[0]["valid_fraction"] == 1.0
+    assert result[0]["mean_celsius"] == 21.0
+    assert result[0]["median_celsius"] == 21.0
+    assert result[0]["p90_celsius"] == 21.8
+    assert result[1]["valid_pixels"] == 1
+    assert result[1]["valid_fraction"] == 0.5
+    assert result[1]["median_celsius"] == 24.0
+    assert result[0]["raster_sha256"]
+    assert result[0]["boundary_sha256"] == result[1]["boundary_sha256"]
+
+
+def test_landsat_temperature_summary_requires_pipeline_unit_metadata(tmp_path):
+    import pytest
+
+    from heatadapt.zonal import summarise_landsat_temperature_by_area
+
+    raster = tmp_path / "unlabelled.tif"
+    _write_raster(raster, [[20, 22]])
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["A"]},
+        geometry=[box(0, 1, 2, 2)],
+        crs="EPSG:32636",
+    )
+
+    with pytest.raises(ValueError, match="degrees_Celsius"):
+        summarise_landsat_temperature_by_area(raster, areas, "ward_code")
+
+
+def test_landsat_temperature_summary_returns_null_for_no_valid_pixels(tmp_path):
+    from heatadapt.zonal import summarise_landsat_temperature_by_area
+
+    raster = tmp_path / "empty-lst.tif"
+    _write_landsat_temperature(raster, [[-9999, -9999]])
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["empty"]},
+        geometry=[box(0, 1, 2, 2)],
+        crs="EPSG:32636",
+    )
+
+    result = summarise_landsat_temperature_by_area(raster, areas, "ward_code")
+
+    assert result[0]["status"] == "no_valid_pixels"
+    assert result[0]["valid_fraction"] == 0.0
+    assert result[0]["median_celsius"] is None
