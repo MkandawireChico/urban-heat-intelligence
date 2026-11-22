@@ -66,7 +66,7 @@ export default function DataQualityWorkbench() {
         <label>Dataset ID<input name="dataset_id" required maxLength={120} placeholder="e.g. worldpop-population"/></label>
         <label>File name<input name="file_name" required maxLength={255} placeholder="population_2025.tif"/></label>
         <label>File size (bytes)<input name="file_size_bytes" type="number" min="1" required placeholder="File size in bytes"/></label>
-        <label>Retrieval date<input name="retrieved_date" type="date" required defaultValue="2026-11-22"/></label>
+        <label>Retrieval date<input name="retrieved_date" type="date" required/></label>
         <label className="quality-field-wide">SHA-256 digest<input name="sha256" required pattern="[a-fA-F0-9]{64}" minLength={64} maxLength={64} placeholder="64 hexadecimal characters"/></label>
       </div></div>
       <div className="quality-form-section"><h3>Spatial and temporal reference</h3><div className="quality-fields">
