@@ -133,3 +133,12 @@ npm run dev
 The web application runs at `http://localhost:5173`. The API runs at `http://127.0.0.1:8000`.
 
 The current frontend is an application foundation. It includes the main navigation and module workspaces, and reads data-readiness information from the API. It does not yet display spatial measurements or intervention results. See [the API contract](docs/API.md).
+
+
+## Planning and scenario workspaces
+
+The adaptation workspace reads the generic intervention reference catalogue from `data/interventions.json`. It documents planning requirements, lifecycle obligations, equity considerations, evidence needs and monitoring indicators. The catalogue is a planning checklist, not a systematic evidence review or a Blantyre-specific recommendation.
+
+The scenario workspace accepts user-entered normalised planning indicators, intervention assumptions and at least two alternative weight sets. It reports rank variation and undiscounted lifecycle cost using the entered cost unit. All values are user-supplied assumptions unless independently sourced and verified. Scenario counts are not probabilities, and the screening score is not a measured cooling or health effect.
+
+See `docs/SCENARIO_SENSITIVITY.md` for the formula, interpretation rules and known limitations.
