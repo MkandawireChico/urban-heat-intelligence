@@ -28,7 +28,7 @@ type History = { decision_id: string; verified: boolean; events: { version: numb
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
 function makeRecord(title: string, question: string, unit: string, boundaryId: string, boundaryVersion: string): DecisionRecord {
-  const id = `DEC-${Date.now().toString(36).toUpperCase()}`;
+  const id = `DEC-${crypto.randomUUID()}`;
   return {
     decision_id: id,
     title,
@@ -56,8 +56,8 @@ export default function DecisionLogWorkbench() {
   const [title, setTitle] = useState("");
   const [question, setQuestion] = useState("");
   const [unit, setUnit] = useState("Blantyre planning area");
-  const [boundaryId, setBoundaryId] = useState("world-bank-malawi-city-extents");
-  const [boundaryVersion, setBoundaryVersion] = useState("provisional-2018-source");
+  const [boundaryId, setBoundaryId] = useState("");
+  const [boundaryVersion, setBoundaryVersion] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [history, setHistory] = useState<History | null>(null);
   const [error, setError] = useState("");
@@ -125,8 +125,8 @@ export default function DecisionLogWorkbench() {
       <label className="decision-field"><span>Decision question</span><textarea required maxLength={1000} rows={2} value={question} onChange={event => setQuestion(event.target.value)} placeholder="What planning question needs a documented answer?"/></label>
       <div className="decision-fields">
         <label className="decision-field"><span>Analysis unit</span><input required value={unit} onChange={event => setUnit(event.target.value)}/></label>
-        <label className="decision-field"><span>Boundary dataset ID</span><input required value={boundaryId} onChange={event => setBoundaryId(event.target.value)}/></label>
-        <label className="decision-field"><span>Boundary version</span><input required value={boundaryVersion} onChange={event => setBoundaryVersion(event.target.value)}/></label>
+        <label className="decision-field"><span>Boundary dataset ID</span><input required value={boundaryId} onChange={event => setBoundaryId(event.target.value)} placeholder="Enter registered dataset ID"/></label>
+        <label className="decision-field"><span>Boundary version</span><input required value={boundaryVersion} onChange={event => setBoundaryVersion(event.target.value)} placeholder="Enter exact source version"/></label>
       </div>
       <div className="decision-create-footer"><span>New records start as proposed. No approval is implied.</span><button type="submit" disabled={saving}>{saving ? "Saving…" : "Create decision record"}</button></div>
     </form>
