@@ -1,0 +1,144 @@
+import { useMemo, useState } from "react";
+import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import {
+  Activity, ArrowDownRight, ArrowUpRight, BarChart3, BookOpen, Check,
+  ChevronDown, ChevronRight, CircleHelp, ClipboardList, CloudSun, Database,
+  Download, FileCheck2, Filter, Globe2, Layers3, Leaf, Map, Menu, Search,
+  Settings2, ShieldCheck, SlidersHorizontal, Sparkles, ThermometerSun,
+  Trees, Users, X, AlertCircle, Clock3, Info,
+} from "lucide-react";
+
+type NavItem = { label: string; path: string; icon: typeof Activity; group: string };
+const navItems: NavItem[] = [
+  { label: "Overview", path: "/", icon: Activity, group: "WORKSPACE" },
+  { label: "Heat & exposure", path: "/heat-exposure", icon: ThermometerSun, group: "WORKSPACE" },
+  { label: "Population", path: "/population", icon: Users, group: "WORKSPACE" },
+  { label: "Ward profiles", path: "/wards", icon: Map, group: "WORKSPACE" },
+  { label: "Adaptation options", path: "/adaptation", icon: Leaf, group: "PLANNING" },
+  { label: "Scenario analysis", path: "/scenarios", icon: SlidersHorizontal, group: "PLANNING" },
+  { label: "Equity assessment", path: "/equity", icon: BarChart3, group: "PLANNING" },
+  { label: "Evidence library", path: "/evidence", icon: BookOpen, group: "GOVERNANCE" },
+  { label: "Data sources", path: "/data", icon: Database, group: "GOVERNANCE" },
+  { label: "Methodology", path: "/methodology", icon: ClipboardList, group: "GOVERNANCE" },
+];
+const pageCopy: Record<string, { eyebrow: string; title: string; description: string; icon: typeof Activity }> = {
+  "/heat-exposure": { eyebrow: "SPATIAL ANALYSIS", title: "Heat & exposure", description: "Explore heat-related indicators alongside population and neighbourhood context.", icon: ThermometerSun },
+  "/population": { eyebrow: "DEMOGRAPHICS", title: "Population analysis", description: "Review population surfaces, ward summaries and the limits of modelled estimates.", icon: Users },
+  "/wards": { eyebrow: "LOCAL CONTEXT", title: "Ward profiles", description: "Build a ward-by-ward picture of exposure, infrastructure, feasibility and evidence gaps.", icon: Map },
+  "/adaptation": { eyebrow: "INTERVENTION PLANNING", title: "Adaptation options", description: "Compare locally feasible measures using transparent implementation and lifecycle criteria.", icon: Leaf },
+  "/scenarios": { eyebrow: "DECISION SUPPORT", title: "Scenario analysis", description: "Compare intervention portfolios under budget, feasibility and uncertainty constraints.", icon: SlidersHorizontal },
+  "/equity": { eyebrow: "DISTRIBUTIONAL IMPACT", title: "Equity assessment", description: "Examine how potential benefits, costs and implementation burdens are distributed.", icon: BarChart3 },
+  "/evidence": { eyebrow: "RESEARCH GOVERNANCE", title: "Evidence library", description: "Keep source material, analytical decisions and evidence limitations traceable.", icon: BookOpen },
+  "/data": { eyebrow: "DATA GOVERNANCE", title: "Data sources", description: "Track source coverage, provenance, quality checks and processing status.", icon: Database },
+  "/methodology": { eyebrow: "TRANSPARENCY", title: "Methodology", description: "Understand indicator definitions, scoring rules, assumptions and validation requirements.", icon: ClipboardList },
+};
+
+function StatusPill({ status, children }: { status: "pending" | "provisional" | "available" | "warning"; children: React.ReactNode }) {
+  return <span className={`status status--${status}`}><span className="status-dot" />{children}</span>;
+}
+function MetricCard({ label, unit, note, icon: Icon }: { label: string; unit: string; note: string; icon: typeof Activity }) {
+  return <article className="metric-card">
+    <div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon size={17} /></span></div>
+    <div className="metric-value metric-value--empty">Not available</div>
+    <div className="metric-bottom"><span>{unit}</span><span className="muted">{note}</span></div>
+  </article>;
+}
+function SectionHeading({ title, detail, action }: { title: string; detail?: string; action?: React.ReactNode }) {
+  return <div className="section-heading"><div><h2>{title}</h2>{detail && <p>{detail}</p>}</div>{action}</div>;
+}
+function EmptyMap() {
+  const [layers, setLayers] = useState({ wards: true, population: false, temperature: false });
+  return <div className="map-panel">
+    <div className="map-toolbar">
+      <div className="map-toolbar-title"><Globe2 size={16} /><span>Blantyre spatial overview</span><StatusPill status="provisional">Boundary provisional</StatusPill></div>
+      <button className="icon-button" aria-label="Map layer settings" onClick={() => setLayers(v => ({...v, wards: !v.wards}))}><Layers3 size={17}/></button>
+    </div>
+    <div className="map-empty">
+      <div className="map-grid" />
+      <div className="map-empty-content">
+        <div className="map-empty-icon"><Map size={24}/></div>
+        <h3>Spatial data is not connected yet</h3>
+        <p>The provisional 2018 ward boundary package is available for intake. No verified heat or population layers are loaded.</p>
+        <div className="map-layer-list">
+          <button className={layers.wards ? "layer-toggle is-on" : "layer-toggle"} onClick={() => setLayers(v => ({...v, wards: !v.wards}))}><span className="layer-swatch layer-swatch--boundary"/><span>Ward boundaries</span><span>{layers.wards ? "On" : "Off"}</span></button>
+          <button className={layers.population ? "layer-toggle is-on" : "layer-toggle"} onClick={() => setLayers(v => ({...v, population: !v.population}))}><span className="layer-swatch layer-swatch--population"/><span>Population surface</span><span>{layers.population ? "On" : "Off"}</span></button>
+          <button className={layers.temperature ? "layer-toggle is-on" : "layer-toggle"} onClick={() => setLayers(v => ({...v, temperature: !v.temperature}))}><span className="layer-swatch layer-swatch--heat"/><span>Surface temperature</span><span>{layers.temperature ? "On" : "Off"}</span></button>
+        </div>
+      </div>
+    </div>
+    <div className="map-footer"><span><Info size={13}/> Layer controls are a UI preview. No map geometry is currently rendered.</span><span>Blantyre, Malawi</span></div>
+  </div>;
+}
+function DataReadiness() {
+  const items = [
+    { name: "Ward boundary package", detail: "World Bank city extents · 2018", status: "provisional" as const, label: "Provisional" },
+    { name: "WorldPop population raster", detail: "2025 target year · 100 m", status: "pending" as const, label: "Not retrieved" },
+    { name: "Landsat surface temperature", detail: "Collection 2 · seasonal composite", status: "pending" as const, label: "Not retrieved" },
+    { name: "Ward-level validation", detail: "Municipal and community review", status: "pending" as const, label: "Pending" },
+  ];
+  return <div className="readiness-list">{items.map(item => <div className="readiness-row" key={item.name}><div className="readiness-symbol">{item.status === "provisional" ? <FileCheck2 size={17}/> : <Clock3 size={17}/>}</div><div className="readiness-copy"><strong>{item.name}</strong><span>{item.detail}</span></div><StatusPill status={item.status}>{item.label}</StatusPill></div>)}</div>;
+}
+function Dashboard() {
+  return <>
+    <div className="welcome-row"><div><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">A grounded view of urban heat adaptation priorities and evidence readiness.</p></div><button className="button button--secondary" disabled><Download size={15}/> Export report <span className="coming-soon">Soon</span></button></div>
+    <div className="notice notice--info"><Info size={17}/><div><strong>Research workspace in setup</strong><span>Core geospatial workflows are being connected. Summary indicators will appear after source data passes validation.</span></div><button aria-label="Dismiss notice" className="notice-close"><X size={15}/></button></div>
+    <div className="metric-grid">
+      <MetricCard label="Heat exposure" unit="Surface temperature indicator" note="Landsat data pending" icon={ThermometerSun}/>
+      <MetricCard label="Population" unit="People within study boundary" note="WorldPop data pending" icon={Users}/>
+      <MetricCard label="Priority wards" unit="Evidence-based screening" note="Scoring not yet run" icon={Map}/>
+      <MetricCard label="Data confidence" unit="Source and validation quality" note="Assessment in progress" icon={ShieldCheck}/>
+    </div>
+    <div className="dashboard-grid">
+      <section className="panel map-section"><SectionHeading title="Spatial overview" detail="Explore the geography and layers behind the analysis." action={<button className="text-button" disabled>Open map <ChevronRight size={14}/></button>}/><EmptyMap/></section>
+      <section className="panel readiness-section"><SectionHeading title="Data readiness" detail="Inputs required before analysis." action={<NavLink className="text-button" to="/data">View all <ChevronRight size={14}/></NavLink>}/><DataReadiness/><div className="readiness-foot"><span className="readiness-count">1 of 4 inputs identified</span><div className="progress-track"><span style={{width:"25%"}}/></div></div></section>
+    </div>
+    <div className="bottom-grid">
+      <section className="panel principles-panel"><SectionHeading title="Decision principles" detail="How this platform frames adaptation decisions."/><div className="principle-grid"><div><span className="principle-icon blue"><ShieldCheck size={16}/></span><strong>Evidence first</strong><p>Every indicator links to its source, method and limitations.</p></div><div><span className="principle-icon green"><Users size={16}/></span><strong>Equity explicit</strong><p>Show who benefits and who carries the implementation burden.</p></div><div><span className="principle-icon amber"><Trees size={16}/></span><strong>Locally feasible</strong><p>Account for land, water, maintenance and delivery capacity.</p></div></div></section>
+      <section className="panel activity-panel"><SectionHeading title="Recent activity" detail="Project setup and data operations."/><div className="activity-empty"><div className="activity-icon"><Activity size={18}/></div><div><strong>No analysis runs yet</strong><p>Validated datasets and reproducible processing jobs will appear here.</p></div></div></section>
+    </div>
+    <p className="scientific-note"><AlertCircle size={15}/> Satellite land-surface temperature is not air temperature, indoor temperature or personal heat exposure. No measured cooling or health outcomes are reported by this workspace.</p>
+  </>;
+}
+function WorkspacePage({ path }: { path: string }) {
+  const meta = pageCopy[path] ?? pageCopy["/data"];
+  const Icon = meta.icon;
+  const isData = path === "/data";
+  const isEvidence = path === "/evidence";
+  const isMethod = path === "/methodology";
+  return <div className="workspace-page">
+    <div className="eyebrow">{meta.eyebrow} <span className="eyebrow-line"/></div>
+    <div className="workspace-title-row"><div><h1>{meta.title}</h1><p className="page-subtitle">{meta.description}</p></div><span className="page-icon"><Icon size={21}/></span></div>
+    <div className="notice notice--info"><Info size={17}/><div><strong>{isData ? "Source register is being established" : isEvidence ? "Evidence tracking is being established" : isMethod ? "Methodology is version-controlled" : "Analysis module awaiting validated inputs"}</strong><span>{isData ? "The register will show source version, spatial coverage, licensing, retrieval time and quality checks." : "This module will activate once the relevant datasets and documented methods are available."}</span></div></div>
+    {isData ? <section className="panel data-table-panel"><SectionHeading title="Source register" detail="Known inputs and their current intake status." action={<button className="button button--secondary" disabled><Filter size={14}/> Filters</button>}/><DataReadiness/><div className="table-placeholder"><span>Additional sources will be added with provenance and licensing metadata.</span></div></section>
+      : isEvidence ? <section className="panel empty-state-panel"><div className="large-empty-icon"><BookOpen size={25}/></div><h2>Evidence records will appear here</h2><p>Research papers, local plans, intervention evidence and validation notes will be linked to the decisions they support.</p><StatusPill status="pending">No evidence records loaded</StatusPill></section>
+      : isMethod ? <div className="method-grid"><article className="panel method-card"><span className="method-number">01</span><h3>Indicator construction</h3><p>Document input data, spatial resolution, transformations, masking and aggregation.</p><StatusPill status="pending">Specification in progress</StatusPill></article><article className="panel method-card"><span className="method-number">02</span><h3>Feasibility screening</h3><p>Assess land control, water, maintenance, infrastructure and delivery responsibility.</p><StatusPill status="pending">Specification in progress</StatusPill></article><article className="panel method-card"><span className="method-number">03</span><h3>Equity and uncertainty</h3><p>Test distributional outcomes and ranking sensitivity under explicit assumptions.</p><StatusPill status="pending">Specification in progress</StatusPill></article></div>
+      : <section className="panel empty-state-panel"><div className="large-empty-icon"><Icon size={25}/></div><h2>Analysis will be available after data validation</h2><p>We will not populate this workspace with invented measurements or simulated results presented as observations.</p><div className="empty-state-checks"><span><Check size={14}/> Source provenance</span><span><Check size={14}/> Quality checks</span><span><Check size={14}/> Reproducible processing</span></div></section>}
+  </div>;
+}
+function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const groups = ["WORKSPACE", "PLANNING", "GOVERNANCE"];
+  return <>
+    {open && <button className="mobile-backdrop" aria-label="Close navigation" onClick={onClose}/>}
+    <aside className={open ? "sidebar sidebar--open" : "sidebar"}>
+      <div className="brand"><div className="brand-mark"><ThermometerSun size={20}/></div><div className="brand-copy"><strong>Urban Heat</strong><span>INTELLIGENCE</span></div><button className="sidebar-close" onClick={onClose} aria-label="Close menu"><X size={18}/></button></div>
+      <div className="city-switcher"><div className="city-avatar">B</div><div><strong>Blantyre</strong><span>Malawi · Study area</span></div><ChevronDown size={15}/></div>
+      <nav className="side-nav" aria-label="Main navigation">{groups.map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{navItems.filter(item => item.group === group).map(item => {const Icon = item.icon;return <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onClose} className={({isActive}) => isActive ? "nav-link nav-link--active" : "nav-link"}><Icon size={17}/><span>{item.label}</span>{item.path === "/data" && <span className="nav-indicator"/>}</NavLink>})}</div>)}</nav>
+      <div className="sidebar-bottom"><div className="support-card"><div className="support-icon"><Sparkles size={16}/></div><strong>Planning with evidence</strong><p>Transparent methods. Local context. Equitable decisions.</p><NavLink to="/methodology" onClick={onClose}>Explore methodology <ChevronRight size={13}/></NavLink></div><div className="profile-row"><div className="profile-avatar">UH</div><div><strong>Research workspace</strong><span>Development environment</span></div><Settings2 size={16}/></div></div>
+    </aside>
+  </>;
+}
+function App() {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const location = useLocation();
+  const title = useMemo(() => navItems.find(item => item.path === location.pathname)?.label ?? "Overview", [location.pathname]);
+  return <div className="app-shell">
+    <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)}/>
+    <main className="main-area">
+      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Search size={15}/><input aria-label="Search workspace" placeholder="Search workspace" value={search} onChange={e => setSearch(e.target.value)}/><kbd>⌘ K</kbd></label><span className="topbar-divider"/><button className="help-button" aria-label="Help"><CircleHelp size={18}/></button><div className="topbar-avatar">UH</div></div></header>
+      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={<WorkspacePage path={path}/>}/>)}</Routes></div>
+      <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> DEVELOPMENT BUILD</span><span><span className="footer-status-dot"/> Data pipeline not yet connected</span></footer>
+    </main>
+  </div>;
+}
+export default App;
