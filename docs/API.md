@@ -1,6 +1,6 @@
 # API service
 
-The FastAPI service exposes read-only project metadata and the dataset catalogue. It is the first contract between the Python geospatial package and the React application.
+The FastAPI service exposes read-only project metadata, the dataset catalogue and validated spatial inputs. It is the contract between the Python geospatial package and the React application.
 
 ## Local setup
 
@@ -21,6 +21,19 @@ The local service listens on `http://127.0.0.1:8000`. Interactive API documentat
 | GET | `/api/v1/project` | Project identity and scientific notice |
 | GET | `/api/v1/datasets` | Full dataset provenance register |
 | GET | `/api/v1/data-readiness` | Acquisition-status summary and source-level readiness notes |
+| GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON |
+
+## Boundary configuration
+
+The default boundary path is `data/boundaries/blantyre_wards.geojson`. Set `HEATADAPT_BOUNDARY_GEOJSON` to use a different local GeoJSON FeatureCollection.
+
+The endpoint returns one of three explicit states:
+
+- `missing`: no local boundary file exists. No geometry is returned.
+- `invalid`: the file fails the structural GeoJSON checks. No geometry is returned.
+- `available`: Polygon or MultiPolygon features pass the current structural checks and the GeoJSON is returned with feature count, geometry types and WGS84 bounds.
+
+A successful structural check does not certify administrative authority, positional accuracy, topology or completeness. The World Bank city extent is a provisional study boundary derived from a 2016 source dataset published in 2018. It is not a legally authoritative or current administrative boundary. Compare it with current Blantyre City Council and National Statistical Office records before policy-facing use.
 
 ## Data semantics
 
