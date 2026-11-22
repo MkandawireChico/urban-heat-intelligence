@@ -557,7 +557,7 @@ def data_quality_assess(
 ) -> DataQualityAssessmentResponse:
     """Assess submitted QA metadata without claiming to inspect the source file."""
     report = assess_metadata(**request.model_dump())
-    return DataQualityAssessmentResponse(**report.to_dict())
+    return DataQualityAssessmentResponse.model_validate(report.to_dict())
 
 
 @app.post(
