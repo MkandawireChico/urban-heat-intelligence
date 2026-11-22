@@ -145,3 +145,24 @@ heatadapt-validate inspect-csv data/ward_population.csv \
 The command returns a non-zero exit code when required columns are missing, row widths are malformed or supplied key values are duplicated. Blank cells are reported, not automatically rejected or filled. Choose required columns and key columns based on the dataset definition and intended join. A unique key is not proof that geographic identifiers are correct.
 
 The validator assumes UTF-8 or UTF-8 with BOM. It does not infer units, validate numeric ranges, interpret missing-value codes, prove geographic joins, assess disclosure risk or establish source authority. Those checks must be defined for each dataset and documented separately.
+
+
+## File-aware GeoJSON upload API
+
+The web quality workspace now includes a real polygon GeoJSON upload path:
+
+`POST /api/v1/data-intake/geojson` (multipart form data)
+
+Required fields:
+- `file`: a `.geojson` or `.json` FeatureCollection containing Polygon or MultiPolygon features.
+- `dataset_id`: letters, numbers, dots, underscores or hyphens; unique within the intake store.
+- `source_name`, `source_url` (HTTPS), `licence` and `intended_use`.
+- `id_field` and `name_field`: the property names used for completeness inspection.
+
+The API enforces a 10 MiB upload limit, parses the actual file, checks polygon ring structure and WGS84 coordinate ranges, counts features and geometry types, checks identifier/name completeness and duplicate identifiers, and recomputes SHA-256 from uploaded bytes. The original bytes are stored under their content hash. A JSON manifest records the dataset declaration, original filename, checksum, inspection timestamp and pending-review state.
+
+Set `HEATADAPT_INTAKE_DIR` to configure the storage directory. The default development location is `data/intake/uploads`. Keep this directory outside a public web root and apply access controls, backup and retention policies before production use.
+
+An upload is recorded as `uploaded_pending_review`. It does not change the source catalogue, set a dataset to downloaded or verified, or authorize use in analysis. The API rejects duplicate dataset IDs and identical file content. A file with missing or duplicate join identifiers receives a hold decision gate; other structurally accepted files still require independent review.
+
+This first upload path supports polygon GeoJSON only. It does not inspect shapefile archives, GeoPackages, CSV tables or rasters. Coordinate ranges are not proof of the file's declared CRS. The validator does not test topology, self-intersections, overlaps, gaps, legal boundary status, positional accuracy, source authenticity or licence compliance. Production deployment also requires authenticated access, role permissions, malware/content scanning, quotas, persistent storage, backups and operational monitoring.
