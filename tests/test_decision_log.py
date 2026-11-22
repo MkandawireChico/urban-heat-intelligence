@@ -150,7 +150,7 @@ def test_approval_blocked_when_constraints_are_pending(tmp_path, monkeypatch):
         "decision_date": "2026-11-21",
     }
     with pytest.raises(DecisionRecordError, match="constraints"):
-        create_decision_record(record)
+        validate_decision_record(record)
 
 
 def test_unknown_decision_has_no_history(tmp_path, monkeypatch):
