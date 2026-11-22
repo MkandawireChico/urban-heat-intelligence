@@ -112,3 +112,54 @@ def test_population_raster_inspection_rejects_wrong_crs_and_negative_valid_cells
     _write_population_raster(negative, [[-1.0]])
     with pytest.raises(ValueError, match="negative population"):
         inspect_worldpop_population_raster(negative)
+
+
+def test_worldpop_inspection_hashes_bytes_reports_grid_and_checks_expected_bounds(tmp_path):
+    import hashlib
+
+    raster = tmp_path / "worldpop-grid.tif"
+    _write_population_raster(raster, [[10.0, 0.0], [5.0, -99999.0]])
+
+    report = inspect_worldpop_population_raster(
+        raster,
+        expected_total_population=15.0,
+        expected_bounds=(33.699, -15.803, 33.704, -15.799),
+    )
+
+    assert report["file_sha256"] == hashlib.sha256(raster.read_bytes()).hexdigest()
+    assert report["file_bytes"] == raster.stat().st_size
+    assert report["bounds_wgs84"] == pytest.approx([33.7, -15.802, 33.702, -15.8])
+    assert report["pixel_size_degrees"] == pytest.approx([0.001, 0.001])
+    assert report["overlaps_expected_bounds"] is True
+    assert report["population_sum_people"] == pytest.approx(15.0)
+
+
+def test_worldpop_inspection_rejects_non_overlapping_expected_bounds(tmp_path):
+    raster = tmp_path / "worldpop-grid.tif"
+    _write_population_raster(raster, [[1.0]])
+
+    with pytest.raises(ValueError, match="do not overlap"):
+        inspect_worldpop_population_raster(
+            raster,
+            expected_bounds=(34.0, -16.0, 34.1, -15.9),
+        )
+
+
+def test_worldpop_inspection_rejects_invalid_expected_total(tmp_path):
+    raster = tmp_path / "worldpop-grid.tif"
+    _write_population_raster(raster, [[1.0]])
+
+    with pytest.raises(ValueError, match="finite and not negative"):
+        inspect_worldpop_population_raster(raster, expected_total_population=float("nan"))
+
+
+def test_worldpop_inspection_handles_all_nodata_without_inventing_zero_population(tmp_path):
+    raster = tmp_path / "worldpop-empty.tif"
+    _write_population_raster(raster, [[-99999.0, -99999.0]])
+
+    report = inspect_worldpop_population_raster(raster)
+
+    assert report["valid_pixel_count"] == 0
+    assert report["population_sum_people"] == 0.0
+    assert report["minimum_valid_cell_people"] is None
+    assert report["maximum_valid_cell_people"] is None
