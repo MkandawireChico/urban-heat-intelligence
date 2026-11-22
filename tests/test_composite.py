@@ -78,3 +78,44 @@ def test_requires_two_input_scenes(tmp_path):
 
     with pytest.raises(ValueError, match="At least two"):
         median_composite([source], tmp_path / "median.tif", tmp_path / "count.tif")
+
+
+def test_composite_records_input_checksums_and_uses_windowed_processing(tmp_path):
+    import hashlib
+    import json
+
+    first = tmp_path / "scene-one.tif"
+    second = tmp_path / "scene-two.tif"
+    _write(first, [[10, 20], [30, -9999]])
+    _write(second, [[20, 30], [40, -9999]])
+    with rasterio.open(first, "r+") as dataset:
+        dataset.update_tags(acquired_at="2025-10-15T07:45:00Z", source_scene_id="scene-one")
+    with rasterio.open(second, "r+") as dataset:
+        dataset.update_tags(acquired_at="2025-10-31T07:45:00Z", source_scene_id="scene-two")
+
+    median = tmp_path / "median.tif"
+    counts = tmp_path / "counts.tif"
+    summary = median_composite([first, second], median, counts)
+
+    assert summary["processing_mode"] == "native_block_windows"
+    assert summary["input_provenance"][0]["sha256"] == hashlib.sha256(
+        first.read_bytes()
+    ).hexdigest()
+    assert summary["input_provenance"][1]["source_scene_id"] == "scene-two"
+    with rasterio.open(median) as dataset:
+        assert dataset.tags(1)["processing_mode"] == "native_block_windows"
+        provenance = json.loads(dataset.tags(1)["input_provenance_json"])
+        assert provenance[0]["acquired_at"] == "2025-10-15T07:45:00Z"
+        assert dataset.read(1).tolist() == [[15.0, 25.0], [35.0, -9999.0]]
+
+
+def test_rejects_duplicate_input_paths(tmp_path):
+    source = tmp_path / "same.tif"
+    _write(source, [[1, 2], [3, 4]])
+
+    with pytest.raises(ValueError, match="unique"):
+        median_composite(
+            [source, source],
+            tmp_path / "median.tif",
+            tmp_path / "count.tif",
+        )
