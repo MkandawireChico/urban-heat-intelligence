@@ -112,3 +112,64 @@ def test_decision_api_rejects_invalid_schema(tmp_path, monkeypatch):
     incomplete.pop("monitoring")
     response = client.post("/api/v1/decisions", json={"record": incomplete})
     assert response.status_code == 422
+
+
+def test_scenario_analysis_is_preserved_in_decision_audit_version(tmp_path, monkeypatch):
+    monkeypatch.setenv("HEATADAPT_DECISION_DB", str(tmp_path / "scenario.sqlite3"))
+    client.post("/api/v1/decisions", json={"record": record()})
+    revised = record()
+    revised["status"] = "evidence_review"
+    revised["method"]["parameters"]["scenario_sensitivity"] = {
+        "analysis_run_id": "run-001",
+        "request": {"scenarios": {"baseline": {"heat": 0.5}}},
+        "result": {"status": "scenario_estimate", "results": []},
+        "interpretation": "User-supplied assumptions only",
+    }
+    revised["assumptions"].append({
+        "assumption_id": "SCENARIO-run-001",
+        "description": "Scenario sensitivity inputs and outputs",
+        "origin": "scenario_only",
+        "validation_status": "unvalidated",
+        "owner": "User-supplied",
+    })
+    response = client.put(
+        "/api/v1/decisions/HTTP-DEC-001",
+        json={"record": revised, "expected_version": 1},
+    )
+    assert response.status_code == 200
+    saved = client.get("/api/v1/decisions/HTTP-DEC-001").json()
+    assert saved["version"] == 2
+    assert saved["record"]["method"]["parameters"]["scenario_sensitivity"]["analysis_run_id"] == "run-001"
+    history = client.get("/api/v1/decisions/HTTP-DEC-001/history").json()
+    assert history["verified"] is True
+    assert len(history["events"]) == 2
+
+
+def test_approved_decision_cannot_be_silently_edited(tmp_path, monkeypatch):
+    monkeypatch.setenv("HEATADAPT_DECISION_DB", str(tmp_path / "approved.sqlite3"))
+    client.post("/api/v1/decisions", json={"record": record()})
+    revised = record()
+    revised["status"] = "evidence_review"
+    assert client.put("/api/v1/decisions/HTTP-DEC-001", json={"record": revised, "expected_version": 1}).status_code == 200
+    revised["status"] = "reviewed"
+    assert client.put("/api/v1/decisions/HTTP-DEC-001", json={"record": revised, "expected_version": 2}).status_code == 200
+    revised["status"] = "approved"
+    revised["constraints"] = [{"constraint": "Land access", "status": "pass"}]
+    revised["review"] = {
+        "reviewer": "Independent reviewer",
+        "review_date": "2026-11-22",
+        "comments": "Formal review completed",
+        "unresolved_conditions": [],
+    }
+    revised["decision"] = {
+        "outcome": "approved",
+        "decision_maker": "Authorised decision-maker",
+        "decision_date": "2026-11-22",
+        "rationale": "All required review conditions are met",
+        "conditions": [],
+    }
+    approved = client.put("/api/v1/decisions/HTTP-DEC-001", json={"record": revised, "expected_version": 3})
+    assert approved.status_code == 200
+    revised["title"] = "Edited after approval"
+    blocked = client.put("/api/v1/decisions/HTTP-DEC-001", json={"record": revised, "expected_version": 4})
+    assert blocked.status_code == 409
