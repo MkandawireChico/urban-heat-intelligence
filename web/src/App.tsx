@@ -125,6 +125,7 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
   </>;
 }
 function Dashboard() {
+  const [showNotice, setShowNotice] = useState(true);
   return <>
     <div className="welcome-row"><div><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">A grounded view of urban heat adaptation priorities and evidence readiness.</p></div><button className="button button--secondary" disabled><Download size={15}/> Export report <span className="coming-soon">Soon</span></button></div>
     {showNotice && <div className="notice notice--info"><Info size={17}/><div><strong>Research workspace in setup</strong><span>Core geospatial workflows are being connected. Summary indicators will appear after source data passes validation.</span></div><button aria-label="Dismiss notice" className="notice-close" onClick={() => setShowNotice(false)}><X size={15}/></button></div>}
@@ -136,7 +137,7 @@ function Dashboard() {
     </div>
     <div className="dashboard-grid">
       <section className="panel map-section"><SectionHeading title="Spatial overview" detail="Explore the geography and layers behind the analysis." action={<button className="text-button" disabled>Open map <ChevronRight size={14}/></button>}/><EmptyMap/></section>
-      <section className="panel readiness-section"><SectionHeading title="Data readiness" detail="Inputs required before analysis." action={<NavLink className="text-button" to="/data">View all <ChevronRight size={14}/></NavLink>}/><DataReadiness/><div className="readiness-foot"><span className="readiness-count">1 of 4 inputs identified</span><div className="progress-track"><span style={{width:"25%"}}/></div></div></section>
+      <section className="panel readiness-section"><SectionHeading title="Data readiness" detail="Inputs required before analysis." action={<NavLink className="text-button" to="/data">View all <ChevronRight size={14}/></NavLink>}/><DataReadiness/></section>
     </div>
     <div className="bottom-grid">
       <section className="panel principles-panel"><SectionHeading title="Decision principles" detail="How this platform frames adaptation decisions."/><div className="principle-grid"><div><span className="principle-icon blue"><ShieldCheck size={16}/></span><strong>Evidence first</strong><p>Every indicator links to its source, method and limitations.</p></div><div><span className="principle-icon green"><Users size={16}/></span><strong>Equity explicit</strong><p>Show who benefits and who carries the implementation burden.</p></div><div><span className="principle-icon amber"><Trees size={16}/></span><strong>Locally feasible</strong><p>Account for land, water, maintenance and delivery capacity.</p></div></div></section>
