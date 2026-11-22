@@ -73,20 +73,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             if result["valid_csv_structure"] is False:
                 exit_code = 1
         elif args.command == "inspect-geojson":
-            inspection = inspect_boundary_geojson(
+            geojson_inspection = inspect_boundary_geojson(
                 args.path, id_field=args.id_field, name_field=args.name_field
             )
             result = {
                 "valid_geojson_structure": True,
-                "file_size_bytes": inspection.file_size_bytes,
-                "sha256": inspection.sha256,
-                "feature_count": inspection.feature_count,
-                "geometry_types": list(inspection.geometry_types),
-                "bounds_wgs84": inspection.bounds_wgs84,
-                "unique_id_count": inspection.unique_id_count,
-                "missing_id_count": inspection.missing_id_count,
-                "missing_name_count": inspection.missing_name_count,
-                "duplicate_ids": list(inspection.duplicate_ids),
+                "file_size_bytes": geojson_inspection.file_size_bytes,
+                "sha256": geojson_inspection.sha256,
+                "feature_count": geojson_inspection.feature_count,
+                "geometry_types": list(geojson_inspection.geometry_types),
+                "bounds_wgs84": geojson_inspection.bounds_wgs84,
+                "unique_id_count": geojson_inspection.unique_id_count,
+                "missing_id_count": geojson_inspection.missing_id_count,
+                "missing_name_count": geojson_inspection.missing_name_count,
+                "duplicate_ids": list(geojson_inspection.duplicate_ids),
                 "limitations": [
                     "Structural validation does not establish topology, positional accuracy "
                     "or administrative authority.",
