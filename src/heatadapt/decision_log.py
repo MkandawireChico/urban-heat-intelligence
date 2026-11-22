@@ -9,9 +9,10 @@ import hashlib
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import ValidationError
@@ -44,13 +45,17 @@ def _database_path() -> Path:
     return Path(configured).expanduser() if configured else DEFAULT_DATABASE_PATH
 
 
-def _connect() -> sqlite3.Connection:
+@contextmanager
+def _connect() -> Iterator[sqlite3.Connection]:
     path = _database_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
-    return connection
+    try:
+        yield connection
+    finally:
+        connection.close()
 
 
 def _schema_validator() -> Draft202012Validator:
@@ -136,6 +141,8 @@ def _initialise(connection: sqlite3.Connection) -> None:
 def create_decision_record(record: dict[str, Any]) -> dict[str, Any]:
     """Create version 1 and its immutable audit event."""
     validate_decision_record(record)
+    if record["status"] != "proposed":
+        raise DecisionConflictError("New decision records must start in proposed status")
     decision_id = record["decision_id"]
     record_json = _canonical_json(record)
     recorded_at = datetime.now(UTC).isoformat()
