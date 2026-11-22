@@ -118,3 +118,69 @@ def test_inspect_worldpop_raster_command_returns_hold_for_all_nodata(
     assert output["valid_raster_structure"] is False
     assert output["decision_gate"] == "hold"
     assert output["valid_pixel_count"] == 0
+
+
+def test_summarise_worldpop_by_area_cli_writes_reproducible_report(tmp_path, capsys):
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    raster = tmp_path / "population.tif"
+    boundary = tmp_path / "wards.geojson"
+    report_path = tmp_path / "reports" / "ward-population.json"
+    with rasterio.open(
+        raster,
+        "w",
+        driver="GTiff",
+        width=2,
+        height=1,
+        count=1,
+        dtype="float32",
+        crs="EPSG:4326",
+        transform=from_origin(33.7, -15.8, 0.001, 0.001),
+        nodata=-99999.0,
+    ) as dataset:
+        dataset.write(np.array([[10.0, 0.0]], dtype="float32"), 1)
+    boundary.write_text(
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "properties": {"ward_code": "A"},
+                        "geometry": {
+                            "type": "Polygon",
+                            "coordinates": [[
+                                [33.7, -15.801],
+                                [33.702, -15.801],
+                                [33.702, -15.8],
+                                [33.7, -15.8],
+                                [33.7, -15.801],
+                            ]],
+                        },
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    exit_code = main([
+        "summarise-worldpop-by-area",
+        str(raster),
+        str(boundary),
+        "--id-field",
+        "ward_code",
+        "--output",
+        str(report_path),
+    ])
+    printed = json.loads(capsys.readouterr().out)
+    saved = json.loads(report_path.read_text(encoding="utf-8"))
+
+    assert exit_code == 0
+    assert printed["record_type"] == "worldpop_population_by_area"
+    assert saved["area_count"] == 1
+    assert saved["areas"][0]["population_estimate_people"] == 10.0
+    assert saved["areas"][0]["valid_pixels"] == 2
+    assert saved["areas"][0]["zero_population_pixels"] == 1
