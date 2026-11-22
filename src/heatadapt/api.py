@@ -147,6 +147,7 @@ class RankSensitivityItem(BaseModel):
     option_id: str
     area_id: str
     intervention_type: str
+    evidence_confidence: float
     scenario_ranks: dict[str, int]
     scenario_scores: dict[str, float]
     best_rank: int
@@ -285,6 +286,7 @@ def run_rank_sensitivity(
                 option_id=item.option_id,
                 area_id=item.area_id,
                 intervention_type=item.intervention_type,
+                evidence_confidence=item.evidence_confidence,
                 scenario_ranks=item.scenario_ranks,
                 scenario_scores=item.scenario_scores,
                 best_rank=item.best_rank,
