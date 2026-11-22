@@ -524,7 +524,13 @@ def interventions() -> InterventionCatalogueResponse:
     return get_intervention_catalogue()
 
 
-@app.get("/api/v1/evidence", response_model=EvidenceRegisterResponse, tags=["governance"])\ndef evidence() -> EvidenceRegisterResponse:\n    """Return traceable evidence metadata and explicit appraisal states."""\n    return get_evidence_register()\n\n\n@app.get("/api/v1/boundary", response_model=BoundaryResponse, tags=["spatial"])
+@app.get("/api/v1/evidence", response_model=EvidenceRegisterResponse, tags=["governance"])
+def evidence() -> EvidenceRegisterResponse:
+    """Return traceable evidence metadata and explicit appraisal states."""
+    return get_evidence_register()
+
+
+@app.get("/api/v1/boundary", response_model=BoundaryResponse, tags=["spatial"])
 def boundary() -> BoundaryResponse:
     """Return Blantyre ward geometry only after structural validation."""
     return get_boundary()
