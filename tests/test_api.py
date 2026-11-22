@@ -1,5 +1,7 @@
 """Contract tests for the read-only project API."""
 
+import json
+
 from fastapi.testclient import TestClient
 
 from heatadapt.api import app
@@ -44,3 +46,65 @@ def test_readiness_does_not_call_downloaded_data_verified() -> None:
         and item["readiness_label"] == "Downloaded · validation pending"
         for item in payload["items"]
     )
+
+
+def test_boundary_endpoint_reports_missing_geometry_without_fabricating_it(
+    monkeypatch, tmp_path
+) -> None:
+    missing_path = tmp_path / "missing.geojson"
+    monkeypatch.setenv("HEATADAPT_BOUNDARY_GEOJSON", str(missing_path))
+
+    response = client.get("/api/v1/boundary")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "missing"
+    assert payload["geojson"] is None
+    assert payload["feature_count"] is None
+    assert "not a legally authoritative" in payload["authority_note"]
+
+
+def test_boundary_endpoint_returns_only_structurally_validated_geojson(
+    monkeypatch, tmp_path
+) -> None:
+    boundary_path = tmp_path / "wards.geojson"
+    payload = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"ward": "Test Ward"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[34.0, -15.7], [34.1, -15.7], [34.1, -15.8],
+                                     [34.0, -15.7]]],
+                },
+            }
+        ],
+    }
+    boundary_path.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("HEATADAPT_BOUNDARY_GEOJSON", str(boundary_path))
+
+    response = client.get("/api/v1/boundary")
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "available"
+    assert result["feature_count"] == 1
+    assert result["geojson"]["type"] == "FeatureCollection"
+    assert "does not certify" in result["validation_note"]
+
+
+def test_boundary_endpoint_marks_invalid_geojson_without_returning_geometry(
+    monkeypatch, tmp_path
+) -> None:
+    boundary_path = tmp_path / "invalid.geojson"
+    boundary_path.write_text('{"type":"FeatureCollection","features":[]}', encoding="utf-8")
+    monkeypatch.setenv("HEATADAPT_BOUNDARY_GEOJSON", str(boundary_path))
+
+    response = client.get("/api/v1/boundary")
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "invalid"
+    assert result["geojson"] is None
