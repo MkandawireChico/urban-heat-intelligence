@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, Calculator, CheckCircle2, ShieldAlert } from "lucide-react";
 
@@ -17,6 +17,16 @@ type MetricResponse = {
   reference_period: string;
   limitations: string[];
 };
+type DecisionRecord = {
+  decision_id: string;
+  title: string;
+  status: string;
+  method: { description: string; version: string; parameters: Record<string, unknown>; software_version?: string; analysis_run_id?: string };
+  assumptions: { assumption_id: string; description: string; origin: string; validation_status: string; owner: string; [key: string]: unknown }[];
+  uncertainty: string[];
+  [key: string]: unknown;
+};
+type DecisionEnvelope = { decision_id: string; version: number; record_hash: string; record: DecisionRecord };
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const metrics: { id: MetricId; name: string; description: string; numerator: string; denominator: string }[] = [
@@ -47,7 +57,28 @@ export default function EquityAssessmentWorkbench() {
   const [result, setResult] = useState<MetricResponse | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [requestSnapshot, setRequestSnapshot] = useState<Record<string, unknown> | null>(null);
+  const [decisionRecords, setDecisionRecords] = useState<DecisionEnvelope[]>([]);
+  const [selectedDecisionId, setSelectedDecisionId] = useState("");
+  const [attaching, setAttaching] = useState(false);
+  const [attachMessage, setAttachMessage] = useState("");
   const selected = metrics.find(metric => metric.id === metricId)!;
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/v1/decisions`)
+      .then(async response => {
+        if (!response.ok) throw new Error("Decision register unavailable");
+        return await response.json() as DecisionEnvelope[];
+      })
+      .then(records => { if (active) setDecisionRecords(records); })
+      .catch(() => { if (active) setDecisionRecords([]); });
+    return () => { active = false; };
+  }, []);
+
+  const attachableDecisions = decisionRecords.filter(item =>
+    ["proposed", "evidence_review", "on_hold", "reviewed"].includes(item.record.status)
+  );
 
   function changeMetric(value: MetricId) {
     setMetricId(value);
@@ -60,6 +91,8 @@ export default function EquityAssessmentWorkbench() {
     setLoading(true);
     setError("");
     setResult(null);
+    setRequestSnapshot(null);
+    setAttachMessage("");
     const payload = {
       metric_id: metricId,
       numerator: numerator.trim() === "" ? null : Number(numerator),
@@ -85,10 +118,82 @@ export default function EquityAssessmentWorkbench() {
       const data = await response.json() as MetricResponse | { detail?: string };
       if (!response.ok) throw new Error("detail" in data && data.detail ? data.detail : "The metric request failed validation.");
       setResult(data as MetricResponse);
+      setRequestSnapshot(payload);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The equity service is unavailable.");
     } finally {
       setLoading(false);
+    }
+  }
+
+
+  async function attachEquityAssessment() {
+    if (!result || !requestSnapshot || !selectedDecisionId) return;
+    const selectedDecision = decisionRecords.find(item => item.decision_id === selectedDecisionId);
+    if (!selectedDecision) {
+      setAttachMessage("Select an available decision record.");
+      return;
+    }
+    setAttaching(true);
+    setAttachMessage("");
+    const analysisRunId = crypto.randomUUID();
+    const record = selectedDecision.record;
+    const existingAssessments = Array.isArray(record.method.parameters.equity_assessments)
+      ? record.method.parameters.equity_assessments
+      : [];
+    const assessment = {
+      analysis_run_id: analysisRunId,
+      recorded_at: new Date().toISOString(),
+      request: requestSnapshot,
+      result,
+      interpretation: "Arithmetic output only. Review declarations are user-supplied and are not independently verified by the API.",
+    };
+    const updatedRecord: DecisionRecord = {
+      ...record,
+      method: {
+        ...record.method,
+        description: "Equity assessment calculations and their declared provenance are retained in the decision audit record.",
+        parameters: {
+          ...record.method.parameters,
+          equity_assessments: [...existingAssessments, assessment],
+        },
+        analysis_run_id: analysisRunId,
+      },
+      assumptions: [
+        ...record.assumptions,
+        {
+          assumption_id: `EQUITY-${analysisRunId}`,
+          description: `Attached equity assessment ${result.metric_id} with status ${result.status}.`,
+          origin: "user_supplied",
+          validation_status: "unvalidated",
+          owner: "User-supplied",
+          source_or_rationale: "Metric inputs and review declarations were entered in the equity assessment workbench.",
+          consequence_if_wrong: "An invalid or incompatible input may produce a misleading equity indicator.",
+        },
+      ],
+      uncertainty: [
+        ...record.uncertainty,
+        "Attached equity assessment remains provisional or blocked as reported. Source quality, privacy and spatial-temporal declarations were not independently verified by the API.",
+      ],
+    };
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(selectedDecisionId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expected_version: selectedDecision.version, record: updatedRecord }),
+      });
+      const body = await response.json() as DecisionEnvelope | { detail?: string };
+      if (!response.ok) {
+        const detail = "detail" in body && body.detail ? body.detail : "Unable to append the assessment to the decision record.";
+        throw new Error(detail);
+      }
+      const saved = body as DecisionEnvelope;
+      setDecisionRecords(current => current.map(item => item.decision_id === saved.decision_id ? saved : item));
+      setAttachMessage(`Equity assessment saved as version ${saved.version} of ${saved.decision_id}. Earlier versions remain in the audit history.`);
+    } catch (caught) {
+      setAttachMessage(caught instanceof Error ? caught.message : "Unable to save equity assessment.");
+    } finally {
+      setAttaching(false);
     }
   }
 
@@ -140,6 +245,14 @@ export default function EquityAssessmentWorkbench() {
       <div className="equity-result-meta"><span>Geography<strong>{result.geography}</strong></span><span>Boundary<strong>{result.boundary_version}</strong></span><span>Period<strong>{result.reference_period}</strong></span></div>
       <ul>{result.limitations.map(item => <li key={item}>{item}</li>)}</ul>
       {result.status === "calculated_provisional" && <div className="equity-provisional-note"><CheckCircle2 size={15}/> Arithmetic completed. Independent review is still required.</div>}
+      <div className="equity-attach-panel">
+        <div><h4>Preserve this assessment in a decision record</h4><p>Stores the exact metric inputs, calculation status, result and declared review gates as a new audit version.</p></div>
+        {attachableDecisions.length > 0 ? <div className="equity-attach-controls">
+          <label className="equity-field"><span>Decision record</span><select value={selectedDecisionId} onChange={event => setSelectedDecisionId(event.target.value)}><option value="">Select a proposed or active decision</option>{attachableDecisions.map(item => <option key={item.decision_id} value={item.decision_id}>{item.decision_id} · {item.record.title} · v{item.version}</option>)}</select></label>
+          <button type="button" onClick={() => void attachEquityAssessment()} disabled={attaching || !selectedDecisionId}>{attaching ? "Saving audit version…" : "Attach assessment"}</button>
+        </div> : <p className="equity-attach-empty">No eligible decision records are available. Create a proposed record in the Decision register first.</p>}
+        {attachMessage && <p className="equity-attach-message" role="status">{attachMessage}</p>}
+      </div>
     </section>}
     <div className="equity-metric-catalogue"><h3>Metric catalogue</h3><div>{metrics.map(metric => <article key={metric.id}><span>{metric.id}</span><strong>{metric.name}</strong><p>{metric.description}</p></article>)}</div></div>
   </div>;
