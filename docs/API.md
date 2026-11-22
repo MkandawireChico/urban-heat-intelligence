@@ -73,3 +73,11 @@ All submitted values are user assumptions unless independently sourced and verif
 The register is stored in `data/evidence_register.json`. Records separate source identity, publication details, geography, climate context, spatial and temporal scope, method, setting, findings, limitations, Blantyre relevance and review status. The initial register is intentionally empty. Do not add a citation until the original source has been checked.
 
 Review status describes workflow progress, not scientific endorsement. Local relevance is a separate judgement from methodological appraisal. Evidence from another city, population or climate zone must not be labelled direct Blantyre evidence without a documented basis. Findings and limitations should be concise, faithful to the source and specific about the outcome measured. A study reporting land-surface temperature must not be represented as measuring air temperature or personal heat exposure.
+
+## Data quality assessment
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/data-quality/assess` | Screen submitted file metadata and independent QA summary counts |
+
+The endpoint returns check-level states: `pass`, `warning`, `fail` or `not_assessed`. A blocking issue produces a `hold` gate. Otherwise, the result still requires manual review. The endpoint does not accept file bytes, recompute hashes, inspect spatial/raster contents, persist reports or promote a dataset to verified. See `docs/DATA_INTAKE_AND_QUALITY.md` for the full contract and limitations.
