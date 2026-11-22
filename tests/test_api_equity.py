@@ -32,7 +32,7 @@ def test_equity_metric_api_returns_provisional_value():
     assert result["status"] == "calculated_provisional"
     assert result["value"] == 0.45
     assert result["source_versions"] == ["2025-v1"]
-    assert "independent review" in result["explanation"]
+    assert "independent review" in result["explanation"].lower()
 
 
 def test_equity_metric_api_blocks_when_quality_gate_is_pending():
