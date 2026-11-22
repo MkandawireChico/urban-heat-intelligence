@@ -105,3 +105,18 @@ Every production transformation should record:
 - Output hash and validation report reference.
 
 Do not overwrite source files. Preserve raw inputs as immutable originals and write derived outputs to versioned locations. Access controls and retention periods must follow source licence and applicable data governance requirements.
+
+## File-aware GeoJSON inspection
+
+The `heatadapt-validate inspect-geojson` command reads the local file bytes, calculates SHA-256 and runs the existing Polygon/MultiPolygon structural checks. It also reports feature count, geometry types, WGS84 bounds, unique identifier count, missing identifier count, missing name count and duplicate IDs.
+
+Example:
+
+```bash
+heatadapt-validate inspect-geojson data/boundaries/processed/blantyre_wards_2018.geojson \
+  --id-field source_id --name-field ward_name
+```
+
+The identifier and name field names must match the source file. Feature-level `id` takes precedence over the configured identifier property. Missing IDs and names are reported rather than silently generated.
+
+This inspection reads the actual GeoJSON bytes and recomputes the digest. It does not check polygon self-intersections, topology, overlaps, gaps, positional accuracy, legal authority or the correctness of the chosen identifier fields. These require separate checks and review. The metadata assessment API described above does not perform this file inspection; the CLI does.
