@@ -340,3 +340,51 @@ def test_summarise_lst_by_area_cli_writes_report(tmp_path, capsys):
     assert result["area_count"] == 2
     assert result["areas"][0]["median_celsius"] == 21.0
     assert result["areas"][1]["valid_fraction"] == 0.5
+
+
+def test_inspect_boundary_partition_cli_reports_overlaps_and_study_area_gaps(
+    tmp_path, capsys
+):
+    def feature(code, coordinates):
+        return {
+            "type": "Feature",
+            "properties": {"ward_code": code},
+            "geometry": {"type": "Polygon", "coordinates": [coordinates]},
+        }
+
+    boundary = tmp_path / "wards.geojson"
+    extent = tmp_path / "study-area.geojson"
+    boundary.write_text(
+        json.dumps({
+            "type": "FeatureCollection",
+            "features": [
+                feature("A", [[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]),
+                feature("B", [[1, 0], [3, 0], [3, 2], [1, 2], [1, 0]]),
+            ],
+        }),
+        encoding="utf-8",
+    )
+    extent.write_text(
+        json.dumps({
+            "type": "FeatureCollection",
+            "features": [
+                feature("study", [[0, 0], [4, 0], [4, 2], [0, 2], [0, 0]])
+            ],
+        }),
+        encoding="utf-8",
+    )
+
+    exit_code = main([
+        "inspect-boundary-partition",
+        str(boundary),
+        "--id-field",
+        "ward_code",
+        "--study-area",
+        str(extent),
+    ])
+    output = json.loads(capsys.readouterr().out)
+
+    assert exit_code == 0
+    assert output["record_type"] == "polygon_partition_diagnostics"
+    assert output["overlap_pair_count"] == 1
+    assert output["study_area_comparison"]["gap_area_m2"] > 0
