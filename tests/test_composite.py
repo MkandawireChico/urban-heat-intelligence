@@ -142,14 +142,14 @@ def test_minimum_observations_masks_pixels_below_threshold_but_keeps_counts(tmp_
         result = dataset.read(1, masked=True)
         assert result[0, 0] == 20
         assert result[0, 1] == 30
-        assert result.mask[1, 0]
+        assert not result.mask[1, 0]
         assert result.mask[1, 1]
         assert dataset.tags(1)["minimum_observations"] == "2"
     with rasterio.open(counts) as dataset:
         assert dataset.read(1).tolist() == [[3, 2], [2, 0]]
-    assert summary["valid_pixels"] == 2
-    assert summary["insufficient_observation_pixels"] == 2
-    assert summary["valid_fraction"] == 0.5
+    assert summary["valid_pixels"] == 3
+    assert summary["insufficient_observation_pixels"] == 1
+    assert summary["valid_fraction"] == 0.75
 
 
 def test_minimum_observations_must_be_within_input_count(tmp_path):
