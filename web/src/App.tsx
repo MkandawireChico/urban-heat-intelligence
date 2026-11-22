@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
@@ -70,14 +70,54 @@ function EmptyMap() {
     <div className="map-footer"><span><Info size={13}/> Layer controls are a UI preview. No map geometry is currently rendered.</span><span>Blantyre, Malawi</span></div>
   </div>;
 }
+type ReadinessRecord = {
+  dataset_id: string;
+  title: string;
+  status: "planned" | "assessed" | "downloaded" | "verified" | "rejected";
+  readiness_label: string;
+  note: string;
+};
+type ReadinessPayload = {
+  total_sources: number;
+  verified_sources: number;
+  downloaded_sources: number;
+  assessed_sources: number;
+  planned_sources: number;
+  items: ReadinessRecord[];
+};
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://127.0.0.1:8000";
 function DataReadiness() {
-  const items = [
-    { name: "Ward boundary package", detail: "World Bank city extents · 2018", status: "provisional" as const, label: "Provisional" },
-    { name: "WorldPop population raster", detail: "2025 target year · 100 m", status: "pending" as const, label: "Not retrieved" },
-    { name: "Landsat surface temperature", detail: "Collection 2 · seasonal composite", status: "pending" as const, label: "Not retrieved" },
-    { name: "Ward-level validation", detail: "Municipal and community review", status: "pending" as const, label: "Pending" },
-  ];
-  return <div className="readiness-list">{items.map(item => <div className="readiness-row" key={item.name}><div className="readiness-symbol">{item.status === "provisional" ? <FileCheck2 size={17}/> : <Clock3 size={17}/>}</div><div className="readiness-copy"><strong>{item.name}</strong><span>{item.detail}</span></div><StatusPill status={item.status}>{item.label}</StatusPill></div>)}</div>;
+  const [payload, setPayload] = useState<ReadinessPayload | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/v1/data-readiness`)
+      .then(response => {
+        if (!response.ok) throw new Error("Readiness request failed");
+        return response.json() as Promise<ReadinessPayload>;
+      })
+      .then(data => { if (active) setPayload(data); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, []);
+  if (failed) return <div className="api-empty"><AlertCircle size={16}/><div><strong>Data service unavailable</strong><span>Start the local API to load the source register. No readiness values are inferred in the browser.</span></div></div>;
+  if (!payload) return <div className="api-loading"><span className="loading-dot"/> Loading source register…</div>;
+  const visible = payload.items.slice(0, 4);
+  const statusMap = {
+    planned: "pending",
+    assessed: "pending",
+    downloaded: "provisional",
+    verified: "available",
+    rejected: "warning",
+  } as const;
+  return <>
+    <div className="readiness-list">{visible.map(item => <div className="readiness-row" key={item.dataset_id}>
+      <div className="readiness-symbol">{item.status === "downloaded" || item.status === "verified" ? <FileCheck2 size={17}/> : <Clock3 size={17}/>}</div>
+      <div className="readiness-copy"><strong>{item.title}</strong><span>{item.note}</span></div>
+      <StatusPill status={statusMap[item.status]}>{item.readiness_label}</StatusPill>
+    </div>)}</div>
+    <div className="readiness-foot"><span className="readiness-count">{payload.verified_sources} verified · {payload.total_sources} registered sources</span><div className="progress-track"><span style={{width:`${payload.total_sources ? (payload.verified_sources / payload.total_sources) * 100 : 0}%`}}/></div></div>
+  </>;
 }
 function Dashboard() {
   return <>
