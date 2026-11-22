@@ -24,6 +24,7 @@ from heatadapt.scoring import compare_weight_scenarios
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue.json"
 INTERVENTIONS_PATH = PROJECT_ROOT / "data" / "interventions.json"
+EVIDENCE_PATH = PROJECT_ROOT / "data" / "evidence_register.json"
 DEFAULT_BOUNDARY_PATH = (
     PROJECT_ROOT / "data" / "boundaries" / "processed" / "blantyre_wards_2018.geojson"
 )
@@ -189,6 +190,46 @@ class InterventionCatalogueResponse(BaseModel):
     notice: str
     interventions: list[InterventionResponse]
 
+
+
+class EvidenceRecordResponse(BaseModel):
+    """Traceable publication record with separate appraisal and local-relevance fields."""
+
+    evidence_id: str
+    title: str
+    authors: list[str]
+    publication_year: int | None = None
+    publisher: str
+    source_url: str
+    evidence_type: str
+    geography: str
+    climate_context: str
+    spatial_temporal_scope: str
+    method_summary: str
+    population_or_setting: str
+    findings_summary: str
+    limitations: list[str]
+    relevance_to_blantyre: Literal["direct", "contextual", "uncertain", "not_assessed"]
+    review_status: Literal["unreviewed", "screened", "appraised", "excluded"]
+    linked_decisions: list[str]
+    source_version: str
+    last_reviewed: str | None = None
+    reviewer_notes: str
+
+
+class EvidenceRegisterResponse(BaseModel):
+    """Evidence register and governance notice."""
+
+    schema_version: str
+    status: Literal["evidence_register"]
+    notice: str
+    records: list[EvidenceRecordResponse]
+
+
+def get_evidence_register() -> EvidenceRegisterResponse:
+    """Load source records without inventing or automatically appraising evidence."""
+    payload = json.loads(EVIDENCE_PATH.read_text(encoding="utf-8"))
+    return EvidenceRegisterResponse.model_validate(payload)
 
 class BoundaryResponse(BaseModel):
     """Boundary delivery contract with provenance and structural QA state."""
@@ -483,7 +524,7 @@ def interventions() -> InterventionCatalogueResponse:
     return get_intervention_catalogue()
 
 
-@app.get("/api/v1/boundary", response_model=BoundaryResponse, tags=["spatial"])
+@app.get("/api/v1/evidence", response_model=EvidenceRegisterResponse, tags=["governance"])\ndef evidence() -> EvidenceRegisterResponse:\n    """Return traceable evidence metadata and explicit appraisal states."""\n    return get_evidence_register()\n\n\n@app.get("/api/v1/boundary", response_model=BoundaryResponse, tags=["spatial"])
 def boundary() -> BoundaryResponse:
     """Return Blantyre ward geometry only after structural validation."""
     return get_boundary()
