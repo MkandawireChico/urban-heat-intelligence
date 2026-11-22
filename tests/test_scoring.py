@@ -91,3 +91,17 @@ def test_weight_sensitivity_rejects_duplicate_option_ids() -> None:
             [option, option],
             {"first": ScoringWeights(), "second": ScoringWeights()},
         )
+
+
+def test_non_finite_costs_are_rejected() -> None:
+    with pytest.raises(ValueError, match="capital_cost"):
+        InterventionOption("opt", "a", "shade", float("nan"), 0, 0.5, 0.5)
+    with pytest.raises(ValueError, match="annual_maintenance_cost"):
+        InterventionOption("opt", "a", "shade", 10, float("inf"), 0.5, 0.5)
+
+
+def test_non_finite_weights_are_rejected() -> None:
+    with pytest.raises(ValueError, match="weights"):
+        ScoringWeights(heat=float("nan"))
+    with pytest.raises(ValueError, match="weights"):
+        ScoringWeights(heat=1e308, population=1e308)
