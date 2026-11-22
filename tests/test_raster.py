@@ -47,6 +47,7 @@ def test_processes_temperature_and_masks_fill_cloud_and_saturation(tmp_path):
         assert np.all(result[0, 1:] == OUTPUT_NODATA)
         assert dataset.crs.to_string() == "EPSG:32636"
         assert dataset.tags(1)["units"] == "degrees_Celsius"
+        assert dataset.tags(1)["processing_mode"] == "native_block_windows"
 
 
 def test_rejects_mismatched_grid(tmp_path):
