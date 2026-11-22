@@ -49,3 +49,45 @@ def test_results_are_sorted_deterministically() -> None:
     ]
     result = rank_interventions([area], options)
     assert [item.option_id for item in result] == ["a", "b"]
+
+from heatadapt.scoring import compare_weight_scenarios
+
+
+def test_weight_sensitivity_reports_rank_variation_without_probabilities() -> None:
+    areas = [
+        PlanningArea("a", "Area A", 0.9, 0.2, 0.3),
+        PlanningArea("b", "Area B", 0.2, 0.9, 0.9),
+    ]
+    options = [
+        InterventionOption("shade-a", "a", "shade", 100, 10, 0.8, 0.8),
+        InterventionOption("shade-b", "b", "shade", 100, 10, 0.8, 0.8),
+    ]
+    scenarios = {
+        "heat-led": ScoringWeights(heat=0.7, population=0.1, vulnerability=0.1,
+                                   feasibility=0.05, co_benefit=0.05),
+        "equity-led": ScoringWeights(heat=0.05, population=0.2, vulnerability=0.6,
+                                     feasibility=0.1, co_benefit=0.05),
+    }
+
+    result = compare_weight_scenarios(areas, options, scenarios)
+
+    assert {item.option_id for item in result} == {"shade-a", "shade-b"}
+    assert all(set(item.scenario_ranks) == set(scenarios) for item in result)
+    assert all(item.best_rank <= item.worst_rank for item in result)
+    assert all(item.top_rank_count in (0, 1, 2) for item in result)
+
+
+def test_weight_sensitivity_requires_two_scenarios() -> None:
+    with pytest.raises(ValueError, match="At least two"):
+        compare_weight_scenarios([], [], {"single": ScoringWeights()})
+
+
+def test_weight_sensitivity_rejects_duplicate_option_ids() -> None:
+    area = PlanningArea("a", "Area A", 0.5, 0.5, 0.5)
+    option = InterventionOption("same", "a", "shade", 100, 0, 0.5, 0.5)
+    with pytest.raises(ValueError, match="unique"):
+        compare_weight_scenarios(
+            [area],
+            [option, option],
+            {"first": ScoringWeights(), "second": ScoringWeights()},
+        )
