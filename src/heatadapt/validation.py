@@ -115,9 +115,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "EPSG:4326 metadata and coordinate bounds do not prove positional accuracy.",
                     "Population values are modelled people-per-cell estimates, not census counts.",
                     "NoData cells are excluded, not imputed. Valid zero cells remain in the sum.",
-                    "No ward aggregation, reprojection, resampling or boundary alignment was performed.",
-                    "An expected-total difference is descriptive; no tolerance threshold is assumed.",
-                    "Source authority, licence compliance and fitness for a named planning use require review.",
+                    (
+                        "No ward aggregation, reprojection, resampling or boundary "
+                        "alignment was performed."
+                    ),
+                    (
+                        "An expected-total difference is descriptive; no tolerance "
+                        "threshold is assumed."
+                    ),
+                    (
+                        "Source authority, licence compliance and fitness for a named "
+                        "planning use require review."
+                    ),
                 ],
             }
             if result["valid_raster_structure"] is False:
