@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from pystac_client import Client
@@ -21,13 +21,13 @@ class SceneRecord:
     cloud_cover_percent: float | None
     platform: str | None
     instruments: tuple[str, ...]
-    processing_level: str | None
-    epsg: int | None
-    ground_sample_distance_meters: float | None
-    bbox: tuple[float, ...] | None
     assets: dict[str, str]
-    asset_metadata: dict[str, dict[str, Any]]
     geometry: dict[str, Any] | None
+    processing_level: str | None = None
+    epsg: int | None = None
+    ground_sample_distance_meters: float | None = None
+    bbox: tuple[float, ...] | None = None
+    asset_metadata: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serializable representation."""
