@@ -583,3 +583,10 @@ heatadapt-validate summarise-lst-by-area \
 ```
 
 The valid fraction measures raster support inside each polygon. It is not population coverage, heat exposure or a measure of equity. Cloud and QA masks can create spatially uneven missingness. These summaries describe satellite land-surface temperature at acquisition times, not air temperature, indoor temperature, personal exposure, health outcomes or intervention cooling. Review acquisition dates, observation counts, source authority, spatial alignment and boundary fitness before comparing wards.
+
+
+## Ward-level LST coverage screening
+
+The `summarise-lst-by-area` command reports valid pixel coverage for each polygon. An analyst who has justified a project-specific screening rule can supply `--minimum-valid-fraction` between 0 and 1. Areas below the supplied threshold receive status `insufficient_coverage`; areas without valid pixels remain `no_valid_pixels`. No threshold is imposed by default.
+
+The threshold is an operator-selected screening rule, not a universal scientific standard and not proof of representativeness. Reports retain the observed valid fraction and the selected threshold. Coverage is based on raster cell centres and does not represent population coverage. Cloud and QA masks can create spatially patterned missingness, so compare acquisition conditions and missingness patterns before comparing ward statistics.
