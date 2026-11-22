@@ -336,6 +336,29 @@ class DataQualityAssessmentResponse(BaseModel):
     limitations: list[str]
 
 
+class GeoJSONIntakeListItem(BaseModel):
+    """Persisted upload manifest summary; no claim of verification or approval."""
+
+    dataset_id: str
+    original_filename: str
+    stored_filename: str
+    file_size_bytes: int
+    sha256: str
+    source_name: str
+    source_url: str
+    licence: str
+    intended_use: str
+    inspected_at_utc: str
+    intake_status: Literal["uploaded_pending_review"]
+    catalogue_promoted: Literal[False]
+
+
+class GeoJSONIntakeListResponse(BaseModel):
+    count: int
+    records: list[GeoJSONIntakeListItem]
+    notice: str
+
+
 class GeoJSONIntakeResponse(BaseModel):
     """File-aware upload result. Upload never confers source authority or analytical approval."""
 
@@ -842,6 +865,37 @@ def data_quality_assess(
     report = assess_metadata(**request.model_dump())
     return DataQualityAssessmentResponse.model_validate(report.to_dict())
 
+
+
+
+@app.get(
+    "/api/v1/data-intake/geojson",
+    response_model=GeoJSONIntakeListResponse,
+    tags=["data"],
+)
+def list_geojson_intake() -> GeoJSONIntakeListResponse:
+    """List persisted GeoJSON upload manifests without promoting catalogue status."""
+    if not INTAKE_STORAGE_PATH.is_dir():
+        records: list[GeoJSONIntakeListItem] = []
+    else:
+        records = []
+        for manifest_path in sorted(INTAKE_STORAGE_PATH.glob("*.json")):
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                records.append(GeoJSONIntakeListItem.model_validate(manifest))
+            except (OSError, ValueError) as error:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Unable to read intake manifest {manifest_path.name}",
+                ) from error
+    return GeoJSONIntakeListResponse(
+        count=len(records),
+        records=records,
+        notice=(
+            "All listed uploads remain pending independent review. "
+            "Listing does not verify authority or promote catalogue status."
+        ),
+    )
 
 
 @app.post(
