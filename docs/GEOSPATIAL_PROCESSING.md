@@ -404,3 +404,32 @@ Use the existing Landsat scaling and QA functions. Do not interpret the output
 as near-surface air temperature or direct human heat exposure. The asset
 downloader verifies TIFF signatures and records checksums; raster readability,
 grid alignment and QA completeness still require downstream validation.
+
+
+### Aggregate the WorldPop surface by ward
+
+Once a raster and a boundary file have passed independent source and geometry
+review, calculate ward-level sums with:
+
+```bash
+heatadapt-validate summarise-worldpop-by-area \
+  data/processed/worldpop_blantyre_2025_100m.tif \
+  data/boundaries/processed/blantyre_wards_2018.geojson \
+  --id-field source_id \
+  --metadata-sidecar data/processed/worldpop_blantyre_2025_100m.tif.json \
+  --output reports/blantyre_ward_population_2025.json
+```
+
+The operation sums valid people-per-cell estimates whose cell centres fall
+inside each polygon. It reports valid cells, NoData cells, valid fraction,
+valid zero cells, raster and boundary checksums, product year and resolution.
+A ward with no valid cells receives a null estimate. Do not replace null with
+zero. The optional sidecar check prevents pairing a raster with a different
+boundary file from the one used for acquisition.
+
+This is a cell-centre zonal sum. It does not allocate partial cells, resolve
+overlapping polygons, test boundary authority or correct positional errors.
+Overlapping ward geometries can double-count population. Inspect boundary
+topology and source lineage before interpreting totals. WorldPop values are
+modelled estimates, not census counts. No Blantyre ward totals are published
+until an approved boundary and validated raster are available.
