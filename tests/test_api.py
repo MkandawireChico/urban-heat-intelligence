@@ -225,3 +225,61 @@ def test_rank_sensitivity_rejects_unknown_planning_area() -> None:
         },
     )
     assert response.status_code == 422
+
+
+def test_evidence_register_is_empty_until_sources_are_appraised() -> None:
+    response = client.get("/api/v1/evidence")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "evidence_register"
+    assert payload["schema_version"] == "1.0.0"
+    assert payload["records"] == []
+    assert "original publication" in payload["notice"]
+
+
+def test_evidence_register_validates_local_relevance_and_review_status(
+    monkeypatch, tmp_path
+) -> None:
+    from heatadapt import api
+
+    path = tmp_path / "evidence.json"
+    path.write_text(
+        json.dumps({
+            "schema_version": "1.0.0",
+            "status": "evidence_register",
+            "notice": "Test register.",
+            "records": [{
+                "evidence_id": "study-001",
+                "title": "Illustrative study record",
+                "authors": ["Research Group"],
+                "publication_year": 2024,
+                "publisher": "Example publisher",
+                "source_url": "https://example.org/study",
+                "evidence_type": "observational",
+                "geography": "Example city",
+                "climate_context": "Tropical",
+                "spatial_temporal_scope": "City scale, 2020-2022",
+                "method_summary": "Cross-sectional analysis",
+                "population_or_setting": "Urban residents",
+                "findings_summary": "Example finding, not a real evidence claim.",
+                "limitations": ["Illustrative test data only"],
+                "relevance_to_blantyre": "uncertain",
+                "review_status": "screened",
+                "linked_decisions": ["heat indicator selection"],
+                "source_version": "Version 1",
+                "last_reviewed": None,
+                "reviewer_notes": "Test fixture.",
+            }],
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(api, "EVIDENCE_PATH", path)
+
+    response = client.get("/api/v1/evidence")
+
+    assert response.status_code == 200
+    record = response.json()["records"][0]
+    assert record["relevance_to_blantyre"] == "uncertain"
+    assert record["review_status"] == "screened"
+    assert record["limitations"] == ["Illustrative test data only"]
