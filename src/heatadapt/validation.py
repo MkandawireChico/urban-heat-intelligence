@@ -90,7 +90,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             from heatadapt.raster import inspect_worldpop_population_raster
 
             expected_bounds = (
-                tuple(args.expected_bounds) if args.expected_bounds is not None else None
+                (
+                    args.expected_bounds[0],
+                    args.expected_bounds[1],
+                    args.expected_bounds[2],
+                    args.expected_bounds[3],
+                )
+                if args.expected_bounds is not None
+                else None
             )
             inspection = inspect_worldpop_population_raster(
                 args.path,
