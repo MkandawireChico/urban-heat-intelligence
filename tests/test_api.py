@@ -61,7 +61,7 @@ def test_boundary_endpoint_reports_missing_geometry_without_fabricating_it(
     assert payload["status"] == "missing"
     assert payload["geojson"] is None
     assert payload["feature_count"] is None
-    assert "not a legally authoritative" in payload["authority_note"]
+    assert "Not a legally authoritative" in payload["authority_note"]
     assert payload["source_url"].startswith("https://datacatalog.worldbank.org/")
     assert payload["expected_feature_count"] == 26
     assert payload["source_crs"] == "EPSG:32736"
