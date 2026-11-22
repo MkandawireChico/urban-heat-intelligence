@@ -22,6 +22,7 @@ The local service listens on `http://127.0.0.1:8000`. Interactive API documentat
 | GET | `/api/v1/datasets` | Full dataset provenance register |
 | GET | `/api/v1/data-readiness` | Acquisition-status summary and source-level readiness notes |
 | GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON |
+| GET | `/api/v1/interventions` | Generic intervention reference catalogue with planning, lifecycle, equity and evidence considerations |
 
 ## Boundary configuration
 
