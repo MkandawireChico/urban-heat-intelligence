@@ -234,3 +234,16 @@ The minimum observation count is an explicit analyst choice. Pixels below the th
 
 
 For an optional, analyst-defined coverage screen, add `--minimum-valid-fraction 0.75` to the LST summary command. This marks areas below the supplied valid-pixel fraction as `insufficient_coverage`. No default threshold is applied. The threshold is a screening choice, not a universal quality standard.
+
+
+Inspect polygon overlaps and, when an independent study-area extent is available, gaps:
+
+```bash
+heatadapt-validate inspect-boundary-partition \
+  data/boundaries/wards.geojson \
+  --id-field ward_code \
+  --study-area data/boundaries/study-area.geojson \
+  --output reports/boundary-partition.json
+```
+
+Without `--study-area`, the command reports positive-area overlaps but does not infer gaps. Diagnostics do not establish boundary authority or positional accuracy.
