@@ -433,3 +433,44 @@ Overlapping ward geometries can double-count population. Inspect boundary
 topology and source lineage before interpreting totals. WorldPop values are
 modelled estimates, not census counts. No Blantyre ward totals are published
 until an approved boundary and validated raster are available.
+
+
+## Landsat ST_QA uncertainty screening
+
+The scene downloader includes the Collection 2 Level-2 `st_qa` asset by
+default. ST_QA stores surface-temperature uncertainty. Its scale factor is
+0.01 Kelvin per stored unit. The file processor accepts the ST_QA raster as
+an optional input and applies a maximum uncertainty threshold only when the
+operator supplies one. There is no default threshold.
+
+Example:
+
+```python
+from heatadapt.raster import process_landsat_surface_temperature
+
+summary = process_landsat_surface_temperature(
+    "scene/lwir11.tif",
+    "scene/qa_pixel.tif",
+    "processed/scene_lst_celsius.tif",
+    qa_radsat_path="scene/qa_radsat.tif",
+    st_qa_path="scene/st_qa.tif",
+    max_st_uncertainty_kelvin=1.5,
+)
+```
+
+The threshold is an explicit analysis choice, not a universal quality standard.
+Pixels above the threshold are masked. ST_QA must share the exact dimensions,
+CRS and affine transform of the temperature raster. If the threshold is
+omitted, ST_QA is not used to exclude pixels. The output records whether the
+threshold was applied and its value in the raster band tags.
+
+The processor also respects input raster masks and non-finite values for the
+temperature and QA_PIXEL bands. QA_RADSAT masks non-zero saturation flags when
+provided. These checks do not replace scene-level inspection of acquisition
+date, processing metadata, cloud distance, emissivity, atmospheric correction,
+valid-pixel coverage or seasonal comparability.
+
+Do not treat ST_QA as a direct measure of air-temperature accuracy or human
+exposure. It describes uncertainty associated with the satellite surface
+temperature product. The resulting layer is still land-surface temperature
+at satellite overpass time.
