@@ -4,6 +4,7 @@ import BoundaryMap from "./BoundaryMap";
 import DatasetRegister from "./DatasetRegister";
 import WardProfiles from "./WardProfiles";
 import InterventionLibrary from "./InterventionLibrary";
+import ScenarioWorkbench from "./ScenarioWorkbench";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Activity, BarChart3, BookOpen, Check,
@@ -140,7 +141,7 @@ function WorkspacePage({ path }: { path: string }) {
     <div className="eyebrow">{meta.eyebrow} <span className="eyebrow-line"/></div>
     <div className="workspace-title-row"><div><h1>{meta.title}</h1><p className="page-subtitle">{meta.description}</p></div><span className="page-icon"><Icon size={21}/></span></div>
     <div className="notice notice--info"><Info size={17}/><div><strong>{isData ? "Source register is being established" : isEvidence ? "Evidence tracking is being established" : isMethod ? "Methodology is version-controlled" : "Analysis module awaiting validated inputs"}</strong><span>{isData ? "The register will show source version, spatial coverage, licensing, retrieval time and quality checks." : "This module will activate once the relevant datasets and documented methods are available."}</span></div></div>
-    {path === "/adaptation" ? <InterventionLibrary/> : isData ? <DatasetRegister/>
+    {path === "/adaptation" ? <InterventionLibrary/> : path === "/scenarios" ? <ScenarioWorkbench/> : isData ? <DatasetRegister/>
       : isEvidence ? <section className="panel empty-state-panel"><div className="large-empty-icon"><BookOpen size={25}/></div><h2>Evidence records will appear here</h2><p>Research papers, local plans, intervention evidence and validation notes will be linked to the decisions they support.</p><StatusPill status="pending">No evidence records loaded</StatusPill></section>
       : isMethod ? <div className="method-grid"><article className="panel method-card"><span className="method-number">01</span><h3>Indicator construction</h3><p>Document input data, spatial resolution, transformations, masking and aggregation.</p><StatusPill status="pending">Specification in progress</StatusPill></article><article className="panel method-card"><span className="method-number">02</span><h3>Feasibility screening</h3><p>Assess land control, water, maintenance, infrastructure and delivery responsibility.</p><StatusPill status="pending">Specification in progress</StatusPill></article><article className="panel method-card"><span className="method-number">03</span><h3>Equity and uncertainty</h3><p>Test distributional outcomes and ranking sensitivity under explicit assumptions.</p><StatusPill status="pending">Specification in progress</StatusPill></article></div>
       : path === "/wards" ? <WardProfiles/> : <section className="panel empty-state-panel"><div className="large-empty-icon"><Icon size={25}/></div><h2>Analysis will be available after data validation</h2><p>We will not populate this workspace with invented measurements or simulated results presented as observations.</p><div className="empty-state-checks"><span><Check size={14}/> Source provenance</span><span><Check size={14}/> Quality checks</span><span><Check size={14}/> Reproducible processing</span></div></section>}
