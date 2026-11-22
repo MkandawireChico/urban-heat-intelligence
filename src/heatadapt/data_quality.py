@@ -147,7 +147,15 @@ def assess_metadata(
         ))
 
     if invalid_geometry_count is not None:
-        if invalid_geometry_count > 0:
+        if invalid_geometry_count < 0 or (
+            feature_count is not None and invalid_geometry_count > feature_count
+        ):
+            checks.append(QualityCheck(
+                "invalid_geometries", "Invalid geometries", "fail",
+                "Invalid geometry count is negative or exceeds the reported feature count.",
+            ))
+            hard_failure = True
+        elif invalid_geometry_count > 0:
             checks.append(QualityCheck(
                 "invalid_geometries", "Invalid geometries", "fail",
                 f"{invalid_geometry_count} invalid geometries reported.",
