@@ -109,3 +109,5 @@ The ledger uses SQLite and SHA-256 linked event hashes. New records must start a
 The default SQLite path is development-only. Set `HEATADAPT_DECISION_DB` to a persistent mounted location in a deployment. The current API does not yet enforce authentication or role-based permissions. Hash-chain verification is tamper-evident, not a substitute for access control, backups or independent audit anchoring.
 
 Scenario sensitivity outputs are attachable from the web workbench to proposed or active decision records. The exact request and response are stored under `method.parameters.scenario_sensitivity` as a new versioned audit event. The attached assumption is labelled `scenario_only` and `unvalidated`; no dataset provenance is inferred. Approved, rejected and superseded records cannot be edited in place.
+
+The equity workbench can append provisional, blocked or non-calculable metric assessments to an eligible decision record under `method.parameters.equity_assessments`. The full request and response are preserved. The attached assumption is labelled `user_supplied` and `unvalidated`; caller-declared review gates are not independently verified by the API.
