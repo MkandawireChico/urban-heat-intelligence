@@ -18,7 +18,7 @@ type DecisionRecord = {
   uncertainty: string[];
   missing_data: string[];
   exclusions: { item: string; reason: string }[];
-  review: { reviewer: string; review_date: string; comments: string; unresolved_conditions: string[] };
+  review: { reviewer: string; review_date?: string; comments: string; unresolved_conditions: string[] };
   decision: { outcome: string; decision_maker: string; rationale: string; conditions: string[] };
   monitoring: { indicator: string; owner: string; cadence: string; review_trigger: string }[];
 };
