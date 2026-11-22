@@ -45,7 +45,7 @@ function makeRecord(title: string, question: string, unit: string, boundaryId: s
     uncertainty: ["Uncertainty assessment pending"],
     missing_data: ["Evidence and data links have not yet been added"],
     exclusions: [],
-    review: { reviewer: "", review_date: "", comments: "", unresolved_conditions: [] },
+    review: { reviewer: "", comments: "", unresolved_conditions: [] },
     decision: { outcome: "pending", decision_maker: "", rationale: "", conditions: [] },
     monitoring: [],
   };
