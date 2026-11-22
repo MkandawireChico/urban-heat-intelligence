@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { AlertCircle, CheckCircle2, ClipboardCheck, ShieldAlert } from "lucide-react";
 
 type Check = { check_id: string; label: string; status: "pass" | "warning" | "fail" | "not_assessed"; detail: string };
@@ -21,7 +22,7 @@ export default function DataQualityWorkbench() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setReport(null);
