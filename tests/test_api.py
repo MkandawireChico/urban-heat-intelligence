@@ -483,3 +483,30 @@ def test_geojson_intake_requires_https_source_and_geojson_extension(
         data=_geojson_upload_form(),
     )
     assert unsupported.status_code == 415
+
+
+def test_geojson_intake_inventory_lists_pending_records_only(monkeypatch, tmp_path) -> None:
+    from heatadapt import api
+
+    monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", tmp_path / "intake")
+    upload = client.post(
+        "/api/v1/data-intake/geojson",
+        files={
+            "file": (
+                "wards.geojson",
+                _geojson_upload_bytes(),
+                "application/geo+json",
+            )
+        },
+        data=_geojson_upload_form(),
+    )
+    assert upload.status_code == 200
+
+    response = client.get("/api/v1/data-intake/geojson")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["count"] == 1
+    assert payload["records"][0]["dataset_id"] == "blantyre-wards-test"
+    assert payload["records"][0]["intake_status"] == "uploaded_pending_review"
+    assert payload["records"][0]["catalogue_promoted"] is False
