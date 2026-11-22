@@ -526,3 +526,41 @@ The command prints a JSON summary with input checksums, scene identifiers,
 valid output coverage and value range. Keep the JSON output with the analysis
 record. Use a documented acquisition window and inspect per-pixel observation
 counts before using the median surface in ward-level comparisons.
+
+
+## Temporal and sensor comparability rules
+
+STAC search narrows candidate scenes by collection, study-area geometry, date
+range and cloud-cover property. The additional
+`select_comparable_scenes` function applies an explicit, auditable selection
+policy before downloading or compositing. Supply inclusive UTC calendar-date
+bounds, a maximum scene cloud-cover percentage, the permitted platform list,
+the required processing level and optional target calendar months.
+
+Scenes are rejected when acquisition time, cloud cover, platform or processing
+level is missing. The selector also rejects invalid timestamps, scenes outside
+the requested dates or months, clouds above the chosen limit, unapproved
+platforms, processing-level mismatches and duplicate or missing scene IDs.
+Selected scenes are sorted by acquisition timestamp and scene ID. The returned
+selection record retains each rejection reason and all filter criteria.
+
+The analyst must choose the date window and target months to match the
+research question. A calendar-month filter does not establish equivalent
+weather, antecedent rainfall, surface moisture, phenology or atmospheric
+conditions. Platform and processing-level consistency alone do not perform
+cross-scene radiometric or atmospheric harmonisation. Record the rationale for
+the chosen dates, cloud threshold, platform and processing level.
+
+## Minimum valid-observation coverage
+
+The median-composite command accepts `--minimum-observations`, defaulting to
+one. Pixels with fewer valid observations than this threshold are set to NoData
+in the median output. The companion count raster preserves the actual number
+of valid inputs at each pixel, including pixels below the threshold. The JSON
+summary reports the accepted pixel fraction and the number of pixels failing
+the threshold.
+
+The threshold is an analysis parameter, not a universal quality standard.
+Choose and document it before comparing areas. A high threshold improves
+temporal support but reduces spatial coverage. Always inspect the count raster
+and report the threshold alongside any composite-derived statistic.
