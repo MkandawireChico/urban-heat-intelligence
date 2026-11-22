@@ -287,3 +287,56 @@ def test_median_composite_cli_accepts_minimum_observations(tmp_path, capsys):
         ]
     with rasterio.open(counts) as dataset:
         assert dataset.read(1).tolist() == [[3, 2], [2, 0]]
+
+
+def test_summarise_lst_by_area_cli_writes_report(tmp_path, capsys):
+    import geopandas as gpd
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+    from shapely.geometry import box
+
+    raster = tmp_path / "lst.tif"
+    boundary = tmp_path / "wards.geojson"
+    report = tmp_path / "lst-report.json"
+    with rasterio.open(
+        raster,
+        "w",
+        driver="GTiff",
+        width=2,
+        height=2,
+        count=1,
+        dtype="float32",
+        crs="EPSG:32636",
+        transform=from_origin(0, 2, 1, 1),
+        nodata=-9999.0,
+    ) as dataset:
+        dataset.write(np.asarray([[20, 22], [24, -9999]], dtype="float32"), 1)
+        dataset.update_tags(
+            1,
+            units="degrees_Celsius",
+            quantity="satellite_land_surface_temperature",
+        )
+    gpd.GeoDataFrame(
+        {"ward_code": ["north", "south"]},
+        geometry=[box(0, 1, 2, 2), box(0, 0, 2, 1)],
+        crs="EPSG:32636",
+    ).to_file(boundary, driver="GeoJSON")
+
+    exit_code = main([
+        "summarise-lst-by-area",
+        str(raster),
+        str(boundary),
+        "--id-field",
+        "ward_code",
+        "--output",
+        str(report),
+    ])
+    capsys.readouterr()
+    result = json.loads(report.read_text(encoding="utf-8"))
+
+    assert exit_code == 0
+    assert result["record_type"] == "landsat_lst_by_area"
+    assert result["area_count"] == 2
+    assert result["areas"][0]["median_celsius"] == 21.0
+    assert result["areas"][1]["valid_fraction"] == 0.5
