@@ -103,3 +103,5 @@ The scenario workbench can append a completed ranking sensitivity comparison to 
 The linkage is stored under `method.parameters.scenario_sensitivity`. A corresponding `scenario_only` assumption is added with `unvalidated` status. The attachment creates a new version and audit event; it does not modify earlier versions or create a data-source claim. Only proposed and active review records are eligible in the interface.
 
 Approved, rejected and superseded records are terminal. The API rejects edits which preserve a terminal status. A new decision record or an allowed superseding transition is required instead.
+
+Equity assessment results can also be attached from the equity workbench. The complete request and response are appended under `method.parameters.equity_assessments`. The corresponding assumption is marked `user_supplied` and `unvalidated`, because provenance and quality-gate declarations are not independently checked by the calculation endpoint. Blocked and non-calculable assessments are retained too, so missing evidence and failed gates remain visible in the decision trail.
