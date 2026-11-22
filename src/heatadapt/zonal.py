@@ -250,3 +250,134 @@ def summarise_worldpop_population_by_area(
                 }
             )
     return summaries
+
+
+def summarise_landsat_temperature_by_area(
+    raster_path: str | Path,
+    areas: Any,
+    id_field: str,
+    *,
+    boundary_file: str | Path | None = None,
+) -> list[dict[str, str | int | float | None]]:
+    """Summarise validated Landsat surface temperature by planning area.
+
+    Requires a single-band Celsius LST raster produced by the project
+    processing pipeline. Uses bounded per-polygon windows and cell-centre
+    inclusion. Percentiles describe valid satellite surface-temperature
+    pixels only; they are not air-temperature or human-exposure estimates.
+    """
+    import hashlib
+
+    from rasterio.errors import WindowError
+    from rasterio.features import geometry_window
+    from rasterio.windows import transform as window_transform
+
+    if areas.empty:
+        raise ValueError("Planning-area layer contains no features")
+    if areas.crs is None:
+        raise ValueError("Planning-area layer must declare a CRS")
+    if id_field not in areas.columns:
+        raise ValueError(f"ID field {id_field!r} is missing from planning areas")
+    identifiers = areas[id_field]
+    if identifiers.isna().any():
+        raise ValueError("Planning-area identifiers must not be null")
+    if identifiers.astype(str).duplicated().any():
+        raise ValueError("Planning-area identifiers must be unique")
+    if areas.geometry.isna().any() or areas.geometry.is_empty.any():
+        raise ValueError("Planning areas contain null or empty geometries")
+    if not areas.geometry.is_valid.all():
+        raise ValueError("Planning areas contain invalid geometries")
+    if not set(areas.geometry.geom_type.unique()).issubset({"Polygon", "MultiPolygon"}):
+        raise ValueError("Planning areas must contain only Polygon or MultiPolygon features")
+
+    def checksum(path: str | Path) -> str:
+        digest = hashlib.sha256()
+        with Path(path).open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+
+    raster_hash = checksum(raster_path)
+    boundary_hash = checksum(boundary_file) if boundary_file is not None else None
+    summaries: list[dict[str, str | int | float | None]] = []
+    with rasterio.open(raster_path) as dataset:
+        if dataset.count != 1:
+            raise ValueError("Landsat temperature raster must contain exactly one band")
+        if dataset.crs is None:
+            raise ValueError("Landsat temperature raster must declare a CRS")
+        if dataset.nodata is None:
+            raise ValueError("Landsat temperature raster must declare NoData")
+        if dataset.dtypes[0] not in {"float32", "float64"}:
+            raise ValueError("Landsat temperature raster must use floating-point values")
+        tags = dataset.tags(1)
+        if tags.get("units") != "degrees_Celsius":
+            raise ValueError(
+                "Raster must declare units=degrees_Celsius from the LST processing pipeline"
+            )
+        if tags.get("quantity") != "satellite_land_surface_temperature":
+            raise ValueError("Raster must identify satellite land-surface temperature")
+        projected = areas.to_crs(dataset.crs)
+
+        for identifier, geometry in zip(
+            identifiers.astype(str).tolist(),
+            projected.geometry.tolist(),
+            strict=True,
+        ):
+            try:
+                window = geometry_window(dataset, [mapping(geometry)])
+            except WindowError:
+                window = None
+            if window is None or window.width <= 0 or window.height <= 0:
+                summaries.append({
+                    id_field: identifier,
+                    "status": "outside_raster",
+                    "pixels_in_area": 0,
+                    "valid_pixels": 0,
+                    "valid_fraction": None,
+                    "mean_celsius": None,
+                    "median_celsius": None,
+                    "p10_celsius": None,
+                    "p90_celsius": None,
+                    "minimum_celsius": None,
+                    "maximum_celsius": None,
+                    "raster_sha256": raster_hash,
+                    "boundary_sha256": boundary_hash,
+                    "units": "degrees_Celsius",
+                })
+                continue
+
+            masked = dataset.read(1, window=window, masked=True)
+            values = np.asarray(masked.data, dtype=np.float64)
+            invalid = np.ma.getmaskarray(masked) | ~np.isfinite(values)
+            inside = geometry_mask(
+                [mapping(geometry)],
+                out_shape=(int(window.height), int(window.width)),
+                transform=window_transform(window, dataset.transform),
+                invert=True,
+                all_touched=False,
+            )
+            selected = inside & ~invalid
+            valid_values = values[selected]
+            pixels = int(inside.sum())
+            valid_count = int(valid_values.size)
+            summaries.append({
+                id_field: identifier,
+                "status": "review_required" if valid_count else "no_valid_pixels",
+                "pixels_in_area": pixels,
+                "valid_pixels": valid_count,
+                "valid_fraction": valid_count / pixels if pixels else None,
+                "mean_celsius": float(valid_values.mean()) if valid_count else None,
+                "median_celsius": float(np.median(valid_values)) if valid_count else None,
+                "p10_celsius": (
+                    float(np.percentile(valid_values, 10)) if valid_count else None
+                ),
+                "p90_celsius": (
+                    float(np.percentile(valid_values, 90)) if valid_count else None
+                ),
+                "minimum_celsius": float(valid_values.min()) if valid_count else None,
+                "maximum_celsius": float(valid_values.max()) if valid_count else None,
+                "raster_sha256": raster_hash,
+                "boundary_sha256": boundary_hash,
+                "units": "degrees_Celsius",
+            })
+    return summaries
