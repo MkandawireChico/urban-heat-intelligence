@@ -86,7 +86,7 @@ type ReadinessPayload = {
   items: ReadinessRecord[];
 };
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://127.0.0.1:8000";
-function DataReadiness() {
+function DataReadiness({ showAll = false }: { showAll?: boolean }) {
   const [payload, setPayload] = useState<ReadinessPayload | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -102,7 +102,12 @@ function DataReadiness() {
   }, []);
   if (failed) return <div className="api-empty"><AlertCircle size={16}/><div><strong>Data service unavailable</strong><span>Start the local API to load the source register. No readiness values are inferred in the browser.</span></div></div>;
   if (!payload) return <div className="api-loading"><span className="loading-dot"/> Loading source register…</div>;
-  const visible = payload.items.slice(0, 4);
+  const priority = ["world-bank-malawi-city-extents", "worldpop-population", "landsat-collection-2-level-2", "malawi-administrative-boundaries"];
+  const ordered = [...payload.items].sort((a, b) => {
+    const rank = (id: string) => { const index = priority.indexOf(id); return index < 0 ? priority.length : index; };
+    return rank(a.dataset_id) - rank(b.dataset_id);
+  });
+  const visible = showAll ? ordered : ordered.slice(0, 4);
   const statusMap = {
     planned: "pending",
     assessed: "pending",
@@ -122,7 +127,7 @@ function DataReadiness() {
 function Dashboard() {
   return <>
     <div className="welcome-row"><div><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">A grounded view of urban heat adaptation priorities and evidence readiness.</p></div><button className="button button--secondary" disabled><Download size={15}/> Export report <span className="coming-soon">Soon</span></button></div>
-    <div className="notice notice--info"><Info size={17}/><div><strong>Research workspace in setup</strong><span>Core geospatial workflows are being connected. Summary indicators will appear after source data passes validation.</span></div><button aria-label="Dismiss notice" className="notice-close"><X size={15}/></button></div>
+    {showNotice && <div className="notice notice--info"><Info size={17}/><div><strong>Research workspace in setup</strong><span>Core geospatial workflows are being connected. Summary indicators will appear after source data passes validation.</span></div><button aria-label="Dismiss notice" className="notice-close" onClick={() => setShowNotice(false)}><X size={15}/></button></div>}
     <div className="metric-grid">
       <MetricCard label="Heat exposure" unit="Surface temperature indicator" note="Landsat data pending" icon={ThermometerSun}/>
       <MetricCard label="Population" unit="People within study boundary" note="WorldPop data pending" icon={Users}/>
@@ -150,7 +155,7 @@ function WorkspacePage({ path }: { path: string }) {
     <div className="eyebrow">{meta.eyebrow} <span className="eyebrow-line"/></div>
     <div className="workspace-title-row"><div><h1>{meta.title}</h1><p className="page-subtitle">{meta.description}</p></div><span className="page-icon"><Icon size={21}/></span></div>
     <div className="notice notice--info"><Info size={17}/><div><strong>{isData ? "Source register is being established" : isEvidence ? "Evidence tracking is being established" : isMethod ? "Methodology is version-controlled" : "Analysis module awaiting validated inputs"}</strong><span>{isData ? "The register will show source version, spatial coverage, licensing, retrieval time and quality checks." : "This module will activate once the relevant datasets and documented methods are available."}</span></div></div>
-    {isData ? <section className="panel data-table-panel"><SectionHeading title="Source register" detail="Known inputs and their current intake status." action={<button className="button button--secondary" disabled><Filter size={14}/> Filters</button>}/><DataReadiness/><div className="table-placeholder"><span>Additional sources will be added with provenance and licensing metadata.</span></div></section>
+    {isData ? <section className="panel data-table-panel"><SectionHeading title="Source register" detail="Known inputs and their current intake status." action={<button className="button button--secondary" disabled><Filter size={14}/> Filters</button>}/><DataReadiness showAll/><div className="table-placeholder"><span>Additional sources will be added with provenance and licensing metadata.</span></div></section>
       : isEvidence ? <section className="panel empty-state-panel"><div className="large-empty-icon"><BookOpen size={25}/></div><h2>Evidence records will appear here</h2><p>Research papers, local plans, intervention evidence and validation notes will be linked to the decisions they support.</p><StatusPill status="pending">No evidence records loaded</StatusPill></section>
       : isMethod ? <div className="method-grid"><article className="panel method-card"><span className="method-number">01</span><h3>Indicator construction</h3><p>Document input data, spatial resolution, transformations, masking and aggregation.</p><StatusPill status="pending">Specification in progress</StatusPill></article><article className="panel method-card"><span className="method-number">02</span><h3>Feasibility screening</h3><p>Assess land control, water, maintenance, infrastructure and delivery responsibility.</p><StatusPill status="pending">Specification in progress</StatusPill></article><article className="panel method-card"><span className="method-number">03</span><h3>Equity and uncertainty</h3><p>Test distributional outcomes and ranking sensitivity under explicit assumptions.</p><StatusPill status="pending">Specification in progress</StatusPill></article></div>
       : <section className="panel empty-state-panel"><div className="large-empty-icon"><Icon size={25}/></div><h2>Analysis will be available after data validation</h2><p>We will not populate this workspace with invented measurements or simulated results presented as observations.</p><div className="empty-state-checks"><span><Check size={14}/> Source provenance</span><span><Check size={14}/> Quality checks</span><span><Check size={14}/> Reproducible processing</span></div></section>}
@@ -176,9 +181,9 @@ function App() {
   return <div className="app-shell">
     <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)}/>
     <main className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Search size={15}/><input aria-label="Search workspace" placeholder="Search workspace" value={search} onChange={e => setSearch(e.target.value)}/><kbd>⌘ K</kbd></label><span className="topbar-divider"/><button className="help-button" aria-label="Help"><CircleHelp size={18}/></button><div className="topbar-avatar">UH</div></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Search size={15}/><input aria-label="Search workspace" placeholder="Search workspace" value={search} onChange={e => setSearch(e.target.value)}/><kbd>⌘ K</kbd></label><span className="topbar-divider"/><button className="help-button" aria-label="Help centre coming soon" title="Help centre coming soon" disabled><CircleHelp size={18}/></button><div className="topbar-avatar">UH</div></div></header>
       <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={<WorkspacePage path={path}/>}/>)}</Routes></div>
-      <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> DEVELOPMENT BUILD</span><span><span className="footer-status-dot"/> Data pipeline not yet connected</span></footer>
+      <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> DEVELOPMENT BUILD</span><span><span className="footer-status-dot"/> Geospatial processing pipeline pending</span></footer>
     </main>
   </div>;
 }
