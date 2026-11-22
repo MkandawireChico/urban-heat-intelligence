@@ -66,7 +66,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "Structural checks do not validate units, semantic correctness, "
                     "geographic identifiers or source authority.",
                     "Blank values are counted but are not imputed.",
-                    "Duplicate-key checks apply only to rows with all selected key fields populated.",
+                    "Duplicate-key checks apply only to rows with all selected "
+                    "key fields populated.",
                 ],
             }
             if result["valid_csv_structure"] is False:
