@@ -21,6 +21,7 @@ from heatadapt.geojson import validate_boundary_geojson
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue.json"
+INTERVENTIONS_PATH = PROJECT_ROOT / "data" / "interventions.json"
 DEFAULT_BOUNDARY_PATH = (
     PROJECT_ROOT / "data" / "boundaries" / "processed" / "blantyre_wards_2018.geojson"
 )
@@ -92,6 +93,32 @@ class ReadinessResponse(BaseModel):
     items: list[ReadinessItem]
 
 
+
+
+class InterventionResponse(BaseModel):
+    """Reference description of an intervention, not a local recommendation."""
+
+    intervention_id: str
+    name: str
+    category: str
+    description: str
+    planning_requirements: list[str]
+    lifecycle_obligations: list[str]
+    equity_considerations: list[str]
+    evidence_requirements: list[str]
+    monitoring_indicators: list[str]
+    limitations: list[str]
+
+
+class InterventionCatalogueResponse(BaseModel):
+    """Intervention reference catalogue and its interpretation limits."""
+
+    schema_version: str
+    status: Literal["reference_catalogue"]
+    notice: str
+    interventions: list[InterventionResponse]
+
+
 class BoundaryResponse(BaseModel):
     """Boundary delivery contract with provenance and structural QA state."""
 
@@ -146,6 +173,14 @@ def readiness_label(status: Status) -> tuple[str, str]:
         ),
     }
     return labels[status]
+
+
+
+
+def get_intervention_catalogue() -> InterventionCatalogueResponse:
+    """Load the curated intervention reference catalogue."""
+    payload = json.loads(INTERVENTIONS_PATH.read_text(encoding="utf-8"))
+    return InterventionCatalogueResponse.model_validate(payload)
 
 
 def get_boundary_path() -> Path:
@@ -297,6 +332,18 @@ def data_readiness() -> ReadinessResponse:
         planned_sources=counts["planned"],
         items=items,
     )
+
+
+
+
+@app.get(
+    "/api/v1/interventions",
+    response_model=InterventionCatalogueResponse,
+    tags=["planning"],
+)
+def interventions() -> InterventionCatalogueResponse:
+    """Return generic intervention reference material, not local feasibility claims."""
+    return get_intervention_catalogue()
 
 
 @app.get("/api/v1/boundary", response_model=BoundaryResponse, tags=["spatial"])
