@@ -33,7 +33,9 @@ The first implementation is deliberately data-agnostic. It does not pretend to e
 
 ### API and interface
 
-FastAPI is the planned service layer. A React-based map and scenario interface is planned. Mapping technology will be selected after the spatial data contract is defined.
+A first read-only FastAPI service is implemented in `heatadapt.api`. It exposes project metadata, the dataset provenance register and acquisition-readiness summaries. The service does not expose unvalidated heat measurements, population totals, ward rankings or intervention benefits.
+
+A React + TypeScript application foundation is implemented under `web/`. It provides responsive navigation, a Blantyre overview dashboard, data-readiness panels connected to the API, and initial workspaces for heat exposure, population, wards, adaptation options, scenario analysis, equity, evidence, data sources and methodology. The spatial map remains an explicit empty state until validated geometry and raster/vector data contracts are connected. Mapping technology will be selected after the spatial data contract is defined.
 
 ### Quality and reproducibility
 
