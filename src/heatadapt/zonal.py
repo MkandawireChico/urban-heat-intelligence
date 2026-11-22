@@ -91,3 +91,150 @@ def summarise_raster_by_area(
                 }
             )
     return summaries
+
+
+def summarise_worldpop_population_by_area(
+    raster_path: str | Path,
+    areas: Any,
+    id_field: str,
+    *,
+    boundary_file: str | Path | None = None,
+    metadata_path: str | Path | None = None,
+) -> list[dict[str, str | int | float | None]]:
+    """Aggregate modelled WorldPop people-per-cell values by polygon.
+
+    Uses a bounded raster window per polygon and the cell-centre inclusion
+    rule. NoData and non-finite values are excluded; valid zero cells count
+    as valid observations. The function does not allocate partial pixels,
+    reproject the raster, interpolate values or infer missing population.
+    """
+    import hashlib
+    import json
+
+    from rasterio.errors import WindowError
+    from rasterio.features import geometry_window
+    from rasterio.windows import transform as window_transform
+
+    if areas.empty:
+        raise ValueError("Planning-area layer contains no features")
+    if areas.crs is None:
+        raise ValueError("Planning-area layer must declare a CRS")
+    if id_field not in areas.columns:
+        raise ValueError(f"ID field {id_field!r} is missing from planning areas")
+    identifiers = areas[id_field]
+    if identifiers.isna().any():
+        raise ValueError("Planning-area identifiers must not be null")
+    if identifiers.astype(str).duplicated().any():
+        raise ValueError("Planning-area identifiers must be unique")
+    if areas.geometry.isna().any() or areas.geometry.is_empty.any():
+        raise ValueError("Planning areas contain null or empty geometries")
+    if not areas.geometry.is_valid.all():
+        raise ValueError("Planning areas contain invalid geometries")
+    if not set(areas.geometry.geom_type.unique()).issubset({"Polygon", "MultiPolygon"}):
+        raise ValueError("Planning areas must contain only Polygon or MultiPolygon features")
+
+    def checksum(path: str | Path) -> str:
+        digest = hashlib.sha256()
+        with Path(path).open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()
+
+    raster_hash = checksum(raster_path)
+    boundary_hash = checksum(boundary_file) if boundary_file is not None else None
+    sidecar: dict[str, Any] | None = None
+    if metadata_path is not None:
+        with Path(metadata_path).open(encoding="utf-8") as source:
+            loaded = json.load(source)
+        if not isinstance(loaded, dict):
+            raise ValueError("WorldPop metadata sidecar must contain a JSON object")
+        sidecar = loaded
+        metadata = sidecar.get("metadata", {})
+        if metadata.get("file_sha256") != raster_hash:
+            raise ValueError("WorldPop sidecar checksum does not match raster bytes")
+        request = sidecar.get("request", {})
+        if request.get("layer") != "population":
+            raise ValueError("WorldPop sidecar does not identify the population layer")
+        if boundary_hash is not None:
+            declared_boundary = sidecar.get("source_boundary", {}).get("sha256")
+            if declared_boundary != boundary_hash:
+                raise ValueError("Boundary file checksum does not match WorldPop sidecar")
+
+    summaries: list[dict[str, str | int | float | None]] = []
+    with rasterio.open(raster_path) as dataset:
+        if dataset.count != 1:
+            raise ValueError("WorldPop population raster must contain exactly one band")
+        if dataset.crs is None or dataset.crs.to_epsg() != 4326:
+            raise ValueError("WorldPop population raster must use EPSG:4326")
+        if dataset.nodata is None:
+            raise ValueError("WorldPop population raster must declare nodata")
+        if dataset.dtypes[0] not in {"float32", "float64"}:
+            raise ValueError("WorldPop population raster must use a floating-point dtype")
+        projected = areas.to_crs(dataset.crs)
+        for identifier, geometry in zip(
+            identifiers.astype(str).tolist(),
+            projected.geometry.tolist(),
+            strict=True,
+        ):
+            try:
+                window = geometry_window(dataset, [mapping(geometry)])
+            except WindowError:
+                window = None
+            if window is None or window.width <= 0 or window.height <= 0:
+                summaries.append(
+                    {
+                        id_field: identifier,
+                        "status": "outside_raster",
+                        "pixels_in_area": 0,
+                        "valid_pixels": 0,
+                        "nodata_pixels": 0,
+                        "valid_fraction": None,
+                        "population_estimate_people": None,
+                        "zero_population_pixels": 0,
+                        "minimum_cell_people": None,
+                        "maximum_cell_people": None,
+                        "raster_sha256": raster_hash,
+                        "boundary_sha256": boundary_hash,
+                        "data_year": sidecar.get("request", {}).get("year") if sidecar else None,
+                    }
+                )
+                continue
+
+            values_masked = dataset.read(1, window=window, masked=True).astype(np.float64)
+            values = np.asarray(values_masked.data)
+            raster_invalid = np.ma.getmaskarray(values_masked) | ~np.isfinite(values)
+            inside = geometry_mask(
+                [mapping(geometry)],
+                out_shape=(int(window.height), int(window.width)),
+                transform=window_transform(window, dataset.transform),
+                invert=True,
+                all_touched=False,
+            )
+            selected = inside & ~raster_invalid
+            valid_values = values[selected]
+            if np.any(valid_values < 0):
+                raise ValueError(
+                    f"WorldPop raster contains negative population values in area {identifier!r}"
+                )
+            pixel_count = int(inside.sum())
+            valid_count = int(valid_values.size)
+            summaries.append(
+                {
+                    id_field: identifier,
+                    "status": "review_required" if valid_count else "no_valid_pixels",
+                    "pixels_in_area": pixel_count,
+                    "valid_pixels": valid_count,
+                    "nodata_pixels": pixel_count - valid_count,
+                    "valid_fraction": valid_count / pixel_count if pixel_count else None,
+                    "population_estimate_people": (
+                        float(valid_values.sum(dtype=np.float64)) if valid_count else None
+                    ),
+                    "zero_population_pixels": int(np.count_nonzero(valid_values == 0)),
+                    "minimum_cell_people": float(valid_values.min()) if valid_count else None,
+                    "maximum_cell_people": float(valid_values.max()) if valid_count else None,
+                    "raster_sha256": raster_hash,
+                    "boundary_sha256": boundary_hash,
+                    "data_year": sidecar.get("request", {}).get("year") if sidecar else None,
+                }
+            )
+    return summaries
