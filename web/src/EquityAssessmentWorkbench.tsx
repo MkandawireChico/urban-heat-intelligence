@@ -31,8 +31,8 @@ const metrics: { id: MetricId; name: string; description: string; numerator: str
 
 export default function EquityAssessmentWorkbench() {
   const [metricId, setMetricId] = useState<MetricId>("EQ-01");
-  const [numerator, setNumerator] = useState("45");
-  const [denominator, setDenominator] = useState("100");
+  const [numerator, setNumerator] = useState("");
+  const [denominator, setDenominator] = useState("");
   const [comparisonNumerator, setComparisonNumerator] = useState("");
   const [comparisonDenominator, setComparisonDenominator] = useState("");
   const [unit, setUnit] = useState("proportion");
