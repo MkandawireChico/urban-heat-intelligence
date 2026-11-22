@@ -168,3 +168,22 @@ An upload is recorded as `uploaded_pending_review`. It does not change the sourc
 This first upload path supports polygon GeoJSON only. It does not inspect shapefile archives, GeoPackages, CSV tables or rasters. Coordinate ranges are not proof of the file's declared CRS. The validator does not test topology, self-intersections, overlaps, gaps, legal boundary status, positional accuracy, source authenticity or licence compliance. Production deployment also requires authenticated access, role permissions, malware/content scanning, quotas, persistent storage, backups and operational monitoring.
 
 The matching `GET /api/v1/data-intake/geojson` endpoint lists persisted manifests for the current intake store. The web workspace reloads this inventory after upload and displays each dataset ID, original filename, source declaration, licence, checksum prefix and pending-review state. The inventory exposes metadata only; original files remain in the configured storage directory and are not served as public downloads.
+
+
+## File-aware WorldPop raster inspection
+
+The `heatadapt-validate inspect-worldpop-raster` command reads the GeoTIFF itself. It computes SHA-256 from the original bytes, records file size, raster driver, CRS, dimensions, band count, data type, WGS84 bounds, affine transform, pixel size, NoData value and band/dataset tags. It processes raster blocks rather than loading the full grid into memory.
+
+For each valid cell, the inspector checks for negative population values and calculates the sum, minimum, maximum and valid-zero count. NoData and non-finite cells are excluded. A valid zero remains a valid observation. If every cell is NoData, the report has zero valid cells and the decision gate is `hold`; a numeric sum of zero is not interpreted as evidence of zero population.
+
+Example:
+
+```bash
+heatadapt-validate inspect-worldpop-raster data/intake/worldpop_blantyre_2025.tif \
+  --expected-total-population 250000 \
+  --expected-bounds 33.55 -15.95 33.95 -15.65
+```
+
+The optional expected total is a comparison value supplied by the operator, not a target used to alter raster values. The difference is reported without an assumed tolerance. Optional expected bounds must overlap the raster bounds. These checks do not prove exact pixel alignment or complete coverage of the study area.
+
+The inspector requires a single-band floating-point raster with EPSG:4326, a declared NoData value and a finite north-up grid. It does not reproject, resample, aggregate by ward, clip, repair, impute or promote a catalogue record. CRS metadata does not establish positional accuracy. Population estimates remain modelled people-per-cell values, not census counts. The checksum does not authenticate the publisher. Source authority, licence compliance, product release, year, age/sex layer, pixel interpretation and fitness for the intended planning use still require independent review.
