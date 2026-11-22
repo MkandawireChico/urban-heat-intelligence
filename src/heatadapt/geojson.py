@@ -130,6 +130,8 @@ def inspect_boundary_geojson(
     missing_name_count = 0
     for index, feature in enumerate(features):
         properties = feature.get("properties") or {}
+        if not isinstance(properties, dict):
+            raise ValueError(f"Feature {index} properties must be an object")
         feature_id = feature.get("id", properties.get(id_field))
         if feature_id is None or not str(feature_id).strip():
             missing_id_count += 1
