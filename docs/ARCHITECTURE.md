@@ -14,6 +14,10 @@
 
 A registry of input datasets with source, licence, spatial and temporal coverage, resolution, processing steps, known limitations, and retrieval date.
 
+### Data quality governance
+
+A metadata-led quality assessment module evaluates submitted file identity and independent validation summaries. It reports each check separately and returns either a hold or a manual-review gate. It does not receive file bytes, recompute checksums, inspect raster/vector contents, persist reports or promote catalogue states. File-aware verification remains a distinct pipeline stage and must record reproducible tool versions, parameters and input/output hashes.
+
 ### Geospatial pipeline
 
 The initial input layer is implemented. A JSON catalogue records each dataset's provider, source URL, licence, spatial and temporal coverage, intended use, limitations and acquisition status. A validator rejects incomplete records and duplicate identifiers.
