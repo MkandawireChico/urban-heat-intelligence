@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import date
 from dataclasses import asdict
 from pathlib import Path
 from typing import Literal, TypedDict
@@ -17,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from heatadapt.catalogue import load_catalogue
+from heatadapt.data_quality import assess_metadata
 from heatadapt.geojson import validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.scoring import compare_weight_scenarios
@@ -190,6 +192,46 @@ class InterventionCatalogueResponse(BaseModel):
     notice: str
     interventions: list[InterventionResponse]
 
+
+
+
+class DataQualityAssessmentRequest(BaseModel):
+    """User-submitted file metadata and quality summary; not a file upload."""
+
+    dataset_id: str = Field(min_length=1, max_length=120)
+    file_name: str = Field(min_length=1, max_length=255)
+    file_size_bytes: int = Field(gt=0, le=10**13)
+    sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$")
+    retrieved_date: date
+    data_start: date | None = None
+    data_end: date | None = None
+    declared_crs: str | None = Field(default=None, max_length=80)
+    expected_crs: str | None = Field(default=None, max_length=80)
+    feature_count: int | None = Field(default=None, ge=0, le=100_000_000)
+    invalid_geometry_count: int | None = Field(default=None, ge=0, le=100_000_000)
+    missing_required_count: int | None = Field(default=None, ge=0, le=10**12)
+    required_value_count: int | None = Field(default=None, ge=0, le=10**12)
+    nodata_cell_count: int | None = Field(default=None, ge=0, le=10**15)
+    total_cell_count: int | None = Field(default=None, ge=0, le=10**15)
+
+
+class QualityCheckResponse(BaseModel):
+    check_id: str
+    label: str
+    status: Literal["pass", "warning", "fail", "not_assessed"]
+    detail: str
+
+
+class DataQualityAssessmentResponse(BaseModel):
+    assessment_status: Literal["metadata_assessment"]
+    decision_gate: Literal["hold", "review_required"]
+    dataset_id: str
+    file_name: str
+    file_size_bytes: int
+    sha256_recorded: str
+    checksum_verified: bool
+    checks: list[QualityCheckResponse]
+    limitations: list[str]
 
 
 class EvidenceRecordResponse(BaseModel):
@@ -502,6 +544,20 @@ def data_readiness() -> ReadinessResponse:
 
 
 
+
+
+
+@app.post(
+    "/api/v1/data-quality/assess",
+    response_model=DataQualityAssessmentResponse,
+    tags=["data"],
+)
+def data_quality_assess(
+    request: DataQualityAssessmentRequest,
+) -> DataQualityAssessmentResponse:
+    """Assess submitted QA metadata without claiming to inspect the source file."""
+    report = assess_metadata(**request.model_dump())
+    return DataQualityAssessmentResponse(**report.to_dict())
 
 
 @app.post(
