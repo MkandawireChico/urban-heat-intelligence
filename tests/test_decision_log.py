@@ -10,6 +10,7 @@ from heatadapt.decision_log import (
     get_decision_history,
     get_decision_record,
     update_decision_record,
+    validate_decision_record,
     verify_decision_history,
 )
 
