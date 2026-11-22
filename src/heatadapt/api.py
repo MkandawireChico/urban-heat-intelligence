@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import tempfile
 from dataclasses import asdict
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -31,7 +33,7 @@ from heatadapt.decision_log import (
     verify_decision_history,
 )
 from heatadapt.equity import EquityObservation, calculate_equity_metric
-from heatadapt.geojson import validate_boundary_geojson
+from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.scoring import compare_weight_scenarios
 
@@ -39,6 +41,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue.json"
 INTERVENTIONS_PATH = PROJECT_ROOT / "data" / "interventions.json"
 EVIDENCE_PATH = PROJECT_ROOT / "data" / "evidence_register.json"
+DEFAULT_INTAKE_DIR = PROJECT_ROOT / "data" / "intake" / "uploads"
+INTAKE_STORAGE_PATH = Path(os.getenv("HEATADAPT_INTAKE_DIR", str(DEFAULT_INTAKE_DIR)))
+MAX_GEOJSON_UPLOAD_BYTES = 10 * 1024 * 1024
+
 DEFAULT_BOUNDARY_PATH = (
     PROJECT_ROOT / "data" / "boundaries" / "processed" / "blantyre_wards_2018.geojson"
 )
@@ -327,6 +333,35 @@ class DataQualityAssessmentResponse(BaseModel):
     sha256_recorded: str
     checksum_verified: bool
     checks: list[QualityCheckResponse]
+    limitations: list[str]
+
+
+class GeoJSONIntakeResponse(BaseModel):
+    """File-aware upload result. Upload never confers source authority or analytical approval."""
+
+    intake_status: Literal["uploaded_pending_review"]
+    decision_gate: Literal["hold", "review_required"]
+    dataset_id: str
+    original_filename: str
+    stored_filename: str
+    file_size_bytes: int
+    sha256: str
+    feature_count: int
+    geometry_types: list[str]
+    bounds_wgs84: tuple[float, float, float, float]
+    unique_id_count: int
+    missing_id_count: int
+    missing_name_count: int
+    duplicate_ids: list[str]
+    id_field: str
+    name_field: str
+    source_name: str
+    source_url: str
+    licence: str
+    intended_use: str
+    inspected_at_utc: str
+    authority_confirmed: Literal[False] = False
+    catalogue_promoted: Literal[False] = False
     limitations: list[str]
 
 
@@ -806,6 +841,123 @@ def data_quality_assess(
     """Assess submitted QA metadata without claiming to inspect the source file."""
     report = assess_metadata(**request.model_dump())
     return DataQualityAssessmentResponse.model_validate(report.to_dict())
+
+
+
+@app.post(
+    "/api/v1/data-intake/geojson",
+    response_model=GeoJSONIntakeResponse,
+    tags=["data"],
+)
+async def intake_geojson(
+    file: UploadFile = File(...),
+    dataset_id: str = Form(..., min_length=1, max_length=120),
+    source_name: str = Form(..., min_length=1, max_length=200),
+    source_url: str = Form(..., min_length=12, max_length=2048),
+    licence: str = Form(..., min_length=1, max_length=120),
+    intended_use: str = Form(..., min_length=1, max_length=500),
+    id_field: str = Form(default="source_id", max_length=120),
+    name_field: str = Form(default="ward_name", max_length=120),
+) -> GeoJSONIntakeResponse:
+    """Store an uploaded polygon GeoJSON by content hash after structural inspection."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
+        raise HTTPException(
+            status_code=422,
+            detail="dataset_id must use letters, numbers, dots, underscores or hyphens",
+        )
+    parsed_url = urlparse(source_url)
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        raise HTTPException(status_code=422, detail="source_url must be a valid HTTPS URL")
+    if not id_field.strip() or not name_field.strip():
+        raise HTTPException(status_code=422, detail="Identifier and name fields must not be blank")
+    original_name = (file.filename or "uploaded.geojson").replace("\\", "/").rsplit("/", 1)[-1]
+    if Path(original_name).suffix.casefold() not in {".geojson", ".json"}:
+        raise HTTPException(status_code=415, detail="Upload must use a .geojson or .json filename")
+    raw = await file.read(MAX_GEOJSON_UPLOAD_BYTES + 1)
+    await file.close()
+    if not raw:
+        raise HTTPException(status_code=422, detail="Uploaded GeoJSON file is empty")
+    if len(raw) > MAX_GEOJSON_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="GeoJSON upload exceeds the 10 MiB limit")
+
+    INTAKE_STORAGE_PATH.mkdir(parents=True, exist_ok=True)
+    metadata_path = INTAKE_STORAGE_PATH / f"{dataset_id}.json"
+    with tempfile.TemporaryDirectory(prefix="uhi-geojson-") as temporary_directory:
+        temporary_path = Path(temporary_directory) / "upload.geojson"
+        temporary_path.write_bytes(raw)
+        try:
+            inspection = inspect_boundary_geojson(
+                temporary_path, id_field=id_field, name_field=name_field
+            )
+        except (OSError, ValueError) as error:
+            raise HTTPException(status_code=422, detail=f"GeoJSON inspection failed: {error}") from error
+
+    stored_filename = f"{inspection.sha256}.geojson"
+    stored_path = INTAKE_STORAGE_PATH / stored_filename
+    if metadata_path.exists():
+        raise HTTPException(status_code=409, detail="dataset_id already has an intake record")
+    if stored_path.exists():
+        raise HTTPException(status_code=409, detail="Identical file content has already been ingested")
+
+    inspected_at = datetime.now(UTC).isoformat()
+    manifest = {
+        "dataset_id": dataset_id,
+        "original_filename": original_name,
+        "stored_filename": stored_filename,
+        "file_size_bytes": inspection.file_size_bytes,
+        "sha256": inspection.sha256,
+        "source_name": source_name.strip(),
+        "source_url": source_url,
+        "licence": licence.strip(),
+        "intended_use": intended_use.strip(),
+        "id_field": id_field,
+        "name_field": name_field,
+        "inspected_at_utc": inspected_at,
+        "intake_status": "uploaded_pending_review",
+        "catalogue_promoted": False,
+    }
+    try:
+        stored_path.write_bytes(raw)
+        metadata_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    except OSError as error:
+        stored_path.unlink(missing_ok=True)
+        metadata_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail="Unable to persist the intake record") from error
+
+    has_identifier_issues = bool(
+        inspection.missing_id_count or inspection.missing_name_count or inspection.duplicate_ids
+    )
+    limitations = [
+        "Structural inspection checked Polygon and MultiPolygon rings and WGS84 coordinate ranges.",
+        "Coordinate ranges do not prove the source CRS or positional accuracy.",
+        "The upload does not establish source authority, licence compliance or legal boundary status.",
+        "Topology, overlaps, gaps and completeness against an authoritative boundary were not assessed.",
+        "The dataset catalogue was not promoted; independent review is required before analytical use.",
+    ]
+    return GeoJSONIntakeResponse(
+        intake_status="uploaded_pending_review",
+        decision_gate="hold" if has_identifier_issues else "review_required",
+        dataset_id=dataset_id,
+        original_filename=original_name,
+        stored_filename=stored_filename,
+        file_size_bytes=inspection.file_size_bytes,
+        sha256=inspection.sha256,
+        feature_count=inspection.feature_count,
+        geometry_types=list(inspection.geometry_types),
+        bounds_wgs84=inspection.bounds_wgs84,
+        unique_id_count=inspection.unique_id_count,
+        missing_id_count=inspection.missing_id_count,
+        missing_name_count=inspection.missing_name_count,
+        duplicate_ids=list(inspection.duplicate_ids),
+        id_field=id_field,
+        name_field=name_field,
+        source_name=source_name.strip(),
+        source_url=source_url,
+        licence=licence.strip(),
+        intended_use=intended_use.strip(),
+        inspected_at_utc=inspected_at,
+        limitations=limitations,
+    )
 
 
 @app.post(
