@@ -15,7 +15,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
-REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat")
+REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat", "st_qa")
 
 
 def _unsigned_href(href: str) -> str:
@@ -132,7 +132,8 @@ def download_landsat_scene_assets(
         "assets": downloaded,
         "interpretation": [
             "lwir11 is the Landsat Collection 2 Level-2 surface-temperature band.",
-            "qa_pixel and qa_radsat are required for quality masking before analysis.",
+            "qa_pixel and qa_radsat support quality masking before analysis.",
+            "st_qa stores surface-temperature uncertainty and needs an explicit threshold to mask pixels.",
             "Surface temperature is land-surface temperature, not near-surface air temperature.",
             "SAS signatures are intentionally excluded from this metadata file.",
         ],
@@ -160,7 +161,7 @@ def main() -> int:
         "--assets",
         nargs="+",
         default=list(REQUIRED_ASSETS),
-        help="STAC asset keys to download (default: lwir11 qa_pixel qa_radsat)",
+        help="STAC asset keys to download (default: lwir11 qa_pixel qa_radsat st_qa)",
     )
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument("--force", action="store_true")
