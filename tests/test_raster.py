@@ -163,3 +163,69 @@ def test_worldpop_inspection_handles_all_nodata_without_inventing_zero_populatio
     assert report["population_sum_people"] == 0.0
     assert report["minimum_valid_cell_people"] is None
     assert report["maximum_valid_cell_people"] is None
+
+
+def test_st_qa_uncertainty_threshold_masks_only_pixels_above_user_limit(tmp_path):
+    st = tmp_path / "ST_B10.tif"
+    qa = tmp_path / "QA_PIXEL.tif"
+    st_qa = tmp_path / "ST_QA.tif"
+    output = tmp_path / "temperature.tif"
+    _write_band(st, [[44947, 44947, 44947]])
+    _write_band(qa, [[0, 0, 0]])
+    _write_band(st_qa, [[50, 100, 200]])
+
+    summary = process_landsat_surface_temperature(
+        st,
+        qa,
+        output,
+        st_qa_path=st_qa,
+        max_st_uncertainty_kelvin=1.0,
+    )
+
+    assert summary["valid_pixels"] == 2
+    assert summary["masked_pixels"] == 1
+    with rasterio.open(output) as dataset:
+        values = dataset.read(1)
+        assert values[0, 0] == pytest.approx(29.4797, abs=0.001)
+        assert values[0, 1] == pytest.approx(29.4797, abs=0.001)
+        assert values[0, 2] == OUTPUT_NODATA
+        assert dataset.tags(1)["st_qa_threshold_applied"] == "true"
+        assert dataset.tags(1)["st_qa_threshold_kelvin"] == "1.0"
+
+
+def test_st_qa_threshold_requires_asset_and_finite_nonnegative_limit(tmp_path):
+    st = tmp_path / "ST_B10.tif"
+    qa = tmp_path / "QA_PIXEL.tif"
+    _write_band(st, [[44947]])
+    _write_band(qa, [[0]])
+
+    with pytest.raises(ValueError, match="st_qa_path is required"):
+        process_landsat_surface_temperature(
+            st, qa, tmp_path / "out.tif", max_st_uncertainty_kelvin=1.0
+        )
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        process_landsat_surface_temperature(
+            st,
+            qa,
+            tmp_path / "out.tif",
+            st_qa_path=st,
+            max_st_uncertainty_kelvin=float("nan"),
+        )
+
+
+def test_st_qa_requires_matching_grid(tmp_path):
+    st = tmp_path / "ST_B10.tif"
+    qa = tmp_path / "QA_PIXEL.tif"
+    st_qa = tmp_path / "ST_QA.tif"
+    _write_band(st, [[44947, 44947]])
+    _write_band(qa, [[0, 0]])
+    _write_band(st_qa, [[50, 50]], transform=from_origin(600010, 8300000, 30, 30))
+
+    with pytest.raises(ValueError, match="ST_QA raster must match"):
+        process_landsat_surface_temperature(
+            st,
+            qa,
+            tmp_path / "out.tif",
+            st_qa_path=st_qa,
+            max_st_uncertainty_kelvin=1.0,
+        )
