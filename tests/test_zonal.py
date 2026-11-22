@@ -80,3 +80,117 @@ def test_rejects_duplicate_area_identifiers(tmp_path):
 
     with pytest.raises(ValueError, match="must be unique"):
         summarise_raster_by_area(raster, areas, "area_code")
+
+
+def _write_worldpop_raster(path, values, *, nodata=-99999.0):
+    array = np.asarray(values, dtype="float32")
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=array.shape[1],
+        height=array.shape[0],
+        count=1,
+        dtype="float32",
+        crs="EPSG:4326",
+        transform=from_origin(33.7, -15.8, 0.001, 0.001),
+        nodata=nodata,
+    ) as dataset:
+        dataset.write(array, 1)
+
+
+def test_worldpop_population_aggregation_preserves_zero_and_excludes_nodata(tmp_path):
+    from heatadapt.zonal import summarise_worldpop_population_by_area
+
+    raster = tmp_path / "worldpop.tif"
+    boundary = tmp_path / "wards.geojson"
+    _write_worldpop_raster(raster, [[10, 0], [5, -99999]])
+    boundary.write_text("boundary bytes", encoding="utf-8")
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["A", "B"]},
+        geometry=[
+            box(33.7, -15.801, 33.701, -15.8),
+            box(33.701, -15.802, 33.702, -15.8),
+        ],
+        crs="EPSG:4326",
+    )
+
+    result = summarise_worldpop_population_by_area(
+        raster, areas, "ward_code", boundary_file=boundary
+    )
+
+    assert result[0]["status"] == "review_required"
+    assert result[0]["population_estimate_people"] == 10.0
+    assert result[0]["valid_pixels"] == 1
+    assert result[0]["zero_population_pixels"] == 0
+    assert result[1]["population_estimate_people"] == 0.0
+    assert result[1]["valid_pixels"] == 1
+    assert result[1]["zero_population_pixels"] == 1
+    assert result[1]["raster_sha256"]
+    assert result[0]["boundary_sha256"] == result[1]["boundary_sha256"]
+
+
+def test_worldpop_population_aggregation_returns_null_when_no_valid_cells(tmp_path):
+    from heatadapt.zonal import summarise_worldpop_population_by_area
+
+    raster = tmp_path / "worldpop-empty.tif"
+    _write_worldpop_raster(raster, [[-99999, -99999]])
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["empty"]},
+        geometry=[box(33.7, -15.801, 33.702, -15.8)],
+        crs="EPSG:4326",
+    )
+
+    result = summarise_worldpop_population_by_area(raster, areas, "ward_code")
+
+    assert result[0]["status"] == "no_valid_pixels"
+    assert result[0]["population_estimate_people"] is None
+    assert result[0]["valid_fraction"] == 0.0
+
+
+def test_worldpop_population_aggregation_rejects_mismatched_sidecar_hash(tmp_path):
+    import json
+
+    import pytest
+
+    from heatadapt.zonal import summarise_worldpop_population_by_area
+
+    raster = tmp_path / "worldpop.tif"
+    sidecar = tmp_path / "worldpop.tif.json"
+    _write_worldpop_raster(raster, [[10]])
+    sidecar.write_text(
+        json.dumps(
+            {
+                "metadata": {"file_sha256": "0" * 64},
+                "request": {"layer": "population", "year": 2025},
+            }
+        ),
+        encoding="utf-8",
+    )
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["A"]},
+        geometry=[box(33.7, -15.801, 33.701, -15.8)],
+        crs="EPSG:4326",
+    )
+
+    with pytest.raises(ValueError, match="sidecar checksum"):
+        summarise_worldpop_population_by_area(
+            raster, areas, "ward_code", metadata_path=sidecar
+        )
+
+
+def test_worldpop_population_aggregation_requires_worldpop_geographic_grid(tmp_path):
+    import pytest
+
+    from heatadapt.zonal import summarise_worldpop_population_by_area
+
+    raster = tmp_path / "projected.tif"
+    _write_raster(raster, [[10]])
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["A"]},
+        geometry=[box(0, 0, 1, 1)],
+        crs="EPSG:32636",
+    )
+
+    with pytest.raises(ValueError, match="EPSG:4326"):
+        summarise_worldpop_population_by_area(raster, areas, "ward_code")
