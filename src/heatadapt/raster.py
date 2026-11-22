@@ -132,7 +132,7 @@ def process_landsat_surface_temperature(
                 kelvin_to_celsius_offset=str(KELVIN_TO_CELSIUS),
                 masked_qa_pixel_bits="0,1,2,3,4,5",
                 qa_radsat_applied=str(qa_radsat_path is not None).lower(),
-                st_qa_applied=str(st_qa_path is not None).lower(),
+                st_qa_threshold_applied=str(max_st_uncertainty_kelvin is not None).lower(),
                 st_qa_threshold_kelvin=(
                     str(max_st_uncertainty_kelvin)
                     if max_st_uncertainty_kelvin is not None
