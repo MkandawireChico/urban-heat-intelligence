@@ -355,3 +355,119 @@ def test_data_quality_endpoint_rejects_malformed_sha256() -> None:
     )
 
     assert response.status_code == 422
+
+
+def _geojson_upload_form(dataset_id: str = "blantyre-wards-test") -> dict[str, str]:
+    return {
+        "dataset_id": dataset_id,
+        "source_name": "Illustrative test source",
+        "source_url": "https://example.org/boundaries",
+        "licence": "CC BY 4.0",
+        "intended_use": "Structural intake test only",
+        "id_field": "source_id",
+        "name_field": "ward_name",
+    }
+
+
+def _geojson_upload_bytes() -> bytes:
+    return json.dumps({
+        "type": "FeatureCollection",
+        "features": [{
+            "type": "Feature",
+            "id": "ward-001",
+            "properties": {"source_id": "ward-001", "ward_name": "Illustrative Ward"},
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[[34.0, -15.7], [34.1, -15.7], [34.1, -15.8],
+                                 [34.0, -15.7], [34.0, -15.7]]],
+            },
+        }],
+    }).encode("utf-8")
+
+
+def test_geojson_intake_stores_file_and_provenance_without_promoting_catalogue(
+    monkeypatch, tmp_path
+) -> None:
+    from heatadapt import api
+
+    monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", tmp_path / "intake")
+    response = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("wards.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        data=_geojson_upload_form(),
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["intake_status"] == "uploaded_pending_review"
+    assert payload["decision_gate"] == "review_required"
+    assert payload["feature_count"] == 1
+    assert payload["sha256"]
+    assert payload["authority_confirmed"] is False
+    assert payload["catalogue_promoted"] is False
+    assert (tmp_path / "intake" / payload["stored_filename"]).is_file()
+    manifest = json.loads((tmp_path / "intake" / "blantyre-wards-test.json").read_text())
+    assert manifest["sha256"] == payload["sha256"]
+    assert manifest["catalogue_promoted"] is False
+
+
+def test_geojson_intake_rejects_invalid_geometry_and_unsafe_dataset_id(
+    monkeypatch, tmp_path
+) -> None:
+    from heatadapt import api
+
+    monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", tmp_path / "intake")
+    invalid = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("wards.geojson", b'{"type":"FeatureCollection","features":[]}', "application/geo+json")},
+        data=_geojson_upload_form(),
+    )
+    assert invalid.status_code == 422
+
+    unsafe = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("wards.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        data=_geojson_upload_form("../outside"),
+    )
+    assert unsafe.status_code == 422
+    assert not (tmp_path / "outside.json").exists()
+
+
+def test_geojson_intake_rejects_duplicate_dataset_and_content(
+    monkeypatch, tmp_path
+) -> None:
+    from heatadapt import api
+
+    monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", tmp_path / "intake")
+    upload = {
+        "files": {"file": ("wards.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        "data": _geojson_upload_form(),
+    }
+    assert client.post("/api/v1/data-intake/geojson", **upload).status_code == 200
+    assert client.post("/api/v1/data-intake/geojson", **upload).status_code == 409
+    duplicate_content = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("same-content.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        data=_geojson_upload_form("different-dataset-id"),
+    )
+    assert duplicate_content.status_code == 409
+
+
+def test_geojson_intake_requires_https_source_and_geojson_extension(
+    monkeypatch, tmp_path
+) -> None:
+    from heatadapt import api
+
+    monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", tmp_path / "intake")
+    insecure = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("wards.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        data={**_geojson_upload_form(), "source_url": "http://example.org/boundaries"},
+    )
+    assert insecure.status_code == 422
+    unsupported = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("wards.zip", _geojson_upload_bytes(), "application/zip")},
+        data=_geojson_upload_form(),
+    )
+    assert unsupported.status_code == 415
