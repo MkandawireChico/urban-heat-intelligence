@@ -78,11 +78,11 @@ def validate_decision_record(record: dict[str, Any]) -> None:
     if record["status"] == "approved":
         review = record["review"]
         decision = record["decision"]
-        if not review["reviewer"].strip() or not review["review_date"]:
+        if not review["reviewer"].strip() or not review.get("review_date"):
             raise DecisionRecordError("Approved records require a named reviewer and review date")
         if decision["outcome"] != "approved":
             raise DecisionRecordError("Approved status requires an approved decision outcome")
-        if not decision["decision_maker"].strip() or not decision["decision_date"]:
+        if not decision["decision_maker"].strip() or not decision.get("decision_date"):
             raise DecisionRecordError("Approved records require a decision maker and decision date")
         if any(item["status"] in {"fail", "pending"} for item in record["constraints"]):
             raise DecisionRecordError(
