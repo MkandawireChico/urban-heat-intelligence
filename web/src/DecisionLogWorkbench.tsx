@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { AlertCircle, Clock3, FilePlus2, History, RefreshCw, ShieldCheck } from "lucide-react";
 
 type DecisionRecord = {
@@ -79,7 +80,7 @@ export default function DecisionLogWorkbench() {
 
   useEffect(() => { void loadRecords(); }, [loadRecords]);
 
-  async function createRecord(event: React.FormEvent<HTMLFormElement>) {
+  async function createRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
