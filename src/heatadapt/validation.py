@@ -31,6 +31,17 @@ def _parser() -> argparse.ArgumentParser:
     inspect_parser.add_argument("path", help="Path to a GeoJSON FeatureCollection")
     inspect_parser.add_argument("--id-field", default="source_id")
     inspect_parser.add_argument("--name-field", default="ward_name")
+    partition_parser = subparsers.add_parser(
+        "inspect-boundary-partition",
+        help="Measure polygon overlaps and optional gaps against a study-area extent",
+    )
+    partition_parser.add_argument("boundary", help="Polygon boundary dataset")
+    partition_parser.add_argument("--id-field", default="source_id")
+    partition_parser.add_argument(
+        "--study-area",
+        help="Optional independent polygon extent used to measure gaps and outside area",
+    )
+    partition_parser.add_argument("--output", help="Optional JSON report path")
 
     worldpop_parser = subparsers.add_parser(
         "inspect-worldpop-raster",
@@ -103,6 +114,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "catalogue":
             records = load_catalogue(args.path)
             result = {"valid": True, "dataset_count": len(records)}
+        elif args.command == "inspect-boundary-partition":
+            import geopandas as gpd
+
+            from heatadapt.boundary import inspect_polygon_partition
+
+            boundaries = gpd.read_file(args.boundary)
+            extent = gpd.read_file(args.study_area) if args.study_area else None
+            result = inspect_polygon_partition(
+                boundaries,
+                args.id_field,
+                study_area=extent,
+            )
+            if args.output:
+                output_path = Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\\n",
+                    encoding="utf-8",
+                )
         elif args.command == "inspect-csv":
             delimiters = {None: None, ",": ",", ";": ";", "tab": "\\t", "|": "|"}
             inspection = inspect_csv(
