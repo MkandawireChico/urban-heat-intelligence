@@ -216,3 +216,18 @@ heatadapt-validate summarise-lst-by-area \
 ```
 
 This command requires a processed Celsius LST raster with explicit pipeline metadata. It reports valid-pixel coverage and distribution statistics by polygon. Satellite land-surface temperature is not air temperature or personal heat exposure.
+
+
+## Landsat median composites
+
+Create a per-pixel median from at least two quality-masked, aligned single-band rasters:
+
+```bash
+heatadapt-validate median-composite \
+  --inputs data/processed/scene_1_lst.tif data/processed/scene_2_lst.tif \
+  --output data/processed/lst-median.tif \
+  --observation-count-output data/processed/lst-observation-count.tif \
+  --minimum-observations 2
+```
+
+The minimum observation count is an explicit analyst choice. Pixels below the threshold are NoData in the median, while the count raster retains their valid observation counts. The command records input checksums and available scene identifiers. It does not select a season, harmonise sensors, or establish temporal comparability. Review acquisition dates, cloud and QA masks, sensor and processing-level consistency before interpreting a composite. A median of satellite land-surface temperature is not air temperature or personal heat exposure.
