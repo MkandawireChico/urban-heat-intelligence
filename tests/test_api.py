@@ -283,3 +283,75 @@ def test_evidence_register_validates_local_relevance_and_review_status(
     assert record["relevance_to_blantyre"] == "uncertain"
     assert record["review_status"] == "screened"
     assert record["limitations"] == ["Illustrative test data only"]
+
+
+def test_data_quality_endpoint_reports_metadata_without_claiming_verification() -> None:
+    response = client.post(
+        "/api/v1/data-quality/assess",
+        json={
+            "dataset_id": "worldpop-test",
+            "file_name": "population.tif",
+            "file_size_bytes": 2048,
+            "sha256": "a" * 64,
+            "retrieved_date": "2026-11-22",
+            "data_start": "2025-01-01",
+            "data_end": "2025-12-31",
+            "declared_crs": "EPSG:4326",
+            "expected_crs": "EPSG:4326",
+            "feature_count": None,
+            "invalid_geometry_count": None,
+            "missing_required_count": None,
+            "required_value_count": None,
+            "nodata_cell_count": 10,
+            "total_cell_count": 1000,
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["assessment_status"] == "metadata_assessment"
+    assert payload["decision_gate"] == "review_required"
+    assert payload["checksum_verified"] is False
+    assert any(check["check_id"] == "raster_nodata" for check in payload["checks"])
+    assert any("did not read or inspect" in item for item in payload["limitations"])
+
+
+def test_data_quality_endpoint_holds_crs_mismatch() -> None:
+    response = client.post(
+        "/api/v1/data-quality/assess",
+        json={
+            "dataset_id": "boundary-test",
+            "file_name": "wards.geojson",
+            "file_size_bytes": 100,
+            "sha256": "b" * 64,
+            "retrieved_date": "2026-11-22",
+            "declared_crs": "EPSG:32736",
+            "expected_crs": "EPSG:4326",
+            "feature_count": 26,
+            "invalid_geometry_count": 0,
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["decision_gate"] == "hold"
+    crs_check = next(
+        item for item in payload["checks"]
+        if item["check_id"] == "coordinate_reference_system"
+    )
+    assert crs_check["status"] == "fail"
+
+
+def test_data_quality_endpoint_rejects_malformed_sha256() -> None:
+    response = client.post(
+        "/api/v1/data-quality/assess",
+        json={
+            "dataset_id": "test",
+            "file_name": "file.tif",
+            "file_size_bytes": 100,
+            "sha256": "not-a-digest",
+            "retrieved_date": "2026-11-22",
+        },
+    )
+
+    assert response.status_code == 422
