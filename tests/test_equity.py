@@ -44,7 +44,7 @@ def test_need_allocation_ratio_uses_share_ratio():
         metric_id="EQ-03", numerator=0.3, denominator=0.2
     ))
     assert result.status == "calculated_provisional"
-    assert result.value == 1.5
+    assert round(result.value, 8) == 1.5
 
 
 def test_access_gap_compares_two_group_coverage_rates():
