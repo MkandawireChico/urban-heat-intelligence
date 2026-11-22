@@ -23,6 +23,7 @@ The local service listens on `http://127.0.0.1:8000`. Interactive API documentat
 | GET | `/api/v1/data-readiness` | Acquisition-status summary and source-level readiness notes |
 | GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON |
 | GET | `/api/v1/interventions` | Generic intervention reference catalogue with planning, lifecycle, equity and evidence considerations |
+| POST | `/api/v1/scenarios/rank-sensitivity` | Compare rankings across at least two user-defined weight scenarios |
 
 ## Boundary configuration
 
@@ -45,3 +46,20 @@ The service does not return heat measurements, population totals, ward rankings,
 ## CORS
 
 The default development origin is `http://localhost:5173`. Set `HEATADAPT_CORS_ORIGINS` to a comma-separated allowlist when using another frontend origin. Credentials and non-GET methods are disabled.
+
+
+## Scenario ranking sensitivity
+
+The POST scenario endpoint accepts user-supplied planning-area indicators, intervention assumptions, alternative scoring weights, a maintenance horizon and a user-defined cost unit.
+
+- Normalised indicator and potential values must be in the range 0 to 1.
+- Weights must be non-negative. Each scenario must have a positive total weight.
+- At least two named scenarios are required.
+- Planning-area and intervention-option identifiers must be unique.
+- Every intervention option must reference a supplied planning area.
+- Lifecycle cost is undiscounted capital cost plus annual maintenance multiplied by the supplied number of years.
+- Evidence confidence is reported separately. It does not alter the weighted screening score.
+- Mean rank and top-rank count describe only the supplied alternatives. They are not probabilities.
+- Scores are screening indices, not estimates of cooling, air temperature, health outcomes or causal effects.
+
+All submitted values are user assumptions unless independently sourced and verified outside this endpoint. The API does not infer or fetch local measurements.
