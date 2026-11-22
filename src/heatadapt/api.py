@@ -79,7 +79,15 @@ class BoundaryResponse(BaseModel):
     name: str
     source_name: str
     source_url: str
+    download_url: str
     licence: str
+    source_last_updated: str
+    source_metadata_date: str
+    source_layer: str
+    source_crs: str
+    output_crs: str
+    source_archive_sha256: str
+    expected_feature_count: int
     authority_note: str
     validation_note: str
     feature_count: int | None = None
@@ -132,11 +140,19 @@ def get_boundary() -> BoundaryResponse:
         "boundary_id": "blantyre-wards-world-bank-2018",
         "name": "Blantyre ward boundaries",
         "source_name": "World Bank Malawi City Extents",
-        "source_url": (
+        "source_url": "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents",
+        "download_url": (
             "https://datacatalogfiles.worldbank.org/ddh-published/0042046/1/"
             "DR0052566/mwi_blantyrecity.zip"
         ),
         "licence": "CC BY 4.0",
+        "source_last_updated": "2018-02-24",
+        "source_metadata_date": "2016-12-15",
+        "source_layer": "MWI_BlantyreCity",
+        "source_crs": "EPSG:32736",
+        "output_crs": "EPSG:4326",
+        "source_archive_sha256": "8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7",
+        "expected_feature_count": 26,
         "authority_note": (
             "Provisional study boundary derived from a 2016 source dataset published in 2018. "
             "Not a legally authoritative or current administrative boundary."
