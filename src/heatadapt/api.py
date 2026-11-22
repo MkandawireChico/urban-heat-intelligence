@@ -12,12 +12,14 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Literal, TypedDict
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 
 from heatadapt.catalogue import load_catalogue
 from heatadapt.geojson import validate_boundary_geojson
+from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
+from heatadapt.scoring import compare_weight_scenarios
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue.json"
@@ -93,6 +95,74 @@ class ReadinessResponse(BaseModel):
     items: list[ReadinessItem]
 
 
+
+
+
+
+class PlanningAreaInput(BaseModel):
+    """User-entered normalised planning assumptions for a scenario."""
+
+    area_id: str = Field(min_length=1, max_length=100)
+    name: str = Field(min_length=1, max_length=200)
+    heat_exposure: float = Field(ge=0, le=1, allow_inf_nan=False)
+    population_exposure: float = Field(ge=0, le=1, allow_inf_nan=False)
+    social_vulnerability: float = Field(ge=0, le=1, allow_inf_nan=False)
+    data_confidence: float = Field(default=1.0, ge=0, le=1, allow_inf_nan=False)
+
+
+class InterventionOptionInput(BaseModel):
+    """User-entered intervention assumptions, not measured benefits or costs."""
+
+    option_id: str = Field(min_length=1, max_length=100)
+    area_id: str = Field(min_length=1, max_length=100)
+    intervention_type: str = Field(min_length=1, max_length=120)
+    capital_cost: float = Field(ge=0, allow_inf_nan=False)
+    annual_maintenance_cost: float = Field(ge=0, allow_inf_nan=False)
+    benefit_potential: float = Field(ge=0, le=1, allow_inf_nan=False)
+    feasibility: float = Field(ge=0, le=1, allow_inf_nan=False)
+    co_benefit: float = Field(default=0, ge=0, le=1, allow_inf_nan=False)
+
+
+class ScoringWeightsInput(BaseModel):
+    """Non-negative user-selected weights for a single scenario."""
+
+    heat: float = Field(default=0.30, ge=0, allow_inf_nan=False)
+    population: float = Field(default=0.20, ge=0, allow_inf_nan=False)
+    vulnerability: float = Field(default=0.25, ge=0, allow_inf_nan=False)
+    feasibility: float = Field(default=0.15, ge=0, allow_inf_nan=False)
+    co_benefit: float = Field(default=0.10, ge=0, allow_inf_nan=False)
+
+
+class RankSensitivityRequest(BaseModel):
+    """Explicitly supplied alternatives for a non-probabilistic sensitivity check."""
+
+    planning_areas: list[PlanningAreaInput] = Field(min_length=1)
+    options: list[InterventionOptionInput] = Field(min_length=1)
+    scenarios: dict[str, ScoringWeightsInput] = Field(min_length=2)
+    maintenance_years: int = Field(default=5, ge=0, le=50)
+    cost_unit: str = Field(default="user-defined units", min_length=1, max_length=40)
+
+
+class RankSensitivityItem(BaseModel):
+    option_id: str
+    area_id: str
+    intervention_type: str
+    scenario_ranks: dict[str, int]
+    scenario_scores: dict[str, float]
+    best_rank: int
+    worst_rank: int
+    mean_rank: float
+    top_rank_count: int
+    lifecycle_cost: float
+
+
+class RankSensitivityResponse(BaseModel):
+    status: Literal["scenario_estimate"]
+    method_notice: str
+    scenario_count: int
+    maintenance_years: int
+    cost_unit: str
+    results: list[RankSensitivityItem]
 
 
 class InterventionResponse(BaseModel):
@@ -175,6 +245,57 @@ def readiness_label(status: Status) -> tuple[str, str]:
     return labels[status]
 
 
+
+
+
+
+def run_rank_sensitivity(
+    request: RankSensitivityRequest,
+) -> RankSensitivityResponse:
+    """Compare option ranks across declared, equally counted weight scenarios."""
+    areas = [PlanningArea(**item.model_dump()) for item in request.planning_areas]
+    options = [InterventionOption(**item.model_dump()) for item in request.options]
+    scenarios = {
+        scenario_id: ScoringWeights(**weights.model_dump())
+        for scenario_id, weights in request.scenarios.items()
+    }
+    try:
+        results = compare_weight_scenarios(
+            areas,
+            options,
+            scenarios,
+            maintenance_years=request.maintenance_years,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+    return RankSensitivityResponse(
+        status="scenario_estimate",
+        method_notice=(
+            "Results use only user-supplied normalised indicators, option assumptions "
+            "and weight alternatives. Scenario counts are not probabilities. Scores "
+            "are screening indices, not measured cooling, health or causal effects. "
+            "Lifecycle costs are undiscounted and use the supplied cost unit."
+        ),
+        scenario_count=len(scenarios),
+        maintenance_years=request.maintenance_years,
+        cost_unit=request.cost_unit,
+        results=[
+            RankSensitivityItem(
+                option_id=item.option_id,
+                area_id=item.area_id,
+                intervention_type=item.intervention_type,
+                scenario_ranks=item.scenario_ranks,
+                scenario_scores=item.scenario_scores,
+                best_rank=item.best_rank,
+                worst_rank=item.worst_rank,
+                mean_rank=item.mean_rank,
+                top_rank_count=item.top_rank_count,
+                lifecycle_cost=item.lifecycle_cost,
+            )
+            for item in results
+        ],
+    )
 
 
 def get_intervention_catalogue() -> InterventionCatalogueResponse:
@@ -271,7 +392,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
     allow_credentials=False,
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -334,6 +455,18 @@ def data_readiness() -> ReadinessResponse:
     )
 
 
+
+
+
+
+@app.post(
+    "/api/v1/scenarios/rank-sensitivity",
+    response_model=RankSensitivityResponse,
+    tags=["planning"],
+)
+def rank_sensitivity(request: RankSensitivityRequest) -> RankSensitivityResponse:
+    """Return ranking variation across user-declared alternative weight sets."""
+    return run_rank_sensitivity(request)
 
 
 @app.get(
