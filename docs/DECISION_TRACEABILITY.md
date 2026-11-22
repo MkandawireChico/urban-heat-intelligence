@@ -80,3 +80,13 @@ Publish enough information to reproduce a decision while protecting personal dat
 ## Starter template
 
 The machine-readable empty template is in data/decision_log_template.json. It contains no decisions or fabricated examples.
+
+## Application ledger implementation
+
+The API exposes create, list, read, revise and history endpoints under `/api/v1/decisions`. Each complete record is validated against `schemas/decision-log.schema.json` before storage. The SQLite ledger stores the current snapshot and append-only version events. Each event includes a SHA-256 hash linked to the previous event. A history endpoint verifies the chain and current snapshot.
+
+Updates require an expected version. A stale version returns a conflict instead of silently overwriting a newer review. Decision status changes follow the declared lifecycle. An approved record requires a named reviewer, a dated review, an approved outcome, a named decision-maker and date, and no unresolved failed or pending constraints.
+
+### Deployment controls
+
+The database location is configured with `HEATADAPT_DECISION_DB`. The default path is inside the repository data directory and is suitable only for local development. Production deployment must mount persistent storage, restrict database access, back up the ledger, and protect write endpoints with authenticated role-based permissions. The hash chain is tamper-evident, not a substitute for access control, digital signatures, external audit anchoring or backups. The current API does not yet implement user authentication or role permissions.
