@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
-  Activity, ArrowDownRight, ArrowUpRight, BarChart3, BookOpen, Check,
-  ChevronDown, ChevronRight, CircleHelp, ClipboardList, CloudSun, Database,
+  Activity, BarChart3, BookOpen, Check,
+  ChevronDown, ChevronRight, CircleHelp, ClipboardList, Database,
   Download, FileCheck2, Filter, Globe2, Layers3, Leaf, Map, Menu, Search,
   Settings2, ShieldCheck, SlidersHorizontal, Sparkles, ThermometerSun,
   Trees, Users, X, AlertCircle, Clock3, Info,
@@ -33,7 +34,7 @@ const pageCopy: Record<string, { eyebrow: string; title: string; description: st
   "/methodology": { eyebrow: "TRANSPARENCY", title: "Methodology", description: "Understand indicator definitions, scoring rules, assumptions and validation requirements.", icon: ClipboardList },
 };
 
-function StatusPill({ status, children }: { status: "pending" | "provisional" | "available" | "warning"; children: React.ReactNode }) {
+function StatusPill({ status, children }: { status: "pending" | "provisional" | "available" | "warning"; children: ReactNode }) {
   return <span className={`status status--${status}`}><span className="status-dot" />{children}</span>;
 }
 function MetricCard({ label, unit, note, icon: Icon }: { label: string; unit: string; note: string; icon: typeof Activity }) {
