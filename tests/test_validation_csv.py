@@ -21,8 +21,8 @@ def test_inspect_csv_command_reports_key_duplicates(tmp_path, capsys) -> None:
     ])
     output = json.loads(capsys.readouterr().out)
 
-    assert exit_code == 0
-    assert output["valid_csv_structure"] is True
+    assert exit_code == 1
+    assert output["valid_csv_structure"] is False
     assert output["duplicate_key_count"] == 1
     assert len(output["sha256"]) == 64
 
