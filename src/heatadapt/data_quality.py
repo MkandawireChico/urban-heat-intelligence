@@ -137,7 +137,7 @@ def assess_metadata(
             hard_failure = True
         else:
             checks.append(QualityCheck(
-                "feature_count", "Vector feature count", "pass",
+                "feature_count", "Vector feature count", "warning",
                 f"{feature_count} features reported; uniqueness and completeness "
                 "are not established.",
             ))
