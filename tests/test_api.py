@@ -419,7 +419,13 @@ def test_geojson_intake_rejects_invalid_geometry_and_unsafe_dataset_id(
     monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", tmp_path / "intake")
     invalid = client.post(
         "/api/v1/data-intake/geojson",
-        files={"file": ("wards.geojson", b'{"type":"FeatureCollection","features":[]}', "application/geo+json")},
+        files={
+            "file": (
+                "wards.geojson",
+                b'{"type":"FeatureCollection","features":[]}',
+                "application/geo+json",
+            )
+        },
         data=_geojson_upload_form(),
     )
     assert invalid.status_code == 422
@@ -447,7 +453,13 @@ def test_geojson_intake_rejects_duplicate_dataset_and_content(
     assert client.post("/api/v1/data-intake/geojson", **upload).status_code == 409
     duplicate_content = client.post(
         "/api/v1/data-intake/geojson",
-        files={"file": ("same-content.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        files={
+            "file": (
+                "same-content.geojson",
+                _geojson_upload_bytes(),
+                "application/geo+json",
+            )
+        },
         data=_geojson_upload_form("different-dataset-id"),
     )
     assert duplicate_content.status_code == 409
