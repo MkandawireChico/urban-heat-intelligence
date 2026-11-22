@@ -21,7 +21,12 @@ class SceneRecord:
     cloud_cover_percent: float | None
     platform: str | None
     instruments: tuple[str, ...]
+    processing_level: str | None
+    epsg: int | None
+    ground_sample_distance_meters: float | None
+    bbox: tuple[float, ...] | None
     assets: dict[str, str]
+    asset_metadata: dict[str, dict[str, Any]]
     geometry: dict[str, Any] | None
 
     def to_dict(self) -> dict[str, Any]:
@@ -77,8 +82,21 @@ def search_stac_scenes(
         asset_hrefs = {
             key: value["href"]
             for key, value in assets.items()
-            if isinstance(value, dict) and isinstance(value.get("href"), str)
+            if isinstance(value, dict)
+            and isinstance(value.get("href"), str)
+            and value["href"].startswith("https://")
         }
+        asset_metadata = {
+            key: {
+                field: value[field]
+                for field in ("type", "title", "roles", "eo:bands", "raster:bands")
+                if field in value
+            }
+            for key, value in assets.items()
+            if isinstance(value, dict) and key in asset_hrefs
+        }
+        epsg_value = properties.get("proj:epsg")
+        gsd_value = properties.get("gsd")
         cloud_cover = properties.get("eo:cloud_cover")
         records.append(
             SceneRecord(
@@ -90,7 +108,17 @@ def search_stac_scenes(
                 ),
                 platform=properties.get("platform"),
                 instruments=tuple(properties.get("instruments") or ()),
+                processing_level=(
+                    properties.get("landsat:processing_level")
+                    or properties.get("processing:level")
+                ),
+                epsg=int(epsg_value) if epsg_value is not None else None,
+                ground_sample_distance_meters=(
+                    float(gsd_value) if gsd_value is not None else None
+                ),
+                bbox=tuple(item["bbox"]) if isinstance(item.get("bbox"), list) else None,
                 assets=asset_hrefs,
+                asset_metadata=asset_metadata,
                 geometry=item.get("geometry"),
             )
         )
