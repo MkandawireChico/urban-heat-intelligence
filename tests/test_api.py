@@ -134,3 +134,93 @@ def test_intervention_catalogue_ids_are_unique() -> None:
     payload = interventions()
     ids = [item.intervention_id for item in payload.interventions]
     assert len(ids) == len(set(ids))
+
+
+def test_rank_sensitivity_endpoint_returns_user_defined_scenarios() -> None:
+    payload = {
+        "planning_areas": [
+            {
+                "area_id": "ward-a",
+                "name": "Illustrative Ward A",
+                "heat_exposure": 0.8,
+                "population_exposure": 0.6,
+                "social_vulnerability": 0.7,
+                "data_confidence": 0.5,
+            }
+        ],
+        "options": [
+            {
+                "option_id": "shade-a",
+                "area_id": "ward-a",
+                "intervention_type": "public shade",
+                "capital_cost": 1000,
+                "annual_maintenance_cost": 100,
+                "benefit_potential": 0.7,
+                "feasibility": 0.8,
+                "co_benefit": 0.4,
+            },
+            {
+                "option_id": "trees-a",
+                "area_id": "ward-a",
+                "intervention_type": "tree canopy",
+                "capital_cost": 800,
+                "annual_maintenance_cost": 150,
+                "benefit_potential": 0.8,
+                "feasibility": 0.5,
+                "co_benefit": 0.8,
+            },
+        ],
+        "scenarios": {
+            "heat-led": {
+                "heat": 0.6, "population": 0.1, "vulnerability": 0.1,
+                "feasibility": 0.1, "co_benefit": 0.1,
+            },
+            "delivery-led": {
+                "heat": 0.1, "population": 0.1, "vulnerability": 0.1,
+                "feasibility": 0.6, "co_benefit": 0.1,
+            },
+        },
+        "maintenance_years": 4,
+        "cost_unit": "MWK",
+    }
+
+    response = client.post("/api/v1/scenarios/rank-sensitivity", json=payload)
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "scenario_estimate"
+    assert result["scenario_count"] == 2
+    assert result["cost_unit"] == "MWK"
+    assert "not probabilities" in result["method_notice"]
+    assert len(result["results"]) == 2
+    assert all(len(item["scenario_ranks"]) == 2 for item in result["results"])
+
+
+def test_rank_sensitivity_rejects_single_scenario() -> None:
+    response = client.post(
+        "/api/v1/scenarios/rank-sensitivity",
+        json={
+            "planning_areas": [{"area_id": "a", "name": "A", "heat_exposure": 0.5,
+                                "population_exposure": 0.5, "social_vulnerability": 0.5}],
+            "options": [{"option_id": "o", "area_id": "a", "intervention_type": "shade",
+                         "capital_cost": 10, "annual_maintenance_cost": 1,
+                         "benefit_potential": 0.5, "feasibility": 0.5}],
+            "scenarios": {"only": {"heat": 1}},
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_rank_sensitivity_rejects_unknown_planning_area() -> None:
+    response = client.post(
+        "/api/v1/scenarios/rank-sensitivity",
+        json={
+            "planning_areas": [{"area_id": "a", "name": "A", "heat_exposure": 0.5,
+                                "population_exposure": 0.5, "social_vulnerability": 0.5}],
+            "options": [{"option_id": "o", "area_id": "missing", "intervention_type": "shade",
+                         "capital_cost": 10, "annual_maintenance_cost": 1,
+                         "benefit_potential": 0.5, "feasibility": 0.5}],
+            "scenarios": {"first": {"heat": 1}, "second": {"vulnerability": 1}},
+        },
+    )
+    assert response.status_code == 422
