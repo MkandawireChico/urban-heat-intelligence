@@ -20,6 +20,7 @@ SCENE = {
         "lwir11": "https://example.blob.core.windows.net/scene/st.tif",
         "qa_pixel": "https://example.blob.core.windows.net/scene/qa.tif",
         "qa_radsat": "https://example.blob.core.windows.net/scene/radsat.tif",
+        "st_qa": "https://example.blob.core.windows.net/scene/st_qa.tif",
     },
 }
 TIFF = b"II*\x00" + b"\x08\x00\x00\x00" + b"payload"
@@ -58,9 +59,9 @@ def test_downloads_assets_and_never_persists_signature_tokens(tmp_path, monkeypa
     result = landsat_download.download_landsat_scene_assets(SCENE, tmp_path)
 
     scene_dir = tmp_path / SCENE["item_id"]
-    assert set(result["assets"]) == {"lwir11", "qa_pixel", "qa_radsat"}
+    assert set(result["assets"]) == {"lwir11", "qa_pixel", "qa_radsat", "st_qa"}
     assert all((scene_dir / f"{key}.tif").read_bytes() == TIFF for key in result["assets"])
-    assert len(signed) == 3
+    assert len(signed) == 4
     assert all("?sig=secret-token" in url for url, _ in requested)
     assert all(
         record["sha256"] == hashlib.sha256(TIFF).hexdigest()
@@ -79,7 +80,7 @@ def test_requires_all_requested_assets_before_network(tmp_path, monkeypatch):
         "urlopen",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("network called")),
     )
-    with pytest.raises(ValueError, match="qa_pixel, qa_radsat"):
+    with pytest.raises(ValueError, match="qa_pixel, qa_radsat, st_qa"):
         landsat_download.download_landsat_scene_assets(scene, tmp_path)
 
 
