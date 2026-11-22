@@ -150,6 +150,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 endpoint=args.endpoint,
                 timeout_seconds=args.timeout,
                 force=args.force,
+                boundary_sha256=boundary_sha256,
+                boundary_file=str(args.boundary),
             )
             print(
                 json.dumps(
