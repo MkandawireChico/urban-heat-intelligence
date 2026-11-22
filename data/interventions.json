@@ -1,0 +1,233 @@
+{
+  "schema_version": "1.0",
+  "status": "reference_catalogue",
+  "notice": "This catalogue describes intervention types for planning discussion. It contains no Blantyre-specific feasibility assessment, measured cooling effect, unit cost, or health-impact estimate.",
+  "interventions": [
+    {
+      "intervention_id": "urban-tree-canopy",
+      "name": "Urban tree canopy and street greening",
+      "category": "Nature-based shade",
+      "description": "Protect existing mature trees and assess additional street, institutional and public-space planting where site conditions support long-term survival.",
+      "planning_requirements": [
+        "Confirm land ownership and permission for planting",
+        "Assess rooting volume, underground utilities and pedestrian access",
+        "Select locally suitable species with documented water needs",
+        "Assign responsibility for establishment, watering, pruning and replacement"
+      ],
+      "lifecycle_obligations": [
+        "Establishment watering",
+        "Pruning and hazard inspections",
+        "Replacement of failed trees",
+        "Protection from damage and encroachment"
+      ],
+      "equity_considerations": [
+        "Prioritise public access and underserved streets without displacing existing uses",
+        "Check whether maintenance burdens fall on residents without resources",
+        "Avoid restricting access through enclosure or commercialisation"
+      ],
+      "evidence_requirements": [
+        "Site-level shade and canopy baseline",
+        "Species suitability and survival evidence",
+        "Documented land permission and maintenance commitment"
+      ],
+      "monitoring_indicators": [
+        "Tree survival by planting cohort",
+        "Canopy cover change",
+        "Public-space access",
+        "Maintenance completion"
+      ],
+      "limitations": [
+        "Cooling depends on species, canopy development, water and local urban form",
+        "Benefits take time to develop and should not be assumed from planting counts"
+      ]
+    },
+    {
+      "intervention_id": "built-shade",
+      "name": "Public shade structures",
+      "category": "Built shade",
+      "description": "Assess permanent or modular shade at pedestrian routes, markets, public transport stops, schools and other high-use public locations.",
+      "planning_requirements": [
+        "Map pedestrian desire lines and waiting locations",
+        "Confirm public right-of-way and construction permissions",
+        "Check structural safety, drainage, visibility and universal access",
+        "Identify the responsible asset owner"
+      ],
+      "lifecycle_obligations": [
+        "Structural inspections",
+        "Cleaning and repairs",
+        "Replacement of damaged components",
+        "Drainage and surface maintenance"
+      ],
+      "equity_considerations": [
+        "Maintain step-free movement and clear sightlines",
+        "Avoid obstructing informal traders or reducing usable public space",
+        "Locate shade where people wait and walk, not only in high-profile areas"
+      ],
+      "evidence_requirements": [
+        "Pedestrian counts and user consultation",
+        "Time-of-day shade assessment",
+        "Site ownership and engineering review"
+      ],
+      "monitoring_indicators": [
+        "Usable shaded area by time of day",
+        "Pedestrian access and use",
+        "Asset condition",
+        "User feedback"
+      ],
+      "limitations": [
+        "Shade coverage changes with sun angle and structure orientation",
+        "A structure does not establish a measured reduction in ambient air temperature"
+      ]
+    },
+    {
+      "intervention_id": "cool-roofs",
+      "name": "Cool roof upgrades",
+      "category": "Building adaptation",
+      "description": "Assess reflective roof coatings or materials for suitable public, community or residential buildings, subject to roof condition and local performance evidence.",
+      "planning_requirements": [
+        "Inspect roof material, condition and structural suitability",
+        "Check glare, waterproofing and material compatibility",
+        "Identify building owner and procurement route",
+        "Assess indoor thermal conditions before selecting sites"
+      ],
+      "lifecycle_obligations": [
+        "Surface cleaning and inspection",
+        "Coating renewal or material replacement",
+        "Roof repairs and waterproofing checks"
+      ],
+      "equity_considerations": [
+        "Prioritise buildings serving vulnerable users where evidence supports the intervention",
+        "Prevent rent or service-cost increases from being passed to low-income occupants",
+        "Include tenants and building users in decisions"
+      ],
+      "evidence_requirements": [
+        "Building-level indoor temperature baseline",
+        "Roof material and condition survey",
+        "Local product performance and durability information"
+      ],
+      "monitoring_indicators": [
+        "Indoor temperature over comparable periods",
+        "Roof surface condition",
+        "Coating reflectance or product condition",
+        "Occupant feedback"
+      ],
+      "limitations": [
+        "Performance depends on roof type, ventilation, insulation and occupancy",
+        "Satellite land-surface temperature alone is insufficient to quantify indoor benefit"
+      ]
+    },
+    {
+      "intervention_id": "cool-community-spaces",
+      "name": "Heat-safe community facilities",
+      "category": "Public services",
+      "description": "Assess existing public or community buildings as accessible places for respite during hot periods, with appropriate operating arrangements and safeguarding.",
+      "planning_requirements": [
+        "Identify accessible facilities and operating authority",
+        "Assess ventilation, water, sanitation and electrical safety",
+        "Define activation triggers, opening hours and staffing",
+        "Plan communication and referral procedures"
+      ],
+      "lifecycle_obligations": [
+        "Utilities and cleaning",
+        "Staffing and safeguarding",
+        "Equipment inspection",
+        "Water and sanitation provision"
+      ],
+      "equity_considerations": [
+        "Ensure access for older people, people with disabilities, children and people without transport",
+        "Avoid fees or documentation barriers",
+        "Consult communities on location and operating hours"
+      ],
+      "evidence_requirements": [
+        "Facility capacity and accessibility audit",
+        "Local heat-health guidance",
+        "Operational and safeguarding plan"
+      ],
+      "monitoring_indicators": [
+        "Opening hours and service availability",
+        "Visitor counts with privacy safeguards",
+        "Accessibility issues",
+        "Water and utility interruptions"
+      ],
+      "limitations": [
+        "Facility availability does not prove reduced heat illness",
+        "Operational readiness and trusted community communication are essential"
+      ]
+    },
+    {
+      "intervention_id": "blue-green-drainage",
+      "name": "Blue-green public-space and drainage improvements",
+      "category": "Water-sensitive urban design",
+      "description": "Assess permeable surfaces, rain gardens and vegetated drainage in suitable public spaces as part of integrated stormwater and heat adaptation planning.",
+      "planning_requirements": [
+        "Assess catchment hydrology, soil infiltration and flood pathways",
+        "Confirm land control and utility constraints",
+        "Check water availability and seasonal conditions",
+        "Design for safe overflow and vector management"
+      ],
+      "lifecycle_obligations": [
+        "Sediment and litter removal",
+        "Vegetation care",
+        "Drain and inlet maintenance",
+        "Inspection after heavy rainfall"
+      ],
+      "equity_considerations": [
+        "Avoid transferring flood risk downstream or onto neighbouring settlements",
+        "Preserve safe access and informal livelihoods",
+        "Disclose land-use changes and maintenance responsibilities"
+      ],
+      "evidence_requirements": [
+        "Drainage and flood-risk assessment",
+        "Soil and infiltration tests",
+        "Water balance and maintenance plan"
+      ],
+      "monitoring_indicators": [
+        "Drainage function after rainfall",
+        "Ponding duration",
+        "Vegetation condition",
+        "Maintenance response time"
+      ],
+      "limitations": [
+        "Not every site is suitable for infiltration or water storage",
+        "Poor maintenance can create hazards and reduce performance"
+      ]
+    },
+    {
+      "intervention_id": "cool-pedestrian-surfaces",
+      "name": "Pedestrian surface and public-realm improvements",
+      "category": "Public realm",
+      "description": "Assess high-albedo or permeable surface materials alongside shade, drainage, accessibility and glare considerations.",
+      "planning_requirements": [
+        "Map pedestrian use and existing surface condition",
+        "Assess glare, slip resistance and accessibility",
+        "Check drainage, underground services and material availability",
+        "Compare whole-life performance with conventional repairs"
+      ],
+      "lifecycle_obligations": [
+        "Cleaning and surface repairs",
+        "Reapplication or replacement where performance degrades",
+        "Drainage and accessibility inspections"
+      ],
+      "equity_considerations": [
+        "Protect universal access and safe walking routes",
+        "Avoid prioritising vehicle space over pedestrian needs",
+        "Assess construction disruption to traders and residents"
+      ],
+      "evidence_requirements": [
+        "Surface material specifications",
+        "Site-level solar and shade assessment",
+        "Pedestrian accessibility audit"
+      ],
+      "monitoring_indicators": [
+        "Surface condition",
+        "Pedestrian comfort feedback",
+        "Glare and slip complaints",
+        "Maintenance frequency"
+      ],
+      "limitations": [
+        "Reflective materials can increase glare or reflected radiation in some settings",
+        "Material choice should be supported by local site assessment"
+      ]
+    }
+  ]
+}
