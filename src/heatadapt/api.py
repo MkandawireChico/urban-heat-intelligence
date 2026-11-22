@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import assess_metadata
 from heatadapt.geojson import validate_boundary_geojson
+from heatadapt.equity import EquityObservation, calculate_equity_metric
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.scoring import compare_weight_scenarios
 
@@ -194,6 +195,49 @@ class InterventionCatalogueResponse(BaseModel):
     interventions: list[InterventionResponse]
 
 
+
+
+
+class EquityMetricRequest(BaseModel):
+    """Declared metric inputs and review gates; values are not fetched from source files."""
+
+    metric_id: Literal["EQ-01", "EQ-02", "EQ-03", "EQ-04", "EQ-05", "EQ-06", "EQ-07"]
+    numerator: float | None = Field(default=None, allow_inf_nan=False)
+    denominator: float | None = Field(default=None, allow_inf_nan=False)
+    comparison_numerator: float | None = Field(default=None, allow_inf_nan=False)
+    comparison_denominator: float | None = Field(default=None, allow_inf_nan=False)
+    unit: str = Field(default="proportion", min_length=1, max_length=40)
+    source_ids: list[str] = Field(min_length=1, max_length=20)
+    source_versions: list[str] = Field(min_length=1, max_length=20)
+    geography: str = Field(min_length=1, max_length=200)
+    boundary_version: str = Field(min_length=1, max_length=120)
+    reference_period: str = Field(min_length=1, max_length=80)
+    quality_gate_passed: bool = False
+    privacy_reviewed: bool = False
+    spatial_temporal_compatibility_confirmed: bool = False
+
+    @model_validator(mode="after")
+    def validate_provenance_cardinality(self) -> EquityMetricRequest:
+        if len(self.source_ids) != len(self.source_versions):
+            raise ValueError("Each source ID must have a corresponding source version")
+        if len(set(self.source_ids)) != len(self.source_ids):
+            raise ValueError("Source IDs must be unique")
+        return self
+
+
+class EquityMetricResponse(BaseModel):
+    metric_id: str
+    status: Literal["blocked_missing_data", "blocked_quality_gate", "not_calculable", "calculated_provisional"]
+    value: float | None
+    unit: str
+    formula: str
+    explanation: str
+    source_ids: list[str]
+    source_versions: list[str]
+    geography: str
+    boundary_version: str
+    reference_period: str
+    limitations: list[str]
 
 
 class DataQualityAssessmentRequest(BaseModel):
@@ -576,6 +620,47 @@ def data_readiness() -> ReadinessResponse:
 
 
 
+
+
+
+@app.post(
+    "/api/v1/equity/metrics/calculate",
+    response_model=EquityMetricResponse,
+    tags=["equity"],
+)
+def calculate_equity(request: EquityMetricRequest) -> EquityMetricResponse:
+    """Calculate a provisional metric from explicitly supplied, gated inputs."""
+    observation = EquityObservation(
+        metric_id=request.metric_id,
+        numerator=request.numerator,
+        denominator=request.denominator,
+        comparison_numerator=request.comparison_numerator,
+        comparison_denominator=request.comparison_denominator,
+        unit=request.unit,
+        source_ids=tuple(request.source_ids),
+        source_versions=tuple(request.source_versions),
+        geography=request.geography,
+        boundary_version=request.boundary_version,
+        reference_period=request.reference_period,
+        quality_gate_passed=request.quality_gate_passed,
+        privacy_reviewed=request.privacy_reviewed,
+        spatial_temporal_compatibility_confirmed=request.spatial_temporal_compatibility_confirmed,
+    )
+    result = calculate_equity_metric(observation)
+    return EquityMetricResponse(
+        metric_id=result.metric_id,
+        status=result.status,
+        value=result.value,
+        unit=result.unit,
+        formula=result.formula,
+        explanation=result.explanation,
+        source_ids=list(result.source_ids),
+        source_versions=list(result.source_versions),
+        geography=result.geography,
+        boundary_version=result.boundary_version,
+        reference_period=result.reference_period,
+        limitations=list(result.limitations),
+    )
 
 
 @app.post(
