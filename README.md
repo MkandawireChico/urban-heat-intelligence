@@ -173,3 +173,8 @@ The equity assessment protocol defines distributional need, reach, benefit incid
 The decision traceability protocol records evidence, datasets, assumptions, methods, constraints, equity review, uncertainty, missing data, exclusions, accountability and monitoring. An empty decision-log template and JSON Schema are provided in data/decision_log_template.json and schemas/decision-log.schema.json.
 
 See docs/EQUITY_ASSESSMENT.md, docs/EQUITY_METRIC_SPECIFICATION.md and docs/DECISION_TRACEABILITY.md. These are governance specifications, not evidence of measured local equity or approved interventions.
+
+
+## Equity assessment
+
+The equity assessment workspace implements provisional calculations for seven candidate indicators. See [the equity assessment engine specification](docs/EQUITY_ASSESSMENT_ENGINE.md) for endpoint contracts, provenance requirements and calculation safeguards. No Blantyre equity values are preloaded; missing and zero denominators block calculation.
