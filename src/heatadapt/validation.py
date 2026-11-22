@@ -71,6 +71,14 @@ def _parser() -> argparse.ArgumentParser:
         default=1,
         help="Minimum valid scenes required per output pixel (default: 1)",
     )
+    lst_zonal_parser = subparsers.add_parser(
+        "summarise-lst-by-area",
+        help="Summarise processed Landsat surface temperature by polygon",
+    )
+    lst_zonal_parser.add_argument("raster", help="Processed Celsius LST GeoTIFF")
+    lst_zonal_parser.add_argument("boundary", help="Polygon GeoJSON or GeoPandas-readable file")
+    lst_zonal_parser.add_argument("--id-field", default="source_id")
+    lst_zonal_parser.add_argument("--output", help="Optional JSON report path")
     csv_parser = subparsers.add_parser(
         "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
     )
@@ -151,6 +159,38 @@ def main(argv: Sequence[str] | None = None) -> int:
                 output_path.parent.mkdir(parents=True, exist_ok=True)
                 output_path.write_text(
                     json.dumps(result, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8",
+                )
+        elif args.command == "summarise-lst-by-area":
+            import geopandas as gpd
+
+            from heatadapt.zonal import summarise_landsat_temperature_by_area
+
+            areas = gpd.read_file(args.boundary)
+            summaries = summarise_landsat_temperature_by_area(
+                args.raster, areas, args.id_field, boundary_file=args.boundary
+            )
+            result = {
+                "record_type": "landsat_lst_by_area",
+                "summary_method": (
+                    "Valid Celsius LST pixels whose cell centres fall inside each polygon; "
+                    "no interpolation or partial-cell allocation."
+                ),
+                "area_count": len(summaries),
+                "areas": summaries,
+                "limitations": [
+                    "Satellite land-surface temperature is not air temperature or personal exposure.",
+                    "Valid pixel coverage describes raster support, not population coverage.",
+                    "Cloud and QA masking can create spatially uneven missingness.",
+                    "The operation does not validate boundary legal authority or positional accuracy.",
+                    "Area summaries require source, temporal, CRS and analytical fitness review.",
+                ],
+            }
+            if args.output:
+                output_path = Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\\n",
                     encoding="utf-8",
                 )
         elif args.command == "median-composite":
