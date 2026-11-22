@@ -189,11 +189,20 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "minimum_valid_fraction": args.minimum_valid_fraction,
                 "areas": summaries,
                 "limitations": [
-                    "A coverage threshold is an operator-selected screening rule, not a validation standard.",
-                    "Satellite land-surface temperature is not air temperature or personal exposure.",
+                    (
+                        "A coverage threshold is an operator-selected screening rule, "
+                        "not a validation standard."
+                    ),
+                    (
+                        "Satellite land-surface temperature is not air temperature "
+                        "or personal exposure."
+                    ),
                     "Valid pixel coverage describes raster support, not population coverage.",
                     "Cloud and QA masking can create spatially uneven missingness.",
-                    "The operation does not validate boundary legal authority or positional accuracy.",
+                    (
+                        "The operation does not validate boundary legal authority "
+                        "or positional accuracy."
+                    ),
                     "Area summaries require source, temporal, CRS and analytical fitness review.",
                 ],
             }
