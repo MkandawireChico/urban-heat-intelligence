@@ -128,6 +128,13 @@ def download_landsat_scene_assets(
             "cloud_cover_percent": scene.get("cloud_cover_percent"),
             "platform": scene.get("platform"),
             "instruments": scene.get("instruments", []),
+            "processing_level": scene.get("processing_level"),
+            "epsg": scene.get("epsg"),
+            "ground_sample_distance_meters": scene.get(
+                "ground_sample_distance_meters"
+            ),
+            "bbox": scene.get("bbox"),
+            "asset_metadata": scene.get("asset_metadata", {}),
         },
         "assets": downloaded,
         "interpretation": [
