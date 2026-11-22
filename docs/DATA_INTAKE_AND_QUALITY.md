@@ -120,3 +120,28 @@ heatadapt-validate inspect-geojson data/boundaries/processed/blantyre_wards_2018
 The identifier and name field names must match the source file. Feature-level `id` takes precedence over the configured identifier property. Missing IDs and names are reported rather than silently generated.
 
 This inspection reads the actual GeoJSON bytes and recomputes the digest. It does not check polygon self-intersections, topology, overlaps, gaps, positional accuracy, legal authority or the correctness of the chosen identifier fields. These require separate checks and review. The metadata assessment API described above does not perform this file inspection; the CLI does.
+
+## File-aware CSV inspection
+
+The `heatadapt-validate inspect-csv` command reads a local CSV file, calculates SHA-256 from its bytes and reports:
+- Detected or explicitly selected delimiter.
+- Header names, empty headers and duplicate header rejection.
+- Data row count and blank-row count.
+- Rows with a different number of cells than the header.
+- Missing and extra cell counts.
+- Blank cell count without imputing values.
+- Missing required columns supplied by the reviewer.
+- Duplicate values for one or more supplied key columns, excluding rows with incomplete keys.
+
+Example:
+
+```bash
+heatadapt-validate inspect-csv data/ward_population.csv \
+  --required-column ward_code \
+  --required-column population_count \
+  --key-column ward_code
+```
+
+The command returns a non-zero exit code when required columns are missing, row widths are malformed or supplied key values are duplicated. Blank cells are reported, not automatically rejected or filled. Choose required columns and key columns based on the dataset definition and intended join. A unique key is not proof that geographic identifiers are correct.
+
+The validator assumes UTF-8 or UTF-8 with BOM. It does not infer units, validate numeric ranges, interpret missing-value codes, prove geographic joins, assess disclosure risk or establish source authority. Those checks must be defined for each dataset and documented separately.
