@@ -75,6 +75,9 @@ def test_weight_sensitivity_reports_rank_variation_without_probabilities() -> No
     assert all(set(item.scenario_ranks) == set(scenarios) for item in result)
     assert all(item.best_rank <= item.worst_rank for item in result)
     assert all(item.top_rank_count in (0, 1, 2) for item in result)
+    by_id = {item.option_id: item for item in result}
+    assert by_id["shade-a"].scenario_ranks == {"heat-led": 1, "equity-led": 2}
+    assert by_id["shade-b"].scenario_ranks == {"heat-led": 2, "equity-led": 1}
 
 
 def test_weight_sensitivity_requires_two_scenarios() -> None:
