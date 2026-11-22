@@ -85,7 +85,7 @@ type ReadinessPayload = {
   planned_sources: number;
   items: ReadinessRecord[];
 };
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://127.0.0.1:8000";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 function DataReadiness({ showAll = false }: { showAll?: boolean }) {
   const [payload, setPayload] = useState<ReadinessPayload | null>(null);
   const [failed, setFailed] = useState(false);
