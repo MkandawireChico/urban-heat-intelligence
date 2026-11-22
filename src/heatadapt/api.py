@@ -170,7 +170,7 @@ def get_boundary() -> BoundaryResponse:
     try:
         summary = validate_boundary_geojson(path)
         geojson = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, json.JSONDecodeError) as error:
+    except (OSError, ValueError) as error:
         return BoundaryResponse(
             status="invalid",
             validation_note=f"Structural validation failed: {error}",
