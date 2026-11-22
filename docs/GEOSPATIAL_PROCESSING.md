@@ -474,3 +474,11 @@ Do not treat ST_QA as a direct measure of air-temperature accuracy or human
 exposure. It describes uncertainty associated with the satellite surface
 temperature product. The resulting layer is still land-surface temperature
 at satellite overpass time.
+
+
+The Landsat file processor reads and writes native raster blocks rather than
+loading the complete scene and QA bands into memory. This bounds working memory
+to the current source block for each input. The output preserves the source
+grid, CRS and dimensions, and records `processing_mode=native_block_windows`
+in its band metadata. Processing remains single-scene and does not reproject,
+clip, harmonise acquisitions or create a multi-scene composite.
