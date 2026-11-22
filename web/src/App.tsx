@@ -8,6 +8,7 @@ import ScenarioWorkbench from "./ScenarioWorkbench";
 import EvidenceLibrary from "./EvidenceLibrary";
 import DataQualityWorkbench from "./DataQualityWorkbench";
 import EquityAssessmentWorkbench from "./EquityAssessmentWorkbench";
+import DecisionLogWorkbench from "./DecisionLogWorkbench";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Activity, BarChart3, BookOpen, Check,
@@ -27,6 +28,7 @@ const navItems: NavItem[] = [
   { label: "Scenario analysis", path: "/scenarios", icon: SlidersHorizontal, group: "PLANNING" },
   { label: "Equity assessment", path: "/equity", icon: BarChart3, group: "PLANNING" },
   { label: "Evidence library", path: "/evidence", icon: BookOpen, group: "GOVERNANCE" },
+  { label: "Decision register", path: "/decisions", icon: FileCheck2, group: "GOVERNANCE" },
   { label: "Data sources", path: "/data", icon: Database, group: "GOVERNANCE" },
   { label: "Methodology", path: "/methodology", icon: ClipboardList, group: "GOVERNANCE" },
 ];
@@ -38,6 +40,7 @@ const pageCopy: Record<string, { eyebrow: string; title: string; description: st
   "/scenarios": { eyebrow: "DECISION SUPPORT", title: "Scenario analysis", description: "Compare intervention portfolios under budget, feasibility and uncertainty constraints.", icon: SlidersHorizontal },
   "/equity": { eyebrow: "DISTRIBUTIONAL IMPACT", title: "Equity assessment", description: "Examine how potential benefits, costs and implementation burdens are distributed.", icon: BarChart3 },
   "/evidence": { eyebrow: "RESEARCH GOVERNANCE", title: "Evidence library", description: "Keep source material, analytical decisions and evidence limitations traceable.", icon: BookOpen },
+  "/decisions": { eyebrow: "DECISION GOVERNANCE", title: "Decision register", description: "Record planning questions, assumptions, review conditions and decision history.", icon: FileCheck2 },
   "/data": { eyebrow: "DATA GOVERNANCE", title: "Data sources", description: "Track source coverage, provenance, quality checks and processing status.", icon: Database },
   "/methodology": { eyebrow: "TRANSPARENCY", title: "Methodology", description: "Understand indicator definitions, scoring rules, assumptions and validation requirements.", icon: ClipboardList },
 };
@@ -143,10 +146,11 @@ function WorkspacePage({ path }: { path: string }) {
   const isAdaptation = path === "/adaptation";
   const isScenario = path === "/scenarios";
   const isEquity = path === "/equity";
+  const isDecisions = path === "/decisions";
   return <div className="workspace-page">
     <div className="eyebrow">{meta.eyebrow} <span className="eyebrow-line"/></div>
     <div className="workspace-title-row"><div><h1>{meta.title}</h1><p className="page-subtitle">{meta.description}</p></div><span className="page-icon"><Icon size={21}/></span></div>
-    <div className="notice notice--info"><Info size={17}/><div><strong>{isData ? "Source register is being established" : isEvidence ? "Evidence tracking is being established" : isMethod ? "Methodology is version-controlled" : isAdaptation ? "Reference catalogue, not local recommendations" : isScenario ? "Scenario analysis uses user-entered assumptions" : isEquity ? "Equity calculations require reviewed source inputs" : "Analysis module awaiting validated inputs"}</strong><span>{isData ? "The register will show source version, spatial coverage, licensing, retrieval time and quality checks." : isAdaptation ? "Use these generic intervention checklists to identify planning, lifecycle, equity and evidence requirements. Local feasibility still needs assessment." : isScenario ? "Enter sourced indicators and explicit assumptions. Outputs are relative screening ranks, not measured cooling or health effects." : isEquity ? "Calculate seven candidate indicators with explicit provenance and quality gates. No local values are preloaded." : "This module will activate once the relevant datasets and documented methods are available."}</span></div></div>
+    <div className="notice notice--info"><Info size={17}/><div><strong>{isData ? "Source register is being established" : isEvidence ? "Evidence tracking is being established" : isMethod ? "Methodology is version-controlled" : isAdaptation ? "Reference catalogue, not local recommendations" : isScenario ? "Scenario analysis uses user-entered assumptions" : isEquity ? "Equity calculations require reviewed source inputs" : isDecisions ? "Decision records are versioned and auditable" : "Analysis module awaiting validated inputs"}</strong><span>{isData ? "The register will show source version, spatial coverage, licensing, retrieval time and quality checks." : isAdaptation ? "Use these generic intervention checklists to identify planning, lifecycle, equity and evidence requirements. Local feasibility still needs assessment." : isScenario ? "Enter sourced indicators and explicit assumptions. Outputs are relative screening ranks, not measured cooling or health effects." : isEquity ? "Calculate seven candidate indicators with explicit provenance and quality gates. No local values are preloaded." : isDecisions ? "Create proposed records, preserve versions and inspect the audit hash chain. Production access controls are not yet implemented." : "This module will activate once the relevant datasets and documented methods are available."}</span></div></div>
     {path === "/adaptation" ? <InterventionLibrary/> : path === "/scenarios" ? <ScenarioWorkbench/> : isData ? <><DatasetRegister/><DataQualityWorkbench/></>
       : isEvidence ? <EvidenceLibrary/>
       : isEquity ? <EquityAssessmentWorkbench/>
