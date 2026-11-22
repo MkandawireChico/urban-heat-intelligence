@@ -178,3 +178,7 @@ See docs/EQUITY_ASSESSMENT.md, docs/EQUITY_METRIC_SPECIFICATION.md and docs/DECI
 ## Equity assessment
 
 The equity assessment workspace implements provisional calculations for seven candidate indicators. See [the equity assessment engine specification](docs/EQUITY_ASSESSMENT_ENGINE.md) for endpoint contracts, provenance requirements and calculation safeguards. No Blantyre equity values are preloaded; missing and zero denominators block calculation.
+
+## Decision traceability
+
+The decision register supports schema-validated record creation, versioned revisions, current-record listing and audit-history verification. Records are stored in a SQLite ledger with append-only events linked by SHA-256 hashes. See [the decision traceability protocol](docs/DECISION_TRACEABILITY.md) for lifecycle rules, API endpoints and deployment limitations. The development API does not yet enforce authentication or role-based permissions.
