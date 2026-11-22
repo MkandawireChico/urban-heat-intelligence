@@ -12,10 +12,11 @@ from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 from typing import Literal, TypedDict
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import assess_metadata
@@ -237,12 +238,12 @@ class DataQualityAssessmentResponse(BaseModel):
 class EvidenceRecordResponse(BaseModel):
     """Traceable publication record with separate appraisal and local-relevance fields."""
 
-    evidence_id: str
-    title: str
+    evidence_id: str = Field(min_length=1, max_length=120)
+    title: str = Field(min_length=1, max_length=500)
     authors: list[str]
-    publication_year: int | None = None
+    publication_year: int | None = Field(default=None, ge=1800, le=2100)
     publisher: str
-    source_url: str
+    source_url: str = Field(min_length=12, max_length=2048)
     evidence_type: str
     geography: str
     climate_context: str
@@ -258,6 +259,25 @@ class EvidenceRecordResponse(BaseModel):
     last_reviewed: str | None = None
     reviewer_notes: str
 
+    @field_validator("source_url")
+    @classmethod
+    def require_https_source(cls, value: str) -> str:
+        parsed = urlparse(value)
+        if parsed.scheme != "https" or not parsed.netloc:
+            raise ValueError("source_url must be a valid HTTPS URL")
+        return value
+
+    @model_validator(mode="after")
+    def validate_appraisal_record(self) -> "EvidenceRecordResponse":
+        if self.review_status == "appraised":
+            if self.last_reviewed is None or not self.reviewer_notes.strip():
+                raise ValueError(
+                    "Appraised records require last_reviewed and documented reviewer_notes"
+                )
+        if self.relevance_to_blantyre == "direct" and not self.geography.strip():
+            raise ValueError("Direct Blantyre relevance requires a recorded geography")
+        return self
+
 
 class EvidenceRegisterResponse(BaseModel):
     """Evidence register and governance notice."""
@@ -266,6 +286,13 @@ class EvidenceRegisterResponse(BaseModel):
     status: Literal["evidence_register"]
     notice: str
     records: list[EvidenceRecordResponse]
+
+    @model_validator(mode="after")
+    def require_unique_evidence_ids(self) -> "EvidenceRegisterResponse":
+        identifiers = [record.evidence_id for record in self.records]
+        if len(identifiers) != len(set(identifiers)):
+            raise ValueError("Evidence record IDs must be unique")
+        return self
 
 
 def get_evidence_register() -> EvidenceRegisterResponse:
