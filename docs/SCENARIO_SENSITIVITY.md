@@ -1,0 +1,90 @@
+# Scenario ranking sensitivity
+
+## Purpose
+
+The scenario workbench compares the ordering of user-entered adaptation options when decision weights change. It is a transparent screening exercise. It does not estimate physical cooling, reduced heat exposure, avoided illness or causal intervention impact.
+
+## Required inputs
+
+Each planning area receives normalised values between 0 and 1 for:
+
+- Heat exposure indicator
+- Population exposure indicator
+- Social vulnerability indicator
+- Evidence confidence
+
+Each intervention option receives:
+
+- Planning area identifier
+- Intervention type
+- Capital cost and annual maintenance cost
+- Assumed benefit potential from 0 to 1
+- Feasibility from 0 to 1
+- Co-benefit from 0 to 1
+
+The workbench does not source or verify these inputs. Users must record the source, date, transformation and rationale before interpreting any result.
+
+## Weighted screening index
+
+For an option in planning area (a), the component values are:
+
+[
+x_H = H_a B_o,quad
+x_P = P_a B_o,quad
+x_V = V_a B_o,quad
+x_F = F_o,quad
+x_C = C_o
+]
+
+The weighted screening index for scenario (s) is:
+
+[
+S_{o,s} =
+rac{
+w_{H,s}x_H + w_{P,s}x_P + w_{V,s}x_V +
+w_{F,s}x_F + w_{C,s}x_C
+}{
+w_{H,s}+w_{P,s}+w_{V,s}+w_{F,s}+w_{C,s}
+}
+]
+
+All weights must be non-negative and the sum must be greater than zero. The score is a relative screening index under the supplied assumptions. The index is not a physical unit and should not be described as a cooling or health benefit.
+
+## Lifecycle cost
+
+The current simple lifecycle cost is:
+
+[
+L_o = K_o + Y M_o
+]
+
+Where (K_o) is user-entered capital cost, (M_o) is user-entered annual maintenance cost and (Y) is the selected maintenance period in years.
+
+This is an undiscounted sum. It excludes inflation, discount rates, replacement cycles, water, staffing, land, energy and other operating costs unless the user incorporates them in the supplied inputs. The selected cost unit is user-defined and must be consistent across all options.
+
+## Sensitivity summaries
+
+For each option, the engine reports:
+
+- Rank under each named weighting scenario
+- Best and worst rank across supplied scenarios
+- Mean rank across supplied scenarios
+- Number of scenarios in which the option ranks first
+- Scenario-specific screening scores
+- Evidence confidence for the planning area
+
+Scenarios are equally counted in the descriptive summary. The top-rank count is not a probability. Mean rank is not a forecast. Users choose the alternative weights; the platform does not assign probabilities to them.
+
+## Interpretation and governance
+
+1. Use at least two substantively different, documented weighting scenarios.
+2. Do not present user-entered values as observed measurements.
+3. Record the source and date for every indicator and assumption outside the current workbench.
+4. Treat low evidence confidence as a reason for further investigation, not as proof that a place has low priority.
+5. Check distributional effects and implementation burdens separately. A high score does not establish equitable outcomes.
+6. Confirm land access, water, maintenance, replacement, delivery responsibility and community acceptability before advancing an option.
+7. Do not use the ranking as a budget allocation decision without local validation, stakeholder review and a documented decision process.
+
+## Known limitations
+
+The current engine does not yet model uncertainty intervals for input indicators, spatial spillovers, intervention interactions, discounting, budget-constrained portfolio selection or distributional outcomes. Those require additional evidence and separately validated methods.
