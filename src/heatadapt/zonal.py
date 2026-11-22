@@ -196,7 +196,9 @@ def summarise_worldpop_population_by_area(
                         "raster_sha256": raster_hash,
                         "boundary_sha256": boundary_hash,
                         "data_year": sidecar.get("request", {}).get("year") if sidecar else None,
-                        "resolution": sidecar.get("request", {}).get("resolution") if sidecar else None,
+                        "resolution": (
+                            sidecar.get("request", {}).get("resolution") if sidecar else None
+                        ),
                         "source_product": (
                             sidecar.get("metadata", {}).get("data_source") if sidecar else None
                         ),
