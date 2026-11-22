@@ -119,3 +119,49 @@ def test_rejects_duplicate_input_paths(tmp_path):
             tmp_path / "median.tif",
             tmp_path / "count.tif",
         )
+
+
+def test_minimum_observations_masks_pixels_below_threshold_but_keeps_counts(tmp_path):
+    first = tmp_path / "first.tif"
+    second = tmp_path / "second.tif"
+    third = tmp_path / "third.tif"
+    _write(first, [[10, 20], [30, -9999]])
+    _write(second, [[20, -9999], [40, -9999]])
+    _write(third, [[30, 40], [-9999, -9999]])
+    median = tmp_path / "median.tif"
+    counts = tmp_path / "counts.tif"
+
+    summary = median_composite(
+        [first, second, third],
+        median,
+        counts,
+        minimum_observations=2,
+    )
+
+    with rasterio.open(median) as dataset:
+        result = dataset.read(1, masked=True)
+        assert result[0, 0] == 20
+        assert result[0, 1] == 30
+        assert result.mask[1, 0]
+        assert result.mask[1, 1]
+        assert dataset.tags(1)["minimum_observations"] == "2"
+    with rasterio.open(counts) as dataset:
+        assert dataset.read(1).tolist() == [[3, 2], [2, 0]]
+    assert summary["valid_pixels"] == 2
+    assert summary["insufficient_observation_pixels"] == 2
+    assert summary["valid_fraction"] == 0.5
+
+
+def test_minimum_observations_must_be_within_input_count(tmp_path):
+    first = tmp_path / "first.tif"
+    second = tmp_path / "second.tif"
+    _write(first, [[1]])
+    _write(second, [[2]])
+
+    with pytest.raises(ValueError, match="minimum_observations"):
+        median_composite(
+            [first, second],
+            tmp_path / "median.tif",
+            tmp_path / "count.tif",
+            minimum_observations=3,
+        )
