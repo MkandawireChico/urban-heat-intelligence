@@ -42,6 +42,9 @@ export default function ScenarioWorkbench() {
     event.preventDefault();
     setLoading(true); setError(""); setResult(null);
     try {
+      const scenarioIds = scenarios.map(scenario => scenario.scenario_id.trim());
+      if (scenarioIds.some(id => !id)) throw new Error("Enter a name for every weighting scenario.");
+      if (new Set(scenarioIds).size !== scenarioIds.length) throw new Error("Weighting scenario names must be unique.");
       const payload = {
         planning_areas: areas.map(area => ({
           area_id: area.area_id.trim(), name: area.name.trim(),
