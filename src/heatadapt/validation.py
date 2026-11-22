@@ -54,6 +54,17 @@ def _parser() -> argparse.ArgumentParser:
     zonal_parser.add_argument("--id-field", default="source_id")
     zonal_parser.add_argument("--metadata-sidecar", help="Optional WorldPop raster JSON sidecar")
     zonal_parser.add_argument("--output", help="Optional JSON output path")
+    composite_parser = subparsers.add_parser(
+        "median-composite",
+        help="Create a provenance-rich median composite from quality-masked rasters",
+    )
+    composite_parser.add_argument(
+        "--inputs", nargs="+", required=True, help="At least two aligned single-band GeoTIFFs"
+    )
+    composite_parser.add_argument("--output", required=True, help="Median GeoTIFF output")
+    composite_parser.add_argument(
+        "--observation-count-output", required=True, help="Valid-observation count GeoTIFF"
+    )
     csv_parser = subparsers.add_parser(
         "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
     )
@@ -136,6 +147,24 @@ def main(argv: Sequence[str] | None = None) -> int:
                     json.dumps(result, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8",
                 )
+        elif args.command == "median-composite":
+            from heatadapt.composite import median_composite
+
+            result = {
+                "record_type": "landsat_median_composite",
+                **median_composite(
+                    args.inputs,
+                    args.output,
+                    args.observation_count_output,
+                ),
+                "limitations": [
+                    "Inputs must already be quality-masked and use the same grid and CRS.",
+                    "The operation does not harmonise sensors or acquisition conditions.",
+                    "Uneven acquisition dates and valid observation counts affect interpretation.",
+                    "The result is satellite land-surface temperature, not air temperature or personal exposure.",
+                    "A median composite does not estimate intervention cooling effects.",
+                ],
+            }
         elif args.command == "inspect-worldpop-raster":
             from heatadapt.raster import inspect_worldpop_population_raster
 
