@@ -1,0 +1,82 @@
+# Decision traceability protocol
+
+## Purpose
+
+Every planning recommendation, shortlist, exclusion or scenario selection should be traceable to its evidence, assumptions, missing data, constraints and accountable reviewer. A score alone is not an explanation.
+
+The decision log is an auditable record. It does not turn an unverified assumption into evidence or replace statutory, engineering, environmental or community approval.
+
+## Decision lifecycle
+
+1. Proposed: a question or option is entered with an owner and intended decision date.
+2. Evidence assembled: source IDs and versions are linked. Evidence quality and local relevance are separate judgements.
+3. Assumptions declared: each has an owner, rationale, range or value, and validation status.
+4. Constraints checked: legal authority, land control, access, water, maintenance, budget, safety and displacement risks are reviewed as relevant.
+5. Alternatives compared: methods, weights, cost horizon and exclusions are recorded. Sensitivity is reported.
+6. Equity reviewed: expected reach, benefit, burden and participation are assessed using the equity protocol.
+7. Reviewed: a named reviewer records comments, unresolved issues and review date.
+8. Decision recorded: decision-maker, outcome, rationale, conditions and dissent are captured.
+9. Monitored: implementation evidence and actual outcomes are linked without overwriting the original decision.
+
+A decision may remain on hold. A missing approval is not approval.
+
+## Required record fields
+
+| Field | Requirement |
+|---|---|
+| decision_id | Stable, unique identifier |
+| title and question | Specific decision under consideration |
+| status | Proposed, evidence review, on hold, reviewed, approved, rejected, superseded |
+| geography | Analysis unit and boundary dataset/version |
+| options | All considered options, including status quo where relevant |
+| evidence_links | Evidence IDs, source versions and limitations |
+| data_links | Dataset IDs, file hashes, processing run IDs and validation states |
+| assumptions | Value or range, unit, rationale, owner and status |
+| method | Formula, model version, parameters and software version |
+| constraints | Feasibility, legal, environmental, financial and operational checks |
+| equity_assessment | Linked assessment and unresolved distributional impacts |
+| uncertainty | Sensitivity, confidence and material unknowns |
+| missing_data | Specific gaps and implications |
+| exclusions | Excluded options or groups, with reason |
+| reviewer | Named role/person and review date |
+| decision | Outcome, decision-maker, rationale and conditions |
+| monitoring | Indicator, owner, cadence and review trigger |
+| supersedes | Prior decision record, if applicable |
+
+## Evidence and source linkage
+
+Link to source IDs rather than copying claims without provenance. Preserve source version, retrieval date, checksum where relevant, licence, processing history and exact field or result used.
+
+A source can be technically valid but unsuitable for a particular decision. Record methodological quality, geographic relevance, temporal relevance and decision fitness separately.
+
+## Assumption register
+
+Each assumption needs a stable ID; plain-language description; numeric value or bounded range where appropriate; unit and reference period; origin (user supplied, literature derived, expert elicited or scenario-only); source or rationale; owner and date; validation status; and consequence if wrong.
+
+Do not silently replace an assumption. Create a new version and preserve the prior record.
+
+## Uncertainty and sensitivity
+
+Record parameter ranges and alternative plausible choices. State whether analysis is deterministic, probabilistic or qualitative. The current ranking sensitivity engine is deterministic and non-probabilistic. Counts of first-place ranks across a finite set of user-defined scenarios are not probabilities.
+
+Identify rank reversals, ties and options sensitive to uncertain inputs. Avoid false precision.
+
+## Review and accountability
+
+The analyst who prepares a recommendation should not be the only approver for high-impact decisions. Record technical, operational, financial, environmental and community review as applicable. Preserve dissent and unresolved conditions.
+
+Approval applies only to the specific evidence, assumptions and method version reviewed. Material changes require a new review.
+
+## Monitoring and learning
+
+Predefine indicators, baselines, responsible parties and review dates before implementation. Distinguish outputs (such as shade structures installed), service outcomes (such as accessible shaded waiting space) and measured environmental outcomes.
+
+Record maintenance failures and unintended effects. Do not claim a causal intervention effect from before/after comparison alone where weather, seasonality, land-use change or other confounders are unaddressed.
+
+## Publication and privacy
+
+Publish enough information to reproduce a decision while protecting personal data, sensitive locations and confidential community submissions. Use aggregated or redacted records where needed. Keep a controlled internal audit trail for restricted materials.
+
+## Starter template
+
+The machine-readable empty template is in data/decision_log_template.json. It contains no decisions or fabricated examples.
