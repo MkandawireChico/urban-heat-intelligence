@@ -279,11 +279,11 @@ def test_median_composite_cli_accepts_minimum_observations(tmp_path, capsys):
 
     assert exit_code == 0
     assert output["minimum_observations"] == 2
-    assert output["valid_fraction"] == 0.5
+    assert output["valid_fraction"] == 0.75
     with rasterio.open(median) as dataset:
         assert dataset.read(1, masked=True).mask.tolist() == [
             [False, False],
-            [True, True],
+            [False, True],
         ]
     with rasterio.open(counts) as dataset:
         assert dataset.read(1).tolist() == [[3, 2], [2, 0]]
