@@ -8,7 +8,7 @@ import sys
 from collections.abc import Sequence
 
 from heatadapt.catalogue import load_catalogue
-from heatadapt.geojson import validate_boundary_geojson
+from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -23,6 +23,12 @@ def _parser() -> argparse.ArgumentParser:
     catalogue_parser.add_argument("path", help="Path to catalogue.json")
     boundary_parser = subparsers.add_parser("boundary", help="Validate a GeoJSON boundary file")
     boundary_parser.add_argument("path", help="Path to a GeoJSON FeatureCollection")
+    inspect_parser = subparsers.add_parser(
+        "inspect-geojson", help="Inspect file hash, IDs, names and spatial structure"
+    )
+    inspect_parser.add_argument("path", help="Path to a GeoJSON FeatureCollection")
+    inspect_parser.add_argument("--id-field", default="source_id")
+    inspect_parser.add_argument("--name-field", default="ward_name")
     return parser
 
 
@@ -34,6 +40,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "catalogue":
             records = load_catalogue(args.path)
             result = {"valid": True, "dataset_count": len(records)}
+        elif args.command == "inspect-geojson":
+            summary = inspect_boundary_geojson(
+                args.path, id_field=args.id_field, name_field=args.name_field
+            )
+            result = {
+                "valid_geojson_structure": True,
+                "file_size_bytes": summary.file_size_bytes,
+                "sha256": summary.sha256,
+                "feature_count": summary.feature_count,
+                "geometry_types": list(summary.geometry_types),
+                "bounds_wgs84": summary.bounds_wgs84,
+                "unique_id_count": summary.unique_id_count,
+                "missing_id_count": summary.missing_id_count,
+                "missing_name_count": summary.missing_name_count,
+                "duplicate_ids": list(summary.duplicate_ids),
+                "limitations": [
+                    "Structural validation does not establish topology, positional accuracy "
+                    "or administrative authority.",
+                    "Identifier and name checks use the selected fields only.",
+                ],
+            }
         else:
             summary = validate_boundary_geojson(args.path)
             result = {
