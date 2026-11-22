@@ -590,3 +590,22 @@ The valid fraction measures raster support inside each polygon. It is not popula
 The `summarise-lst-by-area` command reports valid pixel coverage for each polygon. An analyst who has justified a project-specific screening rule can supply `--minimum-valid-fraction` between 0 and 1. Areas below the supplied threshold receive status `insufficient_coverage`; areas without valid pixels remain `no_valid_pixels`. No threshold is imposed by default.
 
 The threshold is an operator-selected screening rule, not a universal scientific standard and not proof of representativeness. Reports retain the observed valid fraction and the selected threshold. Coverage is based on raster cell centres and does not represent population coverage. Cloud and QA masks can create spatially patterned missingness, so compare acquisition conditions and missingness patterns before comparing ward statistics.
+
+
+## Boundary partition diagnostics
+
+Run `heatadapt-validate inspect-boundary-partition` to measure positive-area overlaps between polygons. The command transforms geometries to EPSG:6933 before calculating areas, reports pairwise overlaps, the sum of feature areas and the union area.
+
+Gap measurements require an independently supplied study-area extent:
+
+```bash
+heatadapt-validate inspect-boundary-partition \
+  data/boundaries/wards.geojson \
+  --id-field ward_code \
+  --study-area data/boundaries/approved-study-area.geojson \
+  --output reports/boundary-partition.json
+```
+
+The report measures gaps inside the supplied extent, coverage fraction and polygon area outside the extent. Without an extent, the command does not infer gaps from the ward layer itself. Shared edges are not overlaps. Small positive-area slivers are reported rather than silently removed.
+
+This is a geometric diagnostic, not proof of legal authority, positional accuracy, completeness or administrative correctness. The extent must be independently sourced and documented. The EPSG:6933 planar area calculation is suitable for comparative diagnostics, not cadastral surveying.
