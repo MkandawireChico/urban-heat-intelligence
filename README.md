@@ -231,3 +231,6 @@ heatadapt-validate median-composite \
 ```
 
 The minimum observation count is an explicit analyst choice. Pixels below the threshold are NoData in the median, while the count raster retains their valid observation counts. The command records input checksums and available scene identifiers. It does not select a season, harmonise sensors, or establish temporal comparability. Review acquisition dates, cloud and QA masks, sensor and processing-level consistency before interpreting a composite. A median of satellite land-surface temperature is not air temperature or personal heat exposure.
+
+
+For an optional, analyst-defined coverage screen, add `--minimum-valid-fraction 0.75` to the LST summary command. This marks areas below the supplied valid-pixel fraction as `insufficient_coverage`. No default threshold is applied. The threshold is a screening choice, not a universal quality standard.
