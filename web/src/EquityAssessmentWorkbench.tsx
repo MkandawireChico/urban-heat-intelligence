@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { AlertCircle, Calculator, CheckCircle2, ShieldAlert } from "lucide-react";
 
 type MetricId = "EQ-01" | "EQ-02" | "EQ-03" | "EQ-04" | "EQ-05" | "EQ-06" | "EQ-07";
@@ -54,7 +55,7 @@ export default function EquityAssessmentWorkbench() {
     setError("");
   }
 
-  async function calculate(event: React.FormEvent<HTMLFormElement>) {
+  async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
     setError("");
@@ -132,7 +133,7 @@ export default function EquityAssessmentWorkbench() {
     </form>
     {error && <div className="equity-error" role="alert"><AlertCircle size={15}/>{error}</div>}
     {result && <section className="equity-result" aria-live="polite">
-      <div className="equity-result-heading"><div><span>RESULT · {result.metric_id}</span><h3>{selected.name}</h3></div><span className={`equity-result-status equity-result-status--${result.status}`}>{result.status.replaceAll("_", " ")}</span></div>
+      <div className="equity-result-heading"><div><span>RESULT · {result.metric_id}</span><h3>{selected.name}</h3></div><span className={`equity-result-status equity-result-status--${result.status}`}>{result.status.replace(/_/g, " ")}</span></div>
       <div className="equity-result-value">{result.value === null ? "Not calculated" : result.value.toLocaleString(undefined, { maximumFractionDigits: 4 })}<small>{result.value === null ? "No numeric result" : result.unit}</small></div>
       <p>{result.explanation}</p>
       <div className="equity-result-formula"><strong>Formula</strong><span>{result.formula}</span></div>
