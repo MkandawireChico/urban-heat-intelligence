@@ -10,7 +10,7 @@ import json
 import os
 from dataclasses import asdict
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TypedDict
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -27,6 +27,25 @@ DEFAULT_BOUNDARY_PATH = (
 
 Status = Literal["planned", "assessed", "downloaded", "verified", "rejected"]
 BoundaryStatus = Literal["missing", "available", "invalid"]
+
+
+class BoundaryCommon(TypedDict):
+    """Strongly typed immutable source metadata shared by boundary states."""
+
+    boundary_id: str
+    name: str
+    source_name: str
+    source_url: str
+    download_url: str
+    licence: str
+    source_last_updated: str
+    source_metadata_date: str
+    source_layer: str
+    source_crs: str
+    output_crs: str
+    source_archive_sha256: str
+    expected_feature_count: int
+    authority_note: str
 
 
 class DatasetResponse(BaseModel):
@@ -138,7 +157,7 @@ def get_boundary_path() -> Path:
 def get_boundary() -> BoundaryResponse:
     """Return validated ward geometry when present, otherwise an honest empty state."""
     path = get_boundary_path()
-    common = {
+    common: BoundaryCommon = {
         "boundary_id": "blantyre-wards-world-bank-2018",
         "name": "Blantyre ward boundaries",
         "source_name": "World Bank Malawi City Extents",
