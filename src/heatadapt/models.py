@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,7 +30,7 @@ class PlanningArea:
         )
         for field_name in indicator_fields:
             value = getattr(self, field_name)
-            if not 0.0 <= value <= 1.0:
+            if not isfinite(value) or not 0.0 <= value <= 1.0:
                 raise ValueError(f"{field_name} must be between 0 and 1")
 
 
@@ -52,11 +53,12 @@ class InterventionOption:
         if not self.intervention_type.strip():
             raise ValueError("intervention_type must not be empty")
         for field_name in ("capital_cost", "annual_maintenance_cost"):
-            if getattr(self, field_name) < 0:
+            value = getattr(self, field_name)
+            if not isfinite(value) or value < 0:
                 raise ValueError(f"{field_name} must not be negative")
         for field_name in ("benefit_potential", "feasibility", "co_benefit"):
             value = getattr(self, field_name)
-            if not 0.0 <= value <= 1.0:
+            if not isfinite(value) or not 0.0 <= value <= 1.0:
                 raise ValueError(f"{field_name} must be between 0 and 1")
 
 
@@ -72,7 +74,7 @@ class ScoringWeights:
 
     def __post_init__(self) -> None:
         values = (self.heat, self.population, self.vulnerability, self.feasibility, self.co_benefit)
-        if any(value < 0 for value in values):
+        if any(not isfinite(value) or value < 0 for value in values):
             raise ValueError("Scoring weights must not be negative")
-        if sum(values) <= 0:
-            raise ValueError("At least one scoring weight must be positive")
+        if not isfinite(sum(values)) or sum(values) <= 0:
+            raise ValueError("Scoring weights must have a finite, positive total")

@@ -1,0 +1,87 @@
+# API service
+
+The FastAPI service exposes read-only project metadata, the dataset catalogue and validated spatial inputs. It is the contract between the Python geospatial package and the React application.
+
+## Local setup
+
+Install the API and development dependencies from the repository root:
+
+```bash
+python -m pip install -e ".[dev,api]"
+heatadapt-api
+```
+
+The local service listens on `http://127.0.0.1:8000`. Interactive API documentation is available at `/docs`.
+
+## Endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/health` | Service health only |
+| GET | `/api/v1/project` | Project identity and scientific notice |
+| GET | `/api/v1/datasets` | Full dataset provenance register |
+| GET | `/api/v1/data-readiness` | Acquisition-status summary and source-level readiness notes |
+| GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON |
+| GET | `/api/v1/interventions` | Generic intervention reference catalogue with planning, lifecycle, equity and evidence considerations |
+| POST | `/api/v1/scenarios/rank-sensitivity` | Compare rankings across at least two user-defined weight scenarios |
+
+## Boundary configuration
+
+The default boundary path is `data/boundaries/processed/blantyre_wards_2018.geojson`. Set `HEATADAPT_BOUNDARY_GEOJSON` to use a different local GeoJSON FeatureCollection.
+
+The endpoint returns one of three explicit states:
+
+- `missing`: no local boundary file exists. No geometry is returned.
+- `invalid`: the file fails the structural GeoJSON checks. No geometry is returned.
+- `available`: Polygon or MultiPolygon features pass the current structural checks and the GeoJSON is returned with feature count, geometry types and WGS84 bounds.
+
+A successful structural check does not certify administrative authority, positional accuracy, topology or completeness. The World Bank city extent is a provisional study boundary derived from a 2016 source dataset published in 2018. It is not a legally authoritative or current administrative boundary. Compare it with current Blantyre City Council and National Statistical Office records before policy-facing use.
+
+## Data semantics
+
+Catalogue status describes source acquisition and review state. A downloaded dataset is not automatically verified, authoritative, complete, or suitable for a specific analysis. The readiness endpoint preserves that distinction.
+
+The service does not return heat measurements, population totals, ward rankings, cooling benefits, or health outcomes. Those endpoints will be added only after reproducible processing and validation workflows produce the required outputs.
+
+## CORS
+
+The default development origin is `http://localhost:5173`. Set `HEATADAPT_CORS_ORIGINS` to a comma-separated allowlist when using another frontend origin. Credentials and non-GET methods are disabled.
+
+
+## Scenario ranking sensitivity
+
+The POST scenario endpoint accepts user-supplied planning-area indicators, intervention assumptions, alternative scoring weights, a maintenance horizon and a user-defined cost unit.
+
+- Normalised indicator and potential values must be in the range 0 to 1.
+- Weights must be non-negative. Each scenario must have a positive total weight.
+- At least two named scenarios are required.
+- Planning-area and intervention-option identifiers must be unique.
+- Every intervention option must reference a supplied planning area.
+- Lifecycle cost is undiscounted capital cost plus annual maintenance multiplied by the supplied number of years.
+- Evidence confidence is reported separately. It does not alter the weighted screening score.
+- Mean rank and top-rank count describe only the supplied alternatives. They are not probabilities.
+- Scores are screening indices, not estimates of cooling, air temperature, health outcomes or causal effects.
+
+All submitted values are user assumptions unless independently sourced and verified outside this endpoint. The API does not infer or fetch local measurements.
+
+## Evidence register
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/evidence` | Return evidence metadata, appraisal status and local-relevance assessments |
+
+The register is stored in `data/evidence_register.json`. Records separate source identity, publication details, geography, climate context, spatial and temporal scope, method, setting, findings, limitations, Blantyre relevance and review status. The initial register is intentionally empty. Do not add a citation until the original source has been checked.
+
+Review status describes workflow progress, not scientific endorsement. Local relevance is a separate judgement from methodological appraisal. Evidence from another city, population or climate zone must not be labelled direct Blantyre evidence without a documented basis. Findings and limitations should be concise, faithful to the source and specific about the outcome measured. A study reporting land-surface temperature must not be represented as measuring air temperature or personal heat exposure.
+
+## Data quality assessment
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/data-quality/assess` | Screen submitted file metadata and independent QA summary counts |
+
+The endpoint returns check-level states: `pass`, `warning`, `fail` or `not_assessed`. A blocking issue produces a `hold` gate. Otherwise, the result still requires manual review. The endpoint does not accept file bytes, recompute hashes, inspect spatial/raster contents, persist reports or promote a dataset to verified. See `docs/DATA_INTAKE_AND_QUALITY.md` for the full contract and limitations.
+
+## Evidence register
+
+`GET /api/v1/evidence` returns source records and explicit review metadata. The initial register is empty by design. Records require unique IDs and HTTPS source URLs. An appraised record must include a review date and reviewer notes. A direct Blantyre relevance label requires a geographic scope identifying Blantyre. These are structural safeguards, not independent source verification or an endorsement of study quality. See `docs/EVIDENCE_REGISTER.md`.

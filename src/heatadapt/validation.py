@@ -8,7 +8,8 @@ import sys
 from collections.abc import Sequence
 
 from heatadapt.catalogue import load_catalogue
-from heatadapt.geojson import validate_boundary_geojson
+from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
+from heatadapt.tabular import inspect_csv
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -23,6 +24,19 @@ def _parser() -> argparse.ArgumentParser:
     catalogue_parser.add_argument("path", help="Path to catalogue.json")
     boundary_parser = subparsers.add_parser("boundary", help="Validate a GeoJSON boundary file")
     boundary_parser.add_argument("path", help="Path to a GeoJSON FeatureCollection")
+    inspect_parser = subparsers.add_parser(
+        "inspect-geojson", help="Inspect file hash, IDs, names and spatial structure"
+    )
+    inspect_parser.add_argument("path", help="Path to a GeoJSON FeatureCollection")
+    inspect_parser.add_argument("--id-field", default="source_id")
+    inspect_parser.add_argument("--name-field", default="ward_name")
+    csv_parser = subparsers.add_parser(
+        "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
+    )
+    csv_parser.add_argument("path", help="Path to a CSV file")
+    csv_parser.add_argument("--required-column", action="append", default=[])
+    csv_parser.add_argument("--key-column", action="append", default=[])
+    csv_parser.add_argument("--delimiter", choices=[",", ";", "tab", "|"])
     return parser
 
 
@@ -30,24 +44,69 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run a validation command and return a process exit code."""
     args = _parser().parse_args(argv)
     result: dict[str, object]
+    exit_code = 0
     try:
         if args.command == "catalogue":
             records = load_catalogue(args.path)
             result = {"valid": True, "dataset_count": len(records)}
+        elif args.command == "inspect-csv":
+            delimiters = {None: None, ",": ",", ";": ";", "tab": "\\t", "|": "|"}
+            inspection = inspect_csv(
+                args.path,
+                required_columns=tuple(args.required_column),
+                key_columns=tuple(args.key_column),
+                delimiter=delimiters[args.delimiter],
+            )
+            result = {
+                "valid_csv_structure": inspection.malformed_row_count == 0
+                and not inspection.missing_required_columns
+                and inspection.duplicate_key_count == 0,
+                **inspection.to_dict(),
+                "limitations": [
+                    "Structural checks do not validate units, semantic correctness, "
+                    "geographic identifiers or source authority.",
+                    "Blank values are counted but are not imputed.",
+                    "Duplicate-key checks apply only to rows with all selected "
+                    "key fields populated.",
+                ],
+            }
+            if result["valid_csv_structure"] is False:
+                exit_code = 1
+        elif args.command == "inspect-geojson":
+            geojson_inspection = inspect_boundary_geojson(
+                args.path, id_field=args.id_field, name_field=args.name_field
+            )
+            result = {
+                "valid_geojson_structure": True,
+                "file_size_bytes": geojson_inspection.file_size_bytes,
+                "sha256": geojson_inspection.sha256,
+                "feature_count": geojson_inspection.feature_count,
+                "geometry_types": list(geojson_inspection.geometry_types),
+                "bounds_wgs84": geojson_inspection.bounds_wgs84,
+                "unique_id_count": geojson_inspection.unique_id_count,
+                "missing_id_count": geojson_inspection.missing_id_count,
+                "missing_name_count": geojson_inspection.missing_name_count,
+                "duplicate_ids": list(geojson_inspection.duplicate_ids),
+                "limitations": [
+                    "Structural validation does not establish topology, positional accuracy "
+                    "or administrative authority.",
+                    "Identifier and name checks use the selected fields only.",
+                ],
+            }
         else:
-            summary = validate_boundary_geojson(args.path)
+            boundary_summary = validate_boundary_geojson(args.path)
             result = {
                 "valid": True,
-                "feature_count": summary.feature_count,
-                "geometry_types": list(summary.geometry_types),
-                "bounds_wgs84": summary.bounds,
+                "feature_count": boundary_summary.feature_count,
+                "geometry_types": list(boundary_summary.geometry_types),
+                "bounds_wgs84": boundary_summary.bounds,
             }
     except (OSError, ValueError) as error:
         print(f"Validation failed: {error}", file=sys.stderr)
         return 1
 
     print(json.dumps(result, indent=2))
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":

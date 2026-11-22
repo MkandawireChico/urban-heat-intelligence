@@ -14,6 +14,14 @@
 
 A registry of input datasets with source, licence, spatial and temporal coverage, resolution, processing steps, known limitations, and retrieval date.
 
+### Evidence governance
+
+The evidence register stores traceable source metadata, study methods, limitations, spatial and temporal scope, review status, Blantyre relevance and linked decisions. Source quality and local transferability are separate judgements. The initial register is empty until original sources are inspected. API validation enforces unique IDs, HTTPS URLs and minimum documentation for appraised records; it does not verify source authenticity or certify evidence quality.
+
+### Data quality governance
+
+A metadata-led quality assessment module evaluates submitted file identity and independent validation summaries. It reports each check separately and returns either a hold or a manual-review gate. It does not receive file bytes, recompute checksums, inspect raster/vector contents, persist reports or promote catalogue states. File-aware verification remains a distinct pipeline stage and must record reproducible tool versions, parameters and input/output hashes.
+
 ### Geospatial pipeline
 
 The initial input layer is implemented. A JSON catalogue records each dataset's provider, source URL, licence, spatial and temporal coverage, intended use, limitations and acquisition status. A validator rejects incomplete records and duplicate identifiers.
@@ -33,7 +41,9 @@ The first implementation is deliberately data-agnostic. It does not pretend to e
 
 ### API and interface
 
-FastAPI is the planned service layer. A React-based map and scenario interface is planned. Mapping technology will be selected after the spatial data contract is defined.
+A first read-only FastAPI service is implemented in `heatadapt.api`. It exposes project metadata, the dataset provenance register and acquisition-readiness summaries. The service does not expose unvalidated heat measurements, population totals, ward rankings or intervention benefits.
+
+A React + TypeScript application foundation is implemented under `web/`. It provides responsive navigation, a Blantyre overview dashboard, API-connected data-readiness panels, a provenance-rich searchable dataset register, a source-backed ward inventory, an intervention reference library, a user-input scenario ranking workbench with weight sensitivity summaries, and initial workspaces for heat exposure, population, equity, evidence and methodology. The spatial API now exposes a provenance-aware boundary contract with missing, invalid and available states. It returns GeoJSON only after structural validation. The React dashboard renders validated Polygon and MultiPolygon ward geometry as an SVG layer when a local boundary file is configured. The current World Bank boundary is explicitly provisional; no raster, heat or population layers are rendered.
 
 ### Quality and reproducibility
 

@@ -1,0 +1,95 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { AlertCircle, CheckCircle2, ClipboardCheck, ShieldAlert } from "lucide-react";
+
+type Check = { check_id: string; label: string; status: "pass" | "warning" | "fail" | "not_assessed"; detail: string };
+type Report = {
+  assessment_status: string;
+  decision_gate: "hold" | "review_required";
+  dataset_id: string;
+  file_name: string;
+  file_size_bytes: number;
+  sha256_recorded: string;
+  checksum_verified: boolean;
+  checks: Check[];
+  limitations: string[];
+};
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+const optionalNumber = (value: FormDataEntryValue | null) => value === null || value === "" ? null : Number(value);
+const optionalString = (value: FormDataEntryValue | null) => value === null || value === "" ? null : String(value);
+
+export default function DataQualityWorkbench() {
+  const [report, setReport] = useState<Report | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setReport(null);
+    setBusy(true);
+    const form = new FormData(event.currentTarget);
+    const body = {
+      dataset_id: String(form.get("dataset_id")),
+      file_name: String(form.get("file_name")),
+      file_size_bytes: Number(form.get("file_size_bytes")),
+      sha256: String(form.get("sha256")),
+      retrieved_date: String(form.get("retrieved_date")),
+      data_start: optionalString(form.get("data_start")),
+      data_end: optionalString(form.get("data_end")),
+      declared_crs: optionalString(form.get("declared_crs")),
+      expected_crs: optionalString(form.get("expected_crs")),
+      feature_count: optionalNumber(form.get("feature_count")),
+      invalid_geometry_count: optionalNumber(form.get("invalid_geometry_count")),
+      missing_required_count: optionalNumber(form.get("missing_required_count")),
+      required_value_count: optionalNumber(form.get("required_value_count")),
+      nodata_cell_count: optionalNumber(form.get("nodata_cell_count")),
+      total_cell_count: optionalNumber(form.get("total_cell_count")),
+    };
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/data-quality/assess`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      const payload = await response.json() as Report | { detail?: string };
+      if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Assessment request failed.");
+      setReport(payload as Report);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Assessment service unavailable.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <section className="panel quality-workbench">
+    <div className="quality-heading"><div><span className="quality-eyebrow">DATA GOVERNANCE WORKFLOW</span><h2>Quality assessment</h2><p>Record file identity and submit validation summaries for a transparent screening report.</p></div><div className="quality-heading-icon"><ClipboardCheck size={19}/></div></div>
+    <div className="quality-caveat"><ShieldAlert size={17}/><span>This is metadata assessment only. The form does not upload or inspect a file, recompute its checksum, verify its source, or approve the dataset for analysis.</span></div>
+    <form className="quality-form" onSubmit={submit}>
+      <div className="quality-form-section"><h3>File identity and provenance</h3><div className="quality-fields">
+        <label>Dataset ID<input name="dataset_id" required maxLength={120} placeholder="e.g. worldpop-population"/></label>
+        <label>File name<input name="file_name" required maxLength={255} placeholder="population_2025.tif"/></label>
+        <label>File size (bytes)<input name="file_size_bytes" type="number" min="1" required placeholder="File size in bytes"/></label>
+        <label>Retrieval date<input name="retrieved_date" type="date" required/></label>
+        <label className="quality-field-wide">SHA-256 digest<input name="sha256" required pattern="[a-fA-F0-9]{64}" minLength={64} maxLength={64} placeholder="64 hexadecimal characters"/></label>
+      </div></div>
+      <div className="quality-form-section"><h3>Spatial and temporal reference</h3><div className="quality-fields">
+        <label>Declared CRS<input name="declared_crs" placeholder="e.g. EPSG:4326"/></label>
+        <label>Expected CRS<input name="expected_crs" placeholder="e.g. EPSG:4326"/></label>
+        <label>Observation start<input name="data_start" type="date"/></label>
+        <label>Observation end<input name="data_end" type="date"/></label>
+      </div></div>
+      <div className="quality-form-section"><h3>Validation summaries</h3><p>Enter counts from an independent validation report. Leave fields blank when a check has not been performed.</p><div className="quality-fields">
+        <label>Feature count<input name="feature_count" type="number" min="0" placeholder="Vector datasets"/></label>
+        <label>Invalid geometry count<input name="invalid_geometry_count" type="number" min="0" placeholder="Vector datasets"/></label>
+        <label>Missing required values<input name="missing_required_count" type="number" min="0" placeholder="Attribute checks"/></label>
+        <label>Total required values<input name="required_value_count" type="number" min="0" placeholder="Attribute checks"/></label>
+        <label>NoData cell count<input name="nodata_cell_count" type="number" min="0" placeholder="Raster datasets"/></label>
+        <label>Total raster cells<input name="total_cell_count" type="number" min="0" placeholder="Raster datasets"/></label>
+      </div></div>
+      <div className="quality-submit-row"><span>Blank checks are reported as not assessed.</span><button type="submit" disabled={busy}>{busy ? "Assessing…" : "Generate quality report"}</button></div>
+    </form>
+    {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+    {report && <div className="quality-report" aria-live="polite">
+      <div className="quality-report-title"><div><span className="quality-eyebrow">SCREENING REPORT</span><h3>{report.file_name}</h3><p>{report.dataset_id} · {report.file_size_bytes.toLocaleString()} bytes</p></div><span className={report.decision_gate === "hold" ? "quality-gate quality-gate--hold" : "quality-gate"}>{report.decision_gate === "hold" ? "Hold for correction" : "Manual review required"}</span></div>
+      <div className="quality-check-list">{report.checks.map(check => <div className="quality-check" key={check.check_id}><span className={`quality-check-icon quality-check-icon--${check.status}`}>{check.status === "pass" ? <CheckCircle2 size={15}/> : check.status === "fail" ? <AlertCircle size={15}/> : <ClipboardCheck size={15}/>}</span><div><strong>{check.label}</strong><span>{check.detail}</span></div><em>{check.status.replace("_", " ")}</em></div>)}</div>
+      <div className="quality-limitations"><strong>Verification boundaries</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul><p>Recorded digest: <code>{report.sha256_recorded}</code></p><p>Checksum verified from file bytes: <strong>No</strong></p></div>
+    </div>}
+  </section>;
+}
