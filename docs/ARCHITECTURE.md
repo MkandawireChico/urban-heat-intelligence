@@ -14,6 +14,10 @@
 
 A registry of input datasets with source, licence, spatial and temporal coverage, resolution, processing steps, known limitations, and retrieval date.
 
+### Evidence governance
+
+The evidence register stores traceable source metadata, study methods, limitations, spatial and temporal scope, review status, Blantyre relevance and linked decisions. Source quality and local transferability are separate judgements. The initial register is empty until original sources are inspected. API validation enforces unique IDs, HTTPS URLs and minimum documentation for appraised records; it does not verify source authenticity or certify evidence quality.
+
 ### Data quality governance
 
 A metadata-led quality assessment module evaluates submitted file identity and independent validation summaries. It reports each check separately and returns either a hold or a manual-review gate. It does not receive file bytes, recompute checksums, inspect raster/vector contents, persist reports or promote catalogue states. File-aware verification remains a distinct pipeline stage and must record reproducible tool versions, parameters and input/output hashes.
