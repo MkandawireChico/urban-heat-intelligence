@@ -103,3 +103,19 @@ def test_invalid_geometry_count_cannot_exceed_feature_count() -> None:
     check = next(item for item in result.checks if item.check_id == "invalid_geometries")
     assert check.status == "fail"
     assert result.decision_gate == "hold"
+
+
+def test_reported_positive_feature_count_is_not_treated_as_complete() -> None:
+    result = assess(feature_count=26, invalid_geometry_count=0)
+
+    check = next(item for item in result.checks if item.check_id == "feature_count")
+    assert check.status == "warning"
+    assert "completeness are not established" in check.detail
+
+
+def test_direct_assessment_rejects_invalid_digest_format() -> None:
+    result = assess(sha256="not-a-sha256")
+
+    check = next(item for item in result.checks if item.check_id == "checksum_format")
+    assert check.status == "fail"
+    assert result.decision_gate == "hold"
