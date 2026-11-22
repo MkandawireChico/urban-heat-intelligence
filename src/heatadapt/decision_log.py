@@ -60,7 +60,8 @@ def _connect() -> Iterator[sqlite3.Connection]:
 
 def _schema_validator() -> Draft202012Validator:
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
-    return Draft202012Validator(schema, format_checker=FormatChecker())
+    record_schema = schema["properties"]["records"]["items"]
+    return Draft202012Validator(record_schema, format_checker=FormatChecker())
 
 
 def validate_decision_record(record: dict[str, Any]) -> None:
