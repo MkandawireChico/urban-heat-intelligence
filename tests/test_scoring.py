@@ -1,7 +1,7 @@
 import pytest
 
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
-from heatadapt.scoring import rank_interventions
+from heatadapt.scoring import compare_weight_scenarios, rank_interventions
 
 
 def test_higher_exposure_and_vulnerability_raise_priority() -> None:
@@ -50,7 +50,6 @@ def test_results_are_sorted_deterministically() -> None:
     result = rank_interventions([area], options)
     assert [item.option_id for item in result] == ["a", "b"]
 
-from heatadapt.scoring import compare_weight_scenarios
 
 
 def test_weight_sensitivity_reports_rank_variation_without_probabilities() -> None:
