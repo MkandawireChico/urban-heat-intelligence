@@ -1,11 +1,12 @@
 """Read-only API for project metadata and data readiness.
 
-The API exposes catalogue metadata only. It does not invent analytical
-measurements or infer that a downloaded dataset has passed scientific review.
+The API exposes catalogue metadata and validated spatial inputs. It does not
+invent analytical measurements or infer that downloaded data is verified.
 """
 
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import asdict
 from pathlib import Path
@@ -13,14 +14,17 @@ from typing import Literal
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from heatadapt.catalogue import load_catalogue
+from heatadapt.geojson import validate_boundary_geojson
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue.json"
+DEFAULT_BOUNDARY_PATH = PROJECT_ROOT / "data" / "boundaries" / "blantyre_wards.geojson"
 
 Status = Literal["planned", "assessed", "downloaded", "verified", "rejected"]
+BoundaryStatus = Literal["missing", "available", "invalid"]
 
 
 class DatasetResponse(BaseModel):
@@ -67,6 +71,23 @@ class ReadinessResponse(BaseModel):
     items: list[ReadinessItem]
 
 
+class BoundaryResponse(BaseModel):
+    """Boundary delivery contract with provenance and structural QA state."""
+
+    status: BoundaryStatus
+    boundary_id: str
+    name: str
+    source_name: str
+    source_url: str
+    licence: str
+    authority_note: str
+    validation_note: str
+    feature_count: int | None = None
+    geometry_types: list[str] = Field(default_factory=list)
+    bounds_wgs84: tuple[float, float, float, float] | None = None
+    geojson: dict[str, object] | None = None
+
+
 def get_catalogue() -> list[DatasetResponse]:
     """Load the current source register from the repository catalogue."""
     records = load_catalogue(CATALOGUE_PATH)
@@ -98,10 +119,66 @@ def readiness_label(status: Status) -> tuple[str, str]:
     return labels[status]
 
 
+def get_boundary_path() -> Path:
+    """Resolve the configured boundary path without requiring a local dataset."""
+    configured = os.getenv("HEATADAPT_BOUNDARY_GEOJSON")
+    return Path(configured).expanduser() if configured else DEFAULT_BOUNDARY_PATH
+
+
+def get_boundary() -> BoundaryResponse:
+    """Return validated ward geometry when present, otherwise an honest empty state."""
+    path = get_boundary_path()
+    common = {
+        "boundary_id": "blantyre-wards-world-bank-2018",
+        "name": "Blantyre ward boundaries",
+        "source_name": "World Bank Malawi City Extents",
+        "source_url": (
+            "https://datacatalogfiles.worldbank.org/ddh-published/0042046/1/"
+            "DR0052566/mwi_blantyrecity.zip"
+        ),
+        "licence": "CC BY 4.0",
+        "authority_note": (
+            "Provisional study boundary derived from a 2016 source dataset published in 2018. "
+            "Not a legally authoritative or current administrative boundary."
+        ),
+    }
+    if not path.is_file():
+        return BoundaryResponse(
+            status="missing",
+            validation_note=(
+                "No local GeoJSON boundary file is configured. Geometry is not displayed."
+            ),
+            **common,
+        )
+
+    try:
+        summary = validate_boundary_geojson(path)
+        geojson = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        return BoundaryResponse(
+            status="invalid",
+            validation_note=f"Structural validation failed: {error}",
+            **common,
+        )
+
+    return BoundaryResponse(
+        status="available",
+        validation_note=(
+            "GeoJSON structure and WGS84 coordinate ranges passed. This does not certify "
+            "administrative authority, positional accuracy, topology or completeness."
+        ),
+        feature_count=summary.feature_count,
+        geometry_types=list(summary.geometry_types),
+        bounds_wgs84=summary.bounds,
+        geojson=geojson,
+        **common,
+    )
+
+
 app = FastAPI(
     title="Urban Heat Intelligence API",
-    version="0.1.0",
-    description="Read-only project metadata and data provenance endpoints.",
+    version="0.2.0",
+    description="Read-only project metadata, provenance and validated spatial inputs.",
 )
 
 allowed_origins = [
@@ -150,9 +227,10 @@ def datasets() -> list[DatasetResponse]:
 def data_readiness() -> ReadinessResponse:
     """Summarise source acquisition states without conflating them with validation."""
     records = get_catalogue()
-    counts = {status: sum(record.status == status for record in records) for status in (
-        "verified", "downloaded", "assessed", "planned"
-    )}
+    counts = {
+        status: sum(record.status == status for record in records)
+        for status in ("verified", "downloaded", "assessed", "planned")
+    }
     items: list[ReadinessItem] = []
     for record in records:
         label, note = readiness_label(record.status)
@@ -173,6 +251,12 @@ def data_readiness() -> ReadinessResponse:
         planned_sources=counts["planned"],
         items=items,
     )
+
+
+@app.get("/api/v1/boundary", response_model=BoundaryResponse, tags=["spatial"])
+def boundary() -> BoundaryResponse:
+    """Return Blantyre ward geometry only after structural validation."""
+    return get_boundary()
 
 
 def main() -> None:
