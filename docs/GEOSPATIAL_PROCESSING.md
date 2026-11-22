@@ -510,3 +510,19 @@ count raster before interpreting spatial patterns. Uneven observation counts,
 cloud masking, sensor differences and acquisition timing can affect the
 composite. A median of satellite land-surface temperature observations is not
 air temperature, human heat exposure or a measured intervention cooling effect.
+
+
+Run the composite from the command line after reviewing and processing the
+selected scenes:
+
+```bash
+heatadapt-validate median-composite \
+  --inputs data/processed/scene-20251015-lst.tif data/processed/scene-20251031-lst.tif \
+  --output data/processed/blantyre-lst-median.tif \
+  --observation-count-output data/processed/blantyre-lst-observation-count.tif
+```
+
+The command prints a JSON summary with input checksums, scene identifiers,
+valid output coverage and value range. Keep the JSON output with the analysis
+record. Use a documented acquisition window and inspect per-pixel observation
+counts before using the median surface in ward-level comparisons.
