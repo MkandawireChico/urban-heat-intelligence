@@ -12,7 +12,7 @@ from rasterio.errors import WindowError  # type: ignore[import-untyped]
 from rasterio.features import geometry_mask, geometry_window  # type: ignore[import-untyped]
 from rasterio.transform import xy  # type: ignore[import-untyped]
 from rasterio.windows import transform as window_transform  # type: ignore[import-untyped]
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, mapping
 from shapely.ops import transform as transform_geometry
 
 
@@ -100,7 +100,7 @@ def assess_raster_boundary_compatibility(
                 values = np.asarray(masked.data)
                 invalid = np.ma.getmaskarray(masked) | ~np.isfinite(values)
                 inside = geometry_mask(
-                    [geometry],
+                    [mapping(geometry)],
                     out_shape=(int(window.height), int(window.width)),
                     transform=window_transform(window, transform),
                     invert=True,
@@ -180,10 +180,22 @@ def assess_raster_boundary_compatibility(
             "areas_with_valid_data": areas_with_valid_data,
             "limitations": [
                 "Vector reprojection is performed in memory for comparison only; source files are unchanged.",
-                "No raster reprojection, resampling, shifting, clipping or pixel-value inspection is performed.",
-                "Area coverage uses EPSG:6933 polygon areas and raster footprint geometry; valid-pixel coverage is a separate cell-centre diagnostic from band 1.",
-                "Valid-pixel coverage excludes raster masks, NoData and non-finite values. It does not measure representativeness or spatially patterned missingness.",
-                "Aligned grids do not establish source authority, positional accuracy, temporal comparability or analytical fitness.",
-                "An aligned result is a spatial compatibility finding only, not approval for analysis.",
+                "No raster reprojection, resampling, shifting or clipping is performed.",
+                (
+                    "Area coverage uses EPSG:6933 footprint geometry. Valid-pixel coverage is "
+                    "a separate band-1 cell-centre diagnostic."
+                ),
+                (
+                    "Valid-pixel coverage excludes masks, NoData and non-finite values. It "
+                    "does not measure representativeness or spatially patterned missingness."
+                ),
+                (
+                    "Aligned grids do not establish source authority, positional accuracy, "
+                    "temporal comparability or analytical fitness."
+                ),
+                (
+                    "An aligned result is a spatial compatibility finding only, not approval "
+                    "for analysis."
+                ),
             ],
         }
