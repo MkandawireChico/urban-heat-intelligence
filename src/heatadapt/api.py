@@ -40,6 +40,7 @@ from heatadapt.equity import EquityObservation, calculate_equity_metric
 from heatadapt.feasibility import FeasibilityAssessmentError, assess_intervention_feasibility
 from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
+from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
 from heatadapt.portfolio import PortfolioError, optimise_portfolios
 from heatadapt.portfolio_stress import PortfolioStressError, stress_test_portfolios
 from heatadapt.scoring import compare_weight_scenarios
@@ -208,6 +209,12 @@ class PortfolioOptimisationRequest(BaseModel):
 
 class PortfolioStressTestRequest(BaseModel):
     """Base portfolio request and declared stress scenarios."""
+
+    manifest: dict[str, Any]
+
+
+class InterventionMonitoringRequest(BaseModel):
+    """Monitoring plan and observations supplied for validation and summary."""
 
     manifest: dict[str, Any]
 
@@ -1140,6 +1147,21 @@ def stress_test_intervention_portfolios(
     try:
         return stress_test_portfolios(request.manifest)
     except PortfolioStressError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post(
+    "/api/v1/interventions/monitoring-assess",
+    response_model=dict[str, Any],
+    tags=["planning"],
+)
+def assess_intervention_monitoring(
+    request: InterventionMonitoringRequest,
+) -> dict[str, Any]:
+    """Validate a monitoring plan without asserting delivery or intervention impact."""
+    try:
+        return assess_monitoring_plan(request.manifest)
+    except MonitoringError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
 
