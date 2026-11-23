@@ -89,7 +89,7 @@ def build_monitoring_alerts(
                     indicator_name=name,
                     message="No observation has been recorded for this indicator.",
                     action=(
-                        "Confirm whether collection has started. Record an observation " 
+                        "Confirm whether collection has started. Record an observation "
                         "or document why none is available."
                     ),
                 )
@@ -139,7 +139,7 @@ def build_monitoring_alerts(
                             "An observation is recorded but has no completed reviewer verification."
                         ),
                         action=(
-                            "Review the cited source and method. Record reviewer verification " 
+                            "Review the cited source and method. Record reviewer verification "
                             "only after checking the evidence."
                         ),
                     )
@@ -169,7 +169,7 @@ def build_monitoring_alerts(
                             "preferred direction compared with the previous observation."
                         ),
                         action=(
-                            "Check measurement comparability, seasonality, source quality and " 
+                            "Check measurement comparability, seasonality, source quality and "
                             "site context before deciding whether follow-up is needed."
                         ),
                     )
@@ -195,16 +195,16 @@ def build_monitoring_alerts(
         "cadence_not_assessed_count": cadence_unassessed,
         "alerts": alerts,
         "limitations": [
-            ("Alerts are administrative and directional review prompts, not findings of " 
+            ("Alerts are administrative and directional review prompts, not findings of "
              "intervention failure or effectiveness."),
             "No observation is not treated as a measured zero.",
-            ("Overdue screening uses supported collection-frequency labels only; monthly and " 
+            ("Overdue screening uses supported collection-frequency labels only; monthly and "
              "longer intervals are approximate day counts."),
-            ("Unsupported schedules, including event-based or custom frequencies, are not " 
+            ("Unsupported schedules, including event-based or custom frequencies, are not "
              "assigned an inferred due date."),
-            ("A directional change is not a statistical trend and may reflect measurement " 
+            ("A directional change is not a statistical trend and may reflect measurement "
              "error, seasonality or context."),
-            ("Verification flags reflect recorded workflow status; source evidence is not " 
+            ("Verification flags reflect recorded workflow status; source evidence is not "
              "independently inspected."),
             "Target attainment, cooling, exposure and health effects are not calculated.",
         ],
