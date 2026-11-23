@@ -181,3 +181,34 @@ Each indicator retains an independent output/outcome classification,
 measurement unit, baseline, target, and observation history. The assessment
 summary reports output and outcome counts separately. These are record-size
 limits, not recommendations for how many indicators a programme should use.
+
+## Monitoring alerts and reviewer dispositions
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/monitoring-alerts` | Generate follow-up and review prompts from latest saved plans |
+| GET | `/api/v1/monitoring-alert-reviews` | Return the latest saved disposition for each alert |
+| POST | `/api/v1/monitoring-alert-reviews` | Append a reviewer disposition for an active alert |
+
+The alert endpoint accepts an optional ISO date query parameter named
+`as_of` for reproducible screening. Alert types include missing measurement,
+overdue measurement, unverified observation and directional change review.
+Supported collection frequencies are explicit. Event-based and unknown
+frequencies are not assigned inferred due dates. Monthly and longer
+frequencies use approximate day intervals and require confirmation against
+the programme calendar.
+
+Directional change alerts compare consecutive observations against the
+indicator's declared preferred direction. They are review prompts, not
+statistical trend tests or evidence of intervention failure. Alerts do not
+calculate target attainment, cooling, exposure or health effects.
+
+Reviewer submissions require an active alert ID, plan and indicator IDs,
+disposition (`reviewed`, `action_required` or `not_applicable`), reviewer
+name and notes. Each submission is appended to SQLite. The read endpoint
+returns the latest disposition per alert. The alert itself remains active
+while its underlying condition persists.
+
+The current API does not authenticate reviewers or enforce permissions.
+These records are traceable operator entries, not independently authenticated
+approvals. Protect the endpoints before operational deployment.
