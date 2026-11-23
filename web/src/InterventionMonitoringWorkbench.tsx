@@ -94,6 +94,18 @@ export default function InterventionMonitoringWorkbench() {
     return () => { active = false; };
   }, []);
 
+  function startNewPlan() {
+    setPlanId(`monitoring-${Date.now()}`);
+    setInterventionId(""); setSiteId(""); setDecisionId(""); setFeasibilityId("");
+    setGeography("Blantyre, Malawi"); setBoundaryVersion(""); setEvidenceRefs("");
+    setIndicatorId("OUT-01"); setIndicatorType("output"); setName(""); setUnit("");
+    setMethod(""); setSource(""); setFrequency("Monthly"); setResponsible("");
+    setDirection("higher"); setBaselineStatus("unavailable"); setBaselineDate("");
+    setBaselineValue(""); setBaselineSource(""); setTargetDate(""); setTargetValue("");
+    setTargetRationale(""); setObservations([]); setAssessment(null);
+    setCurrentVersion(null); setCurrentHash(""); setAuditHistory([]); setError("");
+  }
+
   async function loadSavedPlan(planIdToLoad: string) {
     setError("");
     setStorageError("");
@@ -223,7 +235,7 @@ export default function InterventionMonitoringWorkbench() {
     </div>
     <div className="quality-caveat"><ShieldAlert size={17}/><span>Plans and observations are operator supplied. A monitoring record does not prove delivery or effectiveness. Verified status records a named reviewer, not an independent audit of source evidence. Records are now stored in the configured server database with version history.</span></div>
     {storageError && <div className="quality-error" role="status"><AlertCircle size={16}/>{storageError}</div>}
-    <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Saved monitoring plans</h3><p>Select a record to retrieve its latest version and audit history.</p></div><span className="monitoring-count">{records.length} saved</span></div>{records.length ? records.map(record => <article key={record.plan_id}><div><strong>{record.plan_id}</strong><span>{record.assessment.site_id} · Version {record.version} · {record.assessment.status.replaceAll("_", " ")}</span></div><button type="button" className="button button--secondary" onClick={() => void loadSavedPlan(record.plan_id)}>Load record</button></article>) : <p className="monitoring-empty">No saved monitoring plans yet.</p>}</div>
+    <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Saved monitoring plans</h3><p>Select a record to retrieve its latest version and audit history.</p></div><div className="monitoring-header-actions"><span className="monitoring-count">{records.length} saved</span><button type="button" className="button button--secondary" onClick={startNewPlan}>New plan</button></div></div>{records.length ? records.map(record => <article key={record.plan_id}><div><strong>{record.plan_id}</strong><span>{record.assessment.site_id} · Version {record.version} · {record.assessment.status.replaceAll("_", " ")}</span></div><button type="button" className="button button--secondary" onClick={() => void loadSavedPlan(record.plan_id)}>Load record</button></article>) : <p className="monitoring-empty">No saved monitoring plans yet.</p>}</div>
     <form className="quality-form" onSubmit={compileAssessment}>
       <div className="quality-form-section"><h3>Intervention and site</h3><div className="quality-fields">
         <label>Monitoring plan ID<input required value={planId} onChange={event => setPlanId(event.target.value)}/></label>
