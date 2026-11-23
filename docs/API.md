@@ -111,3 +111,10 @@ The default SQLite path is development-only. Set `HEATADAPT_DECISION_DB` to a pe
 Scenario sensitivity outputs are attachable from the web workbench to proposed or active decision records. The exact request and response are stored under `method.parameters.scenario_sensitivity` as a new versioned audit event. The attached assumption is labelled `scenario_only` and `unvalidated`; no dataset provenance is inferred. Approved, rejected and superseded records cannot be edited in place.
 
 The equity workbench can append provisional, blocked or non-calculable metric assessments to an eligible decision record under `method.parameters.equity_assessments`. The full request and response are preserved. The attached assumption is labelled `user_supplied` and `unvalidated`; caller-declared review gates are not independently verified by the API.
+
+
+### Unified data-quality compilation
+
+`POST /api/v1/data-quality/compile` accepts a `checks` array containing reviewed attestations for boundary, raster compatibility, provenance, temporal consistency, units, coverage and analytical fitness. Each check includes a unique ID, status, supporting report SHA-256, summary and limitations. A passed check also requires a reviewer and ISO date.
+
+The endpoint returns independent check statuses, missing categories, status counts and an overall gate. Duplicate IDs or categories and malformed checks are rejected. Missing categories require review; any explicit hold takes precedence. The endpoint does not inspect source files, recompute supporting-report hashes or promote catalogue status.
