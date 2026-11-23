@@ -68,3 +68,37 @@ Assessment history is held in the browser session only. Refreshing or closing
 the page clears the displayed history and unsaved observations. The API
 currently validates and returns assessments without persistent monitoring
 storage. Do not treat the browser history as an official project record.
+
+## Persistent records and version history
+
+The API now stores complete monitoring manifests and compiled assessments in
+SQLite. Version 1 is created through `POST /api/v1/monitoring-plans`.
+Revisions use `PUT /api/v1/monitoring-plans/{plan_id}` and an
+`expected_version` precondition. A stale version returns HTTP 409 rather than
+silently overwriting a newer record.
+
+Each create or update appends an immutable event containing the manifest,
+assessment, timestamp, previous hash and event hash. The history endpoint
+recomputes the chain and compares its final hash with the current record.
+This provides tamper-evident change history, not protection against an
+administrator who can replace the database and its backups.
+
+The Monitoring workspace now lists saved plans, loads the latest version,
+shows version history and lets an operator append a new version. A New plan
+action starts a separate record. Site identity fields (intervention, site,
+geography and boundary version) are immutable after creation. Observations
+and indicator definitions are retained in each prior version.
+
+The database defaults to `data/intervention_monitoring.sqlite3`. Set
+`HEATADAPT_MONITORING_DB` to a persistent storage path for deployment.
+SQLite persistence depends on the deployment preserving this file across
+restarts and releases. Configure backups and recovery procedures.
+
+## Security and operational boundary
+
+The current monitoring endpoints do not authenticate users or enforce
+organisation, site or role permissions. Do not deploy these write endpoints
+for confidential or personal information. Before operational use, add
+authenticated identity, role-based authorisation, site-level access policy,
+database backup/restore testing, retention rules and audit review. The
+hash chain does not replace these controls.
