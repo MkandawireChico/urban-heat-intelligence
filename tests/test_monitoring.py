@@ -113,3 +113,40 @@ def test_cli_writes_json_and_refuses_overwrite(tmp_path) -> None:
     assert json.loads(output.read_text(encoding="utf-8"))["plan_id"] == "monitor-001"
     with pytest.raises(SystemExit):
         main([str(source), "--output", str(output)])
+
+
+
+def test_multiple_indicators_keep_independent_baselines_targets_and_observations() -> None:
+    data = manifest()
+    second = dict(data["indicators"][0])
+    second.update({
+        "indicator_id": "OUT-02", "name": "Shade structures installed",
+        "unit": "structures", "baseline": {
+            "status": "unavailable", "date": None, "value": None,
+            "source_reference": None,
+        },
+        "target": {"date": "2027-06-01", "value": 8, "rationale": "Separate site target"},
+        "observations": [{
+            "date": "2026-03-01", "value": 2,
+            "verification_status": "recorded_unverified",
+            "source_reference": "installation-log-2",
+            "verification_method": "Register review",
+        }],
+    })
+    data["indicators"].append(second)
+    result = assess_monitoring_plan(data)
+    assert result["summary"]["indicator_count"] == 2
+    assert result["summary"]["output_indicator_count"] == 2
+    first_result, second_result = result["indicators"]
+    assert first_result["baseline"]["value"] == 0
+    assert first_result["observation_count"] == 0
+    assert second_result["baseline"]["value"] is None
+    assert second_result["target"]["value"] == 8
+    assert second_result["latest_observation"]["value"] == 2
+
+
+def test_indicator_ids_must_be_unique_across_the_plan() -> None:
+    data = manifest()
+    data["indicators"].append({**data["indicators"][0], "name": "Duplicate"})
+    with pytest.raises(MonitoringError, match="duplicate indicator_id"):
+        assess_monitoring_plan(data)
