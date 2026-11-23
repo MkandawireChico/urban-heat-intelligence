@@ -629,13 +629,23 @@ polygon with the raster footprint and reports an equal-area coverage fraction.
 The vector layer is reprojected in memory for comparison when CRSs differ.
 Neither source file is modified.
 
-The alignment status is `aligned` only when CRSs match, all polygons fall
-within the raster footprint and the raster grid is north-up. Partial coverage,
-a CRS mismatch or a rotated grid requires review. If no planning area overlaps
-the raster, the command returns `hold` and a non-zero exit code.
+For each polygon, the report also inspects band 1 inside a bounded raster
+window. It records the number of cell centres inside the polygon, valid pixels,
+NoData or non-finite pixels, valid-pixel fraction and a separate valid-data
+status. The pixel inclusion rule is cell-centre inclusion
+(`all_touched=False`). A polygon can therefore be fully inside the raster
+footprint while having incomplete or no valid pixel data.
 
-This is a footprint diagnostic, not valid-pixel coverage. It does not inspect
-raster values, verify positional accuracy, establish boundary authority or
-approve a dataset for analysis. A fully aligned result is not a data-quality
-certification. Do not interpret polygon footprint coverage as population
-coverage or as evidence that every pixel contains valid observations.
+The alignment status is `aligned` only when CRSs match, all polygons fall
+within the raster footprint and the raster grid is north-up. Partial footprint
+coverage, a CRS mismatch or a rotated grid requires review. If no planning
+area overlaps the raster, the command returns `hold` and a non-zero exit code.
+Valid-data status is reported independently and does not silently change the
+geometric alignment status.
+
+Valid-pixel coverage is a support diagnostic, not a measure of accuracy,
+representativeness, population coverage or equity. Cloud and QA masks can
+create spatially patterned missingness. The report inspects band 1 only and
+does not verify positional accuracy, establish boundary authority or approve
+a dataset for analysis. A fully aligned result is not a data-quality
+certification.
