@@ -645,7 +645,11 @@ geometric alignment status.
 
 Valid-pixel coverage is a support diagnostic, not a measure of accuracy,
 representativeness, population coverage or equity. Cloud and QA masks can
-create spatially patterned missingness. The report inspects band 1 only and
-does not verify positional accuracy, establish boundary authority or approve
-a dataset for analysis. A fully aligned result is not a data-quality
-certification.
+create spatially patterned missingness. The top-level
+`valid_data_assessment` is `complete` only when every area has valid pixels
+for every selected cell centre, `review_required` when some valid data exists
+but at least one area has incomplete or absent support, and `hold` when no
+area has valid pixels. The command exits non-zero for a geometric hold or a
+valid-data hold. The report inspects band 1 only and does not verify positional
+accuracy, establish boundary authority or approve a dataset for analysis. A
+fully aligned result is not a data-quality certification.
