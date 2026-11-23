@@ -330,10 +330,14 @@ def compile_unified_assessment(
                 review_note = "A passed check requires a review date."
             else:
                 try:
-                    date.fromisoformat(reviewed_at)
+                    review_date = date.fromisoformat(reviewed_at)
                 except ValueError:
                     effective_status = "review_required"
                     review_note = "Review date must use YYYY-MM-DD."
+                else:
+                    if review_date > date.today():
+                        effective_status = "review_required"
+                        review_note = "Review date cannot be in the future."
 
         if effective_status == "hold":
             gate = "hold"
