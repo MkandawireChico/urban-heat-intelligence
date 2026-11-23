@@ -6,7 +6,11 @@ from pathlib import Path
 from typing import Any
 
 from pyproj import CRS, Transformer
+import numpy as np
 import rasterio  # type: ignore[import-untyped]
+from rasterio.errors import WindowError  # type: ignore[import-untyped]
+from rasterio.features import geometry_mask, geometry_window  # type: ignore[import-untyped]
+from rasterio.windows import transform as window_transform  # type: ignore[import-untyped]
 from rasterio.transform import xy  # type: ignore[import-untyped]
 from shapely.geometry import Polygon
 from shapely.ops import transform as transform_geometry
@@ -82,12 +86,51 @@ def assess_raster_boundary_compatibility(
                 status = "partial_coverage"
             else:
                 status = "within_raster"
+            # Inspect valid pixels independently from geometric footprint overlap.
+            # A polygon can lie inside the raster extent while many cells are NoData.
+            try:
+                window = geometry_window(dataset, [geometry])
+            except WindowError:
+                window = None
+            if window is None or window.width <= 0 or window.height <= 0:
+                pixel_count = 0
+                valid_count = 0
+            else:
+                masked = dataset.read(1, window=window, masked=True)
+                values = np.asarray(masked.data)
+                invalid = np.ma.getmaskarray(masked) | ~np.isfinite(values)
+                inside = geometry_mask(
+                    [geometry],
+                    out_shape=(int(window.height), int(window.width)),
+                    transform=window_transform(window, transform),
+                    invert=True,
+                    all_touched=False,
+                )
+                pixel_count = int(inside.sum())
+                valid_count = int((inside & ~invalid).sum())
+
+            valid_fraction = valid_count / pixel_count if pixel_count else None
+            if pixel_count == 0:
+                valid_data_status = "no_raster_pixels"
+            elif valid_count == 0:
+                valid_data_status = "no_valid_pixels"
+            elif valid_count < pixel_count:
+                valid_data_status = "incomplete_valid_data"
+            else:
+                valid_data_status = "complete_valid_data"
+
             area_results.append({
                 id_field: identifier,
                 "status": status,
                 "area_coverage_fraction": fraction,
                 "area_sq_m": total_area,
                 "overlap_area_sq_m": overlap_area,
+                "pixels_in_area": pixel_count,
+                "valid_pixels": valid_count,
+                "nodata_or_nonfinite_pixels": pixel_count - valid_count,
+                "valid_pixel_fraction": valid_fraction,
+                "valid_data_status": valid_data_status,
+                "pixel_inclusion_rule": "cell_centre_all_touched_false",
             })
 
         all_covered = all(item["status"] == "within_raster" for item in area_results)
@@ -124,7 +167,8 @@ def assess_raster_boundary_compatibility(
             "limitations": [
                 "Vector reprojection is performed in memory for comparison only; source files are unchanged.",
                 "No raster reprojection, resampling, shifting, clipping or pixel-value inspection is performed.",
-                "Area coverage uses EPSG:6933 polygon areas and raster footprint geometry, not valid-data pixel coverage.",
+                "Area coverage uses EPSG:6933 polygon areas and raster footprint geometry; valid-pixel coverage is a separate cell-centre diagnostic from band 1.",
+                "Valid-pixel coverage excludes raster masks, NoData and non-finite values. It does not measure representativeness or spatially patterned missingness.",
                 "Aligned grids do not establish source authority, positional accuracy, temporal comparability or analytical fitness.",
                 "An aligned result is a spatial compatibility finding only, not approval for analysis.",
             ],
