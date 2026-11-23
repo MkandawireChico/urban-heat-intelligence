@@ -1278,6 +1278,15 @@ def commit_monitoring_import(
     record = get_monitoring_record(batch["plan_id"])
     if record is None:
         raise HTTPException(status_code=404, detail="Monitoring plan no longer exists")
+    if not request.reviewer.strip() or not request.approval_note.strip():
+        raise HTTPException(
+            status_code=422, detail="Reviewer and approval note must be non-empty",
+        )
+    if request.expected_version != batch["preview"]["plan_version"]:
+        raise HTTPException(
+            status_code=409,
+            detail="Expected version must match the version captured by the CSV preview",
+        )
     if record["version"] != request.expected_version:
         raise HTTPException(
             status_code=409,
