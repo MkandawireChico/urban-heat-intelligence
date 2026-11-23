@@ -24,6 +24,10 @@ def _write_lst(path, values, *, transform=None, crs="EPSG:32736", nodata=-9999.0
     ) as dataset:
         dataset.write(array, 1)
         dataset.update_tags(
+            acquired_at="2025-09-14T08:30:00Z",
+            source_scene_id="LC08_TEST_SCENE",
+        )
+        dataset.update_tags(
             1,
             units="degrees_Celsius",
             quantity="satellite_land_surface_temperature",
@@ -68,6 +72,7 @@ def test_aggregates_lst_and_reports_valid_source_support(tmp_path):
         assert result[1, 0] == pytest.approx(43.0)
         assert result[1, 1] == pytest.approx(53.0)
         assert aggregated.tags(1)["aggregation"] == "average"
+        assert aggregated.tags()["source_scene_id"] == "LC08_TEST_SCENE"
     coverage_path = tmp_path / "lst_aggregated_valid_fraction.tif"
     with rasterio.open(coverage_path) as coverage:
         assert coverage.read(1)[0, 0] == pytest.approx(0.75)
