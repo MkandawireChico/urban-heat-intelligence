@@ -39,6 +39,8 @@ export default function MonitoringImportWorkbench({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [reviewer, setReviewer] = useState("");
+  const [approvalNote, setApprovalNote] = useState("");
 
   async function createPreview() {
     if (!file) {
@@ -67,6 +69,10 @@ export default function MonitoringImportWorkbench({
 
   async function commitImport() {
     if (!preview?.batch_id || !preview.plan_version || !preview.plan_id || !selected.length) return;
+    if (!reviewer.trim() || !approvalNote.trim()) {
+      setError("Enter the approving reviewer and approval note before importing.");
+      return;
+    }
     setBusy(true); setError(""); setSuccess("");
     try {
       const response = await fetch(
@@ -76,6 +82,8 @@ export default function MonitoringImportWorkbench({
           body: JSON.stringify({
             selected_row_numbers: selected,
             expected_version: preview.plan_version,
+            reviewer: reviewer.trim(),
+            approval_note: approvalNote.trim(),
           }),
         },
       );
@@ -133,6 +141,10 @@ export default function MonitoringImportWorkbench({
           <td><span className={row.status === "valid" ? "monitoring-import-valid" : "monitoring-import-rejected"}>{row.status}</span>{row.errors.length > 0 && <small>{row.errors.join("; ")}</small>}</td>
         </tr>)}</tbody>
       </table></div>
+      <div className="monitoring-import-approval">
+        <label>Import reviewer<input required value={reviewer} onChange={event => setReviewer(event.target.value)} placeholder="Name of person approving the import"/></label>
+        <label>Approval note<input required value={approvalNote} onChange={event => setApprovalNote(event.target.value)} placeholder="Record reconciliation checks and approval rationale"/></label>
+      </div>
       <div className="monitoring-import-commit">
         <span>CSV SHA-256: {preview.csv_sha256.slice(0, 16)}…</span>
         <button type="button" disabled={busy || !preview.batch_id || !selected.length} onClick={() => void commitImport()}>
