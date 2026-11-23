@@ -212,3 +212,41 @@ while its underlying condition persists.
 The current API does not authenticate reviewers or enforce permissions.
 These records are traceable operator entries, not independently authenticated
 approvals. Protect the endpoints before operational deployment.
+
+## Monitoring CSV import and reconciliation
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/monitoring-imports/preview` | Upload and validate a CSV without changing a monitoring plan |
+| GET | `/api/v1/monitoring-imports/{batch_id}` | Retrieve the persisted preview and batch status |
+| POST | `/api/v1/monitoring-imports/{batch_id}/commit` | Append selected valid rows after named reviewer approval |
+
+The preview endpoint accepts a multipart `.csv` upload. Files must use UTF-8
+and must not exceed 5 MiB or 1,000 observation rows. Required columns are
+`plan_id`, `indicator_id`, `date`, `value`, `source_reference` and
+`verification_method`. The optional column is `notes`. One batch is limited
+to one existing plan.
+
+Each row is matched to the saved plan and indicator. The preview reports
+unknown plan or indicator IDs, invalid dates and numeric values, duplicate
+plan/indicator/date keys within the file, and dates already present in the
+saved indicator history. Extra cells are rejected. The preview stores the
+CSV SHA-256, row-level findings and plan version in the monitoring database.
+Preview does not modify monitoring observations.
+
+The commit request supplies selected CSV row numbers, the plan version
+captured by preview, a reviewer name and an approval note. The API rejects
+invalid selections, reused batches and plan versions changed since preview.
+A successful commit appends a new monitoring plan version and marks the
+import batch as consumed. The batch stores the reviewer name, approval note
+and commit timestamp.
+
+Imported observations always enter as `recorded_unverified`. Import approval
+is not measurement verification. A reviewer must separately inspect the
+source evidence and use the monitoring record workflow to mark an observation
+verified. The CSV does not accept a verification-status field, preventing an
+upload from self-certifying observations.
+
+Reviewer names are operator-entered. The current API does not authenticate
+the person or enforce permissions. Protect these endpoints before operational
+deployment.
