@@ -117,6 +117,8 @@ def test_alignment_reports_valid_pixel_coverage_separately_from_footprint(tmp_pa
     assert result["valid_pixel_fraction"] == 14 / 16
     assert result["valid_data_status"] == "incomplete_valid_data"
     assert result["pixel_inclusion_rule"] == "cell_centre_all_touched_false"
+    assert report["valid_data_assessment"] == "review_required"
+    assert report["areas_with_valid_data"] == 1
 
 
 def test_alignment_distinguishes_full_footprint_with_no_valid_data(tmp_path):
@@ -149,3 +151,5 @@ def test_alignment_distinguishes_full_footprint_with_no_valid_data(tmp_path):
     assert result["valid_pixels"] == 0
     assert result["valid_pixel_fraction"] == 0.0
     assert result["valid_data_status"] == "no_valid_pixels"
+    assert report["valid_data_assessment"] == "hold"
+    assert report["areas_with_valid_data"] == 0
