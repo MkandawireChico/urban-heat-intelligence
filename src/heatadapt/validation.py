@@ -43,6 +43,15 @@ def _parser() -> argparse.ArgumentParser:
     )
     partition_parser.add_argument("--output", help="Optional JSON report path")
 
+    alignment_parser = subparsers.add_parser(
+        "inspect-raster-boundary",
+        help="Assess raster grid and planning-area spatial compatibility",
+    )
+    alignment_parser.add_argument("raster", help="Input raster path")
+    alignment_parser.add_argument("boundary", help="Planning-area polygon dataset")
+    alignment_parser.add_argument("--id-field", default="source_id")
+    alignment_parser.add_argument("--output", help="Optional JSON report path")
+
     worldpop_parser = subparsers.add_parser(
         "inspect-worldpop-raster",
         help="Inspect WorldPop GeoTIFF bytes, grid, NoData and population values",
@@ -263,6 +272,26 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "A median composite does not estimate intervention cooling effects.",
                 ],
             }
+        elif args.command == "inspect-raster-boundary":
+            import geopandas as gpd  # type: ignore[import-untyped]
+
+            from heatadapt.alignment import assess_raster_boundary_compatibility
+
+            areas = gpd.read_file(args.boundary)
+            result = assess_raster_boundary_compatibility(
+                args.raster,
+                areas,
+                args.id_field,
+            )
+            if args.output:
+                output_path = Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\\n",
+                    encoding="utf-8",
+                )
+            if result["alignment_status"] == "hold":
+                exit_code = 1
         elif args.command == "inspect-worldpop-raster":
             from heatadapt.raster import inspect_worldpop_population_raster
 
