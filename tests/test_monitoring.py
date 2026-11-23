@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
+
+
+def manifest() -> dict[str, object]:
+    return {
+        "schema_version": "1.0", "plan_id": "monitor-001",
+        "intervention_id": "tree-canopy", "site_id": "site-A",
+        "decision_id": "decision-001", "feasibility_assessment_id": "feasibility-001",
+        "geography": "Blantyre, Malawi", "boundary_version": "provisional-2018",
+        "evidence_references": ["evidence:source-1"],
+        "indicators": [{
+            "indicator_id": "OUT-01", "indicator_type": "output",
+            "name": "Trees planted", "unit": "trees",
+            "measurement_method": "Count verified planting records",
+            "data_source": "Site completion register", "collection_frequency": "At completion",
+            "responsible_party": "Implementing organisation", "target_direction": "higher",
+            "baseline": {"status": "measured", "date": "2026-01-01", "value": 0,
+                         "source_reference": "baseline:register-1"},
+            "target": {"date": "2027-01-01", "value": 100, "rationale": "Approved target"},
+            "observations": [],
+        }],
+    }
+
+
+def test_plan_without_observations_is_not_marked_effective() -> None:
+    result = assess_monitoring_plan(manifest())
+    indicator = result["indicators"][0]
+    assert result["status"] == "plan_registered_no_observations"
+    assert indicator["progress_status"] == "planned_no_observations"
+    assert indicator["target_attainment"] == "not_assessed"
+    assert indicator["baseline"]["value"] == 0
+
+
+def test_observation_preserves_zero_and_unverified_state() -> None:
+    data = manifest()
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-02-01", "value": 0, "verification_status": "recorded_unverified",
+        "source_reference": "field-log:001", "verification_method": "Awaiting review",
+    }]
+    result = assess_monitoring_plan(data)
+    assert result["indicators"][0]["latest_observation"]["value"] == 0
+    assert result["indicators"][0]["progress_status"] == "observations_unverified"
+
+
+def test_verified_observation_requires_named_reviewer() -> None:
+    data = manifest()
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-02-01", "value": 12, "verification_status": "verified",
+        "source_reference": "field-log:001", "verification_method": "Signed register check",
+        "verified_by": "",
+    }]
+    with pytest.raises(MonitoringError, match="verified_by"):
+        assess_monitoring_plan(data)
+
+
+def test_missing_baseline_stays_null() -> None:
+    data = manifest()
+    data["indicators"][0]["baseline"] = {
+        "status": "unavailable", "date": None, "value": None, "source_reference": None,
+    }
+    result = assess_monitoring_plan(data)
+    assert result["indicators"][0]["baseline"]["value"] is None
+
+
+def test_duplicate_indicator_and_observation_ids_are_rejected() -> None:
+    data = manifest()
+    data["indicators"].append(dict(data["indicators"][0]))
+    with pytest.raises(MonitoringError, match="duplicate indicator_id"):
+        assess_monitoring_plan(data)
+    data = manifest()
+    row = {"date": "2026-02-01", "value": 5, "verification_status": "recorded_unverified",
+           "source_reference": "field-log", "verification_method": "Pending review"}
+    data["indicators"][0]["observations"] = [row, dict(row)]
+    with pytest.raises(MonitoringError, match="duplicate observation date"):
+        assess_monitoring_plan(data)
+
+
+def test_non_finite_target_and_invalid_direction_are_rejected() -> None:
+    data = manifest()
+    data["indicators"][0]["target"]["value"] = float("nan")
+    with pytest.raises(MonitoringError, match="finite"):
+        assess_monitoring_plan(data)
+    data = manifest()
+    data["indicators"][0]["target_direction"] = "best"
+    with pytest.raises(MonitoringError, match="target_direction"):
+        assess_monitoring_plan(data)
+
+
+def test_observation_does_not_auto_calculate_target_attainment() -> None:
+    data = manifest()
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-02-01", "value": 120, "verification_status": "verified",
+        "source_reference": "field-log", "verification_method": "Independent document review",
+        "verified_by": "Reviewer A",
+    }]
+    result = assess_monitoring_plan(data)
+    assert result["indicators"][0]["target_attainment"] == "not_assessed"
+    assert result["indicators"][0]["progress_status"] == "observations_verified"
+
+
+def test_cli_writes_json_and_refuses_overwrite(tmp_path) -> None:
+    from heatadapt.monitoring import main
+
+    source, output = tmp_path / "plan.json", tmp_path / "assessment.json"
+    source.write_text(json.dumps(manifest()), encoding="utf-8")
+    assert main([str(source), "--output", str(output)]) == 0
+    assert json.loads(output.read_text(encoding="utf-8"))["plan_id"] == "monitor-001"
+    with pytest.raises(SystemExit):
+        main([str(source), "--output", str(output)])
