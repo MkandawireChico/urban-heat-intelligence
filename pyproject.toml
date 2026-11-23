@@ -27,6 +27,7 @@ heatadapt-assess-analysis-readiness = "heatadapt.analysis_readiness:main"
 heatadapt-compile-ward-dataset = "heatadapt.ward_dataset:main"
 heatadapt-compare-lst-periods = "heatadapt.temporal:main"
 heatadapt-trend-lst = "heatadapt.trend:main"
+heatadapt-summarise-lst-trends = "heatadapt.trend_zonal:main"
 heatadapt-api = "heatadapt.api:main"
 
 [tool.setuptools.packages.find]
