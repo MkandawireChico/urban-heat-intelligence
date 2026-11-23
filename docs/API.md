@@ -256,3 +256,7 @@ ID and CSV SHA-256, while its notes retain the operator-entered approval
 identity and note inside the hash-chained monitoring version. These entries
 are still operator-supplied and are not authenticated signatures. Do not
 upload personal or sensitive information.
+When the file offers more rows than the indicator's remaining 500-observation
+capacity, the preview includes a capacity warning and leaves otherwise valid
+rows selectable. Commit rechecks the selected row count and rejects an
+over-capacity selection without changing the plan.
