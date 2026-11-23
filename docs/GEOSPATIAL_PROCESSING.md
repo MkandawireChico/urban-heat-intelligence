@@ -723,3 +723,8 @@ The JSON sidecar records source and target checksums, grid dimensions, pixel are
 
 Average aggregation produces an area-support mean of satellite land-surface temperature. It is not population weighting. Use the aligned WorldPop raster and this aggregated LST raster together in `summarise-population-weighted-lst` only after reviewing the population alignment report, LST support fractions, temporal compatibility and boundary provenance. The weighted result is a modelled-population-weighted satellite surface-temperature screening indicator, not personal exposure, air temperature, indoor temperature or health risk.
 
+
+
+## Temporal comparison
+
+For two independently prepared season-matched period composites, use the dedicated `heatadapt-compare-lst-periods` command described in [the temporal comparison specification](TEMPORAL_COMPARISON.md). It requires the same calendar months, non-overlapping date windows, identical grids, Celsius satellite-LST measurement tags and observation-count rasters. The comparison-minus-baseline output includes only pixels meeting the analyst-selected minimum observation count in both periods. Same-month matching reduces seasonal mismatch but does not remove interannual weather variability or establish a trend or causal intervention effect.
