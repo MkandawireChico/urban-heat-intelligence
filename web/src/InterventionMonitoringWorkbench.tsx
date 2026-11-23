@@ -40,7 +40,7 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ""
 const today = new Date().toISOString().slice(0, 10);
 
 export default function InterventionMonitoringWorkbench() {
-  const [planId, setPlanId] = useState("monitoring-plan-001");
+  const [planId, setPlanId] = useState(() => `monitoring-${Date.now()}`);
   const [interventionId, setInterventionId] = useState("");
   const [siteId, setSiteId] = useState("");
   const [decisionId, setDecisionId] = useState("");
