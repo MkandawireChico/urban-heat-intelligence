@@ -7,6 +7,8 @@ type PreviewRow = {
   row_number: number;
   plan_id: string;
   indicator_id: string;
+  indicator_name: string | null;
+  unit: string | null;
   date: string;
   value: number | null;
   source_reference: string;
@@ -134,10 +136,10 @@ export default function MonitoringImportWorkbench({
         <span>{selected.length} selected</span>
       </div>
       <div className="monitoring-import-table-wrap"><table className="monitoring-import-table">
-        <thead><tr><th>Import</th><th>CSV row</th><th>Indicator</th><th>Date</th><th>Value</th><th>Validation</th></tr></thead>
+        <thead><tr><th>Import</th><th>CSV row</th><th>Indicator / unit</th><th>Date</th><th>Value</th><th>Validation</th></tr></thead>
         <tbody>{preview.rows.map(row => <tr key={row.row_number}>
           <td>{row.status === "valid" ? <input aria-label={`Select CSV row ${row.row_number}`} type="checkbox" checked={selected.includes(row.row_number)} onChange={event => setSelected(items => event.target.checked ? [...items, row.row_number] : items.filter(value => value !== row.row_number))}/> : "—"}</td>
-          <td>{row.row_number}</td><td>{row.indicator_id || "Missing"}</td><td>{row.date}</td><td>{row.value ?? "Invalid"}</td>
+          <td>{row.row_number}</td><td>{row.indicator_name ?? row.indicator_id || "Missing"} <small>{row.indicator_id} · {row.unit ?? "unit unknown"}</small></td><td>{row.date}</td><td>{row.value ?? "Invalid"}</td>
           <td><span className={row.status === "valid" ? "monitoring-import-valid" : "monitoring-import-rejected"}>{row.status}</span>{row.errors.length > 0 && <small>{row.errors.join("; ")}</small>}</td>
         </tr>)}</tbody>
       </table></div>
