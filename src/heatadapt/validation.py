@@ -115,7 +115,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             records = load_catalogue(args.path)
             result = {"valid": True, "dataset_count": len(records)}
         elif args.command == "inspect-boundary-partition":
-            import geopandas as gpd
+            import geopandas as gpd  # type: ignore[import-untyped]
 
             from heatadapt.boundary import inspect_polygon_partition
 
@@ -276,17 +276,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if args.expected_bounds is not None
                 else None
             )
-            inspection = inspect_worldpop_population_raster(
+            raster_inspection = inspect_worldpop_population_raster(
                 args.path,
                 expected_total_population=args.expected_total_population,
                 expected_bounds=expected_bounds,
             )
             result = {
-                "valid_raster_structure": inspection["valid_pixel_count"] > 0,
+                "valid_raster_structure": raster_inspection["valid_pixel_count"] > 0,
                 "decision_gate": (
-                    "review_required" if inspection["valid_pixel_count"] > 0 else "hold"
+                    "review_required" if raster_inspection["valid_pixel_count"] > 0 else "hold"
                 ),
-                **inspection,
+                **raster_inspection,
                 "limitations": [
                     "The checksum identifies file bytes; it does not authenticate the publisher.",
                     "EPSG:4326 metadata and coordinate bounds do not prove positional accuracy.",
