@@ -149,3 +149,27 @@ def test_rejects_invalid_coverage_threshold(tmp_path):
             tmp_path / "out.tif",
             minimum_valid_fraction=0,
         )
+
+def test_landsat_aggregation_cli_writes_outputs_and_report(tmp_path):
+    source = tmp_path / "lst.tif"
+    target = tmp_path / "analysis_grid.tif"
+    output = tmp_path / "lst_aggregated.tif"
+    _write_lst(source, np.full((4, 4), 31.0))
+    _write_grid(target)
+
+    from heatadapt.validation import main
+
+    exit_code = main([
+        "aggregate-lst-to-grid",
+        str(source),
+        str(target),
+        str(output),
+        "--minimum-valid-fraction",
+        "0.75",
+    ])
+
+    assert exit_code == 0
+    assert output.exists()
+    assert (tmp_path / "lst_aggregated_valid_fraction.tif").exists()
+    assert (tmp_path / "lst_aggregated.tif.json").exists()
+
