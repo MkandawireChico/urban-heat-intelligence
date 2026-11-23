@@ -66,6 +66,21 @@ function emptyExtraIndicator(index: number): ExtraIndicator {
 type MonitoringRecord = { plan_id: string; version: number; record_hash: string; manifest: Record<string, unknown>; assessment: Assessment };
 type HistoryEvent = { version: number; action: string; recorded_at: string; event_hash: string; assessment: Assessment };
 type HistoryItem = { id: number; savedAt: string; assessment: Assessment };
+type MonitoringAlert = {
+  alert_id: string; alert_type: string; severity: "follow_up" | "review";
+  plan_id: string; site_id: string; indicator_id: string; indicator_name: string;
+  observed_date: string | null; message: string; recommended_action: string;
+  is_effectiveness_finding: false;
+};
+type AlertReview = {
+  alert_id: string; disposition: "reviewed" | "action_required" | "not_applicable";
+  reviewer: string; notes: string; reviewed_at: string;
+};
+type AlertDraft = {
+  disposition: "reviewed" | "action_required" | "not_applicable";
+  reviewer: string; notes: string;
+};
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
 const today = new Date().toISOString().slice(0, 10);
@@ -108,6 +123,11 @@ export default function InterventionMonitoringWorkbench() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [records, setRecords] = useState<MonitoringRecord[]>([]);
   const [selectedTrend, setSelectedTrend] = useState("");
+  const [monitoringAlerts, setMonitoringAlerts] = useState<MonitoringAlert[]>([]);
+  const [alertReviews, setAlertReviews] = useState<AlertReview[]>([]);
+  const [alertDrafts, setAlertDrafts] = useState<Record<string, AlertDraft>>({});
+  const [reviewBusy, setReviewBusy] = useState("");
+
   const [currentVersion, setCurrentVersion] = useState<number | null>(null);
   const [currentHash, setCurrentHash] = useState("");
   const [auditHistory, setAuditHistory] = useState<HistoryEvent[]>([]);
@@ -126,6 +146,55 @@ export default function InterventionMonitoringWorkbench() {
       .catch(reason => { if (active) setStorageError(reason instanceof Error ? reason.message : "Monitoring storage unavailable."); });
     return () => { active = false; };
   }, []);
+
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch(`${API_BASE}/api/v1/monitoring-alerts`),
+      fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+    ]).then(async ([alertsResponse, reviewsResponse]) => {
+      if (!alertsResponse.ok || !reviewsResponse.ok) throw new Error("Monitoring alert register is unavailable.");
+      const alertPayload = await alertsResponse.json() as {alerts: MonitoringAlert[]};
+      const reviewPayload = await reviewsResponse.json() as AlertReview[];
+      if (active) { setMonitoringAlerts(alertPayload.alerts); setAlertReviews(reviewPayload); }
+    }).catch(reason => {
+      if (active) setStorageError(reason instanceof Error ? reason.message : "Monitoring alerts unavailable.");
+    });
+    return () => { active = false; };
+  }, []);
+
+
+  async function submitAlertReview(alert: MonitoringAlert) {
+    const draft = alertDrafts[alert.alert_id] ?? {disposition:"reviewed" as const, reviewer:"", notes:""};
+    if (!draft.reviewer.trim() || !draft.notes.trim()) {
+      setError("Enter the reviewer and a review note before saving an alert disposition.");
+      return;
+    }
+    setReviewBusy(alert.alert_id); setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({
+          alert_id: alert.alert_id, plan_id: alert.plan_id,
+          indicator_id: alert.indicator_id, disposition: draft.disposition,
+          reviewer: draft.reviewer.trim(), notes: draft.notes.trim(),
+        }),
+      });
+      const payload = await response.json() as AlertReview | {detail?: string};
+      if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Unable to save alert review.");
+      const [reviewsResponse, alertsResponse] = await Promise.all([
+        fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+        fetch(`${API_BASE}/api/v1/monitoring-alerts`),
+      ]);
+      if (reviewsResponse.ok) setAlertReviews(await reviewsResponse.json() as AlertReview[]);
+      if (alertsResponse.ok) setMonitoringAlerts((await alertsResponse.json() as {alerts: MonitoringAlert[]}).alerts);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to save alert review.");
+    } finally {
+      setReviewBusy("");
+    }
+  }
 
   function startNewPlan() {
     setPlanId(`monitoring-${Date.now()}`);
@@ -334,6 +403,13 @@ export default function InterventionMonitoringWorkbench() {
       setAssessment(saved.assessment);
       setCurrentVersion(saved.version); setCurrentHash(saved.record_hash);
       setRecords(items => [saved, ...items.filter(item => item.plan_id !== saved.plan_id)]);
+      const [alertsResponse, reviewsResponse] = await Promise.all([
+        fetch(`${API_BASE}/api/v1/monitoring-alerts`),
+        fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+      ]);
+      if (alertsResponse.ok) setMonitoringAlerts((await alertsResponse.json() as {alerts: MonitoringAlert[]}).alerts);
+      if (reviewsResponse.ok) setAlertReviews(await reviewsResponse.json() as AlertReview[]);
+
       const historyResponse = await fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(saved.plan_id)}/history`);
       if (historyResponse.ok) {
         const audit = await historyResponse.json() as { events: HistoryEvent[]; verified: boolean };
@@ -355,6 +431,25 @@ export default function InterventionMonitoringWorkbench() {
     </div>
     <div className="quality-caveat"><ShieldAlert size={17}/><span>Plans and observations are operator supplied. A monitoring record does not prove delivery or effectiveness. Verified status records a named reviewer, not an independent audit of source evidence. Records are now stored in the configured server database with version history.</span></div>
     {storageError && <div className="quality-error" role="status"><AlertCircle size={16}/>{storageError}</div>}
+    <section className="monitoring-alerts" aria-label="Monitoring alerts and review workflow">
+      <div className="monitoring-section-title"><div><h3>Monitoring alerts</h3><p>Follow-up prompts from saved records. Alerts do not establish intervention failure.</p></div><span className="monitoring-count">{monitoringAlerts.length} active</span></div>
+      {monitoringAlerts.length ? <div className="monitoring-alert-list">{monitoringAlerts.map(alert => {
+        const review = alertReviews.find(item => item.alert_id === alert.alert_id);
+        const draft = alertDrafts[alert.alert_id] ?? {disposition:"reviewed" as const, reviewer:"", notes:""};
+        return <article className="monitoring-alert-card" key={alert.alert_id}>
+          <div className="monitoring-alert-heading"><span className={alert.severity === "follow_up" ? "monitoring-alert-severity follow-up" : "monitoring-alert-severity"}>{alert.severity.replace("_"," ")}</span><strong>{alert.alert_type.replaceAll("_"," ")}</strong><small>{alert.plan_id} · {alert.site_id} · {alert.indicator_id}</small></div>
+          <p>{alert.message}</p><p className="monitoring-alert-action"><strong>Suggested follow-up:</strong> {alert.recommended_action}</p>
+          {review && <div className="monitoring-alert-review-status">Latest disposition: <strong>{review.disposition.replaceAll("_"," ")}</strong> by {review.reviewer} · {review.reviewed_at}<p>{review.notes}</p></div>}
+          <div className="monitoring-alert-review-form">
+            <label>Disposition<select value={draft.disposition} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,disposition:event.target.value as AlertDraft["disposition"]}}))}><option value="reviewed">Reviewed</option><option value="action_required">Action required</option><option value="not_applicable">Not applicable</option></select></label>
+            <label>Reviewer<input value={draft.reviewer} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,reviewer:event.target.value}}))} placeholder="Reviewer name"/></label>
+            <label className="alert-review-notes">Review note<input value={draft.notes} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,notes:event.target.value}}))} placeholder="Record evidence checked and next step"/></label>
+            <button type="button" className="button button--secondary" disabled={reviewBusy === alert.alert_id} onClick={() => void submitAlertReview(alert)}>{reviewBusy === alert.alert_id ? "Saving…" : "Save review"}</button>
+          </div>
+        </article>;
+      })}</div> : <p className="monitoring-empty">No active monitoring alerts. Unsupported collection schedules are not assigned inferred due dates.</p>}
+      <p className="monitoring-analytics-note">Review dispositions are appended to the monitoring database. An alert remains active until its underlying data changes or the condition no longer applies. The API currently has no user authentication or reviewer permissions.</p>
+    </section>
     <section className="monitoring-analytics" aria-label="Monitoring analytics">
       <div className="monitoring-section-title"><div><h3>Monitoring analytics</h3><p>Summaries from saved records only. No unrecorded results are estimated.</p></div><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringCsv}>Export CSV report</button></div>
       <div className="monitoring-kpi-grid">
