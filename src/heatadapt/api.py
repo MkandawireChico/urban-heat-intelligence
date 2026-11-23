@@ -55,7 +55,6 @@ from heatadapt.monitoring_store import (
     get_monitoring_record,
     list_monitoring_alert_reviews,
     list_monitoring_records,
-    commit_monitoring_import_record,
     record_monitoring_alert_review,
     stage_monitoring_import,
     update_monitoring_record,
