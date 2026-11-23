@@ -304,3 +304,20 @@ heatadapt-compile-ward-dataset \
 ```
 
 The compiler joins ward-level modelled population, satellite LST and population-weighted LST summaries by the declared unique area identifier. It preserves missingness, valid-cell support, source year, units and checksums. A spatial hold stops compilation. Review-required datasets are retained but the command exits non-zero. See [the ward dataset specification](docs/WARD_ANALYTICAL_DATASET.md).
+
+
+### Season-matched temporal comparison
+
+Compare two Landsat surface-temperature composites from the same calendar months using an exact shared grid and explicit minimum observation support:
+
+```bash
+heatadapt-compare-lst-periods \
+  baseline_lst.tif baseline_count.tif \
+  comparison_lst.tif comparison_count.tif \
+  comparison_minus_baseline.tif \
+  --baseline-start 2020-06-01 --baseline-end 2020-08-31 \
+  --comparison-start 2024-06-01 --comparison-end 2024-08-31 \
+  --minimum-observations 3
+```
+
+The output is comparison minus baseline and retains only pixels with sufficient valid observations in both periods. Same-month windows reduce seasonal mismatch but do not establish a long-term trend or causal cooling effect. See [the temporal comparison specification](docs/TEMPORAL_COMPARISON.md).
