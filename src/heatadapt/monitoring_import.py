@@ -8,6 +8,7 @@ import math
 from datetime import date
 from typing import Any
 
+
 class MonitoringImportError(ValueError):
     """Invalid CSV import content or row selection."""
 
@@ -118,6 +119,25 @@ def preview_monitoring_csv(
         if not row["errors"]:
             row["status"] = "valid"
         rows.append(row)
+    counts_by_indicator: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        if row["status"] == "valid":
+            key = row["indicator_id"]
+            counts_by_indicator.setdefault(key, []).append(row)
+    for indicator_id, imported_rows in counts_by_indicator.items():
+        record = plan_lookup.get(plan_id or "")
+        indicator = next(
+            (item for item in record["manifest"]["indicators"]
+             if item["indicator_id"] == indicator_id),
+            None,
+        ) if record is not None else None
+        existing_count = len(indicator["observations"]) if indicator is not None else 0
+        if existing_count + len(imported_rows) > 500:
+            for row in imported_rows:
+                row["status"] = "rejected"
+                row["errors"].append(
+                    "import would exceed the 500-observation limit for this indicator"
+                )
     if not rows:
         raise MonitoringImportError("CSV contains no observation rows")
     nonblank_plan_ids = {value for value in plan_ids if value}
@@ -144,7 +164,8 @@ def preview_monitoring_csv(
             "Imported observations always enter as recorded_unverified.",
             "Import review does not constitute observation verification.",
             "The batch is limited to one existing monitoring plan.",
-            "CSV source references and measurement values are operator-supplied and not independently inspected.",
+            ("CSV source references and measurement values are operator-supplied and not "
+             "independently inspected."),
         ],
     }
 
