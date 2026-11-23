@@ -196,3 +196,8 @@ import format does not accept a verification-status column.
 The current system records reviewer names as entered text. It does not
 authenticate the reviewer or enforce permissions. Do not treat the import
 approval as an authenticated signature or institutional authorisation.
+
+The import workflow does not accept individual names, contact details or
+personal identifiers as required fields. Do not place personal or sensitive
+information in optional notes, source references or uploaded files. Use
+programme-approved, site-level monitoring data only.
