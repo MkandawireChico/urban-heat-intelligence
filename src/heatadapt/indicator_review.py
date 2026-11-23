@@ -164,7 +164,7 @@ def assess_indicator_reviews(
             raise IndicatorReviewError(f"{indicator_id} rationale must be text")
         if failed_critical:
             status = "rejected"
-        elif missing or concerns or failures or not reviewer or not review_date:
+        elif missing or concerns or failures or not reviewer or not review_date or not rationale.strip():
             status = "review_required"
         else:
             status = "approved_for_screening"
