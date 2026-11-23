@@ -140,3 +140,7 @@
 @media(max-width:760px){.monitoring-observation{grid-template-columns:1fr auto;gap:8px}.monitoring-observation em{grid-column:1}.monitoring-observation>button{grid-column:2;grid-row:1/3}.monitoring-result{grid-template-columns:1fr 1fr}.monitoring-result>div:first-child{grid-column:1/-1}.monitoring-not-assessed{grid-column:1/-1}.monitoring-history article{align-items:flex-start;flex-direction:column}}
 .monitoring-header-actions{display:flex;align-items:center;gap:8px}
 .monitoring-empty{margin:0;padding:14px;border:1px dashed var(--line);border-radius:9px;color:var(--muted);font-size:11px}
+.monitoring-extra-indicator{padding:16px;margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-subtle,rgba(120,130,150,.035))}
+.monitoring-extra-observation{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.monitoring-extra-indicator .monitoring-observation{margin-top:8px}
+.monitoring-extra-indicator .button:disabled{opacity:.45;cursor:not-allowed}
