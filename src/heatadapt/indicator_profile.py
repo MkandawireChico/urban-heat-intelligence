@@ -209,6 +209,10 @@ def compile_indicator_profile(
                             f"{indicator_id} has non-finite value for {area_id}"
                         )
                 else:
+                    if raw_value:
+                        raise IndicatorIntegrationError(
+                            f"{indicator_id} has a numeric value for {area_id} but status is {status!r}"
+                        )
                     value = None
                 coverage = None
                 if coverage_column and str(row.get(coverage_column, "")).strip():
