@@ -88,7 +88,9 @@ def build_monitoring_alerts(
                     indicator_id=indicator_id,
                     indicator_name=name,
                     message="No observation has been recorded for this indicator.",
-                    action="Confirm whether collection has started. Record an observation or document why none is available.",
+                    action=(
+                        "Confirm whether collection has started. Record an observation or document why none is available."
+                    ),
                 )
                 if interval is None:
                     cadence_unassessed += 1
@@ -114,7 +116,10 @@ def build_monitoring_alerts(
                         f"No newer observation is recorded. The supported {cadence} "
                         f"screening interval was exceeded by {days_late} days."
                     ),
-                    action="Contact the responsible party and confirm the next collection date. Check for data-entry delays before treating this as a missed visit.",
+                    action=(
+                        "Contact the responsible party and confirm the next collection date. " 
+                        "Check for data-entry delays before treating this as a missed visit."
+                    ),
                 )
 
             for observation in observations:
@@ -129,8 +134,13 @@ def build_monitoring_alerts(
                         indicator_id=indicator_id,
                         indicator_name=name,
                         observed_date=str(observation["date"]),
-                        message="An observation is recorded but has no completed reviewer verification.",
-                        action="Review the cited source and method. Record reviewer verification only after checking the evidence.",
+                        message=(
+                            "An observation is recorded but has no completed reviewer verification."
+                        ),
+                        action=(
+                            "Review the cited source and method. Record reviewer verification " 
+                            "only after checking the evidence."
+                        ),
                     )
 
             if len(observations) >= 2:
@@ -157,7 +167,10 @@ def build_monitoring_alerts(
                             "The latest recorded value moved opposite to the declared "
                             "preferred direction compared with the previous observation."
                         ),
-                        action="Check measurement comparability, seasonality, source quality and site context before deciding whether follow-up is needed.",
+                        action=(
+                            "Check measurement comparability, seasonality, source quality and " 
+                            "site context before deciding whether follow-up is needed."
+                        ),
                     )
 
     alerts.sort(key=lambda item: (
@@ -181,12 +194,17 @@ def build_monitoring_alerts(
         "cadence_not_assessed_count": cadence_unassessed,
         "alerts": alerts,
         "limitations": [
-            "Alerts are administrative and directional review prompts, not findings of intervention failure or effectiveness.",
+            ("Alerts are administrative and directional review prompts, not findings of " 
+             "intervention failure or effectiveness."),
             "No observation is not treated as a measured zero.",
-            "Overdue screening uses supported collection-frequency labels only; monthly and longer intervals are approximate day counts.",
-            "Unsupported schedules, including event-based or custom frequencies, are not assigned an inferred due date.",
-            "A directional change is not a statistical trend and may reflect measurement error, seasonality or context.",
-            "Verification flags reflect recorded workflow status; source evidence is not independently inspected.",
+            ("Overdue screening uses supported collection-frequency labels only; monthly and " 
+             "longer intervals are approximate day counts."),
+            ("Unsupported schedules, including event-based or custom frequencies, are not " 
+             "assigned an inferred due date."),
+            ("A directional change is not a statistical trend and may reflect measurement " 
+             "error, seasonality or context."),
+            ("Verification flags reflect recorded workflow status; source evidence is not " 
+             "independently inspected."),
             "Target attainment, cooling, exposure and health effects are not calculated.",
         ],
     }
