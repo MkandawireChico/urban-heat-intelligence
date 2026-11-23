@@ -76,7 +76,9 @@ def _initialise(connection: sqlite3.Connection) -> None:
             preview_json TEXT NOT NULL,
             status TEXT NOT NULL CHECK (status IN ('ready_for_review', 'committed')),
             created_at TEXT NOT NULL,
-            committed_at TEXT
+            committed_at TEXT,
+            committed_by TEXT,
+            commit_note TEXT
         );
         CREATE TABLE IF NOT EXISTS monitoring_alert_reviews (
             review_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -108,6 +110,19 @@ def _initialise(connection: sqlite3.Connection) -> None:
         );
         """
     )
+    columns = {
+        row["name"] for row in connection.execute(
+            "PRAGMA table_info(monitoring_import_batches)"
+        ).fetchall()
+    }
+    if "committed_by" not in columns:
+        connection.execute(
+            "ALTER TABLE monitoring_import_batches ADD COLUMN committed_by TEXT"
+        )
+    if "commit_note" not in columns:
+        connection.execute(
+            "ALTER TABLE monitoring_import_batches ADD COLUMN commit_note TEXT"
+        )
 
 
 def _envelope(row: sqlite3.Row) -> dict[str, Any]:
@@ -351,18 +366,24 @@ def get_monitoring_import(batch_id: str) -> dict[str, Any] | None:
         "csv_sha256": row["csv_sha256"],
         "preview": json.loads(row["preview_json"]), "status": row["status"],
         "created_at": row["created_at"], "committed_at": row["committed_at"],
+        "committed_by": row["committed_by"], "commit_note": row["commit_note"],
     }
 
 
-def mark_monitoring_import_committed(batch_id: str) -> bool:
+def mark_monitoring_import_committed(
+    batch_id: str, reviewer: str, approval_note: str,
+) -> bool:
     """Mark a reviewed batch as consumed, preventing repeat application."""
+    if not reviewer.strip() or not approval_note.strip():
+        raise MonitoringError("reviewer and approval_note are required")
     committed_at = datetime.now(UTC).isoformat()
     with _connect() as connection:
         _initialise(connection)
         cursor = connection.execute(
             """UPDATE monitoring_import_batches
-               SET status = 'committed', committed_at = ?
+               SET status = 'committed', committed_at = ?, committed_by = ?,
+                   commit_note = ?
                WHERE batch_id = ? AND status = 'ready_for_review'""",
-            (committed_at, batch_id),
+            (committed_at, reviewer.strip(), approval_note.strip(), batch_id),
         )
     return cursor.rowcount == 1
