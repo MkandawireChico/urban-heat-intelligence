@@ -10,9 +10,10 @@ from heatadapt.temporal import compare_lst_periods
 
 def _write(path, values, *, quantity="satellite_land_surface_temperature"):
     array = np.asarray(values)
+    nodata = 0 if np.issubdtype(array.dtype, np.unsignedinteger) else -9999
     with rasterio.open(path, "w", driver="GTiff", width=array.shape[1], height=array.shape[0],
                        count=1, dtype=array.dtype, crs="EPSG:32736",
-                       transform=from_origin(0, 200, 100, 100), nodata=-9999) as ds:
+                       transform=from_origin(0, 200, 100, 100), nodata=nodata) as ds:
         ds.write(array, 1)
         ds.update_tags(1, units="degrees_Celsius", quantity=quantity)
 
