@@ -87,8 +87,6 @@ def summarise_population_weighted_lst_by_area(
             raise ValueError("Population and LST rasters must each contain one band")
         if population.crs is None or temperature.crs is None:
             raise ValueError("Both rasters must declare a CRS")
-        if population.crs.to_epsg() != 4326:
-            raise ValueError("WorldPop population raster must use EPSG:4326")
         if population.dtypes[0] not in {"float32", "float64"}:
             raise ValueError("Population raster must use floating-point values")
         if temperature.dtypes[0] not in {"float32", "float64"}:
@@ -111,6 +109,7 @@ def summarise_population_weighted_lst_by_area(
                 "prepare and document alignment before analysis"
             )
 
+        lst_hash = _sha256(lst_raster_path)
         projected = areas.to_crs(population.crs)
         for identifier, geometry in zip(
             identifiers.astype(str).tolist(),
@@ -133,7 +132,7 @@ def summarise_population_weighted_lst_by_area(
                     "population_support_fraction": None,
                     "population_weighted_lst_celsius": None,
                     "population_raster_sha256": population_hash,
-                    "lst_raster_sha256": _sha256(lst_raster_path),
+                    "lst_raster_sha256": lst_hash,
                     "boundary_sha256": boundary_hash,
                     "population_data_year": request.get("year"),
                     "temperature_units": "degrees_Celsius",
