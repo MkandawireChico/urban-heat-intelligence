@@ -12,11 +12,12 @@ from heatadapt.analysis_readiness import assess_analysis_readiness
 
 
 def _raster(path, data, *, dtype="float32", nodata=-9999, tags=None):
+    array = np.asarray(data, dtype=dtype)
     with rasterio.open(
-        path, "w", driver="GTiff", width=2, height=2, count=1, dtype=dtype,
+        path, "w", driver="GTiff", width=array.shape[1], height=array.shape[0], count=1, dtype=dtype,
         crs="EPSG:32736", transform=from_origin(0, 200, 100, 100), nodata=nodata,
     ) as dst:
-        dst.write(np.asarray(data, dtype=dtype), 1)
+        dst.write(array, 1)
         if tags:
             dst.update_tags(1, **tags)
 
