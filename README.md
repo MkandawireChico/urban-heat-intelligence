@@ -338,3 +338,23 @@ heatadapt-trend-lst \
 ```
 
 The engine requires at least three annual periods, identical date-window boundaries, exact shared raster grids and Celsius satellite-LST tags. It emits slope, valid-year count and R-squared rasters. R-squared is a fit descriptor, not a significance test. The output is not climate attribution or causal cooling evidence. See [the temporal trend specification](docs/TEMPORAL_TREND.md).
+
+
+### Planning-area summaries of multi-year Landsat trends
+
+Summarise the pixel-level slope, valid-year count and R-squared rasters by reviewed polygon IDs:
+
+```bash
+heatadapt-summarise-lst-trends \
+  lst_trend_celsius_per_year.tif \
+  valid_year_count.tif \
+  trend_r_squared.tif \
+  approved_areas.geojson \
+  --id-field ward_code \
+  --minimum-years 4 \
+  --minimum-valid-fraction 0.8 \
+  --json-output reports/area-trend-summary.json \
+  --csv-output reports/area-trend-summary.csv
+```
+
+The report includes slope distributions, positive/negative/near-zero pixel counts, mean R-squared, valid trend coverage and raster-footprint coverage. Coverage is spatial raster support, not population coverage. Partial raster footprints and insufficient valid pixels are flagged. See [planning-area trend summaries](docs/TREND_AREA_SUMMARIES.md).
