@@ -150,3 +150,26 @@ def test_indicator_ids_must_be_unique_across_the_plan() -> None:
     data["indicators"].append({**data["indicators"][0], "name": "Duplicate"})
     with pytest.raises(MonitoringError, match="duplicate indicator_id"):
         assess_monitoring_plan(data)
+
+
+def test_monitoring_plan_limits_indicator_and_observation_counts() -> None:
+    data = manifest()
+    data["indicators"] = [
+        {**data["indicators"][0], "indicator_id": f"OUT-{index:02d}"}
+        for index in range(51)
+    ]
+    with pytest.raises(MonitoringError, match="50 indicators"):
+        assess_monitoring_plan(data)
+
+    data = manifest()
+    data["indicators"][0]["observations"] = [
+        {
+            "date": f"2025-{month:02d}-01", "value": month,
+            "verification_status": "recorded_unverified",
+            "source_reference": f"source-{month}",
+            "verification_method": "Register check",
+        }
+        for month in range(1, 501)
+    ]
+    with pytest.raises(MonitoringError, match="500 observations"):
+        assess_monitoring_plan(data)
