@@ -122,7 +122,9 @@ def _parser() -> argparse.ArgumentParser:
     population_align_parser.add_argument("target_grid", help="Raster providing the target grid")
     population_align_parser.add_argument("output", help="Aligned population GeoTIFF output")
     population_align_parser.add_argument("--population-metadata-sidecar", required=True)
-    population_align_parser.add_argument("--boundary", help="Optional source boundary file for checksum verification")
+    population_align_parser.add_argument(
+        "--boundary", help="Optional source boundary file for checksum verification"
+    )
     population_align_parser.add_argument("--force", action="store_true")
     csv_parser = subparsers.add_parser(
         "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
