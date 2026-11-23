@@ -53,8 +53,10 @@ def preview_monitoring_csv(
     for row_number, raw in enumerate(reader, start=2):
         if row_number > MAX_ROWS + 1:
             raise MonitoringImportError(f"CSV exceeds the {MAX_ROWS}-row limit")
-        if raw is None or not any(
-            (value or "").strip() for key, value in raw.items() if key is not None
+        if raw is None or (
+            not any(
+                (value or "").strip() for key, value in raw.items() if key is not None
+            ) and not raw.get(None)
         ):
             continue
         row: dict[str, Any] = {"row_number": row_number, "status": "rejected", "errors": []}
@@ -121,13 +123,15 @@ def preview_monitoring_csv(
         if not row["errors"]:
             row["status"] = "valid"
         rows.append(row)
+    nonblank_plan_ids = {value for value in plan_ids if value}
+    batch_plan_id = next(iter(nonblank_plan_ids)) if len(nonblank_plan_ids) == 1 else None
     counts_by_indicator: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
         if row["status"] == "valid":
             key = row["indicator_id"]
             counts_by_indicator.setdefault(key, []).append(row)
     for indicator_id, imported_rows in counts_by_indicator.items():
-        record = plan_lookup.get(plan_id or "")
+        record = plan_lookup.get(batch_plan_id or "")
         indicator = next(
             (item for item in record["manifest"]["indicators"]
              if item["indicator_id"] == indicator_id),
@@ -142,7 +146,6 @@ def preview_monitoring_csv(
                 )
     if not rows:
         raise MonitoringImportError("CSV contains no observation rows")
-    nonblank_plan_ids = {value for value in plan_ids if value}
     if len(nonblank_plan_ids) > 1:
         for row in rows:
             row["status"] = "rejected"
