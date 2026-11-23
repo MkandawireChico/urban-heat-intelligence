@@ -16,7 +16,8 @@ from rasterio.errors import WindowError  # type: ignore[import-untyped]
 from rasterio.features import geometry_mask  # type: ignore[import-untyped]
 from rasterio.features import geometry_window  # type: ignore[import-untyped]
 from rasterio.transform import window_transform  # type: ignore[import-untyped]
-from shapely.geometry import mapping  # type: ignore[import-untyped]
+from rasterio.warp import transform_bounds  # type: ignore[import-untyped]
+from shapely.geometry import box, mapping  # type: ignore[import-untyped]
 
 
 def _sha256(path: Path) -> str:
@@ -83,10 +84,22 @@ def summarise_trends_by_area(
         if r2.tags(1).get("quantity") != "linear_fit_r_squared":
             raise ValueError("R-squared raster must identify linear fit R-squared")
         projected = areas.to_crs(reference.crs)
+        equal_area = projected.to_crs("EPSG:6933")
+        raster_bounds = transform_bounds(
+            reference.crs, "EPSG:6933", *reference.bounds, densify_pts=21
+        )
+        raster_footprint = box(*raster_bounds)
 
-        for identifier, geometry in zip(
-            identifiers.astype(str).tolist(), projected.geometry.tolist(), strict=True
+        for (identifier, geometry), equal_area_geometry in zip(
+            zip(identifiers.astype(str).tolist(), projected.geometry.tolist(), strict=True),
+            equal_area.geometry.tolist(),
+            strict=True,
         ):
+            area_size = float(equal_area_geometry.area)
+            footprint_fraction = (
+                float(equal_area_geometry.intersection(raster_footprint).area / area_size)
+                if area_size > 0 else 0.0
+            )
             try:
                 window = geometry_window(reference, [mapping(geometry)])
             except WindowError:
@@ -95,11 +108,16 @@ def summarise_trends_by_area(
                 summaries.append({
                     id_field: identifier, "status": "outside_raster",
                     "pixels_in_area": 0, "valid_trend_pixels": 0,
-                    "valid_trend_fraction": None, "mean_slope_celsius_per_year": None,
+                    "valid_trend_fraction": None, "raster_footprint_fraction": footprint_fraction,
+                    "mean_slope_celsius_per_year": None,
                     "median_slope_celsius_per_year": None, "p10_slope_celsius_per_year": None,
                     "p90_slope_celsius_per_year": None, "mean_r_squared": None,
                     "positive_slope_pixels": 0, "negative_slope_pixels": 0,
                     "near_zero_slope_pixels": 0, "mean_valid_years": None,
+                    "minimum_valid_fraction": minimum_valid_fraction,
+                    "minimum_years_per_pixel": minimum_years,
+                    "near_zero_threshold_celsius_per_year": near_zero_threshold_celsius_per_year,
+                    "r_squared_interpretation": "descriptive_fit_statistic_not_significance",
                 })
                 continue
 
@@ -138,7 +156,9 @@ def summarise_trends_by_area(
             status = "no_valid_trend_pixels"
             if valid_count:
                 status = "review_required"
-                if fraction is not None and fraction < minimum_valid_fraction:
+                if footprint_fraction < 1.0 - 1e-9:
+                    status = "partial_raster_footprint"
+                elif fraction is not None and fraction < minimum_valid_fraction:
                     status = "insufficient_coverage"
             summaries.append({
                 id_field: identifier,
@@ -146,6 +166,7 @@ def summarise_trends_by_area(
                 "pixels_in_area": total,
                 "valid_trend_pixels": valid_count,
                 "valid_trend_fraction": fraction,
+                "raster_footprint_fraction": footprint_fraction,
                 "minimum_valid_fraction": minimum_valid_fraction,
                 "minimum_years_per_pixel": minimum_years,
                 "mean_slope_celsius_per_year": float(selected.mean()) if valid_count else None,
