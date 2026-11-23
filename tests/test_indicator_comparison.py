@@ -15,6 +15,13 @@ def _write(path, data):
     return path
 
 
+def _refresh_review(path, profile_path):
+    import hashlib
+    data = json.loads(path.read_text())
+    data["profile_sha256"] = hashlib.sha256(profile_path.read_bytes()).hexdigest()
+    path.write_text(json.dumps(data))
+
+
 def _fixture(tmp_path):
     boundary = {"sha256": "a" * 64, "id_field": "ward_code"}
     left = {
@@ -92,6 +99,7 @@ def test_unit_mismatch_blocks_comparison(tmp_path):
     right = json.loads(paths[1].read_text())
     right["indicators"][0]["unit"] = "kelvin"
     paths[1].write_text(json.dumps(right))
+    _refresh_review(paths[4], paths[1])
     result = compare_indicator_profiles(*paths)
     assert result["comparisons"][0]["compatibility"] == "not_comparable"
     assert "unit differs" in result["comparisons"][0]["blockers"]
@@ -102,6 +110,7 @@ def test_temporal_change_requires_denominator_metadata(tmp_path):
     right = json.loads(paths[1].read_text())
     right["indicators"][0]["denominator_definition"] = None
     paths[1].write_text(json.dumps(right))
+    _refresh_review(paths[4], paths[1])
     result = compare_indicator_profiles(*paths)
     assert result["comparisons"][0]["compatibility"] == "not_comparable"
     assert any("denominator_definition is required" in x for x in result["comparisons"][0]["blockers"])
@@ -123,6 +132,7 @@ def test_area_coverage_threshold_preserves_zero_and_excludes_missing(tmp_path):
     left["records"][1]["indicator_statuses"]["heat"] = "missing"
     left["records"][1]["heat"] = None
     paths[0].write_text(json.dumps(left))
+    _refresh_review(paths[3], paths[0])
     result = compare_indicator_profiles(*paths)
     areas = result["comparisons"][0]["areas"]
     assert areas[0]["status"] == "not_comparable_for_area"
@@ -135,6 +145,7 @@ def test_rejects_different_boundary_versions(tmp_path):
     right = json.loads(paths[1].read_text())
     right["boundary"]["sha256"] = "b" * 64
     paths[1].write_text(json.dumps(right))
+    _refresh_review(paths[4], paths[1])
     with pytest.raises(IndicatorComparisonError, match="different boundary"):
         compare_indicator_profiles(*paths)
 
@@ -153,6 +164,7 @@ def test_missing_construct_metadata_blocks_same_period_comparison(tmp_path):
     right = json.loads(paths[1].read_text())
     right["indicators"][0]["construct_id"] = None
     paths[1].write_text(json.dumps(right))
+    _refresh_review(paths[4], paths[1])
     result = compare_indicator_profiles(*paths)
     assert result["comparisons"][0]["compatibility"] == "not_comparable"
     assert "construct_id is required for comparison" in result["comparisons"][0]["blockers"]
