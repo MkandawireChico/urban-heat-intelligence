@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { Activity, AlertCircle, CheckCircle2, ClipboardList, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { Activity, AlertCircle, Plus, ShieldAlert, Trash2 } from "lucide-react";
 
 type Observation = {
   date: string;
