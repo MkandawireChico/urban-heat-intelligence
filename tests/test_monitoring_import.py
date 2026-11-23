@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from heatadapt.monitoring_import import MonitoringError, preview_monitoring_csv, select_import_rows
+from heatadapt.monitoring_import import MonitoringImportError, preview_monitoring_csv, select_import_rows
 
 
 def saved_record() -> dict[str, object]:
@@ -67,7 +67,7 @@ def test_preview_rejects_future_dates_nonfinite_values_and_bad_headers() -> None
     assert any("finite number" in error for error in result["rows"][0]["errors"])
     try:
         preview_monitoring_csv(b"plan_id,indicator_id\n", [saved_record()])
-    except MonitoringError as error:
+    except MonitoringImportError as error
         assert "headers invalid" in str(error)
     else:
         raise AssertionError("Missing required CSV columns should fail")
@@ -85,7 +85,7 @@ def test_import_selection_only_accepts_unique_valid_row_numbers() -> None:
     for selection in ([3], [2, 2], []):
         try:
             select_import_rows(preview, selection)
-        except MonitoringError:
+        except MonitoringImportError:
             pass
         else:
             raise AssertionError("Invalid selection should be rejected")
