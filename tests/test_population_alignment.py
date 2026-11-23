@@ -178,3 +178,43 @@ def test_population_alignment_keeps_valid_zero_population_distinct(tmp_path):
     assert report["source_population_sum_people"] == 0
     assert report["aligned_population_sum_people"] == 0
     assert report["source_valid_zero_cells"] == 4
+
+def test_population_alignment_cli_writes_report(tmp_path):
+    population = tmp_path / "population.tif"
+    target = tmp_path / "target.tif"
+    sidecar = tmp_path / "population.json"
+    output = tmp_path / "aligned.tif"
+    _write_raster(
+        population,
+        [[1, 2], [3, 4]],
+        crs="EPSG:4326",
+        transform=from_origin(33.7, -15.8, 0.01, 0.01),
+    )
+    with rasterio.open(population) as source:
+        from rasterio.warp import transform_bounds
+
+        bounds = transform_bounds(source.crs, "EPSG:32736", *source.bounds, densify_pts=21)
+    width = int(np.ceil((bounds[2] - bounds[0]) / 1000))
+    height = int(np.ceil((bounds[3] - bounds[1]) / 1000))
+    _write_raster(
+        target,
+        np.zeros((height, width)),
+        crs="EPSG:32736",
+        transform=from_origin(bounds[0], bounds[3], 1000, 1000),
+    )
+    _sidecar(population, sidecar)
+
+    from heatadapt.validation import main
+
+    exit_code = main([
+        "align-population-raster",
+        str(population),
+        str(target),
+        str(output),
+        "--population-metadata-sidecar",
+        str(sidecar),
+    ])
+
+    assert exit_code == 0
+    assert output.exists()
+    assert (tmp_path / "aligned.tif.json").exists()
