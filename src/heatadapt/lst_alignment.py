@@ -109,10 +109,14 @@ def aggregate_landsat_lst_to_grid(
                 raise ValueError("Target analysis grid must use metre-based projected units")
             source_cell_area = abs(source_transform.a * source_transform.e)
             target_cell_area = abs(target_transform.a * target_transform.e)
-            if target_cell_area + 1e-8 < source_cell_area:
+            if (
+                target_transform.a + 1e-8 < source_transform.a
+                or abs(target_transform.e) + 1e-8 < abs(source_transform.e)
+            ):
                 raise ValueError(
                     "Target grid is finer than the Landsat source. "
-                    "This operation aggregates LST and does not upsample it."
+                    "The target must not be finer in either dimension; this operation "
+                    "aggregates LST and does not upsample it."
                 )
             tolerance_x = abs(target_transform.a) * 1e-7
             tolerance_y = abs(target_transform.e) * 1e-7
@@ -245,6 +249,10 @@ def aggregate_landsat_lst_to_grid(
                         "target_height": target.height,
                         "source_pixel_area_m2": source_cell_area,
                         "target_pixel_area_m2": target_cell_area,
+                        "source_pixel_width_m": source_transform.a,
+                        "source_pixel_height_m": abs(source_transform.e),
+                        "target_pixel_width_m": target_transform.a,
+                        "target_pixel_height_m": abs(target_transform.e),
                         "source_valid_pixels": valid_source_pixels,
                         "source_invalid_pixels": invalid_source_pixels,
                         "target_valid_pixels": int(accepted.sum()),
@@ -279,7 +287,7 @@ def aggregate_landsat_lst_to_grid(
                             "NoData support is excluded; coverage fraction must be reviewed.",
                             "No reprojection, extrapolation, gap filling or cloud "
                             "correction is performed.",
-                            "The target grid must be same-resolution or coarser and "
+                            "The target grid must be no finer in either dimension and "
                             "contained in the source footprint.",
                         ],
                     }
