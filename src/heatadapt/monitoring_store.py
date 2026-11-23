@@ -106,6 +106,7 @@ def create_monitoring_record(manifest: dict[str, Any]) -> dict[str, Any]:
     event_hash = _hash_event(plan_id, 1, "created", manifest_json, assessment_json, "", recorded_at)
     with _connect() as connection:
         _initialise(connection)
+        connection.execute("BEGIN IMMEDIATE")
         if connection.execute(
             "SELECT 1 FROM monitoring_records WHERE plan_id = ?", (plan_id,)
         ).fetchone():
