@@ -16,6 +16,7 @@ type Assessment = {
   plan_id: string;
   indicators: Array<{
     indicator_id: string;
+    indicator_type: "output" | "outcome";
     name: string;
     unit: string;
     baseline: { date: string | null; value: number | null; status: string };
@@ -23,6 +24,8 @@ type Assessment = {
     observations: Observation[];
     latest_observation: Observation | null;
     progress_status: string;
+    observation_count: number;
+    verified_observation_count: number;
     target_attainment: string;
   }>;
   summary: {
@@ -102,6 +105,7 @@ export default function InterventionMonitoringWorkbench() {
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [records, setRecords] = useState<MonitoringRecord[]>([]);
+  const [selectedTrend, setSelectedTrend] = useState("");
   const [currentVersion, setCurrentVersion] = useState<number | null>(null);
   const [currentHash, setCurrentHash] = useState("");
   const [auditHistory, setAuditHistory] = useState<HistoryEvent[]>([]);
@@ -192,6 +196,59 @@ export default function InterventionMonitoringWorkbench() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to load monitoring plan.");
     }
+  }
+
+  const analytics = useMemo(() => {
+    const indicators = records.flatMap(record => record.assessment.indicators.map(indicator => ({
+      ...indicator, plan_id: record.plan_id, site_id: record.assessment.site_id,
+      intervention_id: record.assessment.intervention_id, version: record.version,
+    })));
+    const observations = indicators.flatMap(indicator => indicator.observations.map(row => ({
+      ...row, plan_id: indicator.plan_id, indicator_id: indicator.indicator_id,
+      indicator_name: indicator.name, unit: indicator.unit,
+    })));
+    const verified = observations.filter(row => row.verification_status === "verified").length;
+    const missingBaselines = indicators.filter(row => row.baseline.value === null).length;
+    const withoutObservations = indicators.filter(row => row.observations.length === 0).length;
+    const keys = indicators.map(row => `${row.plan_id}::${row.indicator_id}`);
+    const selectedKey = keys.includes(selectedTrend) ? selectedTrend : keys[0] ?? "";
+    const selected = indicators.find(row => `${row.plan_id}::${row.indicator_id}` === selectedKey) ?? null;
+    const series = selected ? [
+      ...(selected.baseline.value === null ? [] : [{date: selected.baseline.date ?? "Baseline", value: selected.baseline.value, label: "Baseline"}]),
+      ...selected.observations.map(row => ({date: row.date, value: row.value, label: row.verification_status})),
+    ] : [];
+    const values = [...series.map(row => row.value), ...(selected ? [selected.target.value] : [])];
+    const min = values.length ? Math.min(...values) : 0;
+    const max = values.length ? Math.max(...values) : 1;
+    const pad = max === min ? Math.max(Math.abs(max) * 0.1, 1) : (max - min) * 0.12;
+    const low = min - pad, high = max + pad;
+    const points = series.map((row, index) => ({
+      ...row, x: series.length < 2 ? 50 : 50 + index * 500 / (series.length - 1),
+      y: 180 - ((row.value - low) / (high - low)) * 145,
+    }));
+    const targetY = selected ? 180 - ((selected.target.value - low) / (high - low)) * 145 : 0;
+    return {
+      indicators, observations, verified, missingBaselines, withoutObservations,
+      selectedKey, selected, points, targetY,
+      verificationRate: observations.length ? verified / observations.length * 100 : null,
+    };
+  }, [records, selectedTrend]);
+  function exportMonitoringCsv() {
+    const rows = [["plan_id","site_id","intervention_id","indicator_id","indicator_name","indicator_type","unit","baseline_status","baseline_date","baseline_value","target_date","target_value","observation_date","observation_value","verification_status","source_reference","verification_method","verified_by","record_version"]];
+    for (const record of records) {
+      for (const indicator of record.assessment.indicators) {
+        if (!indicator.observations.length) {
+          rows.push([record.plan_id,record.assessment.site_id,record.assessment.intervention_id,indicator.indicator_id,indicator.name,indicator.indicator_type,indicator.unit,indicator.baseline.status,indicator.baseline.date ?? "",indicator.baseline.value ?? "",indicator.target.date,indicator.target.value,"","","","","","",record.version]);
+        } else {
+          for (const observation of indicator.observations) rows.push([record.plan_id,record.assessment.site_id,record.assessment.intervention_id,indicator.indicator_id,indicator.name,indicator.indicator_type,indicator.unit,indicator.baseline.status,indicator.baseline.date ?? "",indicator.baseline.value ?? "",indicator.target.date,indicator.target.value,observation.date,observation.value,observation.verification_status,observation.source_reference,observation.verification_method,observation.verified_by ?? "",record.version]);
+        }
+      }
+    }
+    const csv = rows.map(row => row.map(value => `"${String(value).replaceAll('"','""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = "urban-heat-monitoring-report.csv";
+    anchor.click(); URL.revokeObjectURL(url);
   }
 
   const progressLabel = useMemo(() => {
@@ -291,6 +348,43 @@ export default function InterventionMonitoringWorkbench() {
     </div>
     <div className="quality-caveat"><ShieldAlert size={17}/><span>Plans and observations are operator supplied. A monitoring record does not prove delivery or effectiveness. Verified status records a named reviewer, not an independent audit of source evidence. Records are now stored in the configured server database with version history.</span></div>
     {storageError && <div className="quality-error" role="status"><AlertCircle size={16}/>{storageError}</div>}
+    <section className="monitoring-analytics" aria-label="Monitoring analytics">
+      <div className="monitoring-section-title"><div><h3>Monitoring analytics</h3><p>Summaries from saved records only. No unrecorded results are estimated.</p></div><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringCsv}>Export CSV report</button></div>
+      <div className="monitoring-kpi-grid">
+        <article><span>Saved plans</span><strong>{records.length}</strong></article>
+        <article><span>Indicators</span><strong>{analytics.indicators.length}</strong></article>
+        <article><span>Observations</span><strong>{analytics.observations.length}</strong></article>
+        <article><span>Verified observations</span><strong>{analytics.verified}</strong></article>
+      </div>
+      <div className="monitoring-analytics-grid">
+        <article className="monitoring-analytics-card">
+          <div className="monitoring-section-title"><div><h4>Observation timeline</h4><p>One indicator at a time. Values retain their original unit.</p></div></div>
+          <label className="monitoring-trend-select">Indicator<select value={analytics.selectedKey} onChange={event => setSelectedTrend(event.target.value)} disabled={!analytics.indicators.length}>{analytics.indicators.map(item => <option key={`${item.plan_id}::${item.indicator_id}`} value={`${item.plan_id}::${item.indicator_id}`}>{item.name} · {item.plan_id}</option>)}</select></label>
+          {analytics.selected ? <>
+            <div className="monitoring-chart-meta"><strong>{analytics.selected.name}</strong><span>{analytics.selected.unit} · {analytics.selected.observations.length} observations</span></div>
+            {analytics.points.length ? <svg className="monitoring-trend-chart" viewBox="0 0 600 220" role="img" aria-label={`Recorded values for ${analytics.selected.name}; target shown as a reference line`}>
+              {[35,80,125,180].map(y => <line key={y} x1="42" y1={y} x2="565" y2={y} className="monitoring-chart-grid"/> )}
+              <line x1="42" y1={analytics.targetY} x2="565" y2={analytics.targetY} className="monitoring-chart-target"/>
+              <text x="565" y={Math.max(12,analytics.targetY-6)} textAnchor="end" className="monitoring-chart-label">Target {analytics.selected.target.value}</text>
+              {analytics.points.length > 1 && <polyline points={analytics.points.map(point => `${point.x+20},${point.y}`).join(" ")} className="monitoring-chart-line"/>}
+              {analytics.points.map((point,index) => <g key={`${point.date}-${index}`}><circle cx={point.x+20} cy={point.y} r="4.5" className={point.label === "verified" ? "monitoring-chart-dot-verified" : "monitoring-chart-dot"}/><text x={point.x+20} y="202" textAnchor="middle" className="monitoring-chart-label">{point.date.length > 10 ? point.date.slice(0,10) : point.date}</text></g>)}
+            </svg> : <p className="monitoring-empty">No baseline or observations recorded for this indicator.</p>}
+            <div className="monitoring-chart-legend"><span><i/> Recorded values</span><span><i className="target"/> Declared target, not achieved result</span></div>
+          </> : <p className="monitoring-empty">Save a plan to populate the timeline.</p>}
+        </article>
+        <article className="monitoring-analytics-card">
+          <h4>Data completeness and verification</h4>
+          <div className="monitoring-quality-stat"><span>Observations verified</span><strong>{analytics.verificationRate === null ? "Not available" : `${analytics.verificationRate.toFixed(1)}%`}</strong></div>
+          <div className="monitoring-quality-track"><span style={{width:`${analytics.verificationRate ?? 0}%`}}/></div>
+          <div className="monitoring-quality-stat"><span>Indicators without measured baselines</span><strong>{analytics.missingBaselines}</strong></div>
+          <div className="monitoring-quality-stat"><span>Indicators without observations</span><strong>{analytics.withoutObservations}</strong></div>
+          <p className="monitoring-analytics-note">Unavailable baselines and absent observations are reported as missing, not zero. Verification percentages describe recorded status labels, not independent evidence audits.</p>
+        </article>
+      </div>
+      <div className="monitoring-table-wrap"><h4>Indicator register</h4><table className="monitoring-analytics-table"><thead><tr><th>Plan / site</th><th>Indicator</th><th>Type</th><th>Baseline</th><th>Target</th><th>Observations</th><th>Verified</th></tr></thead><tbody>
+        {analytics.indicators.map(item => <tr key={`${item.plan_id}::${item.indicator_id}`}><td>{item.plan_id}<small>{item.site_id}</small></td><td>{item.name}<small>{item.indicator_id} · {item.unit}</small></td><td>{item.indicator_type}</td><td>{item.baseline.value === null ? "Unavailable" : item.baseline.value.toLocaleString()}</td><td>{item.target.value.toLocaleString()}<small>{item.target.date}</small></td><td>{item.observation_count}</td><td>{item.verified_observation_count}</td></tr>)}
+      </tbody></table>{!analytics.indicators.length && <p className="monitoring-empty">No monitoring records have been saved.</p>}</div>
+    </section>
     <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Saved monitoring plans</h3><p>Select a record to retrieve its latest version and audit history.</p></div><div className="monitoring-header-actions"><span className="monitoring-count">{records.length} saved</span><button type="button" className="button button--secondary" onClick={startNewPlan}>New plan</button></div></div>{records.length ? records.map(record => <article key={record.plan_id}><div><strong>{record.plan_id}</strong><span>{record.assessment.site_id} · Version {record.version} · {record.assessment.status.replaceAll("_", " ")}</span></div><button type="button" className="button button--secondary" onClick={() => void loadSavedPlan(record.plan_id)}>Load record</button></article>) : <p className="monitoring-empty">No saved monitoring plans yet.</p>}</div>
     <form className="quality-form" onSubmit={compileAssessment}>
       <div className="quality-form-section"><h3>Intervention and site</h3><div className="quality-fields">
