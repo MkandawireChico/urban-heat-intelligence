@@ -235,6 +235,23 @@ def compile_indicator_profile(
             }
             values_by_area[area_id][indicator_id] = value
 
+        optional_definitions = {
+            key: item.get(key)
+            for key in (
+                "construct_id",
+                "numerator_definition",
+                "denominator_definition",
+                "spatial_resolution",
+                "aggregation_method",
+                "temporal_granularity",
+            )
+        }
+        for key, value in optional_definitions.items():
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise IndicatorIntegrationError(
+                    f"{indicator_id}.{key} must be non-empty text when supplied"
+                )
+
         indicators.append({
             "indicator_id": indicator_id,
             "name": name,
@@ -249,6 +266,7 @@ def compile_indicator_profile(
             "spatial_method": spatial_method,
             "boundary_version": item_boundary_version,
             "coverage_field": coverage_column,
+            **optional_definitions,
             "status_counts": counts,
             "records": indicator_values,
             "limitations": item.get("limitations", []),
