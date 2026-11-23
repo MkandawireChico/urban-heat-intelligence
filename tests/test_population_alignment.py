@@ -214,3 +214,38 @@ def test_population_alignment_cli_writes_report(tmp_path):
     assert exit_code == 0
     assert output.exists()
     assert (tmp_path / "aligned.tif.json").exists()
+
+def test_population_alignment_excludes_nodata_but_retains_valid_zero(tmp_path):
+    population = tmp_path / "population.tif"
+    target = tmp_path / "target.tif"
+    sidecar = tmp_path / "population.json"
+    _write_raster(
+        population,
+        [[0, -99999], [3, 2]],
+        crs="EPSG:4326",
+        transform=from_origin(33.7, -15.8, 0.01, 0.01),
+    )
+    with rasterio.open(population) as source:
+        from rasterio.warp import transform_bounds
+
+        bounds = transform_bounds(source.crs, "EPSG:32736", *source.bounds, densify_pts=21)
+    width = int(np.ceil((bounds[2] - bounds[0]) / 1000))
+    height = int(np.ceil((bounds[3] - bounds[1]) / 1000))
+    _write_raster(
+        target,
+        np.zeros((height, width)),
+        crs="EPSG:32736",
+        transform=from_origin(bounds[0], bounds[3], 1000, 1000),
+    )
+    _sidecar(population, sidecar)
+
+    report = align_population_raster_to_grid(
+        population,
+        target,
+        tmp_path / "aligned.tif",
+        population_metadata_path=sidecar,
+    )
+
+    assert report["source_population_sum_people"] == pytest.approx(5)
+    assert report["source_valid_cells"] == 3
+    assert report["source_valid_zero_cells"] == 1
