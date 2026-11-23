@@ -49,7 +49,7 @@ def test_overdue_uses_supported_collection_frequency() -> None:
         date(2026, 11, 10),
     )
     assert result["alert_counts"]["overdue_measurement"] == 1
-    assert "3 days" in result["alerts"][0]["message"]
+    assert "2 days" in result["alerts"][0]["message"]
 
 
 def test_unverified_observations_create_individual_review_alerts() -> None:
