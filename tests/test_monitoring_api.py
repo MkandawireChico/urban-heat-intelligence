@@ -201,7 +201,11 @@ def test_csv_import_preview_commit_and_batch_replay_protection(tmp_path, monkeyp
 
     committed = client.post(
         f"/api/v1/monitoring-imports/{report['batch_id']}/commit",
-        json={"selected_row_numbers": [2, 3], "expected_version": 1},
+        json={
+            "selected_row_numbers": [2, 3], "expected_version": 1,
+            "reviewer": "Field Data Officer",
+            "approval_note": "Matched both rows to signed field registers.",
+        },
     )
     assert committed.status_code == 200
     assert committed.json()["imported_observation_count"] == 2
@@ -213,10 +217,16 @@ def test_csv_import_preview_commit_and_batch_replay_protection(tmp_path, monkeyp
     assert [row["value"] for row in observations] == [15, 18]
     assert all(row["verification_status"] == "recorded_unverified" for row in observations)
     assert all("CSV import" in row["verification_method"] for row in observations)
-    assert client.get(f"/api/v1/monitoring-imports/{report['batch_id']}").json()["status"] == "committed"
+    batch = client.get(f"/api/v1/monitoring-imports/{report['batch_id']}").json()
+    assert batch["status"] == "committed"
+    assert batch["committed_by"] == "Field Data Officer"
+    assert "signed field registers" in batch["commit_note"]
     replay = client.post(
         f"/api/v1/monitoring-imports/{report['batch_id']}/commit",
-        json={"selected_row_numbers": [2], "expected_version": 2},
+        json={
+            "selected_row_numbers": [2], "expected_version": 2,
+            "reviewer": "Field Data Officer", "approval_note": "Replay attempt.",
+        },
     )
     assert replay.status_code == 409
 
@@ -263,7 +273,10 @@ def test_csv_import_rejects_duplicate_existing_observation_and_stale_preview(tmp
     ).status_code == 200
     stale = client.post(
         f"/api/v1/monitoring-imports/{batch_id}/commit",
-        json={"selected_row_numbers": [2], "expected_version": 1},
+        json={
+            "selected_row_numbers": [2], "expected_version": 1,
+            "reviewer": "Officer", "approval_note": "Reviewed.",
+        },
     )
     assert stale.status_code == 409
 
