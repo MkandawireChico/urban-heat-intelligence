@@ -118,3 +118,8 @@ The equity workbench can append provisional, blocked or non-calculable metric as
 `POST /api/v1/data-quality/compile` accepts a `checks` array containing reviewed attestations for boundary, raster compatibility, provenance, temporal consistency, units, coverage and analytical fitness. Each check includes a unique ID, status, supporting report SHA-256, summary and limitations. A passed check also requires a reviewer and ISO date.
 
 The endpoint returns independent check statuses, missing categories, status counts and an overall gate. Duplicate IDs or categories and malformed checks are rejected. Missing categories require review; any explicit hold takes precedence. The endpoint does not inspect source files, recompute supporting-report hashes or promote catalogue status.
+
+
+## Intervention portfolio optimisation
+
+`POST /api/v1/interventions/portfolio-optimise` accepts `{ "manifest": { ... } }` using the request structure in `schemas/intervention-portfolio-request.schema.json`. The endpoint returns eligible-candidate exclusions, the number of budget- and equity-constrained portfolios, and the Pareto frontier. Invalid assumptions return HTTP 422. Benefit values are analyst-supplied screening assumptions and the endpoint does not approve or select a project.
