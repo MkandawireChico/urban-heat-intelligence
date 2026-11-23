@@ -67,7 +67,7 @@ def test_preview_rejects_future_dates_nonfinite_values_and_bad_headers() -> None
     assert any("finite number" in error for error in result["rows"][0]["errors"])
     try:
         preview_monitoring_csv(b"plan_id,indicator_id\n", [saved_record()])
-    except MonitoringImportError as error
+    except MonitoringImportError as error:
         assert "headers invalid" in str(error)
     else:
         raise AssertionError("Missing required CSV columns should fail")
