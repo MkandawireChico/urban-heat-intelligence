@@ -252,3 +252,8 @@ Without `--study-area`, the command reports positive-area overlaps but does not 
 ### Raster and boundary compatibility
 
 Run `heatadapt-validate inspect-raster-boundary raster.tif wards.geojson --id-field ward_code --output reports/alignment.json` before spatial aggregation. The report records CRS, grid metadata and per-area footprint coverage. It never resamples or modifies either input. `aligned` means spatial footprints and CRS match under the documented checks, not that the data are validated or approved for analysis. See `docs/GEOSPATIAL_PROCESSING.md`.
+
+
+### Unified data-quality assessment
+
+Compile independent, reviewed diagnostics into one auditable screening report with `heatadapt-validate compile-data-quality reports/quality-manifest.json --output reports/unified-data-quality.json`. The manifest requires boundary, raster compatibility, provenance, temporal, units, coverage and analytical-fitness checks. Missing or unreviewed checks require review. Any explicit hold blocks progression. The compiler hashes the manifest and preserves supporting-report checksums, but does not inspect source files or promote catalogue status. See `docs/DATA_INTAKE_AND_QUALITY.md` and `schemas/data-quality-manifest.schema.json`.
