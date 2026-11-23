@@ -680,14 +680,14 @@ This is a population-weighted satellite surface-temperature screening indicator.
 
 ## Population raster alignment and conservation
 
-The `align-population-raster` command prepares a WorldPop people-per-cell raster on the exact projected grid of a target raster, such as a quality-screened Landsat LST composite. The target raster contributes its CRS, affine transform, width and height only. Its pixel values are not read as analytical inputs.
+The `align-population-raster` command prepares a WorldPop people-per-cell raster on an explicit projected analysis grid. Use a grid at the same or coarser spatial resolution than the WorldPop source, not the native 30 m Landsat grid. The target raster contributes its CRS, affine transform, width and height only. Its pixel values are not read as analytical inputs. Aggregate the Landsat LST raster separately to this same grid before calculating the population-weighted indicator.
 
 Example:
 
 ```bash
 heatadapt-validate align-population-raster \
   data/raw/worldpop_blantyre.tif \
-  data/processed/landsat_lst_median.tif \
+  data/processed/analysis_grid_100m.tif \
   data/processed/worldpop_on_lst_grid.tif \
   --population-metadata-sidecar data/raw/worldpop_blantyre.tif.json \
   --boundary data/boundaries/approved_study_area.geojson
@@ -697,7 +697,7 @@ The source must be a single-band floating-point EPSG:4326 WorldPop raster with a
 
 The output is float64 and carries a new JSON sidecar. The sidecar retains the original WorldPop request and boundary provenance, updates the output raster checksum, and records the source and target checksums, CRS, dimensions, resampling method and population-sum comparison. A relative sum difference above 0.00001 causes a hold and no final output is published. Existing outputs are not overwritten unless `--force` is explicitly supplied.
 
-The target grid should be a documented projected CRS appropriate for the study area. Grid resolution and extent must be selected deliberately. A finer target grid does not add demographic detail. Sum resampling does not validate the WorldPop model, source boundary authority, population reference year or temporal match to the satellite observations. Valid zero-population cells remain distinct from NoData.
+The target grid should be a documented projected CRS appropriate for the study area. The command calculates the largest geodesic source-cell area and rejects a target cell smaller than that area. This prevents sum resampling from duplicating source-cell totals during upsampling. Select the target resolution and extent deliberately, then aggregate Landsat LST separately using an appropriate mean or other documented statistic. A finer target grid does not add demographic detail. Sum resampling does not validate the WorldPop model, source boundary authority, population reference year or temporal match to the satellite observations. Valid zero-population cells remain distinct from NoData.
 
 After alignment, use the aligned raster and its generated sidecar with `summarise-population-weighted-lst`. The population-weighted result is a spatial screening indicator based on modelled people-per-cell values and satellite land-surface temperature. It is not personal exposure, air temperature, indoor temperature or a health-risk estimate. Review population and satellite dates, QA coverage, boundary provenance and grid choices before comparing areas.
 
