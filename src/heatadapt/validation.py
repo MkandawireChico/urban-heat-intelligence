@@ -260,16 +260,23 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "area_count": len(summaries),
                 "areas": summaries,
                 "limitations": [
-                    "This is a population-weighted satellite surface-temperature indicator, not personal exposure.",
-                    "Satellite land-surface temperature is not air temperature or indoor temperature.",
+                    "This is a population-weighted satellite surface-temperature indicator, "
+                    "not personal exposure.",
+                    "Satellite land-surface temperature is not air temperature or indoor "
+                    "temperature.",
                     "The indicator is not a health-risk estimate or clinical outcome.",
                     "Population values are modelled people-per-cell estimates, not census counts.",
-                    "Both rasters must already have exactly matching CRS, dimensions and affine transform.",
-                    "NoData and non-finite cells are excluded; valid zero-population cells are retained.",
-                    "Population support fraction is based on modelled population in valid raster cells, not measured population coverage.",
-                    "No reprojection, resampling, interpolation, imputation or partial-cell allocation is performed.",
+                    "Both rasters must have exactly matching CRS, dimensions and affine "
+                    "transform.",
+                    "NoData and non-finite cells are excluded; valid zero-population "
+                    "cells are retained.",
+                    "Population support fraction is based on modelled population in valid "
+                    "raster cells, not measured population coverage.",
+                    "No reprojection, resampling, interpolation, imputation or partial-cell "
+                    "allocation is performed.",
                     "Cloud and QA masks can create spatially uneven missingness.",
-                    "Source authority, temporal comparability, boundary fitness and analytical suitability require review.",
+                    "Source authority, temporal comparability, boundary fitness and "
+                    "analytical suitability require review.",
                 ],
             }
             if args.output:
