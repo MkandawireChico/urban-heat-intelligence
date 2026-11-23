@@ -41,6 +41,15 @@ from heatadapt.feasibility import FeasibilityAssessmentError, assess_interventio
 from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
+from heatadapt.monitoring_store import (
+    MonitoringRecordConflict,
+    create_monitoring_record,
+    get_monitoring_history,
+    get_monitoring_record,
+    list_monitoring_records,
+    update_monitoring_record,
+    verify_monitoring_history,
+)
 from heatadapt.portfolio import PortfolioError, optimise_portfolios
 from heatadapt.portfolio_stress import PortfolioStressError, stress_test_portfolios
 from heatadapt.scoring import compare_weight_scenarios
@@ -217,6 +226,13 @@ class InterventionMonitoringRequest(BaseModel):
     """Monitoring plan and observations supplied for validation and summary."""
 
     manifest: dict[str, Any]
+
+
+class MonitoringRecordUpdateRequest(BaseModel):
+    """Monitoring manifest replacement with optimistic concurrency control."""
+
+    manifest: dict[str, Any]
+    expected_version: int = Field(ge=1)
 
 
 class InterventionResponse(BaseModel):
@@ -1148,6 +1164,81 @@ def stress_test_intervention_portfolios(
         return stress_test_portfolios(request.manifest)
     except PortfolioStressError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post(
+    "/api/v1/monitoring-plans",
+    response_model=dict[str, Any],
+    status_code=201,
+    tags=["monitoring"],
+)
+def create_monitoring_plan(request: InterventionMonitoringRequest) -> dict[str, Any]:
+    """Persist a validated monitoring plan and immutable version-one event."""
+    try:
+        return create_monitoring_record(request.manifest)
+    except MonitoringRecordConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/monitoring-plans",
+    response_model=list[dict[str, Any]],
+    tags=["monitoring"],
+)
+def list_monitoring_plans() -> list[dict[str, Any]]:
+    """List current monitoring plan versions."""
+    return list_monitoring_records()
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def read_monitoring_plan(plan_id: str) -> dict[str, Any]:
+    """Read the latest persisted monitoring plan."""
+    record = get_monitoring_record(plan_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found")
+    return record
+
+
+@app.put(
+    "/api/v1/monitoring-plans/{plan_id}",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def revise_monitoring_plan(
+    plan_id: str, request: MonitoringRecordUpdateRequest,
+) -> dict[str, Any]:
+    """Append a new monitoring version using optimistic concurrency."""
+    try:
+        return update_monitoring_record(plan_id, request.manifest, request.expected_version)
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found") from error
+    except MonitoringRecordConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}/history",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def read_monitoring_plan_history(plan_id: str) -> dict[str, Any]:
+    """Return immutable plan versions and hash-chain verification status."""
+    events = get_monitoring_history(plan_id)
+    if events is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found")
+    return {
+        "plan_id": plan_id,
+        "verified": verify_monitoring_history(plan_id),
+        "events": events,
+    }
 
 
 @app.post(
