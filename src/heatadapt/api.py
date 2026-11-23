@@ -54,7 +54,7 @@ from heatadapt.monitoring_store import (
     get_monitoring_record,
     list_monitoring_alert_reviews,
     list_monitoring_records,
-    mark_monitoring_import_committed,
+    commit_monitoring_import_record,
     record_monitoring_alert_review,
     stage_monitoring_import,
     update_monitoring_record,
@@ -1327,16 +1327,10 @@ def commit_monitoring_import(
                 "notes": f"Imported from CSV row {row['row_number']}. {row['notes'] or ''}".strip(),
             })
             indicator["observations"].sort(key=lambda item: item["date"])
-        saved = update_monitoring_record(
-            batch["plan_id"], manifest, request.expected_version,
+        saved = commit_monitoring_import_record(
+            batch["plan_id"], manifest, request.expected_version, batch_id,
+            request.reviewer, request.approval_note,
         )
-        if not mark_monitoring_import_committed(
-            batch_id, request.reviewer, request.approval_note,
-        ):
-            raise HTTPException(
-                status_code=409,
-                detail="Import batch was consumed concurrently; refresh the plan history",
-            )
     except MonitoringImportError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except MonitoringRecordConflict as error:
