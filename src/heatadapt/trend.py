@@ -134,10 +134,10 @@ def calculate_lst_trend(
             for source in (lst, count):
                 if source.count != 1 or source.crs is None or source.nodata is None:
                     raise ValueError("Every annual raster must have one band, CRS and declared NoData")
-            if count.dtypes[0] not in {"uint8", "uint16", "uint32", "int16", "int32", "int64"}:
-                raise ValueError("Observation-count rasters must use an integer data type")
                 if (source.width, source.height, source.crs, source.transform) != grid:
                     raise ValueError("All annual LST and count rasters must share an exact grid")
+            if count.dtypes[0] not in {"uint8", "uint16", "uint32", "int16", "int32", "int64"}:
+                raise ValueError("Observation-count rasters must use an integer data type")
             tags = lst.tags(1)
             if tags.get("units") != "degrees_Celsius" or tags.get("quantity") != "satellite_land_surface_temperature":
                 raise ValueError("Annual composites must be tagged as Celsius satellite LST")
