@@ -106,6 +106,8 @@ def align_population_raster_to_grid(
         raise ValueError("Population sidecar must contain metadata and request objects")
     if request.get("layer") != "population":
         raise ValueError("Population sidecar must identify the population layer")
+    if not isinstance(metadata.get("data_source"), str):
+        raise ValueError("Population sidecar must identify the population data source")
     source_hash = _sha256(source_path)
     if metadata.get("file_sha256") != source_hash:
         raise ValueError("Population sidecar checksum does not match source raster")
@@ -271,6 +273,8 @@ def align_population_raster_to_grid(
                     "source_height": source.height,
                     "target_width": target.width,
                     "target_height": target.height,
+                    "target_pixel_width_m": abs(transform.a),
+                    "target_pixel_height_m": abs(transform.e),
                     "maximum_source_cell_area_m2": maximum_source_cell_area,
                     "target_cell_area_m2": target_cell_area,
                     "source_population_sum_people": source_total,
