@@ -62,7 +62,11 @@ def preview_monitoring_csv(
             row["errors"].append("row contains more values than the declared CSV columns")
         plan_id = (raw.get("plan_id") or "").strip()
         indicator_id = (raw.get("indicator_id") or "").strip()
-        row.update({"plan_id": plan_id, "indicator_id": indicator_id})
+        row.update({
+            "plan_id": plan_id, "indicator_id": indicator_id,
+            "indicator_name": indicator["name"] if indicator is not None else None,
+            "unit": indicator["unit"] if indicator is not None else None,
+        })
         plan_ids.add(plan_id)
         record = plan_lookup.get(plan_id)
         if not plan_id:
