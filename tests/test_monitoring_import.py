@@ -95,8 +95,8 @@ def test_import_selection_only_accepts_unique_valid_row_numbers() -> None:
 
 def test_preview_rejects_extra_csv_cells_without_crashing() -> None:
     csv_bytes = (
-        "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
-        "plan-a,OUT-2,2026-11-12,8,register,Count,unexpected\\n"
+        "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+        "plan-a,OUT-2,2026-11-12,8,register,Count,unexpected\n"
     ).encode()
     result = preview_monitoring_csv(csv_bytes, [saved_record()])
     assert result["valid_row_count"] == 0
