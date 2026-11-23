@@ -146,3 +146,34 @@ def test_monitoring_alert_review_rejects_unknown_alert(tmp_path, monkeypatch) ->
     }
     response = TestClient(app).post("/api/v1/monitoring-alert-reviews", json=payload)
     assert response.status_code == 404
+
+def test_alert_review_history_appends_and_latest_disposition_is_returned(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "alert-review-history.sqlite3"))
+    client = TestClient(app)
+    data = manifest("review-history-plan")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 3,
+        "verification_status": "recorded_unverified",
+        "source_reference": "field-log",
+        "verification_method": "Awaiting verification",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    alert = next(
+        item for item in client.get("/api/v1/monitoring-alerts").json()["alerts"]
+        if item["alert_type"] == "unverified_observation"
+    )
+    payload = {
+        "alert_id": alert["alert_id"], "plan_id": "review-history-plan",
+        "indicator_id": "OUT-1", "disposition": "reviewed",
+        "reviewer": "Officer A", "notes": "Source checked.",
+    }
+    first = client.post("/api/v1/monitoring-alert-reviews", json=payload)
+    second = client.post(
+        "/api/v1/monitoring-alert-reviews",
+        json={**payload, "disposition": "action_required", "notes": "Follow-up still required."},
+    )
+    assert first.status_code == second.status_code == 201
+    latest = client.get("/api/v1/monitoring-alert-reviews").json()
+    assert len(latest) == 1
+    assert latest[0]["disposition"] == "action_required"
+    assert latest[0]["notes"] == "Follow-up still required."
