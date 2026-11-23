@@ -6,7 +6,6 @@ stress tests, not probabilities, forecasts or measured intervention outcomes.
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
 import math
 from pathlib import Path
@@ -154,9 +153,9 @@ def main(argv: list[str] | None = None) -> int:
         if output.exists():
             raise FileExistsError(f"Refusing to overwrite existing output: {output}")
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+        output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, PortfolioStressError) as error:
-        parser.exit(1, f"Portfolio stress testing failed: {error}\\n")
+        parser.exit(1, f"Portfolio stress testing failed: {error}\n")
     print(json.dumps({
         "status": result["status"],
         "scenario_count": result["scenario_count"],
