@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Activity, AlertCircle, Plus, ShieldAlert, Trash2 } from "lucide-react";
 
@@ -32,6 +32,8 @@ type Assessment = {
   };
   limitations: string[];
 };
+type MonitoringRecord = { plan_id: string; version: number; record_hash: string; manifest: Record<string, unknown>; assessment: Assessment };
+type HistoryEvent = { version: number; action: string; recorded_at: string; event_hash: string; assessment: Assessment };
 type HistoryItem = { id: number; savedAt: string; assessment: Assessment };
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
@@ -72,8 +74,73 @@ export default function InterventionMonitoringWorkbench() {
   const [observations, setObservations] = useState<Observation[]>([]);
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [records, setRecords] = useState<MonitoringRecord[]>([]);
+  const [currentVersion, setCurrentVersion] = useState<number | null>(null);
+  const [currentHash, setCurrentHash] = useState("");
+  const [auditHistory, setAuditHistory] = useState<HistoryEvent[]>([]);
+  const [storageError, setStorageError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/v1/monitoring-plans`)
+      .then(response => {
+        if (!response.ok) throw new Error("Persistent monitoring records are unavailable.");
+        return response.json() as Promise<MonitoringRecord[]>;
+      })
+      .then(data => { if (active) setRecords(data); })
+      .catch(reason => { if (active) setStorageError(reason instanceof Error ? reason.message : "Monitoring storage unavailable."); });
+    return () => { active = false; };
+  }, []);
+
+  async function loadSavedPlan(planIdToLoad: string) {
+    setError("");
+    setStorageError("");
+    try {
+      const [recordResponse, historyResponse] = await Promise.all([
+        fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}`),
+        fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}/history`),
+      ]);
+      if (!recordResponse.ok || !historyResponse.ok) throw new Error("Unable to retrieve the selected monitoring plan.");
+      const record = await recordResponse.json() as MonitoringRecord;
+      const audit = await historyResponse.json() as { verified: boolean; events: HistoryEvent[] };
+      const manifest = record.manifest as {
+        intervention_id: string; site_id: string; decision_id: string | null;
+        feasibility_assessment_id: string; geography: string; boundary_version: string;
+        evidence_references: string[];
+        indicators: Array<{
+          indicator_id: string; indicator_type: "output" | "outcome"; name: string;
+          unit: string; measurement_method: string; data_source: string;
+          collection_frequency: string; responsible_party: string;
+          target_direction: string;
+          baseline: { status: "measured" | "unavailable" | "not_applicable"; date: string | null; value: number | null; source_reference: string | null };
+          target: { date: string; value: number; rationale: string };
+          observations: Observation[];
+        }>;
+      };
+      const indicator = manifest.indicators[0];
+      if (!indicator) throw new Error("The saved plan contains no indicator.");
+      setPlanId(record.plan_id); setInterventionId(manifest.intervention_id);
+      setSiteId(manifest.site_id); setDecisionId(manifest.decision_id ?? "");
+      setFeasibilityId(manifest.feasibility_assessment_id); setGeography(manifest.geography);
+      setBoundaryVersion(manifest.boundary_version); setEvidenceRefs(manifest.evidence_references.join("\n"));
+      setIndicatorId(indicator.indicator_id); setIndicatorType(indicator.indicator_type);
+      setName(indicator.name); setUnit(indicator.unit); setMethod(indicator.measurement_method);
+      setSource(indicator.data_source); setFrequency(indicator.collection_frequency);
+      setResponsible(indicator.responsible_party); setDirection(indicator.target_direction);
+      setBaselineStatus(indicator.baseline.status); setBaselineDate(indicator.baseline.date ?? "");
+      setBaselineValue(indicator.baseline.value === null ? "" : String(indicator.baseline.value));
+      setBaselineSource(indicator.baseline.source_reference ?? "");
+      setTargetDate(indicator.target.date); setTargetValue(String(indicator.target.value));
+      setTargetRationale(indicator.target.rationale); setObservations(indicator.observations);
+      setAssessment(record.assessment); setCurrentVersion(record.version); setCurrentHash(record.record_hash);
+      setAuditHistory(audit.events); setHistory([]);
+      if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load monitoring plan.");
+    }
+  }
 
   const progressLabel = useMemo(() => {
     if (!observations.length) return "No observations recorded";
@@ -85,6 +152,7 @@ export default function InterventionMonitoringWorkbench() {
   async function compileAssessment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setStorageError("");
     setAssessment(null);
     setBusy(true);
     const baseline = baselineStatus === "measured"
@@ -116,16 +184,31 @@ export default function InterventionMonitoringWorkbench() {
       }],
     };
     try {
-      const response = await fetch(`${API_BASE}/api/v1/interventions/monitoring-assess`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ manifest }),
-      });
-      const payload = await response.json() as Assessment | { detail?: string };
-      if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Monitoring assessment failed.");
-      const result = payload as Assessment;
-      setAssessment(result);
-      setHistory(items => [{ id: Date.now(), savedAt: new Date().toLocaleString(), assessment: result }, ...items]);
+      const response = await fetch(
+        currentVersion === null
+          ? `${API_BASE}/api/v1/monitoring-plans`
+          : `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId.trim())}`,
+        {
+          method: currentVersion === null ? "POST" : "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(currentVersion === null
+            ? { manifest }
+            : { manifest, expected_version: currentVersion }),
+        },
+      );
+      const payload = await response.json() as MonitoringRecord | { detail?: string };
+      if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Monitoring record save failed.");
+      const saved = payload as MonitoringRecord;
+      setAssessment(saved.assessment);
+      setCurrentVersion(saved.version); setCurrentHash(saved.record_hash);
+      setRecords(items => [saved, ...items.filter(item => item.plan_id !== saved.plan_id)]);
+      const historyResponse = await fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(saved.plan_id)}/history`);
+      if (historyResponse.ok) {
+        const audit = await historyResponse.json() as { events: HistoryEvent[]; verified: boolean };
+        setAuditHistory(audit.events);
+        if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
+      }
+      setHistory(items => [{ id: Date.now(), savedAt: new Date().toLocaleString(), assessment: saved.assessment }, ...items]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Monitoring service unavailable.");
     } finally {
@@ -138,7 +221,9 @@ export default function InterventionMonitoringWorkbench() {
       <div><span className="quality-eyebrow">IMPLEMENTATION ACCOUNTABILITY</span><h2>Intervention monitoring</h2><p>Define indicators, record baselines and targets, then track dated observations for a specific site.</p></div>
       <div className="quality-heading-icon"><Activity size={19}/></div>
     </div>
-    <div className="quality-caveat"><ShieldAlert size={17}/><span>Plans and observations are operator supplied. A monitoring record does not prove delivery or effectiveness. Verified status records a named reviewer, not an independent audit of source evidence.</span></div>
+    <div className="quality-caveat"><ShieldAlert size={17}/><span>Plans and observations are operator supplied. A monitoring record does not prove delivery or effectiveness. Verified status records a named reviewer, not an independent audit of source evidence. Records are now stored in the configured server database with version history.</span></div>
+    {storageError && <div className="quality-error" role="status"><AlertCircle size={16}/>{storageError}</div>}
+    <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Saved monitoring plans</h3><p>Select a record to retrieve its latest version and audit history.</p></div><span className="monitoring-count">{records.length} saved</span></div>{records.length ? records.map(record => <article key={record.plan_id}><div><strong>{record.plan_id}</strong><span>{record.assessment.site_id} · Version {record.version} · {record.assessment.status.replaceAll("_", " ")}</span></div><button type="button" className="button button--secondary" onClick={() => void loadSavedPlan(record.plan_id)}>Load record</button></article>) : <p className="monitoring-empty">No saved monitoring plans yet.</p>}</div>
     <form className="quality-form" onSubmit={compileAssessment}>
       <div className="quality-form-section"><h3>Intervention and site</h3><div className="quality-fields">
         <label>Monitoring plan ID<input required value={planId} onChange={event => setPlanId(event.target.value)}/></label>
@@ -206,7 +291,7 @@ export default function InterventionMonitoringWorkbench() {
         setObservationValue(""); setObservationSource(""); setVerificationMethod(""); setVerifiedBy(""); setObservationNotes("");
       }}><Plus size={15}/> Add observation</button><span>Observations stay in this unsaved plan until you submit the assessment.</span></div>
       {observations.length > 0 && <div className="monitoring-observation-list">{observations.map(row => <div className="monitoring-observation" key={row.date}><div><strong>{row.date}</strong><span>{row.source_reference} · {row.verification_method}</span></div><b>{row.value.toLocaleString()} {unit}</b><em className={row.verification_status === "verified" ? "monitoring-verified" : ""}>{row.verification_status.replace("_", " ")}</em><button type="button" aria-label={`Remove observation from ${row.date}`} onClick={() => setObservations(items => items.filter(item => item.date !== row.date))}><Trash2 size={14}/></button></div>)}</div>}
-      <div className="quality-submit-row"><span>Submitting creates an assessment response. Persistent server-side storage is not yet enabled.</span><button type="submit" disabled={busy}>{busy ? "Assessing…" : "Assess monitoring plan"}</button></div>
+      <div className="quality-submit-row"><span>{currentVersion === null ? "Save a new plan as version 1." : `Saving appends version ${currentVersion + 1}. Current hash: ${currentHash.slice(0, 12)}…`}</span><button type="submit" disabled={busy}>{busy ? "Saving…" : currentVersion === null ? "Save monitoring plan" : "Save new version"}</button></div>
     </form>
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {assessment && <div className="quality-report" aria-live="polite">
@@ -214,6 +299,7 @@ export default function InterventionMonitoringWorkbench() {
       {assessment.indicators.map(item => <div className="monitoring-result" key={item.indicator_id}><div><strong>{item.name}</strong><span>{item.indicator_id} · {item.unit} · {item.progress_status.replaceAll("_", " ")}</span></div><div><small>Baseline</small><b>{item.baseline.value === null ? "Unavailable" : item.baseline.value.toLocaleString()}</b></div><div><small>Target</small><b>{item.target.value.toLocaleString()} by {item.target.date}</b></div><div><small>Latest observation</small><b>{item.latest_observation ? item.latest_observation.value.toLocaleString() : "None"}</b></div><span className="monitoring-not-assessed">Target attainment not assessed</span></div>)}
       <div className="quality-limitations"><strong>Interpretation limits</strong><ul>{assessment.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
     </div>}
-    {history.length > 0 && <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Assessment history</h3><p>Responses held in this browser session.</p></div><span className="monitoring-count">{history.length} assessments</span></div>{history.map(item => <article key={item.id}><div><strong>{item.assessment.plan_id}</strong><span>{item.savedAt} · {item.assessment.status.replaceAll("_", " ")}</span></div><span>{item.assessment.summary.verified_observation_count} verified observations</span></article>)}</div>}
+    {auditHistory.length > 0 && <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Immutable version history</h3><p>Append-only records with a verifiable hash chain.</p></div><span className="monitoring-count">{auditHistory.length} versions</span></div>{auditHistory.map(item => <article key={item.version}><div><strong>Version {item.version} · {item.action}</strong><span>{item.recorded_at} · {item.assessment.status.replaceAll("_", " ")}</span></div><span>{item.event_hash.slice(0, 12)}…</span></article>)}</div>}
+    {history.length > 0 && <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Session activity</h3><p>Recent successful saves in this browser session.</p></div><span className="monitoring-count">{history.length}</span></div>{history.map(item => <article key={item.id}><div><strong>{item.assessment.plan_id}</strong><span>{item.savedAt}</span></div><span>{item.assessment.summary.verified_observation_count} verified observations</span></article>)}</div>}
   </section>;
 }
