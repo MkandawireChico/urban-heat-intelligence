@@ -28,14 +28,17 @@ def _period(start: str, end: str, label: str) -> dict[str, Any]:
         raise ValueError("Period dates must use ISO YYYY-MM-DD format") from error
     if last < first:
         raise ValueError(f"Period {label!r} end date precedes start date")
+    months = sorted({
+        month for year in range(first.year, last.year + 1)
+        for month in range(1, 13)
+        if (year, month) >= (first.year, first.month)
+        and (year, month) <= (last.year, last.month)
+    })
     return {
         "label": label,
         "start_date": first.isoformat(),
         "end_date": last.isoformat(),
-        "months": sorted({month for month in range(1, 13)
-                          if any(date(year, month, 1) <= last and
-                                 date(year, month, 1).replace(day=1) >= first
-                                 for year in range(first.year, last.year + 1))}),
+        "months": months,
     }
 
 
