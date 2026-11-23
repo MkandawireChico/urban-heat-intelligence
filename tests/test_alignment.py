@@ -80,3 +80,72 @@ def test_alignment_records_crs_mismatch_without_changing_source_crs(tmp_path):
     assert report["boundary"]["reprojected_in_memory_for_comparison"] is True
     assert report["alignment_status"] == "review_required"
     assert areas.crs == original_crs
+
+
+def test_alignment_reports_valid_pixel_coverage_separately_from_footprint(tmp_path):
+    raster = tmp_path / "partly_nodata.tif"
+    values = np.ones((4, 4), dtype="float32")
+    values[0, 0] = -9999.0
+    values[0, 1] = np.nan
+    with rasterio.open(
+        raster,
+        "w",
+        driver="GTiff",
+        width=4,
+        height=4,
+        count=1,
+        dtype="float32",
+        crs="EPSG:4326",
+        transform=from_origin(33.7, -15.8, 0.001, 0.001),
+        nodata=-9999.0,
+    ) as dataset:
+        dataset.write(values, 1)
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["covered"]},
+        geometry=[box(33.7, -15.804, 33.704, -15.8)],
+        crs="EPSG:4326",
+    )
+
+    report = assess_raster_boundary_compatibility(raster, areas, "ward_code")
+    result = report["areas"][0]
+
+    assert result["status"] == "within_raster"
+    assert result["area_coverage_fraction"] == 1.0
+    assert result["pixels_in_area"] == 16
+    assert result["valid_pixels"] == 14
+    assert result["nodata_or_nonfinite_pixels"] == 2
+    assert result["valid_pixel_fraction"] == 14 / 16
+    assert result["valid_data_status"] == "incomplete_valid_data"
+    assert result["pixel_inclusion_rule"] == "cell_centre_all_touched_false"
+
+
+def test_alignment_distinguishes_full_footprint_with_no_valid_data(tmp_path):
+    raster = tmp_path / "all_nodata.tif"
+    values = np.full((4, 4), -9999.0, dtype="float32")
+    with rasterio.open(
+        raster,
+        "w",
+        driver="GTiff",
+        width=4,
+        height=4,
+        count=1,
+        dtype="float32",
+        crs="EPSG:4326",
+        transform=from_origin(33.7, -15.8, 0.001, 0.001),
+        nodata=-9999.0,
+    ) as dataset:
+        dataset.write(values, 1)
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["empty"]},
+        geometry=[box(33.7, -15.804, 33.704, -15.8)],
+        crs="EPSG:4326",
+    )
+
+    report = assess_raster_boundary_compatibility(raster, areas, "ward_code")
+    result = report["areas"][0]
+
+    assert result["status"] == "within_raster"
+    assert result["pixels_in_area"] == 16
+    assert result["valid_pixels"] == 0
+    assert result["valid_pixel_fraction"] == 0.0
+    assert result["valid_data_status"] == "no_valid_pixels"
