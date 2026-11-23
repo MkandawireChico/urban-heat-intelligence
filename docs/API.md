@@ -250,3 +250,9 @@ upload from self-certifying observations.
 Reviewer names are operator-entered. The current API does not authenticate
 the person or enforce permissions. Protect these endpoints before operational
 deployment.
+The observation append and batch-consumption update execute in one SQLite
+transaction. The imported observation's verification method retains the batch
+ID and CSV SHA-256, while its notes retain the operator-entered approval
+identity and note inside the hash-chained monitoring version. These entries
+are still operator-supplied and are not authenticated signatures. Do not
+upload personal or sensitive information.
