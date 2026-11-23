@@ -168,3 +168,14 @@ def test_missing_construct_metadata_blocks_same_period_comparison(tmp_path):
     result = compare_indicator_profiles(*paths)
     assert result["comparisons"][0]["compatibility"] == "not_comparable"
     assert "construct_id is required for comparison" in result["comparisons"][0]["blockers"]
+
+
+def test_area_exclusions_raise_overall_review_status(tmp_path):
+    paths = list(_fixture(tmp_path))
+    left = json.loads(paths[0].read_text())
+    left["records"][0]["indicator_coverage"]["heat"] = 0.1
+    paths[0].write_text(json.dumps(left))
+    _refresh_review(paths[3], paths[0])
+    result = compare_indicator_profiles(*paths)
+    assert result["status"] == "review_required"
+    assert result["comparisons"][0]["comparison_status"] == "review_required"
