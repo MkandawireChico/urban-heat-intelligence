@@ -47,10 +47,15 @@ def _fixture(tmp_path):
         row["indicator_coverage"] = {"heat": 0.95}
     left_path = _write(tmp_path / "left.json", left)
     right_path = _write(tmp_path / "right.json", right)
+    import hashlib
     left_review = _write(tmp_path / "left-review.json", {
+        "record_type": "indicator_review_assessment",
+        "profile_sha256": hashlib.sha256(left_path.read_bytes()).hexdigest(),
         "indicators": [{"indicator_id": "heat", "status": "approved_for_screening"}]
     })
     right_review = _write(tmp_path / "right-review.json", {
+        "record_type": "indicator_review_assessment",
+        "profile_sha256": hashlib.sha256(right_path.read_bytes()).hexdigest(),
         "indicators": [{"indicator_id": "heat", "status": "approved_for_screening"}]
     })
     request = _write(tmp_path / "request.json", {
@@ -132,3 +137,22 @@ def test_rejects_different_boundary_versions(tmp_path):
     paths[1].write_text(json.dumps(right))
     with pytest.raises(IndicatorComparisonError, match="different boundary"):
         compare_indicator_profiles(*paths)
+
+
+def test_review_must_be_bound_to_exact_profile_snapshot(tmp_path):
+    paths = list(_fixture(tmp_path))
+    review = json.loads(paths[3].read_text())
+    review["profile_sha256"] = "f" * 64
+    paths[3].write_text(json.dumps(review))
+    with pytest.raises(IndicatorComparisonError, match="not bound"):
+        compare_indicator_profiles(*paths)
+
+
+def test_missing_construct_metadata_blocks_same_period_comparison(tmp_path):
+    paths = list(_fixture(tmp_path))
+    right = json.loads(paths[1].read_text())
+    right["indicators"][0]["construct_id"] = None
+    paths[1].write_text(json.dumps(right))
+    result = compare_indicator_profiles(*paths)
+    assert result["comparisons"][0]["compatibility"] == "not_comparable"
+    assert "construct_id is required for comparison" in result["comparisons"][0]["blockers"]
