@@ -688,7 +688,7 @@ Example:
 heatadapt-validate align-population-raster \
   data/raw/worldpop_blantyre.tif \
   data/processed/analysis_grid_100m.tif \
-  data/processed/worldpop_on_lst_grid.tif \
+  data/processed/worldpop_on_analysis_grid.tif \
   --population-metadata-sidecar data/raw/worldpop_blantyre.tif.json \
   --boundary data/boundaries/approved_study_area.geojson
 ```
