@@ -1,0 +1,220 @@
+"""Traceable intervention monitoring plans and observed-result registers."""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+INDICATOR_TYPES = {"output", "outcome"}
+DIRECTIONS = {"higher", "lower", "monitor_only"}
+BASELINE_STATUSES = {"measured", "unavailable", "not_applicable"}
+OBSERVATION_STATUSES = {"recorded_unverified", "verified"}
+
+
+class MonitoringError(ValueError):
+    """Invalid or inconsistent monitoring manifest."""
+
+
+def _text(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise MonitoringError(f"{field} must be non-empty text")
+    return value.strip()
+
+
+def _date(value: Any, field: str) -> date:
+    if not isinstance(value, str):
+        raise MonitoringError(f"{field} must be an ISO date")
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError as error:
+        raise MonitoringError(f"{field} must be an ISO date") from error
+    if parsed.isoformat() != value:
+        raise MonitoringError(f"{field} must use YYYY-MM-DD")
+    if parsed > date.today():
+        raise MonitoringError(f"{field} cannot be in the future")
+    return parsed
+
+
+def _number(value: Any, field: str, nullable: bool = False) -> float | None:
+    if value is None and nullable:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise MonitoringError(f"{field} must be a finite number" + (" or null" if nullable else ""))
+    return float(value)
+
+
+def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Validate a plan and summarise observations without claiming effectiveness."""
+    if not isinstance(manifest, dict) or manifest.get("schema_version") != "1.0":
+        raise MonitoringError("schema_version must be 1.0")
+    for field in ("plan_id", "intervention_id", "site_id", "geography",
+                  "boundary_version", "feasibility_assessment_id"):
+        _text(manifest.get(field), field)
+    decision_id = manifest.get("decision_id")
+    if decision_id is not None:
+        _text(decision_id, "decision_id")
+    evidence_refs = manifest.get("evidence_references", [])
+    if not isinstance(evidence_refs, list) or any(
+        not isinstance(x, str) or not x.strip() for x in evidence_refs
+    ) or len(set(evidence_refs)) != len(evidence_refs):
+        raise MonitoringError("evidence_references must be unique non-empty text values")
+
+    indicators = manifest.get("indicators")
+    if not isinstance(indicators, list) or not indicators:
+        raise MonitoringError("indicators must be a non-empty array")
+    seen_ids: set[str] = set()
+    compiled: list[dict[str, Any]] = []
+    for index, item in enumerate(indicators):
+        prefix = f"indicators[{index}]"
+        if not isinstance(item, dict):
+            raise MonitoringError(f"{prefix} must be an object")
+        indicator_id = _text(item.get("indicator_id"), f"{prefix}.indicator_id")
+        if indicator_id in seen_ids:
+            raise MonitoringError(f"duplicate indicator_id: {indicator_id}")
+        seen_ids.add(indicator_id)
+        kind = item.get("indicator_type")
+        if kind not in INDICATOR_TYPES:
+            raise MonitoringError(f"{indicator_id}: indicator_type must be output or outcome")
+        for field in ("name", "unit", "measurement_method", "data_source",
+                      "collection_frequency", "responsible_party"):
+            _text(item.get(field), f"{indicator_id}.{field}")
+        direction = item.get("target_direction")
+        if direction not in DIRECTIONS:
+            raise MonitoringError(f"{indicator_id}: invalid target_direction")
+        baseline, target = item.get("baseline"), item.get("target")
+        observations = item.get("observations", [])
+        if not isinstance(baseline, dict) or not isinstance(target, dict):
+            raise MonitoringError(f"{indicator_id}: baseline and target must be objects")
+        if not isinstance(observations, list):
+            raise MonitoringError(f"{indicator_id}: observations must be an array")
+
+        baseline_status = baseline.get("status")
+        if baseline_status not in BASELINE_STATUSES:
+            raise MonitoringError(f"{indicator_id}: invalid baseline status")
+        baseline_value = _number(baseline.get("value"), f"{indicator_id}.baseline.value", True)
+        baseline_date = baseline.get("date")
+        if baseline_status == "measured":
+            _date(baseline_date, f"{indicator_id}.baseline.date")
+            if baseline_value is None:
+                raise MonitoringError(f"{indicator_id}: measured baseline requires a value")
+            _text(baseline.get("source_reference"), f"{indicator_id}.baseline.source_reference")
+        elif baseline_value is not None or baseline_date is not None:
+            raise MonitoringError(f"{indicator_id}: unavailable baseline must not carry value/date")
+
+        target_value = _number(target.get("value"), f"{indicator_id}.target.value")
+        target_date = _date(target.get("date"), f"{indicator_id}.target.date")
+        _text(target.get("rationale"), f"{indicator_id}.target.rationale")
+        rows: list[dict[str, Any]] = []
+        seen_dates: set[str] = set()
+        for j, obs in enumerate(observations):
+            op = f"{indicator_id}.observations[{j}]"
+            if not isinstance(obs, dict):
+                raise MonitoringError(f"{op} must be an object")
+            obs_date = _date(obs.get("date"), f"{op}.date").isoformat()
+            if obs_date in seen_dates:
+                raise MonitoringError(f"{indicator_id}: duplicate observation date {obs_date}")
+            seen_dates.add(obs_date)
+            value = _number(obs.get("value"), f"{op}.value")
+            verification = obs.get("verification_status")
+            if verification not in OBSERVATION_STATUSES:
+                raise MonitoringError(f"{op}.verification_status is invalid")
+            source = _text(obs.get("source_reference"), f"{op}.source_reference")
+            method = _text(obs.get("verification_method"), f"{op}.verification_method")
+            reviewer = obs.get("verified_by")
+            if verification == "verified":
+                _text(reviewer, f"{op}.verified_by")
+            elif reviewer is not None and (not isinstance(reviewer, str) or not reviewer.strip()):
+                raise MonitoringError(f"{op}.verified_by must be non-empty text or null")
+            notes = obs.get("notes")
+            if notes is not None and not isinstance(notes, str):
+                raise MonitoringError(f"{op}.notes must be text or null")
+            rows.append({
+                "date": obs_date, "value": value, "verification_status": verification,
+                "source_reference": source, "verification_method": method,
+                "verified_by": reviewer, "notes": notes,
+            })
+        rows.sort(key=lambda row: row["date"])
+        verified = sum(row["verification_status"] == "verified" for row in rows)
+        progress = (
+            "planned_no_observations" if not rows else
+            "observations_unverified" if verified == 0 else
+            "observations_verified" if verified == len(rows) else "mixed_verification"
+        )
+        compiled.append({
+            "indicator_id": indicator_id, "indicator_type": kind,
+            "name": item["name"].strip(), "unit": item["unit"].strip(),
+            "measurement_method": item["measurement_method"].strip(),
+            "data_source": item["data_source"].strip(),
+            "collection_frequency": item["collection_frequency"].strip(),
+            "responsible_party": item["responsible_party"].strip(),
+            "target_direction": direction,
+            "baseline": {"date": baseline_date, "value": baseline_value,
+                         "status": baseline_status, "source_reference": baseline.get("source_reference")},
+            "target": {"date": target_date.isoformat(), "value": target_value,
+                       "rationale": target["rationale"].strip()},
+            "observations": rows, "latest_observation": rows[-1] if rows else None,
+            "observation_count": len(rows), "verified_observation_count": verified,
+            "progress_status": progress, "target_attainment": "not_assessed",
+        })
+    return {
+        "record_type": "intervention_monitoring_assessment", "schema_version": "1.0",
+        "plan_id": manifest["plan_id"], "intervention_id": manifest["intervention_id"],
+        "site_id": manifest["site_id"], "decision_id": decision_id,
+        "feasibility_assessment_id": manifest["feasibility_assessment_id"],
+        "geography": manifest["geography"], "boundary_version": manifest["boundary_version"],
+        "evidence_references": evidence_refs,
+        "status": "monitoring_started" if any(x["observation_count"] for x in compiled)
+                  else "plan_registered_no_observations",
+        "indicators": compiled,
+        "summary": {
+            "indicator_count": len(compiled),
+            "output_indicator_count": sum(x["indicator_type"] == "output" for x in compiled),
+            "outcome_indicator_count": sum(x["indicator_type"] == "outcome" for x in compiled),
+            "indicators_with_observations": sum(bool(x["observation_count"]) for x in compiled),
+            "verified_observation_count": sum(x["verified_observation_count"] for x in compiled),
+        },
+        "limitations": [
+            "Plans, baselines, targets, observations and references are operator-supplied.",
+            "A registered plan does not prove implementation or delivery.",
+            "Recorded observations are not independently verified by this compiler.",
+            "Verified means a named reviewer and method were recorded; source evidence is not inspected.",
+            "Target attainment is not calculated; comparability and evidence quality require review.",
+            "No cooling, air-temperature, personal-exposure, health or causal effect is inferred.",
+            "Outcome indicators need a defensible evaluation design before causal attribution.",
+            "No automatic update is made to the decision register or feasibility assessment.",
+        ],
+    }
+
+
+def assess_file(path: str | Path) -> dict[str, Any]:
+    try:
+        manifest = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise MonitoringError(f"Cannot read monitoring manifest: {error}") from error
+    return assess_monitoring_plan(manifest)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest")
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args(argv)
+    try:
+        result = assess_file(args.manifest)
+        output = Path(args.output)
+        if output.exists():
+            raise FileExistsError(f"Refusing to overwrite existing output: {output}")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    except (OSError, MonitoringError) as error:
+        parser.exit(1, f"Monitoring assessment failed: {error}\\n")
+    print(json.dumps({"status": result["status"], "plan_id": result["plan_id"],
+                      "indicator_count": result["summary"]["indicator_count"]}, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
