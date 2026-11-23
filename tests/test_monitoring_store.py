@@ -97,3 +97,18 @@ def test_list_returns_latest_versions(database) -> None:
 def test_missing_record_history_is_none(database) -> None:
     assert get_monitoring_history("unknown") is None
     assert not verify_monitoring_history("unknown")
+
+
+
+def test_hash_chain_detects_event_tampering(database) -> None:
+    import sqlite3
+    from pathlib import Path
+
+    create_monitoring_record(sample())
+    database_path = Path(__import__("os").environ["HEATADAPT_MONITORING_DB"])
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            "UPDATE monitoring_events SET assessment_json = ? WHERE plan_id = ? AND version = 1",
+            (json.dumps({"tampered": True}), "persistent-001"),
+        )
+    assert not verify_monitoring_history("persistent-001")
