@@ -152,3 +152,25 @@ The endpoint does not calculate target attainment, infer intervention
 effectiveness, estimate cooling or health effects, or update decision and
 feasibility records. Invalid manifests return HTTP 422. See
 `docs/INTERVENTION_MONITORING.md`.
+
+## Persistent intervention monitoring records
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/monitoring-plans` | Validate and create a plan as version 1 |
+| GET | `/api/v1/monitoring-plans` | List latest saved plan versions |
+| GET | `/api/v1/monitoring-plans/{plan_id}` | Retrieve one saved plan |
+| PUT | `/api/v1/monitoring-plans/{plan_id}` | Append a version using `expected_version` |
+| GET | `/api/v1/monitoring-plans/{plan_id}/history` | Retrieve immutable events and verify the hash chain |
+
+Create and update requests wrap the complete manifest in a `manifest` field.
+Updates also require `expected_version`. Stale writes and duplicate plan IDs
+return HTTP 409. Missing records return HTTP 404. Invalid manifests return
+HTTP 422.
+
+The SQLite database defaults to `data/intervention_monitoring.sqlite3`.
+Set `HEATADAPT_MONITORING_DB` to a persistent writable path in deployments.
+The application must back up this database and protect the API with
+authentication, role-based permissions, network controls and operational
+monitoring before production use. The current API does not implement user
+identity, per-site access control or record-level authorisation.
