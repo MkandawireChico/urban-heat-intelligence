@@ -609,3 +609,33 @@ heatadapt-validate inspect-boundary-partition \
 The report measures gaps inside the supplied extent, coverage fraction and polygon area outside the extent. Without an extent, the command does not infer gaps from the ward layer itself. Shared edges are not overlaps. Small positive-area slivers are reported rather than silently removed.
 
 This is a geometric diagnostic, not proof of legal authority, positional accuracy, completeness or administrative correctness. The extent must be independently sourced and documented. The EPSG:6933 planar area calculation is suitable for comparative diagnostics, not cadastral surveying.
+
+
+## Raster and boundary compatibility assessment
+
+Use the compatibility command before zonal summaries:
+
+```bash
+heatadapt-validate inspect-raster-boundary \
+  data/processed/landsat_lst_celsius.tif \
+  data/boundaries/approved_wards.geojson \
+  --id-field ward_code \
+  --output reports/raster-boundary-compatibility.json
+```
+
+The report records raster dimensions, CRS, bounds, affine transform, pixel
+size, NoData declaration and north-up status. It compares each planning-area
+polygon with the raster footprint and reports an equal-area coverage fraction.
+The vector layer is reprojected in memory for comparison when CRSs differ.
+Neither source file is modified.
+
+The alignment status is `aligned` only when CRSs match, all polygons fall
+within the raster footprint and the raster grid is north-up. Partial coverage,
+a CRS mismatch or a rotated grid requires review. If no planning area overlaps
+the raster, the command returns `hold` and a non-zero exit code.
+
+This is a footprint diagnostic, not valid-pixel coverage. It does not inspect
+raster values, verify positional accuracy, establish boundary authority or
+approve a dataset for analysis. A fully aligned result is not a data-quality
+certification. Do not interpret polygon footprint coverage as population
+coverage or as evidence that every pixel contains valid observations.
