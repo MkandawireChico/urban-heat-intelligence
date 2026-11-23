@@ -104,6 +104,16 @@ def _parser() -> argparse.ArgumentParser:
         help="Optional operator-selected coverage threshold between 0 and 1",
     )
     lst_zonal_parser.add_argument("--output", help="Optional JSON report path")
+    weighted_lst_parser = subparsers.add_parser(
+        "summarise-population-weighted-lst",
+        help="Calculate population-weighted satellite LST on an exactly matched grid",
+    )
+    weighted_lst_parser.add_argument("population_raster", help="WorldPop people-per-cell GeoTIFF")
+    weighted_lst_parser.add_argument("lst_raster", help="Processed Celsius Landsat LST GeoTIFF")
+    weighted_lst_parser.add_argument("boundary", help="Planning-area polygon dataset")
+    weighted_lst_parser.add_argument("--id-field", default="source_id")
+    weighted_lst_parser.add_argument("--population-metadata-sidecar", required=True)
+    weighted_lst_parser.add_argument("--output", help="Optional JSON report path")
     csv_parser = subparsers.add_parser(
         "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
     )
@@ -224,6 +234,61 @@ def main(argv: Sequence[str] | None = None) -> int:
                     json.dumps(result, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8",
                 )
+        elif args.command == "summarise-population-weighted-lst":
+            import geopandas as gpd
+
+            from heatadapt.population_weighted_lst import (
+                summarise_population_weighted_lst_by_area,
+            )
+
+            areas = gpd.read_file(args.boundary)
+            summaries = summarise_population_weighted_lst_by_area(
+                args.population_raster,
+                args.lst_raster,
+                areas,
+                args.id_field,
+                population_metadata_path=args.population_metadata_sidecar,
+                boundary_file=args.boundary,
+            )
+            result = {
+                "record_type": "population_weighted_satellite_lst_screening",
+                "weighting_method": (
+                    "Sum of people-per-cell multiplied by Celsius LST divided by "
+                    "the sum of represented people-per-cell values, over jointly valid "
+                    "cell centres inside each polygon."
+                ),
+                "area_count": len(summaries),
+                "areas": summaries,
+                "limitations": [
+                    "This is a population-weighted satellite surface-temperature indicator, not personal exposure.",
+                    "Satellite land-surface temperature is not air temperature or indoor temperature.",
+                    "The indicator is not a health-risk estimate or clinical outcome.",
+                    "Population values are modelled people-per-cell estimates, not census counts.",
+                    "Both rasters must already have exactly matching CRS, dimensions and affine transform.",
+                    "NoData and non-finite cells are excluded; valid zero-population cells are retained.",
+                    "Population support fraction is based on modelled population in valid raster cells, not measured population coverage.",
+                    "No reprojection, resampling, interpolation, imputation or partial-cell allocation is performed.",
+                    "Cloud and QA masks can create spatially uneven missingness.",
+                    "Source authority, temporal comparability, boundary fitness and analytical suitability require review.",
+                ],
+            }
+            if args.output:
+                output_path = Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\\n",
+                    encoding="utf-8",
+                )
+            if any(
+                area["status"] in {
+                    "no_raster_pixels",
+                    "no_valid_population",
+                    "no_joint_valid_pixels",
+                    "zero_population_support",
+                }
+                for area in summaries
+            ):
+                exit_code = 1
         elif args.command == "summarise-lst-by-area":
             import geopandas as gpd
 
