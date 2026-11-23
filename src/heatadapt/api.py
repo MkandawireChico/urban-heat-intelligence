@@ -43,7 +43,7 @@ from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojso
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
 from heatadapt.monitoring_alerts import build_monitoring_alerts
-from heatadapt.monitoring_import import MonitoringError as MonitoringImportError, preview_monitoring_csv, select_import_rows
+from heatadapt.monitoring_import import MonitoringImportError, preview_monitoring_csv, select_import_rows
 from heatadapt.monitoring_store import (
     MonitoringRecordConflict,
     create_monitoring_record,
