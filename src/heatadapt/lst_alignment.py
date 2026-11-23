@@ -59,7 +59,6 @@ def aggregate_landsat_lst_to_grid(
 
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary_paths: list[str] = []
-    final_paths = (output, coverage_output, sidecar_output)
     try:
         with rasterio.open(source_path) as source, rasterio.open(target_path) as target:
             if source.count != 1 or target.count < 1:
