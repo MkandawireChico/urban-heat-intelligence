@@ -254,6 +254,7 @@ def verify_monitoring_history(plan_id: str) -> bool:
     current = get_monitoring_record(plan_id)
     return current is not None and current["record_hash"] == previous_hash
 
+
 def record_monitoring_alert_review(
     alert_id: str, plan_id: str, indicator_id: str, disposition: str,
     reviewer: str, notes: str,
