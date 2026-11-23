@@ -248,7 +248,7 @@ export default function InterventionMonitoringWorkbench() {
       }
     }
     const csv = rows.map(row => row.map(value => {
-      const raw = typeof value === "string" && /^[\\s]*[=+\\-@]/.test(value) ? `\'${value}` : String(value ?? "");
+      const raw = typeof value === "string" && /^[\s]*[=+\-@]/.test(value) ? `\'${value}` : String(value ?? "");
       return `"${raw.replaceAll('"', '""')}"`;
     }).join(",")).join("\n");
     const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
