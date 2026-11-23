@@ -193,3 +193,12 @@ def test_rejects_target_grid_finer_in_one_dimension_even_when_area_is_coarser(tm
     with pytest.raises(ValueError, match="finer than the Landsat source"):
         aggregate_landsat_lst_to_grid(source, target, tmp_path / "out.tif")
 
+def test_holds_when_no_source_temperature_pixels_are_valid(tmp_path):
+    source = tmp_path / "lst.tif"
+    target = tmp_path / "analysis_grid.tif"
+    _write_lst(source, np.full((4, 4), -9999.0))
+    _write_grid(target)
+
+    with pytest.raises(ValueError, match="no valid temperature pixels"):
+        aggregate_landsat_lst_to_grid(source, target, tmp_path / "out.tif")
+
