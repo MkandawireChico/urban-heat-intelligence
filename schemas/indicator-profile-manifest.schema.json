@@ -34,6 +34,12 @@
           "reference_period": {"type": "string", "minLength": 1},
           "spatial_method": {"type": "string", "minLength": 1},
           "boundary_version": {"type": "string", "minLength": 1},
+          "construct_id": {"type": "string", "minLength": 1},
+          "numerator_definition": {"type": "string", "minLength": 1},
+          "denominator_definition": {"type": "string", "minLength": 1},
+          "spatial_resolution": {"type": "string", "minLength": 1},
+          "aggregation_method": {"type": "string", "minLength": 1},
+          "temporal_granularity": {"type": "string", "minLength": 1},
           "limitations": {"type": "array", "items": {"type": "string"}}
         }
       }
