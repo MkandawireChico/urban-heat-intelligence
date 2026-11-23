@@ -89,7 +89,8 @@ def build_monitoring_alerts(
                     indicator_name=name,
                     message="No observation has been recorded for this indicator.",
                     action=(
-                        "Confirm whether collection has started. Record an observation or document why none is available."
+                        "Confirm whether collection has started. Record an observation " 
+                        "or document why none is available."
                     ),
                 )
                 if interval is None:
@@ -117,7 +118,7 @@ def build_monitoring_alerts(
                         f"screening interval was exceeded by {days_late} days."
                     ),
                     action=(
-                        "Contact the responsible party and confirm the next collection date. " 
+                        "Contact the responsible party and confirm the next collection date. "
                         "Check for data-entry delays before treating this as a missed visit."
                     ),
                 )
