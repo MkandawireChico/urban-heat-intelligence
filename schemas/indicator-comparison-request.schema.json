@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://urban-heat-intelligence.local/schemas/indicator-comparison-request.schema.json",
+  "title": "Indicator comparison request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "comparisons"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "comparisons": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["comparison_id", "intent", "left_indicator_id", "right_indicator_id"],
+        "properties": {
+          "comparison_id": {"type": "string", "minLength": 1},
+          "intent": {"enum": ["same_period", "temporal_change"]},
+          "left_indicator_id": {"type": "string", "minLength": 1},
+          "right_indicator_id": {"type": "string", "minLength": 1},
+          "minimum_coverage_fraction": {"type": "number", "minimum": 0, "maximum": 1}
+        }
+      }
+    }
+  }
+}
