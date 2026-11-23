@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 from fastapi.testclient import TestClient
 
 from heatadapt.api import app
@@ -329,3 +331,39 @@ def test_csv_import_requires_explicit_reviewer_approval(tmp_path, monkeypatch) -
     assert client.get(
         f"/api/v1/monitoring-imports/{preview['batch_id']}",
     ).json()["status"] == "ready_for_review"
+
+def test_csv_import_capacity_is_checked_against_selected_rows(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "csv-capacity.sqlite3"))
+    client = TestClient(app)
+    data = manifest("capacity-plan")
+    data["indicators"][0]["observations"] = [
+        {
+            "date": (date(2024, 1, 1) + timedelta(days=index)).isoformat(),
+            "value": index,
+            "verification_status": "recorded_unverified",
+            "source_reference": f"register-{index}",
+            "verification_method": "Manual count",
+        }
+        for index in range(500)
+    ]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    preview = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": (
+            "capacity.csv",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
+            "capacity-plan,OUT-1,2026-11-20,7,register,Count\\n",
+            "text/csv",
+        )},
+    ).json()
+    assert preview["valid_row_count"] == 1
+    assert preview["capacity_warnings"][0]["remaining_capacity"] == 0
+    committed = client.post(
+        f"/api/v1/monitoring-imports/{preview['batch_id']}/commit",
+        json={
+            "selected_row_numbers": [2], "expected_version": 1,
+            "reviewer": "Officer", "approval_note": "Reviewed row.",
+        },
+    )
+    assert committed.status_code == 422
+    assert client.get("/api/v1/monitoring-plans/capacity-plan").json()["version"] == 1
