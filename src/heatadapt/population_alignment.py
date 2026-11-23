@@ -12,9 +12,9 @@ from typing import Any
 
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
+from pyproj import Geod
 from rasterio.enums import Resampling  # type: ignore[import-untyped]
 from rasterio.warp import reproject, transform_bounds  # type: ignore[import-untyped]
-from pyproj import Geod
 
 POPULATION_NODATA = -99999.0
 
