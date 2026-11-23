@@ -65,6 +65,8 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     indicators = manifest.get("indicators")
     if not isinstance(indicators, list) or not indicators:
         raise MonitoringError("indicators must be a non-empty array")
+    if len(indicators) > 50:
+        raise MonitoringError("a monitoring plan cannot contain more than 50 indicators")
     seen_ids: set[str] = set()
     compiled: list[dict[str, Any]] = []
     for index, item in enumerate(indicators):
@@ -90,6 +92,8 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             raise MonitoringError(f"{indicator_id}: baseline and target must be objects")
         if not isinstance(observations, list):
             raise MonitoringError(f"{indicator_id}: observations must be an array")
+        if len(observations) > 500:
+            raise MonitoringError(f"{indicator_id}: no more than 500 observations are allowed per indicator")
 
         baseline_status = baseline.get("status")
         if baseline_status not in BASELINE_STATUSES:
