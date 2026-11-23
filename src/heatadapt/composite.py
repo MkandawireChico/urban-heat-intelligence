@@ -115,7 +115,7 @@ def median_composite(
                 arrays = [_read_valid(dataset, window) for dataset in datasets]
                 stack_array = np.ma.stack(arrays)
                 counts = np.ma.count(stack_array, axis=0).astype(np.uint16)
-                median_values = np.ma.median(stack_array, axis=0)
+                median_values = np.ma.median(stack_array, axis=0)  # type: ignore[no-untyped-call]
                 accepted = counts >= minimum_observations
                 median = median_values.filled(OUTPUT_NODATA).astype(np.float32)
                 median[~accepted] = OUTPUT_NODATA
