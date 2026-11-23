@@ -29,6 +29,8 @@ def test_preview_matches_plan_indicator_and_keeps_rows_unverified() -> None:
     assert result["plan_version"] == 3
     assert result["valid_row_count"] == 2
     assert result["rows"][0]["value"] == 4
+    assert result["rows"][0]["indicator_name"] == "Trees planted"
+    assert result["rows"][0]["unit"] == "trees"
     assert result["rows"][0]["status"] == "valid"
     assert result["csv_sha256"]
 
