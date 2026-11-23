@@ -93,5 +93,5 @@ export default function DataQualityWorkbench() {
       <div className="quality-check-list">{report.checks.map(check => <div className="quality-check" key={check.check_id}><span className={`quality-check-icon quality-check-icon--${check.status}`}>{check.status === "pass" ? <CheckCircle2 size={15}/> : check.status === "fail" ? <AlertCircle size={15}/> : <ClipboardCheck size={15}/>}</span><div><strong>{check.label}</strong><span>{check.detail}</span></div><em>{check.status.replace("_", " ")}</em></div>)}</div>
       <div className="quality-limitations"><strong>Verification boundaries</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul><p>Recorded digest: <code>{report.sha256_recorded}</code></p><p>Checksum verified from file bytes: <strong>No</strong></p></div>
     </div>}
-  </section><GeoJSONIntakeWorkbench /></>;
+  </section><UnifiedDataQualityWorkbench /><GeoJSONIntakeWorkbench /></>;
 }
