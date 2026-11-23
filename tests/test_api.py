@@ -510,3 +510,74 @@ def test_geojson_intake_inventory_lists_pending_records_only(monkeypatch, tmp_pa
     assert payload["records"][0]["dataset_id"] == "blantyre-wards-test"
     assert payload["records"][0]["intake_status"] == "uploaded_pending_review"
     assert payload["records"][0]["catalogue_promoted"] is False
+
+
+def test_unified_data_quality_api_requires_all_seven_reviewed_categories() -> None:
+    import hashlib
+
+    from heatadapt.data_quality import REQUIRED_REPORT_CATEGORIES
+
+    checks = [
+        {
+            "check_id": f"api-{category}",
+            "category": category,
+            "status": "passed",
+            "source_sha256": hashlib.sha256(category.encode()).hexdigest(),
+            "summary": f"Reviewed {category} report.",
+            "limitations": ["Underlying source needs independent scrutiny."],
+            "reviewed_by": "independent reviewer",
+            "reviewed_at": "2026-11-23",
+        }
+        for category in REQUIRED_REPORT_CATEGORIES
+    ]
+
+    response = client.post("/api/v1/data-quality/compile", json={"checks": checks})
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["overall_status"] == "ready_for_analysis"
+    assert result["check_count"] == 7
+    assert result["missing_categories"] == []
+
+
+def test_unified_data_quality_api_blocks_missing_and_held_checks() -> None:
+    import hashlib
+
+    checks = [
+        {
+            "check_id": "boundary-review",
+            "category": "boundary",
+            "status": "hold",
+            "source_sha256": hashlib.sha256(b"boundary").hexdigest(),
+            "summary": "Boundary authority is unresolved.",
+            "limitations": ["Legal status not established."],
+        }
+    ]
+
+    response = client.post("/api/v1/data-quality/compile", json={"checks": checks})
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["overall_status"] == "hold"
+    assert "coverage" in result["missing_categories"]
+
+
+def test_unified_data_quality_api_rejects_duplicate_categories() -> None:
+    import hashlib
+
+    checks = [
+        {
+            "check_id": f"duplicate-{index}",
+            "category": "boundary",
+            "status": "review_required",
+            "source_sha256": hashlib.sha256(str(index).encode()).hexdigest(),
+            "summary": "Review remains pending.",
+            "limitations": [],
+        }
+        for index in range(2)
+    ]
+
+    response = client.post("/api/v1/data-quality/compile", json={"checks": checks})
+
+    assert response.status_code == 422
+
