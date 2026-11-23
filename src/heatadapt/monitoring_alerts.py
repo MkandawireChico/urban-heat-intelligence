@@ -8,7 +8,6 @@ CADENCE_DAYS = {
     "daily": 1,
     "weekly": 7,
     "fortnightly": 14,
-    "biweekly": 14,
     "monthly": 30,
     "quarterly": 90,
     "every 6 months": 182,
