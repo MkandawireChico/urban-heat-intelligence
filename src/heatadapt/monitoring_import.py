@@ -52,7 +52,9 @@ def preview_monitoring_csv(
     for row_number, raw in enumerate(reader, start=2):
         if row_number > MAX_ROWS + 1:
             raise MonitoringImportError(f"CSV exceeds the {MAX_ROWS}-row limit")
-        if raw is None or not any(\n            (value or "").strip() for key, value in raw.items() if key is not None\n        ):
+        if raw is None or not any(
+            (value or "").strip() for key, value in raw.items() if key is not None
+        ):
             continue
         row: dict[str, Any] = {"row_number": row_number, "status": "rejected", "errors": []}
         if raw.get(None):
