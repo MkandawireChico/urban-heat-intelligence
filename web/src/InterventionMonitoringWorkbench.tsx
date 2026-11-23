@@ -103,7 +103,7 @@ export default function InterventionMonitoringWorkbench() {
     setDirection("higher"); setBaselineStatus("unavailable"); setBaselineDate("");
     setBaselineValue(""); setBaselineSource(""); setTargetDate(""); setTargetValue("");
     setTargetRationale(""); setObservations([]); setAssessment(null);
-    setCurrentVersion(null); setCurrentHash(""); setAuditHistory([]); setError("");
+    setCurrentVersion(null); setCurrentHash(""); setAuditHistory([]); setError(""); setStorageError("");
   }
 
   async function loadSavedPlan(planIdToLoad: string) {
