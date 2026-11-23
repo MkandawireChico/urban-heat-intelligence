@@ -46,7 +46,7 @@ Each year contributes one composite value at a pixel only when the observation-c
 
 The model is descriptive ordinary least squares. R-squared describes fit, not statistical significance or confidence. The engine does not calculate p-values, confidence intervals, autocorrelation corrections, breakpoints or climate attribution. A minimum of three years is a technical floor, not a recommendation for a defensible climate trend. Longer, consistently processed time series are preferable.
 
-All periods must cover the same calendar months and be ordered by ascending year. This reduces seasonal mismatch but does not remove interannual weather variability, atmospheric effects, sensor differences, changing land cover or spatially patterned cloud masking. Review annual scene selection, QA, processing level, observation support and sensor harmonisation before interpreting slopes.
+All periods must use identical start and end month/day boundaries and be ordered by ascending year. Matching only the set of months is insufficient. This reduces seasonal mismatch but does not remove interannual weather variability, atmospheric effects, sensor differences, changing land cover or spatially patterned cloud masking. Review annual scene selection, QA, processing level, observation support and sensor harmonisation before interpreting slopes.
 
 Landsat surface temperature is not air temperature, indoor temperature or personal heat exposure. The trend output does not establish intervention effects, health outcomes or ward-level heat risk. Do not describe a fitted slope as urban warming without an appropriate study design and independent validation.
 
