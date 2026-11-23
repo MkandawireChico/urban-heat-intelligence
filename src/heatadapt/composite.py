@@ -59,6 +59,7 @@ def median_composite(
     with rasterio.open(sources[0]) as first:
         _validate_source(first, sources[0])
         reference_profile = first.profile.copy()
+        reference_band_tags = first.tags(1)
         reference_grid = (first.width, first.height, first.crs, first.transform)
         for source_path in sources:
             with rasterio.open(source_path) as dataset:
@@ -149,6 +150,11 @@ def median_composite(
                 provenance, sort_keys=True, separators=(",", ":")
             )
             common_tags = {
+                **{
+                    key: reference_band_tags[key]
+                    for key in ("units", "quantity", "source_product")
+                    if key in reference_band_tags
+                },
                 "statistic": "per_pixel_median",
                 "input_count": str(len(sources)),
                 "minimum_observations": str(minimum_observations),
