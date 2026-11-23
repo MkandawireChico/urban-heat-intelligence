@@ -74,7 +74,9 @@ def _initialise(connection: sqlite3.Connection) -> None:
             alert_id TEXT NOT NULL,
             plan_id TEXT NOT NULL,
             indicator_id TEXT NOT NULL,
-            disposition TEXT NOT NULL CHECK (disposition IN ('reviewed', 'action_required', 'not_applicable')),
+            disposition TEXT NOT NULL CHECK (
+                disposition IN ('reviewed', 'action_required', 'not_applicable')
+            ),
             reviewer TEXT NOT NULL,
             notes TEXT NOT NULL,
             reviewed_at TEXT NOT NULL
