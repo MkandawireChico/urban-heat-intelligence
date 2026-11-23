@@ -1294,6 +1294,11 @@ def commit_monitoring_import(
             status_code=409,
             detail="Monitoring plan changed after preview; create a fresh preview",
         )
+    if not verify_monitoring_history(batch["plan_id"]):
+        raise HTTPException(
+            status_code=409,
+            detail="Monitoring plan history failed integrity verification; import is blocked",
+        )
     try:
         selected = select_import_rows(batch["preview"], request.selected_row_numbers)
         manifest = record["manifest"]
