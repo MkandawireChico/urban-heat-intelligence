@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://urban-heat-intelligence.local/schemas/intervention-feasibility-manifest.schema.json",
+  "title": "Intervention feasibility assessment manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "assessment_id", "intervention_id", "site_id", "geography", "boundary_version", "lifecycle_years", "cost_unit", "criteria", "lifecycle_costs"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "assessment_id": {"type": "string", "minLength": 1},
+    "intervention_id": {"type": "string", "minLength": 1},
+    "site_id": {"type": "string", "minLength": 1},
+    "geography": {"type": "string", "minLength": 1},
+    "boundary_version": {"type": "string", "minLength": 1},
+    "lifecycle_years": {"type": "integer", "minimum": 1, "maximum": 50},
+    "cost_unit": {"type": "string", "minLength": 1},
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["criterion_id", "verdict", "rationale"],
+        "properties": {
+          "criterion_id": {"enum": ["land_access", "water_supply", "maintenance_capacity", "delivery_responsibility", "infrastructure_safety", "community_acceptance", "environmental_suitability", "equity_safeguards"]},
+          "verdict": {"enum": ["verified", "partial", "unverified", "failed", "not_applicable"]},
+          "rationale": {"type": "string", "minLength": 1},
+          "evidence_reference": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "lifecycle_costs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["installation", "annual_maintenance", "water_and_operations", "staffing", "replacement", "land_and_access", "monitoring"],
+      "properties": {
+        "installation": {"type": ["number", "null"], "minimum": 0},
+        "annual_maintenance": {"type": ["number", "null"], "minimum": 0},
+        "water_and_operations": {"type": ["number", "null"], "minimum": 0},
+        "staffing": {"type": ["number", "null"], "minimum": 0},
+        "replacement": {"type": ["number", "null"], "minimum": 0},
+        "land_and_access": {"type": ["number", "null"], "minimum": 0},
+        "monitoring": {"type": ["number", "null"], "minimum": 0}
+      }
+    }
+  }
+}
