@@ -26,7 +26,7 @@ Each criterion receives one verdict:
 - `fail`: explanatory notes are required.
 - `not_assessed`: no evidence-backed conclusion has been reached.
 
-Failure of a critical criterion (source authority, construct validity, geographic allocation, denominator integrity, or privacy and ethics) rejects the indicator for the profile version under review. Any concern, non-critical failure, unassessed criterion, or missing reviewer/date leaves the indicator in `review_required`. Only a complete set of passes with a named reviewer and non-future ISO review date receives `approved_for_screening`.
+Failure of a critical criterion (source authority, construct validity, geographic allocation, denominator integrity, or privacy and ethics) rejects the indicator for the profile version under review. Any concern, non-critical failure, unassessed criterion, or missing reviewer/date leaves the indicator in `review_required`. Only a complete set of passes with a named reviewer, non-future ISO review date and non-empty overall rationale receives `approved_for_screening`.
 
 Approval is not scientific validation, policy endorsement, permission to publish sensitive data, or proof that indicators from different years are comparable.
 
