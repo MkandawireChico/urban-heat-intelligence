@@ -183,7 +183,10 @@ def test_alert_review_history_appends_and_latest_disposition_is_returned(
 def test_csv_import_preview_commit_and_batch_replay_protection(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "csv-import.sqlite3"))
     client = TestClient(app)
-    assert client.post("/api/v1/monitoring-plans", json={"manifest": manifest("csv-plan")}).status_code == 201
+    created = client.post(
+        "/api/v1/monitoring-plans", json={"manifest": manifest("csv-plan")},
+    )
+    assert created.status_code == 201
     csv_content = (
         "plan_id,indicator_id,date,value,source_reference,verification_method,notes\\n"
         "csv-plan,OUT-1,2026-11-20,15,field-register,Manual count,North site\\n"
@@ -231,7 +234,9 @@ def test_csv_import_preview_commit_and_batch_replay_protection(tmp_path, monkeyp
     assert replay.status_code == 409
 
 
-def test_csv_import_rejects_duplicate_existing_observation_and_stale_preview(tmp_path, monkeypatch) -> None:
+def test_csv_import_rejects_duplicate_existing_observation_and_stale_preview(
+    tmp_path, monkeypatch,
+) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "csv-stale.sqlite3"))
     client = TestClient(app)
     initial = manifest("csv-stale-plan")
