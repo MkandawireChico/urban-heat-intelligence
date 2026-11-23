@@ -179,3 +179,105 @@ def test_alert_review_history_appends_and_latest_disposition_is_returned(
     assert len(latest) == 1
     assert latest[0]["disposition"] == "action_required"
     assert latest[0]["notes"] == "Follow-up still required."
+
+def test_csv_import_preview_commit_and_batch_replay_protection(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "csv-import.sqlite3"))
+    client = TestClient(app)
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": manifest("csv-plan")}).status_code == 201
+    csv_content = (
+        "plan_id,indicator_id,date,value,source_reference,verification_method,notes\\n"
+        "csv-plan,OUT-1,2026-11-20,15,field-register,Manual count,North site\\n"
+        "csv-plan,OUT-1,2026-11-21,18,field-register,Manual count,South site\\n"
+    )
+    preview = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": ("observations.csv", csv_content, "text/csv")},
+    )
+    assert preview.status_code == 200
+    report = preview.json()
+    assert report["valid_row_count"] == 2
+    assert report["plan_version"] == 1
+    assert report["batch_id"]
+
+    committed = client.post(
+        f"/api/v1/monitoring-imports/{report['batch_id']}/commit",
+        json={"selected_row_numbers": [2, 3], "expected_version": 1},
+    )
+    assert committed.status_code == 200
+    assert committed.json()["imported_observation_count"] == 2
+    assert committed.json()["version"] == 2
+    assert committed.json()["verification_status"] == "recorded_unverified"
+
+    saved = client.get("/api/v1/monitoring-plans/csv-plan").json()
+    observations = saved["manifest"]["indicators"][0]["observations"]
+    assert [row["value"] for row in observations] == [15, 18]
+    assert all(row["verification_status"] == "recorded_unverified" for row in observations)
+    assert all("CSV import" in row["verification_method"] for row in observations)
+    assert client.get(f"/api/v1/monitoring-imports/{report['batch_id']}").json()["status"] == "committed"
+    replay = client.post(
+        f"/api/v1/monitoring-imports/{report['batch_id']}/commit",
+        json={"selected_row_numbers": [2], "expected_version": 2},
+    )
+    assert replay.status_code == 409
+
+
+def test_csv_import_rejects_duplicate_existing_observation_and_stale_preview(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "csv-stale.sqlite3"))
+    client = TestClient(app)
+    initial = manifest("csv-stale-plan")
+    initial["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 2,
+        "verification_status": "recorded_unverified",
+        "source_reference": "existing-register",
+        "verification_method": "Pending review",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": initial}).status_code == 201
+    duplicate = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": ("duplicate.csv",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
+            "csv-stale-plan,OUT-1,2026-11-20,7,register,Count\\n",
+            "text/csv")},
+    )
+    assert duplicate.status_code == 200
+    assert duplicate.json()["valid_row_count"] == 0
+    assert duplicate.json()["batch_id"] is None
+
+    fresh = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": ("fresh.csv",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
+            "csv-stale-plan,OUT-1,2026-11-21,7,register,Count\\n",
+            "text/csv")},
+    )
+    batch_id = fresh.json()["batch_id"]
+    changed = manifest("csv-stale-plan")
+    changed["indicators"][0]["observations"] = [{
+        "date": "2026-11-19", "value": 1,
+        "verification_status": "recorded_unverified",
+        "source_reference": "new-entry", "verification_method": "Manual check",
+    }]
+    assert client.put(
+        "/api/v1/monitoring-plans/csv-stale-plan",
+        json={"manifest": changed, "expected_version": 1},
+    ).status_code == 200
+    stale = client.post(
+        f"/api/v1/monitoring-imports/{batch_id}/commit",
+        json={"selected_row_numbers": [2], "expected_version": 1},
+    )
+    assert stale.status_code == 409
+
+
+def test_csv_import_requires_csv_extension_and_valid_headers(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "csv-invalid.sqlite3"))
+    client = TestClient(app)
+    wrong_extension = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": ("observations.txt", "hello", "text/plain")},
+    )
+    assert wrong_extension.status_code == 422
+    bad_headers = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": ("observations.csv", "wrong,columns\\none,two\\n", "text/csv")},
+    )
+    assert bad_headers.status_code == 422
