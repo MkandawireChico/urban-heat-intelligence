@@ -1324,7 +1324,10 @@ def commit_monitoring_import(
                     f"{row['verification_method']}"
                 ),
                 "verified_by": None,
-                "notes": f"Imported from CSV row {row['row_number']}. {row['notes'] or ''}".strip(),
+                "notes": (
+                    f"CSV row {row['row_number']} approved by {request.reviewer}: "
+                    f"{request.approval_note}. {row['notes'] or ''}"
+                ).strip(),
             })
             indicator["observations"].sort(key=lambda item: item["date"])
         saved = commit_monitoring_import_record(
