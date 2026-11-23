@@ -269,6 +269,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 minimum_valid_fraction=args.minimum_valid_fraction,
                 force=args.force,
             )
+            if result["target_valid_pixels"] == 0:
+                exit_code = 1
         elif args.command == "align-population-raster":
             from heatadapt.population_alignment import align_population_raster_to_grid
 
