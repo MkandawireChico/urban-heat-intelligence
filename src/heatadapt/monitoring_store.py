@@ -1,0 +1,242 @@
+"""Persistent, versioned monitoring records with an append-only hash chain."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_DATABASE_PATH = PROJECT_ROOT / "data" / "intervention_monitoring.sqlite3"
+
+
+class MonitoringRecordConflict(MonitoringError):
+    """Raised for duplicate IDs or stale expected versions."""
+
+
+def _database_path() -> Path:
+    configured = os.environ.get("HEATADAPT_MONITORING_DB")
+    return Path(configured).expanduser() if configured else DEFAULT_DATABASE_PATH
+
+
+@contextmanager
+def _connect() -> Iterator[sqlite3.Connection]:
+    path = _database_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(path, timeout=10)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def _canonical(value: dict[str, Any]) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _hash_event(
+    plan_id: str, version: int, action: str, manifest_json: str,
+    assessment_json: str, previous_hash: str, recorded_at: str,
+) -> str:
+    payload = {
+        "plan_id": plan_id, "version": version, "action": action,
+        "manifest_json": manifest_json, "assessment_json": assessment_json,
+        "previous_hash": previous_hash, "recorded_at": recorded_at,
+    }
+    return hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
+
+
+def _initialise(connection: sqlite3.Connection) -> None:
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS monitoring_records (
+            plan_id TEXT PRIMARY KEY,
+            current_version INTEGER NOT NULL,
+            current_hash TEXT NOT NULL,
+            manifest_json TEXT NOT NULL,
+            assessment_json TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS monitoring_events (
+            event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            plan_id TEXT NOT NULL,
+            version INTEGER NOT NULL,
+            action TEXT NOT NULL CHECK (action IN ('created', 'updated')),
+            manifest_json TEXT NOT NULL,
+            assessment_json TEXT NOT NULL,
+            previous_hash TEXT NOT NULL,
+            event_hash TEXT NOT NULL UNIQUE,
+            recorded_at TEXT NOT NULL,
+            UNIQUE(plan_id, version),
+            FOREIGN KEY(plan_id) REFERENCES monitoring_records(plan_id)
+                DEFERRABLE INITIALLY DEFERRED
+        );
+        """
+    )
+
+
+def _envelope(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "plan_id": row["plan_id"],
+        "version": row["current_version"],
+        "record_hash": row["current_hash"],
+        "manifest": json.loads(row["manifest_json"]),
+        "assessment": json.loads(row["assessment_json"]),
+    }
+
+
+def create_monitoring_record(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Validate and persist a monitoring plan as immutable version one."""
+    assessment = assess_monitoring_plan(manifest)
+    plan_id = str(manifest["plan_id"])
+    manifest_json, assessment_json = _canonical(manifest), _canonical(assessment)
+    recorded_at = datetime.now(UTC).isoformat()
+    event_hash = _hash_event(plan_id, 1, "created", manifest_json, assessment_json, "", recorded_at)
+    with _connect() as connection:
+        _initialise(connection)
+        if connection.execute(
+            "SELECT 1 FROM monitoring_records WHERE plan_id = ?", (plan_id,)
+        ).fetchone():
+            raise MonitoringRecordConflict(f"Monitoring plan ID already exists: {plan_id}")
+        connection.execute(
+            """INSERT INTO monitoring_records
+            (plan_id, current_version, current_hash, manifest_json, assessment_json)
+            VALUES (?, 1, ?, ?, ?)""",
+            (plan_id, event_hash, manifest_json, assessment_json),
+        )
+        connection.execute(
+            """INSERT INTO monitoring_events
+            (plan_id, version, action, manifest_json, assessment_json,
+             previous_hash, event_hash, recorded_at)
+            VALUES (?, 1, 'created', ?, ?, '', ?, ?)""",
+            (plan_id, manifest_json, assessment_json, event_hash, recorded_at),
+        )
+    return {
+        "plan_id": plan_id, "version": 1, "record_hash": event_hash,
+        "manifest": manifest, "assessment": assessment,
+    }
+
+
+def update_monitoring_record(
+    plan_id: str, manifest: dict[str, Any], expected_version: int,
+) -> dict[str, Any]:
+    """Append a new version, preserving prior records and rejecting stale writes."""
+    if manifest.get("plan_id") != plan_id:
+        raise MonitoringError("Path plan_id must match manifest plan_id")
+    assessment = assess_monitoring_plan(manifest)
+    manifest_json, assessment_json = _canonical(manifest), _canonical(assessment)
+    with _connect() as connection:
+        _initialise(connection)
+        connection.execute("BEGIN IMMEDIATE")
+        current = connection.execute(
+            "SELECT current_version, current_hash, manifest_json FROM monitoring_records "
+            "WHERE plan_id = ?", (plan_id,),
+        ).fetchone()
+        if current is None:
+            raise KeyError(plan_id)
+        if current["current_version"] != expected_version:
+            raise MonitoringRecordConflict(
+                f"Version conflict: expected {expected_version}, "
+                f"current version is {current['current_version']}"
+            )
+        previous_manifest = json.loads(current["manifest_json"])
+        for field in ("intervention_id", "site_id", "geography", "boundary_version"):
+            if manifest.get(field) != previous_manifest.get(field):
+                raise MonitoringError(f"{field} is immutable after plan creation")
+        version = expected_version + 1
+        previous_hash = str(current["current_hash"])
+        recorded_at = datetime.now(UTC).isoformat()
+        event_hash = _hash_event(
+            plan_id, version, "updated", manifest_json, assessment_json,
+            previous_hash, recorded_at,
+        )
+        connection.execute(
+            """INSERT INTO monitoring_events
+            (plan_id, version, action, manifest_json, assessment_json,
+             previous_hash, event_hash, recorded_at)
+            VALUES (?, ?, 'updated', ?, ?, ?, ?, ?)""",
+            (plan_id, version, manifest_json, assessment_json,
+             previous_hash, event_hash, recorded_at),
+        )
+        connection.execute(
+            """UPDATE monitoring_records SET current_version = ?, current_hash = ?,
+            manifest_json = ?, assessment_json = ? WHERE plan_id = ?""",
+            (version, event_hash, manifest_json, assessment_json, plan_id),
+        )
+    return {
+        "plan_id": plan_id, "version": version, "record_hash": event_hash,
+        "manifest": manifest, "assessment": assessment,
+    }
+
+
+def get_monitoring_record(plan_id: str) -> dict[str, Any] | None:
+    with _connect() as connection:
+        _initialise(connection)
+        row = connection.execute(
+            "SELECT * FROM monitoring_records WHERE plan_id = ?", (plan_id,)
+        ).fetchone()
+    return None if row is None else _envelope(row)
+
+
+def list_monitoring_records() -> list[dict[str, Any]]:
+    with _connect() as connection:
+        _initialise(connection)
+        rows = connection.execute(
+            "SELECT * FROM monitoring_records ORDER BY plan_id"
+        ).fetchall()
+    return [_envelope(row) for row in rows]
+
+
+def get_monitoring_history(plan_id: str) -> list[dict[str, Any]] | None:
+    with _connect() as connection:
+        _initialise(connection)
+        exists = connection.execute(
+            "SELECT 1 FROM monitoring_records WHERE plan_id = ?", (plan_id,)
+        ).fetchone()
+        if exists is None:
+            return None
+        rows = connection.execute(
+            "SELECT version, action, manifest_json, assessment_json, previous_hash, "
+            "event_hash, recorded_at FROM monitoring_events WHERE plan_id = ? ORDER BY version",
+            (plan_id,),
+        ).fetchall()
+    return [{
+        "version": row["version"], "action": row["action"],
+        "manifest": json.loads(row["manifest_json"]),
+        "assessment": json.loads(row["assessment_json"]),
+        "previous_hash": row["previous_hash"], "event_hash": row["event_hash"],
+        "recorded_at": row["recorded_at"],
+    } for row in rows]
+
+
+def verify_monitoring_history(plan_id: str) -> bool:
+    events = get_monitoring_history(plan_id)
+    if events is None or not events:
+        return False
+    previous_hash = ""
+    for expected_version, event in enumerate(events, start=1):
+        if event["version"] != expected_version or event["previous_hash"] != previous_hash:
+            return False
+        manifest_json = _canonical(event["manifest"])
+        assessment_json = _canonical(event["assessment"])
+        expected_hash = _hash_event(
+            plan_id, expected_version, event["action"], manifest_json,
+            assessment_json, previous_hash, event["recorded_at"],
+        )
+        if expected_hash != event["event_hash"]:
+            return False
+        previous_hash = expected_hash
+    current = get_monitoring_record(plan_id)
+    return current is not None and current["record_hash"] == previous_hash
