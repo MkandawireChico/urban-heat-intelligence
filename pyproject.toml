@@ -22,7 +22,9 @@ heatadapt-validate = "heatadapt.validation:main"
 heatadapt-prepare-boundary = "heatadapt.boundary:main"
 heatadapt-data-intake = "heatadapt.data_intake:main"
 heatadapt-download-landsat = "heatadapt.landsat_download:main"
-heatadapt-create-analysis-grid = "heatadapt.analysis_grid:main"\nheatadapt-assess-analysis-readiness = "heatadapt.analysis_readiness:main"
+heatadapt-create-analysis-grid = "heatadapt.analysis_grid:main"
+heatadapt-assess-analysis-readiness = "heatadapt.analysis_readiness:main"
+heatadapt-compile-ward-dataset = "heatadapt.ward_dataset:main"
 heatadapt-api = "heatadapt.api:main"
 
 [tool.setuptools.packages.find]
