@@ -110,3 +110,39 @@ def test_monitoring_alerts_api_empty_register_is_valid(tmp_path, monkeypatch) ->
     assert response.status_code == 200
     assert response.json()["status"] == "no_alerts"
     assert response.json()["alert_count"] == 0
+
+def test_monitoring_alert_review_is_persisted_and_retrievable(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "alert-review.sqlite3"))
+    client = TestClient(app)
+    data = manifest("review-plan")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-01", "value": 4,
+        "verification_status": "recorded_unverified",
+        "source_reference": "field-log",
+        "verification_method": "Awaiting source review",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    alerts = client.get("/api/v1/monitoring-alerts?as_of=2026-11-23").json()["alerts"]
+    alert = next(item for item in alerts if item["alert_type"] == "unverified_observation")
+    payload = {
+        "alert_id": alert["alert_id"], "plan_id": "review-plan",
+        "indicator_id": "OUT-1", "disposition": "action_required",
+        "reviewer": "Monitoring Officer", "notes": "Source document needs independent review.",
+    }
+    saved = client.post("/api/v1/monitoring-alert-reviews", json=payload)
+    assert saved.status_code == 201
+    assert saved.json()["disposition"] == "action_required"
+    listed = client.get("/api/v1/monitoring-alert-reviews")
+    assert listed.status_code == 200
+    assert listed.json()[0]["alert_id"] == alert["alert_id"]
+
+
+def test_monitoring_alert_review_rejects_unknown_alert(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "unknown-alert.sqlite3"))
+    payload = {
+        "alert_id": "missing", "plan_id": "unknown",
+        "indicator_id": "IND-1", "disposition": "reviewed",
+        "reviewer": "Officer", "notes": "Checked.",
+    }
+    response = TestClient(app).post("/api/v1/monitoring-alert-reviews", json=payload)
+    assert response.status_code == 404
