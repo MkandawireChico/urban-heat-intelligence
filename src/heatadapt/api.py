@@ -40,6 +40,7 @@ from heatadapt.equity import EquityObservation, calculate_equity_metric
 from heatadapt.feasibility import FeasibilityAssessmentError, assess_intervention_feasibility
 from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
+from heatadapt.portfolio import PortfolioError, optimise_portfolios
 from heatadapt.scoring import compare_weight_scenarios
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -194,6 +195,12 @@ class RankSensitivityResponse(BaseModel):
 
 class FeasibilityAssessmentRequest(BaseModel):
     """One site-specific assessment with explicit evidence and cost assumptions."""
+
+    manifest: dict[str, Any]
+
+
+class PortfolioOptimisationRequest(BaseModel):
+    """Budget, constraints and reviewed candidate assumptions for portfolio screening."""
 
     manifest: dict[str, Any]
 
@@ -1096,6 +1103,21 @@ def assess_feasibility(request: FeasibilityAssessmentRequest) -> dict[str, Any]:
     try:
         return assess_intervention_feasibility(request.manifest)
     except FeasibilityAssessmentError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post(
+    "/api/v1/interventions/portfolio-optimise",
+    response_model=dict[str, Any],
+    tags=["planning"],
+)
+def optimise_intervention_portfolios(
+    request: PortfolioOptimisationRequest,
+) -> dict[str, Any]:
+    """Enumerate reviewed portfolio alternatives under explicit constraints."""
+    try:
+        return optimise_portfolios(request.manifest)
+    except PortfolioError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
 
