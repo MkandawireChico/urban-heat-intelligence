@@ -14,6 +14,7 @@ import numpy as np
 import rasterio  # type: ignore[import-untyped]
 from rasterio.enums import Resampling  # type: ignore[import-untyped]
 from rasterio.warp import reproject, transform_bounds  # type: ignore[import-untyped]
+from pyproj import Geod
 
 POPULATION_NODATA = -99999.0
 
@@ -24,6 +25,24 @@ def _sha256(path: str | Path) -> str:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _maximum_source_cell_area_m2(dataset: Any) -> float:
+    """Return the largest geodesic source pixel area for a north-up WGS84 grid."""
+    geod = Geod(ellps="WGS84")
+    transform = dataset.transform
+    maximum_area = 0.0
+    for row in range(dataset.height):
+        top = transform.f + row * transform.e
+        bottom = top + transform.e
+        left = transform.c
+        right = left + transform.a
+        area, _ = geod.polygon_area_perimeter(
+            [left, right, right, left],
+            [top, top, bottom, bottom],
+        )
+        maximum_area = max(maximum_area, abs(float(area)))
+    return maximum_area
 
 
 def _sum_valid_population(dataset: Any) -> tuple[float, int, int]:
@@ -59,8 +78,10 @@ def align_population_raster_to_grid(
     The target raster supplies only the output CRS, transform, width and height.
     Its pixel values are not used. The full transformed source footprint must
     fit inside the target grid; otherwise alignment is rejected to prevent
-    silent population loss. GDAL's sum resampling allocates source cell totals
-    across destination cells. The report compares source and destination sums.
+    silent population loss. GDAL's sum resampling aggregates source cell totals
+    onto same-resolution or coarser destination cells. Finer target grids are
+    rejected because sum resampling would duplicate extensive values. The
+    report compares source and destination sums.
     """
     source_path = Path(population_raster_path)
     target_path = Path(target_grid_path)
@@ -132,6 +153,8 @@ def align_population_raster_to_grid(
                 raise ValueError("Population source grid must be finite, north-up and unrotated")
             if target.crs.is_geographic:
                 raise ValueError("Target analysis grid must use a projected CRS")
+            if not target.crs.axis_info or target.crs.axis_info[0].unit_conversion_factor != 1:
+                raise ValueError("Target analysis grid must use metre-based projected units")
             transform = target.transform
             if (
                 not np.isfinite(
@@ -143,6 +166,14 @@ def align_population_raster_to_grid(
                 or transform.d != 0
             ):
                 raise ValueError("Target grid must be finite, north-up and unrotated")
+            target_cell_area = abs(transform.a * transform.e)
+            maximum_source_cell_area = _maximum_source_cell_area_m2(source)
+            if target_cell_area + 1e-8 < maximum_source_cell_area:
+                raise ValueError(
+                    "Target grid is finer than the WorldPop source cells. "
+                    "Use a same-resolution or coarser analysis grid so sum resampling "
+                    "aggregates population instead of duplicating source cell totals."
+                )
             target_bounds = target.bounds
             source_bounds_target = transform_bounds(
                 source.crs,
@@ -240,6 +271,8 @@ def align_population_raster_to_grid(
                     "source_height": source.height,
                     "target_width": target.width,
                     "target_height": target.height,
+                    "maximum_source_cell_area_m2": maximum_source_cell_area,
+                    "target_cell_area_m2": target_cell_area,
                     "source_population_sum_people": source_total,
                     "aligned_population_sum_people": destination_total,
                     "population_sum_difference_people": conservation_error,
