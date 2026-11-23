@@ -130,3 +130,11 @@ def test_rejects_future_review_date(tmp_path):
     profile, manifest = _inputs(tmp_path, change)
     with pytest.raises(IndicatorReviewError, match="future"):
         assess_indicator_reviews(profile, manifest)
+
+
+def test_missing_overall_rationale_withholds_approval(tmp_path):
+    def change(review):
+        review["rationale"] = " "
+    profile, manifest = _inputs(tmp_path, change)
+    result = assess_indicator_reviews(profile, manifest)
+    assert result["status"] == "review_required"
