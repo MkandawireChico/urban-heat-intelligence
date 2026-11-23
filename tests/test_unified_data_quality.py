@@ -98,3 +98,14 @@ def test_manifest_file_is_hashed_and_compiled(tmp_path):
 
 def test_empty_manifest_is_hold():
     assert compile_unified_assessment([])["overall_status"] == "hold"
+
+
+def test_pass_with_future_review_date_is_downgraded():
+    checks = _checks()
+    checks[0]["reviewed_at"] = "2999-01-01"
+
+    report = compile_unified_assessment(checks)
+
+    assert report["overall_status"] == "review_required"
+    assert report["checks"][0]["status"] == "review_required"
+    assert report["checks"][0]["review_note"] == "Review date cannot be in the future."
