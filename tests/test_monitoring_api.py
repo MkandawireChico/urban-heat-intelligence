@@ -188,9 +188,9 @@ def test_csv_import_preview_commit_and_batch_replay_protection(tmp_path, monkeyp
     )
     assert created.status_code == 201
     csv_content = (
-        "plan_id,indicator_id,date,value,source_reference,verification_method,notes\\n"
-        "csv-plan,OUT-1,2026-11-20,15,field-register,Manual count,North site\\n"
-        "csv-plan,OUT-1,2026-11-21,18,field-register,Manual count,South site\\n"
+        "plan_id,indicator_id,date,value,source_reference,verification_method,notes\n"
+        "csv-plan,OUT-1,2026-11-20,15,field-register,Manual count,North site\n"
+        "csv-plan,OUT-1,2026-11-21,18,field-register,Manual count,South site\n"
     )
     preview = client.post(
         "/api/v1/monitoring-imports/preview",
@@ -250,8 +250,8 @@ def test_csv_import_rejects_duplicate_existing_observation_and_stale_preview(
     duplicate = client.post(
         "/api/v1/monitoring-imports/preview",
         files={"file": ("duplicate.csv",
-            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
-            "csv-stale-plan,OUT-1,2026-11-20,7,register,Count\\n",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+            "csv-stale-plan,OUT-1,2026-11-20,7,register,Count\n",
             "text/csv")},
     )
     assert duplicate.status_code == 200
@@ -261,8 +261,8 @@ def test_csv_import_rejects_duplicate_existing_observation_and_stale_preview(
     fresh = client.post(
         "/api/v1/monitoring-imports/preview",
         files={"file": ("fresh.csv",
-            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
-            "csv-stale-plan,OUT-1,2026-11-21,7,register,Count\\n",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+            "csv-stale-plan,OUT-1,2026-11-21,7,register,Count\n",
             "text/csv")},
     )
     batch_id = fresh.json()["batch_id"]
@@ -296,7 +296,7 @@ def test_csv_import_requires_csv_extension_and_valid_headers(tmp_path, monkeypat
     assert wrong_extension.status_code == 422
     bad_headers = client.post(
         "/api/v1/monitoring-imports/preview",
-        files={"file": ("observations.csv", "wrong,columns\\none,two\\n", "text/csv")},
+        files={"file": ("observations.csv", "wrong,columns\none,two\n", "text/csv")},
     )
     assert bad_headers.status_code == 422
 
@@ -310,8 +310,8 @@ def test_csv_import_requires_explicit_reviewer_approval(tmp_path, monkeypatch) -
         "/api/v1/monitoring-imports/preview",
         files={"file": (
             "approval.csv",
-            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
-            "approval-plan,OUT-1,2026-11-20,7,register,Count\\n",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+            "approval-plan,OUT-1,2026-11-20,7,register,Count\n",
             "text/csv",
         )},
     ).json()
