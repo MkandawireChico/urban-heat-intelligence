@@ -32,6 +32,30 @@ type Assessment = {
   };
   limitations: string[];
 };
+type ExtraIndicator = {
+  indicator_id: string; indicator_type: "output" | "outcome"; name: string; unit: string;
+  measurement_method: string; data_source: string; collection_frequency: string;
+  responsible_party: string; target_direction: "higher" | "lower" | "monitor_only";
+  baseline_status: "measured" | "unavailable" | "not_applicable";
+  baseline_date: string; baseline_value: string; baseline_source: string;
+  target_date: string; target_value: string; target_rationale: string;
+  observations: Observation[];
+  draft_date: string; draft_value: string; draft_source: string;
+  draft_method: string; draft_status: "recorded_unverified" | "verified"; draft_reviewer: string;
+};
+
+function emptyExtraIndicator(index: number): ExtraIndicator {
+  return {
+    indicator_id: `IND-${String(index).padStart(2, "0")}`, indicator_type: "output",
+    name: "", unit: "", measurement_method: "", data_source: "",
+    collection_frequency: "Monthly", responsible_party: "", target_direction: "higher",
+    baseline_status: "unavailable", baseline_date: "", baseline_value: "",
+    baseline_source: "", target_date: "", target_value: "", target_rationale: "",
+    observations: [], draft_date: today, draft_value: "", draft_source: "",
+    draft_method: "", draft_status: "recorded_unverified", draft_reviewer: "",
+  };
+}
+
 type MonitoringRecord = { plan_id: string; version: number; record_hash: string; manifest: Record<string, unknown>; assessment: Assessment };
 type HistoryEvent = { version: number; action: string; recorded_at: string; event_hash: string; assessment: Assessment };
 type HistoryItem = { id: number; savedAt: string; assessment: Assessment };
@@ -72,6 +96,7 @@ export default function InterventionMonitoringWorkbench() {
   const [verifiedBy, setVerifiedBy] = useState("");
   const [observationNotes, setObservationNotes] = useState("");
   const [observations, setObservations] = useState<Observation[]>([]);
+  const [extraIndicators, setExtraIndicators] = useState<ExtraIndicator[]>([]);
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [records, setRecords] = useState<MonitoringRecord[]>([]);
@@ -102,7 +127,7 @@ export default function InterventionMonitoringWorkbench() {
     setMethod(""); setSource(""); setFrequency("Monthly"); setResponsible("");
     setDirection("higher"); setBaselineStatus("unavailable"); setBaselineDate("");
     setBaselineValue(""); setBaselineSource(""); setTargetDate(""); setTargetValue("");
-    setTargetRationale(""); setObservations([]); setAssessment(null);
+    setTargetRationale(""); setObservations([]); setExtraIndicators([]); setAssessment(null);
     setCurrentVersion(null); setCurrentHash(""); setAuditHistory([]); setError(""); setStorageError("");
   }
 
@@ -146,6 +171,19 @@ export default function InterventionMonitoringWorkbench() {
       setBaselineSource(indicator.baseline.source_reference ?? "");
       setTargetDate(indicator.target.date); setTargetValue(String(indicator.target.value));
       setTargetRationale(indicator.target.rationale); setObservations(indicator.observations);
+      setExtraIndicators(manifest.indicators.slice(1).map((item, index) => ({
+        ...emptyExtraIndicator(index + 2),
+        indicator_id: item.indicator_id, indicator_type: item.indicator_type,
+        name: item.name, unit: item.unit, measurement_method: item.measurement_method,
+        data_source: item.data_source, collection_frequency: item.collection_frequency,
+        responsible_party: item.responsible_party,
+        target_direction: item.target_direction as ExtraIndicator["target_direction"],
+        baseline_status: item.baseline.status, baseline_date: item.baseline.date ?? "",
+        baseline_value: item.baseline.value === null ? "" : String(item.baseline.value),
+        baseline_source: item.baseline.source_reference ?? "",
+        target_date: item.target.date, target_value: String(item.target.value),
+        target_rationale: item.target.rationale, observations: item.observations,
+      })));
       setAssessment(record.assessment); setCurrentVersion(record.version); setCurrentHash(record.record_hash);
       setAuditHistory(audit.events); setHistory([]);
       if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
@@ -170,6 +208,35 @@ export default function InterventionMonitoringWorkbench() {
     const baseline = baselineStatus === "measured"
       ? { status: baselineStatus, date: baselineDate, value: Number(baselineValue), source_reference: baselineSource.trim() }
       : { status: baselineStatus, date: null, value: null, source_reference: null };
+    const indicators = [{
+      indicator_id: indicatorId.trim(),
+      indicator_type: indicatorType,
+      name: name.trim(),
+      unit: unit.trim(),
+      measurement_method: method.trim(),
+      data_source: source.trim(),
+      collection_frequency: frequency.trim(),
+      responsible_party: responsible.trim(),
+      target_direction: direction,
+      baseline,
+      target: { date: targetDate, value: Number(targetValue), rationale: targetRationale.trim() },
+      observations,
+    }, ...extraIndicators.map(item => ({
+      indicator_id: item.indicator_id.trim(),
+      indicator_type: item.indicator_type,
+      name: item.name.trim(),
+      unit: item.unit.trim(),
+      measurement_method: item.measurement_method.trim(),
+      data_source: item.data_source.trim(),
+      collection_frequency: item.collection_frequency.trim(),
+      responsible_party: item.responsible_party.trim(),
+      target_direction: item.target_direction,
+      baseline: item.baseline_status === "measured"
+        ? { status: item.baseline_status, date: item.baseline_date, value: Number(item.baseline_value), source_reference: item.baseline_source.trim() }
+        : { status: item.baseline_status, date: null, value: null, source_reference: null },
+      target: { date: item.target_date, value: Number(item.target_value), rationale: item.target_rationale.trim() },
+      observations: item.observations,
+    }))];
     const manifest = {
       schema_version: "1.0",
       plan_id: planId.trim(),
@@ -180,20 +247,7 @@ export default function InterventionMonitoringWorkbench() {
       geography: geography.trim(),
       boundary_version: boundaryVersion.trim(),
       evidence_references: evidenceRefs.split("\n").map(value => value.trim()).filter(Boolean),
-      indicators: [{
-        indicator_id: indicatorId.trim(),
-        indicator_type: indicatorType,
-        name: name.trim(),
-        unit: unit.trim(),
-        measurement_method: method.trim(),
-        data_source: source.trim(),
-        collection_frequency: frequency.trim(),
-        responsible_party: responsible.trim(),
-        target_direction: direction,
-        baseline,
-        target: { date: targetDate, value: Number(targetValue), rationale: targetRationale.trim() },
-        observations,
-      }],
+      indicators,
     };
     try {
       const response = await fetch(
@@ -258,6 +312,53 @@ export default function InterventionMonitoringWorkbench() {
         <label>Responsible organisation/person<input required value={responsible} onChange={event => setResponsible(event.target.value)}/></label>
         <label>Target direction<select value={direction} onChange={event => setDirection(event.target.value)}><option value="higher">Higher is preferred</option><option value="lower">Lower is preferred</option><option value="monitor_only">Monitor without direction</option></select></label>
       </div></div>
+      <div className="quality-form-section">
+        <div className="monitoring-section-title"><div><h3>Additional indicators</h3><p>Each indicator has its own definition, baseline, target and observation log.</p></div><button type="button" className="button button--secondary" onClick={() => setExtraIndicators(items => [...items, emptyExtraIndicator(items.length + 2)])}><Plus size={15}/> Add indicator</button></div>
+        {extraIndicators.map((item, index) => <div className="monitoring-extra-indicator" key={item.indicator_id + "-" + index}>
+          <div className="monitoring-section-title"><div><strong>Indicator {index + 2}</strong><span>{item.indicator_id || "New indicator"}</span></div><button type="button" className="button button--secondary" onClick={() => setExtraIndicators(items => items.filter((_, row) => row !== index))}>Remove</button></div>
+          <div className="quality-fields">
+            <label>Indicator ID<input required value={item.indicator_id} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, indicator_id: event.target.value} : row))}/></label>
+            <label>Type<select value={item.indicator_type} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, indicator_type: event.target.value as "output" | "outcome"} : row))}><option value="output">Output</option><option value="outcome">Outcome</option></select></label>
+            <label>Name<input required value={item.name} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, name: event.target.value} : row))}/></label>
+            <label>Unit<input required value={item.unit} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, unit: event.target.value} : row))}/></label>
+            <label>Measurement method<input required value={item.measurement_method} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, measurement_method: event.target.value} : row))}/></label>
+            <label>Data source<input required value={item.data_source} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, data_source: event.target.value} : row))}/></label>
+            <label>Frequency<input required value={item.collection_frequency} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, collection_frequency: event.target.value} : row))}/></label>
+            <label>Responsible party<input required value={item.responsible_party} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, responsible_party: event.target.value} : row))}/></label>
+            <label>Target direction<select value={item.target_direction} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, target_direction: event.target.value as ExtraIndicator["target_direction"]} : row))}><option value="higher">Higher preferred</option><option value="lower">Lower preferred</option><option value="monitor_only">Monitor only</option></select></label>
+            <label>Baseline status<select value={item.baseline_status} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, baseline_status: event.target.value as ExtraIndicator["baseline_status"]} : row))}><option value="unavailable">Unavailable</option><option value="measured">Measured</option><option value="not_applicable">Not applicable</option></select></label>
+            {item.baseline_status === "measured" && <>
+              <label>Baseline date<input type="date" required value={item.baseline_date} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, baseline_date: event.target.value} : row))}/></label>
+              <label>Baseline value<input type="number" step="any" required value={item.baseline_value} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, baseline_value: event.target.value} : row))}/></label>
+              <label>Baseline source<input required value={item.baseline_source} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, baseline_source: event.target.value} : row))}/></label>
+            </>}
+            <label>Target date<input type="date" required value={item.target_date} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, target_date: event.target.value} : row))}/></label>
+            <label>Target value<input type="number" step="any" required value={item.target_value} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, target_value: event.target.value} : row))}/></label>
+            <label className="quality-field-wide">Target rationale<input required value={item.target_rationale} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, target_rationale: event.target.value} : row))}/></label>
+          </div>
+          <div className="quality-fields monitoring-extra-observation">
+            <label>Observation date<input type="date" value={item.draft_date} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_date: event.target.value} : row))}/></label>
+            <label>Value<input type="number" step="any" value={item.draft_value} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_value: event.target.value} : row))}/></label>
+            <label>Source reference<input value={item.draft_source} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_source: event.target.value} : row))}/></label>
+            <label>Verification method<input value={item.draft_method} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_method: event.target.value} : row))}/></label>
+            <label>Verification<select value={item.draft_status} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_status: event.target.value as ExtraIndicator["draft_status"]} : row))}><option value="recorded_unverified">Unverified</option><option value="verified">Verified</option></select></label>
+            {item.draft_status === "verified" && <label>Reviewer<input value={item.draft_reviewer} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_reviewer: event.target.value} : row))}/></label>}
+            <div className="quality-field-wide monitoring-observation-actions"><button type="button" className="button button--secondary" onClick={() => {
+              const value = Number(item.draft_value);
+              if (!item.draft_date || !item.draft_value.trim() || !Number.isFinite(value) || !item.draft_source.trim() || !item.draft_method.trim() || (item.draft_status === "verified" && !item.draft_reviewer.trim())) {
+                setError(`Complete the observation fields for ${item.indicator_id} before adding it.`); return;
+              }
+              if (item.observations.some(row => row.date === item.draft_date)) {
+                setError(`Indicator ${item.indicator_id} already has an observation on this date.`); return;
+              }
+              const observation: Observation = {date: item.draft_date, value, source_reference: item.draft_source.trim(), verification_method: item.draft_method.trim(), verification_status: item.draft_status, verified_by: item.draft_status === "verified" ? item.draft_reviewer.trim() : null, notes: null};
+              setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, observations: [...row.observations, observation].sort((a,b) => a.date.localeCompare(b.date)), draft_value: "", draft_source: "", draft_method: "", draft_reviewer: ""} : row));
+              setError("");
+            }}><Plus size={14}/> Add observation for {item.indicator_id}</button><span>{item.observations.length} observations</span></div>
+          </div>
+          {item.observations.map(row => <div className="monitoring-observation" key={row.date}><div><strong>{row.date}</strong><span>{row.source_reference}</span></div><b>{row.value.toLocaleString()} {item.unit}</b><em>{row.verification_status.replace("_", " ")}</em><button type="button" onClick={() => setExtraIndicators(rows => rows.map((entry, i) => i === index ? {...entry, observations: entry.observations.filter(observation => observation.date !== row.date)} : entry))} aria-label={`Remove ${item.indicator_id} observation from ${row.date}`}><Trash2 size={14}/></button></div>)}
+        </div>)}
+      </div>
       <div className="quality-form-section"><h3>Baseline and target</h3><div className="quality-fields">
         <label>Baseline status<select value={baselineStatus} onChange={event => setBaselineStatus(event.target.value as typeof baselineStatus)}><option value="unavailable">Unavailable</option><option value="measured">Measured</option><option value="not_applicable">Not applicable</option></select></label>
         {baselineStatus === "measured" && <>
