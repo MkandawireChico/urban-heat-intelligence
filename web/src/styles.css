@@ -223,6 +223,12 @@
 .monitoring-import-rejected{background:#fff0ec;color:#a34d37}
 .monitoring-import-commit{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .monitoring-import-commit span{font-size:10px;color:var(--muted);font-family:monospace}
-.monitoring-import-commit button{padding:9px 13px;border:0;border-radius:8px;background:var(--accent);color:white;font:600 11px inherit;cursor:pointer}
+.monitoring-import-commit button{padding:9px 13px;border:0;border-radius:8px;background:var(--accent);color:white;font:inherit;font-size:11px;font-weight:600;cursor:pointer}
 .monitoring-import-commit button:disabled{opacity:.45;cursor:not-allowed}
 .monitoring-import-limitations{margin:0;padding-left:18px;color:var(--muted);font-size:10px;line-height:1.6}
+
+.monitoring-import-table td small{color:var(--muted)}
+.monitoring-import-approval{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.monitoring-import-approval label{display:grid;gap:5px;color:var(--muted);font-size:10px}
+.monitoring-import-approval input{min-width:0;width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--canvas);color:var(--ink);font:inherit}
+@media(max-width:560px){.monitoring-import-approval{grid-template-columns:1fr}}
