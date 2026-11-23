@@ -165,3 +165,28 @@ def test_minimum_observations_must_be_within_input_count(tmp_path):
             tmp_path / "count.tif",
             minimum_observations=3,
         )
+
+
+def test_median_composite_preserves_measurement_semantics(tmp_path):
+    first = tmp_path / "first-lst.tif"
+    second = tmp_path / "second-lst.tif"
+    _write(first, [[30, 31], [32, 33]])
+    _write(second, [[31, 32], [33, 34]])
+    for path in (first, second):
+        with rasterio.open(path, "r+") as dataset:
+            dataset.update_tags(
+                1,
+                units="degrees_Celsius",
+                quantity="satellite_land_surface_temperature",
+                source_product="Landsat Collection 2 Level-2",
+            )
+    median_composite(
+        [first, second],
+        tmp_path / "median.tif",
+        tmp_path / "counts.tif",
+    )
+    with rasterio.open(tmp_path / "median.tif") as dataset:
+        tags = dataset.tags(1)
+        assert tags["units"] == "degrees_Celsius"
+        assert tags["quantity"] == "satellite_land_surface_temperature"
+        assert tags["source_product"] == "Landsat Collection 2 Level-2"
