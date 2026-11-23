@@ -39,7 +39,7 @@ heatadapt-compare-indicator-profiles \
   --output reports/indicator-comparison.json
 ```
 
-The output reports compatibility blockers and caveats. For eligible pairs, it calculates right-minus-left values by stable area ID only where both records are observed and both coverage fractions meet the operator-selected threshold. A measured zero remains a valid value. Missing, suppressed, not-calculable and quality-hold records are excluded rather than filled.
+The output reports compatibility blockers and caveats. An eligible comparison with excluded areas receives `review_required` status, even when the indicator definitions themselves are compatible. For eligible pairs, it calculates right-minus-left values by stable area ID only where both records are observed and both coverage fractions meet the operator-selected threshold. A measured zero remains a valid value. Missing, suppressed, not-calculable and quality-hold records are excluded rather than filled.
 
 ## Interpretation limits
 
