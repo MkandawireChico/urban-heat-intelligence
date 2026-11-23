@@ -309,7 +309,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                     json.dumps(result, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8",
                 )
-            if result["alignment_status"] == "hold":
+            if (
+                result["alignment_status"] == "hold"
+                or result["valid_data_assessment"] == "hold"
+            ):
                 exit_code = 1
         elif args.command == "inspect-worldpop-raster":
             from heatadapt.raster import inspect_worldpop_population_raster
