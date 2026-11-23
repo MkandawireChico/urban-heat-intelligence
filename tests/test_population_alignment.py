@@ -47,7 +47,7 @@ def test_population_alignment_conserves_population_and_updates_sidecar(tmp_path)
     target = tmp_path / "target.tif"
     sidecar = tmp_path / "population.tif.json"
     output = tmp_path / "aligned.tif"
-    source_transform = from_origin(33.7, -15.8, 0.01, 0.01)
+    source_transform = from_origin(33.7, -15.8, 0.001, 0.001)
     target_transform = from_origin(33.7, -15.8, 0.005, 0.005)
     _write_raster(population, [[1, 3], [0, 2]], crs="EPSG:4326", transform=source_transform)
     # Use a target grid whose projected bounds fully contain the transformed source.
@@ -55,13 +55,13 @@ def test_population_alignment_conserves_population_and_updates_sidecar(tmp_path)
         from rasterio.warp import transform_bounds
 
         bounds = transform_bounds(source.crs, "EPSG:32736", *source.bounds, densify_pts=21)
-    target_width = int(np.ceil((bounds[2] - bounds[0]) / 1000))
-    target_height = int(np.ceil((bounds[3] - bounds[1]) / 1000))
+    target_width = int(np.ceil((bounds[2] - bounds[0]) / 250))
+    target_height = int(np.ceil((bounds[3] - bounds[1]) / 250))
     _write_raster(
         target,
         np.zeros((target_height, target_width)),
         crs="EPSG:32736",
-        transform=from_origin(bounds[0], bounds[3], 1000, 1000),
+        transform=from_origin(bounds[0], bounds[3], 250, 250),
     )
     _sidecar(population, sidecar)
 
@@ -93,13 +93,13 @@ def test_population_alignment_rejects_target_that_would_clip_source(tmp_path):
         population,
         [[1, 2], [3, 4]],
         crs="EPSG:4326",
-        transform=from_origin(33.7, -15.8, 0.01, 0.01),
+        transform=from_origin(33.7, -15.8, 0.001, 0.001),
     )
     _write_raster(
         target,
         [[0]],
         crs="EPSG:32736",
-        transform=from_origin(788000, 8253000, 100, 100),
+        transform=from_origin(788000, 8253000, 250, 250),
     )
     _sidecar(population, sidecar)
 
@@ -120,13 +120,13 @@ def test_population_alignment_rejects_stale_population_sidecar(tmp_path):
         population,
         [[1, 2], [3, 4]],
         crs="EPSG:4326",
-        transform=from_origin(33.7, -15.8, 0.01, 0.01),
+        transform=from_origin(33.7, -15.8, 0.001, 0.001),
     )
     _write_raster(
         target,
         np.zeros((10, 10)),
         crs="EPSG:32736",
-        transform=from_origin(787000, 8254000, 1000, 1000),
+        transform=from_origin(787000, 8254000, 250, 250),
     )
     _sidecar(population, sidecar)
     sidecar.write_text(sidecar.read_text().replace("population", "other"), encoding="utf-8")
@@ -148,19 +148,19 @@ def test_population_alignment_keeps_valid_zero_population_distinct(tmp_path):
         population,
         [[0, 0], [0, 0]],
         crs="EPSG:4326",
-        transform=from_origin(33.7, -15.8, 0.01, 0.01),
+        transform=from_origin(33.7, -15.8, 0.001, 0.001),
     )
     with rasterio.open(population) as source:
         from rasterio.warp import transform_bounds
 
         bounds = transform_bounds(source.crs, "EPSG:32736", *source.bounds, densify_pts=21)
-    width = int(np.ceil((bounds[2] - bounds[0]) / 1000))
-    height = int(np.ceil((bounds[3] - bounds[1]) / 1000))
+    width = int(np.ceil((bounds[2] - bounds[0]) / 250))
+    height = int(np.ceil((bounds[3] - bounds[1]) / 250))
     _write_raster(
         target,
         np.zeros((height, width)),
         crs="EPSG:32736",
-        transform=from_origin(bounds[0], bounds[3], 1000, 1000),
+        transform=from_origin(bounds[0], bounds[3], 250, 250),
     )
     _sidecar(population, sidecar)
 
@@ -184,19 +184,19 @@ def test_population_alignment_cli_writes_report(tmp_path):
         population,
         [[1, 2], [3, 4]],
         crs="EPSG:4326",
-        transform=from_origin(33.7, -15.8, 0.01, 0.01),
+        transform=from_origin(33.7, -15.8, 0.001, 0.001),
     )
     with rasterio.open(population) as source:
         from rasterio.warp import transform_bounds
 
         bounds = transform_bounds(source.crs, "EPSG:32736", *source.bounds, densify_pts=21)
-    width = int(np.ceil((bounds[2] - bounds[0]) / 1000))
-    height = int(np.ceil((bounds[3] - bounds[1]) / 1000))
+    width = int(np.ceil((bounds[2] - bounds[0]) / 250))
+    height = int(np.ceil((bounds[3] - bounds[1]) / 250))
     _write_raster(
         target,
         np.zeros((height, width)),
         crs="EPSG:32736",
-        transform=from_origin(bounds[0], bounds[3], 1000, 1000),
+        transform=from_origin(bounds[0], bounds[3], 250, 250),
     )
     _sidecar(population, sidecar)
 
@@ -223,19 +223,19 @@ def test_population_alignment_excludes_nodata_but_retains_valid_zero(tmp_path):
         population,
         [[0, -99999], [3, 2]],
         crs="EPSG:4326",
-        transform=from_origin(33.7, -15.8, 0.01, 0.01),
+        transform=from_origin(33.7, -15.8, 0.001, 0.001),
     )
     with rasterio.open(population) as source:
         from rasterio.warp import transform_bounds
 
         bounds = transform_bounds(source.crs, "EPSG:32736", *source.bounds, densify_pts=21)
-    width = int(np.ceil((bounds[2] - bounds[0]) / 1000))
-    height = int(np.ceil((bounds[3] - bounds[1]) / 1000))
+    width = int(np.ceil((bounds[2] - bounds[0]) / 250))
+    height = int(np.ceil((bounds[3] - bounds[1]) / 250))
     _write_raster(
         target,
         np.zeros((height, width)),
         crs="EPSG:32736",
-        transform=from_origin(bounds[0], bounds[3], 1000, 1000),
+        transform=from_origin(bounds[0], bounds[3], 250, 250),
     )
     _sidecar(population, sidecar)
 
