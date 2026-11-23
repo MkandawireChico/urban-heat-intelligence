@@ -67,7 +67,9 @@ def align_population_raster_to_grid(
     if output.resolve() in {source_path.resolve(), target_path.resolve()}:
         raise ValueError("Output path must differ from both input rasters")
     if not source_path.is_file() or not target_path.is_file() or not sidecar_path.is_file():
-        raise FileNotFoundError("Population raster, target grid and population sidecar are required")
+        raise FileNotFoundError(
+            "Population raster, target grid and population sidecar are required"
+        )
     if not force and (output.exists() or output_sidecar.exists()):
         raise FileExistsError(f"Output raster or sidecar already exists: {output}")
     with sidecar_path.open(encoding="utf-8") as stream:
@@ -94,7 +96,9 @@ def align_population_raster_to_grid(
     try:
         with rasterio.open(source_path) as source, rasterio.open(target_path) as target:
             if source.count != 1 or target.count < 1:
-                raise ValueError("Population source and target grid must each contain a raster band")
+                raise ValueError(
+                    "Population source and target grid must each contain a raster band"
+                )
             if source.crs is None or target.crs is None:
                 raise ValueError("Both source population and target grid must declare a CRS")
             if source.nodata is None:
@@ -130,8 +134,8 @@ def align_population_raster_to_grid(
                 or source_bounds_target[3] > target_bounds.top + tolerance_y
             ):
                 raise ValueError(
-                    "Target grid does not fully contain the transformed population raster footprint; "
-                    "expand the target grid to avoid losing population"
+                    "Target grid does not fully contain the transformed population "
+                    "raster footprint; expand the target grid to avoid losing population"
                 )
             source_total, source_valid, source_zero = _sum_valid_population(source)
             if source_valid == 0:
@@ -180,8 +184,8 @@ def align_population_raster_to_grid(
                     source_population_crs=source.crs.to_string(),
                     target_grid_sha256=_sha256(target_path),
                     interpretation_limit=(
-                        "Modelled population estimates redistributed by area-overlap sum resampling; "
-                        "not census counts"
+                        "Modelled population estimates redistributed by area-overlap "
+                        "sum resampling; not census counts"
                     ),
                 )
             with rasterio.open(raster_temp) as aligned:
@@ -225,9 +229,11 @@ def align_population_raster_to_grid(
                     "full_source_footprint_contained": True,
                     "limitations": [
                         "Population values are modelled estimates, not census counts.",
-                        "Sum resampling redistributes cell totals by spatial overlap; it does not create new demographic information.",
+                        "Sum resampling redistributes cell totals by spatial overlap; "
+                        "it does not create new demographic information.",
                         "Target grid must fully contain the transformed source raster footprint.",
-                        "Alignment does not validate source authority, temporal fitness or boundary legality.",
+                        "Alignment does not validate source authority, temporal fitness "
+                        "or boundary legality.",
                         "NoData remains distinct from valid zero population.",
                         "Grid alignment does not establish personal heat exposure or health risk.",
                     ],
