@@ -13,8 +13,7 @@ from typing import Any
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
 from rasterio.enums import Resampling  # type: ignore[import-untyped]
-from rasterio.warp import transform_bounds  # type: ignore[import-untyped]
-from rasterio.windows import Window  # type: ignore[import-untyped]
+from rasterio.warp import reproject, transform_bounds  # type: ignore[import-untyped]
 
 POPULATION_NODATA = -99999.0
 
@@ -159,7 +158,7 @@ def align_population_raster_to_grid(
                     np.full((target.height, target.width), POPULATION_NODATA, dtype=np.float64),
                     1,
                 )
-                rasterio.warp.reproject(
+                reproject(
                     source=rasterio.band(source, 1),
                     destination=rasterio.band(destination, 1),
                     src_transform=source.transform,
@@ -191,7 +190,9 @@ def align_population_raster_to_grid(
                 )
                 conservation_error = destination_total - source_total
                 relative_error = (
-                    abs(conservation_error) / source_total if source_total > 0 else abs(conservation_error)
+                    abs(conservation_error) / source_total
+                    if source_total > 0
+                    else abs(conservation_error)
                 )
                 if not math.isfinite(destination_total) or relative_error > 1e-5:
                     raise ValueError(
