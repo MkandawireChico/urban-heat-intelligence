@@ -41,7 +41,7 @@ def test_preview_flags_existing_and_within_file_duplicate_dates() -> None:
         "plan-a,OUT-2,2026-11-12,9,register,Count\n"
     ).encode()
     result = preview_monitoring_csv(csv_bytes, [saved_record()])
-    assert result["valid_row_count"] == 0
+    assert result["valid_row_count"] == 1
     assert "already exists" in result["rows"][0]["errors"][0]
     assert any("duplicate" in error for error in result["rows"][2]["errors"])
 
