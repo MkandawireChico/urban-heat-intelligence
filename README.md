@@ -358,3 +358,19 @@ heatadapt-summarise-lst-trends \
 ```
 
 The report includes slope distributions, positive/negative/near-zero pixel counts, mean R-squared, valid trend coverage and raster-footprint coverage. Coverage is spatial raster support, not population coverage. Partial raster footprints and insufficient valid pixels are flagged. See [planning-area trend summaries](docs/TREND_AREA_SUMMARIES.md).
+
+
+### Multi-source heat and vulnerability indicator profile
+
+Compile source-backed heat hazard, population exposure, social vulnerability, adaptive capacity and access indicators into a provenance-linked area profile:
+
+```bash
+heatadapt-compile-indicator-profile \
+  indicator-manifest.json \
+  reviewed_areas.geojson \
+  --id-field ward_code \
+  --json-output reports/heat-vulnerability-profile.json \
+  --csv-output reports/heat-vulnerability-profile.csv
+```
+
+Each indicator retains its unit, source/version, reference period, spatial method, boundary version, missingness and coverage. The compiler verifies source and boundary checksums and stable area IDs. It deliberately does not normalise, impute, weight, rank or calculate a composite risk score. See [indicator profile specification](docs/INDICATOR_PROFILES.md) and [manifest schema](schemas/indicator-profile-manifest.schema.json).
