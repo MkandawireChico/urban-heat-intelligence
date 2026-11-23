@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -186,12 +187,15 @@ def compare_indicator_profiles(
                 coverage_ok = (
                     isinstance(lcoverage, (int, float)) and not isinstance(lcoverage, bool)
                     and isinstance(rcoverage, (int, float)) and not isinstance(rcoverage, bool)
+                    and math.isfinite(lcoverage) and math.isfinite(rcoverage)
                     and lcoverage >= minimum_coverage and rcoverage >= minimum_coverage
                 )
                 valid_values = (
                     lstatus == "observed" and rstatus == "observed"
                     and isinstance(lvalue, (int, float)) and not isinstance(lvalue, bool)
+                    and math.isfinite(lvalue)
                     and isinstance(rvalue, (int, float)) and not isinstance(rvalue, bool)
+                    and math.isfinite(rvalue)
                 )
                 if not coverage_ok or not valid_values:
                     status = "not_comparable_for_area"
