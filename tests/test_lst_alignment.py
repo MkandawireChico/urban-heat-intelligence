@@ -173,3 +173,24 @@ def test_landsat_aggregation_cli_writes_outputs_and_report(tmp_path):
     assert (tmp_path / "lst_aggregated_valid_fraction.tif").exists()
     assert (tmp_path / "lst_aggregated.tif.json").exists()
 
+def test_rejects_target_grid_finer_in_one_dimension_even_when_area_is_coarser(tmp_path):
+    source = tmp_path / "lst.tif"
+    target = tmp_path / "anisotropic_grid.tif"
+    _write_lst(source, np.full((4, 4), 30.0))
+    _write_grid(target, width=2, height=1, pixel_size=60)
+    with rasterio.open(
+        target,
+        "w",
+        driver="GTiff",
+        width=4,
+        height=1,
+        count=1,
+        dtype="uint8",
+        crs="EPSG:32736",
+        transform=from_origin(788000, 8253000, 15, 60),
+    ) as dataset:
+        dataset.write(np.zeros((1, 4), dtype="uint8"), 1)
+
+    with pytest.raises(ValueError, match="finer than the Landsat source"):
+        aggregate_landsat_lst_to_grid(source, target, tmp_path / "out.tif")
+
