@@ -66,9 +66,14 @@ def _compatibility(
 ) -> tuple[str, list[str], list[str]]:
     blockers: list[str] = []
     caveats: list[str] = []
-    exact_fields = ("domain", "unit", "spatial_method", "boundary_version")
+    exact_fields = (
+        "domain", "unit", "spatial_method", "boundary_version",
+        "construct_id", "spatial_resolution", "temporal_granularity",
+    )
     for field in exact_fields:
-        if left.get(field) != right.get(field):
+        if not left.get(field) or not right.get(field):
+            blockers.append(f"{field} is required for comparison")
+        elif left.get(field) != right.get(field):
             blockers.append(f"{field} differs")
     if intent == "same_period":
         if left.get("reference_period") != right.get("reference_period"):
@@ -92,8 +97,6 @@ def _compatibility(
         raise IndicatorComparisonError(
             "intent must be 'same_period' or 'temporal_change'"
         )
-    if left.get("temporal_granularity") != right.get("temporal_granularity"):
-        blockers.append("temporal_granularity differs or is undeclared")
     if left.get("source_id") != right.get("source_id"):
         caveats.append("Source identifiers differ; source-method equivalence needs review.")
     if left.get("source_version") != right.get("source_version"):
@@ -117,6 +120,12 @@ def compare_indicator_profiles(
     for profile in (left_profile, right_profile):
         if profile.get("record_type") != "multi_source_heat_vulnerability_profile":
             raise IndicatorComparisonError("Unsupported profile record type")
+    if left_review.get("record_type") != "indicator_review_assessment" or right_review.get("record_type") != "indicator_review_assessment":
+        raise IndicatorComparisonError("Review inputs must be indicator review assessment outputs")
+    if left_review.get("profile_sha256") != _sha256(left_raw):
+        raise IndicatorComparisonError("Left review assessment is not bound to the left profile")
+    if right_review.get("profile_sha256") != _sha256(right_raw):
+        raise IndicatorComparisonError("Right review assessment is not bound to the right profile")
     if request.get("schema_version") != "1.0":
         raise IndicatorComparisonError("Comparison request schema_version must be 1.0")
     comparisons = request.get("comparisons")
