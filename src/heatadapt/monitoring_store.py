@@ -69,6 +69,15 @@ def _initialise(connection: sqlite3.Connection) -> None:
             manifest_json TEXT NOT NULL,
             assessment_json TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS monitoring_import_batches (
+            batch_id TEXT PRIMARY KEY,
+            plan_id TEXT NOT NULL,
+            csv_sha256 TEXT NOT NULL,
+            preview_json TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('ready_for_review', 'committed')),
+            created_at TEXT NOT NULL,
+            committed_at TEXT
+        );
         CREATE TABLE IF NOT EXISTS monitoring_alert_reviews (
             review_id INTEGER PRIMARY KEY AUTOINCREMENT,
             alert_id TEXT NOT NULL,
@@ -306,3 +315,54 @@ def list_monitoring_alert_reviews() -> list[dict[str, Any]]:
                ORDER BY reviewed_at DESC"""
         ).fetchall()
     return [dict(row) for row in rows]
+
+def stage_monitoring_import(
+    batch_id: str, plan_id: str, csv_sha256: str, preview: dict[str, Any],
+) -> dict[str, Any]:
+    """Persist a validated import preview until reviewed or committed."""
+    created_at = datetime.now(UTC).isoformat()
+    preview_json = _canonical(preview)
+    with _connect() as connection:
+        _initialise(connection)
+        connection.execute(
+            """INSERT INTO monitoring_import_batches
+            (batch_id, plan_id, csv_sha256, preview_json, status, created_at)
+            VALUES (?, ?, ?, ?, 'ready_for_review', ?)""",
+            (batch_id, plan_id, csv_sha256, preview_json, created_at),
+        )
+    return {
+        "batch_id": batch_id, "plan_id": plan_id, "csv_sha256": csv_sha256,
+        "status": "ready_for_review", "created_at": created_at,
+    }
+
+
+def get_monitoring_import(batch_id: str) -> dict[str, Any] | None:
+    """Retrieve a persisted import preview and its current review state."""
+    with _connect() as connection:
+        _initialise(connection)
+        row = connection.execute(
+            "SELECT * FROM monitoring_import_batches WHERE batch_id = ?",
+            (batch_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "batch_id": row["batch_id"], "plan_id": row["plan_id"],
+        "csv_sha256": row["csv_sha256"],
+        "preview": json.loads(row["preview_json"]), "status": row["status"],
+        "created_at": row["created_at"], "committed_at": row["committed_at"],
+    }
+
+
+def mark_monitoring_import_committed(batch_id: str) -> bool:
+    """Mark a reviewed batch as consumed, preventing repeat application."""
+    committed_at = datetime.now(UTC).isoformat()
+    with _connect() as connection:
+        _initialise(connection)
+        cursor = connection.execute(
+            """UPDATE monitoring_import_batches
+               SET status = 'committed', committed_at = ?
+               WHERE batch_id = ? AND status = 'ready_for_review'""",
+            (committed_at, batch_id),
+        )
+    return cursor.rowcount == 1
