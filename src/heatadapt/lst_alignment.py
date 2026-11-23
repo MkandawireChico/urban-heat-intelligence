@@ -224,7 +224,12 @@ def aggregate_landsat_lst_to_grid(
                         & (coverage_values >= 0)
                         & (coverage_values <= 1)
                     )
-                    accepted = coverage_valid & (coverage_values > 0)
+                    any_valid_support = coverage_valid & (coverage_values > 0)
+                    if not any_valid_support.any():
+                        raise ValueError(
+                            "No target analysis cells have valid Landsat temperature support"
+                        )
+                    accepted = any_valid_support.copy()
                     if minimum_valid_fraction is not None:
                         accepted &= coverage_values >= minimum_valid_fraction
                     temperature_values[~accepted] = -9999.0
