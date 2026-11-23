@@ -374,3 +374,17 @@ heatadapt-compile-indicator-profile \
 ```
 
 Each indicator retains its unit, source/version, reference period, spatial method, boundary version, missingness and coverage. The compiler verifies source and boundary checksums and stable area IDs. It deliberately does not normalise, impute, weight, rank or calculate a composite risk score. See [indicator profile specification](docs/INDICATOR_PROFILES.md) and [manifest schema](schemas/indicator-profile-manifest.schema.json).
+
+
+### Indicator appraisal and screening gate
+
+Review each compiled indicator against source authority, construct validity, geographic allocation, temporal relevance, denominator integrity, privacy and ethics, uncertainty, representativeness, transferability and decision relevance.
+
+```bash
+heatadapt-review-indicators \
+  reports/heat-vulnerability-profile.json \
+  indicator-review.json \
+  --output reports/indicator-review-assessment.json
+```
+
+A failed critical criterion rejects the indicator for the reviewed profile. Concerns or unassessed criteria prevent approval. Complete documented passes with a named reviewer and review date produce `approved_for_screening`, not scientific validation or policy endorsement. See [indicator review framework](docs/INDICATOR_REVIEW.md) and [review manifest schema](schemas/indicator-review-manifest.schema.json).
