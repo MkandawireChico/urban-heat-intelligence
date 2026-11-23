@@ -165,6 +165,7 @@ def aggregate_landsat_lst_to_grid(
                     dtype="uint8",
                     nodata=None,
                     compress="deflate",
+                    predictor=2,
                 )
                 with rasterio.open(valid_temp, "w", **validity_profile) as validity:
                     valid_source_pixels = 0
@@ -234,6 +235,8 @@ def aggregate_landsat_lst_to_grid(
                         "method": "GDAL average resampling of valid Celsius LST pixels",
                         "source_lst_sha256": _sha256(source_path),
                         "target_grid_sha256": _sha256(target_path),
+                        "source_dataset_tags": source.tags(),
+                        "source_band_tags": tags,
                         "source_crs": source.crs.to_string(),
                         "target_crs": target.crs.to_string(),
                         "source_width": source.width,
@@ -280,6 +283,8 @@ def aggregate_landsat_lst_to_grid(
                             "contained in the source footprint.",
                         ],
                     }
+                    temperature_dst.update_tags(**source.tags())
+                    temperature_dst.update_tags(1, **tags)
                     temperature_dst.update_tags(
                         1,
                         units="degrees_Celsius",
