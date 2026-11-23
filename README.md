@@ -456,3 +456,4 @@ indicators, each with its own baseline, target and observation log. Plans
 retain up to 50 indicators and 500 observations per indicator. See
 [monitoring and evaluation](docs/INTERVENTION_MONITORING.md).
 The Monitoring workspace includes site and indicator summaries, single-indicator observation timelines, verification and missing-data reporting, and a CSV extract of saved monitoring records. See [monitoring analytics](docs/INTERVENTION_MONITORING.md).
+Monitoring follow-up alerts now flag missing observations, overdue supported collection intervals, unverified submissions and directional changes for human review. Reviewer dispositions are stored as append-only records. These prompts do not establish intervention failure or effectiveness. See [monitoring alerts and review workflow](docs/INTERVENTION_MONITORING.md).
