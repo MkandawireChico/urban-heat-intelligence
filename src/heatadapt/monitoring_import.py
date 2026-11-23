@@ -8,7 +8,9 @@ import math
 from datetime import date
 from typing import Any
 
-from heatadapt.monitoring import MonitoringError
+class MonitoringImportError(ValueError):
+    """Invalid CSV import content or row selection."""
+
 
 MAX_CSV_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 1000
@@ -24,23 +26,23 @@ def preview_monitoring_csv(
 ) -> dict[str, Any]:
     """Validate a CSV against current saved plans without changing observations."""
     if not content:
-        raise MonitoringError("CSV file is empty")
+        raise MonitoringImportError("CSV file is empty")
     if len(content) > MAX_CSV_BYTES:
-        raise MonitoringError("CSV exceeds the 5 MiB upload limit")
+        raise MonitoringImportError("CSV exceeds the 5 MiB upload limit")
     try:
         decoded = content.decode("utf-8-sig")
     except UnicodeDecodeError as error:
-        raise MonitoringError("CSV must use UTF-8 encoding") from error
+        raise MonitoringImportError("CSV must use UTF-8 encoding") from error
     reader = csv.DictReader(io.StringIO(decoded, newline=""))
     headers = reader.fieldnames
     if not headers or any(not item or not item.strip() for item in headers):
-        raise MonitoringError("CSV must contain non-empty column headers")
+        raise MonitoringImportError("CSV must contain non-empty column headers")
     if len(set(headers)) != len(headers):
-        raise MonitoringError("CSV contains duplicate column headers")
+        raise MonitoringImportError("CSV contains duplicate column headers")
     missing = REQUIRED_COLUMNS - set(headers)
     unknown = set(headers) - REQUIRED_COLUMNS - OPTIONAL_COLUMNS
     if missing or unknown:
-        raise MonitoringError(
+        raise MonitoringImportError(
             f"CSV headers invalid; missing={sorted(missing)}, unknown={sorted(unknown)}"
         )
     plan_lookup = {record["plan_id"]: record for record in records}
@@ -49,7 +51,7 @@ def preview_monitoring_csv(
     plan_ids: set[str] = set()
     for row_number, raw in enumerate(reader, start=2):
         if row_number > MAX_ROWS + 1:
-            raise MonitoringError(f"CSV exceeds the {MAX_ROWS}-row limit")
+            raise MonitoringImportError(f"CSV exceeds the {MAX_ROWS}-row limit")
         if raw is None or not any((value or "").strip() for value in raw.values()):
             continue
         row: dict[str, Any] = {"row_number": row_number, "status": "rejected", "errors": []}
@@ -113,7 +115,7 @@ def preview_monitoring_csv(
             row["status"] = "valid"
         rows.append(row)
     if not rows:
-        raise MonitoringError("CSV contains no observation rows")
+        raise MonitoringImportError("CSV contains no observation rows")
     nonblank_plan_ids = {value for value in plan_ids if value}
     if len(nonblank_plan_ids) > 1:
         for row in rows:
@@ -148,11 +150,11 @@ def select_import_rows(
 ) -> list[dict[str, Any]]:
     """Return selected valid rows, rejecting duplicates and invalid selections."""
     if not selected_row_numbers or len(set(selected_row_numbers)) != len(selected_row_numbers):
-        raise MonitoringError("Select one or more unique CSV row numbers")
+        raise MonitoringImportError("Select one or more unique CSV row numbers")
     valid = {
         row["row_number"]: row for row in preview["rows"] if row["status"] == "valid"
     }
     unknown = set(selected_row_numbers) - set(valid)
     if unknown:
-        raise MonitoringError(f"Selected rows are not valid: {sorted(unknown)}")
+        raise MonitoringImportError(f"Selected rows are not valid: {sorted(unknown)}")
     return [valid[number] for number in selected_row_numbers]
