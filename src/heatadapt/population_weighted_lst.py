@@ -110,8 +110,8 @@ def summarise_population_weighted_lst_by_area(
             or population.transform != temperature.transform
         ):
             raise ValueError(
-                "Population and LST rasters must have exactly matching CRS, dimensions and transform; "
-                "prepare and document alignment before analysis"
+                "Population and LST rasters must have exactly matching CRS, dimensions "
+                "and transform; prepare and document alignment before analysis"
             )
 
         lst_hash = _sha256(lst_raster_path)
