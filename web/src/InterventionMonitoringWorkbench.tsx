@@ -81,37 +81,6 @@ export default function InterventionMonitoringWorkbench() {
     return `${observations.length} observations · ${verified} verified`;
   }, [observations]);
 
-  function addObservation(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    const value = Number(observationValue);
-    if (!Number.isFinite(value) || !observationDate || !observationSource.trim() || !verificationMethod.trim()) {
-      setError("Enter a valid value, date, source reference and verification method.");
-      return;
-    }
-    if (observations.some(row => row.date === observationDate)) {
-      setError("An observation already exists for this date. Use a different date.");
-      return;
-    }
-    if (verificationStatus === "verified" && !verifiedBy.trim()) {
-      setError("Name the reviewer before marking an observation verified.");
-      return;
-    }
-    setObservations(rows => [...rows, {
-      date: observationDate,
-      value,
-      verification_status: verificationStatus,
-      source_reference: observationSource.trim(),
-      verification_method: verificationMethod.trim(),
-      verified_by: verificationStatus === "verified" ? verifiedBy.trim() : null,
-      notes: observationNotes.trim() || null,
-    }].sort((a, b) => a.date.localeCompare(b.date)));
-    setObservationValue("");
-    setObservationSource("");
-    setVerificationMethod("");
-    setVerifiedBy("");
-    setObservationNotes("");
-  }
 
   async function compileAssessment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -213,12 +182,6 @@ export default function InterventionMonitoringWorkbench() {
           <label>Verification method<input required value={verificationMethod} onChange={event => setVerificationMethod(event.target.value)}/></label>
           <label className="quality-field-wide">Notes<textarea rows={2} value={observationNotes} onChange={event => setObservationNotes(event.target.value)}/></label>
         </div>
-        <div className="monitoring-add-row"><button type="button" className="button button--secondary" onClick={event => {
-          const form = event.currentTarget.closest("form");
-          if (!form) return;
-          const submitEvent = new Event("submit", { bubbles: true, cancelable: true });
-          form.dispatchEvent(submitEvent);
-        }} disabled> </button></div>
       </div>
       <div className="monitoring-observation-actions"><button type="button" className="button button--secondary" onClick={() => {
         const value = Number(observationValue);
