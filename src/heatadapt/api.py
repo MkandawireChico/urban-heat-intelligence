@@ -21,7 +21,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from heatadapt.catalogue import load_catalogue
-from heatadapt.data_quality import assess_metadata
+from heatadapt.data_quality import (
+    UnifiedAssessmentError,
+    assess_metadata,
+    compile_unified_assessment,
+)
 from heatadapt.decision_log import (
     DecisionConflictError,
     DecisionRecordError,
@@ -295,6 +299,33 @@ class DecisionHistoryResponse(BaseModel):
     decision_id: str
     verified: bool
     events: list[DecisionHistoryEvent]
+
+
+class UnifiedQualityCheckInput(BaseModel):
+    """One reviewed, operator-supplied quality attestation."""
+
+    check_id: str = Field(min_length=1, max_length=120)
+    category: Literal[
+        "boundary",
+        "raster_compatibility",
+        "provenance",
+        "temporal",
+        "units",
+        "coverage",
+        "analytical_fitness",
+    ]
+    status: Literal["passed", "review_required", "hold", "not_assessed"]
+    source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    summary: str = Field(min_length=1, max_length=2000)
+    limitations: list[str] = Field(default_factory=list, max_length=50)
+    reviewed_by: str | None = Field(default=None, max_length=200)
+    reviewed_at: str | None = Field(default=None, max_length=10)
+
+
+class UnifiedQualityAssessmentRequest(BaseModel):
+    """Seven-category assessment manifest submitted for conservative compilation."""
+
+    checks: list[UnifiedQualityCheckInput] = Field(max_length=7)
 
 
 class DataQualityAssessmentRequest(BaseModel):
