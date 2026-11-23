@@ -62,6 +62,8 @@ def test_alignment_holds_when_all_areas_are_outside_raster(tmp_path):
     assert report["alignment_status"] == "hold"
     assert report["areas"][0]["status"] == "outside_raster"
     assert report["areas"][0]["area_coverage_fraction"] == 0.0
+    assert report["areas"][0]["valid_data_status"] == "no_raster_pixels"
+    assert report["valid_data_assessment"] == "hold"
 
 
 def test_alignment_records_crs_mismatch_without_changing_source_crs(tmp_path):
