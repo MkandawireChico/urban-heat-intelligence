@@ -121,7 +121,7 @@ def test_multiple_indicators_keep_independent_baselines_targets_and_observations
     data = manifest()
     second = dict(data["indicators"][0])
     second.update({
-        "indicator_id": "OUT-02", "name": "Shade structures installed",
+        "indicator_id": "OUT-02", "indicator_type": "outcome", "name": "Shade structures installed",
         "unit": "structures", "baseline": {
             "status": "unavailable", "date": None, "value": None,
             "source_reference": None,
@@ -137,7 +137,8 @@ def test_multiple_indicators_keep_independent_baselines_targets_and_observations
     data["indicators"].append(second)
     result = assess_monitoring_plan(data)
     assert result["summary"]["indicator_count"] == 2
-    assert result["summary"]["output_indicator_count"] == 2
+    assert result["summary"]["output_indicator_count"] == 1
+    assert result["summary"]["outcome_indicator_count"] == 1
     first_result, second_result = result["indicators"]
     assert first_result["baseline"]["value"] == 0
     assert first_result["observation_count"] == 0
