@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 from heatadapt.monitoring_import import (
     MonitoringImportError, preview_monitoring_csv, select_import_rows,
 )
@@ -124,3 +126,20 @@ def test_preview_rejects_malformed_csv_quoting() -> None:
         assert "structure is invalid" in str(error)
     else:
         raise AssertionError("Malformed CSV quoting should be rejected")
+
+def test_preview_respects_per_indicator_observation_limit() -> None:
+    record = saved_record()
+    record["manifest"]["indicators"][1]["observations"] = [
+        {
+            "date": (date(2024, 1, 1) + timedelta(days=index)).isoformat(),
+            "value": index,
+        }
+        for index in range(500)
+    ]
+    csv_bytes = (
+        "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
+        "plan-a,OUT-2,2026-11-12,8,register,Count\\n"
+    ).encode()
+    result = preview_monitoring_csv(csv_bytes, [record])
+    assert result["valid_row_count"] == 0
+    assert "500-observation limit" in result["rows"][0]["errors"][0]
