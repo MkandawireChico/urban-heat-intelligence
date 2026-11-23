@@ -653,3 +653,28 @@ area has valid pixels. The command exits non-zero for a geometric hold or a
 valid-data hold. The report inspects band 1 only and does not verify positional
 accuracy, establish boundary authority or approve a dataset for analysis. A
 fully aligned result is not a data-quality certification.
+
+## Population-weighted satellite surface-temperature screening
+
+The `summarise-population-weighted-lst` command calculates a per-area indicator by weighting each valid Landsat surface-temperature pixel by the modelled WorldPop people-per-cell value at the same pixel:
+
+`sum(population_cell × LST_cell) / sum(population_cell)`
+
+Both input rasters must already share exactly the same CRS, dimensions and affine transform. The population raster must be a single-band floating-point EPSG:4326 WorldPop people-per-cell layer with declared NoData. Its JSON provenance sidecar is required and must match the raster checksum and identify the population layer. The LST raster must be a single-band floating-point Celsius raster produced by the project pipeline and tagged as satellite land-surface temperature. The command does not reproject, resample, interpolate or repair either raster. Prepare and document any alignment as a separate, reviewed processing step before running the indicator.
+
+Example:
+
+```bash
+heatadapt-validate summarise-population-weighted-lst \
+  data/processed/worldpop-aligned.tif \
+  data/processed/landsat-lst-aligned.tif \
+  data/boundaries/approved-wards.geojson \
+  --id-field ward_code \
+  --population-metadata-sidecar data/processed/worldpop-aligned.tif.json \
+  --output reports/population-weighted-lst.json
+```
+
+The report distinguishes valid population support from jointly valid population-and-temperature support. It records valid population pixels, jointly valid pixels, valid modelled population, represented modelled population, the population support fraction, valid zero-population pixels and the population-weighted Celsius indicator. NoData and non-finite values are excluded. Valid zero-population cells remain valid but contribute zero weight. A zero denominator produces a null indicator, never zero degrees.
+
+This is a population-weighted satellite surface-temperature screening indicator. It is not a measure of personal exposure, indoor temperature, air temperature, health risk or clinical outcome. WorldPop values are modelled estimates, not census counts. The population support fraction describes the share of valid modelled population represented by jointly valid raster cells; it does not establish measured population coverage. Cloud and QA masks can create spatially uneven missingness. Review acquisition dates, population reference year, boundary authority, alignment provenance and analytical fitness before comparing areas. Overlapping polygons can count the same raster cells more than once.
+
