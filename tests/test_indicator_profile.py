@@ -138,3 +138,35 @@ def test_writer_keeps_missing_values_blank_and_protects_outputs(tmp_path):
     assert rows[1]["lst_mean"] == ""
     with pytest.raises(FileExistsError):
         write_indicator_profile(profile, json_path, csv_path)
+
+
+def test_rejects_value_present_for_non_observed_status(tmp_path):
+    manifest_path, boundary, manifest = _manifest(tmp_path)
+    source = tmp_path / "lst.csv"
+    _write_csv(source, [
+        {"ward_code": "W1", "value": "30", "status": "missing", "coverage": "1"},
+    ])
+    manifest["indicators"][0]["source_sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(IndicatorIntegrationError, match="numeric value.*status"):
+        compile_indicator_profile(manifest_path, boundary, id_field="ward_code")
+
+
+def test_rejects_boundary_checksum_mismatch(tmp_path):
+    manifest_path, boundary, manifest = _manifest(tmp_path)
+    manifest["boundary_sha256"] = "0" * 64
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(IndicatorIntegrationError, match="Boundary checksum"):
+        compile_indicator_profile(manifest_path, boundary, id_field="ward_code")
+
+
+def test_rejects_invalid_coverage_fraction(tmp_path):
+    manifest_path, boundary, manifest = _manifest(tmp_path)
+    source = tmp_path / "lst.csv"
+    _write_csv(source, [
+        {"ward_code": "W1", "value": "30", "status": "observed", "coverage": "1.2"},
+    ])
+    manifest["indicators"][0]["source_sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(IndicatorIntegrationError, match="coverage must be between"):
+        compile_indicator_profile(manifest_path, boundary, id_field="ward_code")
