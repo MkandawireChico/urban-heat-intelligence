@@ -46,7 +46,7 @@ type ExtraIndicator = {
 
 function emptyExtraIndicator(index: number): ExtraIndicator {
   return {
-    indicator_id: `IND-${String(index).padStart(2, "0")}`, indicator_type: "output",
+    indicator_id: `IND-${Date.now()}-${index}`, indicator_type: "output",
     name: "", unit: "", measurement_method: "", data_source: "",
     collection_frequency: "Monthly", responsible_party: "", target_direction: "higher",
     baseline_status: "unavailable", baseline_date: "", baseline_value: "",
@@ -313,7 +313,7 @@ export default function InterventionMonitoringWorkbench() {
         <label>Target direction<select value={direction} onChange={event => setDirection(event.target.value)}><option value="higher">Higher is preferred</option><option value="lower">Lower is preferred</option><option value="monitor_only">Monitor without direction</option></select></label>
       </div></div>
       <div className="quality-form-section">
-        <div className="monitoring-section-title"><div><h3>Additional indicators</h3><p>Each indicator has its own definition, baseline, target and observation log.</p></div><button type="button" className="button button--secondary" onClick={() => setExtraIndicators(items => [...items, emptyExtraIndicator(items.length + 2)])}><Plus size={15}/> Add indicator</button></div>
+        <div className="monitoring-section-title"><div><h3>Additional indicators</h3><p>Each indicator has its own definition, baseline, target and observation log.</p></div><button type="button" className="button button--secondary" disabled={extraIndicators.length >= 49} onClick={() => setExtraIndicators(items => [...items, emptyExtraIndicator(items.length + 2)])}><Plus size={15}/> Add indicator</button></div>
         {extraIndicators.map((item, index) => <div className="monitoring-extra-indicator" key={item.indicator_id + "-" + index}>
           <div className="monitoring-section-title"><div><strong>Indicator {index + 2}</strong><span>{item.indicator_id || "New indicator"}</span></div><button type="button" className="button button--secondary" onClick={() => setExtraIndicators(items => items.filter((_, row) => row !== index))}>Remove</button></div>
           <div className="quality-fields">
