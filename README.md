@@ -457,3 +457,5 @@ retain up to 50 indicators and 500 observations per indicator. See
 [monitoring and evaluation](docs/INTERVENTION_MONITORING.md).
 The Monitoring workspace includes site and indicator summaries, single-indicator observation timelines, verification and missing-data reporting, and a CSV extract of saved monitoring records. See [monitoring analytics](docs/INTERVENTION_MONITORING.md).
 Monitoring follow-up alerts now flag missing observations, overdue supported collection intervals, unverified submissions and directional changes for human review. Reviewer dispositions are stored as append-only records. These prompts do not establish intervention failure or effectiveness. See [monitoring alerts and review workflow](docs/INTERVENTION_MONITORING.md).
+
+Field monitoring observations now support controlled CSV intake. Uploads receive a row-level preview, plan and indicator matching, duplicate checks, source validation and named reviewer approval before selected rows are appended. Imported measurements always enter as unverified and retain the CSV checksum and batch reference. See [monitoring CSV import](docs/INTERVENTION_MONITORING.md).
