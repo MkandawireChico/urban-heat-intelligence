@@ -321,3 +321,20 @@ heatadapt-compare-lst-periods \
 ```
 
 The output is comparison minus baseline and retains only pixels with sufficient valid observations in both periods. Same-month windows reduce seasonal mismatch but do not establish a long-term trend or causal cooling effect. See [the temporal comparison specification](docs/TEMPORAL_COMPARISON.md).
+
+
+### Multi-year Landsat surface-temperature trend screening
+
+Prepare annual composites from the same calendar window and create a manifest referencing each annual LST raster and its observation-count raster. Then calculate per-pixel descriptive linear slopes:
+
+```bash
+heatadapt-trend-lst \
+  annual-periods.json \
+  lst_trend_celsius_per_year.tif \
+  valid_year_count.tif \
+  trend_r_squared.tif \
+  --minimum-observations 3 \
+  --minimum-years 4
+```
+
+The engine requires at least three annual periods, identical date-window boundaries, exact shared raster grids and Celsius satellite-LST tags. It emits slope, valid-year count and R-squared rasters. R-squared is a fit descriptor, not a significance test. The output is not climate attribution or causal cooling evidence. See [the temporal trend specification](docs/TEMPORAL_TREND.md).
