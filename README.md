@@ -424,3 +424,23 @@ The portfolio engine enumerates budget-constrained combinations of screened inte
 ## Portfolio uncertainty stress testing
 
 Compare intervention portfolio alternatives under declared changes to budget, lifecycle cost, benefit assumptions, feasibility and geographic constraints. Scenario recurrence is a count of declared scenarios, not a probability. See [portfolio stress testing](docs/PORTFOLIO_STRESS_TESTING.md) and `schemas/intervention-portfolio-stress.schema.json`.
+
+
+
+## Intervention monitoring and evaluation
+
+Register output and outcome indicators for a specific intervention site,
+link the plan to its feasibility assessment and optional decision record,
+and track dated baselines, targets and observations:
+
+```bash
+heatadapt-assess-intervention-monitoring monitoring-plan.json \
+  --output reports/monitoring-assessment.json
+```
+
+The monitoring compiler preserves unavailable baselines as null, records
+observation verification status and identifies the latest observation. It
+does not claim delivery, target attainment, cooling benefit or health impact.
+The API endpoint is `POST /api/v1/interventions/monitoring-assess`. See
+[the monitoring and evaluation framework](docs/INTERVENTION_MONITORING.md)
+and [the manifest schema](schemas/intervention-monitoring-manifest.schema.json).
