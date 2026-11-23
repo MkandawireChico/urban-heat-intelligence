@@ -68,7 +68,9 @@ def test_update_appends_version_and_preserves_history(database) -> None:
     assert result["version"] == 2
     assert len(get_monitoring_history("persistent-001")) == 2
     assert verify_monitoring_history("persistent-001")
-    assert get_monitoring_record("persistent-001")["assessment"]["indicators"][0]["latest_observation"]["value"] == 0
+    latest = get_monitoring_record("persistent-001")
+    assert latest is not None
+    assert latest["assessment"]["indicators"][0]["latest_observation"]["value"] == 0
 
 
 def test_stale_version_is_rejected(database) -> None:
