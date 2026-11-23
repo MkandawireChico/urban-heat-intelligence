@@ -26,6 +26,10 @@ type Preview = {
   row_count: number;
   valid_row_count: number;
   rejected_row_count: number;
+  capacity_warnings: Array<{
+    indicator_id: string; indicator_name: string;
+    remaining_capacity: number; valid_rows_offered: number; message: string;
+  }>;
   rows: PreviewRow[];
   limitations: string[];
 };
@@ -132,6 +136,11 @@ export default function MonitoringImportWorkbench({
         <div><b>{preview.rejected_row_count}</b><span>Rejected</span></div>
         <div><b>{preview.row_count}</b><span>CSV rows</span></div>
       </div>
+      {preview.capacity_warnings.length > 0 && <div className="monitoring-import-capacity">
+        {preview.capacity_warnings.map(item => <p key={item.indicator_id}>
+          <strong>{item.indicator_name} ({item.indicator_id}):</strong> {item.message}
+        </p>)}
+      </div>}
       <div className="monitoring-import-select-actions">
         <label><input type="checkbox" checked={preview.valid_row_count > 0 && selected.length === preview.valid_row_count} onChange={event => setSelected(event.target.checked ? preview.rows.filter(row => row.status === "valid").map(row => row.row_number) : [])}/> Select all valid rows</label>
         <span>{selected.length} selected</span>
