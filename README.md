@@ -283,3 +283,24 @@ heatadapt-assess-analysis-readiness \
 ```
 
 The assessment requires exact grid equality across the template, population, LST and LST support-fraction rasters. It verifies sidecar checksums and target-grid provenance, then reports per-area valid population cells, valid LST cells and source-pixel support. `ready_for_review` is not scientific approval. Missing support triggers review or hold. See [the analysis readiness specification](docs/ANALYSIS_READINESS.md).
+
+
+### Ward-level analytical screening dataset
+
+After preparing the shared analysis grid and running the spatial readiness assessment, compile the descriptive ward dataset:
+
+```bash
+heatadapt-compile-ward-dataset \
+  data/processed/analysis_grid.tif \
+  data/boundaries/approved_wards.geojson \
+  data/processed/population_aligned.tif \
+  data/processed/population_aligned.tif.json \
+  data/processed/lst_aggregated.tif \
+  data/processed/lst_aggregated.tif.json \
+  data/processed/lst_aggregated_valid_fraction.tif \
+  --id-field ward_code \
+  --json-output reports/ward-screening.json \
+  --csv-output reports/ward-screening.csv
+```
+
+The compiler joins ward-level modelled population, satellite LST and population-weighted LST summaries by the declared unique area identifier. It preserves missingness, valid-cell support, source year, units and checksums. A spatial hold stops compilation. Review-required datasets are retained but the command exits non-zero. See [the ward dataset specification](docs/WARD_ANALYTICAL_DATASET.md).
