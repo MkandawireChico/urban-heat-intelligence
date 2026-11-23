@@ -35,6 +35,7 @@ def _read_manifest(path: Path) -> tuple[list[dict[str, Any]], dict[int, Path], d
     lst_paths: dict[int, Path] = {}
     count_paths: dict[int, Path] = {}
     month_sets: list[set[int]] = []
+    date_windows: list[tuple[tuple[int, int], tuple[int, int]]] = []
     for item in periods:
         if not isinstance(item, dict):
             raise ValueError("Each period entry must be an object")
@@ -50,6 +51,7 @@ def _read_manifest(path: Path) -> tuple[list[dict[str, Any]], dict[int, Path], d
             raise ValueError("Each date window must be valid and contained within its declared year")
         months = set(range(start.month, end.month + 1)) if start.year == end.year else set()
         month_sets.append(months)
+        date_windows.append(((start.month, start.day), (end.month, end.day)))
         if year in lst_paths:
             raise ValueError(f"Duplicate annual period: {year}")
         if not lst.is_file() or not count.is_file():
@@ -69,8 +71,13 @@ def _read_manifest(path: Path) -> tuple[list[dict[str, Any]], dict[int, Path], d
         })
     if len(set(lst_paths)) != len(records):
         raise ValueError("Annual years must be unique")
+    all_inputs = list(lst_paths.values()) + list(count_paths.values())
+    if len({item.resolve() for item in all_inputs}) != len(all_inputs):
+        raise ValueError("Every annual LST and count input must be a distinct file")
     if len(set().union(*month_sets)) == 0 or any(months != month_sets[0] for months in month_sets[1:]):
         raise ValueError("All annual periods must cover the same calendar months")
+    if any(window != date_windows[0] for window in date_windows[1:]):
+        raise ValueError("Annual periods must use identical start and end month/day boundaries")
     years = sorted(lst_paths)
     if years != [record["year"] for record in records]:
         raise ValueError("Manifest periods must be ordered by ascending year")
@@ -127,6 +134,8 @@ def calculate_lst_trend(
             for source in (lst, count):
                 if source.count != 1 or source.crs is None or source.nodata is None:
                     raise ValueError("Every annual raster must have one band, CRS and declared NoData")
+            if count.dtypes[0] not in {"uint8", "uint16", "uint32", "int16", "int32", "int64"}:
+                raise ValueError("Observation-count rasters must use an integer data type")
                 if (source.width, source.height, source.crs, source.transform) != grid:
                     raise ValueError("All annual LST and count rasters must share an exact grid")
             tags = lst.tags(1)
@@ -138,6 +147,10 @@ def calculate_lst_trend(
             path.parent.mkdir(parents=True, exist_ok=True)
         valid_trend_pixels = 0
         total_pixels = reference.width * reference.height
+        grid_metadata = {
+            "crs": str(reference.crs), "width": reference.width, "height": reference.height,
+            "transform": list(reference.transform),
+        }
         with rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True):
             with rasterio.open(temporary[0], "w", **{**profile, "dtype": "float32", "nodata": -9999.0}) as slope_dst, \
                  rasterio.open(temporary[1], "w", **{**profile, "dtype": "uint16", "nodata": 0}) as count_dst, \
@@ -150,6 +163,8 @@ def calculate_lst_trend(
                         observations = count.read(1, window=window, masked=True)
                         data = np.asarray(values.data, dtype=np.float64)
                         counts = np.asarray(observations.data)
+                        if np.any((~np.ma.getmaskarray(observations)) & (counts < 0)):
+                            raise ValueError("Observation counts must not be negative")
                         valid = (
                             ~np.ma.getmaskarray(values)
                             & np.isfinite(data)
@@ -216,16 +231,17 @@ def calculate_lst_trend(
         for path in temporary:
             path.unlink(missing_ok=True)
 
+    first_start = date.fromisoformat(records[0]["start_date"])
+    first_end = date.fromisoformat(records[0]["end_date"])
     return {
         "record_type": "multi_year_satellite_lst_trend_screening",
         "status": "review_required" if valid_trend_pixels else "hold",
         "period_count": len(records),
         "first_year": records[0]["year"],
         "last_year": records[-1]["year"],
-        "calendar_months": sorted(set(range(
-            date.fromisoformat(records[0]["start_date"]).month,
-            date.fromisoformat(records[0]["end_date"]).month + 1,
-        ))),
+        "calendar_months": sorted(set(range(first_start.month, first_end.month + 1))),
+        "annual_window": {"start_month_day": first_start.strftime("%m-%d"),
+                          "end_month_day": first_end.strftime("%m-%d")},
         "minimum_observations_per_period_pixel": minimum_observations,
         "minimum_years_per_pixel": minimum_years,
         "valid_trend_pixels": valid_trend_pixels,
@@ -235,8 +251,7 @@ def calculate_lst_trend(
             "sha256": {path.name: _sha256(path) for path in outputs},
         },
         "input_periods": records,
-        "grid": {"crs": str(reference.crs), "width": reference.width, "height": reference.height,
-                 "transform": list(reference.transform)},
+        "grid": grid_metadata,
         "limitations": [
             "The fitted slope is a descriptive linear association, not a statistically tested trend or climate attribution.",
             "Annual composites must use comparable scene selection, processing, QA, temporal windows and measurement units.",
