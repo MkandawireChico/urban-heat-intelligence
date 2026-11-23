@@ -41,6 +41,7 @@ from heatadapt.feasibility import FeasibilityAssessmentError, assess_interventio
 from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.portfolio import PortfolioError, optimise_portfolios
+from heatadapt.portfolio_stress import PortfolioStressError, stress_test_portfolios
 from heatadapt.scoring import compare_weight_scenarios
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -201,6 +202,12 @@ class FeasibilityAssessmentRequest(BaseModel):
 
 class PortfolioOptimisationRequest(BaseModel):
     """Budget, constraints and reviewed candidate assumptions for portfolio screening."""
+
+    manifest: dict[str, Any]
+
+
+class PortfolioStressTestRequest(BaseModel):
+    """Base portfolio request and declared stress scenarios."""
 
     manifest: dict[str, Any]
 
@@ -1118,6 +1125,21 @@ def optimise_intervention_portfolios(
     try:
         return optimise_portfolios(request.manifest)
     except PortfolioError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post(
+    "/api/v1/interventions/portfolio-stress-test",
+    response_model=dict[str, Any],
+    tags=["planning"],
+)
+def stress_test_intervention_portfolios(
+    request: PortfolioStressTestRequest,
+) -> dict[str, Any]:
+    """Compare portfolio frontiers under analyst-declared stress scenarios."""
+    try:
+        return stress_test_portfolios(request.manifest)
+    except PortfolioStressError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
 
