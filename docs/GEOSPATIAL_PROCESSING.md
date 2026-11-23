@@ -693,7 +693,7 @@ heatadapt-validate align-population-raster \
   --boundary data/boundaries/approved_study_area.geojson
 ```
 
-The operation uses GDAL sum resampling for people-per-cell values. Sum resampling allocates source cell totals to destination cells according to spatial overlap. It is appropriate for an extensive per-cell count, unlike bilinear interpolation of cell totals. The command refuses to proceed unless the transformed source raster footprint fits fully inside the target grid. Expand the target grid first if it would clip any part of the population raster.
+The source must be a single-band floating-point EPSG:4326 WorldPop raster with a declared finite NoData value. The operation uses GDAL sum resampling for people-per-cell values. Sum resampling allocates source cell totals to destination cells according to spatial overlap. It is appropriate for an extensive per-cell count, unlike bilinear interpolation of cell totals. The command refuses to proceed unless the transformed source raster footprint fits fully inside the target grid. Expand the target grid first if it would clip any part of the population raster.
 
 The output is float64 and carries a new JSON sidecar. The sidecar retains the original WorldPop request and boundary provenance, updates the output raster checksum, and records the source and target checksums, CRS, dimensions, resampling method and population-sum comparison. A relative sum difference above 0.00001 causes a hold and no final output is published. Existing outputs are not overwritten unless `--force` is explicitly supplied.
 
