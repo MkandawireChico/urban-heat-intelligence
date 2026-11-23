@@ -7,7 +7,7 @@ The comparison engine checks whether two source-backed indicator snapshots meet 
 - `same_period`: side-by-side comparison. Domain, unit, spatial method, boundary version, reference period and temporal granularity must match.
 - `temporal_change`: descriptive change between distinct reference periods. In addition to domain, unit, spatial method and boundary version, the profiles must declare matching construct ID, numerator definition, denominator definition, spatial resolution, aggregation method and temporal granularity.
 
-Both indicators must have `approved_for_screening` in their corresponding review assessments. Profiles must use the exact same boundary file checksum, area identifier field and area ID set.
+Both indicators must have `approved_for_screening` in review assessments whose profile checksums match the exact profile files being compared. Profiles must use the exact same boundary file checksum, area identifier field and area ID set. Both indicators must declare the same construct ID, spatial resolution and temporal granularity for either comparison intent.
 
 Different source IDs or source versions are retained as caveats for reviewer attention. The engine does not claim calibration or measurement equivalence across sources.
 
