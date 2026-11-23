@@ -37,6 +37,7 @@ from heatadapt.decision_log import (
     verify_decision_history,
 )
 from heatadapt.equity import EquityObservation, calculate_equity_metric
+from heatadapt.feasibility import FeasibilityAssessmentError, assess_intervention_feasibility
 from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.scoring import compare_weight_scenarios
@@ -189,6 +190,12 @@ class RankSensitivityResponse(BaseModel):
     maintenance_years: int
     cost_unit: str
     results: list[RankSensitivityItem]
+
+
+class FeasibilityAssessmentRequest(BaseModel):
+    """One site-specific assessment with explicit evidence and cost assumptions."""
+
+    manifest: dict[str, Any]
 
 
 class InterventionResponse(BaseModel):
@@ -1077,6 +1084,19 @@ async def intake_geojson(
 def rank_sensitivity(request: RankSensitivityRequest) -> RankSensitivityResponse:
     """Return ranking variation across user-declared alternative weight sets."""
     return run_rank_sensitivity(request)
+
+
+@app.post(
+    "/api/v1/interventions/feasibility-assess",
+    response_model=dict[str, Any],
+    tags=["planning"],
+)
+def assess_feasibility(request: FeasibilityAssessmentRequest) -> dict[str, Any]:
+    """Assess a proposed site without asserting approval or measured benefits."""
+    try:
+        return assess_intervention_feasibility(request.manifest)
+    except FeasibilityAssessmentError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @app.get(
