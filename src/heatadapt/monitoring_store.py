@@ -69,6 +69,18 @@ def _initialise(connection: sqlite3.Connection) -> None:
             manifest_json TEXT NOT NULL,
             assessment_json TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS monitoring_alert_reviews (
+            review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            alert_id TEXT NOT NULL,
+            plan_id TEXT NOT NULL,
+            indicator_id TEXT NOT NULL,
+            disposition TEXT NOT NULL CHECK (disposition IN ('reviewed', 'action_required', 'not_applicable')),
+            reviewer TEXT NOT NULL,
+            notes TEXT NOT NULL,
+            reviewed_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_monitoring_alert_reviews_alert_id
+            ON monitoring_alert_reviews(alert_id, review_id);
         CREATE TABLE IF NOT EXISTS monitoring_events (
             event_id INTEGER PRIMARY KEY AUTOINCREMENT,
             plan_id TEXT NOT NULL,
@@ -241,3 +253,53 @@ def verify_monitoring_history(plan_id: str) -> bool:
         previous_hash = expected_hash
     current = get_monitoring_record(plan_id)
     return current is not None and current["record_hash"] == previous_hash
+
+def record_monitoring_alert_review(
+    alert_id: str, plan_id: str, indicator_id: str, disposition: str,
+    reviewer: str, notes: str,
+) -> dict[str, Any]:
+    """Append a reviewer disposition for a monitoring alert."""
+    values = {
+        "alert_id": alert_id, "plan_id": plan_id, "indicator_id": indicator_id,
+        "reviewer": reviewer, "notes": notes,
+    }
+    for field, value in values.items():
+        if not isinstance(value, str) or not value.strip():
+            raise MonitoringError(f"{field} must be non-empty text")
+    if disposition not in {"reviewed", "action_required", "not_applicable"}:
+        raise MonitoringError("disposition must be reviewed, action_required or not_applicable")
+    reviewed_at = datetime.now(UTC).isoformat()
+    with _connect() as connection:
+        _initialise(connection)
+        connection.execute(
+            """INSERT INTO monitoring_alert_reviews
+            (alert_id, plan_id, indicator_id, disposition, reviewer, notes, reviewed_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (alert_id.strip(), plan_id.strip(), indicator_id.strip(), disposition,
+             reviewer.strip(), notes.strip(), reviewed_at),
+        )
+        review_id = connection.execute("SELECT last_insert_rowid()").fetchone()[0]
+    return {
+        "review_id": review_id, "alert_id": alert_id.strip(),
+        "plan_id": plan_id.strip(), "indicator_id": indicator_id.strip(),
+        "disposition": disposition, "reviewer": reviewer.strip(),
+        "notes": notes.strip(), "reviewed_at": reviewed_at,
+    }
+
+
+def list_monitoring_alert_reviews() -> list[dict[str, Any]]:
+    """Return the latest recorded reviewer disposition for each alert."""
+    with _connect() as connection:
+        _initialise(connection)
+        rows = connection.execute(
+            """SELECT review_id, alert_id, plan_id, indicator_id, disposition,
+                      reviewer, notes, reviewed_at
+               FROM monitoring_alert_reviews AS current
+               WHERE review_id = (
+                   SELECT MAX(previous.review_id)
+                   FROM monitoring_alert_reviews AS previous
+                   WHERE previous.alert_id = current.alert_id
+               )
+               ORDER BY reviewed_at DESC"""
+        ).fetchall()
+    return [dict(row) for row in rows]
