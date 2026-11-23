@@ -152,7 +152,8 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             "responsible_party": item["responsible_party"].strip(),
             "target_direction": direction,
             "baseline": {"date": baseline_date, "value": baseline_value,
-                         "status": baseline_status, "source_reference": baseline.get("source_reference")},
+                         "status": baseline_status,
+                         "source_reference": baseline.get("source_reference")},
             "target": {"date": target_date.isoformat(), "value": target_value,
                        "rationale": target["rationale"].strip()},
             "observations": rows, "latest_observation": rows[-1] if rows else None,
@@ -180,8 +181,10 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             "Plans, baselines, targets, observations and references are operator-supplied.",
             "A registered plan does not prove implementation or delivery.",
             "Recorded observations are not independently verified by this compiler.",
-            "Verified means a named reviewer and method were recorded; source evidence is not inspected.",
-            "Target attainment is not calculated; comparability and evidence quality require review.",
+            ("Verified means a named reviewer and method were recorded; "
+             "source evidence is not inspected."),
+            ("Target attainment is not calculated; comparability and evidence quality "
+             "require review."),
             "No cooling, air-temperature, personal-exposure, health or causal effect is inferred.",
             "Outcome indicators need a defensible evaluation design before causal attribution.",
             "No automatic update is made to the decision register or feasibility assessment.",
