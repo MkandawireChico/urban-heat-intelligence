@@ -123,3 +123,8 @@ The endpoint returns independent check statuses, missing categories, status coun
 ## Intervention portfolio optimisation
 
 `POST /api/v1/interventions/portfolio-optimise` accepts `{ "manifest": { ... } }` using the request structure in `schemas/intervention-portfolio-request.schema.json`. The endpoint returns eligible-candidate exclusions, the number of budget- and equity-constrained portfolios, and the Pareto frontier. Invalid assumptions return HTTP 422. Benefit values are analyst-supplied screening assumptions and the endpoint does not approve or select a project.
+
+
+## Intervention portfolio stress testing
+
+`POST /api/v1/interventions/portfolio-stress-test` accepts `{ "manifest": { ... } }` using `schemas/intervention-portfolio-stress.schema.json`. It returns each scenario's portfolio frontier, excluded candidates and exact-portfolio recurrence across declared scenarios. Invalid scenario assumptions return HTTP 422. Scenario recurrence is not a probability.
