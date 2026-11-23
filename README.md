@@ -414,3 +414,8 @@ heatadapt-assess-intervention-feasibility feasibility-manifest.json \
 ```
 
 API: `POST /api/v1/interventions/feasibility-assess`. The result is a screening gate, not project approval or a measured benefit estimate. Start from [the blank assessment template](data/templates/intervention-feasibility-template.json). See [intervention feasibility specification](docs/INTERVENTION_FEASIBILITY.md) and [manifest schema](schemas/intervention-feasibility-manifest.schema.json).
+
+
+## Intervention portfolio optimisation
+
+The portfolio engine enumerates budget-constrained combinations of screened interventions, applies explicit area-coverage and budget-concentration constraints, and reports a Pareto frontier of cost-benefit trade-offs. Candidate benefit scores are analyst-supplied assumptions, not measured cooling or health outcomes. The engine does not choose or approve a policy winner. See [the portfolio optimisation protocol](docs/INTERVENTION_PORTFOLIO.md) and `schemas/intervention-portfolio-request.schema.json`.
