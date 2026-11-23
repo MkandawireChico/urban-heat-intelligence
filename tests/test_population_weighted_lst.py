@@ -169,3 +169,20 @@ def test_population_weighted_lst_cli_writes_a_screening_report(tmp_path):
     assert report["record_type"] == "population_weighted_satellite_lst_screening"
     assert report["areas"][0]["population_weighted_lst_celsius"] == pytest.approx(27.5)
     assert "not personal exposure" in " ".join(report["limitations"])
+
+def test_population_weighted_lst_returns_null_when_temperature_support_is_absent(tmp_path):
+    population = tmp_path / "population.tif"
+    lst = tmp_path / "lst.tif"
+    sidecar = tmp_path / "population.json"
+    _write_pair(population, lst, [[1, 2], [3, 4]], [[-9999, -9999], [-9999, -9999]])
+    _sidecar(population, sidecar)
+
+    result = summarise_population_weighted_lst_by_area(
+        population, lst, _areas(), "ward_code", population_metadata_path=sidecar
+    )[0]
+
+    assert result["status"] == "no_joint_valid_pixels"
+    assert result["valid_population_people"] == 10.0
+    assert result["represented_population_people"] == 0.0
+    assert result["population_support_fraction"] == 0.0
+    assert result["population_weighted_lst_celsius"] is None
