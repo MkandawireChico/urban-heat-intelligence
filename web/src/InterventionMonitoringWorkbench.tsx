@@ -14,6 +14,8 @@ type Observation = {
 type Assessment = {
   status: string;
   plan_id: string;
+  intervention_id: string;
+  site_id: string;
   indicators: Array<{
     indicator_id: string;
     indicator_type: "output" | "outcome";
