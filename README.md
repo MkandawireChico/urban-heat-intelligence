@@ -388,3 +388,17 @@ heatadapt-review-indicators \
 ```
 
 A failed critical criterion rejects the indicator for the reviewed profile. Concerns or unassessed criteria prevent approval. Complete documented passes with a named reviewer and review date produce `approved_for_screening`, not scientific validation or policy endorsement. See [indicator review framework](docs/INDICATOR_REVIEW.md) and [review manifest schema](schemas/indicator-review-manifest.schema.json).
+
+
+### Indicator comparability assessment
+
+Compare approved indicator snapshots only after checking units, domains, spatial methods, boundary identity, temporal scope, denominator definitions and coverage.
+
+```bash
+heatadapt-compare-indicator-profiles \
+  profile-2020.json profile-2025.json comparison-request.json \
+  review-2020.json review-2025.json \
+  --output reports/indicator-comparison.json
+```
+
+Temporal comparisons require matching construct, numerator, denominator, spatial resolution, aggregation method and temporal granularity. Area differences are calculated only where both values are observed and both coverage fractions meet the declared threshold. See [indicator comparability specification](docs/INDICATOR_COMPARABILITY.md) and [request schema](schemas/indicator-comparison-request.schema.json).
