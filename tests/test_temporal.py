@@ -81,3 +81,17 @@ def test_rejects_overlapping_periods(tmp_path):
             baseline_start="2020-06-01", baseline_end="2024-08-31",
             comparison_start="2024-06-01", comparison_end="2024-08-31",
             minimum_observations=1)
+
+
+def test_refuses_to_overwrite_existing_delta_without_force(tmp_path):
+    paths = _inputs(tmp_path)
+    output = tmp_path / "delta.tif"
+    output.write_text("preserve existing output")
+    with pytest.raises(FileExistsError, match="overwrite"):
+        compare_lst_periods(
+            *paths, output,
+            baseline_start="2020-06-01", baseline_end="2020-08-31",
+            comparison_start="2024-06-01", comparison_end="2024-08-31",
+            minimum_observations=2,
+        )
+    assert output.read_text() == "preserve existing output"
