@@ -141,5 +141,6 @@ def test_preview_respects_per_indicator_observation_limit() -> None:
         "plan-a,OUT-2,2026-11-12,8,register,Count\n"
     ).encode()
     result = preview_monitoring_csv(csv_bytes, [record])
-    assert result["valid_row_count"] == 0
-    assert "500-observation limit" in result["rows"][0]["errors"][0]
+    assert result["valid_row_count"] == 1
+    assert result["capacity_warnings"][0]["remaining_capacity"] == 0
+    assert "no more than 0 rows" in result["capacity_warnings"][0]["message"]
