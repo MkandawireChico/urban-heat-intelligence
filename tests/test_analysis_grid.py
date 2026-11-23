@@ -27,8 +27,8 @@ def test_grid_is_snapped_and_records_provenance(tmp_path):
         origin_x=0, origin_y=0,
     )
     assert report["width"] == 3
-    assert report["height"] == 1
-    assert report["bounds"] == {"west": 0, "south": 0, "east": 300, "north": 100}
+    assert report["height"] == 2
+    assert report["bounds"] == {"west": 0, "south": 0, "east": 300, "north": 200}
     sidecar = json.loads((tmp_path / "grid.tif.json").read_text())
     assert sidecar["boundary_sha256"] == report["boundary_sha256"]
     assert sidecar["output_sha256"] == report["output_sha256"]
