@@ -132,25 +132,6 @@ def preview_monitoring_csv(
         rows.append(row)
     nonblank_plan_ids = {value for value in plan_ids if value}
     batch_plan_id = next(iter(nonblank_plan_ids)) if len(nonblank_plan_ids) == 1 else None
-    counts_by_indicator: dict[str, list[dict[str, Any]]] = {}
-    for row in rows:
-        if row["status"] == "valid":
-            key = row["indicator_id"]
-            counts_by_indicator.setdefault(key, []).append(row)
-    for indicator_id, imported_rows in counts_by_indicator.items():
-        record = plan_lookup.get(batch_plan_id or "")
-        indicator = next(
-            (item for item in record["manifest"]["indicators"]
-             if item["indicator_id"] == indicator_id),
-            None,
-        ) if record is not None else None
-        existing_count = len(indicator["observations"]) if indicator is not None else 0
-        if existing_count + len(imported_rows) > 500:
-            for row in imported_rows:
-                row["status"] = "rejected"
-                row["errors"].append(
-                    "import would exceed the 500-observation limit for this indicator"
-                )
     if not rows:
         raise MonitoringImportError("CSV contains no observation rows")
     if len(nonblank_plan_ids) > 1:
@@ -161,6 +142,26 @@ def preview_monitoring_csv(
     plan_id = next(iter(nonblank_plan_ids)) if len(nonblank_plan_ids) == 1 else None
     if plan_id is not None and plan_id not in plan_lookup:
         plan_id = None
+    capacity_warnings: list[dict[str, Any]] = []
+    if plan_id is not None:
+        saved_plan = plan_lookup[plan_id]
+        for indicator in saved_plan["manifest"]["indicators"]:
+            offered = sum(
+                row["status"] == "valid" and row["indicator_id"] == indicator["indicator_id"]
+                for row in rows
+            )
+            remaining = max(0, 500 - len(indicator["observations"]))
+            if offered > remaining:
+                capacity_warnings.append({
+                    "indicator_id": indicator["indicator_id"],
+                    "indicator_name": indicator["name"],
+                    "remaining_capacity": remaining,
+                    "valid_rows_offered": offered,
+                    "message": (
+                        f"Select no more than {remaining} rows for this indicator "
+                        "to stay within the 500-observation limit."
+                    ),
+                })
     return {
         "record_type": "monitoring_csv_import_preview",
         "status": "ready_for_review" if any(row["status"] == "valid" for row in rows) else "hold",
@@ -170,6 +171,7 @@ def preview_monitoring_csv(
         "row_count": len(rows),
         "valid_row_count": sum(row["status"] == "valid" for row in rows),
         "rejected_row_count": sum(row["status"] == "rejected" for row in rows),
+        "capacity_warnings": capacity_warnings,
         "rows": rows,
         "limitations": [
             "Preview does not modify saved monitoring records.",
