@@ -132,3 +132,36 @@ Indicators without observations still receive a row with empty observation
 columns. The export is a reporting extract of the saved latest versions, not
 a substitute for the append-only event history. Earlier revisions remain
 available through the record history endpoint.
+
+## Alert screening and review workflow
+
+The alert register is generated from the latest saved plan versions. It
+creates four types of follow-up prompt:
+
+- Missing measurement: no observation exists yet. This is a request to confirm
+  collection status, not an overdue judgement or a zero measurement.
+- Overdue measurement: a supported collection-frequency interval has elapsed
+  since the latest observation. Weekly and fortnightly schedules use fixed
+  day intervals. Monthly, quarterly, half-yearly and annual schedules use
+  approximate day counts. Confirm the actual collection calendar.
+- Unverified observation: a recorded observation still carries the
+  `recorded_unverified` state.
+- Directional change review: the latest observation moved opposite to the
+  declared preferred direction compared with the preceding observation.
+
+The system does not infer due dates for event-based or unsupported frequency
+labels. It does not classify a directional change as statistically significant,
+a persistent trend or intervention failure. Measurement comparability,
+seasonality, missingness and site context require human review.
+
+Reviewers can append one of three dispositions: `reviewed`,
+`action_required` or `not_applicable`. Each entry requires a reviewer name
+and notes and is stored as an append-only review event. The workspace displays
+the latest disposition for each active alert. A disposition does not erase the
+alert. The alert clears only when its triggering condition no longer applies
+to the latest saved monitoring data.
+
+Reviewer names are operator-entered. The current API does not authenticate
+identities or enforce reviewer permissions, so these entries are not
+independently authenticated approvals. Do not treat an alert as evidence of
+intervention failure, cooling performance or health impact.
