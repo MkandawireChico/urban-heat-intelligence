@@ -111,6 +111,12 @@ def _parser() -> argparse.ArgumentParser:
     csv_parser.add_argument("--required-column", action="append", default=[])
     csv_parser.add_argument("--key-column", action="append", default=[])
     csv_parser.add_argument("--delimiter", choices=[",", ";", "tab", "|"])
+    quality_parser = subparsers.add_parser(
+        "compile-data-quality",
+        help="Compile reviewed quality checks into one conservative assessment",
+    )
+    quality_parser.add_argument("manifest", help="JSON manifest containing reviewed checks")
+    quality_parser.add_argument("--output", help="Optional JSON report path")
     return parser
 
 
@@ -120,7 +126,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     result: dict[str, object]
     exit_code = 0
     try:
-        if args.command == "catalogue":
+        if args.command == "compile-data-quality":
+            from heatadapt.data_quality import compile_assessment_file
+
+            result = compile_assessment_file(args.manifest)
+            if args.output:
+                output_path = Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\\n",
+                    encoding="utf-8",
+                )
+            if result["overall_status"] in {"hold", "review_required"}:
+                exit_code = 1
+        elif args.command == "catalogue":
             records = load_catalogue(args.path)
             result = {"valid": True, "dataset_count": len(records)}
         elif args.command == "inspect-boundary-partition":
