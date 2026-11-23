@@ -138,3 +138,34 @@ def test_population_weighted_lst_rejects_negative_population(tmp_path):
         summarise_population_weighted_lst_by_area(
             population, lst, _areas(), "ward_code", population_metadata_path=sidecar
         )
+
+def test_population_weighted_lst_cli_writes_a_screening_report(tmp_path):
+    population = tmp_path / "population.tif"
+    lst = tmp_path / "lst.tif"
+    sidecar = tmp_path / "population.json"
+    boundary = tmp_path / "wards.geojson"
+    output = tmp_path / "report.json"
+    _write_pair(population, lst, [[1, 3], [0, 2]], [[20, 30], [40, -9999]])
+    _sidecar(population, sidecar)
+    _areas().to_file(boundary, driver="GeoJSON")
+
+    from heatadapt.validation import main
+
+    exit_code = main([
+        "summarise-population-weighted-lst",
+        str(population),
+        str(lst),
+        str(boundary),
+        "--id-field",
+        "ward_code",
+        "--population-metadata-sidecar",
+        str(sidecar),
+        "--output",
+        str(output),
+    ])
+
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert exit_code == 0
+    assert report["record_type"] == "population_weighted_satellite_lst_screening"
+    assert report["areas"][0]["population_weighted_lst_celsius"] == pytest.approx(27.5)
+    assert "not personal exposure" in " ".join(report["limitations"])
