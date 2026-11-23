@@ -370,24 +370,6 @@ def get_monitoring_import(batch_id: str) -> dict[str, Any] | None:
     }
 
 
-def mark_monitoring_import_committed(
-    batch_id: str, reviewer: str, approval_note: str,
-) -> bool:
-    """Mark a reviewed batch as consumed, preventing repeat application."""
-    if not reviewer.strip() or not approval_note.strip():
-        raise MonitoringError("reviewer and approval_note are required")
-    committed_at = datetime.now(UTC).isoformat()
-    with _connect() as connection:
-        _initialise(connection)
-        cursor = connection.execute(
-            """UPDATE monitoring_import_batches
-               SET status = 'committed', committed_at = ?, committed_by = ?,
-                   commit_note = ?
-               WHERE batch_id = ? AND status = 'ready_for_review'""",
-            (committed_at, reviewer.strip(), approval_note.strip(), batch_id),
-        )
-    return cursor.rowcount == 1
-
 def commit_monitoring_import_record(
     plan_id: str,
     manifest: dict[str, Any],
