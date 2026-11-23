@@ -195,13 +195,16 @@ def select_comparable_scenes(
         elif reason is None:
             reason = "missing_acquisition_timestamp"
 
-        if reason is None and not (start <= acquired.date() <= end):
+        if reason is None and acquired is None:
+            reason = "missing_acquisition_timestamp"
+        if reason is None and acquired is not None and not (start <= acquired.date() <= end):
             reason = "outside_date_window"
-        if reason is None and months is not None and acquired.month not in months:
+        if reason is None and acquired is not None and months is not None and acquired.month not in months:
             reason = "outside_target_months"
-        if reason is None and scene.cloud_cover_percent is None:
+        cloud_cover = scene.cloud_cover_percent
+        if reason is None and cloud_cover is None:
             reason = "missing_cloud_cover"
-        if reason is None and not 0 <= scene.cloud_cover_percent <= max_cloud_cover:
+        if reason is None and cloud_cover is not None and not 0 <= cloud_cover <= max_cloud_cover:
             reason = "cloud_cover_above_limit"
         if reason is None and scene.platform not in allowed_platforms:
             reason = "platform_not_allowed"
