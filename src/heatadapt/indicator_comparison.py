@@ -210,6 +210,8 @@ def compare_indicator_profiles(
                     "status": status,
                     "right_minus_left": delta,
                 })
+        compared_count = sum(row["status"] == "compared" for row in area_results)
+        excluded_count = sum(row["status"] != "compared" for row in area_results)
         results.append({
             "comparison_id": comparison_id,
             "intent": intent,
@@ -220,14 +222,21 @@ def compare_indicator_profiles(
             "blockers": blockers,
             "caveats": caveats,
             "minimum_coverage_fraction": minimum_coverage,
-            "compared_area_count": sum(row["status"] == "compared" for row in area_results),
-            "excluded_area_count": sum(row["status"] != "compared" for row in area_results),
+            "compared_area_count": compared_count,
+            "excluded_area_count": excluded_count,
+            "comparison_status": (
+                "not_comparable" if compatibility != "comparable"
+                else "complete" if excluded_count == 0
+                else "review_required"
+            ),
             "areas": area_results,
         })
     overall = (
-        "comparable" if all(item["compatibility"] == "comparable" for item in results)
-        else "review_required" if any(item["compatibility"] == "comparable" for item in results)
-        else "not_comparable"
+        "not_comparable" if all(item["compatibility"] != "comparable" for item in results)
+        else "review_required" if any(
+            item["comparison_status"] != "complete" for item in results
+        )
+        else "comparable"
     )
     return {
         "record_type": "indicator_comparison_assessment",
