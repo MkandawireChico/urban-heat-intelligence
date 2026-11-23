@@ -247,3 +247,8 @@ heatadapt-validate inspect-boundary-partition \
 ```
 
 Without `--study-area`, the command reports positive-area overlaps but does not infer gaps. Diagnostics do not establish boundary authority or positional accuracy.
+
+
+### Raster and boundary compatibility
+
+Run `heatadapt-validate inspect-raster-boundary raster.tif wards.geojson --id-field ward_code --output reports/alignment.json` before spatial aggregation. The report records CRS, grid metadata and per-area footprint coverage. It never resamples or modifies either input. `aligned` means spatial footprints and CRS match under the documented checks, not that the data are validated or approved for analysis. See `docs/GEOSPATIAL_PROCESSING.md`.
