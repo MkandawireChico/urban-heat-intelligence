@@ -147,7 +147,9 @@ def test_monitoring_alert_review_rejects_unknown_alert(tmp_path, monkeypatch) ->
     response = TestClient(app).post("/api/v1/monitoring-alert-reviews", json=payload)
     assert response.status_code == 404
 
-def test_alert_review_history_appends_and_latest_disposition_is_returned(tmp_path, monkeypatch) -> None:
+def test_alert_review_history_appends_and_latest_disposition_is_returned(
+    tmp_path, monkeypatch,
+) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "alert-review-history.sqlite3"))
     client = TestClient(app)
     data = manifest("review-history-plan")
