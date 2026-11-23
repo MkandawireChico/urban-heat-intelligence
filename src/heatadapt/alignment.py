@@ -133,6 +133,18 @@ def assess_raster_boundary_compatibility(
                 "pixel_inclusion_rule": "cell_centre_all_touched_false",
             })
 
+        areas_with_valid_data = sum(
+            item["valid_data_status"] in {"complete_valid_data", "incomplete_valid_data"}
+            for item in area_results
+        )
+        valid_data_assessment = (
+            "hold" if areas_with_valid_data == 0 else
+            "review_required" if any(
+                item["valid_data_status"] != "complete_valid_data"
+                for item in area_results
+            ) else
+            "complete"
+        )
         all_covered = all(item["status"] == "within_raster" for item in area_results)
         any_overlap = any(item["status"] != "outside_raster" for item in area_results)
         north_up = transform.b == 0 and transform.d == 0 and transform.a > 0 and transform.e < 0
@@ -164,6 +176,8 @@ def assess_raster_boundary_compatibility(
             },
             "crs_matches": same_crs,
             "areas": area_results,
+            "valid_data_assessment": valid_data_assessment,
+            "areas_with_valid_data": areas_with_valid_data,
             "limitations": [
                 "Vector reprojection is performed in memory for comparison only; source files are unchanged.",
                 "No raster reprojection, resampling, shifting, clipping or pixel-value inspection is performed.",
