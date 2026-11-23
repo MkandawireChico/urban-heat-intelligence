@@ -162,7 +162,7 @@ def assess_analysis_readiness(
             lst_count = int(lst_valid.sum())
             fraction_count = int(fraction_valid.sum())
             status = "ready_for_review" if cell_count and pop_count and lst_count else "hold"
-            if status != "hold" and (pop_count < cell_count or lst_count < cell_count):
+            if status != "hold" and (\n                pop_count < cell_count or lst_count < cell_count or fraction_count < cell_count\n            ):
                 status = "review_required"
             reports.append({
                 "area_id": str(area[id_field]),
