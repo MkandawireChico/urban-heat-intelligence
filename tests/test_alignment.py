@@ -1,7 +1,7 @@
 """Tests for raster and planning-boundary compatibility diagnostics."""
 
-import numpy as np
 import geopandas as gpd
+import numpy as np
 import rasterio
 from rasterio.transform import from_origin
 from shapely.geometry import box
