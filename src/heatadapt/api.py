@@ -43,7 +43,9 @@ from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojso
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
 from heatadapt.monitoring_alerts import build_monitoring_alerts
-from heatadapt.monitoring_import import MonitoringImportError, preview_monitoring_csv, select_import_rows
+from heatadapt.monitoring_import import (
+    MonitoringImportError, preview_monitoring_csv, select_import_rows,
+)
 from heatadapt.monitoring_store import (
     MonitoringRecordConflict,
     create_monitoring_record,
@@ -1312,7 +1314,10 @@ def commit_monitoring_import(
                 "date": row["date"], "value": row["value"],
                 "verification_status": "recorded_unverified",
                 "source_reference": row["source_reference"],
-                "verification_method": f"CSV import {batch_id}; {row['verification_method']}",
+                "verification_method": (
+                    f"CSV import {batch_id} (SHA-256 {batch['csv_sha256']}); "
+                    f"{row['verification_method']}"
+                ),
                 "verified_by": None,
                 "notes": f"Imported from CSV row {row['row_number']}. {row['notes'] or ''}".strip(),
             })
@@ -1324,7 +1329,8 @@ def commit_monitoring_import(
             batch_id, request.reviewer, request.approval_note,
         ):
             raise HTTPException(
-                status_code=409, detail="Import batch was consumed concurrently; refresh the plan history"
+                status_code=409,
+                detail="Import batch was consumed concurrently; refresh the plan history",
             )
     except MonitoringImportError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
@@ -1339,7 +1345,10 @@ def commit_monitoring_import(
         "verification_status": "recorded_unverified",
         "approved_by": request.reviewer,
         "approval_note": request.approval_note,
-        "message": "Imported rows were appended as unverified observations. Reviewer verification is still required.",
+        "message": (
+            "Imported rows were appended as unverified observations. "
+            "Reviewer verification is still required."
+        ),
     }
 
 
