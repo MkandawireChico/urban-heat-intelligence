@@ -5,13 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from pyproj import CRS, Transformer
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
+from pyproj import CRS, Transformer
 from rasterio.errors import WindowError  # type: ignore[import-untyped]
 from rasterio.features import geometry_mask, geometry_window  # type: ignore[import-untyped]
-from rasterio.windows import transform as window_transform  # type: ignore[import-untyped]
 from rasterio.transform import xy  # type: ignore[import-untyped]
+from rasterio.windows import transform as window_transform  # type: ignore[import-untyped]
 from shapely.geometry import Polygon
 from shapely.ops import transform as transform_geometry
 
