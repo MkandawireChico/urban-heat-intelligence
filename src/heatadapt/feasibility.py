@@ -59,10 +59,10 @@ def assess_intervention_feasibility(manifest: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(item, dict):
             raise FeasibilityAssessmentError("Each criterion must be an object")
         criterion_id = item.get("criterion_id")
-        if criterion_id not in CRITERIA or criterion_id in by_id:
+        if not isinstance(criterion_id, str) or criterion_id not in CRITERIA or criterion_id in by_id:
             raise FeasibilityAssessmentError(f"Unknown or duplicate criterion: {criterion_id!r}")
         verdict = item.get("verdict")
-        if verdict not in VERDICTS:
+        if not isinstance(verdict, str) or verdict not in VERDICTS:
             raise FeasibilityAssessmentError(f"{criterion_id} has an invalid verdict")
         rationale = item.get("rationale")
         evidence_ref = item.get("evidence_reference")
@@ -114,10 +114,11 @@ def assess_intervention_feasibility(manifest: dict[str, Any]) -> dict[str, Any]:
     known_total = (
         float(costs["installation"] or 0)
         + years * float(costs["annual_maintenance"] or 0)
-        + years * sum(float(costs[key] or 0) for key in (
-            "water_and_operations", "staffing", "land_and_access", "monitoring"
-        ))
+        + float(costs["land_and_access"] or 0)
         + float(costs["replacement"] or 0)
+        + years * sum(float(costs[key] or 0) for key in (
+            "water_and_operations", "staffing", "monitoring"
+        ))
     )
     status = "not_feasible" if failed else (
         "review_required" if missing_criteria or incomplete or missing_costs else "feasible_for_review"
