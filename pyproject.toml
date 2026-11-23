@@ -21,7 +21,8 @@ api = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "jsonschema>=4.22,<5", "python-m
 heatadapt-validate = "heatadapt.validation:main"
 heatadapt-prepare-boundary = "heatadapt.boundary:main"
 heatadapt-data-intake = "heatadapt.data_intake:main"
-heatadapt-download-landsat = "heatadapt.landsat_download:main"\nheatadapt-create-analysis-grid = "heatadapt.analysis_grid:main"
+heatadapt-download-landsat = "heatadapt.landsat_download:main"
+heatadapt-create-analysis-grid = "heatadapt.analysis_grid:main"
 heatadapt-api = "heatadapt.api:main"
 
 [tool.setuptools.packages.find]
