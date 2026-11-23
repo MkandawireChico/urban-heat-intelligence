@@ -210,6 +210,7 @@ export default function InterventionMonitoringWorkbench() {
       indicator_name: indicator.name, unit: indicator.unit,
     })));
     const verified = observations.filter(row => row.verification_status === "verified").length;
+    const sites = new Set(indicators.map(row => `${row.intervention_id}::${row.site_id}`)).size;
     const missingBaselines = indicators.filter(row => row.baseline.value === null).length;
     const withoutObservations = indicators.filter(row => row.observations.length === 0).length;
     const keys = indicators.map(row => `${row.plan_id}::${row.indicator_id}`);
@@ -218,7 +219,7 @@ export default function InterventionMonitoringWorkbench() {
     const series = selected ? [
       ...(selected.baseline.value === null ? [] : [{date: selected.baseline.date ?? "Baseline", value: selected.baseline.value, label: "Baseline"}]),
       ...selected.observations.map(row => ({date: row.date, value: row.value, label: row.verification_status})),
-    ] : [];
+    ].sort((left, right) => left.date === "Baseline" ? -1 : right.date === "Baseline" ? 1 : left.date.localeCompare(right.date)) : [];
     const values = [...series.map(row => row.value), ...(selected ? [selected.target.value] : [])];
     const min = values.length ? Math.min(...values) : 0;
     const max = values.length ? Math.max(...values) : 1;
@@ -230,7 +231,7 @@ export default function InterventionMonitoringWorkbench() {
     }));
     const targetY = selected ? 180 - ((selected.target.value - low) / (high - low)) * 145 : 0;
     return {
-      indicators, observations, verified, missingBaselines, withoutObservations,
+      indicators, observations, verified, sites, missingBaselines, withoutObservations,
       selectedKey, selected, points, targetY,
       verificationRate: observations.length ? verified / observations.length * 100 : null,
     };
@@ -250,7 +251,8 @@ export default function InterventionMonitoringWorkbench() {
     const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
     const anchor = document.createElement("a");
     anchor.href = url; anchor.download = "urban-heat-monitoring-report.csv";
-    anchor.click(); URL.revokeObjectURL(url);
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   const progressLabel = useMemo(() => {
@@ -354,6 +356,7 @@ export default function InterventionMonitoringWorkbench() {
       <div className="monitoring-section-title"><div><h3>Monitoring analytics</h3><p>Summaries from saved records only. No unrecorded results are estimated.</p></div><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringCsv}>Export CSV report</button></div>
       <div className="monitoring-kpi-grid">
         <article><span>Saved plans</span><strong>{records.length}</strong></article>
+        <article><span>Implementation sites</span><strong>{analytics.sites}</strong></article>
         <article><span>Indicators</span><strong>{analytics.indicators.length}</strong></article>
         <article><span>Observations</span><strong>{analytics.observations.length}</strong></article>
         <article><span>Verified observations</span><strong>{analytics.verified}</strong></article>
