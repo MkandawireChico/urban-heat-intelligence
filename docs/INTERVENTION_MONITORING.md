@@ -57,17 +57,15 @@ to overwrite an existing output. See docs/DECISION_TRACEABILITY.md.
 
 ## Web workspace
 
-The Monitoring page provides a guided form for one indicator per assessment.
-It captures intervention and site identifiers, feasibility and optional
-decision references, evidence references, indicator definition, baseline,
-target and dated observations. Observations can be removed before submission.
-The response displays baseline, target, latest observation, verification
-state and interpretation limits.
+The Monitoring page provides a guided form for one indicator per plan
+revision. It captures intervention and site identifiers, feasibility and
+optional decision references, evidence references, indicator definition,
+baseline, target and dated observations. Saved plans persist in SQLite.
+Operators can retrieve the latest version, append a revision and inspect the
+immutable version history and hash-chain verification result.
 
-Assessment history is held in the browser session only. Refreshing or closing
-the page clears the displayed history and unsaved observations. The API
-currently validates and returns assessments without persistent monitoring
-storage. Do not treat the browser history as an official project record.
+The current interface supports one indicator per plan. Multiple indicators
+per plan and richer site-level reporting remain future work.
 
 ## Persistent records and version history
 
