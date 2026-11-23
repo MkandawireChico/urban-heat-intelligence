@@ -351,8 +351,8 @@ def test_csv_import_capacity_is_checked_against_selected_rows(tmp_path, monkeypa
         "/api/v1/monitoring-imports/preview",
         files={"file": (
             "capacity.csv",
-            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
-            "capacity-plan,OUT-1,2026-11-20,7,register,Count\\n",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+            "capacity-plan,OUT-1,2026-11-20,7,register,Count\n",
             "text/csv",
         )},
     ).json()
