@@ -402,3 +402,15 @@ heatadapt-compare-indicator-profiles \
 ```
 
 Temporal comparisons require matching construct, numerator, denominator, spatial resolution, aggregation method and temporal granularity. Area differences are calculated only where both values are observed and both coverage fractions meet the declared threshold. See [indicator comparability specification](docs/INDICATOR_COMPARABILITY.md) and [request schema](schemas/indicator-comparison-request.schema.json).
+
+
+### Intervention feasibility and lifecycle costs
+
+Assess a specific site against land access, water, maintenance, delivery ownership, infrastructure safety, community acceptance, environmental suitability and equity safeguards. Record unknown lifecycle costs as null, never as zero.
+
+```bash
+heatadapt-assess-intervention-feasibility feasibility-manifest.json \
+  --output reports/feasibility-assessment.json
+```
+
+API: `POST /api/v1/interventions/feasibility-assess`. The result is a screening gate, not project approval or a measured benefit estimate. See [intervention feasibility specification](docs/INTERVENTION_FEASIBILITY.md) and [manifest schema](schemas/intervention-feasibility-manifest.schema.json).
