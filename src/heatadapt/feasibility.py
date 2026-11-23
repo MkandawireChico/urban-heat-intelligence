@@ -181,9 +181,9 @@ def main(argv: list[str] | None = None) -> int:
         if output.exists():
             raise FileExistsError(f"Refusing to overwrite existing output: {output}")
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+        output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, FeasibilityAssessmentError) as error:
-        parser.exit(1, f"Feasibility assessment failed: {error}\\n")
+        parser.exit(1, f"Feasibility assessment failed: {error}\n")
     print(json.dumps({"status": result["status"], "assessment_id": result["assessment_id"]}, indent=2))
     return 0
 
