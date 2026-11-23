@@ -111,9 +111,9 @@ def summarise_worldpop_population_by_area(
     import hashlib
     import json
 
-    from rasterio.errors import WindowError
-    from rasterio.features import geometry_window
-    from rasterio.windows import transform as window_transform
+    from rasterio.errors import WindowError  # type: ignore[import-untyped]
+    from rasterio.features import geometry_window  # type: ignore[import-untyped]
+    from rasterio.windows import transform as window_transform  # type: ignore[import-untyped]
 
     if areas.empty:
         raise ValueError("Planning-area layer contains no features")
