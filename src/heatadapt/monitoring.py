@@ -24,7 +24,7 @@ def _text(value: Any, field: str) -> str:
     return value.strip()
 
 
-def _date(value: Any, field: str) -> date:
+def _date(value: Any, field: str, allow_future: bool = False) -> date:
     if not isinstance(value, str):
         raise MonitoringError(f"{field} must be an ISO date")
     try:
@@ -33,7 +33,7 @@ def _date(value: Any, field: str) -> date:
         raise MonitoringError(f"{field} must be an ISO date") from error
     if parsed.isoformat() != value:
         raise MonitoringError(f"{field} must use YYYY-MM-DD")
-    if parsed > date.today():
+    if not allow_future and parsed > date.today():
         raise MonitoringError(f"{field} cannot be in the future")
     return parsed
 
@@ -105,7 +105,7 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             raise MonitoringError(f"{indicator_id}: unavailable baseline must not carry value/date")
 
         target_value = _number(target.get("value"), f"{indicator_id}.target.value")
-        target_date = _date(target.get("date"), f"{indicator_id}.target.date")
+        target_date = _date(target.get("date"), f"{indicator_id}.target.date", allow_future=True)
         _text(target.get("rationale"), f"{indicator_id}.target.rationale")
         rows: list[dict[str, Any]] = []
         seen_dates: set[str] = set()
