@@ -33,7 +33,10 @@ def _sum_valid_population(dataset: Any) -> tuple[float, int, int]:
     for _, window in dataset.block_windows(1):
         values = dataset.read(1, window=window, masked=True)
         data = np.asarray(values.data, dtype=np.float64)
-        valid = ~np.ma.getmaskarray(values) & np.isfinite(data)
+        masked = np.ma.getmaskarray(values)
+        if np.any(~masked & ~np.isfinite(data)):
+            raise ValueError("Population raster contains non-finite unmasked values")
+        valid = ~masked
         if np.any(data[valid] < 0):
             raise ValueError("Population raster contains negative valid values")
         total += float(data[valid].sum(dtype=np.float64))
@@ -101,10 +104,32 @@ def align_population_raster_to_grid(
                 )
             if source.crs is None or target.crs is None:
                 raise ValueError("Both source population and target grid must declare a CRS")
+            if source.crs.to_epsg() != 4326:
+                raise ValueError("WorldPop source population raster must use EPSG:4326")
             if source.nodata is None:
                 raise ValueError("Population source raster must declare NoData")
+            if not math.isfinite(float(source.nodata)):
+                raise ValueError("Population source raster NoData value must be finite")
             if source.dtypes[0] not in {"float32", "float64"}:
                 raise ValueError("Population source raster must use floating-point values")
+            source_transform = source.transform
+            if (
+                not np.isfinite(
+                    [
+                        source_transform.a,
+                        source_transform.b,
+                        source_transform.c,
+                        source_transform.d,
+                        source_transform.e,
+                        source_transform.f,
+                    ]
+                ).all()
+                or source_transform.a <= 0
+                or source_transform.e >= 0
+                or source_transform.b != 0
+                or source_transform.d != 0
+            ):
+                raise ValueError("Population source grid must be finite, north-up and unrotated")
             if target.crs.is_geographic:
                 raise ValueError("Target analysis grid must use a projected CRS")
             transform = target.transform
