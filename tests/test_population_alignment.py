@@ -50,20 +50,16 @@ def test_population_alignment_conserves_population_and_updates_sidecar(tmp_path)
     source_transform = from_origin(33.7, -15.8, 0.01, 0.01)
     target_transform = from_origin(33.7, -15.8, 0.005, 0.005)
     _write_raster(population, [[1, 3], [0, 2]], crs="EPSG:4326", transform=source_transform)
-    _write_raster(
-        target,
-        np.zeros((4, 4)),
-        crs="EPSG:32736",
-        transform=from_origin(788000, 8253000, 1000, 1000),
-    )
     # Use a target grid whose projected bounds fully contain the transformed source.
     with rasterio.open(population) as source:
         from rasterio.warp import transform_bounds
 
         bounds = transform_bounds(source.crs, "EPSG:32736", *source.bounds, densify_pts=21)
+    target_width = int(np.ceil((bounds[2] - bounds[0]) / 1000))
+    target_height = int(np.ceil((bounds[3] - bounds[1]) / 1000))
     _write_raster(
         target,
-        np.zeros((int(np.ceil((bounds[3] - bounds[1]) / 1000)), int(np.ceil((bounds[2] - bounds[0]) / 1000)))),
+        np.zeros((target_height, target_width)),
         crs="EPSG:32736",
         transform=from_origin(bounds[0], bounds[3], 1000, 1000),
     )
