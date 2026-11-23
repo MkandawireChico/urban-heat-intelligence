@@ -1,8 +1,9 @@
 # Intervention monitoring and evaluation
 
-The monitoring register links an intervention and site to its feasibility
-assessment, optional decision record, evidence references, indicators,
-baseline, target, collection method, responsible party and dated observations.
+The monitoring register links one intervention site to its feasibility
+assessment, optional decision record, evidence references and multiple
+indicators. Each indicator has its own baseline, target, collection method,
+responsible party and dated observation log.
 
 ## Indicator design
 
@@ -29,7 +30,9 @@ requires a named reviewer, but the compiler does not inspect source material.
 The reviewer remains accountable for verification.
 
 The output preserves every observation and reports the latest observation by
-date. It does not calculate target attainment or label an intervention
+date for each indicator. Indicators retain separate units, baselines, targets
+and observation histories. Duplicate indicator IDs are rejected within a
+plan. It does not calculate target attainment or label an intervention
 successful. Different units, methods, seasons, sites and source quality need
 human review before comparison.
 
@@ -57,15 +60,16 @@ to overwrite an existing output. See docs/DECISION_TRACEABILITY.md.
 
 ## Web workspace
 
-The Monitoring page provides a guided form for one indicator per plan
-revision. It captures intervention and site identifiers, feasibility and
-optional decision references, evidence references, indicator definition,
-baseline, target and dated observations. Saved plans persist in SQLite.
-Operators can retrieve the latest version, append a revision and inspect the
-immutable version history and hash-chain verification result.
+The Monitoring page supports a primary indicator and additional indicators
+within one site-level plan. Each indicator has an independent type, unit,
+measurement method, source, frequency, responsible party, baseline, target
+and dated observations. Operators can add or remove indicators and maintain
+separate observation logs. Loading a saved plan restores all its indicators.
 
-The current interface supports one indicator per plan. Multiple indicators
-per plan and richer site-level reporting remain future work.
+Saving appends a new plan version containing the full set of indicators. The
+API compiles each indicator independently and returns a plan-level summary
+with output, outcome and observation counts. Target attainment remains
+unassessed.
 
 ## Persistent records and version history
 
@@ -81,11 +85,11 @@ recomputes the chain and compares its final hash with the current record.
 This provides tamper-evident change history, not protection against an
 administrator who can replace the database and its backups.
 
-The Monitoring workspace now lists saved plans, loads the latest version,
-shows version history and lets an operator append a new version. A New plan
-action starts a separate record. Site identity fields (intervention, site,
-geography and boundary version) are immutable after creation. Observations
-and indicator definitions are retained in each prior version.
+The Monitoring workspace lists saved plans, loads the latest version, shows
+version history and lets an operator append a new version. A New plan action
+starts a separate record. Site identity fields (intervention, site, geography
+and boundary version) are immutable after creation. All indicator definitions,
+baselines, targets and observations are retained in each prior version.
 
 The database defaults to `data/intervention_monitoring.sqlite3`. Set
 `HEATADAPT_MONITORING_DB` to a persistent storage path for deployment.
