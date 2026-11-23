@@ -1,0 +1,91 @@
+from __future__ import annotations
+
+from heatadapt.monitoring_import import MonitoringError, preview_monitoring_csv, select_import_rows
+
+
+def saved_record() -> dict[str, object]:
+    return {
+        "plan_id": "plan-a", "version": 3,
+        "manifest": {"indicators": [{
+            "indicator_id": "OUT-1",
+            "observations": [{"date": "2026-11-10", "value": 1}],
+        }, {
+            "indicator_id": "OUT-2", "observations": [],
+        }]},
+    }
+
+
+def test_preview_matches_plan_indicator_and_keeps_rows_unverified() -> None:
+    csv_bytes = (
+        "plan_id,indicator_id,date,value,source_reference,verification_method,notes\n"
+        "plan-a,OUT-1,2026-11-11,4,register-11,Count review,Field visit\n"
+        "plan-a,OUT-2,2026-11-12,8,register-12,Count review,\n"
+    ).encode()
+    result = preview_monitoring_csv(csv_bytes, [saved_record()])
+    assert result["status"] == "ready_for_review"
+    assert result["plan_id"] == "plan-a"
+    assert result["plan_version"] == 3
+    assert result["valid_row_count"] == 2
+    assert result["rows"][0]["value"] == 4
+    assert result["rows"][0]["status"] == "valid"
+    assert result["csv_sha256"]
+
+
+def test_preview_flags_existing_and_within_file_duplicate_dates() -> None:
+    csv_bytes = (
+        "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+        "plan-a,OUT-1,2026-11-10,4,register,Count\n"
+        "plan-a,OUT-2,2026-11-12,8,register,Count\n"
+        "plan-a,OUT-2,2026-11-12,9,register,Count\n"
+    ).encode()
+    result = preview_monitoring_csv(csv_bytes, [saved_record()])
+    assert result["valid_row_count"] == 0
+    assert "already exists" in result["rows"][0]["errors"][0]
+    assert any("duplicate" in error for error in result["rows"][2]["errors"])
+
+
+def test_preview_rejects_mixed_plans_and_unknown_indicators() -> None:
+    csv_bytes = (
+        "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+        "plan-a,UNKNOWN,2026-11-12,8,register,Count\n"
+        "plan-b,OUT-1,2026-11-13,9,register,Count\n"
+    ).encode()
+    result = preview_monitoring_csv(csv_bytes, [saved_record()])
+    assert result["status"] == "hold"
+    assert result["valid_row_count"] == 0
+    assert all(any("one plan only" in error for error in row["errors"]) for row in result["rows"])
+
+
+def test_preview_rejects_future_dates_nonfinite_values_and_bad_headers() -> None:
+    csv_bytes = (
+        "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+        "plan-a,OUT-2,2099-01-01,nan,register,Count\n"
+    ).encode()
+    result = preview_monitoring_csv(csv_bytes, [saved_record()])
+    assert result["valid_row_count"] == 0
+    assert any("future" in error for error in result["rows"][0]["errors"])
+    assert any("finite number" in error for error in result["rows"][0]["errors"])
+    try:
+        preview_monitoring_csv(b"plan_id,indicator_id\n", [saved_record()])
+    except MonitoringError as error:
+        assert "headers invalid" in str(error)
+    else:
+        raise AssertionError("Missing required CSV columns should fail")
+
+
+def test_import_selection_only_accepts_unique_valid_row_numbers() -> None:
+    csv_bytes = (
+        "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+        "plan-a,OUT-2,2026-11-12,8,register,Count\n"
+        "plan-a,UNKNOWN,2026-11-13,9,register,Count\n"
+    ).encode()
+    preview = preview_monitoring_csv(csv_bytes, [saved_record()])
+    selected = select_import_rows(preview, [2])
+    assert len(selected) == 1
+    for selection in ([3], [2, 2], []):
+        try:
+            select_import_rows(preview, selection)
+        except MonitoringError:
+            pass
+        else:
+            raise AssertionError("Invalid selection should be rejected")
