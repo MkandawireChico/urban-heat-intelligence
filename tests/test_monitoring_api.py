@@ -274,8 +274,8 @@ def test_csv_import_rejects_duplicate_existing_observation_and_stale_preview(tmp
     stale = client.post(
         f"/api/v1/monitoring-imports/{batch_id}/commit",
         json={
-            "selected_row_numbers": [2], "expected_version": 1,
-            "reviewer": "Officer", "approval_note": "Reviewed.",
+            "selected_row_numbers": [2], "expected_version": 2,
+            "reviewer": "Officer", "approval_note": "Reviewed."
         },
     )
     assert stale.status_code == 409
