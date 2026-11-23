@@ -43,6 +43,7 @@ export default function MonitoringImportWorkbench({
   const [success, setSuccess] = useState("");
   const [reviewer, setReviewer] = useState("");
   const [approvalNote, setApprovalNote] = useState("");
+  const [fileInputKey, setFileInputKey] = useState(0);
 
   async function createPreview() {
     if (!file) {
@@ -95,7 +96,7 @@ export default function MonitoringImportWorkbench({
       if (!response.ok) throw new Error(payload.detail ?? "Import commit failed.");
       setSuccess(`${payload.imported_observation_count} observations appended as unverified. Monitoring plan is now version ${payload.version}.`);
       onImported(preview.plan_id);
-      setPreview(null); setSelected([]); setFile(null);
+      setPreview(null); setSelected([]); setFile(null); setFileInputKey(key => key + 1);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to commit CSV import.");
     } finally {
@@ -111,7 +112,7 @@ export default function MonitoringImportWorkbench({
     <div className="monitoring-import-upload">
       <label className="monitoring-import-file">
         <span>CSV file</span>
-        <input type="file" accept=".csv,text/csv" onChange={event => {
+        <input key={fileInputKey} type="file" accept=".csv,text/csv" onChange={event => {
           setFile(event.target.files?.[0] ?? null); setPreview(null);
           setSelected([]); setError(""); setSuccess("");
         }}/>
@@ -139,7 +140,7 @@ export default function MonitoringImportWorkbench({
         <thead><tr><th>Import</th><th>CSV row</th><th>Indicator / unit</th><th>Date</th><th>Value</th><th>Validation</th></tr></thead>
         <tbody>{preview.rows.map(row => <tr key={row.row_number}>
           <td>{row.status === "valid" ? <input aria-label={`Select CSV row ${row.row_number}`} type="checkbox" checked={selected.includes(row.row_number)} onChange={event => setSelected(items => event.target.checked ? [...items, row.row_number] : items.filter(value => value !== row.row_number))}/> : "—"}</td>
-          <td>{row.row_number}</td><td>{row.indicator_name ?? row.indicator_id || "Missing"} <small>{row.indicator_id} · {row.unit ?? "unit unknown"}</small></td><td>{row.date}</td><td>{row.value ?? "Invalid"}</td>
+          <td>{row.row_number}</td><td>{row.indicator_name ?? (row.indicator_id || "Missing")} <small>{row.indicator_id} · {row.unit ?? "unit unknown"}</small></td><td>{row.date}</td><td>{row.value ?? "Invalid"}</td>
           <td><span className={row.status === "valid" ? "monitoring-import-valid" : "monitoring-import-rejected"}>{row.status}</span>{row.errors.length > 0 && <small>{row.errors.join("; ")}</small>}</td>
         </tr>)}</tbody>
       </table></div>
