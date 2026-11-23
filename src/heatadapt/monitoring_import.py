@@ -34,7 +34,7 @@ def preview_monitoring_csv(
         decoded = content.decode("utf-8-sig")
     except UnicodeDecodeError as error:
         raise MonitoringImportError("CSV must use UTF-8 encoding") from error
-    reader = csv.DictReader(io.StringIO(decoded, newline=""))
+    reader = csv.DictReader(io.StringIO(decoded, newline=""), strict=True)
     headers = reader.fieldnames
     if not headers or any(not item or not item.strip() for item in headers):
         raise MonitoringImportError("CSV must contain non-empty column headers")
@@ -46,11 +46,15 @@ def preview_monitoring_csv(
         raise MonitoringImportError(
             f"CSV headers invalid; missing={sorted(missing)}, unknown={sorted(unknown)}"
         )
+    try:
+        source_rows = list(reader)
+    except csv.Error as error:
+        raise MonitoringImportError(f"CSV structure is invalid: {error}") from error
     plan_lookup = {record["plan_id"]: record for record in records}
     rows: list[dict[str, Any]] = []
     seen: set[tuple[str, str, str]] = set()
     plan_ids: set[str] = set()
-    for row_number, raw in enumerate(reader, start=2):
+    for row_number, raw in enumerate(source_rows, start=2):
         if row_number > MAX_ROWS + 1:
             raise MonitoringImportError(f"CSV exceeds the {MAX_ROWS}-row limit")
         if raw is None or (
