@@ -701,3 +701,25 @@ The target grid should be a documented projected CRS appropriate for the study a
 
 After alignment, use the aligned raster and its generated sidecar with `summarise-population-weighted-lst`. The population-weighted result is a spatial screening indicator based on modelled people-per-cell values and satellite land-surface temperature. It is not personal exposure, air temperature, indoor temperature or a health-risk estimate. Review population and satellite dates, QA coverage, boundary provenance and grid choices before comparing areas.
 
+## Landsat LST aggregation to the population analysis grid
+
+Use `aggregate-lst-to-grid` after Landsat scenes have been converted to Celsius and quality-masked. The command aggregates the fine-resolution satellite surface-temperature raster onto the same projected analysis grid used for aligned population estimates.
+
+Example:
+
+```bash
+heatadapt-validate aggregate-lst-to-grid \
+  data/processed/landsat_lst_median.tif \
+  data/processed/analysis_grid_100m.tif \
+  data/processed/landsat_lst_analysis_grid.tif \
+  --minimum-valid-fraction 0.8
+```
+
+The command requires the source LST and target grid to use the same projected CRS. Both grids must be north-up and unrotated. The target grid must be the same resolution or coarser than the Landsat source, and its full extent must fit within the source raster footprint. This operation does not reproject or extrapolate. Prepare a separate, documented reprojection step if the CRSs differ.
+
+Temperature values use GDAL average resampling. A companion `*_valid_fraction.tif` records the fraction of source pixel support with valid LST in each target cell. The optional `--minimum-valid-fraction` threshold is selected by the analyst. Cells below the threshold are masked in the aggregated LST output, while their measured support fraction remains in the companion raster. With no threshold supplied, any target cell with valid source support is retained. This is not a universal cloud-coverage standard.
+
+The JSON sidecar records source and target checksums, grid dimensions, pixel areas, source valid/invalid pixel counts, target support counts, selected threshold, output checksums and interpretation limits. Existing outputs are protected unless `--force` is explicitly supplied.
+
+Average aggregation produces an area-support mean of satellite land-surface temperature. It is not population weighting. Use the aligned WorldPop raster and this aggregated LST raster together in `summarise-population-weighted-lst` only after reviewing the population alignment report, LST support fractions, temporal compatibility and boundary provenance. The weighted result is a modelled-population-weighted satellite surface-temperature screening indicator, not personal exposure, air temperature, indoor temperature or health risk.
+
