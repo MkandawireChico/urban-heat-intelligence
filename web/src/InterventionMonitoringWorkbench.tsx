@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Activity, AlertCircle, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import MonitoringImportWorkbench from "./MonitoringImportWorkbench";
 
 type Observation = {
   date: string;
@@ -450,6 +451,11 @@ export default function InterventionMonitoringWorkbench() {
       })}</div> : <p className="monitoring-empty">No active monitoring alerts. Unsupported collection schedules are not assigned inferred due dates.</p>}
       <p className="monitoring-analytics-note">Review dispositions are appended to the monitoring database. An alert remains active until its underlying data changes or the condition no longer applies. The API currently has no user authentication or reviewer permissions.</p>
     </section>
+    <MonitoringImportWorkbench onImported={async planIdToRefresh => {
+      await loadSavedPlan(planIdToRefresh);
+      const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
+      if (response.ok) setRecords(await response.json() as MonitoringRecord[]);
+    }} />
     <section className="monitoring-analytics" aria-label="Monitoring analytics">
       <div className="monitoring-section-title"><div><h3>Monitoring analytics</h3><p>Summaries from saved records only. No unrecorded results are estimated.</p></div><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringCsv}>Export CSV report</button></div>
       <div className="monitoring-kpi-grid">
