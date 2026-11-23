@@ -112,3 +112,29 @@ def test_hash_chain_detects_event_tampering(database) -> None:
             (json.dumps({"tampered": True}), "persistent-001"),
         )
     assert not verify_monitoring_history("persistent-001")
+
+
+def test_persistence_round_trips_multiple_indicator_histories(database) -> None:
+    plan = sample()
+    second = dict(plan["indicators"][0])
+    second.update({
+        "indicator_id": "OUT-02", "name": "Shade structures installed",
+        "unit": "structures",
+        "baseline": {"status": "unavailable", "date": None, "value": None,
+                     "source_reference": None},
+        "target": {"date": "2027-06-01", "value": 8, "rationale": "Site plan"},
+        "observations": [{
+            "date": "2026-03-01", "value": 2,
+            "verification_status": "recorded_unverified",
+            "source_reference": "installation-log",
+            "verification_method": "Register review",
+        }],
+    })
+    plan["indicators"].append(second)
+    created = create_monitoring_record(plan)
+    saved = get_monitoring_record("persistent-001")
+    assert saved is not None
+    assert len(saved["manifest"]["indicators"]) == 2
+    assert len(saved["assessment"]["indicators"]) == 2
+    assert saved["assessment"]["indicators"][1]["latest_observation"]["value"] == 2
+    assert verify_monitoring_history("persistent-001")
