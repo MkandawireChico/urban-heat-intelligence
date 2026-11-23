@@ -263,3 +263,23 @@ Population-weighted satellite surface-temperature screening is implemented as a 
 The geospatial pipeline now includes a conservative population-grid alignment command. It uses sum resampling for people-per-cell values, requires the target grid to contain the transformed source footprint, checks population-sum conservation and writes updated provenance. This prepares a modelled population raster for a matched-grid population-weighted satellite surface-temperature screening analysis. See [the geospatial processing specification](docs/GEOSPATIAL_PROCESSING.md).
 
 The geospatial pipeline also aggregates quality-masked Landsat surface temperature onto a same-or-coarser projected analysis grid. It produces a companion valid-source-support fraction raster and provenance sidecar. This allows population and LST indicators to share an explicit grid without treating missing satellite pixels as zero. See [the geospatial processing specification](docs/GEOSPATIAL_PROCESSING.md).
+
+
+### Analysis-grid readiness assessment
+
+Before combining aligned population and Landsat surface-temperature data, run the provenance and spatial-support gate:
+
+```bash
+heatadapt-assess-analysis-readiness \
+  data/processed/analysis_grid.tif \
+  data/boundaries/approved_wards.geojson \
+  data/processed/population_aligned.tif \
+  data/processed/population_aligned.tif.json \
+  data/processed/lst_aggregated.tif \
+  data/processed/lst_aggregated.tif.json \
+  data/processed/lst_aggregated_valid_fraction.tif \
+  --id-field ward_code \
+  --output reports/analysis-readiness.json
+```
+
+The assessment requires exact grid equality across the template, population, LST and LST support-fraction rasters. It verifies sidecar checksums and target-grid provenance, then reports per-area valid population cells, valid LST cells and source-pixel support. `ready_for_review` is not scientific approval. Missing support triggers review or hold. See [the analysis readiness specification](docs/ANALYSIS_READINESS.md).
