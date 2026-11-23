@@ -54,3 +54,17 @@ heatadapt-assess-intervention-monitoring monitoring-plan.json \
 The input structure is defined in
 schemas/intervention-monitoring-manifest.schema.json. The command refuses
 to overwrite an existing output. See docs/DECISION_TRACEABILITY.md.
+
+## Web workspace
+
+The Monitoring page provides a guided form for one indicator per assessment.
+It captures intervention and site identifiers, feasibility and optional
+decision references, evidence references, indicator definition, baseline,
+target and dated observations. Observations can be removed before submission.
+The response displays baseline, target, latest observation, verification
+state and interpretation limits.
+
+Assessment history is held in the browser session only. Refreshing or closing
+the page clears the displayed history and unsaved observations. The API
+currently validates and returns assessments without persistent monitoring
+storage. Do not treat the browser history as an official project record.
