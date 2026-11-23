@@ -88,7 +88,12 @@ def test_compares_approved_temporally_compatible_indicators(tmp_path):
 
 def test_missing_review_blocks_comparison(tmp_path):
     paths = list(_fixture(tmp_path))
-    paths[3] = _write(tmp_path / "left-review.json", {"indicators": []})
+    import hashlib
+    paths[3] = _write(tmp_path / "left-review.json", {
+        "record_type": "indicator_review_assessment",
+        "profile_sha256": hashlib.sha256(paths[0].read_bytes()).hexdigest(),
+        "indicators": [],
+    })
     result = compare_indicator_profiles(*paths)
     assert result["status"] == "not_comparable"
     assert any("left indicator" in reason for reason in result["comparisons"][0]["blockers"])
