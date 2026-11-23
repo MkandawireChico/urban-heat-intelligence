@@ -201,3 +201,7 @@ The import workflow does not accept individual names, contact details or
 personal identifiers as required fields. Do not place personal or sensitive
 information in optional notes, source references or uploaded files. Use
 programme-approved, site-level monitoring data only.
+If a CSV contains more valid rows than the remaining 500-observation capacity
+for an indicator, preview reports the remaining capacity without discarding
+the rows. The operator selects a subset. The commit endpoint rechecks the
+selected count against the current plan before appending anything.
