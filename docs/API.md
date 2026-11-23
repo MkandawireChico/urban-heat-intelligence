@@ -128,3 +128,27 @@ The endpoint returns independent check statuses, missing categories, status coun
 ## Intervention portfolio stress testing
 
 `POST /api/v1/interventions/portfolio-stress-test` accepts `{ "manifest": { ... } }` using `schemas/intervention-portfolio-stress.schema.json`. It returns each scenario's portfolio frontier, excluded candidates and exact-portfolio recurrence across declared scenarios. Invalid scenario assumptions return HTTP 422. Scenario recurrence is not a probability.
+
+
+
+## Intervention monitoring and evaluation
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/interventions/monitoring-assess` | Validate a monitoring plan and summarise dated observations |
+
+The request accepts `{ "manifest": { ... } }` using
+`schemas/intervention-monitoring-manifest.schema.json`. Each plan identifies
+the intervention, site, feasibility assessment, geography and boundary
+version. It may link to a decision record and evidence references.
+
+Indicators are classified as outputs or outcomes. Each declares a baseline,
+dated target, measurement method, source, collection frequency and responsible
+party. Missing baselines remain null. Observations preserve their dates,
+values, source references and verification state. A verified observation
+requires a named reviewer, but the API does not inspect source evidence.
+
+The endpoint does not calculate target attainment, infer intervention
+effectiveness, estimate cooling or health effects, or update decision and
+feasibility records. Invalid manifests return HTTP 422. See
+`docs/INTERVENTION_MONITORING.md`.
