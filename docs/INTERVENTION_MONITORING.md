@@ -165,3 +165,34 @@ Reviewer names are operator-entered. The current API does not authenticate
 identities or enforce reviewer permissions, so these entries are not
 independently authenticated approvals. Do not treat an alert as evidence of
 intervention failure, cooling performance or health impact.
+
+## CSV field observation import
+
+The Monitoring workspace accepts UTF-8 CSV files for importing observations
+into one existing monitoring plan. Required columns are `plan_id`,
+`indicator_id`, `date`, `value`, `source_reference` and
+`verification_method`. The optional column is `notes`. The limit is 5 MiB
+and 1,000 observation rows per batch.
+
+The preview resolves plan and indicator IDs against the current saved register.
+It identifies invalid dates and values, missing source references, unknown
+indicators, duplicate dates within the CSV, duplicate dates already saved and
+extra row cells. The preview records the file SHA-256 and the monitoring plan
+version. It does not alter the observation history.
+
+The operator selects valid rows and enters a reviewer name and approval note
+before committing. The API rejects a batch if the plan has changed since
+preview, if the batch was already consumed or if a selected row is invalid.
+A successful commit creates a new immutable monitoring-plan version and
+stores the import batch, file checksum, reviewer-entered approval and
+timestamp.
+
+Every imported observation is forced to `recorded_unverified`. CSV import
+approval means the selected rows were reconciled for entry. It does not mean
+the measurement source was independently verified. The observation must pass
+the separate verification workflow before receiving verified status. The
+import format does not accept a verification-status column.
+
+The current system records reviewer names as entered text. It does not
+authenticate the reviewer or enforce permissions. Do not treat the import
+approval as an authenticated signature or institutional authorisation.
