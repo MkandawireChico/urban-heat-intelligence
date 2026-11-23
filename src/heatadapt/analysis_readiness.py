@@ -5,13 +5,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
 from rasterio.features import geometry_mask  # type: ignore[import-untyped]
+from rasterio.errors import WindowError
 from rasterio.windows import Window, from_bounds
 from shapely.geometry import mapping
 
@@ -124,7 +124,10 @@ def assess_analysis_readiness(
             minx, miny, maxx, maxy = geometry.bounds
             window = from_bounds(minx, miny, maxx, maxy, transform=grid.transform)
             window = window.round_offsets().round_lengths()
-            window = window.intersection(Window(0, 0, grid.width, grid.height))
+            try:
+                window = window.intersection(Window(0, 0, grid.width, grid.height))
+            except WindowError:
+                window = Window(0, 0, 0, 0)
             if window.width <= 0 or window.height <= 0:
                 reports.append({
                     "area_id": str(area[id_field]),
