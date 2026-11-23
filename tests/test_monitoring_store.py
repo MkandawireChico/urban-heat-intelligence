@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
+import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -101,11 +104,8 @@ def test_missing_record_history_is_none(database) -> None:
 
 
 def test_hash_chain_detects_event_tampering(database) -> None:
-    import sqlite3
-    from pathlib import Path
-
     create_monitoring_record(sample())
-    database_path = Path(__import__("os").environ["HEATADAPT_MONITORING_DB"])
+    database_path = Path(os.environ["HEATADAPT_MONITORING_DB"])
     with sqlite3.connect(database_path) as connection:
         connection.execute(
             "UPDATE monitoring_events SET assessment_json = ? WHERE plan_id = ? AND version = 1",
