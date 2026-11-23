@@ -33,6 +33,7 @@ heatadapt-review-indicators = "heatadapt.indicator_review:main"
 heatadapt-compare-indicator-profiles = "heatadapt.indicator_comparison:main"
 heatadapt-assess-intervention-feasibility = "heatadapt.feasibility:main"
 heatadapt-optimise-portfolios = "heatadapt.portfolio:main"
+heatadapt-stress-test-portfolios = "heatadapt.portfolio_stress:main"
 heatadapt-api = "heatadapt.api:main"
 
 [tool.setuptools.packages.find]
