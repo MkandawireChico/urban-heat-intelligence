@@ -301,7 +301,7 @@ export default function InterventionMonitoringWorkbench() {
         <label>Boundary version<input required value={boundaryVersion} onChange={event => setBoundaryVersion(event.target.value)} placeholder="Exact boundary release/version"/></label>
         <label className="quality-field-wide">Evidence references <span className="field-optional">One reference per line</span><textarea rows={2} value={evidenceRefs} onChange={event => setEvidenceRefs(event.target.value)} placeholder="Evidence register IDs or source references"/></label>
       </div></div>
-      <div className="quality-form-section"><h3>Indicator definition</h3><div className="quality-fields">
+      <div className="quality-form-section"><h3>Primary indicator</h3><div className="quality-fields">
         <label>Indicator ID<input required value={indicatorId} onChange={event => setIndicatorId(event.target.value)}/></label>
         <label>Indicator type<select value={indicatorType} onChange={event => setIndicatorType(event.target.value as "output" | "outcome")}><option value="output">Output · delivery</option><option value="outcome">Outcome · subsequent change</option></select></label>
         <label>Indicator name<input required value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Trees surviving after 12 months"/></label>
@@ -408,7 +408,7 @@ export default function InterventionMonitoringWorkbench() {
     </form>
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {assessment && <div className="quality-report" aria-live="polite">
-      <div className="quality-report-title"><div><span className="quality-eyebrow">MONITORING ASSESSMENT</span><h3>{assessment.plan_id}</h3><p>{assessment.summary.indicator_count} indicator · {assessment.summary.indicators_with_observations} with observations</p></div><span className="quality-gate">{assessment.status.replaceAll("_", " ")}</span></div>
+      <div className="quality-report-title"><div><span className="quality-eyebrow">MONITORING ASSESSMENT</span><h3>{assessment.plan_id}</h3><p>{assessment.summary.indicator_count} indicators · {assessment.summary.output_indicator_count} outputs · {assessment.summary.outcome_indicator_count} outcomes · {assessment.summary.indicators_with_observations} with observations</p></div><span className="quality-gate">{assessment.status.replaceAll("_", " ")}</span></div>
       {assessment.indicators.map(item => <div className="monitoring-result" key={item.indicator_id}><div><strong>{item.name}</strong><span>{item.indicator_id} · {item.unit} · {item.progress_status.replaceAll("_", " ")}</span></div><div><small>Baseline</small><b>{item.baseline.value === null ? "Unavailable" : item.baseline.value.toLocaleString()}</b></div><div><small>Target</small><b>{item.target.value.toLocaleString()} by {item.target.date}</b></div><div><small>Latest observation</small><b>{item.latest_observation ? item.latest_observation.value.toLocaleString() : "None"}</b></div><span className="monitoring-not-assessed">Target attainment not assessed</span></div>)}
       <div className="quality-limitations"><strong>Interpretation limits</strong><ul>{assessment.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
     </div>}
