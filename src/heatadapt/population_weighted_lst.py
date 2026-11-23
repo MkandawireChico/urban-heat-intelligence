@@ -68,14 +68,19 @@ def summarise_population_weighted_lst_by_area(
         sidecar = json.load(source)
     if not isinstance(sidecar, dict):
         raise ValueError("Population metadata sidecar must contain a JSON object")
-    metadata = sidecar.get("metadata", {})
-    request = sidecar.get("request", {})
+    metadata = sidecar.get("metadata")
+    request = sidecar.get("request")
+    if not isinstance(metadata, dict) or not isinstance(request, dict):
+        raise ValueError("Population sidecar must contain metadata and request objects")
     if metadata.get("file_sha256") != population_hash:
         raise ValueError("Population sidecar checksum does not match raster bytes")
     if request.get("layer") != "population":
         raise ValueError("Population sidecar must identify the population layer")
     if boundary_hash is not None:
-        declared_boundary = sidecar.get("source_boundary", {}).get("sha256")
+        source_boundary = sidecar.get("source_boundary")
+        if not isinstance(source_boundary, dict):
+            raise ValueError("Population sidecar does not record source boundary provenance")
+        declared_boundary = source_boundary.get("sha256")
         if declared_boundary != boundary_hash:
             raise ValueError("Boundary file checksum does not match population sidecar")
 
