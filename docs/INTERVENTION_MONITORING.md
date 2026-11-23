@@ -104,3 +104,31 @@ for confidential or personal information. Before operational use, add
 authenticated identity, role-based authorisation, site-level access policy,
 database backup/restore testing, retention rules and audit review. The
 hash chain does not replace these controls.
+
+## Monitoring analytics workspace
+
+The Monitoring workspace summarises saved server-side records by plan, site,
+indicator and observation. Its overview reports saved plans, distinct
+intervention sites, indicator count, observations and verified observations.
+The indicator register keeps units, baselines, targets and observation counts
+visible for each indicator.
+
+The timeline displays one selected indicator at a time. It plots its dated
+baseline and observations using the indicator's original unit. A declared
+target appears as a reference line only. The chart does not calculate target
+attainment, interpolate missing dates, combine different units or infer
+intervention impact. Verified and unverified observation points have separate
+markers.
+
+The data-quality panel reports the share of observations marked verified,
+indicators without measured baselines and indicators without observations.
+The verification share describes recorded review labels, not independent
+source audits. Missing baselines and missing observations are not converted
+to zero.
+
+The CSV export contains one row per observation, with plan, site, intervention,
+indicator, baseline, target, source, verification and record-version fields.
+Indicators without observations still receive a row with empty observation
+columns. The export is a reporting extract of the saved latest versions, not
+a substitute for the append-only event history. Earlier revisions remain
+available through the record history endpoint.
