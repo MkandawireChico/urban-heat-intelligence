@@ -1313,6 +1313,15 @@ def commit_monitoring_import(
                 raise MonitoringImportError(
                     f"Observation date {row['date']} already exists for {row['indicator_id']}"
                 )
+        selected_counts: dict[str, int] = {}
+        for row in selected:
+            indicator_id = row["indicator_id"]
+            selected_counts[indicator_id] = selected_counts.get(indicator_id, 0) + 1
+        for indicator_id, count in selected_counts.items():
+            if len(indicators[indicator_id]["observations"]) + count > 500:
+                raise MonitoringImportError(
+                    f"Selected rows exceed the 500-observation limit for {indicator_id}"
+                )
         for row in selected:
             indicator = indicators[row["indicator_id"]]
             indicator["observations"].append({
