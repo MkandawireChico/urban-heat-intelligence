@@ -1,7 +1,7 @@
-"""Read-only API for project metadata and data readiness.
+"""Project API for metadata, data quality and transparent planning assessments.
 
-The API exposes catalogue metadata and validated spatial inputs. It does not
-invent analytical measurements or infer that downloaded data is verified.
+The API exposes catalogue metadata and validated spatial inputs. Planning
+assessments use explicit analyst-supplied evidence and do not invent measurements.
 """
 
 from __future__ import annotations
