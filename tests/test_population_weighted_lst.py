@@ -37,7 +37,9 @@ def _write_pair(
             count=1,
             dtype="float32",
             crs=crs,
-            transform=(lst_transform if path == lst_path and lst_transform is not None else transform),
+            transform=(
+                lst_transform if path == lst_path and lst_transform is not None else transform
+            ),
             nodata=-9999.0,
         ) as dataset:
             dataset.write(array, 1)
