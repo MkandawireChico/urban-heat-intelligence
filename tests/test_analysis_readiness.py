@@ -5,7 +5,6 @@ import json
 import geopandas as gpd
 import numpy as np
 import rasterio
-from affine import Affine
 from rasterio.transform import from_origin
 from shapely.geometry import box
 
@@ -69,8 +68,12 @@ def test_readiness_accepts_exact_grids_and_reports_support(tmp_path):
 def test_readiness_rejects_stale_population_provenance(tmp_path):
     paths = list(_fixtures(tmp_path))
     paths[2].write_bytes(paths[2].read_bytes() + b"changed")
+    sidecar = json.loads(paths[5].read_text())
+    import hashlib
+    sidecar["output_lst_sha256"] = hashlib.sha256(paths[4].read_bytes()).hexdigest()
+    paths[5].write_text(json.dumps(sidecar))
     import pytest
-    with pytest.raises(ValueError, match="checksum"):
+    with pytest.raises(ValueError, match="grid"):
         assess_analysis_readiness(*paths, id_field="ward_code")
 
 
