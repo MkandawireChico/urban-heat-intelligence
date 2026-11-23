@@ -21,3 +21,6 @@ These are summaries of descriptive OLS slopes. R-squared is not a significance t
 Coverage is raster support, not population coverage. It does not establish who experienced heat. Landsat surface temperature is not air temperature, indoor temperature or personal heat exposure. The output does not support causal claims about urban warming, adaptation interventions or health outcomes.
 
 Use an authoritative, reviewed boundary version and record its provenance. A provisional boundary should not be presented as legally authoritative. Outputs are marked for review, not policy approval.
+
+
+The report also computes each polygon's area-weighted intersection with the raster footprint in EPSG:6933. A polygon partly outside the raster receives `partial_raster_footprint`; an entirely unsupported polygon receives `outside_raster`. This geometric footprint fraction is distinct from the cell-centre valid-trend fraction. Neither is population coverage.
