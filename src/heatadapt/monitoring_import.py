@@ -62,11 +62,7 @@ def preview_monitoring_csv(
             row["errors"].append("row contains more values than the declared CSV columns")
         plan_id = (raw.get("plan_id") or "").strip()
         indicator_id = (raw.get("indicator_id") or "").strip()
-        row.update({
-            "plan_id": plan_id, "indicator_id": indicator_id,
-            "indicator_name": indicator["name"] if indicator is not None else None,
-            "unit": indicator["unit"] if indicator is not None else None,
-        })
+        row.update({"plan_id": plan_id, "indicator_id": indicator_id})
         plan_ids.add(plan_id)
         record = plan_lookup.get(plan_id)
         if not plan_id:
@@ -84,6 +80,8 @@ def preview_monitoring_csv(
             row["errors"].append("indicator_id is required")
         elif record is not None and indicator is None:
             row["errors"].append("indicator_id does not exist in the selected plan")
+        row["indicator_name"] = indicator["name"] if indicator is not None else None
+        row["unit"] = indicator["unit"] if indicator is not None else None
         raw_date = (raw.get("date") or "").strip()
         try:
             parsed_date = date.fromisoformat(raw_date)
