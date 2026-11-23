@@ -10,6 +10,7 @@ import json
 import os
 import re
 import tempfile
+import uuid
 from dataclasses import asdict
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -42,14 +43,18 @@ from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojso
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
 from heatadapt.monitoring_alerts import build_monitoring_alerts
+from heatadapt.monitoring_import import MonitoringError as MonitoringImportError, preview_monitoring_csv, select_import_rows
 from heatadapt.monitoring_store import (
     MonitoringRecordConflict,
     create_monitoring_record,
     get_monitoring_history,
     get_monitoring_record,
+    get_monitoring_import,
     list_monitoring_alert_reviews,
     list_monitoring_records,
     record_monitoring_alert_review,
+    stage_monitoring_import,
+    mark_monitoring_import_committed,
     update_monitoring_record,
     verify_monitoring_history,
 )
@@ -229,6 +234,13 @@ class InterventionMonitoringRequest(BaseModel):
     """Monitoring plan and observations supplied for validation and summary."""
 
     manifest: dict[str, Any]
+
+
+class MonitoringImportCommitRequest(BaseModel):
+    """Selected CSV rows and optimistic version precondition."""
+
+    selected_row_numbers: list[int] = Field(min_length=1, max_length=1000)
+    expected_version: int = Field(ge=1)
 
 
 class MonitoringAlertReviewRequest(BaseModel):
@@ -1204,6 +1216,113 @@ def create_monitoring_plan(request: InterventionMonitoringRequest) -> dict[str, 
 def list_monitoring_plans() -> list[dict[str, Any]]:
     """List current monitoring plan versions."""
     return list_monitoring_records()
+
+
+@app.post(
+    "/api/v1/monitoring-imports/preview",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+async def preview_monitoring_import(file: UploadFile = File(...)) -> dict[str, Any]:
+    """Preview and persist a CSV import batch without changing observations."""
+    if not file.filename or Path(file.filename).suffix.lower() != ".csv":
+        raise HTTPException(status_code=422, detail="Upload a .csv file")
+    content = await file.read(5 * 1024 * 1024 + 1)
+    try:
+        preview = preview_monitoring_csv(content, list_monitoring_records())
+    except MonitoringImportError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    batch_id = str(uuid.uuid4())
+    if preview["plan_id"] and preview["valid_row_count"]:
+        try:
+            stage_monitoring_import(
+                batch_id, preview["plan_id"], preview["csv_sha256"], preview,
+            )
+        except MonitoringError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+        preview["batch_id"] = batch_id
+    else:
+        preview["batch_id"] = None
+    return preview
+
+
+@app.get(
+    "/api/v1/monitoring-imports/{batch_id}",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def read_monitoring_import(batch_id: str) -> dict[str, Any]:
+    """Retrieve a staged CSV preview and its consumption status."""
+    batch = get_monitoring_import(batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="Monitoring import batch not found")
+    return batch
+
+
+@app.post(
+    "/api/v1/monitoring-imports/{batch_id}/commit",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def commit_monitoring_import(
+    batch_id: str, request: MonitoringImportCommitRequest,
+) -> dict[str, Any]:
+    """Append selected previewed rows as unverified observations."""
+    batch = get_monitoring_import(batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="Monitoring import batch not found")
+    if batch["status"] != "ready_for_review":
+        raise HTTPException(status_code=409, detail="Import batch has already been committed")
+    record = get_monitoring_record(batch["plan_id"])
+    if record is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan no longer exists")
+    if record["version"] != request.expected_version:
+        raise HTTPException(status_code=409, detail="Monitoring plan changed after preview; create a fresh preview")
+    try:
+        selected = select_import_rows(batch["preview"], request.selected_row_numbers)
+        manifest = record["manifest"]
+        indicators = {item["indicator_id"]: item for item in manifest["indicators"]}
+        for row in selected:
+            indicator = indicators.get(row["indicator_id"])
+            if indicator is None:
+                raise MonitoringImportError(
+                    f"Indicator {row['indicator_id']} no longer exists in the plan"
+                )
+            if any(item["date"] == row["date"] for item in indicator["observations"]):
+                raise MonitoringImportError(
+                    f"Observation date {row['date']} already exists for {row['indicator_id']}"
+                )
+        for row in selected:
+            indicator = indicators[row["indicator_id"]]
+            indicator["observations"].append({
+                "date": row["date"], "value": row["value"],
+                "verification_status": "recorded_unverified",
+                "source_reference": row["source_reference"],
+                "verification_method": f"CSV import {batch_id}; {row['verification_method']}",
+                "verified_by": None,
+                "notes": f"Imported from CSV row {row['row_number']}. {row['notes'] or ''}".strip(),
+            })
+            indicator["observations"].sort(key=lambda item: item["date"])
+        saved = update_monitoring_record(
+            batch["plan_id"], manifest, request.expected_version,
+        )
+        if not mark_monitoring_import_committed(batch_id):
+            raise HTTPException(
+                status_code=409, detail="Import batch was consumed concurrently; refresh the plan history"
+            )
+    except MonitoringImportError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except MonitoringRecordConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "status": "committed", "batch_id": batch_id, "plan_id": saved["plan_id"],
+        "version": saved["version"], "record_hash": saved["record_hash"],
+        "imported_observation_count": len(selected),
+        "verification_status": "recorded_unverified",
+        "message": "Imported rows were appended as unverified observations. Reviewer verification is still required.",
+    }
 
 
 @app.get(
