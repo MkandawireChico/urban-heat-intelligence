@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import rasterio  # type: ignore[import-untyped]
 from pyproj import CRS, Transformer
+import rasterio  # type: ignore[import-untyped]
 from rasterio.transform import xy  # type: ignore[import-untyped]
 from shapely.geometry import Polygon
 from shapely.ops import transform as transform_geometry
