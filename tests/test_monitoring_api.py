@@ -73,3 +73,40 @@ def test_monitoring_api_duplicate_and_missing_records(tmp_path, monkeypatch) -> 
     assert client.post("/api/v1/monitoring-plans", json={"manifest": manifest()}).status_code == 409
     assert client.get("/api/v1/monitoring-plans/unknown").status_code == 404
     assert client.get("/api/v1/monitoring-plans/unknown/history").status_code == 404
+
+def test_monitoring_alerts_api_reports_follow_up_and_review_flags(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "alerts.sqlite3"))
+    client = TestClient(app)
+    data = manifest()
+    data["indicators"][0]["observations"] = [
+        {
+            "date": "2026-11-01", "value": 12,
+            "verification_status": "recorded_unverified",
+            "source_reference": "field-log-1",
+            "verification_method": "Pending source review",
+        },
+        {
+            "date": "2026-11-10", "value": 8,
+            "verification_status": "verified",
+            "source_reference": "field-log-2",
+            "verification_method": "Signed register review",
+            "verified_by": "Reviewer A",
+        },
+    ]
+    data["indicators"][0]["target_direction"] = "higher"
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    response = client.get("/api/v1/monitoring-alerts?as_of=2026-11-23")
+    assert response.status_code == 200
+    result = response.json()
+    assert result["alert_counts"]["overdue_measurement"] == 1
+    assert result["alert_counts"]["unverified_observation"] == 1
+    assert result["alert_counts"]["directional_change_review"] == 1
+    assert all(alert["is_effectiveness_finding"] is False for alert in result["alerts"])
+
+
+def test_monitoring_alerts_api_empty_register_is_valid(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "empty-alerts.sqlite3"))
+    response = TestClient(app).get("/api/v1/monitoring-alerts?as_of=2026-11-23")
+    assert response.status_code == 200
+    assert response.json()["status"] == "no_alerts"
+    assert response.json()["alert_count"] == 0
