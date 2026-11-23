@@ -453,8 +453,14 @@ export default function InterventionMonitoringWorkbench() {
     </section>
     <MonitoringImportWorkbench onImported={async planIdToRefresh => {
       await loadSavedPlan(planIdToRefresh);
-      const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
-      if (response.ok) setRecords(await response.json() as MonitoringRecord[]);
+      const [recordsResponse, alertsResponse, reviewsResponse] = await Promise.all([
+        fetch(`${API_BASE}/api/v1/monitoring-plans`),
+        fetch(`${API_BASE}/api/v1/monitoring-alerts`),
+        fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+      ]);
+      if (recordsResponse.ok) setRecords(await recordsResponse.json() as MonitoringRecord[]);
+      if (alertsResponse.ok) setMonitoringAlerts((await alertsResponse.json() as {alerts: MonitoringAlert[]}).alerts);
+      if (reviewsResponse.ok) setAlertReviews(await reviewsResponse.json() as AlertReview[]);
     }} />
     <section className="monitoring-analytics" aria-label="Monitoring analytics">
       <div className="monitoring-section-title"><div><h3>Monitoring analytics</h3><p>Summaries from saved records only. No unrecorded results are estimated.</p></div><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringCsv}>Export CSV report</button></div>
