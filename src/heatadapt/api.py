@@ -241,6 +241,8 @@ class MonitoringImportCommitRequest(BaseModel):
 
     selected_row_numbers: list[int] = Field(min_length=1, max_length=1000)
     expected_version: int = Field(ge=1)
+    reviewer: str = Field(min_length=1, max_length=200)
+    approval_note: str = Field(min_length=1, max_length=2000)
 
 
 class MonitoringAlertReviewRequest(BaseModel):
@@ -1277,7 +1279,10 @@ def commit_monitoring_import(
     if record is None:
         raise HTTPException(status_code=404, detail="Monitoring plan no longer exists")
     if record["version"] != request.expected_version:
-        raise HTTPException(status_code=409, detail="Monitoring plan changed after preview; create a fresh preview")
+        raise HTTPException(
+            status_code=409,
+            detail="Monitoring plan changed after preview; create a fresh preview",
+        )
     try:
         selected = select_import_rows(batch["preview"], request.selected_row_numbers)
         manifest = record["manifest"]
@@ -1306,7 +1311,9 @@ def commit_monitoring_import(
         saved = update_monitoring_record(
             batch["plan_id"], manifest, request.expected_version,
         )
-        if not mark_monitoring_import_committed(batch_id):
+        if not mark_monitoring_import_committed(
+            batch_id, request.reviewer, request.approval_note,
+        ):
             raise HTTPException(
                 status_code=409, detail="Import batch was consumed concurrently; refresh the plan history"
             )
@@ -1321,6 +1328,8 @@ def commit_monitoring_import(
         "version": saved["version"], "record_hash": saved["record_hash"],
         "imported_observation_count": len(selected),
         "verification_status": "recorded_unverified",
+        "approved_by": request.reviewer,
+        "approval_note": request.approval_note,
         "message": "Imported rows were appended as unverified observations. Reviewer verification is still required.",
     }
 
