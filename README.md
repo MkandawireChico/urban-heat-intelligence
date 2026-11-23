@@ -444,3 +444,10 @@ does not claim delivery, target attainment, cooling benefit or health impact.
 The API endpoint is `POST /api/v1/interventions/monitoring-assess`. See
 [the monitoring and evaluation framework](docs/INTERVENTION_MONITORING.md)
 and [the manifest schema](schemas/intervention-monitoring-manifest.schema.json).
+
+Persistent monitoring records are available through the API and Monitoring
+workspace. SQLite stores versioned plans and append-only hash-chained history.
+Configure `HEATADAPT_MONITORING_DB` to point to persistent deployment storage.
+The endpoints currently lack authentication and site-level authorisation, so
+do not use them for confidential or personal information. See
+[monitoring storage and governance](docs/INTERVENTION_MONITORING.md).
