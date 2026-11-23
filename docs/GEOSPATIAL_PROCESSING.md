@@ -660,7 +660,7 @@ The `summarise-population-weighted-lst` command calculates a per-area indicator 
 
 `sum(population_cell × LST_cell) / sum(population_cell)`
 
-Both input rasters must already share exactly the same CRS, dimensions and affine transform. The population raster must be a single-band floating-point EPSG:4326 WorldPop people-per-cell layer with declared NoData. Its JSON provenance sidecar is required and must match the raster checksum and identify the population layer. The LST raster must be a single-band floating-point Celsius raster produced by the project pipeline and tagged as satellite land-surface temperature. The command does not reproject, resample, interpolate or repair either raster. Prepare and document any alignment as a separate, reviewed processing step before running the indicator.
+Both input rasters must already share exactly the same CRS, dimensions and affine transform. The population raster must be a single-band floating-point WorldPop-derived people-per-cell layer with declared NoData. Its JSON provenance sidecar is required and must match the prepared raster checksum and identify the population layer. The prepared population raster may use a projected CRS, but any prior reprojection or resampling must be documented separately. The LST raster must be a single-band floating-point Celsius raster produced by the project pipeline and tagged as satellite land-surface temperature. The command does not reproject, resample, interpolate or repair either raster. Prepare and document any alignment as a separate, reviewed processing step before running the indicator.
 
 Example:
 
