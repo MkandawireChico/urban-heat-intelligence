@@ -114,6 +114,16 @@ def _parser() -> argparse.ArgumentParser:
     weighted_lst_parser.add_argument("--id-field", default="source_id")
     weighted_lst_parser.add_argument("--population-metadata-sidecar", required=True)
     weighted_lst_parser.add_argument("--output", help="Optional JSON report path")
+    population_align_parser = subparsers.add_parser(
+        "align-population-raster",
+        help="Align WorldPop people-per-cell values to a projected target grid",
+    )
+    population_align_parser.add_argument("population_raster")
+    population_align_parser.add_argument("target_grid", help="Raster providing the target grid")
+    population_align_parser.add_argument("output", help="Aligned population GeoTIFF output")
+    population_align_parser.add_argument("--population-metadata-sidecar", required=True)
+    population_align_parser.add_argument("--boundary", help="Optional source boundary file for checksum verification")
+    population_align_parser.add_argument("--force", action="store_true")
     csv_parser = subparsers.add_parser(
         "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
     )
@@ -234,6 +244,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                     json.dumps(result, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8",
                 )
+        elif args.command == "align-population-raster":
+            from heatadapt.population_alignment import align_population_raster_to_grid
+
+            result = align_population_raster_to_grid(
+                args.population_raster,
+                args.target_grid,
+                args.output,
+                population_metadata_path=args.population_metadata_sidecar,
+                boundary_file=args.boundary,
+                force=args.force,
+            )
         elif args.command == "summarise-population-weighted-lst":
             import geopandas as gpd
 
