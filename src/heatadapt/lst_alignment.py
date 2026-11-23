@@ -269,11 +269,15 @@ def aggregate_landsat_lst_to_grid(
                             "fraction of source raster pixel support valid within each target cell"
                         ),
                         "limitations": [
-                            "Values are satellite land-surface temperature, not air or personal exposure.",
-                            "Average resampling is an area-support aggregation, not population weighting.",
+                            "Values are satellite land-surface temperature, not air or "
+                            "personal exposure.",
+                            "Average resampling is an area-support aggregation, not "
+                            "population weighting.",
                             "NoData support is excluded; coverage fraction must be reviewed.",
-                            "No reprojection, extrapolation, gap filling or cloud correction is performed.",
-                            "The target grid must be same-resolution or coarser and contained in the source footprint.",
+                            "No reprojection, extrapolation, gap filling or cloud "
+                            "correction is performed.",
+                            "The target grid must be same-resolution or coarser and "
+                            "contained in the source footprint.",
                         ],
                     }
                     temperature_dst.update_tags(
