@@ -177,7 +177,6 @@ def test_rejects_target_grid_finer_in_one_dimension_even_when_area_is_coarser(tm
     source = tmp_path / "lst.tif"
     target = tmp_path / "anisotropic_grid.tif"
     _write_lst(source, np.full((4, 4), 30.0))
-    _write_grid(target, width=2, height=1, pixel_size=60)
     with rasterio.open(
         target,
         "w",
