@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date, timedelta
 
 import pytest
 
@@ -162,14 +163,15 @@ def test_monitoring_plan_limits_indicator_and_observation_counts() -> None:
         assess_monitoring_plan(data)
 
     data = manifest()
+    start = date.today() - timedelta(days=600)
     data["indicators"][0]["observations"] = [
         {
-            "date": f"2025-{month:02d}-01", "value": month,
+            "date": (start + timedelta(days=offset)).isoformat(), "value": offset,
             "verification_status": "recorded_unverified",
-            "source_reference": f"source-{month}",
+            "source_reference": f"source-{offset}",
             "verification_method": "Register check",
         }
-        for month in range(1, 501)
+        for offset in range(501)
     ]
     with pytest.raises(MonitoringError, match="500 observations"):
         assess_monitoring_plan(data)
