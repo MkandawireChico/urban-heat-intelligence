@@ -299,3 +299,28 @@ def test_csv_import_requires_csv_extension_and_valid_headers(tmp_path, monkeypat
         files={"file": ("observations.csv", "wrong,columns\\none,two\\n", "text/csv")},
     )
     assert bad_headers.status_code == 422
+
+def test_csv_import_requires_explicit_reviewer_approval(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "csv-approval.sqlite3"))
+    client = TestClient(app)
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": manifest("approval-plan")},
+    ).status_code == 201
+    preview = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": (
+            "approval.csv",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
+            "approval-plan,OUT-1,2026-11-20,7,register,Count\\n",
+            "text/csv",
+        )},
+    ).json()
+    rejected = client.post(
+        f"/api/v1/monitoring-imports/{preview['batch_id']}/commit",
+        json={"selected_row_numbers": [2], "expected_version": 1},
+    )
+    assert rejected.status_code == 422
+    assert client.get("/api/v1/monitoring-plans/approval-plan").json()["version"] == 1
+    assert client.get(
+        f"/api/v1/monitoring-imports/{preview['batch_id']}",
+    ).json()["status"] == "ready_for_review"
