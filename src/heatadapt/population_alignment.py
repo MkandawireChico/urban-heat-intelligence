@@ -27,22 +27,22 @@ def _sha256(path: str | Path) -> str:
     return digest.hexdigest()
 
 
-def _maximum_source_cell_area_m2(dataset: Any) -> float:
-    """Return the largest geodesic source pixel area for a north-up WGS84 grid."""
+def _maximum_source_cell_dimensions_m(dataset: Any) -> tuple[float, float]:
+    """Return conservative maximum geodesic source-cell width and height."""
     geod = Geod(ellps="WGS84")
     transform = dataset.transform
-    maximum_area = 0.0
+    maximum_width = 0.0
+    maximum_height = 0.0
     for row in range(dataset.height):
         top = transform.f + row * transform.e
         bottom = top + transform.e
         left = transform.c
         right = left + transform.a
-        area, _ = geod.polygon_area_perimeter(
-            [left, right, right, left],
-            [top, top, bottom, bottom],
-        )
-        maximum_area = max(maximum_area, abs(float(area)))
-    return maximum_area
+        _, _, width = geod.inv(left, top, right, top)
+        _, _, height = geod.inv(left, top, left, bottom)
+        maximum_width = max(maximum_width, abs(float(width)))
+        maximum_height = max(maximum_height, abs(float(height)))
+    return maximum_width, maximum_height
 
 
 def _sum_valid_population(dataset: Any) -> tuple[float, int, int]:
@@ -169,11 +169,16 @@ def align_population_raster_to_grid(
             ):
                 raise ValueError("Target grid must be finite, north-up and unrotated")
             target_cell_area = abs(transform.a * transform.e)
-            maximum_source_cell_area = _maximum_source_cell_area_m2(source)
-            if target_cell_area + 1e-8 < maximum_source_cell_area:
+            maximum_source_width, maximum_source_height = (
+                _maximum_source_cell_dimensions_m(source)
+            )
+            if (
+                transform.a + 1e-8 < maximum_source_width
+                or abs(transform.e) + 1e-8 < maximum_source_height
+            ):
                 raise ValueError(
                     "Target grid is finer than the WorldPop source cells. "
-                    "Use a same-resolution or coarser analysis grid so sum resampling "
+                    "Use a grid no finer in either dimension so sum resampling "
                     "aggregates population instead of duplicating source cell totals."
                 )
             target_bounds = target.bounds
@@ -275,7 +280,10 @@ def align_population_raster_to_grid(
                     "target_height": target.height,
                     "target_pixel_width_m": abs(transform.a),
                     "target_pixel_height_m": abs(transform.e),
-                    "maximum_source_cell_area_m2": maximum_source_cell_area,
+                    "maximum_source_cell_width_m": maximum_source_width,
+                    "maximum_source_cell_height_m": maximum_source_height,
+                    "target_cell_width_m": transform.a,
+                    "target_cell_height_m": abs(transform.e),
                     "target_cell_area_m2": target_cell_area,
                     "source_population_sum_people": source_total,
                     "aligned_population_sum_people": destination_total,
