@@ -30,6 +30,7 @@ heatadapt-trend-lst = "heatadapt.trend:main"
 heatadapt-summarise-lst-trends = "heatadapt.trend_zonal:main"
 heatadapt-compile-indicator-profile = "heatadapt.indicator_profile:main"
 heatadapt-review-indicators = "heatadapt.indicator_review:main"
+heatadapt-compare-indicator-profiles = "heatadapt.indicator_comparison:main"
 heatadapt-api = "heatadapt.api:main"
 
 [tool.setuptools.packages.find]
