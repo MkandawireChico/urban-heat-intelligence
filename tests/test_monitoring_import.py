@@ -112,3 +112,15 @@ def test_preview_rejects_oversized_csv() -> None:
         assert "5 MiB" in str(error)
     else:
         raise AssertionError("Oversized CSV should be rejected")
+
+def test_preview_rejects_malformed_csv_quoting() -> None:
+    malformed = (
+        b"plan_id,indicator_id,date,value,source_reference,verification_method\\n"
+        b'"plan-a,OUT-2,2026-11-12,8,register,Count'
+    )
+    try:
+        preview_monitoring_csv(malformed, [saved_record()])
+    except MonitoringImportError as error:
+        assert "structure is invalid" in str(error)
+    else:
+        raise AssertionError("Malformed CSV quoting should be rejected")
