@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from heatadapt.monitoring_import import MonitoringImportError, preview_monitoring_csv, select_import_rows
+from heatadapt.monitoring_import import (
+    MonitoringImportError, preview_monitoring_csv, select_import_rows,
+)
 
 
 def saved_record() -> dict[str, object]:
@@ -89,3 +91,22 @@ def test_import_selection_only_accepts_unique_valid_row_numbers() -> None:
             pass
         else:
             raise AssertionError("Invalid selection should be rejected")
+
+
+def test_preview_rejects_extra_csv_cells_without_crashing() -> None:
+    csv_bytes = (
+        "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
+        "plan-a,OUT-2,2026-11-12,8,register,Count,unexpected\\n"
+    ).encode()
+    result = preview_monitoring_csv(csv_bytes, [saved_record()])
+    assert result["valid_row_count"] == 0
+    assert "extra values" in result["rows"][0]["errors"][0]
+
+
+def test_preview_rejects_oversized_csv() -> None:
+    try:
+        preview_monitoring_csv(b"x" * (5 * 1024 * 1024 + 1), [saved_record()])
+    except MonitoringImportError as error:
+        assert "5 MiB" in str(error)
+    else:
+        raise AssertionError("Oversized CSV should be rejected")
