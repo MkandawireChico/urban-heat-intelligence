@@ -137,8 +137,8 @@ def test_preview_respects_per_indicator_observation_limit() -> None:
         for index in range(500)
     ]
     csv_bytes = (
-        "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
-        "plan-a,OUT-2,2026-11-12,8,register,Count\\n"
+        "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+        "plan-a,OUT-2,2026-11-12,8,register,Count\n"
     ).encode()
     result = preview_monitoring_csv(csv_bytes, [record])
     assert result["valid_row_count"] == 0
