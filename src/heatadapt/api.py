@@ -48,6 +48,8 @@ from heatadapt.monitoring_store import (
     get_monitoring_history,
     get_monitoring_record,
     list_monitoring_records,
+    list_monitoring_alert_reviews,
+    record_monitoring_alert_review,
     update_monitoring_record,
     verify_monitoring_history,
 )
@@ -227,6 +229,17 @@ class InterventionMonitoringRequest(BaseModel):
     """Monitoring plan and observations supplied for validation and summary."""
 
     manifest: dict[str, Any]
+
+
+class MonitoringAlertReviewRequest(BaseModel):
+    """Reviewer disposition for a currently active monitoring alert."""
+
+    alert_id: str = Field(min_length=1, max_length=500)
+    plan_id: str = Field(min_length=1, max_length=200)
+    indicator_id: str = Field(min_length=1, max_length=200)
+    disposition: Literal["reviewed", "action_required", "not_applicable"]
+    reviewer: str = Field(min_length=1, max_length=200)
+    notes: str = Field(min_length=1, max_length=4000)
 
 
 class MonitoringRecordUpdateRequest(BaseModel):
@@ -1201,6 +1214,39 @@ def list_monitoring_plans() -> list[dict[str, Any]]:
 def monitoring_alerts(as_of: date | None = None) -> dict[str, Any]:
     """Return administrative follow-up flags from latest saved monitoring plans."""
     return build_monitoring_alerts(list_monitoring_records(), as_of=as_of)
+
+
+@app.get(
+    "/api/v1/monitoring-alert-reviews",
+    response_model=list[dict[str, Any]],
+    tags=["monitoring"],
+)
+def monitoring_alert_reviews() -> list[dict[str, Any]]:
+    """Return the latest append-only reviewer disposition for each alert."""
+    return list_monitoring_alert_reviews()
+
+
+@app.post(
+    "/api/v1/monitoring-alert-reviews",
+    response_model=dict[str, Any],
+    status_code=201,
+    tags=["monitoring"],
+)
+def review_monitoring_alert(request: MonitoringAlertReviewRequest) -> dict[str, Any]:
+    """Append a reviewer disposition for an alert which is still active."""
+    active = build_monitoring_alerts(list_monitoring_records())
+    match = next((item for item in active["alerts"] if item["alert_id"] == request.alert_id), None)
+    if match is None:
+        raise HTTPException(status_code=404, detail="Active monitoring alert not found")
+    if match["plan_id"] != request.plan_id or match["indicator_id"] != request.indicator_id:
+        raise HTTPException(status_code=422, detail="Alert identity does not match the active alert")
+    try:
+        return record_monitoring_alert_review(
+            request.alert_id, request.plan_id, request.indicator_id,
+            request.disposition, request.reviewer, request.notes,
+        )
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @app.get(
