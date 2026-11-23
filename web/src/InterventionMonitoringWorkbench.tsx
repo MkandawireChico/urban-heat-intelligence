@@ -27,6 +27,8 @@ type Assessment = {
   }>;
   summary: {
     indicator_count: number;
+    output_indicator_count: number;
+    outcome_indicator_count: number;
     indicators_with_observations: number;
     verified_observation_count: number;
   };
