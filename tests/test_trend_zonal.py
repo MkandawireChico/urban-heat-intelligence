@@ -86,3 +86,21 @@ def test_requires_supported_minimum_years(tmp_path):
             slope, count, r2, boundary, id_field="ward_code",
             minimum_years=2, minimum_valid_fraction=.5,
         )
+
+
+def test_flags_polygon_partly_outside_raster_footprint(tmp_path):
+    import geopandas as gpd
+
+    slope, count, r2, boundary = _inputs(tmp_path)
+    frame = gpd.GeoDataFrame(
+        {"ward_code": ["PARTIAL"], "geometry": [box(-100, 100, 100, 200)]},
+        crs="EPSG:32736",
+    )
+    frame.to_file(boundary, driver="GeoJSON")
+    report = summarise_trends_by_area(
+        slope, count, r2, boundary, id_field="ward_code",
+        minimum_years=3, minimum_valid_fraction=.5,
+    )
+    record = report["records"][0]
+    assert record["raster_footprint_fraction"] == pytest.approx(.5)
+    assert record["status"] == "partial_raster_footprint"
