@@ -387,3 +387,81 @@ def mark_monitoring_import_committed(
             (committed_at, reviewer.strip(), approval_note.strip(), batch_id),
         )
     return cursor.rowcount == 1
+
+def commit_monitoring_import_record(
+    plan_id: str,
+    manifest: dict[str, Any],
+    expected_version: int,
+    batch_id: str,
+    reviewer: str,
+    approval_note: str,
+) -> dict[str, Any]:
+    """Append imported observations and consume their batch in one transaction."""
+    if manifest.get("plan_id") != plan_id:
+        raise MonitoringError("Path plan_id must match manifest plan_id")
+    if not reviewer.strip() or not approval_note.strip():
+        raise MonitoringError("reviewer and approval_note are required")
+    assessment = assess_monitoring_plan(manifest)
+    manifest_json, assessment_json = _canonical(manifest), _canonical(assessment)
+    recorded_at = datetime.now(UTC).isoformat()
+    with _connect() as connection:
+        _initialise(connection)
+        connection.execute("BEGIN IMMEDIATE")
+        batch = connection.execute(
+            "SELECT plan_id, status FROM monitoring_import_batches WHERE batch_id = ?",
+            (batch_id,),
+        ).fetchone()
+        if batch is None:
+            raise KeyError(batch_id)
+        if batch["status"] != "ready_for_review" or batch["plan_id"] != plan_id:
+            raise MonitoringRecordConflict("Import batch is no longer available for this plan")
+        current = connection.execute(
+            "SELECT current_version, current_hash, manifest_json "
+            "FROM monitoring_records WHERE plan_id = ?",
+            (plan_id,),
+        ).fetchone()
+        if current is None:
+            raise KeyError(plan_id)
+        if current["current_version"] != expected_version:
+            raise MonitoringRecordConflict(
+                f"Version conflict: expected {expected_version}, "
+                f"current version is {current['current_version']}"
+            )
+        previous_manifest = json.loads(current["manifest_json"])
+        for field in ("intervention_id", "site_id", "geography", "boundary_version"):
+            if manifest.get(field) != previous_manifest.get(field):
+                raise MonitoringError(f"{field} is immutable after plan creation")
+        version = expected_version + 1
+        previous_hash = str(current["current_hash"])
+        event_hash = _hash_event(
+            plan_id, version, "updated", manifest_json, assessment_json,
+            previous_hash, recorded_at,
+        )
+        connection.execute(
+            """INSERT INTO monitoring_events
+            (plan_id, version, action, manifest_json, assessment_json,
+             previous_hash, event_hash, recorded_at)
+            VALUES (?, ?, 'updated', ?, ?, ?, ?, ?)""",
+            (
+                plan_id, version, manifest_json, assessment_json,
+                previous_hash, event_hash, recorded_at,
+            ),
+        )
+        connection.execute(
+            """UPDATE monitoring_records SET current_version = ?, current_hash = ?,
+               manifest_json = ?, assessment_json = ? WHERE plan_id = ?""",
+            (version, event_hash, manifest_json, assessment_json, plan_id),
+        )
+        cursor = connection.execute(
+            """UPDATE monitoring_import_batches
+               SET status = 'committed', committed_at = ?, committed_by = ?,
+                   commit_note = ?
+               WHERE batch_id = ? AND status = 'ready_for_review'""",
+            (recorded_at, reviewer.strip(), approval_note.strip(), batch_id),
+        )
+        if cursor.rowcount != 1:
+            raise MonitoringRecordConflict("Import batch was consumed concurrently")
+    return {
+        "plan_id": plan_id, "version": version, "record_hash": event_hash,
+        "manifest": manifest, "assessment": assessment,
+    }
