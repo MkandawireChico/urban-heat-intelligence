@@ -138,3 +138,5 @@
 .monitoring-history article>span{white-space:nowrap}
 .field-optional{font-size:9px;color:var(--muted);font-weight:400;margin-left:4px}
 @media(max-width:760px){.monitoring-observation{grid-template-columns:1fr auto;gap:8px}.monitoring-observation em{grid-column:1}.monitoring-observation>button{grid-column:2;grid-row:1/3}.monitoring-result{grid-template-columns:1fr 1fr}.monitoring-result>div:first-child{grid-column:1/-1}.monitoring-not-assessed{grid-column:1/-1}.monitoring-history article{align-items:flex-start;flex-direction:column}}
+.monitoring-header-actions{display:flex;align-items:center;gap:8px}
+.monitoring-empty{margin:0;padding:14px;border:1px dashed var(--line);border-radius:9px;color:var(--muted);font-size:11px}
