@@ -126,6 +126,19 @@ def _parser() -> argparse.ArgumentParser:
         "--boundary", help="Optional source boundary file for checksum verification"
     )
     population_align_parser.add_argument("--force", action="store_true")
+    lst_aggregate_parser = subparsers.add_parser(
+        "aggregate-lst-to-grid",
+        help="Aggregate quality-masked Landsat LST to a same-or-coarser analysis grid",
+    )
+    lst_aggregate_parser.add_argument("lst_raster", help="Processed Celsius Landsat LST GeoTIFF")
+    lst_aggregate_parser.add_argument("target_grid", help="Projected analysis-grid GeoTIFF")
+    lst_aggregate_parser.add_argument("output", help="Aggregated Celsius LST GeoTIFF")
+    lst_aggregate_parser.add_argument(
+        "--minimum-valid-fraction",
+        type=float,
+        help="Optional operator-selected minimum source-pixel support fraction",
+    )
+    lst_aggregate_parser.add_argument("--force", action="store_true")
     csv_parser = subparsers.add_parser(
         "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
     )
@@ -246,6 +259,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                     json.dumps(result, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8",
                 )
+        elif args.command == "aggregate-lst-to-grid":
+            from heatadapt.lst_alignment import aggregate_landsat_lst_to_grid
+
+            result = aggregate_landsat_lst_to_grid(
+                args.lst_raster,
+                args.target_grid,
+                args.output,
+                minimum_valid_fraction=args.minimum_valid_fraction,
+                force=args.force,
+            )
         elif args.command == "align-population-raster":
             from heatadapt.population_alignment import align_population_raster_to_grid
 
