@@ -115,7 +115,7 @@ def test_preview_rejects_oversized_csv() -> None:
 
 def test_preview_rejects_malformed_csv_quoting() -> None:
     malformed = (
-        b"plan_id,indicator_id,date,value,source_reference,verification_method\\n"
+        b"plan_id,indicator_id,date,value,source_reference,verification_method\n"
         b'"plan-a,OUT-2,2026-11-12,8,register,Count'
     )
     try:
