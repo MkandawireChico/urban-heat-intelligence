@@ -222,6 +222,9 @@ def test_csv_import_preview_commit_and_batch_replay_protection(tmp_path, monkeyp
     assert all("CSV import" in row["verification_method"] for row in observations)
     assert all(report["csv_sha256"] in row["verification_method"] for row in observations)
     assert all("Field Data Officer" in row["notes"] for row in observations)
+    history = client.get("/api/v1/monitoring-plans/csv-plan/history").json()
+    assert history["verified"] is True
+    assert "signed field registers" in history["events"][-1]["manifest"]["indicators"][0]["observations"][0]["notes"]
     batch = client.get(f"/api/v1/monitoring-imports/{report['batch_id']}").json()
     assert batch["status"] == "committed"
     assert batch["committed_by"] == "Field Data Officer"
