@@ -174,3 +174,10 @@ The application must back up this database and protect the API with
 authentication, role-based permissions, network controls and operational
 monitoring before production use. The current API does not implement user
 identity, per-site access control or record-level authorisation.
+
+Monitoring manifests support 1 to 50 indicators per plan and up to 500
+observations per indicator. Indicator IDs must be unique within a plan.
+Each indicator retains an independent output/outcome classification,
+measurement unit, baseline, target, and observation history. The assessment
+summary reports output and outcome counts separately. These are record-size
+limits, not recommendations for how many indicators a programme should use.
