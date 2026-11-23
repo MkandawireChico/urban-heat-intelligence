@@ -94,10 +94,15 @@ def compile_ward_dataset(
             status = "hold"
         elif lst.get("status") in {"outside_raster", "no_valid_pixels", "no_raster_pixels"}:
             status = "hold"
+        elif weighted_lst.get("status") in {
+            "no_valid_population", "no_joint_valid_pixels", "zero_population_support",
+            "no_raster_pixels",
+        }:
+            status = "hold"
         elif status != "hold" and (
             pop.get("status") != "review_required"
             or lst.get("status") != "review_required"
-            or weighted_lst.get("status") not in {"review_required", "complete"}
+            or weighted_lst.get("status") != "review_required"
         ):
             status = "review_required"
 
