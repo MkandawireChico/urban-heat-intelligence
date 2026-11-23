@@ -451,3 +451,7 @@ Configure `HEATADAPT_MONITORING_DB` to point to persistent deployment storage.
 The endpoints currently lack authentication and site-level authorisation, so
 do not use them for confidential or personal information. See
 [monitoring storage and governance](docs/INTERVENTION_MONITORING.md).
+Monitoring plans support multiple independently defined output and outcome
+indicators, each with its own baseline, target and observation log. Plans
+retain up to 50 indicators and 500 observations per indicator. See
+[monitoring and evaluation](docs/INTERVENTION_MONITORING.md).
