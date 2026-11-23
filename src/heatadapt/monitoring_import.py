@@ -6,6 +6,7 @@ import hashlib
 import io
 import math
 from datetime import date
+from itertools import islice
 from typing import Any
 
 
@@ -47,9 +48,11 @@ def preview_monitoring_csv(
             f"CSV headers invalid; missing={sorted(missing)}, unknown={sorted(unknown)}"
         )
     try:
-        source_rows = list(reader)
+        source_rows = list(islice(reader, MAX_ROWS + 1))
     except csv.Error as error:
         raise MonitoringImportError(f"CSV structure is invalid: {error}") from error
+    if len(source_rows) > MAX_ROWS:
+        raise MonitoringImportError(f"CSV exceeds the {MAX_ROWS}-row limit")
     plan_lookup = {record["plan_id"]: record for record in records}
     rows: list[dict[str, Any]] = []
     seen: set[tuple[str, str, str]] = set()
