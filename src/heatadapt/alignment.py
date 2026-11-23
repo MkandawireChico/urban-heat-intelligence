@@ -179,7 +179,10 @@ def assess_raster_boundary_compatibility(
             "valid_data_assessment": valid_data_assessment,
             "areas_with_valid_data": areas_with_valid_data,
             "limitations": [
-                "Vector reprojection is performed in memory for comparison only; source files are unchanged.",
+                (
+                    "Vector reprojection is performed in memory for comparison only; "
+                    "source files are unchanged."
+                ),
                 "No raster reprojection, resampling, shifting or clipping is performed.",
                 (
                     "Area coverage uses EPSG:6933 footprint geometry. Valid-pixel coverage is "
