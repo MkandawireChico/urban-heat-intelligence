@@ -1239,7 +1239,9 @@ def review_monitoring_alert(request: MonitoringAlertReviewRequest) -> dict[str, 
     if match is None:
         raise HTTPException(status_code=404, detail="Active monitoring alert not found")
     if match["plan_id"] != request.plan_id or match["indicator_id"] != request.indicator_id:
-        raise HTTPException(status_code=422, detail="Alert identity does not match the active alert")
+        raise HTTPException(
+            status_code=422, detail="Alert identity does not match the active alert"
+        )
     try:
         return record_monitoring_alert_review(
             request.alert_id, request.plan_id, request.indicator_id,
