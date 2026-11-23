@@ -41,6 +41,7 @@ from heatadapt.feasibility import FeasibilityAssessmentError, assess_interventio
 from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
 from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
+from heatadapt.monitoring_alerts import build_monitoring_alerts
 from heatadapt.monitoring_store import (
     MonitoringRecordConflict,
     create_monitoring_record,
@@ -1190,6 +1191,16 @@ def create_monitoring_plan(request: InterventionMonitoringRequest) -> dict[str, 
 def list_monitoring_plans() -> list[dict[str, Any]]:
     """List current monitoring plan versions."""
     return list_monitoring_records()
+
+
+@app.get(
+    "/api/v1/monitoring-alerts",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def monitoring_alerts(as_of: date | None = None) -> dict[str, Any]:
+    """Return administrative follow-up flags from latest saved monitoring plans."""
+    return build_monitoring_alerts(list_monitoring_records(), as_of=as_of)
 
 
 @app.get(
