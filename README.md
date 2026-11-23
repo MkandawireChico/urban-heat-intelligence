@@ -413,4 +413,4 @@ heatadapt-assess-intervention-feasibility feasibility-manifest.json \
   --output reports/feasibility-assessment.json
 ```
 
-API: `POST /api/v1/interventions/feasibility-assess`. The result is a screening gate, not project approval or a measured benefit estimate. See [intervention feasibility specification](docs/INTERVENTION_FEASIBILITY.md) and [manifest schema](schemas/intervention-feasibility-manifest.schema.json).
+API: `POST /api/v1/interventions/feasibility-assess`. The result is a screening gate, not project approval or a measured benefit estimate. Start from [the blank assessment template](data/templates/intervention-feasibility-template.json). See [intervention feasibility specification](docs/INTERVENTION_FEASIBILITY.md) and [manifest schema](schemas/intervention-feasibility-manifest.schema.json).
