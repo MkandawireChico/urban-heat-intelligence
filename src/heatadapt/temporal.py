@@ -56,6 +56,7 @@ def compare_lst_periods(
     minimum_observations: int,
     baseline_label: str = "baseline",
     comparison_label: str = "comparison",
+    force: bool = False,
 ) -> dict[str, Any]:
     """Write comparison-minus-baseline Celsius LST delta on an identical grid.
 
@@ -78,6 +79,8 @@ def compare_lst_periods(
     paths = [Path(baseline_lst), Path(baseline_count), Path(comparison_lst),
              Path(comparison_count)]
     output = Path(output_delta)
+    if output.exists() and not force:
+        raise FileExistsError(f"Refusing to overwrite existing output: {output}")
     if output.resolve() in {path.resolve() for path in paths}:
         raise ValueError("Delta output must differ from all input rasters")
     if len({path.resolve() for path in paths}) != len(paths):
@@ -185,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--minimum-observations", type=int, required=True)
     parser.add_argument("--baseline-label", default="baseline")
     parser.add_argument("--comparison-label", default="comparison")
+    parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     try:
         result = compare_lst_periods(
@@ -193,6 +197,7 @@ def main(argv: list[str] | None = None) -> int:
             comparison_start=args.comparison_start, comparison_end=args.comparison_end,
             minimum_observations=args.minimum_observations,
             baseline_label=args.baseline_label, comparison_label=args.comparison_label,
+            force=args.force,
         )
     except (OSError, ValueError) as error:
         parser.exit(1, f"Temporal comparison failed: {error}\n")
