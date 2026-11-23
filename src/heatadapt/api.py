@@ -48,6 +48,7 @@ from heatadapt.monitoring_import import (
 )
 from heatadapt.monitoring_store import (
     MonitoringRecordConflict,
+    commit_monitoring_import_record,
     create_monitoring_record,
     get_monitoring_history,
     get_monitoring_import,
