@@ -179,3 +179,21 @@
 .monitoring-analytics-table td small{display:block;margin-top:4px;color:var(--muted);font-size:9px}
 @media(max-width:900px){.monitoring-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.monitoring-analytics-grid{grid-template-columns:1fr}}
 @media(max-width:520px){.monitoring-analytics{padding:12px}.monitoring-analytics>.monitoring-section-title{align-items:flex-start;flex-direction:column}.monitoring-kpi-grid article strong{font-size:21px}.monitoring-chart-meta{flex-direction:column}}
+.monitoring-alerts{display:grid;gap:13px;margin:18px 0;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.monitoring-alert-list{display:grid;gap:10px}
+.monitoring-alert-card{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:11px;background:var(--canvas)}
+.monitoring-alert-heading{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.monitoring-alert-heading strong{text-transform:capitalize;font:700 12px Manrope,sans-serif}
+.monitoring-alert-heading small{margin-left:auto;color:var(--muted);font-size:10px}
+.monitoring-alert-severity{padding:4px 8px;border-radius:20px;background:#fff1df;color:#9a5b08;font-size:9px;font-weight:700;text-transform:uppercase}
+.monitoring-alert-severity.follow-up{background:#eaf2ff;color:#2456a6}
+.monitoring-alert-card>p{margin:0;font-size:12px;line-height:1.55;color:var(--ink)}
+.monitoring-alert-card .monitoring-alert-action{color:var(--muted);font-size:11px}
+.monitoring-alert-review-status{padding:10px;border-radius:8px;background:var(--surface);font-size:10px;color:var(--muted)}
+.monitoring-alert-review-status strong{color:var(--ink)}
+.monitoring-alert-review-status p{margin:6px 0 0;color:var(--ink)}
+.monitoring-alert-review-form{display:grid;grid-template-columns:minmax(120px,.7fr) minmax(150px,1fr) minmax(180px,1.5fr) auto;align-items:end;gap:9px}
+.monitoring-alert-review-form label{display:grid;gap:5px;font-size:10px;color:var(--muted)}
+.monitoring-alert-review-form input,.monitoring-alert-review-form select{min-width:0;width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font:inherit}
+@media(max-width:760px){.monitoring-alert-review-form{grid-template-columns:repeat(2,minmax(0,1fr))}.monitoring-alert-review-form .alert-review-notes{grid-column:1/-1}.monitoring-alert-heading small{width:100%;margin-left:0}}
+@media(max-width:460px){.monitoring-alert-review-form{grid-template-columns:1fr}.monitoring-alert-review-form .alert-review-notes{grid-column:auto}}
