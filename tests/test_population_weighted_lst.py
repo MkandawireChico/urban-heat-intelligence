@@ -13,7 +13,15 @@ from shapely.geometry import box
 from heatadapt.population_weighted_lst import summarise_population_weighted_lst_by_area
 
 
-def _write_pair(population_path, lst_path, population, temperature, *, crs="EPSG:4326"):
+def _write_pair(
+    population_path,
+    lst_path,
+    population,
+    temperature,
+    *,
+    crs="EPSG:4326",
+    lst_transform=None,
+):
     transform = from_origin(33.7, -15.8, 0.001, 0.001)
     for path, values in (
         (population_path, population),
@@ -29,7 +37,7 @@ def _write_pair(population_path, lst_path, population, temperature, *, crs="EPSG
             count=1,
             dtype="float32",
             crs=crs,
-            transform=transform,
+            transform=(lst_transform if path == lst_path and lst_transform is not None else transform),
             nodata=-9999.0,
         ) as dataset:
             dataset.write(array, 1)
@@ -103,10 +111,14 @@ def test_population_weighted_lst_rejects_grid_mismatch(tmp_path):
     population = tmp_path / "population.tif"
     lst = tmp_path / "lst.tif"
     sidecar = tmp_path / "population.json"
-    _write_pair(population, lst, [[1, 2], [3, 4]], [[20, 30], [40, 50]])
+    _write_pair(
+        population,
+        lst,
+        [[1, 2], [3, 4]],
+        [[20, 30], [40, 50]],
+        lst_transform=from_origin(33.701, -15.8, 0.001, 0.001),
+    )
     _sidecar(population, sidecar)
-    with rasterio.open(lst, "r+") as dataset:
-        dataset.transform = from_origin(33.701, -15.8, 0.001, 0.001)
 
     with pytest.raises(ValueError, match="exactly matching"):
         summarise_population_weighted_lst_by_area(
