@@ -282,3 +282,35 @@ def test_population_alignment_rejects_finer_target_grid(tmp_path):
             population_metadata_path=sidecar,
         )
 
+def test_population_alignment_rejects_grid_finer_in_one_dimension(tmp_path):
+    population = tmp_path / "population.tif"
+    target = tmp_path / "target.tif"
+    sidecar = tmp_path / "population.json"
+    _write_raster(
+        population,
+        [[1, 2], [3, 4]],
+        crs="EPSG:4326",
+        transform=from_origin(33.7, -15.8, 0.001, 0.001),
+    )
+    with rasterio.open(population) as source:
+        from rasterio.warp import transform_bounds
+
+        bounds = transform_bounds(source.crs, "EPSG:32736", *source.bounds, densify_pts=21)
+    width = int(np.ceil((bounds[2] - bounds[0]) / 50))
+    height = int(np.ceil((bounds[3] - bounds[1]) / 500))
+    _write_raster(
+        target,
+        np.zeros((height, width)),
+        crs="EPSG:32736",
+        transform=from_origin(bounds[0], bounds[3], 50, 500),
+    )
+    _sidecar(population, sidecar)
+
+    with pytest.raises(ValueError, match="finer in either dimension"):
+        align_population_raster_to_grid(
+            population,
+            target,
+            tmp_path / "aligned.tif",
+            population_metadata_path=sidecar,
+        )
+
