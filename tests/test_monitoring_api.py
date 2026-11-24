@@ -470,6 +470,18 @@ def test_observation_review_api_requires_complete_checklist_and_current_version(
         },
     })
     assert incomplete.status_code == 422
+    coerced = client.post(route, json={
+        "action": "accept", "reviewer": "Reviewer", "notes": "Checked.",
+        "expected_version": 1,
+        "review_checklist": {
+            "source_material_examined": "true",
+            "site_and_date_match": True,
+            "indicator_and_unit_match": True,
+            "method_matches_indicator": True,
+            "transcription_reconciled": True,
+        },
+    })
+    assert coerced.status_code == 422
     missing = client.post(route, json={
         "action": "accept", "reviewer": "Reviewer",
         "notes": "No checklist supplied.", "expected_version": 1,
