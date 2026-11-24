@@ -929,7 +929,9 @@ def _attachment_observation_link_status(
             "status": "not_assessed", "monitoring_database": str(candidate),
             "attachments_checked": 0, "missing_plans": [],
             "missing_observations": [], "invalid_manifests": [],
-            "history_checks": [],
+            "history_checks": [], "orphan_event_plans": [],
+            "monitoring_plans_checked": 0, "monitoring_events_checked": 0,
+            "monitoring_snapshot_sha256": None,
         }
     connection = sqlite3.connect(f"file:{candidate.resolve()}?mode=ro", uri=True)
     connection.row_factory = sqlite3.Row
@@ -948,7 +950,9 @@ def _attachment_observation_link_status(
                 "attachments_checked": 0, "missing_plans": [],
                 "missing_observations": [],
                 "invalid_manifests": ["monitoring records or event table missing"],
-                "history_checks": [],
+                "history_checks": [], "orphan_event_plans": [],
+                "monitoring_plans_checked": 0, "monitoring_events_checked": 0,
+                "monitoring_snapshot_sha256": None,
             }
         record_columns = {
             item["name"] for item in connection.execute(
