@@ -453,11 +453,19 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     history_hashes = [
         event.get("event_hash") if isinstance(event, dict) else None for event in history
     ]
+    try:
+        reviewer_decisions = json.loads(entries["audit/reviewer-decisions.json"])
+        alert_reviews = reviewer_decisions["latest_alert_review_dispositions"]
+    except (KeyError, TypeError, json.JSONDecodeError) as error:
+        raise MonitoringExportError("Audit export alert-review snapshot is invalid") from error
+    if not isinstance(alert_reviews, list):
+        raise MonitoringExportError("Audit export alert-review snapshot must be a list")
     snapshot_payload = {
         "plan_id": plan_id,
         "version": current_record.get("version"),
         "record_hash": current_record.get("record_hash"),
         "history_hashes": history_hashes,
+        "alert_reviews": alert_reviews,
     }
     expected_snapshot_id = hashlib.sha256(
         json.dumps(
