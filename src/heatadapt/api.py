@@ -1703,10 +1703,7 @@ def download_monitoring_report(plan_id: str) -> Response:
             "rejected_observations": rejected,
         },
     }
-    alert_reviews = [
-        review for review in list_monitoring_alert_reviews()
-        if review["plan_id"] == plan_id
-    ]
+    alert_reviews = snapshot["alert_reviews"]
     try:
         pdf = build_monitoring_pdf_report(
             record, history, history_verified, alert_reviews, scoped_integrity,
