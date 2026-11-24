@@ -11,7 +11,7 @@ from typing import Any
 INDICATOR_TYPES = {"output", "outcome"}
 DIRECTIONS = {"higher", "lower", "monitor_only"}
 BASELINE_STATUSES = {"measured", "unavailable", "not_applicable"}
-OBSERVATION_STATUSES = {"recorded_unverified", "verified"}
+OBSERVATION_STATUSES = {"recorded_unverified", "verified", "rejected"}
 
 
 class MonitoringError(ValueError):
@@ -132,6 +132,30 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 _text(reviewer, f"{op}.verified_by")
             elif reviewer is not None and (not isinstance(reviewer, str) or not reviewer.strip()):
                 raise MonitoringError(f"{op}.verified_by must be non-empty text or null")
+            reviewed_by = obs.get("reviewed_by")
+            reviewed_at = obs.get("reviewed_at")
+            review_notes = obs.get("review_notes")
+            if verification == "rejected":
+                _text(reviewed_by, f"{op}.reviewed_by")
+                _text(reviewed_at, f"{op}.reviewed_at")
+                _text(review_notes, f"{op}.review_notes")
+                _date(reviewed_at[:10], f"{op}.reviewed_at")
+            elif reviewed_by is not None and (not isinstance(reviewed_by, str) or not reviewed_by.strip()):
+                raise MonitoringError(f"{op}.reviewed_by must be non-empty text or null")
+            if review_notes is not None and not isinstance(review_notes, str):
+                raise MonitoringError(f"{op}.review_notes must be text or null")
+            corrections = obs.get("correction_history", [])
+            if not isinstance(corrections, list):
+                raise MonitoringError(f"{op}.correction_history must be an array")
+            if len(corrections) > 50:
+                raise MonitoringError(f"{op}.correction_history exceeds 50 entries")
+            for correction_index, correction in enumerate(corrections):
+                cp = f"{op}.correction_history[{correction_index}]"
+                _number(correction.get("previous_value"), f"{cp}.previous_value")
+                _number(correction.get("corrected_value"), f"{cp}.corrected_value")
+                for key in ("corrected_by", "corrected_at", "reason", "previous_source_reference", "previous_verification_method"):
+                    _text(correction.get(key), f"{cp}.{key}")
+                _date(correction["corrected_at"][:10], f"{cp}.corrected_at")
             notes = obs.get("notes")
             if notes is not None and not isinstance(notes, str):
                 raise MonitoringError(f"{op}.notes must be text or null")
@@ -139,11 +163,15 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 "date": obs_date, "value": value, "verification_status": verification,
                 "source_reference": source, "verification_method": method,
                 "verified_by": reviewer, "notes": notes,
+                "reviewed_by": reviewed_by, "reviewed_at": reviewed_at,
+                "review_notes": review_notes, "correction_history": corrections,
             })
         rows.sort(key=lambda row: row["date"])
         verified = sum(row["verification_status"] == "verified" for row in rows)
+        rejected = sum(row["verification_status"] == "rejected" for row in rows)
         progress = (
             "planned_no_observations" if not rows else
+            "observations_rejected" if rejected == len(rows) else
             "observations_unverified" if verified == 0 else
             "observations_verified" if verified == len(rows) else "mixed_verification"
         )
@@ -162,6 +190,8 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                        "rationale": target["rationale"].strip()},
             "observations": rows, "latest_observation": rows[-1] if rows else None,
             "observation_count": len(rows), "verified_observation_count": verified,
+            "rejected_observation_count": rejected,
+            "reviewed_observation_count": sum(row.get("reviewed_by") is not None for row in rows),
             "progress_status": progress, "target_attainment": "not_assessed",
         })
     return {
@@ -180,6 +210,8 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             "outcome_indicator_count": sum(x["indicator_type"] == "outcome" for x in compiled),
             "indicators_with_observations": sum(bool(x["observation_count"]) for x in compiled),
             "verified_observation_count": sum(x["verified_observation_count"] for x in compiled),
+            "rejected_observation_count": sum(x["rejected_observation_count"] for x in compiled),
+            "reviewed_observation_count": sum(x["reviewed_observation_count"] for x in compiled),
         },
         "limitations": [
             "Plans, baselines, targets, observations and references are operator-supplied.",
