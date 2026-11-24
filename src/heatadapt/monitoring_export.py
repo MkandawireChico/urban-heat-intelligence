@@ -66,6 +66,9 @@ def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
         item = {
             **metadata,
             "integrity_status": integrity.get("integrity_status", "not_assessed"),
+            "metadata_integrity_status": integrity.get(
+                "metadata_integrity_status", "not_assessed",
+            ),
             "duplicate_checksum": integrity.get("duplicate_checksum", False),
             "observation_reference_exists": integrity.get(
                 "observation_reference_exists", False,
@@ -167,6 +170,18 @@ def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
             "omitted_from_export": sum(
                 item["archive_status"] != "included_checksum_verified"
                 for item in attachment_manifest
+            ),
+            "missing_metadata_events": sum(
+                row["metadata_integrity_status"] == "missing_event"
+                for row in integrity_rows
+            ),
+            "metadata_chain_failures": sum(
+                row["metadata_integrity_status"] == "invalid_event"
+                for row in integrity_rows
+            ),
+            "metadata_mismatches": sum(
+                row["metadata_integrity_status"] == "metadata_mismatch"
+                for row in integrity_rows
             ),
         },
         "observation_coverage": {
