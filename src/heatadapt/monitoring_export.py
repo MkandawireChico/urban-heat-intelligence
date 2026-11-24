@@ -277,7 +277,7 @@ def _safe_archive_name(name: str) -> bool:
         and not name.startswith("/")
         and "\\" not in name
         and "\x00" not in name
-        and all(part not in {"", ".", ".."} for part in path.parts)
+        and all(part not in {"", ".", ".."} for part in name.split("/"))
     )
 
 
@@ -291,9 +291,13 @@ def _verify_exported_history(
         return False
     previous_hash = ""
     for expected_version, event in enumerate(events, start=1):
+        if not isinstance(event, dict) or not isinstance(event.get("manifest"), dict) or not isinstance(event.get("assessment"), dict):
+            return False
         if (
             event.get("version") != expected_version
             or event.get("previous_hash") != previous_hash
+            or not isinstance(event.get("recorded_at"), str)
+            or not isinstance(event.get("action"), str)
         ):
             return False
         manifest_json = json.dumps(
@@ -400,15 +404,26 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         raise MonitoringExportError("Export manifest record hash does not match current record")
     declared_checksums = export_manifest.get("checksums_sha256")
     declared_names = expected_names - {"audit/export-manifest.json"}
-    if not isinstance(declared_checksums, dict) or set(declared_checksums) != declared_names:
+    if (
+        not isinstance(declared_checksums, dict)
+        or set(declared_checksums) != declared_names
+        or export_manifest.get("entry_count_excluding_export_manifest_and_checksums") != len(declared_names)
+    ):
         raise MonitoringExportError("Export manifest checksum inventory is incomplete")
     if any(declared_checksums[name] != listed_checksums[name] for name in declared_names):
         raise MonitoringExportError("Export manifest checksum inventory does not match SHA256SUMS.txt")
 
-    if not isinstance(history, list) or not isinstance(attachment_manifest, list):
+    if (
+        not isinstance(history, list) or not isinstance(attachment_manifest, list)
+        or any(not isinstance(item, dict) for item in attachment_manifest)
+    ):
         raise MonitoringExportError("Audit export history or attachment manifest is invalid")
     included_paths: set[str] = set()
     for attachment in attachment_manifest:
+        if attachment.get("archive_status") not in {
+            "included_checksum_verified", "omitted_integrity_error", "not_exported",
+        }:
+            raise MonitoringExportError("Attachment manifest contains an unknown export status")
         archive_name = attachment.get("archive_path")
         if attachment.get("archive_status") == "included_checksum_verified":
             if (
@@ -461,7 +476,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         report = verify_monitoring_audit_export(args.archive)
-        rendered = json.dumps(report, indent=2, ensure_ascii=False) + "\\n"
+        rendered = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
         if args.output is not None:
             if args.output.exists():
                 raise MonitoringExportError("Output report already exists")
@@ -470,6 +485,6 @@ def main(argv: list[str] | None = None) -> int:
         else:
             sys.stdout.write(rendered)
     except (MonitoringExportError, OSError, UnicodeError, ValueError) as error:
-        sys.stderr.write(f"Audit export verification failed: {error}\\n")
+        sys.stderr.write(f"Audit export verification failed: {error}\n")
         return 1
     return 0 if report["status"] == "verified" else 2
