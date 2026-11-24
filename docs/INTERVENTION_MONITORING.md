@@ -441,3 +441,6 @@ This closes a consistency gap where a reviewer could change an alert disposition
 Concurrency tests revise a plan while PDF or ZIP generation is in progress. Each generated artefact must retain the original snapshot ID, record version and record hash, while a subsequent read sees the newer plan version. A separate store test confirms later alert-review dispositions do not alter an earlier snapshot.
 
 The plan, history and alert-review records are captured together from the monitoring SQLite database. Attachment metadata and file content remain in a separate evidence store and are not covered by the same database transaction. The generated report is internally consistent with its captured plan snapshot; it is not guaranteed to represent the latest plan revision by the time a user receives the file. Compare snapshot IDs and versions when a latest-state report is required.
+
+
+The snapshot identity also incorporates the ordered latest alert-review dispositions captured in the same SQLite read transaction. The audit ZIP verifier recomputes this expanded identity from the reviewer-decision inventory. Changing an alert disposition therefore produces a different snapshot ID, even when the monitoring plan version and its event hash chain remain unchanged.
