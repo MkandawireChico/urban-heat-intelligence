@@ -911,6 +911,13 @@ def _attachment_observation_link_status(
     rows: list[Any], monitoring_database_path: str | Path | None,
 ) -> dict[str, Any]:
     """Verify attachment references and the complete monitoring event chains."""
+    if not rows:
+        return {
+            "status": "consistent", "monitoring_database": None,
+            "attachments_checked": 0, "missing_plans": [],
+            "missing_observations": [], "invalid_manifests": [],
+            "history_checks": [], "orphan_event_plans": [],
+        }
     configured = os.getenv("HEATADAPT_MONITORING_DB")
     candidate = (
         Path(monitoring_database_path) if monitoring_database_path is not None
