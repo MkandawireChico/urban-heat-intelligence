@@ -562,9 +562,8 @@ def capture_plan_evidence_snapshot(
             )
         }
         metadata["evidence_status"] = "attached_not_independently_verified"
-        metadata_status = _metadata_chain_status(
-            row, events_by_attachment.get(row["attachment_id"], []),
-        )
+        attachment_events = events_by_attachment.get(row["attachment_id"], [])
+        metadata_status = _metadata_chain_status(row, attachment_events)
         content: bytes | None = None
         captured_content_sha256: str | None = None
         content_status = "intact"
@@ -611,6 +610,10 @@ def capture_plan_evidence_snapshot(
         captured.append({
             **metadata,
             "metadata_integrity_status": metadata_status,
+            "metadata_event_count": len(attachment_events),
+            "metadata_event_hashes": [
+                event["event_hash"] for event in attachment_events
+            ],
             "integrity_status": content_status,
             "captured_content_sha256": captured_content_sha256,
             "duplicate_checksum": checksum_counts[row["sha256"]] > 1,
@@ -626,7 +629,8 @@ def capture_plan_evidence_snapshot(
                 "attachment_id", "plan_id", "indicator_id", "observation_date",
                 "filename", "media_type", "byte_size", "sha256",
                 "source_description", "uploaded_by", "recorded_at", "evidence_status",
-                "metadata_integrity_status", "integrity_status", "captured_content_sha256",
+                "metadata_integrity_status", "metadata_event_count", "metadata_event_hashes",
+                "integrity_status", "captured_content_sha256",
                 "duplicate_checksum", "observation_reference_exists",
             )
         }
