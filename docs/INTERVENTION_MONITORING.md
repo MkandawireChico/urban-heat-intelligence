@@ -311,3 +311,16 @@ The upload form is limited to 10 MiB per file. The API checks the file extension
 The attachment register is stored separately from the monitoring manifest. Uploading a file does not silently change the observation's verification state or rewrite the plan's observation history. Reviewers still need to inspect source material and complete the structured evidence checklist before acceptance. The attachment interface does not scan for malware, authenticate the uploader, validate document signatures or establish measurement accuracy.
 
 The API currently has no authentication or site-level permissions. Keep upload and download endpoints restricted to a trusted development environment until access control, malware scanning, backup, retention and privacy controls are implemented.
+
+For acceptance and correction, the reviewer must complete five evidence
+attestations: source material examined, site and date match, indicator and unit
+match, measurement method match, and transcription reconciled. These attestations
+are stored with the review or correction history. They are not automated checks
+and do not authenticate the source. Rejection requires a reviewer and a reason,
+but does not require the evidence checklist to pass.
+
+New observations must enter as recorded-unverified. Generic plan updates cannot
+mark observations verified, alter or remove saved observations, or remove
+indicators from a saved plan. Only the dedicated review endpoint changes an
+observation's review state. This protects the reviewer history from ordinary
+form edits.
