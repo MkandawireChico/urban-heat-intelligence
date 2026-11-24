@@ -205,3 +205,28 @@ If a CSV contains more valid rows than the remaining 500-observation capacity
 for an indicator, preview reports the remaining capacity without discarding
 the rows. The operator selects a subset. The commit endpoint rechecks the
 selected count against the current plan before appending anything.
+
+## Observation verification and correction
+
+The Monitoring workspace includes a reviewer queue for saved observations.
+Select a plan, indicator and observation to inspect its value, unit, date,
+source reference, measurement method and previous review notes.
+
+An unverified observation can be accepted or rejected. Acceptance records
+the reviewer, review timestamp and review notes, then changes the status to
+`verified`. Rejection preserves the recorded value and changes the status to
+`rejected`, with reviewer, timestamp and reason. A second acceptance or
+rejection of an already reviewed observation is blocked.
+
+A correction is available for an observation in any verification state.
+The system appends the previous value, source reference, method, verification
+state, reviewer, timestamp and correction reason to correction history. It
+then updates the current value and source details and resets verification to
+`recorded_unverified`. Corrected observations require a fresh review.
+Previous monitoring versions remain in the hash-chained record history.
+
+Each review checks the monitoring history integrity and expected plan version.
+A stale version returns a conflict and requires the reviewer to reload. A
+review decision creates a new immutable monitoring-plan version. The review
+API does not inspect source documents, authenticate reviewer identity or
+replace organisational quality-assurance procedures.
