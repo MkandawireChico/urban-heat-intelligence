@@ -334,12 +334,12 @@ def build_evidence_integrity_report() -> dict[str, Any]:
             FROM observation_evidence
             ORDER BY plan_id, indicator_id, observation_date, recorded_at
         """).fetchall()
+        event_rows = connection.execute(
+            "SELECT * FROM observation_evidence_events ORDER BY attachment_id, event_id"
+        ).fetchall()
     finally:
         connection.close()
 
-    event_rows = connection.execute(
-        "SELECT * FROM observation_evidence_events ORDER BY attachment_id, event_id"
-    ).fetchall()
     events_by_attachment: dict[str, list[Any]] = {}
     for event in event_rows:
         events_by_attachment.setdefault(event["attachment_id"], []).append(event)
