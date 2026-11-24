@@ -143,7 +143,7 @@ export default function ObservationReviewWorkbench() {
       const isPending = observation.verification_status === "recorded_unverified";
       return <article className="observation-review-card" key={key}>
         <div className="observation-review-heading">
-          <div><strong>{indicator.name}</strong><span>{record.manifest.site_id} · {record.manifest.geography} · {indicator.indicator_id}</span></div>
+          <div><strong>{indicator.name}</strong><span>{record.manifest.site_id} · {record.manifest.geography} · {indicator.indicator_id} · plan v{record.version}</span></div>
           <span className={`observation-status observation-status-${observation.verification_status}`}>{observation.verification_status.replaceAll("_", " ")}</span>
         </div>
         <div className="observation-review-value">
@@ -162,6 +162,8 @@ export default function ObservationReviewWorkbench() {
           {observation.correction_history?.map((change, index) => <p key={index}>
             {change.previous_value.toLocaleString()} → {change.corrected_value.toLocaleString()} {indicator.unit}
             <span>Corrected by {change.corrected_by} · {change.corrected_at} · {change.reason}</span>
+            <span>Source: {change.previous_source_reference} → {change.corrected_source_reference}</span>
+            <span>Method: {change.previous_verification_method} → {change.corrected_method}</span>
           </p>)}
         </div>}
         <button type="button" className="observation-review-toggle" onClick={() => setExpanded(current => ({...current,[key]:!current[key]}))}>
