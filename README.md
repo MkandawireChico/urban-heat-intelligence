@@ -470,4 +470,4 @@ Observation records support content-addressed source attachments with provenance
 
 Observation review decisions now retain the specific source attachments selected by the reviewer. The API rechecks each selected file's SHA-256 and records the attachment ID, filename, media type and verification timestamp in the hash-chained plan version. Corrections preserve earlier attachment references. This confirms file integrity at review time, not source authenticity or measurement truth.
 
-
+Portable monitoring audit ZIPs include a checksum inventory and exported plan history. Verify them offline with `heatadapt-verify-monitoring-export package.zip`. The command checks package entries, attachment references and the plan hash chain. See [monitoring audit export verification](docs/INTERVENTION_MONITORING.md).
