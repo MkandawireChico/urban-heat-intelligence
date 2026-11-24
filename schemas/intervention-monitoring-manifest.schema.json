@@ -64,6 +64,17 @@
                 "reviewed_at": {"type": ["string", "null"], "format": "date-time"},
                 "review_notes": {"type": ["string", "null"]},
                 "review_checklist": {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["source_material_examined", "site_and_date_match", "indicator_and_unit_match", "method_matches_indicator", "transcription_reconciled"],
+                  "properties": {
+                    "source_material_examined": {"type": "boolean"},
+                    "site_and_date_match": {"type": "boolean"},
+                    "indicator_and_unit_match": {"type": "boolean"},
+                    "method_matches_indicator": {"type": "boolean"},
+                    "transcription_reconciled": {"type": "boolean"}
+                  }
+                },
+                "review_checklist": {
                   "type": ["object", "null"],
                   "additionalProperties": false,
                   "required": [
@@ -85,7 +96,7 @@
                   "type": "array", "maxItems": 50,
                   "items": {
                     "type": "object", "additionalProperties": false,
-                    "required": ["previous_value", "corrected_value", "previous_source_reference", "corrected_source_reference", "previous_verification_method", "corrected_method", "corrected_by", "corrected_at", "reason", "previous_verification_status"],
+                    "required": ["previous_value", "corrected_value", "previous_source_reference", "corrected_source_reference", "previous_verification_method", "corrected_method", "corrected_by", "corrected_at", "reason", "previous_verification_status", "review_checklist"],
                     "properties": {
                       "previous_value": {"type": "number"},
                       "corrected_value": {"type": "number"},
@@ -96,7 +107,18 @@
                       "corrected_by": {"type": "string", "minLength": 1},
                       "corrected_at": {"type": "string", "format": "date-time"},
                       "reason": {"type": "string", "minLength": 1},
-                      "previous_verification_status": {"enum": ["recorded_unverified", "verified", "rejected"]}
+                      "previous_verification_status": {"enum": ["recorded_unverified", "verified", "rejected"]},
+                      "review_checklist": {
+                  "type": "object", "additionalProperties": false,
+                  "required": ["source_material_examined", "site_and_date_match", "indicator_and_unit_match", "method_matches_indicator", "transcription_reconciled"],
+                  "properties": {
+                    "source_material_examined": {"type": "boolean"},
+                    "site_and_date_match": {"type": "boolean"},
+                    "indicator_and_unit_match": {"type": "boolean"},
+                    "method_matches_indicator": {"type": "boolean"},
+                    "transcription_reconciled": {"type": "boolean"}
+                  }
+                }
                     }
                   }
                 },
