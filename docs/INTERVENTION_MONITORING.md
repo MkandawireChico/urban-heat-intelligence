@@ -444,3 +444,19 @@ The plan, history and alert-review records are captured together from the monito
 
 
 The snapshot identity also incorporates the ordered latest alert-review dispositions captured in the same SQLite read transaction. The audit ZIP verifier recomputes this expanded identity from the reviewer-decision inventory. Changing an alert disposition therefore produces a different snapshot ID, even when the monitoring plan version and its event hash chain remain unchanged.
+
+## Increment 49: frozen evidence inventory and combined report identity
+
+PDF and ZIP generation now capture the selected plan's attachment metadata and metadata-event history in one read transaction against the evidence database. Each referenced file is read once, bounded to the 10 MiB attachment limit, and hashed from the captured bytes. ZIP exports use those captured bytes directly. They do not reopen the source files during archive assembly.
+
+Three identifiers distinguish the report components:
+
+- Plan snapshot ID: the plan record, version history and alert-review dispositions.
+- Evidence snapshot ID: the captured attachment metadata, metadata-event integrity state, observation links, declared checksums and captured-byte digests.
+- Combined report snapshot ID: a deterministic digest binding the plan snapshot ID to the evidence snapshot ID.
+
+PDF metadata and response headers expose all three identifiers. ZIP export manifests include the same identifiers. The ZIP verifier independently recomputes the evidence and combined identities from the attachment manifest. Rebuilding the package checksum list does not hide a changed evidence inventory.
+
+The consistency endpoint captures the same two components and returns the combined report snapshot ID. A later upload or file change produces a different evidence snapshot identity while leaving the plan snapshot ID unchanged.
+
+The plan database and evidence database still use separate transactions. The filesystem does not provide a lock during file capture. The report uses the exact bytes captured and hashed during its evidence snapshot. This is not a globally atomic transaction across the plan database, evidence database and filesystem. A checksum does not prove authenticity, authorship or measurement truth.
