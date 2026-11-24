@@ -499,3 +499,6 @@ Create an evidence-store backup with `heatadapt-cleanup-monitoring-evidence --ba
 
 
 Restore an evidence backup into an isolated new directory for validation with `heatadapt-cleanup-monitoring-evidence --restore-to /secure/restore-test/evidence --from-backup /secure/backups/evidence-YYYYMMDD`. This does not activate the restored store or restore the separate monitoring-plan database.
+
+
+Staged evidence restoration also validates each attachment metadata event chain and rejects orphan metadata events. A checksum-valid SQLite file with altered event history is not accepted as a verified restore.
