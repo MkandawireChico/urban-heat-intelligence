@@ -92,7 +92,8 @@ def test_monitoring_audit_export_contains_history_evidence_and_checksum_manifest
         assert "SHA256SUMS.txt" in names
 
         current_manifest = json.loads(archive.read("monitoring/manifest.json"))
-        assert current_manifest["indicators"][0]["observations"][0]["verification_status"] == "verified"
+        current_observation = current_manifest["indicators"][0]["observations"][0]
+        assert current_observation["verification_status"] == "verified"
 
         history = json.loads(archive.read("history/versions.json"))
         assert len(history) == 2
