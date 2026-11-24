@@ -89,14 +89,21 @@ def test_monitoring_alerts_api_reports_follow_up_and_review_flags(tmp_path, monk
         },
         {
             "date": "2026-11-10", "value": 8,
-            "verification_status": "verified",
+            "verification_status": "recorded_unverified",
             "source_reference": "field-log-2",
             "verification_method": "Signed register review",
-            "verified_by": "Reviewer A",
         },
     ]
     data["indicators"][0]["target_direction"] = "higher"
     assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    verified = client.post(
+        "/api/v1/monitoring-plans/api-monitor-1/observations/OUT-1/2026-11-10/review",
+        json={
+            "action": "accept", "reviewer": "Reviewer A",
+            "notes": "Checked against the signed field register.", "expected_version": 1,
+        },
+    )
+    assert verified.status_code == 200
     response = client.get("/api/v1/monitoring-alerts?as_of=2026-11-23")
     assert response.status_code == 200
     result = response.json()
