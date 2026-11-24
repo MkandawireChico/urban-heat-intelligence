@@ -245,3 +245,47 @@ def test_restore_rejects_metadata_event_chain_tampering(tmp_path, monkeypatch):
             tmp_path / "backup", tmp_path / "restored-evidence",
         )
     assert not (tmp_path / "restored-evidence").exists()
+
+
+
+def test_backup_recovery_assessment_checks_objects_and_metadata_chains(tmp_path, monkeypatch):
+    from heatadapt.monitoring_evidence import (
+        assess_evidence_backup_recovery, create_evidence_backup,
+        register_observation_attachment,
+    )
+    from heatadapt.monitoring_store import create_monitoring_record
+
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "monitoring.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "live-evidence"))
+    manifest = {
+        "schema_version": "1.0", "plan_id": "recovery-assessment-plan",
+        "intervention_id": "shade", "site_id": "site-01", "decision_id": None,
+        "feasibility_assessment_id": "feasibility-01", "geography": "Blantyre",
+        "boundary_version": "provisional", "evidence_references": [],
+        "indicators": [{
+            "indicator_id": "OUT-01", "indicator_type": "output", "name": "Trees",
+            "unit": "count", "measurement_method": "Count", "data_source": "Register",
+            "collection_frequency": "Monthly", "responsible_party": "Team",
+            "target_direction": "higher",
+            "baseline": {"status": "unavailable", "date": None, "value": None, "source_reference": None},
+            "target": {"date": "2027-01-01", "value": 10, "rationale": "Plan"},
+            "observations": [{
+                "date": "2026-05-01", "value": 1,
+                "verification_status": "recorded_unverified",
+                "source_reference": "register", "verification_method": "Count",
+            }],
+        }],
+    }
+    create_monitoring_record(manifest)
+    register_observation_attachment(
+        "recovery-assessment-plan", "OUT-01", "2026-05-01", "source.pdf",
+        "application/pdf", b"%PDF-1.7\\nsource", "Source", "Officer",
+        expected_version=1,
+    )
+    create_evidence_backup(tmp_path / "backup")
+    report = assess_evidence_backup_recovery(tmp_path / "backup")
+    assert report["status"] == "ready_for_staged_restore"
+    assert report["attachment_count"] == 1
+    assert report["metadata_chains_intact"] == 1
+    assert report["objects_intact"] == 1
+    assert report["metadata_chain_failures"] == []
