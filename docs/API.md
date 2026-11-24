@@ -362,3 +362,10 @@ package and is not a digital signature or proof of package authorship.
 Both `GET /api/v1/monitoring-plans/{plan_id}/report.pdf` and `GET /api/v1/monitoring-plans/{plan_id}/audit-export` return `X-Monitoring-Snapshot-ID`, `X-Monitoring-Record-Version` and `X-Monitoring-Record-Hash`. The PDF includes snapshot identity in its metadata table. The ZIP export manifest includes snapshot identity and capture time. Matching IDs identify the same plan revision and event history.
 
 The plan record and history are read in one SQLite transaction. Attachment evidence is stored separately and checked in a separate read, so the endpoint does not promise a cross-database atomic snapshot. No CSV report endpoint is included. Snapshot identifiers and checksums are not digital signatures.
+
+
+### Independent report and export verification
+
+The audit ZIP verifier independently recomputes the snapshot ID from the current record identity and ordered version-event hashes. It checks verified and rejected observation totals against the exported assessment summary. A checksum-correct archive with an inconsistent snapshot or observation count is rejected.
+
+PDF document metadata includes the plan ID, snapshot ID, record version and record hash. The API consistency response includes assessment-count mismatches. These checks provide internal consistency evidence only, not a digital signature or source-authenticity proof.
