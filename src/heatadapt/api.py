@@ -47,6 +47,7 @@ from heatadapt.monitoring_import import (
     MonitoringImportError, preview_monitoring_csv, select_import_rows,
 )
 from heatadapt.monitoring_verification import apply_observation_review
+from heatadapt.monitoring_export import MonitoringExportError, build_monitoring_audit_export
 from heatadapt.monitoring_evidence import (
     MAX_ATTACHMENT_BYTES,
     MonitoringEvidenceError,
@@ -1624,6 +1625,28 @@ def review_monitoring_observation(
         "review_note": request.notes.strip(),
         "reviewed_attachment_count": len(reviewed_attachments),
     }
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}/audit-export",
+    tags=["monitoring"],
+)
+def export_monitoring_plan_audit(plan_id: str) -> Response:
+    """Download a portable ZIP audit package for one monitoring plan."""
+    try:
+        filename, package = build_monitoring_audit_export(plan_id)
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found") from error
+    except (MonitoringExportError, MonitoringEvidenceError, OSError, ValueError) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    return Response(
+        content=package,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @app.get(
