@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from heatadapt.monitoring import (
-    REVIEW_CHECKLIST_KEYS, MonitoringError, assess_monitoring_plan,
+    MonitoringError, REVIEW_CHECKLIST_KEYS, assess_monitoring_plan,
 )
 
 ReviewAction = Literal["accept", "reject", "correct"]
@@ -60,7 +60,10 @@ def apply_observation_review(
             raise MonitoringError(
                 "acceptance and correction require the complete evidence review checklist"
             )
-        incomplete = [key for key in REVIEW_CHECKLIST_KEYS if review_checklist[key] is not True]
+        incomplete = [
+            key for key in REVIEW_CHECKLIST_KEYS
+            if review_checklist[key] is not True
+        ]
         if incomplete:
             raise MonitoringError(
                 "all evidence checks must be confirmed before acceptance or correction: "
