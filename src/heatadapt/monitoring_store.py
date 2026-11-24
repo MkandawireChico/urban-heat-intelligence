@@ -522,6 +522,18 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
                FROM monitoring_events WHERE plan_id = ? ORDER BY version""",
             (plan_id,),
         ).fetchall()
+        alert_rows = connection.execute(
+            """SELECT review_id, alert_id, plan_id, indicator_id, disposition,
+                      reviewer, notes, reviewed_at
+               FROM monitoring_alert_reviews AS current
+               WHERE plan_id = ? AND review_id = (
+                   SELECT MAX(previous.review_id)
+                   FROM monitoring_alert_reviews AS previous
+                   WHERE previous.alert_id = current.alert_id
+               )
+               ORDER BY reviewed_at DESC""",
+            (plan_id,),
+        ).fetchall()
         record = _envelope(row)
         events = [{
             "version": item["version"], "action": item["action"],
@@ -568,4 +580,5 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
         "record": record,
         "history": events,
         "history_verified": verified,
+        "alert_reviews": [dict(item) for item in alert_rows],
     }
