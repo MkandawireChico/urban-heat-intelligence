@@ -1,0 +1,102 @@
+"""Reviewer-led verification and correction of persisted field observations."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from datetime import UTC, date, datetime
+import math
+from typing import Any, Literal
+
+from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
+
+ReviewAction = Literal["accept", "reject", "correct"]
+
+
+def apply_observation_review(
+    manifest: dict[str, Any],
+    indicator_id: str,
+    observation_date: str,
+    action: ReviewAction,
+    reviewer: str,
+    notes: str,
+    corrected_value: float | None = None,
+    corrected_source_reference: str | None = None,
+    corrected_method: str | None = None,
+) -> dict[str, Any]:
+    """Return a validated revised manifest; caller persists it as a new version."""
+    revised = deepcopy(manifest)
+    if not isinstance(reviewer, str) or not reviewer.strip():
+        raise MonitoringError("reviewer must be non-empty text")
+    if not isinstance(notes, str) or not notes.strip():
+        raise MonitoringError("review notes or correction reason are required")
+    if action not in {"accept", "reject", "correct"}:
+        raise MonitoringError("action must be accept, reject or correct")
+    indicator = next(
+        (item for item in revised.get("indicators", [])
+         if item.get("indicator_id") == indicator_id),
+        None,
+    )
+    if indicator is None:
+        raise KeyError(indicator_id)
+    observation = next(
+        (item for item in indicator.get("observations", [])
+         if item.get("date") == observation_date),
+        None,
+    )
+    if observation is None:
+        raise KeyError(observation_date)
+    current_status = observation.get("verification_status")
+    if action in {"accept", "reject"} and current_status != "recorded_unverified":
+        raise MonitoringError(
+            "Only unverified observations can be accepted or rejected; "
+            "use a correction to amend an existing review"
+        )
+    now = datetime.now(UTC).isoformat()
+    if action == "accept":
+        observation["verification_status"] = "verified"
+        observation["verified_by"] = reviewer.strip()
+        observation["reviewed_by"] = reviewer.strip()
+        observation["reviewed_at"] = now
+        observation["review_notes"] = notes.strip()
+    elif action == "reject":
+        observation["verification_status"] = "rejected"
+        observation["verified_by"] = None
+        observation["reviewed_by"] = reviewer.strip()
+        observation["reviewed_at"] = now
+        observation["review_notes"] = notes.strip()
+    else:
+        if (
+            isinstance(corrected_value, bool)
+            or not isinstance(corrected_value, (int, float))
+            or not math.isfinite(corrected_value)
+        ):
+            raise MonitoringError("corrected_value must be a finite number")
+        if not isinstance(corrected_source_reference, str) or not corrected_source_reference.strip():
+            raise MonitoringError("corrected_source_reference is required")
+        if not isinstance(corrected_method, str) or not corrected_method.strip():
+            raise MonitoringError("corrected_method is required")
+        history = observation.setdefault("correction_history", [])
+        if not isinstance(history, list) or len(history) >= 50:
+            raise MonitoringError("correction history must contain fewer than 50 entries")
+        history.append({
+            "previous_value": observation["value"],
+            "corrected_value": float(corrected_value),
+            "previous_source_reference": observation["source_reference"],
+            "corrected_source_reference": corrected_source_reference.strip(),
+            "previous_verification_method": observation["verification_method"],
+            "corrected_method": corrected_method.strip(),
+            "corrected_by": reviewer.strip(),
+            "corrected_at": now,
+            "reason": notes.strip(),
+            "previous_verification_status": current_status,
+        })
+        observation["value"] = float(corrected_value)
+        observation["source_reference"] = corrected_source_reference.strip()
+        observation["verification_method"] = corrected_method.strip()
+        observation["verification_status"] = "recorded_unverified"
+        observation["verified_by"] = None
+        observation["reviewed_by"] = reviewer.strip()
+        observation["reviewed_at"] = now
+        observation["review_notes"] = f"Corrected; new evidence requires independent review. {notes.strip()}"
+    assess_monitoring_plan(revised)
+    return revised
