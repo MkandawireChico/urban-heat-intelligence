@@ -364,7 +364,7 @@ def build_monitoring_pdf_report(
 
     def footer(canvas: Any, document: Any) -> None:
         canvas.setSubject(
-            f"Plan snapshot ID: {record.get('snapshot_id', 'not-recorded')}; "
+            f"Snapshot ID: {record.get('snapshot_id', 'not-recorded')}; "
             f"Evidence snapshot ID: {record.get('evidence_snapshot_id', 'not-recorded')}; "
             f"Report snapshot ID: {record.get('report_snapshot_id', 'not-recorded')}; "
             f"record version: {record['version']}; record hash: {record['record_hash']}"
