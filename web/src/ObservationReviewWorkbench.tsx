@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, History, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 
 type Observation = {
@@ -81,8 +81,6 @@ function ObservationEvidencePanel({planId, indicatorId, observationDate}: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [integrity, setIntegrity] = useState<EvidenceIntegrityReport | null>(null);
-  const [integrityError, setIntegrityError] = useState("");
   const endpoint = `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/observations/${encodeURIComponent(indicatorId)}/${observationDate}/evidence`;
 
   const refresh = useCallback(async () => {
@@ -183,6 +181,8 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [integrity, setIntegrity] = useState<EvidenceIntegrityReport | null>(null);
+  const [integrityError, setIntegrityError] = useState("");
 
   const refresh = useCallback(async () => {
     const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
