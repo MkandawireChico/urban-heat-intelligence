@@ -273,10 +273,23 @@ class MonitoringRecordUpdateRequest(BaseModel):
     expected_version: int = Field(ge=1)
 
 
+class ObservationEvidenceChecklist(BaseModel):
+    """Reviewer attestations about the source material inspected."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_material_examined: bool
+    site_and_date_match: bool
+    indicator_and_unit_match: bool
+    method_matches_indicator: bool
+    transcription_reconciled: bool
+
+
 class MonitoringObservationReviewRequest(BaseModel):
     """Reviewer decision for one saved observation."""
 
     action: Literal["accept", "reject", "correct"]
+    review_checklist: ObservationEvidenceChecklist | None = None
     reviewer: str = Field(min_length=1, max_length=200)
     notes: str = Field(min_length=1, max_length=4000)
     expected_version: int = Field(ge=1)
