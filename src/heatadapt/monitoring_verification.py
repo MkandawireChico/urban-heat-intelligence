@@ -7,7 +7,9 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
+from heatadapt.monitoring import (
+    REVIEW_CHECKLIST_KEYS, MonitoringError, assess_monitoring_plan,
+)
 
 ReviewAction = Literal["accept", "reject", "correct"]
 
@@ -22,6 +24,7 @@ def apply_observation_review(
     corrected_value: float | None = None,
     corrected_source_reference: str | None = None,
     corrected_method: str | None = None,
+    review_checklist: dict[str, bool] | None = None,
 ) -> dict[str, Any]:
     """Return a validated revised manifest; caller persists it as a new version."""
     revised = deepcopy(manifest)
@@ -45,6 +48,24 @@ def apply_observation_review(
     )
     if observation is None:
         raise KeyError(observation_date)
+    if review_checklist is not None:
+        if set(review_checklist) != set(REVIEW_CHECKLIST_KEYS):
+            raise MonitoringError(
+                "review_checklist must contain exactly the required evidence checks"
+            )
+        if any(type(review_checklist[key]) is not bool for key in REVIEW_CHECKLIST_KEYS):
+            raise MonitoringError("review_checklist values must be booleans")
+    if action in {"accept", "correct"}:
+        if review_checklist is None:
+            raise MonitoringError(
+                "acceptance and correction require the complete evidence review checklist"
+            )
+        incomplete = [key for key in REVIEW_CHECKLIST_KEYS if review_checklist[key] is not True]
+        if incomplete:
+            raise MonitoringError(
+                "all evidence checks must be confirmed before acceptance or correction: "
+                + ", ".join(incomplete)
+            )
     current_status = observation.get("verification_status")
     if action in {"accept", "reject"} and current_status != "recorded_unverified":
         raise MonitoringError(
@@ -58,12 +79,14 @@ def apply_observation_review(
         observation["reviewed_by"] = reviewer.strip()
         observation["reviewed_at"] = now
         observation["review_notes"] = notes.strip()
+        observation["review_checklist"] = dict(review_checklist or {})
     elif action == "reject":
         observation["verification_status"] = "rejected"
         observation["verified_by"] = None
         observation["reviewed_by"] = reviewer.strip()
         observation["reviewed_at"] = now
         observation["review_notes"] = notes.strip()
+        observation["review_checklist"] = dict(review_checklist) if review_checklist else None
     else:
         if (
             isinstance(corrected_value, bool)
@@ -104,5 +127,6 @@ def apply_observation_review(
             "Corrected; new evidence requires independent review. "
             f"{notes.strip()}"
         )
+        observation["review_checklist"] = dict(review_checklist or {})
     assess_monitoring_plan(revised)
     return revised
