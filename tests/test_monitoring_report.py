@@ -44,6 +44,12 @@ def _manifest(plan_id: str) -> dict:
                         "source_reference": "site-register:page-4",
                         "verification_method": "Initial transcription",
                     }
+                    ,{
+                        "date": "2026-11-21", "value": 18,
+                        "verification_status": "recorded_unverified",
+                        "source_reference": "site-register:page-5",
+                        "verification_method": "Initial transcription",
+                    }
                 ],
             }
         ],
@@ -61,6 +67,23 @@ def test_monitoring_pdf_report_download_contains_valid_pdf_and_scoped_headers(
         "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
     )
     assert created.status_code == 201
+
+    reviewed = client.post(
+        f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/review",
+        json={
+            "action": "accept", "reviewer": "Reviewer A",
+            "notes": "Reconciled against the source register.",
+            "expected_version": 1,
+            "review_checklist": {
+                "source_material_examined": True,
+                "site_and_date_match": True,
+                "indicator_and_unit_match": True,
+                "method_matches_indicator": True,
+                "transcription_reconciled": True,
+            },
+        },
+    )
+    assert reviewed.status_code == 200
 
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/report.pdf")
     assert response.status_code == 200
