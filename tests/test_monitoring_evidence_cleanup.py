@@ -50,5 +50,5 @@ def test_evidence_storage_cleanup_rejects_unsafe_age(tmp_path, monkeypatch):
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence"))
     import pytest
     from heatadapt.monitoring_evidence import MonitoringEvidenceError
-    with pytest.raises(MonitoringEvidenceError, match="at least 24"):
+    with pytest.raises(MonitoringEvidenceError, match="between 24 and 8,760"):
         inspect_and_cleanup_evidence_storage(minimum_age_hours=1, apply=True)
