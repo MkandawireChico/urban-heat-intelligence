@@ -420,3 +420,14 @@ Use `GET /api/v1/monitoring-plans/{plan_id}/report-consistency` to retrieve the 
 The plan and version history share one SQLite snapshot. Evidence attachment metadata and content live in a separate store and are checked independently. Their inventory is therefore a separate point-in-time read, not a cross-database atomic transaction. A concurrent attachment upload or metadata change can occur while a report is assembled. Re-run the consistency endpoint and compare snapshot IDs when a fresh evidence inventory is required.
 
 There is no standalone CSV monitoring report export in this release, so CSV-to-PDF/ZIP parity is not claimed. Package checksums and snapshot IDs are not digital signatures and do not authenticate the report creator, reviewers or source measurements. A matching snapshot ID proves matching plan-version identity, not scientific validity or intervention effectiveness.
+
+
+## Increment 47: independent report and export verification
+
+The audit ZIP verifier now recomputes the snapshot ID from the exported plan ID, record version, record hash and ordered history event hashes. It rejects a missing or inconsistent snapshot ID even when an editor rebuilds the ZIP checksum inventory after changing the export manifest.
+
+The verifier also recomputes verified and rejected observation counts from the exported current manifest and compares them with the stored assessment summary. A mismatch raises a verification error instead of allowing a package to be reported as verified.
+
+PDF files now carry the snapshot ID, plan ID, record version and record hash in standard PDF document metadata. The same snapshot identity is visible in the PDF metadata table and the ZIP export manifest. The API consistency endpoint compares assessment summary counts with the frozen observation inventory and reports any discrepancy.
+
+The verifier establishes internal consistency of the package and its included hash inventory. It does not prove who created the package, authenticate reviewer identities, validate source authenticity or establish scientific correctness.
