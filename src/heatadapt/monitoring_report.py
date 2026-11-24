@@ -82,6 +82,7 @@ def build_monitoring_pdf_report(
         ["Geography", _safe(manifest["geography"]), "Boundary version", _safe(manifest["boundary_version"])],
         ["Report generated (UTC)", _safe(generated), "Plan status", _safe(assessment["status"])],
         ["Record hash", _safe(record["record_hash"]), "History chain", "Verified" if history_verified else "FAILED / NOT VERIFIED"],
+        ["Snapshot ID", _safe(record.get("snapshot_id")), "Captured (UTC)", _safe(record.get("snapshot_captured_at"))],
     ]
     meta = Table(metadata, colWidths=[31 * mm, 54 * mm, 31 * mm, 54 * mm])
     meta.setStyle(TableStyle([
