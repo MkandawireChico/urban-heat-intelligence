@@ -78,7 +78,9 @@ def _validate_reviewed_attachments(value: Any, field: str) -> list[dict[str, Any
         _text(item["filename"], f"{path}.filename")
         _text(item["media_type"], f"{path}.media_type")
         checksum = _text(item["sha256"], f"{path}.sha256")
-        if len(checksum) != 64 or any(character not in "0123456789abcdef" for character in checksum.lower()):
+        if len(checksum) != 64 or any(
+            character not in "0123456789abcdef" for character in checksum.lower()
+        ):
             raise MonitoringError(f"{path}.sha256 must be a 64-character hexadecimal digest")
         checked_at = _text(item["checksum_verified_at"], f"{path}.checksum_verified_at")
         try:
