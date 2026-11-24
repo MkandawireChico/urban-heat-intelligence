@@ -52,3 +52,38 @@ def test_evidence_storage_cleanup_rejects_unsafe_age(tmp_path, monkeypatch):
     from heatadapt.monitoring_evidence import MonitoringEvidenceError
     with pytest.raises(MonitoringEvidenceError, match="between 24 and 8,760"):
         inspect_and_cleanup_evidence_storage(minimum_age_hours=1, apply=True)
+
+
+def test_cleanup_never_removes_database_referenced_storage_key(tmp_path, monkeypatch):
+    import os
+    import sqlite3
+    from datetime import UTC, datetime, timedelta
+
+    from heatadapt.monitoring_evidence import _connect
+
+    root = tmp_path / "evidence"
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(root))
+    storage_key = "ef/" + ("ef" * 32)
+    obj = root / "objects" / storage_key
+    obj.parent.mkdir(parents=True)
+    obj.write_bytes(b"registered")
+    connection = _connect()
+    try:
+        connection.execute(
+            """INSERT INTO observation_evidence
+            (attachment_id, plan_id, indicator_id, observation_date, filename,
+             media_type, byte_size, sha256, source_description, uploaded_by,
+             recorded_at, storage_key)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            ("attachment-1", "plan-1", "indicator-1", "2026-05-01",
+             "source.pdf", "application/pdf", 10, "ef" * 32, "Source",
+             "Officer", "2026-05-01T00:00:00+00:00", storage_key),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    old = (datetime.now(UTC) - timedelta(hours=30)).timestamp()
+    os.utime(obj, (old, old))
+    report = inspect_and_cleanup_evidence_storage(apply=True)
+    assert report["candidate_count"] == 0
+    assert obj.exists()
