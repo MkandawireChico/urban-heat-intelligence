@@ -48,6 +48,7 @@ from heatadapt.monitoring_import import (
 )
 from heatadapt.monitoring_evidence import (
     MAX_ATTACHMENT_BYTES,
+    MonitoringEvidenceConflict,
     MonitoringEvidenceError,
     build_evidence_integrity_report,
     capture_plan_evidence_snapshot,
@@ -1508,8 +1509,9 @@ async def upload_observation_evidence(
     file: UploadFile = File(...),
     source_description: str = Form(..., min_length=1, max_length=1000),
     uploaded_by: str = Form(..., min_length=1, max_length=200),
+    expected_version: int = Form(..., ge=1),
 ) -> dict[str, Any]:
-    """Attach bounded source material to one saved observation."""
+    """Attach bounded source material to the exact plan version shown to the uploader."""
     content = await file.read(MAX_ATTACHMENT_BYTES + 1)
     if len(content) > MAX_ATTACHMENT_BYTES:
         raise HTTPException(status_code=413, detail="Attachment exceeds 10 MiB")
@@ -1517,7 +1519,10 @@ async def upload_observation_evidence(
         return register_observation_attachment(
             plan_id, indicator_id, observation_date, file.filename or "",
             file.content_type or "", content, source_description, uploaded_by,
+            expected_version,
         )
+    except MonitoringEvidenceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except MonitoringEvidenceError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
