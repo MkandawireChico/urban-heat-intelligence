@@ -867,8 +867,10 @@ def test_observation_review_binds_only_intact_attachments_to_the_audit_record(
     history = client.get("/api/v1/monitoring-plans/review-attachments/history").json()
     assert history["verified"] is True
     assert len(history["events"]) == 3
-    assert history["events"][1]["manifest"]["indicators"][0]["observations"][0]["reviewed_attachments"][0]["sha256"] == attachment["sha256"]
-    assert history["events"][-1]["manifest"]["indicators"][0]["observations"][0]["reviewed_attachments"][0]["sha256"] == attachment["sha256"]
+    accepted_snapshot = history["events"][1]["manifest"]["indicators"][0]["observations"][0]["reviewed_attachments"][0]
+    corrected_snapshot = history["events"][-1]["manifest"]["indicators"][0]["observations"][0]["reviewed_attachments"][0]
+    assert accepted_snapshot["sha256"] == attachment["sha256"]
+    assert corrected_snapshot["sha256"] == attachment["sha256"]
 
 
 def test_observation_review_blocks_tampered_selected_attachment(tmp_path, monkeypatch) -> None:
