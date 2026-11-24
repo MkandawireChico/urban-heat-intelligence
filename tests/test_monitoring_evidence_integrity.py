@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import hashlib
-
 import pytest
 
 from heatadapt.monitoring_evidence import (
@@ -73,7 +71,6 @@ def test_integrity_report_flags_missing_object_and_checksum_failure(integrity_en
         "integrity-plan", "OUT-01", "2026-05-01", "source.pdf",
         "application/pdf", b"%PDF-1.7\\noriginal", "Source", "Officer",
     )
-    from pathlib import Path
     root = integrity_environment / "evidence" / "objects"
     stored = root / item["sha256"][:2] / item["sha256"]
     stored.write_bytes(b"%PDF-1.7\\ntampered")
