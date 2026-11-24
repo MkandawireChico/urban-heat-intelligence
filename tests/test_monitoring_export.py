@@ -300,7 +300,7 @@ def test_audit_export_omits_attachment_with_tampered_metadata(tmp_path, monkeypa
     ).status_code == 201
     uploaded = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
-        files={"file": ("source.pdf", b"%PDF-1.7\\nsource", "application/pdf")},
+        files={"file": ("source.pdf", b"%PDF-1.7\nsource", "application/pdf")},
         data={"source_description": "Original register", "uploaded_by": "Officer"},
     )
     assert uploaded.status_code == 201
@@ -342,7 +342,7 @@ def test_export_verifier_rejects_snapshot_id_mismatch_even_with_rebuilt_checksum
     export_manifest = json.loads(entries["audit/export-manifest.json"])
     export_manifest["snapshot_id"] = "0" * 64
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     checksums = {
         name: hashlib.sha256(content).hexdigest()
@@ -356,7 +356,7 @@ def test_export_verifier_rejects_snapshot_id_mismatch_even_with_rebuilt_checksum
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "snapshot-id-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
