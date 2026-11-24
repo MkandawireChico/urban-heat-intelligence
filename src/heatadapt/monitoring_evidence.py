@@ -905,6 +905,111 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
 
 
 
+
+def assess_evidence_backup_recovery(backup_path: str | Path) -> dict[str, Any]:
+    """Assess whether a verified evidence backup is ready for an isolated restore drill."""
+    root = Path(backup_path).resolve()
+    inventory = verify_evidence_backup(root)
+    report: dict[str, Any] = {
+        "report_type": "monitoring_evidence_backup_recovery",
+        "backup_verification": inventory,
+        "attachment_count": 0,
+        "metadata_chains_intact": 0,
+        "metadata_chain_failures": [],
+        "orphan_metadata_event_attachments": [],
+        "objects_intact": 0,
+        "object_failures": [],
+    }
+    if inventory["status"] != "verified":
+        report["status"] = "hold"
+        report["limitations"] = [
+            "Backup inventory, file checksums, sizes or SQLite integrity checks failed.",
+            "No restore readiness is inferred from a failed backup verification.",
+        ]
+        return report
+    database_path = root / "evidence.sqlite3"
+    connection = sqlite3.connect(f"file:{database_path}?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    try:
+        tables = {
+            row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        required = {"observation_evidence", "observation_evidence_events"}
+        if not required.issubset(tables):
+            raise MonitoringEvidenceError(
+                "Backup database is missing required evidence metadata tables"
+            )
+        rows = connection.execute(
+            "SELECT * FROM observation_evidence ORDER BY attachment_id"
+        ).fetchall()
+        events = connection.execute(
+            "SELECT * FROM observation_evidence_events ORDER BY attachment_id, event_id"
+        ).fetchall()
+    except sqlite3.Error as error:
+        raise MonitoringEvidenceError(f"Could not inspect backup evidence database: {error}") from error
+    finally:
+        connection.close()
+    grouped: dict[str, list[Any]] = {}
+    for event in events:
+        grouped.setdefault(event["attachment_id"], []).append(event)
+    row_ids = {row["attachment_id"] for row in rows}
+    orphan_ids = sorted(set(grouped) - row_ids)
+    report["attachment_count"] = len(rows)
+    report["orphan_metadata_event_attachments"] = orphan_ids
+    for row in rows:
+        chain_status = _metadata_chain_status(row, grouped.get(row["attachment_id"], []))
+        if chain_status == "intact":
+            report["metadata_chains_intact"] += 1
+        else:
+            report["metadata_chain_failures"].append({
+                "attachment_id": row["attachment_id"],
+                "status": chain_status,
+            })
+        key = row["storage_key"]
+        if (
+            not isinstance(key, str) or key.startswith("/")
+            or "\\\\" in key
+            or any(part in {"", ".", ".."} for part in key.split("/"))
+        ):
+            report["object_failures"].append({
+                "attachment_id": row["attachment_id"],
+                "reason": "unsafe_storage_key",
+            })
+            continue
+        object_path = root / "objects" / key
+        if not object_path.is_file() or object_path.is_symlink():
+            report["object_failures"].append({
+                "attachment_id": row["attachment_id"],
+                "reason": "missing_or_unsafe_object",
+            })
+            continue
+        digest, size = _sha256_file(object_path)
+        if digest != row["sha256"] or size != row["byte_size"]:
+            report["object_failures"].append({
+                "attachment_id": row["attachment_id"],
+                "reason": "checksum_or_size_mismatch",
+            })
+            continue
+        report["objects_intact"] += 1
+    ready = (
+        not report["metadata_chain_failures"]
+        and not report["orphan_metadata_event_attachments"]
+        and not report["object_failures"]
+        and report["metadata_chains_intact"] == len(rows)
+        and report["objects_intact"] == len(rows)
+    )
+    report["status"] = "ready_for_staged_restore" if ready else "hold"
+    report["limitations"] = [
+        "Readiness covers evidence-store backup integrity, attachment metadata chains and stored objects.",
+        "This assessment does not perform a restore or activate the backup.",
+        "The separate monitoring-plan database is not included or reconciled.",
+        "A ready status does not prove authenticity, off-site durability or application-level recovery.",
+    ]
+    return report
+
+
 def restore_evidence_backup_to_staging(
     backup_path: str | Path,
     destination: str | Path,
@@ -1098,6 +1203,7 @@ def main() -> int:
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--backup-to", type=Path, help="Create a new evidence-store backup directory.")
     actions.add_argument("--verify-backup", type=Path, help="Verify an existing evidence-store backup.")
+    actions.add_argument("--assess-backup", type=Path, help="Assess backup readiness for an isolated restore drill.")
     actions.add_argument(
         "--restore-to", type=Path,
         help="Restore a verified backup into a new isolated staging directory.",
@@ -1111,6 +1217,8 @@ def main() -> int:
             report = create_evidence_backup(args.backup_to)
         elif args.verify_backup is not None:
             report = verify_evidence_backup(args.verify_backup)
+        elif args.assess_backup is not None:
+            report = assess_evidence_backup_recovery(args.assess_backup)
         elif args.restore_to is not None:
             if args.from_backup is None:
                 parser.error("--restore-to requires --from-backup")
@@ -1126,7 +1234,7 @@ def main() -> int:
         parser.exit(1, f"Evidence storage operation failed: {error}\\n")
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0 if report.get("status") in {
-        None, "backup_created", "verified", "staged_restore_verified"
+        None, "backup_created", "verified", "ready_for_staged_restore", "staged_restore_verified"
     } else 1
 
 
