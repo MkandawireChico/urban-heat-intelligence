@@ -906,7 +906,51 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
 
 
 
-def assess_evidence_backup_recovery(backup_path: str | Path) -> dict[str, Any]:
+
+def _attachment_observation_link_status(rows: list[Any], monitoring_database_path: str | Path | None) -> dict[str, Any]:
+    """Check attachment plan, indicator and observation references."""
+    configured = os.getenv("HEATADAPT_MONITORING_DB")
+    candidate = Path(monitoring_database_path) if monitoring_database_path is not None else Path(configured) if configured else PROJECT_ROOT / "data" / "intervention_monitoring.sqlite3"
+    if not candidate.is_file():
+        return {"status": "not_assessed", "monitoring_database": str(candidate), "attachments_checked": 0, "missing_plans": [], "missing_observations": [], "invalid_manifests": []}
+    connection = sqlite3.connect(f"file:{candidate.resolve()}?mode=ro", uri=True)
+    connection.row_factory = sqlite3.Row
+    try:
+        columns = {item["name"] for item in connection.execute("PRAGMA table_info(monitoring_records)").fetchall()}
+        if not {"plan_id", "manifest_json"}.issubset(columns):
+            return {"status": "invalid_monitoring_database", "monitoring_database": str(candidate), "attachments_checked": 0, "missing_plans": [], "missing_observations": [], "invalid_manifests": ["monitoring_records table or required columns missing"]}
+        records = connection.execute("SELECT plan_id, manifest_json FROM monitoring_records").fetchall()
+    finally:
+        connection.close()
+    manifests = {}
+    invalid = []
+    for record in records:
+        try:
+            value = json.loads(record["manifest_json"])
+            if not isinstance(value, dict) or value.get("plan_id") != record["plan_id"]:
+                raise ValueError("plan identity mismatch")
+            manifests[record["plan_id"]] = value
+        except (TypeError, ValueError, json.JSONDecodeError):
+            invalid.append(record["plan_id"])
+    missing_plans = []
+    missing_observations = []
+    for row in rows:
+        plan_id = row["plan_id"]
+        manifest = manifests.get(plan_id)
+        if manifest is None:
+            if plan_id not in invalid and plan_id not in missing_plans:
+                missing_plans.append(plan_id)
+            continue
+        indicators = manifest.get("indicators")
+        indicator = next((item for item in indicators if isinstance(item, dict) and item.get("indicator_id") == row["indicator_id"]), None) if isinstance(indicators, list) else None
+        observations = indicator.get("observations") if indicator else None
+        exists = isinstance(observations, list) and any(isinstance(item, dict) and item.get("date") == row["observation_date"] for item in observations)
+        if not exists:
+            missing_observations.append({"attachment_id": row["attachment_id"], "plan_id": plan_id, "indicator_id": row["indicator_id"], "observation_date": row["observation_date"]})
+    status = "consistent" if not missing_plans and not missing_observations and not invalid else "review_required"
+    return {"status": status, "monitoring_database": str(candidate), "attachments_checked": len(rows), "missing_plans": sorted(missing_plans), "missing_observations": missing_observations, "invalid_manifests": sorted(set(invalid))}
+
+def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database_path: str | Path | None = None) -> dict[str, Any]:
     """Assess whether a verified evidence backup is ready for an isolated restore drill."""
     root = Path(backup_path).resolve()
     inventory = verify_evidence_backup(root)
@@ -993,8 +1037,10 @@ def assess_evidence_backup_recovery(backup_path: str | Path) -> dict[str, Any]:
             })
             continue
         report["objects_intact"] += 1
+    report["observation_link_assessment"] = _attachment_observation_link_status(rows, monitoring_database_path)
     ready = (
-        not report["metadata_chain_failures"]
+        report["observation_link_assessment"]["status"] == "consistent"
+        and not report["metadata_chain_failures"]
         and not report["orphan_metadata_event_attachments"]
         and not report["object_failures"]
         and report["metadata_chains_intact"] == len(rows)
@@ -1089,6 +1135,9 @@ def restore_evidence_backup_to_staging(
             raise MonitoringEvidenceError(
                 "Restored evidence database contains metadata events without attachment records"
             )
+        observation_link_assessment = _attachment_observation_link_status(rows, None)
+        if observation_link_assessment["status"] != "consistent":
+            raise MonitoringEvidenceError("Attachment references do not match monitoring-plan records")
         checked_objects = 0
         for row in rows:
             storage_key = row["storage_key"]
@@ -1129,6 +1178,7 @@ def restore_evidence_backup_to_staging(
         "attachment_objects_checked": checked_objects,
         "attachment_metadata_chains_verified": checked_objects,
         "orphan_metadata_event_attachments": orphan_event_ids,
+        "observation_link_assessment": observation_link_assessment,
         "sqlite_integrity_check": staged_verification["sqlite_integrity_check"],
         "activation_performed": False,
         "limitations": [
@@ -1236,6 +1286,7 @@ def main() -> int:
     )
     actions.add_argument("--apply", action="store_true", help="Delete cleanup candidates instead of dry-run.")
     parser.add_argument("--from-backup", type=Path, help="Backup source for --restore-to.")
+    parser.add_argument("--monitoring-database", type=Path, help="Monitoring-plan SQLite database for attachment link validation.")
     parser.add_argument("--minimum-age-hours", type=float, default=24.0)
     args = parser.parse_args()
     try:
@@ -1244,10 +1295,12 @@ def main() -> int:
         elif args.verify_backup is not None:
             report = verify_evidence_backup(args.verify_backup)
         elif args.assess_backup is not None:
-            report = assess_evidence_backup_recovery(args.assess_backup)
+            report = assess_evidence_backup_recovery(args.assess_backup, args.monitoring_database)
         elif args.restore_to is not None:
             if args.from_backup is None:
                 parser.error("--restore-to requires --from-backup")
+            if args.monitoring_database is not None:
+                os.environ["HEATADAPT_MONITORING_DB"] = str(args.monitoring_database)
             report = restore_evidence_backup_to_staging(args.from_backup, args.restore_to)
         else:
             if args.from_backup is not None:
