@@ -5,9 +5,7 @@ Attachments are provenance records, not independently verified evidence.
 from __future__ import annotations
 
 import hashlib
-import mimetypes
 import os
-import re
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
