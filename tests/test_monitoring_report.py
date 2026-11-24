@@ -43,8 +43,8 @@ def _manifest(plan_id: str) -> dict:
                         "verification_status": "recorded_unverified",
                         "source_reference": "site-register:page-4",
                         "verification_method": "Initial transcription",
-                    }
-                    ,{
+                    },
+                    {
                         "date": "2026-11-21", "value": 18,
                         "verification_status": "recorded_unverified",
                         "source_reference": "site-register:page-5",
@@ -89,7 +89,10 @@ def test_monitoring_pdf_report_download_contains_valid_pdf_and_scoped_headers(
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["cache-control"] == "no-store"
-    assert 'filename="monitoring-report-report-site-01.pdf"' in response.headers["content-disposition"]
+    assert (
+        'filename="monitoring-report-report-site-01.pdf"'
+        in response.headers["content-disposition"]
+    )
     assert response.content.startswith(b"%PDF-")
     assert len(response.content) > 1000
     assert re.search(rb"%%EOF\s*$", response.content)
