@@ -130,6 +130,8 @@ def test_pdf_and_audit_zip_share_one_monitoring_snapshot_identity(
     assert snapshot["counts"]["unverified"] == 2
     assert snapshot["counts"]["verified"] == 0
     assert snapshot["history_chain_verified"] is True
+    assert snapshot["assessment_count_mismatches"] == []
+    assert snapshot["status"] == "consistent_snapshot"
 
     pdf = client.get(f"/api/v1/monitoring-plans/{plan_id}/report.pdf")
     audit = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
