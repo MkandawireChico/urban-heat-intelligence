@@ -175,6 +175,14 @@ boolean fields: `source_material_examined`, `site_and_date_match`,
 with the observation as a reviewer attestation; it does not mean the API
 inspected or authenticated the referenced source.
 
+The optional `reviewed_attachment_ids` array accepts up to 10 attachment IDs.
+Every selected file must belong to the exact plan, indicator and observation.
+The API re-reads each file and verifies its SHA-256 before recording the
+decision. The immutable observation version stores the attachment ID, filename,
+media type, checksum and checksum-verification timestamp. Missing, tampered,
+duplicate or unrelated attachment IDs block the review with HTTP 422.
+Correction history retains the attachment snapshots from the prior measurement.
+
 ## Persistent intervention monitoring records
 
 | Method | Path | Purpose |
