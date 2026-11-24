@@ -50,6 +50,7 @@ from heatadapt.monitoring_evidence import (
     MAX_ATTACHMENT_BYTES,
     MonitoringEvidenceError,
     build_evidence_integrity_report,
+    capture_plan_evidence_snapshot,
     list_observation_attachments,
     read_observation_attachment,
     register_observation_attachment,
@@ -1637,29 +1638,40 @@ def review_monitoring_observation(
     tags=["monitoring"],
 )
 def download_monitoring_report(plan_id: str) -> Response:
-    """Download a point-in-time PDF report for one monitoring plan."""
+    """Download a point-in-time PDF report with separately identified plan/evidence snapshots."""
     snapshot = get_monitoring_snapshot(plan_id)
     if snapshot is None:
         raise HTTPException(status_code=404, detail="Monitoring plan not found")
+    manifest = snapshot["record"]["manifest"]
+    observation_refs = {
+        (indicator["indicator_id"], observation["date"])
+        for indicator in manifest["indicators"]
+        for observation in indicator["observations"]
+    }
+    try:
+        evidence_snapshot = capture_plan_evidence_snapshot(
+            plan_id, snapshot["snapshot_id"], observation_refs,
+        )
+    except (MonitoringEvidenceError, OSError, ValueError) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     record = {
         **snapshot["record"],
         "snapshot_id": snapshot["snapshot_id"],
         "snapshot_captured_at": snapshot["captured_at"],
+        "evidence_snapshot_id": evidence_snapshot["evidence_snapshot_id"],
+        "evidence_snapshot_captured_at": evidence_snapshot["captured_at"],
+        "report_snapshot_id": evidence_snapshot["report_snapshot_id"],
     }
     history = snapshot["history"]
     history_verified = snapshot["history_verified"]
-    global_integrity = build_evidence_integrity_report()
-    attachments = [
-        item for item in global_integrity["attachments"]
-        if item["plan_id"] == plan_id
-    ]
+    attachments = evidence_snapshot["attachments"]
     attachment_refs = {
-        (item["indicator_id"], item["observation_date"]) for item in attachments
-        if item["observation_reference_exists"]
+        (item["indicator_id"], item["observation_date"])
+        for item in attachments if item["observation_reference_exists"]
     }
     observations = [
         (indicator, observation)
-        for indicator in record["manifest"]["indicators"]
+        for indicator in manifest["indicators"]
         for observation in indicator["observations"]
     ]
     verified = sum(
@@ -1674,19 +1686,29 @@ def download_monitoring_report(plan_id: str) -> Response:
         observation["verification_status"] == "recorded_unverified"
         for _indicator, observation in observations
     )
+    evidence_counts = evidence_snapshot["counts"]
     scoped_integrity = {
         "status": "review_required",
-        "generated_at": global_integrity["generated_at"],
+        "generated_at": evidence_snapshot["captured_at"],
+        "snapshot_id": evidence_snapshot["evidence_snapshot_id"],
+        "report_snapshot_id": evidence_snapshot["report_snapshot_id"],
         "attachment_integrity": {
-            "attachments": len(attachments),
-            "intact": sum(item["integrity_status"] == "intact" for item in attachments),
-            "missing_objects": sum(item["integrity_status"] == "missing_object" for item in attachments),
-            "checksum_failures": sum(item["integrity_status"] == "checksum_mismatch" for item in attachments),
-            "duplicate_files": sum(item["duplicate_checksum"] for item in attachments),
-            "unsupported_types": sum(item["integrity_status"] == "unsupported_type" for item in attachments),
-            "missing_metadata_events": sum(item["metadata_integrity_status"] == "missing_event" for item in attachments),
-            "metadata_chain_failures": sum(item["metadata_integrity_status"] == "invalid_event" for item in attachments),
-            "metadata_mismatches": sum(item["metadata_integrity_status"] == "metadata_mismatch" for item in attachments),
+            "attachments": evidence_counts["attachments"],
+            "intact": evidence_counts["intact"],
+            "missing_objects": evidence_counts["missing_objects"],
+            "checksum_failures": evidence_counts["checksum_failures"],
+            "duplicate_files": evidence_counts["duplicate_files"],
+            "unsupported_types": evidence_counts["unsupported_types"],
+            "missing_metadata_events": sum(
+                item["metadata_integrity_status"] == "missing_event" for item in attachments
+            ),
+            "metadata_chain_failures": sum(
+                item["metadata_integrity_status"] == "invalid_event" for item in attachments
+            ),
+            "metadata_mismatches": sum(
+                item["metadata_integrity_status"] == "metadata_mismatch" for item in attachments
+            ),
+            "orphan_attachments": evidence_counts["orphan_attachments"],
         },
         "observation_coverage": {
             "observations": len(observations),
@@ -1702,6 +1724,7 @@ def download_monitoring_report(plan_id: str) -> Response:
             "verified_observations": verified,
             "rejected_observations": rejected,
         },
+        "limitations": evidence_snapshot["limitations"],
     }
     alert_reviews = snapshot["alert_reviews"]
     try:
@@ -1723,6 +1746,8 @@ def download_monitoring_report(plan_id: str) -> Response:
             "X-Monitoring-Snapshot-ID": snapshot["snapshot_id"],
             "X-Monitoring-Record-Version": str(record["version"]),
             "X-Monitoring-Record-Hash": record["record_hash"],
+            "X-Monitoring-Evidence-Snapshot-ID": evidence_snapshot["evidence_snapshot_id"],
+            "X-Monitoring-Report-Snapshot-ID": evidence_snapshot["report_snapshot_id"],
         },
     )
 
