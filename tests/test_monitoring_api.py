@@ -715,7 +715,7 @@ def test_observation_evidence_upload_list_download_and_checksum(tmp_path, monkey
     uploaded = client.post(
         endpoint,
         files={"file": ("field-record.pdf", content, "application/pdf")},
-        data={"source_description": "Signed site register extract", "uploaded_by": "Officer A"},
+        data={"source_description": "Signed site register extract", "uploaded_by": "Officer A", "expected_version": "1"},
     )
     assert uploaded.status_code == 201
     metadata = uploaded.json()
@@ -747,13 +747,13 @@ def test_observation_evidence_api_rejects_unknown_observation_and_mime_mismatch(
     missing = client.post(
         "/api/v1/monitoring-plans/evidence-reject-plan/observations/OUT-1/2026-11-21/evidence",
         files={"file": ("field.pdf", b"%PDF-1.7\\nfile", "application/pdf")},
-        data={"source_description": "Source", "uploaded_by": "Officer"},
+        data={"source_description": "Source", "uploaded_by": "Officer", "expected_version": "1"},
     )
     assert missing.status_code == 422
     mismatch = client.post(
         "/api/v1/monitoring-plans/evidence-reject-plan/observations/OUT-1/2026-11-20/evidence",
         files={"file": ("field.pdf", b"not a pdf", "application/pdf")},
-        data={"source_description": "Source", "uploaded_by": "Officer"},
+        data={"source_description": "Source", "uploaded_by": "Officer", "expected_version": "1"},
     )
     assert mismatch.status_code == 422
 
@@ -812,7 +812,7 @@ def test_observation_review_binds_only_intact_attachments_to_the_audit_record(
     upload = client.post(
         evidence_url,
         files={"file": ("register.pdf", b"%PDF-1.7\\nsource page four", "application/pdf")},
-        data={"source_description": "Signed register page 4", "uploaded_by": "Field Officer"},
+        data={"source_description": "Signed register page 4", "uploaded_by": "Field Officer", "expected_version": "1"},
     )
     assert upload.status_code == 201
     attachment = upload.json()
@@ -889,7 +889,7 @@ def test_observation_review_blocks_tampered_selected_attachment(tmp_path, monkey
     upload = client.post(
         "/api/v1/monitoring-plans/tampered-review/observations/OUT-1/2026-11-20/evidence",
         files={"file": ("register.pdf", b"%PDF-1.7\\noriginal", "application/pdf")},
-        data={"source_description": "Signed register page 4", "uploaded_by": "Field Officer"},
+        data={"source_description": "Signed register page 4", "uploaded_by": "Field Officer", "expected_version": "1"},
     )
     assert upload.status_code == 201
     attachment = upload.json()
@@ -916,3 +916,35 @@ def test_observation_review_blocks_tampered_selected_attachment(tmp_path, monkey
     assert response.status_code == 422
     assert "checksum verification failed" in response.json()["detail"]
     assert client.get("/api/v1/monitoring-plans/tampered-review").json()["version"] == 1
+
+
+def test_observation_evidence_upload_rejects_stale_plan_version(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "evidence-stale.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence-stale-files"))
+    client = TestClient(app)
+    data = manifest("evidence-stale-plan")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 14,
+        "verification_status": "recorded_unverified",
+        "source_reference": "register", "verification_method": "Count",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    revised = client.put(
+        "/api/v1/monitoring-plans/evidence-stale-plan",
+        json={"manifest": data, "expected_version": 1},
+    )
+    assert revised.status_code == 200
+    response = client.post(
+        "/api/v1/monitoring-plans/evidence-stale-plan/observations/OUT-1/2026-11-20/evidence",
+        files={"file": ("register.pdf", b"%PDF-1.7\\nsource", "application/pdf")},
+        data={
+            "source_description": "Signed register", "uploaded_by": "Officer",
+            "expected_version": "1",
+        },
+    )
+    assert response.status_code == 409
+    assert "version changed" in response.json()["detail"]
+    assert client.get("/api/v1/monitoring-plans/evidence-stale-plan").json()["version"] == 2
+    assert client.get(
+        "/api/v1/monitoring-plans/evidence-stale-plan/observations/OUT-1/2026-11-20/evidence"
+    ).json() == []
