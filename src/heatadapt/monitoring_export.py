@@ -514,6 +514,16 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     for item in attachment_manifest:
         if any(field not in item for field in evidence_identity_fields):
             raise MonitoringExportError("Attachment manifest lacks evidence snapshot identity fields")
+        event_hashes = item["metadata_event_hashes"]
+        if (
+            not isinstance(event_hashes, list)
+            or item["metadata_event_count"] != len(event_hashes)
+            or any(
+                not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None
+                for value in event_hashes
+            )
+        ):
+            raise MonitoringExportError("Attachment metadata event inventory is invalid")
         evidence_identity_rows.append({
             field: item[field] for field in evidence_identity_fields
         })
