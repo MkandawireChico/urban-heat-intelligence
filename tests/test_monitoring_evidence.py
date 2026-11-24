@@ -61,6 +61,7 @@ def test_registers_content_addressed_evidence_for_observation(evidence_environme
     listed = list_observation_attachments("evidence-plan", "OUT-01", "2026-05-01")
     assert len(listed) == 1
     assert listed[0]["attachment_id"] == item["attachment_id"]
+    assert listed[0]["metadata_integrity_status"] == "intact"
     metadata, downloaded = read_observation_attachment(item["attachment_id"])
     assert downloaded == content
     assert metadata["sha256"] == item["sha256"]
@@ -117,6 +118,8 @@ def test_detects_tampered_attachment_metadata(evidence_environment, tmp_path, mo
             ("Tampered description", item["attachment_id"]),
         )
     assert verify_observation_evidence_history(item["attachment_id"]) is False
+    with pytest.raises(MonitoringEvidenceError, match="metadata history failed integrity"):
+        read_observation_attachment(item["attachment_id"])
     report = build_evidence_integrity_report()
     assert report["attachment_integrity"]["metadata_mismatches"] == 1
     assert report["attachments"][0]["metadata_integrity_status"] == "metadata_mismatch"
