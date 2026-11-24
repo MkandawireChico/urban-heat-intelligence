@@ -776,3 +776,6 @@ def test_monitoring_evidence_integrity_endpoint_reports_coverage(tmp_path, monke
     assert report["observation_coverage"]["observations_without_attachments"] == 1
     assert report["observation_coverage"]["observations_awaiting_measurement_review"] == 1
     assert report["status"] == "review_required"
+    assert report["attachment_integrity"]["missing_metadata_events"] == 0
+    assert report["attachment_integrity"]["metadata_chain_failures"] == 0
+    assert report["attachment_integrity"]["metadata_mismatches"] == 0
