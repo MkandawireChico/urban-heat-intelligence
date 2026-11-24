@@ -1836,7 +1836,11 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
         "record_hash": snapshot["record"]["record_hash"],
         "history_chain_verified": snapshot["history_verified"],
         "assessment_count_mismatches": assessment_count_mismatches,
-        "counts": counts,
+        "counts": {
+            **counts,
+            "alert_review_dispositions": len(snapshot["alert_reviews"]),
+        },
+        "alert_reviews": snapshot["alert_reviews"],
         "observations": observations,
         "attachments": [
             {
