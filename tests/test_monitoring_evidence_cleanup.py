@@ -87,3 +87,47 @@ def test_cleanup_never_removes_database_referenced_storage_key(tmp_path, monkeyp
     report = inspect_and_cleanup_evidence_storage(apply=True)
     assert report["candidate_count"] == 0
     assert obj.exists()
+
+
+def test_evidence_backup_creation_and_verification(tmp_path, monkeypatch):
+    import sqlite3
+    from heatadapt.monitoring_evidence import create_evidence_backup, verify_evidence_backup
+
+    root = tmp_path / "live-evidence"
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(root))
+    objects = root / "objects" / "aa"
+    objects.mkdir(parents=True)
+    (objects / ("aa" * 32)).write_bytes(b"evidence-object")
+    connection = sqlite3.connect(root / "evidence.sqlite3")
+    connection.execute("CREATE TABLE backup_fixture (value TEXT)")
+    connection.execute("INSERT INTO backup_fixture VALUES ('present')")
+    connection.commit()
+    connection.close()
+
+    result = create_evidence_backup(tmp_path / "backup")
+    assert result["status"] == "backup_created"
+    verified = verify_evidence_backup(tmp_path / "backup")
+    assert verified["status"] == "verified"
+    assert verified["sqlite_integrity_check"] == "ok"
+
+
+def test_evidence_backup_verification_detects_tampering_and_missing_files(
+    tmp_path, monkeypatch,
+):
+    from heatadapt.monitoring_evidence import create_evidence_backup, verify_evidence_backup
+
+    root = tmp_path / "live-evidence"
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(root))
+    objects = root / "objects" / "bb"
+    objects.mkdir(parents=True)
+    source = objects / ("bb" * 32)
+    source.write_bytes(b"original")
+    create_evidence_backup(tmp_path / "backup")
+    backup_object = tmp_path / "backup" / "objects" / "bb" / ("bb" * 32)
+    backup_object.write_bytes(b"tampered")
+    report = verify_evidence_backup(tmp_path / "backup")
+    assert report["status"] == "hold"
+    assert report["checksum_or_size_mismatches"][0]["path"] == "objects/bb/" + ("bb" * 32)
+    backup_object.unlink()
+    report = verify_evidence_backup(tmp_path / "backup")
+    assert report["missing_files"] == ["objects/bb/" + ("bb" * 32)]
