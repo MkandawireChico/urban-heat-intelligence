@@ -1767,6 +1767,18 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
         for item in attachments
         if (item["indicator_id"], item["observation_date"]) not in observation_keys
     ]
+    discrepancies.extend(
+        {
+            "attachment_id": item["attachment_id"],
+            "type": "attachment_integrity_issue",
+            "integrity_status": item["integrity_status"],
+            "metadata_integrity_status": item["metadata_integrity_status"],
+        }
+        for item in attachments
+        if item["integrity_status"] != "intact"
+        or item["metadata_integrity_status"] != "intact"
+        or item.get("duplicate_checksum", False)
+    )
     counts = {
         "observations": len(observations),
         "verified": sum(item["verification_status"] == "verified" for item in observations),
@@ -1790,7 +1802,11 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
     }
     return {
         "report_type": "monitoring_report_consistency_snapshot",
-        "status": "consistent_snapshot" if not discrepancies else "review_required",
+        "status": (
+            "consistent_snapshot"
+            if snapshot["history_verified"] and not discrepancies
+            else "review_required"
+        ),
         "snapshot_id": snapshot["snapshot_id"],
         "captured_at": snapshot["captured_at"],
         "plan_id": plan_id,
