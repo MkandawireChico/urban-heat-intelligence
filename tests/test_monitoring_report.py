@@ -199,11 +199,13 @@ def test_report_uses_frozen_version_when_plan_changes_during_generation(
     else:
         original_builder = api_module.build_monitoring_audit_export
 
-        def concurrent_audit_builder(plan_id_arg, snapshot=None):
+        def concurrent_audit_builder(plan_id_arg, snapshot=None, evidence_snapshot=None):
             update_results.append(client.put(
                 f"/api/v1/monitoring-plans/{plan_id}", json=update_payload,
             ))
-            return original_builder(plan_id_arg, snapshot=snapshot)
+            return original_builder(
+                plan_id_arg, snapshot=snapshot, evidence_snapshot=evidence_snapshot,
+            )
 
         monkeypatch.setattr(api_module, "build_monitoring_audit_export", concurrent_audit_builder)
         response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
