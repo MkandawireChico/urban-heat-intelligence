@@ -67,8 +67,11 @@ def build_monitoring_audit_export(
     archive_entries: dict[str, bytes] = {}
     total_attachment_bytes = 0
     for captured in integrity_rows:
-        content = captured.pop("content_bytes", None)
-        item = {**captured, "archive_path": None, "archive_status": "not_exported"}
+        content = captured.get("content_bytes")
+        item = {
+            key: value for key, value in captured.items() if key != "content_bytes"
+        }
+        item.update({"archive_path": None, "archive_status": "not_exported"})
         if (
             captured["integrity_status"] == "intact"
             and captured["metadata_integrity_status"] == "intact"
