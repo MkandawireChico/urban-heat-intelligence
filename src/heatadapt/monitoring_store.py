@@ -135,9 +135,55 @@ def _envelope(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
+
+def _validate_observation_changes(
+    previous: dict[str, Any] | None,
+    current: dict[str, Any],
+    allow_review: bool = False,
+) -> None:
+    """Keep new records unverified and protect existing observations from generic edits."""
+    if allow_review:
+        return
+    old_indicators = {
+        item["indicator_id"]: item for item in (previous or {}).get("indicators", [])
+    }
+    for indicator in current.get("indicators", []):
+        indicator_id = indicator["indicator_id"]
+        old = old_indicators.get(indicator_id)
+        old_by_date = {
+            row["date"]: row for row in old.get("observations", [])
+        } if old is not None else {}
+        for observation in indicator.get("observations", []):
+            prior = old_by_date.pop(observation["date"], None)
+            if prior is not None:
+                if observation != prior:
+                    raise MonitoringError(
+                        "Existing observations are immutable through plan edits; "
+                        "use the observation review endpoint"
+                    )
+                continue
+            if (
+                observation.get("verification_status") != "recorded_unverified"
+                or observation.get("verified_by") is not None
+                or observation.get("reviewed_by") is not None
+                or observation.get("reviewed_at") is not None
+                or observation.get("review_notes") is not None
+                or observation.get("correction_history")
+            ):
+                raise MonitoringError(
+                    "New observations must be recorded_unverified; "
+                    "use the observation review endpoint for verification"
+                )
+        if old_by_date:
+            raise MonitoringError(
+                "Existing observations cannot be removed through plan edits"
+            )
+
+
 def create_monitoring_record(manifest: dict[str, Any]) -> dict[str, Any]:
     """Validate and persist a monitoring plan as immutable version one."""
     assessment = assess_monitoring_plan(manifest)
+    _validate_observation_changes(None, manifest)
     plan_id = str(manifest["plan_id"])
     manifest_json, assessment_json = _canonical(manifest), _canonical(assessment)
     recorded_at = datetime.now(UTC).isoformat()
@@ -170,6 +216,7 @@ def create_monitoring_record(manifest: dict[str, Any]) -> dict[str, Any]:
 
 def update_monitoring_record(
     plan_id: str, manifest: dict[str, Any], expected_version: int,
+    allow_observation_review: bool = False,
 ) -> dict[str, Any]:
     """Append a new version, preserving prior records and rejecting stale writes."""
     if manifest.get("plan_id") != plan_id:
@@ -191,6 +238,7 @@ def update_monitoring_record(
                 f"current version is {current['current_version']}"
             )
         previous_manifest = json.loads(current["manifest_json"])
+        _validate_observation_changes(previous_manifest, manifest, allow_observation_review)
         for field in ("intervention_id", "site_id", "geography", "boundary_version"):
             if manifest.get(field) != previous_manifest.get(field):
                 raise MonitoringError(f"{field} is immutable after plan creation")
