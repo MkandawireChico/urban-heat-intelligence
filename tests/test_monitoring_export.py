@@ -145,7 +145,7 @@ def test_monitoring_audit_export_omits_checksum_mismatch_but_preserves_manifest(
     assert client.post(
         "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
     ).status_code == 201
-    source = b"%PDF-1.7\\nsource bytes"
+    source = b"%PDF-1.7\nsource bytes"
     uploaded = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("source.pdf", source, "application/pdf")},
@@ -154,7 +154,7 @@ def test_monitoring_audit_export_omits_checksum_mismatch_but_preserves_manifest(
     assert uploaded.status_code == 201
     digest = uploaded.json()["sha256"]
     stored = evidence_root / "objects" / digest[:2] / digest
-    stored.write_bytes(b"%PDF-1.7\\ntampered bytes")
+    stored.write_bytes(b"%PDF-1.7\ntampered bytes")
 
     exported = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
     assert exported.status_code == 200
@@ -253,7 +253,7 @@ def test_verifier_separates_valid_package_checksums_from_broken_plan_history(
     history = json.loads(entries["history/versions.json"])
     history[0]["manifest"]["site_id"] = "Tampered history value"
     entries["history/versions.json"] = (
-        json.dumps(history, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(history, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     export_manifest = json.loads(entries["audit/export-manifest.json"])
     checksums = {
@@ -264,7 +264,7 @@ def test_verifier_separates_valid_package_checksums_from_broken_plan_history(
     export_manifest["checksums_sha256"] = checksums
     export_manifest["entry_count_excluding_export_manifest_and_checksums"] = len(checksums)
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     package_checksums = {
         **checksums,
@@ -273,7 +273,7 @@ def test_verifier_separates_valid_package_checksums_from_broken_plan_history(
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "history-tampered-but-checksummed.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
