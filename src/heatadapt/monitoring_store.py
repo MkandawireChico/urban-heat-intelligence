@@ -147,6 +147,14 @@ def _validate_observation_changes(
     old_indicators = {
         item["indicator_id"]: item for item in (previous or {}).get("indicators", [])
     }
+    current_indicators = {
+        item["indicator_id"]: item for item in current.get("indicators", [])
+    }
+    removed_ids = set(old_indicators) - set(current_indicators)
+    if removed_ids:
+        raise MonitoringError(
+            "Existing indicator IDs cannot be removed from a monitoring plan"
+        )
     for indicator in current.get("indicators", []):
         indicator_id = indicator["indicator_id"]
         old = old_indicators.get(indicator_id)
