@@ -31,6 +31,14 @@ type RecordItem = {
 };
 type Action = "accept" | "reject" | "correct";
 
+function preferredObservationDate(observations: Observation[]): string {
+  return [...observations].sort((left, right) => {
+    const pendingOrder = Number(right.verification_status === "recorded_unverified")
+      - Number(left.verification_status === "recorded_unverified");
+    return pendingOrder || right.date.localeCompare(left.date);
+  })[0]?.date ?? "";
+}
+
 export default function ObservationVerificationWorkbench() {
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [planId, setPlanId] = useState("");
@@ -60,7 +68,7 @@ export default function ObservationVerificationWorkbench() {
     setIndicatorId(nextIndicator);
     const indicator = plan?.manifest.indicators.find(item => item.indicator_id === nextIndicator);
     const nextObservation = indicator?.observations.some(item => item.date === observationDate)
-      ? observationDate : indicator?.observations[0]?.date ?? "";
+      ? observationDate : preferredObservationDate(indicator?.observations ?? []);
     setObservationDate(nextObservation);
   }
 
@@ -147,12 +155,12 @@ export default function ObservationVerificationWorkbench() {
         setPlanId(event.target.value);
         const plan = records.find(item => item.plan_id === event.target.value);
         setIndicatorId(plan?.manifest.indicators[0]?.indicator_id ?? "");
-        setObservationDate(plan?.manifest.indicators[0]?.observations[0]?.date ?? "");
+        setObservationDate(preferredObservationDate(plan?.manifest.indicators[0]?.observations ?? []));
       }}><option value="">Select a saved plan</option>{records.map(item => <option key={item.plan_id} value={item.plan_id}>{item.plan_id} · {item.manifest.site_id}</option>)}</select></label>
       <label>Indicator<select value={indicatorId} onChange={event => {
         setIndicatorId(event.target.value);
         const indicator = selectedPlan?.manifest.indicators.find(item => item.indicator_id === event.target.value);
-        setObservationDate(indicator?.observations[0]?.date ?? "");
+        setObservationDate(preferredObservationDate(indicator?.observations ?? []));
       }}><option value="">Select indicator</option>{selectedPlan?.manifest.indicators.map(item => <option key={item.indicator_id} value={item.indicator_id}>{item.name} · {item.indicator_id}</option>)}</select></label>
       <label>Observation<select value={observationDate} onChange={event => setObservationDate(event.target.value)}><option value="">Select observation</option>{observations.map(item => <option key={item.date} value={item.date}>{item.date} · {item.value} {selectedIndicator?.unit}</option>)}</select></label>
       <button type="button" className="button button--secondary" disabled={busy} onClick={() => {
