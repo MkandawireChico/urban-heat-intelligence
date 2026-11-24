@@ -460,3 +460,5 @@ PDF metadata and response headers expose all three identifiers. ZIP export manif
 The consistency endpoint captures the same two components and returns the combined report snapshot ID. A later upload or file change produces a different evidence snapshot identity while leaving the plan snapshot ID unchanged.
 
 The plan database and evidence database still use separate transactions. The filesystem does not provide a lock during file capture. The report uses the exact bytes captured and hashed during its evidence snapshot. This is not a globally atomic transaction across the plan database, evidence database and filesystem. A checksum does not prove authenticity, authorship or measurement truth.
+
+Evidence snapshot capture is bounded to 100 MiB of aggregate attachment bytes per report. Each attachment remains limited to 10 MiB. Objects beyond the aggregate capture limit are listed with `capture_limit_exceeded` and omitted from the archive. This prevents report generation from loading an unbounded evidence collection into memory.
