@@ -1033,16 +1033,42 @@ def restore_evidence_backup_to_staging(
             raise MonitoringEvidenceError("Staged restore failed checksum verification")
         database_path = temporary / "evidence.sqlite3"
         connection = sqlite3.connect(f"file:{database_path}?mode=ro", uri=True)
+        connection.row_factory = sqlite3.Row
         try:
             tables = {
                 row[0] for row in connection.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 ).fetchall()
             }
-            if "observation_evidence" not in tables:
+            required_columns = {
+                "observation_evidence": {
+                    "attachment_id", "plan_id", "indicator_id", "observation_date",
+                    "filename", "media_type", "byte_size", "sha256",
+                    "source_description", "uploaded_by", "recorded_at", "storage_key",
+                },
+                "observation_evidence_events": {
+                    "event_id", "attachment_id", "event_type", "metadata_json",
+                    "previous_hash", "event_hash", "recorded_at",
+                },
+            }
+            missing_tables = sorted(set(required_columns) - tables)
+            if missing_tables:
                 raise MonitoringEvidenceError(
-                    "Restored evidence database is missing observation_evidence"
+                    "Restored evidence database is missing required tables: "
+                    + ", ".join(missing_tables)
                 )
+            for table, expected_columns in required_columns.items():
+                actual_columns = {
+                    column["name"] for column in connection.execute(
+                        f"PRAGMA table_info({table})"
+                    ).fetchall()
+                }
+                missing_columns = sorted(expected_columns - actual_columns)
+                if missing_columns:
+                    raise MonitoringEvidenceError(
+                        f"Restored evidence table {table} is missing required columns: "
+                        + ", ".join(missing_columns)
+                    )
             rows = connection.execute(
                 "SELECT * FROM observation_evidence ORDER BY attachment_id"
             ).fetchall()
