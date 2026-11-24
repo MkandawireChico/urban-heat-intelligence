@@ -10,6 +10,7 @@ import pytest
 
 from fastapi.testclient import TestClient
 
+import heatadapt.api as api_module
 from heatadapt.api import app
 from heatadapt.monitoring_export import (
     MonitoringExportError, main, verify_monitoring_audit_export,
@@ -400,3 +401,78 @@ def test_audit_export_snapshot_verifies_captured_alert_review_dispositions(
     verification = verify_monitoring_audit_export(package_path)
     assert verification["status"] == "verified"
     assert verification["snapshot_id"] == response.headers["x-monitoring-snapshot-id"]
+
+
+
+def test_audit_export_uses_exact_bytes_captured_before_file_changes(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "captured-bytes.sqlite3"))
+    evidence_root = tmp_path / "captured-bytes-evidence"
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    client = TestClient(app)
+    plan_id = "captured-evidence-bytes-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    original_bytes = b"%PDF-1.7\\noriginal evidence"
+    upload = client.post(
+        f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
+        files={"file": ("register.pdf", original_bytes, "application/pdf")},
+        data={"source_description": "Original register", "uploaded_by": "Officer"},
+    )
+    assert upload.status_code == 201
+    object_path = (
+        evidence_root / "objects" / upload.json()["sha256"][:2] / upload.json()["sha256"]
+    )
+    original_builder = api_module.build_monitoring_audit_export
+    mutation_results = []
+
+    def mutate_after_capture(plan_id_arg, snapshot=None, evidence_snapshot=None):
+        captured = evidence_snapshot["attachments"][0]["content_bytes"]
+        mutation_results.append(captured)
+        object_path.write_bytes(b"%PDF-1.7\\nchanged after capture")
+        return original_builder(
+            plan_id_arg, snapshot=snapshot, evidence_snapshot=evidence_snapshot,
+        )
+
+    monkeypatch.setattr(api_module, "build_monitoring_audit_export", mutate_after_capture)
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    assert response.status_code == 200
+    assert mutation_results == [original_bytes]
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        attachment_manifest = json.loads(archive.read("audit/attachment-manifest.json"))
+        archived_path = attachment_manifest[0]["archive_path"]
+        assert archive.read(archived_path) == original_bytes
+    package_path = tmp_path / "captured-bytes.zip"
+    package_path.write_bytes(response.content)
+    verified = verify_monitoring_audit_export(package_path)
+    assert verified["status"] == "verified"
+    assert verified["evidence_snapshot_id"] == response.headers["x-monitoring-evidence-snapshot-id"]
+
+
+def test_new_attachment_changes_evidence_and_combined_report_snapshot_ids(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "evidence-identity.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence-identity-store"))
+    client = TestClient(app)
+    plan_id = "evidence-snapshot-identity-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    first = client.get(
+        f"/api/v1/monitoring-plans/{plan_id}/report-consistency",
+    ).json()
+    upload = client.post(
+        f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
+        files={"file": ("register.pdf", b"%PDF-1.7\\nregister", "application/pdf")},
+        data={"source_description": "Original register", "uploaded_by": "Officer"},
+    )
+    assert upload.status_code == 201
+    second = client.get(
+        f"/api/v1/monitoring-plans/{plan_id}/report-consistency",
+    ).json()
+    assert second["snapshot_id"] == first["snapshot_id"]
+    assert second["evidence_snapshot_id"] != first["evidence_snapshot_id"]
+    assert second["report_snapshot_id"] != first["report_snapshot_id"]
