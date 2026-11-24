@@ -1641,7 +1641,11 @@ def download_monitoring_report(plan_id: str) -> Response:
     snapshot = get_monitoring_snapshot(plan_id)
     if snapshot is None:
         raise HTTPException(status_code=404, detail="Monitoring plan not found")
-    record = snapshot["record"]
+    record = {
+        **snapshot["record"],
+        "snapshot_id": snapshot["snapshot_id"],
+        "snapshot_captured_at": snapshot["captured_at"],
+    }
     history = snapshot["history"]
     history_verified = snapshot["history_verified"]
     global_integrity = build_evidence_integrity_report()
@@ -1719,8 +1723,108 @@ def download_monitoring_report(plan_id: str) -> Response:
             "Content-Disposition": f'attachment; filename="monitoring-report-{safe_id}.pdf"',
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "no-store",
+            "X-Monitoring-Snapshot-ID": snapshot["snapshot_id"],
+            "X-Monitoring-Record-Version": str(record["version"]),
+            "X-Monitoring-Record-Hash": record["record_hash"],
         },
     )
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}/report-consistency",
+    tags=["monitoring"],
+)
+def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
+    """Expose one frozen record snapshot and cross-check its observation/evidence inventory."""
+    snapshot = get_monitoring_snapshot(plan_id)
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found")
+    manifest = snapshot["record"]["manifest"]
+    observations = [
+        {
+            "indicator_id": indicator["indicator_id"],
+            "date": observation["date"],
+            "verification_status": observation["verification_status"],
+        }
+        for indicator in manifest["indicators"]
+        for observation in indicator["observations"]
+    ]
+    global_integrity = build_evidence_integrity_report()
+    attachments = [
+        item for item in global_integrity["attachments"]
+        if item["plan_id"] == plan_id
+    ]
+    observation_keys = {
+        (item["indicator_id"], item["date"]) for item in observations
+    }
+    discrepancies = [
+        {
+            "attachment_id": item["attachment_id"],
+            "type": "orphan_attachment_reference",
+            "indicator_id": item["indicator_id"],
+            "observation_date": item["observation_date"],
+        }
+        for item in attachments
+        if (item["indicator_id"], item["observation_date"]) not in observation_keys
+    ]
+    counts = {
+        "observations": len(observations),
+        "verified": sum(item["verification_status"] == "verified" for item in observations),
+        "unverified": sum(
+            item["verification_status"] == "recorded_unverified" for item in observations
+        ),
+        "rejected": sum(item["verification_status"] == "rejected" for item in observations),
+        "attachments": len(attachments),
+        "attachments_intact": sum(
+            item["integrity_status"] == "intact" for item in attachments
+        ),
+        "attachments_missing": sum(
+            item["integrity_status"] == "missing_object" for item in attachments
+        ),
+        "attachment_checksum_failures": sum(
+            item["integrity_status"] == "checksum_mismatch" for item in attachments
+        ),
+        "attachment_metadata_issues": sum(
+            item["metadata_integrity_status"] != "intact" for item in attachments
+        ),
+    }
+    return {
+        "report_type": "monitoring_report_consistency_snapshot",
+        "status": "consistent_snapshot" if not discrepancies else "review_required",
+        "snapshot_id": snapshot["snapshot_id"],
+        "captured_at": snapshot["captured_at"],
+        "plan_id": plan_id,
+        "record_version": snapshot["record"]["version"],
+        "record_hash": snapshot["record"]["record_hash"],
+        "history_chain_verified": snapshot["history_verified"],
+        "counts": counts,
+        "observations": observations,
+        "attachments": [
+            {
+                "attachment_id": item["attachment_id"],
+                "indicator_id": item["indicator_id"],
+                "observation_date": item["observation_date"],
+                "sha256": item["sha256"],
+                "integrity_status": item["integrity_status"],
+                "metadata_integrity_status": item["metadata_integrity_status"],
+                "archive_status": (
+                    "eligible_for_checksum_checked_export"
+                    if item["integrity_status"] == "intact"
+                    and item["metadata_integrity_status"] == "intact"
+                    else "must_be_omitted_or_flagged"
+                ),
+            }
+            for item in attachments
+        ],
+        "discrepancies": discrepancies,
+        "limitations": [
+            "Snapshot identity covers the plan record and version history, not a database lock.",
+            "Evidence inventory is read separately from the plan database and represents its own point-in-time read.",
+            "PDF and ZIP downloads expose the same snapshot ID; independently downloaded files are not cryptographically signed.",
+            "No CSV report export is currently included in this consistency contract.",
+            "A checksum does not prove source authenticity, authorship or measurement accuracy.",
+        ],
+    }
 
 
 @app.get(
@@ -1744,6 +1848,10 @@ def export_monitoring_plan_audit(plan_id: str) -> Response:
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
             "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+            "X-Monitoring-Snapshot-ID": snapshot["snapshot_id"],
+            "X-Monitoring-Record-Version": str(snapshot["record"]["version"]),
+            "X-Monitoring-Record-Hash": snapshot["record"]["record_hash"],
         },
     )
 
