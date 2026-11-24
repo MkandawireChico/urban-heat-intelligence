@@ -505,3 +505,6 @@ Staged evidence restoration also validates each attachment metadata event chain 
 
 
 Assess an evidence backup before a restore drill with `heatadapt-cleanup-monitoring-evidence --assess-backup /secure/backups/evidence-YYYYMMDD`. The read-only report checks backup inventory, SQLite integrity, attachment metadata chains, orphan events and object checksums. A ready status is not a full application recovery test.
+
+
+Staged restore validates the required evidence tables and columns before checking attachment metadata histories. A checksum-valid SQLite database with a missing metadata event table is rejected.
