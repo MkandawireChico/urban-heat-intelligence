@@ -496,3 +496,6 @@ Abandoned monitoring evidence uploads can be inspected with `heatadapt-cleanup-m
 
 
 Create an evidence-store backup with `heatadapt-cleanup-monitoring-evidence --backup-to /secure/backups/evidence-YYYYMMDD`, then verify it with `heatadapt-cleanup-monitoring-evidence --verify-backup /secure/backups/evidence-YYYYMMDD` before relying on the copy. The backup covers the evidence database and object store, not the separate monitoring-plan database.
+
+
+Restore an evidence backup into an isolated new directory for validation with `heatadapt-cleanup-monitoring-evidence --restore-to /secure/restore-test/evidence --from-backup /secure/backups/evidence-YYYYMMDD`. This does not activate the restored store or restore the separate monitoring-plan database.
