@@ -50,6 +50,115 @@ const emptyDraft = (): Draft => ({
   transcription_reconciled: false,
 });
 
+
+type Attachment = {
+  attachment_id: string; filename: string; media_type: string; byte_size: number;
+  sha256: string; source_description: string; uploaded_by: string;
+  recorded_at: string; evidence_status: string;
+};
+
+function ObservationEvidencePanel({planId, indicatorId, observationDate}: {
+  planId: string; indicatorId: string; observationDate: string;
+}) {
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [file, setFile] = useState<File | null>(null);
+  const [description, setDescription] = useState("");
+  const [uploader, setUploader] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const endpoint = `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/observations/${encodeURIComponent(indicatorId)}/${observationDate}/evidence`;
+
+  const refresh = useCallback(async () => {
+    const response = await fetch(endpoint);
+    if (!response.ok) throw new Error("Unable to load observation attachments.");
+    setAttachments(await response.json() as Attachment[]);
+  }, [endpoint]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(endpoint).then(async response => {
+      if (!response.ok) throw new Error("Unable to load observation attachments.");
+      return await response.json() as Attachment[];
+    }).then(items => { if (active) setAttachments(items); })
+      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Attachment register unavailable."); });
+    return () => { active = false; };
+  }, [endpoint]);
+
+  async function upload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file || !description.trim() || !uploader.trim()) {
+      setError("Select a file and enter its source description and uploader name.");
+      return;
+    }
+    const body = new FormData();
+    body.append("file", file);
+    body.append("source_description", description.trim());
+    body.append("uploaded_by", uploader.trim());
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(endpoint, {method: "POST", body});
+      const payload = await response.json() as Attachment | {detail?: string};
+      if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Attachment upload failed.");
+      setNotice("Source attachment registered. Independent verification is still required.");
+      setFile(null); setDescription("");
+      const input = document.getElementById(`evidence-file-${planId}-${indicatorId}-${observationDate}`) as HTMLInputElement | null;
+      if (input) input.value = "";
+      await refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Attachment upload failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function download(attachment: Attachment) {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/monitoring-evidence/${encodeURIComponent(attachment.attachment_id)}/content`);
+      if (!response.ok) throw new Error("Attachment download or checksum verification failed.");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = attachment.filename;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Attachment download failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="observation-evidence-panel" aria-label="Observation source attachments">
+    <div className="observation-evidence-heading">
+      <div><strong>Source attachments</strong><span>{attachments.length} file{attachments.length === 1 ? "" : "s"} linked to this observation</span></div>
+      <span className="observation-evidence-unverified">Not independently verified</span>
+    </div>
+    {error && <div className="quality-error" role="alert"><AlertCircle size={14}/>{error}</div>}
+    {notice && <p className="monitoring-review-notice" role="status">{notice}</p>}
+    {attachments.length > 0 ? <ul className="observation-evidence-list">
+      {attachments.map(item => <li key={item.attachment_id}>
+        <div><strong>{item.filename}</strong><span>{item.media_type} · {(item.byte_size / 1024).toFixed(1)} KB · {new Date(item.recorded_at).toLocaleString()}</span>
+          <span>{item.source_description} · Uploaded by {item.uploaded_by}</span>
+          <code>SHA-256: {item.sha256}</code>
+          <small>{item.evidence_status.replaceAll("_", " ")}</small>
+        </div>
+        <button type="button" disabled={busy} onClick={() => void download(item)}>Download</button>
+      </li>)}
+    </ul> : <p className="monitoring-review-empty">No source files are attached to this observation.</p>}
+    <form className="observation-evidence-upload" onSubmit={event => void upload(event)}>
+      <label>Attach source file
+        <input id={`evidence-file-${planId}-${indicatorId}-${observationDate}`} type="file" accept=".pdf,.jpg,.jpeg,.png,.csv,.txt,application/pdf,image/jpeg,image/png,text/csv,text/plain" onChange={event => setFile(event.target.files?.[0] ?? null)}/>
+      </label>
+      <label>Source description<input value={description} onChange={event => setDescription(event.target.value)} maxLength={1000} placeholder="Signed site register, photograph, field sheet..."/></label>
+      <label>Uploader name<input value={uploader} onChange={event => setUploader(event.target.value)} maxLength={200}/></label>
+      <button type="submit" disabled={busy || !file || !description.trim() || !uploader.trim()}>{busy ? "Working..." : "Attach source"}</button>
+    </form>
+    <p className="observation-evidence-note">Attachments preserve file checksums and provenance metadata. A checksum does not prove source authenticity, measurement accuracy or reviewer authority. Do not upload personal or sensitive information.</p>
+  </section>;
+}
+
 export default function ObservationReviewWorkbench() {
   const [records, setRecords] = useState<MonitoringRecord[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -198,6 +307,7 @@ export default function ObservationReviewWorkbench() {
             <span>Method: {change.previous_verification_method} → {change.corrected_method}</span>
           </p>)}
         </div>}
+        <ObservationEvidencePanel planId={record.plan_id} indicatorId={indicator.indicator_id} observationDate={observation.date}/>
         <button type="button" className="observation-review-toggle" onClick={() => setExpanded(current => ({...current,[key]:!current[key]}))}>
           {isExpanded ? "Close review" : "Review or correct observation"}
         </button>
