@@ -11,7 +11,6 @@ import stat
 import sys
 import zipfile
 import zlib
-from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
