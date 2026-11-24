@@ -484,3 +484,10 @@ SQLite databases, so these checks reduce and detect ordinary races but do not
 provide a cross-database atomic transaction. A plan update immediately after
 the final recheck is still possible. Report snapshot IDs continue to identify
 the exact plan and evidence inventories captured for each report.
+
+
+## Increment 50: client-bound attachment version precondition
+
+The attachment form now submits the monitoring plan version displayed when the form was loaded. The API requires this `expected_version` field and returns HTTP 409 when the current plan version differs. This prevents a stale browser view from attaching source material to a newer revision merely because the same observation date and indicator ID still exist.
+
+The registration service retains its server-side fingerprint checks before and during the evidence metadata transaction. A conflict leaves no visible attachment metadata or registration event. The content-addressed object is written before the metadata transaction, so a failed upload race can leave an unreferenced object for later cleanup. The separate monitoring and evidence databases still do not share one atomic transaction.
