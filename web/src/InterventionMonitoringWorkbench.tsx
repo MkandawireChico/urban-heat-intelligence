@@ -327,6 +327,26 @@ export default function InterventionMonitoringWorkbench() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  async function refreshAfterObservationReview() {
+    const recordsResponse = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
+    if (recordsResponse.ok) {
+      setRecords(await recordsResponse.json() as MonitoringRecord[]);
+    }
+    if (currentVersion === null) return;
+    const [recordResponse, historyResponse] = await Promise.all([
+      fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}`),
+      fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/history`),
+    ]);
+    if (!recordResponse.ok || !historyResponse.ok) return;
+    const record = await recordResponse.json() as MonitoringRecord;
+    const audit = await historyResponse.json() as { verified: boolean; events: HistoryEvent[] };
+    setAssessment(record.assessment);
+    setCurrentVersion(record.version);
+    setCurrentHash(record.record_hash);
+    setAuditHistory(audit.events);
+    if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
+  }
+
   const progressLabel = useMemo(() => {
     if (!observations.length) return "No observations recorded";
     const verified = observations.filter(row => row.verification_status === "verified").length;
@@ -615,7 +635,7 @@ export default function InterventionMonitoringWorkbench() {
       <div className="quality-limitations"><strong>Interpretation limits</strong><ul>{assessment.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
     </div>}
     {auditHistory.length > 0 && <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Immutable version history</h3><p>Append-only records with a verifiable hash chain.</p></div><span className="monitoring-count">{auditHistory.length} versions</span></div>{auditHistory.map(item => <article key={item.version}><div><strong>Version {item.version} · {item.action}</strong><span>{item.recorded_at} · {item.assessment.status.replaceAll("_", " ")}</span></div><span>{item.event_hash.slice(0, 12)}…</span></article>)}</div>}
-    <ObservationReviewWorkbench />
+    <ObservationReviewWorkbench onUpdated={refreshAfterObservationReview} />
     {history.length > 0 && <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Session activity</h3><p>Recent successful saves in this browser session.</p></div><span className="monitoring-count">{history.length}</span></div>{history.map(item => <article key={item.id}><div><strong>{item.assessment.plan_id}</strong><span>{item.savedAt}</span></div><span>{item.assessment.summary.verified_observation_count} verified observations</span></article>)}</div>}
   </section>;
 }
