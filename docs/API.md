@@ -297,3 +297,12 @@ retained and excluded from verified counts. Reviewer names are operator
 supplied and are not authenticated identities.
  
 
+
+Acceptance and correction requests must include a `review_checklist` object
+with five boolean attestations: `source_material_examined`,
+`site_and_date_match`, `indicator_and_unit_match`,
+`method_matches_indicator`, and `transcription_reconciled`. All five must
+be true. Rejection requires a reviewer and reason but does not require a
+passing checklist. Ordinary plan creation and updates accept only new
+recorded-unverified observations and cannot alter or remove existing
+observations; use the dedicated review route for verification and correction.
