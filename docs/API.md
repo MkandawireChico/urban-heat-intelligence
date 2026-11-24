@@ -154,6 +154,8 @@ feasibility records. Invalid manifests return HTTP 422. See
 `docs/INTERVENTION_MONITORING.md`.
 
 
+| Method | Path | Purpose |
+| --- | --- | --- |
 | POST | `/api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/review` | Accept, reject or correct one observation with optimistic version control |
 
 The review body requires `action` (`accept`, `reject` or `correct`),
