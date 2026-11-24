@@ -292,7 +292,7 @@ def _safe_archive_name(name: str) -> bool:
         and not path.is_absolute()
         and bool(path.parts)
         and not name.startswith("//")
-        and not path.parts[0].endswith(":")
+        and ":" not in path.parts[0]
         and "\\" not in name
         and "\x00" not in name
         and all(part not in {"", ".", ".."} for part in name.split("/"))
