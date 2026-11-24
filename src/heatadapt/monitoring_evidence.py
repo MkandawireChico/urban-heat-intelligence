@@ -904,6 +904,84 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
     }
 
 
+
+def restore_evidence_backup_to_staging(
+    backup_path: str | Path,
+    destination: str | Path,
+) -> dict[str, Any]:
+    """Restore a verified evidence backup into a new isolated staging directory."""
+    source = Path(backup_path).resolve()
+    target = Path(destination).resolve()
+    if target.exists():
+        raise MonitoringEvidenceError("Restore destination already exists")
+    if target == source or source in target.parents or target in source.parents:
+        raise MonitoringEvidenceError("Restore source and destination must be separate directories")
+    verification = verify_evidence_backup(source)
+    if verification["status"] != "verified":
+        raise MonitoringEvidenceError("Backup verification failed; restore was not started")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f".{target.name}.{uuid4().hex}.restore")
+    try:
+        shutil.copytree(source, temporary, symlinks=True)
+        staged_verification = verify_evidence_backup(temporary)
+        if staged_verification["status"] != "verified":
+            raise MonitoringEvidenceError("Staged restore failed checksum verification")
+        database_path = temporary / "evidence.sqlite3"
+        connection = sqlite3.connect(f"file:{database_path}?mode=ro", uri=True)
+        try:
+            tables = {
+                row[0] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+            if "observation_evidence" not in tables:
+                raise MonitoringEvidenceError(
+                    "Restored evidence database is missing observation_evidence"
+                )
+            rows = connection.execute(
+                "SELECT storage_key, sha256, byte_size FROM observation_evidence"
+            ).fetchall()
+        finally:
+            connection.close()
+        checked_objects = 0
+        for storage_key, expected_hash, expected_size in rows:
+            if (
+                not isinstance(storage_key, str)
+                or storage_key.startswith("/")
+                or "\\\\" in storage_key
+                or any(part in {"", ".", ".."} for part in storage_key.split("/"))
+            ):
+                raise MonitoringEvidenceError("Restored database contains an unsafe storage key")
+            object_path = temporary / "objects" / storage_key
+            if not object_path.is_file() or object_path.is_symlink():
+                raise MonitoringEvidenceError(
+                    f"Restored database references a missing object: {storage_key}"
+                )
+            actual_hash, actual_size = _sha256_file(object_path)
+            if actual_hash != expected_hash or actual_size != expected_size:
+                raise MonitoringEvidenceError(
+                    f"Restored object failed metadata checksum verification: {storage_key}"
+                )
+            checked_objects += 1
+        os.replace(temporary, target)
+    except Exception:
+        shutil.rmtree(temporary, ignore_errors=True)
+        raise
+    return {
+        "status": "staged_restore_verified",
+        "restore_path": str(target),
+        "source_backup": str(source),
+        "attachment_objects_checked": checked_objects,
+        "sqlite_integrity_check": staged_verification["sqlite_integrity_check"],
+        "activation_performed": False,
+        "limitations": [
+            "The restore is isolated and is not connected to the live application.",
+            "The monitoring-plan database is not restored or reconciled.",
+            "No application startup, API integration or end-to-end restore drill is performed.",
+            "Review access controls, configuration, backups and database compatibility before any manual cutover.",
+        ],
+    }
+
 def inspect_and_cleanup_evidence_storage(
     minimum_age_hours: float = 24.0,
     apply: bool = False,
@@ -989,12 +1067,17 @@ def inspect_and_cleanup_evidence_storage(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Back up, verify or safely clean the monitoring evidence store."
+        description="Back up, verify, stage-restore or safely clean the monitoring evidence store."
     )
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--backup-to", type=Path, help="Create a new evidence-store backup directory.")
     actions.add_argument("--verify-backup", type=Path, help="Verify an existing evidence-store backup.")
+    actions.add_argument(
+        "--restore-to", type=Path,
+        help="Restore a verified backup into a new isolated staging directory.",
+    )
     actions.add_argument("--apply", action="store_true", help="Delete cleanup candidates instead of dry-run.")
+    parser.add_argument("--from-backup", type=Path, help="Backup source for --restore-to.")
     parser.add_argument("--minimum-age-hours", type=float, default=24.0)
     args = parser.parse_args()
     try:
@@ -1002,7 +1085,13 @@ def main() -> int:
             report = create_evidence_backup(args.backup_to)
         elif args.verify_backup is not None:
             report = verify_evidence_backup(args.verify_backup)
+        elif args.restore_to is not None:
+            if args.from_backup is None:
+                parser.error("--restore-to requires --from-backup")
+            report = restore_evidence_backup_to_staging(args.from_backup, args.restore_to)
         else:
+            if args.from_backup is not None:
+                parser.error("--from-backup is only valid with --restore-to")
             report = inspect_and_cleanup_evidence_storage(
                 minimum_age_hours=args.minimum_age_hours,
                 apply=args.apply,
@@ -1010,7 +1099,9 @@ def main() -> int:
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"Evidence storage operation failed: {error}\\n")
     print(json.dumps(report, indent=2, ensure_ascii=False))
-    return 0 if report.get("status") in {None, "backup_created", "verified"} else 1
+    return 0 if report.get("status") in {
+        None, "backup_created", "verified", "staged_restore_verified"
+    } else 1
 
 
 if __name__ == "__main__":
