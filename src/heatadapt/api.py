@@ -1830,6 +1830,10 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
         ),
         "rejected": observed_rejected,
         **evidence_snapshot["counts"],
+        "attachments_intact": evidence_snapshot["counts"]["intact"],
+        "attachments_missing": evidence_snapshot["counts"]["missing_objects"],
+        "attachment_checksum_failures": evidence_snapshot["counts"]["checksum_failures"],
+        "attachment_metadata_issues": evidence_snapshot["counts"]["metadata_issues"],
         "alert_review_dispositions": len(snapshot["alert_reviews"]),
     }
     return {
