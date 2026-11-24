@@ -334,27 +334,62 @@ def test_restore_rejects_database_missing_metadata_event_table_even_with_valid_b
 
 
 
-def test_attachment_observation_link_status_detects_missing_observation(tmp_path):
+
+def _monitoring_link_fixture(database, observation_dates):
     import json
     import sqlite3
+    from heatadapt.monitoring_store import _canonical, _hash_event
+
+    plan_id = "plan-link-check"
+    manifest = {
+        "plan_id": plan_id,
+        "indicators": [{
+            "indicator_id": "OUT-01",
+            "observations": [{"date": value} for value in observation_dates],
+        }],
+    }
+    assessment = {"status": "review_required"}
+    manifest_json = _canonical(manifest)
+    assessment_json = _canonical(assessment)
+    recorded_at = "2026-06-01T10:00:00+00:00"
+    event_hash = _hash_event(
+        plan_id, 1, "created", manifest_json, assessment_json, "", recorded_at
+    )
+    with sqlite3.connect(database) as connection:
+        connection.execute("""
+            CREATE TABLE monitoring_records (
+                plan_id TEXT PRIMARY KEY, current_version INTEGER NOT NULL,
+                current_hash TEXT NOT NULL, manifest_json TEXT NOT NULL,
+                assessment_json TEXT NOT NULL
+            )
+        """)
+        connection.execute("""
+            CREATE TABLE monitoring_events (
+                event_id INTEGER PRIMARY KEY AUTOINCREMENT, plan_id TEXT NOT NULL,
+                version INTEGER NOT NULL, action TEXT NOT NULL,
+                manifest_json TEXT NOT NULL, assessment_json TEXT NOT NULL,
+                previous_hash TEXT NOT NULL, event_hash TEXT NOT NULL,
+                recorded_at TEXT NOT NULL
+            )
+        """)
+        connection.execute(
+            "INSERT INTO monitoring_records VALUES (?, ?, ?, ?, ?)",
+            (plan_id, 1, event_hash, manifest_json, assessment_json),
+        )
+        connection.execute("""
+            INSERT INTO monitoring_events
+            (plan_id, version, action, manifest_json, assessment_json,
+             previous_hash, event_hash, recorded_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (plan_id, 1, "created", manifest_json, assessment_json, "", event_hash, recorded_at))
+    return plan_id
+
+
+def test_attachment_observation_link_status_detects_missing_observation(tmp_path):
     from heatadapt.monitoring_evidence import _attachment_observation_link_status
 
     database = tmp_path / "monitoring.sqlite3"
-    manifest = {
-        "plan_id": "plan-link-check",
-        "indicators": [{
-            "indicator_id": "OUT-01",
-            "observations": [{"date": "2026-05-01"}],
-        }],
-    }
-    with sqlite3.connect(database) as connection:
-        connection.execute(
-            "CREATE TABLE monitoring_records (plan_id TEXT PRIMARY KEY, manifest_json TEXT NOT NULL)"
-        )
-        connection.execute(
-            "INSERT INTO monitoring_records VALUES (?, ?)",
-            ("plan-link-check", json.dumps(manifest)),
-        )
+    _monitoring_link_fixture(database, ["2026-05-01"])
     attachment = {
         "attachment_id": "attachment-01",
         "plan_id": "plan-link-check",
@@ -363,6 +398,7 @@ def test_attachment_observation_link_status_detects_missing_observation(tmp_path
     }
     result = _attachment_observation_link_status([attachment], database)
     assert result["status"] == "review_required"
+    assert result["history_checks"][0]["status"] == "intact"
     assert result["missing_observations"] == [{
         "attachment_id": "attachment-01",
         "plan_id": "plan-link-check",
@@ -372,26 +408,10 @@ def test_attachment_observation_link_status_detects_missing_observation(tmp_path
 
 
 def test_attachment_observation_link_status_accepts_exact_observation(tmp_path):
-    import json
-    import sqlite3
     from heatadapt.monitoring_evidence import _attachment_observation_link_status
 
     database = tmp_path / "monitoring.sqlite3"
-    manifest = {
-        "plan_id": "plan-link-check",
-        "indicators": [{
-            "indicator_id": "OUT-01",
-            "observations": [{"date": "2026-05-01"}],
-        }],
-    }
-    with sqlite3.connect(database) as connection:
-        connection.execute(
-            "CREATE TABLE monitoring_records (plan_id TEXT PRIMARY KEY, manifest_json TEXT NOT NULL)"
-        )
-        connection.execute(
-            "INSERT INTO monitoring_records VALUES (?, ?)",
-            ("plan-link-check", json.dumps(manifest)),
-        )
+    _monitoring_link_fixture(database, ["2026-05-01"])
     result = _attachment_observation_link_status([{
         "attachment_id": "attachment-01",
         "plan_id": "plan-link-check",
@@ -400,3 +420,26 @@ def test_attachment_observation_link_status_accepts_exact_observation(tmp_path):
     }], database)
     assert result["status"] == "consistent"
     assert result["attachments_checked"] == 1
+    assert result["history_checks"][0]["status"] == "intact"
+
+
+def test_attachment_observation_link_status_rejects_corrupt_monitoring_history(tmp_path):
+    import sqlite3
+    from heatadapt.monitoring_evidence import _attachment_observation_link_status
+
+    database = tmp_path / "monitoring.sqlite3"
+    _monitoring_link_fixture(database, ["2026-05-01"])
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE monitoring_events SET event_hash = ? WHERE plan_id = ?",
+            ("0" * 64, "plan-link-check"),
+        )
+    result = _attachment_observation_link_status([{
+        "attachment_id": "attachment-01",
+        "plan_id": "plan-link-check",
+        "indicator_id": "OUT-01",
+        "observation_date": "2026-05-01",
+    }], database)
+    assert result["status"] == "review_required"
+    assert result["history_checks"][0]["status"] == "failed"
+    assert "event hash mismatch" in result["history_checks"][0]["failure_reason"]
