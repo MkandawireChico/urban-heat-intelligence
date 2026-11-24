@@ -506,7 +506,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         "attachment_id", "plan_id", "indicator_id", "observation_date", "filename",
         "media_type", "byte_size", "sha256", "source_description", "uploaded_by",
         "recorded_at", "evidence_status", "metadata_integrity_status",
-        "integrity_status", "captured_content_sha256", "duplicate_checksum",
+        "metadata_event_count", "metadata_event_hashes", "integrity_status",
+        "captured_content_sha256", "duplicate_checksum",
         "observation_reference_exists",
     )
     evidence_identity_rows = []
