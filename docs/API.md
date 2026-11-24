@@ -369,3 +369,5 @@ The plan record and history are read in one SQLite transaction. Attachment evide
 The audit ZIP verifier independently recomputes the snapshot ID from the current record identity and ordered version-event hashes. It checks verified and rejected observation totals against the exported assessment summary. A checksum-correct archive with an inconsistent snapshot or observation count is rejected.
 
 PDF document metadata includes the plan ID, snapshot ID, record version and record hash. The API consistency response includes assessment-count mismatches. These checks provide internal consistency evidence only, not a digital signature or source-authenticity proof.
+
+The snapshot ID also includes the captured latest alert-review dispositions. The ZIP verifier recomputes this component from `audit/reviewer-decisions.json`, so a modified reviewer-disposition inventory invalidates the snapshot identity even if plan version and history hashes remain unchanged.
