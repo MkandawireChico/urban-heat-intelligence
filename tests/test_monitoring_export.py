@@ -3,10 +3,10 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-
-import pytest
 import sqlite3
 import zipfile
+
+import pytest
 
 from fastapi.testclient import TestClient
 
