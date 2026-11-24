@@ -431,3 +431,13 @@ The verifier also recomputes verified and rejected observation counts from the e
 PDF files now carry the snapshot ID, plan ID, record version and record hash in standard PDF document metadata. The same snapshot identity is visible in the PDF metadata table and the ZIP export manifest. The API consistency endpoint compares assessment summary counts with the frozen observation inventory and reports any discrepancy.
 
 The verifier establishes internal consistency of the package and its included hash inventory. It does not prove who created the package, authenticate reviewer identities, validate source authenticity or establish scientific correctness.
+
+## Increment 48: concurrent revision isolation
+
+The frozen monitoring snapshot now includes the latest alert-review disposition for each alert, read in the same SQLite transaction as the current plan record and complete version history. PDF and ZIP generation use these captured dispositions rather than querying alert reviews again during rendering.
+
+This closes a consistency gap where a reviewer could change an alert disposition after a report snapshot was captured but before the PDF or ZIP was assembled. The consistency endpoint exposes the snapshot-bound alert-review list and its count.
+
+Concurrency tests revise a plan while PDF or ZIP generation is in progress. Each generated artefact must retain the original snapshot ID, record version and record hash, while a subsequent read sees the newer plan version. A separate store test confirms later alert-review dispositions do not alter an earlier snapshot.
+
+The plan, history and alert-review records are captured together from the monitoring SQLite database. Attachment metadata and file content remain in a separate evidence store and are not covered by the same database transaction. The generated report is internally consistent with its captured plan snapshot; it is not guaranteed to represent the latest plan revision by the time a user receives the file. Compare snapshot IDs and versions when a latest-state report is required.
