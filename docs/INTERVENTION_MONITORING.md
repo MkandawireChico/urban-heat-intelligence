@@ -529,3 +529,8 @@ Run `heatadapt-cleanup-monitoring-evidence --assess-backup /secure/backups/evide
 ## Increment 56: staged restore schema validation
 
 Staged restore now opens the evidence database with named-column access and validates both required evidence tables and their required columns before reading attachment rows or event chains. Missing metadata-event tables or columns stop restoration before publication, even when the backup file inventory and SQLite integrity check pass. This avoids treating a structurally incomplete database as a valid evidence-store restore. A regression test rebuilds the backup checksum manifest after removing the event table and confirms the restore still rejects the database.
+
+
+## Increment 57: attachment-to-observation reference validation
+
+Backup recovery assessment cross-checks each attachment's plan ID, indicator ID and observation date against the separate monitoring-plan database. Missing plans, invalid manifests, missing indicators or absent observations produce a review hold. Supply the database with --monitoring-database /path/to/intervention_monitoring.sqlite3 when running --assess-backup. Staged restore performs the same check against the configured monitoring database and refuses publication when the reference cannot be confirmed. The monitoring-plan database is read-only during this check and is not included in the evidence backup or restored by this operation.
