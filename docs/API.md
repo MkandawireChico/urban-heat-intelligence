@@ -335,3 +335,14 @@ The ZIP contains the current manifest and assessment, append-only plan history, 
 The export manifest records the plan version, record hash, hash-chain verification result, included attachment count and SHA-256 hashes for package entries. `SHA256SUMS.txt` includes the export manifest checksum. The attachment payload limit is 100 MiB per plan. A larger export returns HTTP 409.
 
 The package is a point-in-time snapshot, not an atomic database lock or independent audit opinion. The export preserves reviewer-entered names but does not authenticate identities. Attachment inclusion does not change observation verification status. Checksums establish byte integrity, not authenticity, authorship, measurement accuracy or intervention effectiveness.
+
+
+## Monitoring PDF report
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/monitoring-plans/{plan_id}/report.pdf` | Download a generated PDF report for one saved plan |
+
+The report is built from the latest saved manifest and assessment, full append-only version history, plan-scoped attachment integrity results and alert-review dispositions. It distinguishes verified, recorded-unverified and rejected observations; retains original units, source references, baselines and targets; and lists reviewer decisions and corrections.
+
+Target attainment is explicitly not assessed. The report does not infer intervention effectiveness, cooling, heat-exposure reduction or health impact. The evidence integrity summary is point-in-time and does not establish source authenticity or measurement accuracy. The endpoint returns `application/pdf` with `Cache-Control: no-store`.
