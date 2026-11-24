@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import pytest
 
 from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
+from heatadapt.monitoring_verification import apply_observation_review
 
 
 def manifest() -> dict[str, object]:
@@ -176,3 +177,69 @@ def test_monitoring_plan_limits_indicator_and_observation_counts() -> None:
     ]
     with pytest.raises(MonitoringError, match="500 observations"):
         assess_monitoring_plan(data)
+
+def test_observation_acceptance_requires_reviewer_and_records_review_metadata() -> None:
+    data = manifest()
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-02-01", "value": 12, "verification_status": "recorded_unverified",
+        "source_reference": "field-log:001", "verification_method": "Register inspection",
+    }]
+    revised = apply_observation_review(
+        data, "OUT-01", "2026-02-01", "accept", "Reviewer A", "Matched to signed register.",
+    )
+    observation = revised["indicators"][0]["observations"][0]
+    assert observation["verification_status"] == "verified"
+    assert observation["verified_by"] == "Reviewer A"
+    assert observation["review_notes"] == "Matched to signed register."
+    assert assess_monitoring_plan(revised)["summary"]["verified_observation_count"] == 1
+    assert data["indicators"][0]["observations"][0]["verification_status"] == "recorded_unverified"
+
+
+def test_observation_rejection_is_preserved_and_not_counted_as_verified() -> None:
+    data = manifest()
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-02-01", "value": 12, "verification_status": "recorded_unverified",
+        "source_reference": "field-log:001", "verification_method": "Register inspection",
+    }]
+    revised = apply_observation_review(
+        data, "OUT-01", "2026-02-01", "reject", "Reviewer B", "Source register does not support count.",
+    )
+    assessment = assess_monitoring_plan(revised)
+    assert assessment["indicators"][0]["observations"][0]["verification_status"] == "rejected"
+    assert assessment["summary"]["rejected_observation_count"] == 1
+    assert assessment["summary"]["verified_observation_count"] == 0
+
+
+def test_observation_correction_preserves_previous_measurement_and_resets_verification() -> None:
+    data = manifest()
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-02-01", "value": 12, "verification_status": "verified",
+        "source_reference": "field-log:001", "verification_method": "Register inspection",
+        "verified_by": "Reviewer A",
+    }]
+    revised = apply_observation_review(
+        data, "OUT-01", "2026-02-01", "correct", "Reviewer C",
+        "Transcription error confirmed against original register.", 10,
+        "field-log:001-page-2", "Recounted from original signed register",
+    )
+    observation = revised["indicators"][0]["observations"][0]
+    assert observation["value"] == 10
+    assert observation["verification_status"] == "recorded_unverified"
+    assert observation["verified_by"] is None
+    assert observation["correction_history"][0]["previous_value"] == 12
+    assert observation["correction_history"][0]["corrected_value"] == 10
+    assessment = assess_monitoring_plan(revised)
+    assert assessment["summary"]["verified_observation_count"] == 0
+
+
+def test_observation_acceptance_rejects_already_reviewed_observation() -> None:
+    data = manifest()
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-02-01", "value": 12, "verification_status": "verified",
+        "source_reference": "field-log:001", "verification_method": "Register inspection",
+        "verified_by": "Reviewer A",
+    }]
+    with pytest.raises(MonitoringError, match="Only unverified"):
+        apply_observation_review(
+            data, "OUT-01", "2026-02-01", "accept", "Reviewer B", "Second approval.",
+        )
