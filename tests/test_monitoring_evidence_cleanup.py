@@ -131,3 +131,62 @@ def test_evidence_backup_verification_detects_tampering_and_missing_files(
     backup_object.unlink()
     report = verify_evidence_backup(tmp_path / "backup")
     assert report["missing_files"] == ["objects/bb/" + ("bb" * 32)]
+
+
+def test_evidence_backup_restores_to_isolated_staging_directory(tmp_path, monkeypatch):
+    from heatadapt.monitoring_evidence import (
+        create_evidence_backup, restore_evidence_backup_to_staging,
+    )
+
+    root = tmp_path / "live-evidence"
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(root))
+    manifest = {
+        "schema_version": "1.0", "plan_id": "restore-plan",
+        "intervention_id": "shade", "site_id": "site-01", "decision_id": None,
+        "feasibility_assessment_id": "feasibility-01", "geography": "Blantyre",
+        "boundary_version": "provisional", "evidence_references": [],
+        "indicators": [{
+            "indicator_id": "OUT-01", "indicator_type": "output", "name": "Trees",
+            "unit": "count", "measurement_method": "Count", "data_source": "Register",
+            "collection_frequency": "Monthly", "responsible_party": "Team",
+            "target_direction": "higher",
+            "baseline": {"status": "unavailable", "date": None, "value": None, "source_reference": None},
+            "target": {"date": "2027-01-01", "value": 10, "rationale": "Plan"},
+            "observations": [{"date": "2026-05-01", "value": 1,
+                "verification_status": "recorded_unverified", "source_reference": "register",
+                "verification_method": "Count"}],
+        }],
+    }
+    from heatadapt.monitoring_store import create_monitoring_record
+    create_monitoring_record(manifest)
+    from heatadapt.monitoring_evidence import register_observation_attachment
+    register_observation_attachment(
+        "restore-plan", "OUT-01", "2026-05-01", "source.pdf", "application/pdf",
+        b"%PDF-1.7\\nsource", "Source", "Officer", expected_version=1,
+    )
+    create_evidence_backup(tmp_path / "backup")
+    restored = restore_evidence_backup_to_staging(
+        tmp_path / "backup", tmp_path / "restored-evidence",
+    )
+    assert restored["status"] == "staged_restore_verified"
+    assert restored["attachment_objects_checked"] == 1
+    assert restored["activation_performed"] is False
+    assert (tmp_path / "restored-evidence" / "evidence.sqlite3").is_file()
+
+
+def test_restore_refuses_corrupt_backup_and_existing_destination(tmp_path, monkeypatch):
+    import pytest
+    from heatadapt.monitoring_evidence import (
+        MonitoringEvidenceError, create_evidence_backup,
+        restore_evidence_backup_to_staging,
+    )
+
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "live-evidence"))
+    create_evidence_backup(tmp_path / "backup")
+    with pytest.raises(MonitoringEvidenceError, match="already exists"):
+        restore_evidence_backup_to_staging(tmp_path / "backup", tmp_path / "backup")
+    manifest = tmp_path / "backup" / "BACKUP-MANIFEST.json"
+    manifest.write_text("{}", encoding="utf-8")
+    with pytest.raises(MonitoringEvidenceError, match="verification failed"):
+        restore_evidence_backup_to_staging(tmp_path / "backup", tmp_path / "restore")
+    assert not (tmp_path / "restore").exists()
