@@ -34,6 +34,15 @@ def apply_observation_review(
         raise MonitoringError("review notes or correction reason are required")
     if action not in {"accept", "reject", "correct"}:
         raise MonitoringError("action must be accept, reject or correct")
+    if action in {"accept", "correct"} and (
+        not isinstance(review_checklist, dict)
+        or set(review_checklist) != OBSERVATION_REVIEW_CHECKS
+        or any(type(value) is not bool for value in review_checklist.values())
+        or not all(review_checklist.values())
+    ):
+        raise MonitoringError(
+            "All five evidence review checklist items must be confirmed"
+        )
     indicator = next(
         (item for item in revised.get("indicators", [])
          if item.get("indicator_id") == indicator_id),
@@ -118,6 +127,7 @@ def apply_observation_review(
             "corrected_at": now,
             "reason": notes.strip(),
             "previous_verification_status": current_status,
+            "review_checklist": review_checklist,
         })
         observation["value"] = float(corrected_value)
         observation["source_reference"] = corrected_source_reference.strip()
@@ -130,6 +140,7 @@ def apply_observation_review(
             "Corrected; new evidence requires independent review. "
             f"{notes.strip()}"
         )
+        observation["review_checklist"] = None
         observation["review_checklist"] = dict(review_checklist or {})
     assess_monitoring_plan(revised)
     return revised
