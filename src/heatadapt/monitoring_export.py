@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
 import zipfile
 from datetime import UTC, datetime
 from typing import Any
@@ -12,7 +13,7 @@ from typing import Any
 from heatadapt.monitoring_evidence import (
     MonitoringEvidenceError,
     build_evidence_integrity_report,
-    list_observation_attachments,
+    list_plan_observation_attachments,
     read_observation_attachment,
 )
 from heatadapt.monitoring_store import (
@@ -54,44 +55,39 @@ def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
     attachment_manifest: list[dict[str, Any]] = []
     archive_entries: dict[str, bytes] = {}
     total_attachment_bytes = 0
-    for indicator in manifest["indicators"]:
-        for observation in indicator["observations"]:
-            metadata_rows = list_observation_attachments(
-                plan_id, indicator["indicator_id"], observation["date"],
+    for metadata in list_plan_observation_attachments(plan_id):
+        integrity = integrity_by_id.get(metadata["attachment_id"], {})
+        item = {
+            **metadata,
+            "integrity_status": integrity.get("integrity_status", "not_assessed"),
+            "duplicate_checksum": integrity.get("duplicate_checksum", False),
+            "observation_reference_exists": integrity.get(
+                "observation_reference_exists", False,
+            ),
+            "archive_path": None,
+            "archive_status": "not_exported",
+        }
+        try:
+            result = read_observation_attachment(metadata["attachment_id"])
+            if result is None:
+                raise MonitoringEvidenceError("Attachment metadata disappeared during export")
+            verified_metadata, content = result
+            total_attachment_bytes += len(content)
+            if total_attachment_bytes > MAX_EXPORT_BYTES:
+                raise MonitoringExportError(
+                    "Plan attachments exceed the 100 MiB audit export limit"
+                )
+            archive_path = (
+                f"attachments/{metadata['attachment_id']}_{metadata['filename']}"
             )
-            for metadata in metadata_rows:
-                integrity = integrity_by_id.get(metadata["attachment_id"], {})
-                item = {
-                    **metadata,
-                    "integrity_status": integrity.get("integrity_status", "not_assessed"),
-                    "duplicate_checksum": integrity.get("duplicate_checksum", False),
-                    "observation_reference_exists": integrity.get(
-                        "observation_reference_exists", True,
-                    ),
-                    "archive_path": None,
-                    "archive_status": "not_exported",
-                }
-                try:
-                    result = read_observation_attachment(metadata["attachment_id"])
-                    if result is None:
-                        raise MonitoringEvidenceError("Attachment metadata disappeared during export")
-                    verified_metadata, content = result
-                    total_attachment_bytes += len(content)
-                    if total_attachment_bytes > MAX_EXPORT_BYTES:
-                        raise MonitoringExportError(
-                            "Plan attachments exceed the 100 MiB audit export limit"
-                        )
-                    archive_path = (
-                        f"attachments/{metadata['attachment_id']}_{metadata['filename']}"
-                    )
-                    archive_entries[archive_path] = content
-                    item["archive_path"] = archive_path
-                    item["archive_status"] = "included_checksum_verified"
-                    item["sha256"] = verified_metadata["sha256"]
-                except MonitoringEvidenceError as error:
-                    item["archive_status"] = "omitted_integrity_error"
-                    item["archive_error"] = str(error)
-                attachment_manifest.append(item)
+            archive_entries[archive_path] = content
+            item["archive_path"] = archive_path
+            item["archive_status"] = "included_checksum_verified"
+            item["sha256"] = verified_metadata["sha256"]
+        except MonitoringEvidenceError as error:
+            item["archive_status"] = "omitted_integrity_error"
+            item["archive_error"] = str(error)
+        attachment_manifest.append(item)
 
     plan_alert_reviews = [
         review for review in list_monitoring_alert_reviews()
@@ -246,4 +242,5 @@ def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
     with zipfile.ZipFile(buffer, mode="w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, content in sorted(entries.items()):
             archive.writestr(name, content)
-    return f"monitoring-audit-{plan_id}.zip", buffer.getvalue()
+    safe_plan_id = re.sub(r"[^A-Za-z0-9._-]", "_", plan_id)[:100] or "plan"
+    return f"monitoring-audit-{safe_plan_id}.zip", buffer.getvalue()
