@@ -1219,6 +1219,8 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
         "This assessment does not perform a restore or activate the backup.",
         "The separate monitoring-plan database is read-only and is not included in the evidence backup.",
         "The monitoring snapshot digest identifies checked records and events; it is not a digital signature.",
+        "The evidence backup and monitoring database snapshot are captured separately, not as one atomic cross-database transaction.",
+        "Concurrent writes between the two captures can create timing differences; repeat assessment during a controlled write freeze before recovery.",
         "A ready status does not prove authenticity, off-site durability or application-level recovery.",
     ]
     return report
