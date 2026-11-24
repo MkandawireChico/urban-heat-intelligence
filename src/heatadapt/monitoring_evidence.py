@@ -81,7 +81,11 @@ def register_observation_attachment(
         raise MonitoringEvidenceError("Observation reference not found in the saved plan")
     safe_name = Path(filename.replace("\\", "/")).name
     suffix = Path(safe_name).suffix.lower()
-    if (\n        not safe_name or len(safe_name) > 180\n        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._()-]*", safe_name)\n        or suffix not in ALLOWED_TYPES.get(media_type, set())\n    ):
+    if (
+        not safe_name or len(safe_name) > 180
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._()-]*", safe_name)
+        or suffix not in ALLOWED_TYPES.get(media_type, set())
+    ):
         raise MonitoringEvidenceError("Unsupported filename or media type")
     if not content or len(content) > MAX_ATTACHMENT_BYTES:
         raise MonitoringEvidenceError("Attachment must be between 1 byte and 10 MiB")
