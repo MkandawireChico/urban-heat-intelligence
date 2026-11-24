@@ -120,6 +120,11 @@ def test_monitoring_audit_export_contains_history_evidence_and_checksum_manifest
             archive.read("audit/export-manifest.json")
         ).hexdigest()
         assert f"{export_manifest_hash}  audit/export-manifest.json" in sums
+    archive_path = tmp_path / "complete-audit.zip"
+    archive_path.write_bytes(response.content)
+    verified = verify_monitoring_audit_export(archive_path)
+    assert verified["status"] == "verified"
+    assert verified["attachments_included"] == 1
 
 
 def test_monitoring_audit_export_returns_not_found_for_unknown_plan(tmp_path, monkeypatch):
@@ -229,3 +234,53 @@ def test_verifier_cli_writes_report_without_overwriting(tmp_path, monkeypatch) -
     assert main([str(archive_path), "--output", str(report_path)]) == 0
     assert json.loads(report_path.read_text(encoding="utf-8"))["status"] == "verified"
     assert main([str(archive_path), "--output", str(report_path)]) == 1
+
+def test_verifier_separates_valid_package_checksums_from_broken_plan_history(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "verify-history.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "verify-history-evidence"))
+    client = TestClient(app)
+    plan_id = "verify-history-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    source = zipfile.ZipFile(io.BytesIO(response.content))
+    entries = {name: source.read(name) for name in source.namelist()}
+    source.close()
+
+    history = json.loads(entries["history/versions.json"])
+    history[0]["manifest"]["site_id"] = "Tampered history value"
+    entries["history/versions.json"] = (
+        json.dumps(history, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+    ).encode("utf-8")
+    export_manifest = json.loads(entries["audit/export-manifest.json"])
+    checksums = {
+        name: hashlib.sha256(content).hexdigest()
+        for name, content in entries.items()
+        if name not in {"audit/export-manifest.json", "SHA256SUMS.txt"}
+    }
+    export_manifest["checksums_sha256"] = checksums
+    export_manifest["entry_count_excluding_export_manifest_and_checksums"] = len(checksums)
+    entries["audit/export-manifest.json"] = (
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+    ).encode("utf-8")
+    package_checksums = {
+        **checksums,
+        "audit/export-manifest.json": hashlib.sha256(
+            entries["audit/export-manifest.json"]
+        ).hexdigest(),
+    }
+    entries["SHA256SUMS.txt"] = "".join(
+        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+    ).encode("utf-8")
+    tampered_path = tmp_path / "history-tampered-but-checksummed.zip"
+    with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, content in entries.items():
+            archive.writestr(name, content)
+
+    report = verify_monitoring_audit_export(tampered_path)
+    assert report["package_checksums_verified"] is True
+    assert report["plan_history_chain_verified"] is False
+    assert report["status"] == "review_required"
