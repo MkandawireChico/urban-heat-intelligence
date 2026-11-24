@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
@@ -47,6 +47,13 @@ from heatadapt.monitoring_import import (
     MonitoringImportError, preview_monitoring_csv, select_import_rows,
 )
 from heatadapt.monitoring_verification import apply_observation_review
+from heatadapt.monitoring_evidence import (
+    MAX_ATTACHMENT_BYTES,
+    MonitoringEvidenceError,
+    list_observation_attachments,
+    read_observation_attachment,
+    register_observation_attachment,
+)
 from heatadapt.monitoring_store import (
     MonitoringRecordConflict,
     commit_monitoring_import_record,
@@ -1452,6 +1459,70 @@ def revise_monitoring_plan(
         raise HTTPException(status_code=409, detail=str(error)) from error
     except MonitoringError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post(
+    "/api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/evidence",
+    response_model=dict[str, Any],
+    status_code=201,
+    tags=["monitoring"],
+)
+async def upload_observation_evidence(
+    plan_id: str,
+    indicator_id: str,
+    observation_date: str,
+    file: UploadFile = File(...),
+    source_description: str = Form(..., min_length=1, max_length=1000),
+    uploaded_by: str = Form(..., min_length=1, max_length=200),
+) -> dict[str, Any]:
+    """Attach bounded source material to one saved observation."""
+    content = await file.read(MAX_ATTACHMENT_BYTES + 1)
+    if len(content) > MAX_ATTACHMENT_BYTES:
+        raise HTTPException(status_code=413, detail="Attachment exceeds 10 MiB")
+    try:
+        return register_observation_attachment(
+            plan_id, indicator_id, observation_date, file.filename or "",
+            file.content_type or "", content, source_description, uploaded_by,
+        )
+    except MonitoringEvidenceError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/evidence",
+    response_model=list[dict[str, Any]],
+    tags=["monitoring"],
+)
+def get_observation_evidence(
+    plan_id: str, indicator_id: str, observation_date: str,
+) -> list[dict[str, Any]]:
+    """List provenance metadata for attachments linked to one observation."""
+    return list_observation_attachments(plan_id, indicator_id, observation_date)
+
+
+@app.get(
+    "/api/v1/monitoring-evidence/{attachment_id}/content",
+    tags=["monitoring"],
+)
+def download_observation_evidence(attachment_id: str) -> Response:
+    """Return a checksum-verified attachment as a non-inline download."""
+    try:
+        result = read_observation_attachment(attachment_id)
+    except MonitoringEvidenceError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if result is None:
+        raise HTTPException(status_code=404, detail="Evidence attachment not found")
+    metadata, content = result
+    return Response(
+        content=content,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f'attachment; filename="{metadata["filename"]}"',
+            "X-Content-SHA256": metadata["sha256"],
+            "X-Evidence-Status": metadata["evidence_status"],
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @app.post(
