@@ -934,6 +934,7 @@ def _attachment_observation_link_status(
     connection = sqlite3.connect(f"file:{candidate.resolve()}?mode=ro", uri=True)
     connection.row_factory = sqlite3.Row
     try:
+        connection.execute("BEGIN")
         table_names = {
             item["name"] for item in connection.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'"
@@ -966,6 +967,7 @@ def _attachment_observation_link_status(
         plan_ids = sorted({row["plan_id"] for row in rows})
         records = {}
         event_groups: dict[str, list[Any]] = {}
+        snapshot_plans: list[dict[str, Any]] = []
         for plan_id in plan_ids:
             record = connection.execute(
                 "SELECT * FROM monitoring_records WHERE plan_id = ?", (plan_id,)
@@ -978,6 +980,11 @@ def _attachment_observation_link_status(
                    FROM monitoring_events WHERE plan_id = ? ORDER BY version""",
                 (plan_id,),
             ).fetchall()
+            snapshot_plans.append({
+                "plan_id": plan_id,
+                "record": dict(records[plan_id]) if plan_id in records else None,
+                "events": [dict(event) for event in event_groups[plan_id]],
+            })
         orphan_events = connection.execute(
             """SELECT DISTINCT event.plan_id FROM monitoring_events AS event
                LEFT JOIN monitoring_records AS record ON record.plan_id = event.plan_id
@@ -986,6 +993,12 @@ def _attachment_observation_link_status(
     finally:
         connection.close()
 
+    monitoring_snapshot_sha256 = hashlib.sha256(
+        _canonical({
+            "plans": snapshot_plans,
+            "orphan_event_plans": [item["plan_id"] for item in orphan_events],
+        }).encode("utf-8")
+    ).hexdigest()
     missing_plans: list[str] = []
     missing_observations: list[dict[str, str]] = []
     invalid_manifests: list[str] = []
@@ -1082,6 +1095,9 @@ def _attachment_observation_link_status(
         "invalid_manifests": sorted(set(invalid_manifests)),
         "history_checks": history_checks,
         "orphan_event_plans": [item["plan_id"] for item in orphan_events],
+        "monitoring_plans_checked": len(plan_ids),
+        "monitoring_events_checked": sum(len(items) for items in event_groups.values()),
+        "monitoring_snapshot_sha256": monitoring_snapshot_sha256,
     }
 
 def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database_path: str | Path | None = None) -> dict[str, Any]:
@@ -1181,10 +1197,22 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
         and report["objects_intact"] == len(rows)
     )
     report["status"] = "ready_for_staged_restore" if ready else "hold"
+    report["recovery_summary"] = {
+        "overall_status": report["status"],
+        "evidence_backup_status": inventory["status"],
+        "attachment_count": report["attachment_count"],
+        "attachment_objects_intact": report["objects_intact"],
+        "attachment_metadata_chains_intact": report["metadata_chains_intact"],
+        "monitoring_link_status": report["observation_link_assessment"]["status"],
+        "monitoring_plans_checked": report["observation_link_assessment"]["monitoring_plans_checked"],
+        "monitoring_events_checked": report["observation_link_assessment"]["monitoring_events_checked"],
+        "monitoring_snapshot_sha256": report["observation_link_assessment"]["monitoring_snapshot_sha256"],
+    }
     report["limitations"] = [
         "Readiness covers evidence-store backup integrity, attachment metadata chains and stored objects.",
         "This assessment does not perform a restore or activate the backup.",
-        "The separate monitoring-plan database is not included or reconciled.",
+        "The separate monitoring-plan database is read-only and is not included in the evidence backup.",
+        "The monitoring snapshot digest identifies checked records and events; it is not a digital signature.",
         "A ready status does not prove authenticity, off-site durability or application-level recovery.",
     ]
     return report
