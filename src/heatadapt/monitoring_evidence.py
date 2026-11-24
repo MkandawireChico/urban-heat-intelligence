@@ -63,6 +63,10 @@ class MonitoringEvidenceError(ValueError):
     """Invalid attachment, observation reference or metadata."""
 
 
+class MonitoringEvidenceConflict(MonitoringEvidenceError):
+    """The monitoring plan no longer matches the upload precondition."""
+
+
 def _paths() -> tuple[Path, Path]:
     root = Path(os.getenv("HEATADAPT_EVIDENCE_DIR", str(PROJECT_ROOT / "data" / "monitoring_evidence")))
     root.mkdir(parents=True, exist_ok=True)
@@ -127,7 +131,7 @@ def _connect() -> sqlite3.Connection:
 def register_observation_attachment(
     plan_id: str, indicator_id: str, observation_date: str,
     filename: str, media_type: str, content: bytes,
-    source_description: str, uploaded_by: str,
+    source_description: str, uploaded_by: str, expected_version: int,
 ) -> dict[str, Any]:
     """Store a bounded attachment and link its checksum to an existing observation."""
     record = get_monitoring_record(plan_id)
@@ -152,6 +156,10 @@ def register_observation_attachment(
         )
 
     expected_plan_fingerprint = plan_fingerprint(record)
+    if record["version"] != expected_version:
+        raise MonitoringEvidenceConflict(
+            "Monitoring plan version changed; reload the plan before attaching evidence"
+        )
     if not observation_exists(record):
         raise MonitoringEvidenceError("Observation reference not found in the saved plan")
     safe_name = Path(filename.replace("\\", "/")).name
@@ -199,7 +207,7 @@ def register_observation_attachment(
             plan_fingerprint(current_record) != expected_plan_fingerprint
             or not observation_exists(current_record)
         ):
-            raise MonitoringEvidenceError(
+            raise MonitoringEvidenceConflict(
                 "Monitoring plan changed during attachment registration; reload the plan and retry"
             )
         recorded_at = datetime.now(UTC).isoformat()
@@ -236,7 +244,7 @@ def register_observation_attachment(
             plan_fingerprint(latest_record) != expected_plan_fingerprint
             or not observation_exists(latest_record)
         ):
-            raise MonitoringEvidenceError(
+            raise MonitoringEvidenceConflict(
                 "Monitoring plan changed while attachment registration was being committed; retry against the latest version"
             )
         connection.commit()
