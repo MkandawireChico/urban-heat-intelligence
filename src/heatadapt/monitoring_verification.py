@@ -25,6 +25,7 @@ def apply_observation_review(
     corrected_source_reference: str | None = None,
     corrected_method: str | None = None,
     review_checklist: dict[str, bool] | None = None,
+    reviewed_attachments: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Return a validated revised manifest; caller persists it as a new version."""
     revised = deepcopy(manifest)
@@ -78,6 +79,17 @@ def apply_observation_review(
                 "all evidence checks must be confirmed before acceptance or correction: "
                 + ", ".join(incomplete)
             )
+    reviewed_attachments = reviewed_attachments or []
+    if len(reviewed_attachments) > 10:
+        raise MonitoringError("no more than 10 attachments can be linked to one review")
+    attachment_ids = [item.get("attachment_id") for item in reviewed_attachments]
+    if len(attachment_ids) != len(set(attachment_ids)):
+        raise MonitoringError("reviewed attachment IDs must be unique")
+    for item in reviewed_attachments:
+        if set(item) != {
+            "attachment_id", "filename", "media_type", "sha256", "checksum_verified_at",
+        }:
+            raise MonitoringError("reviewed attachment metadata is incomplete or contains extra fields")
     current_status = observation.get("verification_status")
     if action in {"accept", "reject"} and current_status != "recorded_unverified":
         raise MonitoringError(
@@ -92,6 +104,7 @@ def apply_observation_review(
         observation["reviewed_at"] = now
         observation["review_notes"] = notes.strip()
         observation["review_checklist"] = dict(review_checklist or {})
+        observation["reviewed_attachments"] = [dict(item) for item in reviewed_attachments]
     elif action == "reject":
         observation["verification_status"] = "rejected"
         observation["verified_by"] = None
@@ -99,6 +112,7 @@ def apply_observation_review(
         observation["reviewed_at"] = now
         observation["review_notes"] = notes.strip()
         observation["review_checklist"] = dict(review_checklist) if review_checklist else None
+        observation["reviewed_attachments"] = [dict(item) for item in reviewed_attachments]
     else:
         if (
             isinstance(corrected_value, bool)
@@ -142,5 +156,6 @@ def apply_observation_review(
         )
         observation["review_checklist"] = None
         observation["review_checklist"] = dict(review_checklist or {})
+        observation["reviewed_attachments"] = [dict(item) for item in reviewed_attachments]
     assess_monitoring_plan(revised)
     return revised
