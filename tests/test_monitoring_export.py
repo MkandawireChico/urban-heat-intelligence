@@ -14,6 +14,7 @@ from heatadapt.api import app
 from heatadapt.monitoring_export import (
     MonitoringExportError, main, verify_monitoring_audit_export,
 )
+from heatadapt.monitoring_store import record_monitoring_alert_review
 
 
 def _manifest(plan_id: str) -> dict:
@@ -365,3 +366,37 @@ def test_export_verifier_rejects_snapshot_id_mismatch_even_with_rebuilt_checksum
 
     with pytest.raises(MonitoringExportError, match="snapshot identity"):
         verify_monitoring_audit_export(tampered_path)
+
+
+
+def test_audit_export_snapshot_verifies_captured_alert_review_dispositions(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "alert-snapshot.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "alert-snapshot-evidence"))
+    client = TestClient(app)
+    plan_id = "alert-snapshot-export-plan"
+    created = client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    )
+    assert created.status_code == 201
+    record_monitoring_alert_review(
+        "alert-snapshot-01", plan_id, "OUT-01",
+        "action_required", "Reviewer A", "Follow-up is required.",
+    )
+
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    assert response.status_code == 200
+    assert response.headers["x-monitoring-record-version"] == "1"
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        decisions = json.loads(archive.read("audit/reviewer-decisions.json"))
+        export_manifest = json.loads(archive.read("audit/export-manifest.json"))
+    assert len(decisions["latest_alert_review_dispositions"]) == 1
+    assert decisions["latest_alert_review_dispositions"][0]["disposition"] == "action_required"
+    assert export_manifest["snapshot_id"] == response.headers["x-monitoring-snapshot-id"]
+
+    package_path = tmp_path / "alert-review-export.zip"
+    package_path.write_bytes(response.content)
+    verification = verify_monitoring_audit_export(package_path)
+    assert verification["status"] == "verified"
+    assert verification["snapshot_id"] == response.headers["x-monitoring-snapshot-id"]
