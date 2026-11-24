@@ -287,3 +287,16 @@ quality. The platform does not receive or inspect source documents through
 this checklist. A checked box does not prove source authenticity, independent
 measurement, representativeness or intervention effectiveness. A corrected
 observation returns to unverified status and must pass a new review.
+
+
+## Observation source attachments
+
+The API accepts supporting source files for an existing saved observation. Uploads are linked by plan ID, indicator ID and observation date. Supported formats are PDF, JPEG, PNG, CSV and plain text, with a 10 MiB per-file limit. The server checks the declared media type against basic file signatures, records the original filename, byte count, SHA-256 checksum, source description, uploader-entered name and timestamp, and stores the bytes under a content-addressed key.
+
+- `POST /api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/evidence`
+- `GET /api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/evidence`
+- `GET /api/v1/monitoring-evidence/{attachment_id}/content`
+
+The download endpoint rechecks the stored bytes against the recorded checksum and forces an attachment download. Metadata and content are not embedded in monitoring manifests, so the observation's version history is not rewritten when a file is attached. Attachments are labelled `attached_not_independently_verified`. A checksum establishes byte-level integrity after registration, not source authenticity, authorship, signature validity, date accuracy or measurement truth.
+
+Evidence storage defaults to `data/monitoring_evidence`; set `HEATADAPT_EVIDENCE_DIR` to a persistent protected directory. The current API has no authentication or site-level authorisation. Do not deploy file upload or download endpoints publicly until authenticated access, malware scanning, retention, backup, privacy review and access logging are implemented. Do not upload personal or sensitive records.
