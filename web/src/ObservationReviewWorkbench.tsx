@@ -11,6 +11,7 @@ type Observation = {
   reviewed_by?: string | null;
   reviewed_at?: string | null;
   review_notes?: string | null;
+  review_checklist?: EvidenceChecklist | null;
   correction_history?: Array<{
     previous_value: number; corrected_value: number; corrected_by: string;
     corrected_at: string; reason: string; previous_source_reference: string;
@@ -22,13 +23,31 @@ type Indicator = { indicator_id: string; name: string; unit: string; observation
 type MonitoringRecord = {
   plan_id: string; version: number; manifest: { site_id: string; geography: string; indicators: Indicator[] };
 };
+type EvidenceChecklist = {
+  source_material_examined: boolean;
+  site_and_date_match: boolean;
+  indicator_and_unit_match: boolean;
+  method_matches_indicator: boolean;
+  transcription_reconciled: boolean;
+};
+const EVIDENCE_CHECKS = [
+  { key: "source_material_examined", label: "I inspected the cited source material." },
+  { key: "site_and_date_match", label: "The source matches the recorded site and observation date." },
+  { key: "indicator_and_unit_match", label: "The source measures the declared indicator in the stated unit." },
+  { key: "method_matches_indicator", label: "The recorded measurement method is appropriate and reproducible." },
+  { key: "transcription_reconciled", label: "The entered value matches the source or the documented correction." },
+] as const;
+type EvidenceCheckKey = keyof EvidenceChecklist;
 type Draft = {
   reviewer: string; notes: string; corrected_value: string;
   corrected_source_reference: string; corrected_method: string;
-};
+} & EvidenceChecklist;
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const emptyDraft = (): Draft => ({
   reviewer: "", notes: "", corrected_value: "", corrected_source_reference: "", corrected_method: "",
+  source_material_examined: false, site_and_date_match: false,
+  indicator_and_unit_match: false, method_matches_indicator: false,
+  transcription_reconciled: false,
 });
 
 export default function ObservationReviewWorkbench() {
@@ -61,7 +80,7 @@ export default function ObservationReviewWorkbench() {
     return [plan, indicator, date].join("::");
   }
 
-  function updateDraft(key: string, field: keyof Draft, value: string) {
+  function updateDraft(key: string, field: keyof Draft, value: string | boolean) {
     setDrafts(current => ({
       ...current, [key]: { ...(current[key] ?? emptyDraft()), [field]: value },
     }));
@@ -78,6 +97,17 @@ export default function ObservationReviewWorkbench() {
       return;
     }
     const correctedValue = Number(draft.corrected_value);
+    const reviewChecklist: EvidenceChecklist = {
+      source_material_examined: draft.source_material_examined,
+      site_and_date_match: draft.site_and_date_match,
+      indicator_and_unit_match: draft.indicator_and_unit_match,
+      method_matches_indicator: draft.method_matches_indicator,
+      transcription_reconciled: draft.transcription_reconciled,
+    };
+    if (action !== "reject" && !EVIDENCE_CHECKS.every(check => reviewChecklist[check.key])) {
+      setError("Confirm all five evidence checks before accepting or correcting an observation.");
+      return;
+    }
     if (action === "correct" && (
       !draft.corrected_value.trim() || !Number.isFinite(correctedValue) ||
       !draft.corrected_source_reference.trim() || !draft.corrected_method.trim()
@@ -95,6 +125,7 @@ export default function ObservationReviewWorkbench() {
           body: JSON.stringify({
             action, reviewer: draft.reviewer.trim(), notes: draft.notes.trim(),
             expected_version: record.version,
+            ...(action === "reject" ? {} : { review_checklist: reviewChecklist }),
             ...(action === "correct" ? {
               corrected_value: correctedValue,
               corrected_source_reference: draft.corrected_source_reference.trim(),
@@ -156,6 +187,7 @@ export default function ObservationReviewWorkbench() {
           {observation.verified_by && <div><dt>Verified by</dt><dd>{observation.verified_by}</dd></div>}
           {observation.reviewed_by && <div><dt>Last reviewed by</dt><dd>{observation.reviewed_by} · {observation.reviewed_at}</dd></div>}
           {observation.review_notes && <div><dt>Review note</dt><dd>{observation.review_notes}</dd></div>}
+          {observation.review_checklist && <div><dt>Evidence checklist</dt><dd>{EVIDENCE_CHECKS.filter(check => observation.review_checklist?.[check.key]).length}/5 confirmed</dd></div>}
         </dl>
         {(observation.correction_history?.length ?? 0) > 0 && <div className="observation-correction-history">
           <strong><History size={13}/> Correction history</strong>
@@ -172,6 +204,14 @@ export default function ObservationReviewWorkbench() {
         {isExpanded && <div className="observation-review-form">
           <label>Reviewer name<input value={draft.reviewer} onChange={event => updateDraft(key,"reviewer",event.target.value)} maxLength={200}/></label>
           <label>Review note / correction reason<textarea value={draft.notes} onChange={event => updateDraft(key,"notes",event.target.value)} maxLength={4000} rows={2} placeholder="Record what source material was checked and the basis for this decision."/></label>
+          <fieldset className="observation-evidence-checklist">
+            <legend>Evidence review checklist · required to accept or correct</legend>
+            {EVIDENCE_CHECKS.map(check => <label key={check.key}>
+              <input type="checkbox" checked={draft[check.key]} onChange={event => updateDraft(key,check.key,event.target.checked)}/>
+              <span>{check.label}</span>
+            </label>)}
+            <p>These are reviewer attestations. The platform does not inspect or authenticate the cited source.</p>
+          </fieldset>
           <div className="observation-correction-fields">
             <label>Corrected value<input inputMode="decimal" value={draft.corrected_value} onChange={event => updateDraft(key,"corrected_value",event.target.value)} placeholder={String(observation.value)}/></label>
             <label>Corrected source reference<input value={draft.corrected_source_reference} onChange={event => updateDraft(key,"corrected_source_reference",event.target.value)} placeholder={observation.source_reference}/></label>
@@ -179,9 +219,9 @@ export default function ObservationReviewWorkbench() {
           </div>
           <p className="observation-correction-help">A correction preserves the previous value and source in the record. The corrected observation returns to unverified status and needs a fresh review.</p>
           <div className="observation-review-actions">
-            {isPending && <button type="button" disabled={busy===key} onClick={() => void submit(record,indicator,observation,"accept")}><ShieldCheck size={14}/> Accept and verify</button>}
+            {isPending && <button type="button" disabled={busy===key || !EVIDENCE_CHECKS.every(check => draft[check.key])} onClick={() => void submit(record,indicator,observation,"accept")}><ShieldCheck size={14}/> Accept and verify</button>}
             {isPending && <button type="button" className="observation-reject" disabled={busy===key} onClick={() => void submit(record,indicator,observation,"reject")}><XCircle size={14}/> Reject</button>}
-            <button type="button" className="observation-correct" disabled={busy===key} onClick={() => void submit(record,indicator,observation,"correct")}>Save correction</button>
+            <button type="button" className="observation-correct" disabled={busy===key || !EVIDENCE_CHECKS.every(check => draft[check.key])} onClick={() => void submit(record,indicator,observation,"correct")}>Save correction</button>
           </div>
         </div>}
       </article>;
