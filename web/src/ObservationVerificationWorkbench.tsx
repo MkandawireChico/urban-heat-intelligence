@@ -72,6 +72,11 @@ export default function ObservationVerificationWorkbench() {
   const selectedIndicator = selectedPlan?.manifest.indicators.find(item => item.indicator_id === indicatorId);
   const observations = selectedIndicator?.observations ?? [];
   const selectedObservation = observations.find(item => item.date === observationDate);
+  useEffect(() => {
+    if (!selectedObservation) return;
+    setAction(selectedObservation.verification_status === "recorded_unverified" ? "accept" : "correct");
+  }, [selectedObservation?.date, selectedObservation?.verification_status]);
+
   const pendingCount = useMemo(
     () => records.reduce((sum, record) => sum + record.manifest.indicators.reduce(
       (subtotal, indicator) => subtotal + indicator.observations.filter(
