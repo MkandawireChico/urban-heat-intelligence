@@ -306,5 +306,9 @@ be true. Rejection requires a reviewer and reason but does not require a
 passing checklist. Ordinary plan creation and updates accept only new
 recorded-unverified observations and cannot alter or remove existing
 observations; use the dedicated review route for verification and correction.
- 
-
+The evidence integrity report also verifies the attachment metadata event
+chain. Each registration appends a metadata snapshot and SHA-256 event hash.
+The report distinguishes missing events, invalid chains, metadata mismatches
+and orphan events from file-content checksum failures. Metadata and event
+records share one SQLite database, so this is tamper-evident history rather
+than protection against database replacement.
