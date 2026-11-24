@@ -353,3 +353,12 @@ the plan history hash chain. Exit code 0 means checksums and history verified;
 exit code 2 means package checksums passed but plan history requires review;
 exit code 1 means package verification failed. The checksum list is inside the
 package and is not a digital signature or proof of package authorship.
+
+
+### Monitoring report consistency
+
+`GET /api/v1/monitoring-plans/{plan_id}/report-consistency` returns a frozen plan snapshot identity, record version/hash, version-history verification, observation verification counts, and attachment checksum/content/metadata integrity states. It flags attachment references no longer linked to an observation.
+
+Both `GET /api/v1/monitoring-plans/{plan_id}/report.pdf` and `GET /api/v1/monitoring-plans/{plan_id}/audit-export` return `X-Monitoring-Snapshot-ID`, `X-Monitoring-Record-Version` and `X-Monitoring-Record-Hash`. The PDF includes snapshot identity in its metadata table. The ZIP export manifest includes snapshot identity and capture time. Matching IDs identify the same plan revision and event history.
+
+The plan record and history are read in one SQLite transaction. Attachment evidence is stored separately and checked in a separate read, so the endpoint does not promise a cross-database atomic snapshot. No CSV report endpoint is included. Snapshot identifiers and checksums are not digital signatures.
