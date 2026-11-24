@@ -54,7 +54,7 @@ def test_registers_content_addressed_evidence_for_observation(evidence_environme
     content = b"%PDF-1.7\nfield evidence"
     item = register_observation_attachment(
         "evidence-plan", "OUT-01", "2026-05-01", "field-record.pdf",
-        "application/pdf", content, "Signed site register extract", "Reviewer A",
+        "application/pdf", content, "Signed site register extract", "Reviewer A", expected_version=1,
     )
     assert item["sha256"] == hashlib.sha256(content).hexdigest()
     assert item["evidence_status"] == "attached_not_independently_verified"
@@ -72,7 +72,7 @@ def test_rejects_attachment_for_unknown_observation(evidence_environment):
     with pytest.raises(MonitoringEvidenceError, match="Observation reference not found"):
         register_observation_attachment(
             "evidence-plan", "OUT-01", "2026-05-02", "field.pdf",
-            "application/pdf", b"%PDF-1.7\nsource", "Source record", "Reviewer A",
+            "application/pdf", b"%PDF-1.7\nsource", "Source record", "Reviewer A", expected_version=1,
         )
 
 
@@ -80,12 +80,12 @@ def test_rejects_mime_mismatch_and_oversized_attachment(evidence_environment):
     with pytest.raises(MonitoringEvidenceError, match="content does not match"):
         register_observation_attachment(
             "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-            "application/pdf", b"not a pdf", "Source record", "Reviewer A",
+            "application/pdf", b"not a pdf", "Source record", "Reviewer A", expected_version=1,
         )
     with pytest.raises(MonitoringEvidenceError, match="between 1 byte and 10 MiB"):
         register_observation_attachment(
             "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-            "application/pdf", b"", "Source record", "Reviewer A",
+            "application/pdf", b"", "Source record", "Reviewer A", expected_version=1,
         )
 
 
@@ -93,14 +93,14 @@ def test_rejects_missing_provenance_metadata(evidence_environment):
     with pytest.raises(MonitoringEvidenceError, match="Source description is required"):
         register_observation_attachment(
             "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-            "application/pdf", b"%PDF-1.7\nsource", " ", "Reviewer A",
+            "application/pdf", b"%PDF-1.7\nsource", " ", "Reviewer A", expected_version=1,
         )
 
 
 def test_detects_tampered_stored_attachment(evidence_environment, tmp_path, monkeypatch):
     item = register_observation_attachment(
         "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-        "application/pdf", b"%PDF-1.7\noriginal", "Source record", "Reviewer A",
+        "application/pdf", b"%PDF-1.7\noriginal", "Source record", "Reviewer A", expected_version=1,
     )
     path = tmp_path / "evidence" / "objects" / item["sha256"][:2] / item["sha256"]
     path.write_bytes(b"%PDF-1.7\ntampered")
@@ -110,7 +110,7 @@ def test_detects_tampered_stored_attachment(evidence_environment, tmp_path, monk
 def test_detects_tampered_attachment_metadata(evidence_environment, tmp_path, monkeypatch):
     item = register_observation_attachment(
         "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-        "application/pdf", b"%PDF-1.7\\nsource", "Original source description", "Reviewer A",
+        "application/pdf", b"%PDF-1.7\\nsource", "Original source description", "Reviewer A", expected_version=1,
     )
     database = tmp_path / "evidence" / "evidence.sqlite3"
     with sqlite3.connect(database) as connection:
@@ -129,7 +129,7 @@ def test_detects_tampered_attachment_metadata(evidence_environment, tmp_path, mo
 def test_evidence_metadata_event_log_is_append_only(evidence_environment, tmp_path):
     item = register_observation_attachment(
         "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-        "application/pdf", b"%PDF-1.7\\nsource", "Source description", "Reviewer A",
+        "application/pdf", b"%PDF-1.7\\nsource", "Source description", "Reviewer A", expected_version=1,
     )
     database = tmp_path / "evidence" / "evidence.sqlite3"
     with sqlite3.connect(database) as connection:
@@ -160,7 +160,7 @@ def test_registration_rolls_back_if_plan_changes_during_upload(
     with pytest.raises(MonitoringEvidenceError, match="changed during attachment registration"):
         register_observation_attachment(
             "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-            "application/pdf", b"%PDF-1.7\\nsource", "Source record", "Reviewer A",
+            "application/pdf", b"%PDF-1.7\\nsource", "Source record", "Reviewer A", expected_version=1,
         )
 
     database = tmp_path / "evidence" / "evidence.sqlite3"
@@ -189,7 +189,7 @@ def test_registration_rechecks_plan_before_commit(
     with pytest.raises(MonitoringEvidenceError, match="changed while attachment registration"):
         register_observation_attachment(
             "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-            "application/pdf", b"%PDF-1.7\\nsource", "Source record", "Reviewer A",
+            "application/pdf", b"%PDF-1.7\\nsource", "Source record", "Reviewer A", expected_version=1,
         )
 
     database = tmp_path / "evidence" / "evidence.sqlite3"
