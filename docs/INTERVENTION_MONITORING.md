@@ -374,3 +374,14 @@ Each saved monitoring plan has a ZIP export at `GET /api/v1/monitoring-plans/{pl
 The package includes `audit/export-manifest.json` and `SHA256SUMS.txt` for integrity checking of the exported entries. Attachments with missing or mismatched stored content are listed with an omission reason and are not included as if they were intact. The export is limited to 100 MiB of source attachments per plan.
 
 The export is a point-in-time snapshot. It does not lock the database during assembly. The hash chain is verified and its result is recorded, including a failed result. Reviewer and uploader names remain operator-entered and unauthenticated. File checksums establish byte integrity, not authenticity, authorship, measurement accuracy or intervention effectiveness. Exporting an attachment does not change its independent verification status.
+
+
+## Reproducible PDF monitoring reports
+
+The Monitoring workspace offers a PDF report for each saved plan. The report is generated from the current persisted record, its complete version history, the plan-scoped attachment integrity results and alert-review dispositions at request time.
+
+The report includes plan and site identifiers, record version and hash, history-chain verification result, output and outcome indicator definitions, baselines, targets, dated observations, verification states, reviewer decisions, correction history, attachment integrity counts, observation coverage, alert dispositions and version hashes. Observation rows preserve their recorded units and source references. Missing baselines remain unavailable. Unverified and rejected observations are shown separately from verified observations.
+
+The report labels target attainment as not assessed. It does not calculate a percentage toward target, infer a trend from incomparable observations, or attribute outcome changes to an intervention. It does not establish cooling, heat-exposure or health effects. The evidence integrity summary is a point-in-time operational check, not an independent audit opinion.
+
+Download endpoint: `GET /api/v1/monitoring-plans/{plan_id}/report.pdf`. The response is a PDF attachment and uses `Cache-Control: no-store`. Report generation requires the ReportLab dependency, included in the `api` and `dev` optional dependency groups. Reviewer and uploader names are operator-entered and not authenticated by the current API.
