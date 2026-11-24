@@ -260,6 +260,27 @@ def list_observation_attachments(
     } for row in rows]
 
 
+
+def list_plan_observation_attachments(plan_id: str) -> list[dict[str, Any]]:
+    """List all registered attachment metadata for one plan, including orphaned links."""
+    connection = _connect()
+    try:
+        rows = connection.execute("""
+            SELECT attachment_id, plan_id, indicator_id, observation_date,
+                   filename, media_type, byte_size, sha256, source_description,
+                   uploaded_by, recorded_at
+            FROM observation_evidence
+            WHERE plan_id = ?
+            ORDER BY indicator_id, observation_date, recorded_at, attachment_id
+        """, (plan_id,)).fetchall()
+    finally:
+        connection.close()
+    return [
+        {**dict(row), "evidence_status": "attached_not_independently_verified"}
+        for row in rows
+    ]
+
+
 def read_observation_attachment(attachment_id: str) -> tuple[dict[str, Any], bytes] | None:
     connection = _connect()
     try:
