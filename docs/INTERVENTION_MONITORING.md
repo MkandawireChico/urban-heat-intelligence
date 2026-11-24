@@ -230,3 +230,39 @@ A stale version returns a conflict and requires the reviewer to reload. A
 review decision creates a new immutable monitoring-plan version. The review
 API does not inspect source documents, authenticate reviewer identity or
 replace organisational quality-assurance procedures.
+
+## Field observation verification and correction
+
+The Monitoring workspace includes a reviewer queue for saved observations.
+Each item shows the site, indicator, date, value, unit, source reference and
+measurement method. Reviewers enter their name and a reason before taking
+action.
+
+The versioned review endpoint is:
+
+`POST /api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/review`
+
+Every request includes an action, reviewer, notes and the current
+`expected_version`.
+
+- `accept` changes a recorded-unverified observation to verified and records
+  the reviewer and review timestamp.
+- `reject` marks an unsupported observation as rejected. The original value
+  and source remain in the monitoring record. Rejected values do not count as
+  verified observations.
+- `correct` requires a corrected numeric value, source reference, measurement
+  method and reason. The prior value, source, method, verification state,
+  reviewer and timestamp are retained in correction history. A corrected
+  observation returns to recorded-unverified status and needs a new review.
+
+Each decision appends a monitoring-plan version. Earlier versions remain
+available through the history endpoint and are covered by the existing
+SHA-256 event chain. A stale version returns HTTP 409. Review is blocked when
+the existing plan history fails integrity verification.
+
+A reviewer name is operator-entered text, not an authenticated identity.
+The platform does not inspect uploaded source documents, verify signatures,
+or establish whether a reviewer is institutionally authorised. Acceptance
+records a declared review decision, not proof of measurement accuracy.
+Correction does not erase the original value. Do not put personal or
+sensitive information in review notes or source references.
