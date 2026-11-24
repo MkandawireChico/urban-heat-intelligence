@@ -681,3 +681,62 @@ def test_observation_rejection_and_preverified_creation_are_blocked_or_recorded(
     assessment = rejected.json()["assessment"]
     assert assessment["summary"]["rejected_observation_count"] == 1
     assert assessment["summary"]["verified_observation_count"] == 0
+
+
+def test_observation_evidence_upload_list_download_and_checksum(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "evidence-api.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence-files"))
+    client = TestClient(app)
+    data = manifest("evidence-api-plan")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 14,
+        "verification_status": "recorded_unverified",
+        "source_reference": "site-register:page-4",
+        "verification_method": "Initial transcription",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    endpoint = "/api/v1/monitoring-plans/evidence-api-plan/observations/OUT-1/2026-11-20/evidence"
+    content = b"%PDF-1.7\\nsource record"
+    uploaded = client.post(
+        endpoint,
+        files={"file": ("field-record.pdf", content, "application/pdf")},
+        data={"source_description": "Signed site register extract", "uploaded_by": "Officer A"},
+    )
+    assert uploaded.status_code == 201
+    metadata = uploaded.json()
+    assert metadata["evidence_status"] == "attached_not_independently_verified"
+    listed = client.get(endpoint)
+    assert listed.status_code == 200
+    assert listed.json()[0]["sha256"] == metadata["sha256"]
+    downloaded = client.get(f"/api/v1/monitoring-evidence/{metadata['attachment_id']}/content")
+    assert downloaded.status_code == 200
+    assert downloaded.content == content
+    assert downloaded.headers["x-content-sha256"] == metadata["sha256"]
+    assert "attachment;" in downloaded.headers["content-disposition"]
+
+
+def test_observation_evidence_api_rejects_unknown_observation_and_mime_mismatch(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "evidence-reject.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence-files"))
+    client = TestClient(app)
+    data = manifest("evidence-reject-plan")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 14,
+        "verification_status": "recorded_unverified",
+        "source_reference": "register", "verification_method": "Count",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    missing = client.post(
+        "/api/v1/monitoring-plans/evidence-reject-plan/observations/OUT-1/2026-11-21/evidence",
+        files={"file": ("field.pdf", b"%PDF-1.7\\nfile", "application/pdf")},
+        data={"source_description": "Source", "uploaded_by": "Officer"},
+    )
+    assert missing.status_code == 422
+    mismatch = client.post(
+        "/api/v1/monitoring-plans/evidence-reject-plan/observations/OUT-1/2026-11-20/evidence",
+        files={"file": ("field.pdf", b"not a pdf", "application/pdf")},
+        data={"source_description": "Source", "uploaded_by": "Officer"},
+    )
+    assert mismatch.status_code == 422
