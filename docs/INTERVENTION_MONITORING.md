@@ -300,3 +300,14 @@ The API accepts supporting source files for an existing saved observation. Uploa
 The download endpoint rechecks the stored bytes against the recorded checksum and forces an attachment download. Metadata and content are not embedded in monitoring manifests, so the observation's version history is not rewritten when a file is attached. Attachments are labelled `attached_not_independently_verified`. A checksum establishes byte-level integrity after registration, not source authenticity, authorship, signature validity, date accuracy or measurement truth.
 
 Evidence storage defaults to `data/monitoring_evidence`; set `HEATADAPT_EVIDENCE_DIR` to a persistent protected directory. The current API has no authentication or site-level authorisation. Do not deploy file upload or download endpoints publicly until authenticated access, malware scanning, retention, backup, privacy review and access logging are implemented. Do not upload personal or sensitive records.
+
+
+## Evidence attachment interface
+
+The observation verification workspace displays the source attachment register inside each observation card. Reviewers can upload a PDF, JPEG, PNG, CSV or plain-text source file, enter a source description and uploader name, inspect the recorded checksum and metadata, and download a checksum-verified copy. The interface labels every attachment as not independently verified.
+
+The upload form is limited to 10 MiB per file. The API checks the file extension and basic content signature. The browser's declared MIME type is not accepted as proof of authenticity. Download responses force an attachment download rather than rendering untrusted files inline.
+
+The attachment register is stored separately from the monitoring manifest. Uploading a file does not silently change the observation's verification state or rewrite the plan's observation history. Reviewers still need to inspect source material and complete the structured evidence checklist before acceptance. The attachment interface does not scan for malware, authenticate the uploader, validate document signatures or establish measurement accuracy.
+
+The API currently has no authentication or site-level permissions. Keep upload and download endpoints restricted to a trusted development environment until access control, malware scanning, backup, retention and privacy controls are implemented.
