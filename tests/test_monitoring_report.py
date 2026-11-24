@@ -5,8 +5,8 @@ import json
 import re
 import zipfile
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 import heatadapt.api as api_module
 from heatadapt.api import app
