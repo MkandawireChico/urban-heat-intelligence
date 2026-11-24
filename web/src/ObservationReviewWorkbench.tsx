@@ -58,6 +58,8 @@ type EvidenceIntegrityReport = {
   attachment_integrity: {
     intact: number; missing_objects: number; checksum_failures: number;
     unsupported_types: number; duplicate_files: number; orphan_attachments: number;
+    missing_metadata_events: number; metadata_chain_failures: number;
+    metadata_mismatches: number; orphan_events: number;
   };
   observation_coverage: {
     observations_without_attachments: number; observations_with_attachments: number;
@@ -322,6 +324,10 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           <span>Duplicate file hashes: {integrity.attachment_integrity.duplicate_files}</span>
           <span>Unsupported types: {integrity.attachment_integrity.unsupported_types}</span>
           <span>Orphan attachments: {integrity.attachment_integrity.orphan_attachments}</span>
+          <span>Missing metadata events: {integrity.attachment_integrity.missing_metadata_events}</span>
+          <span>Metadata chain failures: {integrity.attachment_integrity.metadata_chain_failures}</span>
+          <span>Metadata mismatches: {integrity.attachment_integrity.metadata_mismatches}</span>
+          <span>Orphan metadata events: {integrity.attachment_integrity.orphan_events}</span>
           <span>Verified observations: {integrity.observation_coverage.verified_observations}</span>
           <span>Rejected observations: {integrity.observation_coverage.rejected_observations}</span>
         </div>
