@@ -547,3 +547,15 @@ The recovery assessment now reads the referenced monitoring-plan records and eve
 
 
 Recovery timing limitation: the evidence backup and monitoring-plan snapshot are captured separately. They are not one atomic cross-database transaction. Concurrent writes between captures can produce timing differences. For a controlled recovery assessment, pause writes to both stores, create the evidence backup, then run the cross-store assessment against the corresponding monitoring database. Repeat the assessment if either store changes.
+
+
+### Coordinated monitoring recovery package
+
+Pause writes to both the monitoring-plan database and evidence store before creating a coordinated package:
+
+\`\`\`bash
+heatadapt-backup-monitoring --backup-to /secure/backups/monitoring-YYYYMMDD --writes-paused
+heatadapt-backup-monitoring --verify /secure/backups/monitoring-YYYYMMDD
+\`\`\`
+
+The package contains a SQLite online backup of monitoring plans and history, plus the evidence database and content-addressed objects. Verification checks the outer package inventory, evidence backup checksums and SQLite integrity, and monitoring database schema and SQLite integrity. The write-pause flag is an operator attestation. The stores are copied sequentially and do not share a global transaction. Keep writes paused throughout creation, verify the package, and complete an isolated restore drill before relying on recovery.
