@@ -766,11 +766,13 @@ def create_evidence_backup(destination: str | Path) -> dict[str, Any]:
             backup_connection.close()
         objects = root / "objects"
         if objects.exists():
-            shutil.copytree(objects, temporary / "objects", symlinks=False)
+            shutil.copytree(objects, temporary / "objects", symlinks=True)
         entries: list[dict[str, Any]] = []
-        for path in sorted(item for item in temporary.rglob("*") if item.is_file()):
+        for path in sorted(temporary.rglob("*")):
             if path.is_symlink():
                 raise MonitoringEvidenceError("Backup contains an unexpected symbolic link")
+            if not path.is_file():
+                continue
             digest, size = _sha256_file(path)
             entries.append({
                 "path": path.relative_to(temporary).as_posix(),
@@ -846,13 +848,17 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
         ):
             raise MonitoringEvidenceError("Backup manifest contains an unsafe or invalid path")
         expected[relative] = entry
+    symlinks = sorted(
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*") if path.is_symlink()
+    )
     actual = {
         path.relative_to(root).as_posix()
         for path in root.rglob("*")
         if path.is_file() and path.name != "BACKUP-MANIFEST.json" and not path.is_symlink()
     }
     missing = sorted(set(expected) - actual)
-    unexpected = sorted(actual - set(expected))
+    unexpected = sorted((actual - set(expected)) | set(symlinks))
     mismatches: list[dict[str, Any]] = []
     for relative in sorted(set(expected) & actual):
         path = root / relative
@@ -886,6 +892,7 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
         "manifest_file_count": len(expected),
         "missing_files": missing,
         "unexpected_files": unexpected,
+        "symbolic_links": symlinks,
         "checksum_or_size_mismatches": mismatches,
         "sqlite_integrity_check": database_check,
         "limitations": [
