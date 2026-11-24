@@ -50,7 +50,7 @@ type ExtraIndicator = {
   target_date: string; target_value: string; target_rationale: string;
   observations: Observation[];
   draft_date: string; draft_value: string; draft_source: string;
-  draft_method: string; draft_status: "recorded_unverified" | "verified"; draft_reviewer: string;
+  draft_method: string; draft_status: "recorded_unverified";
 };
 
 function emptyExtraIndicator(index: number): ExtraIndicator {
@@ -61,7 +61,7 @@ function emptyExtraIndicator(index: number): ExtraIndicator {
     baseline_status: "unavailable", baseline_date: "", baseline_value: "",
     baseline_source: "", target_date: "", target_value: "", target_rationale: "",
     observations: [], draft_date: today, draft_value: "", draft_source: "",
-    draft_method: "", draft_status: "recorded_unverified", draft_reviewer: "",
+    draft_method: "", draft_status: "recorded_unverified",
   };
 }
 
@@ -116,8 +116,6 @@ export default function InterventionMonitoringWorkbench() {
   const [observationValue, setObservationValue] = useState("");
   const [observationSource, setObservationSource] = useState("");
   const [verificationMethod, setVerificationMethod] = useState("");
-  const [verificationStatus, setVerificationStatus] = useState<"recorded_unverified" | "verified">("recorded_unverified");
-  const [verifiedBy, setVerifiedBy] = useState("");
   const [observationNotes, setObservationNotes] = useState("");
   const [observations, setObservations] = useState<Observation[]>([]);
   const [extraIndicators, setExtraIndicators] = useState<ExtraIndicator[]>([]);
@@ -553,18 +551,16 @@ export default function InterventionMonitoringWorkbench() {
             <label>Value<input type="number" step="any" value={item.draft_value} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_value: event.target.value} : row))}/></label>
             <label>Source reference<input value={item.draft_source} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_source: event.target.value} : row))}/></label>
             <label>Verification method<input value={item.draft_method} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_method: event.target.value} : row))}/></label>
-            <label>Verification<select value={item.draft_status} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_status: event.target.value as ExtraIndicator["draft_status"]} : row))}><option value="recorded_unverified">Unverified</option><option value="verified">Verified</option></select></label>
-            {item.draft_status === "verified" && <label>Reviewer<input value={item.draft_reviewer} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_reviewer: event.target.value} : row))}/></label>}
             <div className="quality-field-wide monitoring-observation-actions"><button type="button" className="button button--secondary" onClick={() => {
               const value = Number(item.draft_value);
-              if (!item.draft_date || !item.draft_value.trim() || !Number.isFinite(value) || !item.draft_source.trim() || !item.draft_method.trim() || (item.draft_status === "verified" && !item.draft_reviewer.trim())) {
+              if (!item.draft_date || !item.draft_value.trim() || !Number.isFinite(value) || !item.draft_source.trim() || !item.draft_method.trim()) {
                 setError(`Complete the observation fields for ${item.indicator_id} before adding it.`); return;
               }
               if (item.observations.some(row => row.date === item.draft_date)) {
                 setError(`Indicator ${item.indicator_id} already has an observation on this date.`); return;
               }
-              const observation: Observation = {date: item.draft_date, value, source_reference: item.draft_source.trim(), verification_method: item.draft_method.trim(), verification_status: item.draft_status, verified_by: item.draft_status === "verified" ? item.draft_reviewer.trim() : null, notes: null};
-              setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, observations: [...row.observations, observation].sort((a,b) => a.date.localeCompare(b.date)), draft_value: "", draft_source: "", draft_method: "", draft_reviewer: ""} : row));
+              const observation: Observation = {date: item.draft_date, value, source_reference: item.draft_source.trim(), verification_method: item.draft_method.trim(), verification_status: "recorded_unverified", verified_by: null, notes: null};
+              setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, observations: [...row.observations, observation].sort((a,b) => a.date.localeCompare(b.date)), draft_value: "", draft_source: "", draft_method: ""} : row));
               setError("");
             }}><Plus size={14}/> Add observation for {item.indicator_id}</button><span>{item.observations.length} observations</span></div>
           </div>
@@ -586,8 +582,6 @@ export default function InterventionMonitoringWorkbench() {
         <div className="quality-fields">
           <label>Observation date<input type="date" required value={observationDate} onChange={event => setObservationDate(event.target.value)}/></label>
           <label>Observed value<input type="number" step="any" required value={observationValue} onChange={event => setObservationValue(event.target.value)}/></label>
-          <label>Verification state<select value={verificationStatus} onChange={event => setVerificationStatus(event.target.value as typeof verificationStatus)}><option value="recorded_unverified">Recorded, not verified</option><option value="verified">Verified by reviewer</option></select></label>
-          {verificationStatus === "verified" && <label>Verified by<input required value={verifiedBy} onChange={event => setVerifiedBy(event.target.value)}/></label>}
           <label>Source reference<input required value={observationSource} onChange={event => setObservationSource(event.target.value)}/></label>
           <label>Verification method<input required value={verificationMethod} onChange={event => setVerificationMethod(event.target.value)}/></label>
           <label className="quality-field-wide">Notes<textarea rows={2} value={observationNotes} onChange={event => setObservationNotes(event.target.value)}/></label>
@@ -603,17 +597,13 @@ export default function InterventionMonitoringWorkbench() {
           setError("An observation already exists for this date.");
           return;
         }
-        if (verificationStatus === "verified" && !verifiedBy.trim()) {
-          setError("Name the reviewer before marking an observation verified.");
-          return;
-        }
         setObservations(rows => [...rows, {
-          date: observationDate, value, verification_status: verificationStatus,
+          date: observationDate, value, verification_status: "recorded_unverified",
           source_reference: observationSource.trim(), verification_method: verificationMethod.trim(),
-          verified_by: verificationStatus === "verified" ? verifiedBy.trim() : null,
+          verified_by: null,
           notes: observationNotes.trim() || null,
         }].sort((a, b) => a.date.localeCompare(b.date)));
-        setObservationValue(""); setObservationSource(""); setVerificationMethod(""); setVerifiedBy(""); setObservationNotes("");
+        setObservationValue(""); setObservationSource(""); setVerificationMethod(""); setObservationNotes("");
       }}><Plus size={15}/> Add observation</button><span>Observations stay in this unsaved plan until you submit the assessment.</span></div>
       {observations.length > 0 && <div className="monitoring-observation-list">{observations.map(row => <div className="monitoring-observation" key={row.date}><div><strong>{row.date}</strong><span>{row.source_reference} · {row.verification_method}</span></div><b>{row.value.toLocaleString()} {unit}</b><em className={row.verification_status === "verified" ? "monitoring-verified" : ""}>{row.verification_status.replace("_", " ")}</em><button type="button" aria-label={`Remove observation from ${row.date}`} onClick={() => setObservations(items => items.filter(item => item.date !== row.date))}><Trash2 size={14}/></button></div>)}</div>}
       <div className="quality-submit-row"><span>{currentVersion === null ? "Save a new plan as version 1." : `Saving appends version ${currentVersion + 1}. Current hash: ${currentHash.slice(0, 12)}…`}</span><button type="submit" disabled={busy}>{busy ? "Saving…" : currentVersion === null ? "Save monitoring plan" : "Save new version"}</button></div>
