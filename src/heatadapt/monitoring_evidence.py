@@ -566,6 +566,7 @@ def capture_plan_evidence_snapshot(
             row, events_by_attachment.get(row["attachment_id"], []),
         )
         content: bytes | None = None
+        captured_content_sha256: str | None = None
         content_status = "intact"
         if (
             row["media_type"] not in ALLOWED_TYPES
@@ -579,6 +580,7 @@ def capture_plan_evidence_snapshot(
                 chunks: list[bytes] = []
                 total = 0
                 digest = hashlib.sha256()
+                complete_read = True
                 with object_path.open("rb") as stream:
                     while True:
                         chunk = stream.read(1024 * 1024)
@@ -587,12 +589,15 @@ def capture_plan_evidence_snapshot(
                         total += len(chunk)
                         if total > MAX_ATTACHMENT_BYTES:
                             content_status = "oversized_object"
+                            complete_read = False
                             break
                         digest.update(chunk)
                         chunks.append(chunk)
+                if complete_read:
+                    captured_content_sha256 = digest.hexdigest()
                 if content_status == "intact":
                     content = b"".join(chunks)
-                    if total != row["byte_size"] or digest.hexdigest() != row["sha256"]:
+                    if total != row["byte_size"] or captured_content_sha256 != row["sha256"]:
                         content_status = "checksum_mismatch"
                         content = None
             except FileNotFoundError:
@@ -604,6 +609,7 @@ def capture_plan_evidence_snapshot(
             **metadata,
             "metadata_integrity_status": metadata_status,
             "integrity_status": content_status,
+            "captured_content_sha256": captured_content_sha256,
             "duplicate_checksum": checksum_counts[row["sha256"]] > 1,
             "observation_reference_exists": (
                 (row["indicator_id"], row["observation_date"]) in observation_refs
@@ -614,9 +620,10 @@ def capture_plan_evidence_snapshot(
     identity_rows = [
         {
             key: item[key] for key in (
-                "attachment_id", "indicator_id", "observation_date",
+                "attachment_id", "plan_id", "indicator_id", "observation_date",
                 "filename", "media_type", "byte_size", "sha256",
-                "metadata_integrity_status", "integrity_status",
+                "source_description", "uploaded_by", "recorded_at", "evidence_status",
+                "metadata_integrity_status", "integrity_status", "captured_content_sha256",
                 "duplicate_checksum", "observation_reference_exists",
             )
         }
