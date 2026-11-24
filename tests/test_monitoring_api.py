@@ -101,6 +101,13 @@ def test_monitoring_alerts_api_reports_follow_up_and_review_flags(tmp_path, monk
         json={
             "action": "accept", "reviewer": "Reviewer A",
             "notes": "Checked against the signed field register.", "expected_version": 1,
+            "review_checklist": {
+                "source_material_examined": True,
+                "site_and_date_match": True,
+                "indicator_and_unit_match": True,
+                "method_matches_indicator": True,
+                "transcription_reconciled": True,
+            },
         },
     )
     assert verified.status_code == 200
