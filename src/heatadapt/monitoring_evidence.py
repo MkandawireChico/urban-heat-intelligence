@@ -503,3 +503,161 @@ def build_evidence_integrity_report() -> dict[str, Any]:
             "This report does not assess intervention effectiveness or health outcomes.",
         ],
     }
+
+
+def capture_plan_evidence_snapshot(
+    plan_id: str,
+    plan_snapshot_id: str,
+    observation_refs: set[tuple[str, str]],
+) -> dict[str, Any]:
+    """Capture one plan's evidence metadata and bytes for a reproducible report.
+
+    SQLite rows and metadata events share one read transaction. File objects are
+    outside SQLite, so each object is read once and its captured bytes are hashed.
+    The returned bytes are the exact bytes a caller should archive or report.
+    """
+    from collections import Counter
+
+    root, _database = _paths()
+    connection = _connect()
+    try:
+        connection.execute("BEGIN")
+        rows = connection.execute(
+            """SELECT attachment_id, plan_id, indicator_id, observation_date,
+                      filename, media_type, byte_size, sha256, source_description,
+                      uploaded_by, recorded_at, storage_key
+               FROM observation_evidence WHERE plan_id = ?
+               ORDER BY indicator_id, observation_date, recorded_at, attachment_id""",
+            (plan_id,),
+        ).fetchall()
+        attachment_ids = [row["attachment_id"] for row in rows]
+        event_rows = []
+        if attachment_ids:
+            placeholders = ",".join("?" for _ in attachment_ids)
+            event_rows = connection.execute(
+                f"""SELECT * FROM observation_evidence_events
+                    WHERE attachment_id IN ({placeholders})
+                    ORDER BY attachment_id, event_id""",
+                attachment_ids,
+            ).fetchall()
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    events_by_attachment: dict[str, list[Any]] = {}
+    for event in event_rows:
+        events_by_attachment.setdefault(event["attachment_id"], []).append(event)
+
+    captured: list[dict[str, Any]] = []
+    checksum_counts = Counter(row["sha256"] for row in rows)
+    for row in rows:
+        metadata = {
+            key: row[key] for key in (
+                "attachment_id", "plan_id", "indicator_id", "observation_date",
+                "filename", "media_type", "byte_size", "sha256",
+                "source_description", "uploaded_by", "recorded_at",
+            )
+        }
+        metadata["evidence_status"] = "attached_not_independently_verified"
+        metadata_status = _metadata_chain_status(
+            row, events_by_attachment.get(row["attachment_id"], []),
+        )
+        content: bytes | None = None
+        content_status = "intact"
+        if (
+            row["media_type"] not in ALLOWED_TYPES
+            or Path(row["filename"]).suffix.lower()
+            not in ALLOWED_TYPES.get(row["media_type"], set())
+        ):
+            content_status = "unsupported_type"
+        else:
+            object_path = root / "objects" / row["storage_key"]
+            try:
+                chunks: list[bytes] = []
+                total = 0
+                digest = hashlib.sha256()
+                with object_path.open("rb") as stream:
+                    while True:
+                        chunk = stream.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        total += len(chunk)
+                        if total > MAX_ATTACHMENT_BYTES:
+                            content_status = "oversized_object"
+                            break
+                        digest.update(chunk)
+                        chunks.append(chunk)
+                if content_status == "intact":
+                    content = b"".join(chunks)
+                    if total != row["byte_size"] or digest.hexdigest() != row["sha256"]:
+                        content_status = "checksum_mismatch"
+                        content = None
+            except FileNotFoundError:
+                content_status = "missing_object"
+            except OSError:
+                content_status = "unreadable_object"
+
+        captured.append({
+            **metadata,
+            "metadata_integrity_status": metadata_status,
+            "integrity_status": content_status,
+            "duplicate_checksum": checksum_counts[row["sha256"]] > 1,
+            "observation_reference_exists": (
+                (row["indicator_id"], row["observation_date"]) in observation_refs
+            ),
+            "content_bytes": content,
+        })
+
+    identity_rows = [
+        {
+            key: item[key] for key in (
+                "attachment_id", "indicator_id", "observation_date",
+                "filename", "media_type", "byte_size", "sha256",
+                "metadata_integrity_status", "integrity_status",
+                "duplicate_checksum", "observation_reference_exists",
+            )
+        }
+        for item in captured
+    ]
+    evidence_snapshot_id = hashlib.sha256(
+        _canonical({"plan_id": plan_id, "attachments": identity_rows}).encode("utf-8")
+    ).hexdigest()
+    report_snapshot_id = hashlib.sha256(
+        _canonical({
+            "plan_snapshot_id": plan_snapshot_id,
+            "evidence_snapshot_id": evidence_snapshot_id,
+        }).encode("utf-8")
+    ).hexdigest()
+    return {
+        "plan_id": plan_id,
+        "plan_snapshot_id": plan_snapshot_id,
+        "evidence_snapshot_id": evidence_snapshot_id,
+        "report_snapshot_id": report_snapshot_id,
+        "captured_at": datetime.now(UTC).isoformat(),
+        "attachments": captured,
+        "counts": {
+            "attachments": len(captured),
+            "intact": sum(item["integrity_status"] == "intact" for item in captured),
+            "missing_objects": sum(item["integrity_status"] == "missing_object" for item in captured),
+            "checksum_failures": sum(item["integrity_status"] == "checksum_mismatch" for item in captured),
+            "unsupported_types": sum(item["integrity_status"] == "unsupported_type" for item in captured),
+            "unreadable_objects": sum(item["integrity_status"] == "unreadable_object" for item in captured),
+            "oversized_objects": sum(item["integrity_status"] == "oversized_object" for item in captured),
+            "metadata_issues": sum(item["metadata_integrity_status"] != "intact" for item in captured),
+            "duplicate_files": sum(
+                item["duplicate_checksum"] for item in captured
+            ),
+            "orphan_attachments": sum(
+                not item["observation_reference_exists"] for item in captured
+            ),
+        },
+        "limitations": [
+            "Attachment metadata and event history were captured in one evidence-database read transaction.",
+            "File objects are stored outside SQLite and are verified from the bytes captured for this report.",
+            "The plan database and evidence database do not share an atomic transaction.",
+            "Checksums establish byte integrity, not source authenticity, authorship or measurement truth.",
+        ],
+    }
