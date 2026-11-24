@@ -192,16 +192,9 @@ def register_observation_attachment(
     storage_key = f"{checksum[:2]}/{checksum}"
     root, _ = _paths()
     destination = root / "objects" / storage_key
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if destination.exists():
-        if hashlib.sha256(destination.read_bytes()).hexdigest() != checksum:
-            raise MonitoringEvidenceError("Existing content-addressed object failed checksum verification")
-    else:
-        temporary = destination.with_name(f".{checksum}.{uuid4().hex}.tmp")
-        temporary.write_bytes(content)
-        os.replace(temporary, destination)
     connection = _connect()
     try:
+        # Serialize object creation with cleanup inventory/deletion.
         connection.execute("BEGIN IMMEDIATE")
         current_record = get_monitoring_record(plan_id)
         if (
@@ -211,6 +204,23 @@ def register_observation_attachment(
             raise MonitoringEvidenceConflict(
                 "Monitoring plan changed during attachment registration; reload the plan and retry"
             )
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.exists():
+            if hashlib.sha256(destination.read_bytes()).hexdigest() != checksum:
+                raise MonitoringEvidenceError(
+                    "Existing content-addressed object failed checksum verification"
+                )
+        else:
+            temporary = destination.with_name(f".{checksum}.{uuid4().hex}.tmp")
+            try:
+                with temporary.open("xb") as stream:
+                    stream.write(content)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temporary, destination)
+            finally:
+                if temporary.exists():
+                    temporary.unlink()
         recorded_at = datetime.now(UTC).isoformat()
         connection.execute("""
             INSERT INTO observation_evidence
