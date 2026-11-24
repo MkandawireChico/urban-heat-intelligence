@@ -6,7 +6,9 @@ import re
 import zipfile
 
 from fastapi.testclient import TestClient
+import pytest
 
+import heatadapt.api as api_module
 from heatadapt.api import app
 
 
@@ -149,3 +151,71 @@ def test_pdf_and_audit_zip_share_one_monitoring_snapshot_identity(
     assert export_manifest["snapshot_id"] == snapshot["snapshot_id"]
     assert current_record["version"] == snapshot["record_version"]
     assert current_record["record_hash"] == snapshot["record_hash"]
+
+
+
+@pytest.mark.parametrize("report_kind", ["pdf", "audit"])
+def test_report_uses_frozen_version_when_plan_changes_during_generation(
+    tmp_path, monkeypatch, report_kind,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / f"race-{report_kind}.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / f"race-{report_kind}-evidence"))
+    client = TestClient(app)
+    plan_id = f"concurrent-{report_kind}-plan"
+    original_manifest = _manifest(plan_id)
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": original_manifest},
+    ).status_code == 201
+    initial_snapshot = client.get(
+        f"/api/v1/monitoring-plans/{plan_id}/report-consistency",
+    ).json()
+    revised_manifest = _manifest(plan_id)
+    revised_manifest["indicators"][0]["target"]["rationale"] = (
+        "Revised after report snapshot capture"
+    )
+    update_payload = {"manifest": revised_manifest, "expected_version": 1}
+    update_results = []
+
+    if report_kind == "pdf":
+        original_builder = api_module.build_monitoring_pdf_report
+
+        def concurrent_pdf_builder(*args, **kwargs):
+            update_results.append(client.put(
+                f"/api/v1/monitoring-plans/{plan_id}", json=update_payload,
+            ))
+            return original_builder(*args, **kwargs)
+
+        monkeypatch.setattr(api_module, "build_monitoring_pdf_report", concurrent_pdf_builder)
+        response = client.get(f"/api/v1/monitoring-plans/{plan_id}/report.pdf")
+        assert response.status_code == 200
+        assert response.content.startswith(b"%PDF-")
+        assert f"Snapshot ID: {initial_snapshot['snapshot_id']}".encode("ascii") in response.content
+    else:
+        original_builder = api_module.build_monitoring_audit_export
+
+        def concurrent_audit_builder(plan_id_arg, snapshot=None):
+            update_results.append(client.put(
+                f"/api/v1/monitoring-plans/{plan_id}", json=update_payload,
+            ))
+            return original_builder(plan_id_arg, snapshot=snapshot)
+
+        monkeypatch.setattr(api_module, "build_monitoring_audit_export", concurrent_audit_builder)
+        response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+        assert response.status_code == 200
+        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+            export_manifest = json.loads(archive.read("audit/export-manifest.json"))
+            current_record = json.loads(archive.read("monitoring/current-record.json"))
+        assert export_manifest["snapshot_id"] == initial_snapshot["snapshot_id"]
+        assert current_record["version"] == 1
+        assert current_record["record_hash"] == initial_snapshot["record_hash"]
+
+    assert len(update_results) == 1
+    assert update_results[0].status_code == 200
+    assert response.headers["x-monitoring-snapshot-id"] == initial_snapshot["snapshot_id"]
+    assert response.headers["x-monitoring-record-version"] == "1"
+    latest = client.get(f"/api/v1/monitoring-plans/{plan_id}")
+    assert latest.status_code == 200
+    assert latest.json()["version"] == 2
+    assert latest.json()["manifest"]["indicators"][0]["target"]["rationale"] == (
+        "Revised after report snapshot capture"
+    )
