@@ -500,3 +500,10 @@ The evidence store now has a conservative cleanup utility for content-addressed 
 Run `heatadapt-cleanup-monitoring-evidence` for a dry-run inventory. The default minimum age is 24 hours, and the utility refuses a lower threshold. Review the candidate paths and byte counts, then add `--apply` to delete them. The evidence database is held under an immediate write transaction during inventory and deletion so concurrent metadata registration cannot commit against an object being removed. The age threshold protects ordinary uploads that have written an object but have not yet registered metadata.
 
 The operation does not remove empty directories, alter attachment metadata or event history, repair missing objects, or certify backups. The monitoring database and object filesystem remain separate systems. Back up both the evidence SQLite database and object store before cleanup. The command defaults to dry-run because deletion is irreversible.
+
+
+## Increment 52: evidence-store backup and verification
+
+Use `heatadapt-cleanup-monitoring-evidence --backup-to /secure/backups/evidence-YYYYMMDD` to create a new backup directory. The command uses SQLite's online backup API for the evidence metadata database and copies the content-addressed object store while holding the evidence database write lock. It writes `BACKUP-MANIFEST.json` with each file's relative path, byte size and SHA-256 checksum. The destination must not already exist and must be outside the live evidence store.
+
+Verify a backup before any recovery operation with `heatadapt-cleanup-monitoring-evidence --verify-backup /secure/backups/evidence-YYYYMMDD`. Verification checks the manifest structure, missing and unexpected files, byte sizes, SHA-256 checksums and SQLite `PRAGMA integrity_check`. A verified status confirms these checks only. It does not prove a full restore, authenticity, off-site durability or consistency with the separate monitoring-plan database. A controlled restore drill is still required. Keep backups access-controlled because source attachments may contain sensitive operational records.
