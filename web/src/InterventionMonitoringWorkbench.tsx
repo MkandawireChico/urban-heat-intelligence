@@ -8,7 +8,7 @@ import ObservationReviewWorkbench from "./ObservationReviewWorkbench";
 type Observation = {
   date: string;
   value: number;
-  verification_status: "recorded_unverified" | "verified";
+  verification_status: "recorded_unverified" | "verified" | "rejected";
   source_reference: string;
   verification_method: string;
   verified_by: string | null;
