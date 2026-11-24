@@ -153,6 +153,19 @@ effectiveness, estimate cooling or health effects, or update decision and
 feasibility records. Invalid manifests return HTTP 422. See
 `docs/INTERVENTION_MONITORING.md`.
 
+
+| POST | `/api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/review` | Accept, reject or correct one observation with optimistic version control |
+
+The review body requires `action` (`accept`, `reject` or `correct`),
+`reviewer`, `notes` and `expected_version`. Corrections also require
+`corrected_value`, `corrected_source_reference` and `corrected_method`.
+Acceptance and rejection apply only to observations in
+`recorded_unverified` state. Corrections preserve the prior value and source
+details in correction history and reset the current observation to
+`recorded_unverified`. Each successful review appends a monitoring-plan
+version. The API rejects stale versions and blocks review when the existing
+hash chain fails verification.
+
 ## Persistent intervention monitoring records
 
 | Method | Path | Purpose |
