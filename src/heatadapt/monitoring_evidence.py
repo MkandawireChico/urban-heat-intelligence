@@ -133,11 +133,26 @@ def register_observation_attachment(
     record = get_monitoring_record(plan_id)
     if record is None:
         raise MonitoringEvidenceError("Monitoring plan not found")
-    indicator = next((item for item in record["manifest"]["indicators"]
-                      if item["indicator_id"] == indicator_id), None)
-    if indicator is None or not any(
-        item["date"] == observation_date for item in indicator["observations"]
-    ):
+
+    def plan_fingerprint(candidate: dict[str, Any] | None) -> tuple[int, str] | None:
+        if candidate is None:
+            return None
+        return candidate["version"], candidate["record_hash"]
+
+    def observation_exists(candidate: dict[str, Any] | None) -> bool:
+        if candidate is None:
+            return False
+        indicator = next(
+            (item for item in candidate["manifest"]["indicators"]
+             if item["indicator_id"] == indicator_id),
+            None,
+        )
+        return indicator is not None and any(
+            item["date"] == observation_date for item in indicator["observations"]
+        )
+
+    expected_plan_fingerprint = plan_fingerprint(record)
+    if not observation_exists(record):
         raise MonitoringEvidenceError("Observation reference not found in the saved plan")
     safe_name = Path(filename.replace("\\", "/")).name
     suffix = Path(safe_name).suffix.lower()
@@ -179,6 +194,14 @@ def register_observation_attachment(
     connection = _connect()
     try:
         connection.execute("BEGIN IMMEDIATE")
+        current_record = get_monitoring_record(plan_id)
+        if (
+            plan_fingerprint(current_record) != expected_plan_fingerprint
+            or not observation_exists(current_record)
+        ):
+            raise MonitoringEvidenceError(
+                "Monitoring plan changed during attachment registration; reload the plan and retry"
+            )
         recorded_at = datetime.now(UTC).isoformat()
         connection.execute("""
             INSERT INTO observation_evidence
@@ -208,6 +231,14 @@ def register_observation_attachment(
             (attachment_id, event_type, metadata_json, previous_hash, event_hash, recorded_at)
             VALUES (?, 'registered', ?, '', ?, ?)
         """, (attachment_id, metadata_json, event_hash, recorded_at))
+        latest_record = get_monitoring_record(plan_id)
+        if (
+            plan_fingerprint(latest_record) != expected_plan_fingerprint
+            or not observation_exists(latest_record)
+        ):
+            raise MonitoringEvidenceError(
+                "Monitoring plan changed while attachment registration was being committed; retry against the latest version"
+            )
         connection.commit()
     except Exception:
         connection.rollback()
