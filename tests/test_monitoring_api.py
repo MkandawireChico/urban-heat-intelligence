@@ -367,3 +367,126 @@ def test_csv_import_capacity_is_checked_against_selected_rows(tmp_path, monkeypa
     )
     assert committed.status_code == 422
     assert client.get("/api/v1/monitoring-plans/capacity-plan").json()["version"] == 1
+
+def test_observation_acceptance_and_rejection_append_reviewed_versions(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "observation-review.sqlite3"))
+    client = TestClient(app)
+    data = manifest("review-plan")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 12,
+        "verification_status": "recorded_unverified",
+        "source_reference": "field-register-20",
+        "verification_method": "Site register count",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    endpoint = "/api/v1/monitoring-plans/review-plan/observations/OUT-1/2026-11-20/review"
+    accepted = client.post(endpoint, json={
+        "action": "accept", "reviewer": "Quality Officer",
+        "notes": "Checked against the signed site register.",
+        "expected_version": 1,
+    })
+    assert accepted.status_code == 200
+    assert accepted.json()["version"] == 2
+    observation = accepted.json()["manifest"]["indicators"][0]["observations"][0]
+    assert observation["verification_status"] == "verified"
+    assert observation["verified_by"] == "Quality Officer"
+    assert observation["reviewed_by"] == "Quality Officer"
+    assert observation["review_notes"] == "Checked against the signed site register."
+    assert observation["reviewed_at"]
+
+    # A second decision cannot accept an already reviewed observation.
+    duplicate_accept = client.post(endpoint, json={
+        "action": "accept", "reviewer": "Second Reviewer",
+        "notes": "Repeated acceptance.", "expected_version": 2,
+    })
+    assert duplicate_accept.status_code == 422
+
+    rejected_data = manifest("rejection-plan")
+    rejected_data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 0,
+        "verification_status": "recorded_unverified",
+        "source_reference": "field-register-21",
+        "verification_method": "Site register count",
+    }]
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": rejected_data},
+    ).status_code == 201
+    rejected = client.post(
+        "/api/v1/monitoring-plans/rejection-plan/observations/OUT-1/2026-11-20/review",
+        json={
+            "action": "reject", "reviewer": "Quality Officer",
+            "notes": "Source register did not support the recorded count.",
+            "expected_version": 1,
+        },
+    )
+    assert rejected.status_code == 200
+    rejected_observation = rejected.json()["manifest"]["indicators"][0]["observations"][0]
+    assert rejected_observation["verification_status"] == "rejected"
+    assert rejected_observation["value"] == 0
+    assert rejected_observation["reviewed_by"] == "Quality Officer"
+    assert rejected_observation["review_notes"] == "Source register did not support the recorded count."
+    assert rejected_observation["verified_by"] is None
+
+
+def test_observation_correction_preserves_prior_measurement_and_resets_verification(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "observation-correction.sqlite3"))
+    client = TestClient(app)
+    data = manifest("correction-plan")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 12,
+        "verification_status": "verified", "verified_by": "Initial Reviewer",
+        "source_reference": "old-register",
+        "verification_method": "Transcribed count",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    endpoint = "/api/v1/monitoring-plans/correction-plan/observations/OUT-1/2026-11-20/review"
+    corrected = client.post(endpoint, json={
+        "action": "correct", "reviewer": "Correction Officer",
+        "notes": "Original register showed a transcription error.",
+        "expected_version": 1, "corrected_value": 10,
+        "corrected_source_reference": "verified-register-page-4",
+        "corrected_method": "Recounted from signed register",
+    })
+    assert corrected.status_code == 200
+    assert corrected.json()["version"] == 2
+    observation = corrected.json()["manifest"]["indicators"][0]["observations"][0]
+    assert observation["value"] == 10
+    assert observation["source_reference"] == "verified-register-page-4"
+    assert observation["verification_status"] == "recorded_unverified"
+    assert observation["verified_by"] is None
+    assert observation["correction_history"][0]["previous_value"] == 12
+    assert observation["correction_history"][0]["corrected_value"] == 10
+    assert observation["correction_history"][0]["previous_source_reference"] == "old-register"
+    assert observation["correction_history"][0]["reason"] == "Original register showed a transcription error."
+    history = client.get("/api/v1/monitoring-plans/correction-plan/history").json()
+    assert history["verified"] is True
+    assert len(history["events"]) == 2
+
+
+def test_observation_review_rejects_stale_version_and_missing_correction_evidence(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "observation-stale.sqlite3"))
+    client = TestClient(app)
+    data = manifest("stale-review-plan")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 12,
+        "verification_status": "recorded_unverified",
+        "source_reference": "field-register",
+        "verification_method": "Manual count",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    endpoint = "/api/v1/monitoring-plans/stale-review-plan/observations/OUT-1/2026-11-20/review"
+    missing_evidence = client.post(endpoint, json={
+        "action": "correct", "reviewer": "Officer", "notes": "Fix value.",
+        "expected_version": 1, "corrected_value": 10,
+    })
+    assert missing_evidence.status_code == 422
+    stale = client.post(endpoint, json={
+        "action": "accept", "reviewer": "Officer", "notes": "Checked.",
+        "expected_version": 2,
+    })
+    assert stale.status_code == 409
+    assert client.get("/api/v1/monitoring-plans/stale-review-plan").json()["version"] == 1
