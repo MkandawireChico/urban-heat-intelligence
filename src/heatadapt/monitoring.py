@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +55,42 @@ def _number(value: Any, field: str, nullable: bool = False) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise MonitoringError(f"{field} must be a finite number" + (" or null" if nullable else ""))
     return float(value)
+
+
+def _validate_reviewed_attachments(value: Any, field: str) -> list[dict[str, Any]]:
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > 10:
+        raise MonitoringError(f"{field} must be an array with no more than 10 items")
+    validated: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    expected = {
+        "attachment_id", "filename", "media_type", "sha256", "checksum_verified_at",
+    }
+    for index, item in enumerate(value):
+        path = f"{field}[{index}]"
+        if not isinstance(item, dict) or set(item) != expected:
+            raise MonitoringError(f"{path} must contain the required attachment metadata")
+        attachment_id = _text(item["attachment_id"], f"{path}.attachment_id")
+        if attachment_id in seen_ids:
+            raise MonitoringError(f"{field} contains duplicate attachment IDs")
+        seen_ids.add(attachment_id)
+        _text(item["filename"], f"{path}.filename")
+        _text(item["media_type"], f"{path}.media_type")
+        checksum = _text(item["sha256"], f"{path}.sha256")
+        if len(checksum) != 64 or any(character not in "0123456789abcdef" for character in checksum.lower()):
+            raise MonitoringError(f"{path}.sha256 must be a 64-character hexadecimal digest")
+        checked_at = _text(item["checksum_verified_at"], f"{path}.checksum_verified_at")
+        try:
+            parsed = datetime.fromisoformat(checked_at.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise MonitoringError(
+                f"{path}.checksum_verified_at must be an ISO datetime"
+            ) from error
+        if parsed.tzinfo is None:
+            raise MonitoringError(f"{path}.checksum_verified_at must include a timezone")
+        validated.append(dict(item))
+    return validated
 
 
 def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
@@ -146,6 +182,9 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             reviewed_by = obs.get("reviewed_by")
             reviewed_at = obs.get("reviewed_at")
             review_notes = obs.get("review_notes")
+            reviewed_attachments = _validate_reviewed_attachments(
+                obs.get("reviewed_attachments", []), f"{op}.reviewed_attachments",
+            )
             review_checklist = obs.get("review_checklist")
             if review_checklist is not None:
                 if (
@@ -203,6 +242,11 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                     _text(correction.get(key), f"{cp}.{key}")
                 if correction.get("previous_verification_status") not in OBSERVATION_STATUSES:
                     raise MonitoringError(f"{cp}.previous_verification_status is invalid")
+                if "previous_reviewed_attachments" in correction:
+                    _validate_reviewed_attachments(
+                        correction["previous_reviewed_attachments"],
+                        f"{cp}.previous_reviewed_attachments",
+                    )
                 correction_checklist = correction.get("review_checklist")
                 if (
                     not isinstance(correction_checklist, dict)
@@ -222,6 +266,7 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 "reviewed_by": reviewed_by, "reviewed_at": reviewed_at,
                 "review_notes": review_notes,
                 "review_checklist": review_checklist,
+                "reviewed_attachments": reviewed_attachments,
                 "correction_history": corrections,
             })
         rows.sort(key=lambda row: row["date"])
