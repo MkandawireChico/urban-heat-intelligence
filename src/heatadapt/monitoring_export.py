@@ -294,7 +294,11 @@ def _verify_exported_history(
         return False
     previous_hash = ""
     for expected_version, event in enumerate(events, start=1):
-        if not isinstance(event, dict) or not isinstance(event.get("manifest"), dict) or not isinstance(event.get("assessment"), dict):
+        if (
+            not isinstance(event, dict)
+            or not isinstance(event.get("manifest"), dict)
+            or not isinstance(event.get("assessment"), dict)
+        ):
             return False
         if (
             event.get("version") != expected_version
@@ -382,7 +386,9 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         listed_checksums[name] = digest
     expected_names = set(entries) - {"SHA256SUMS.txt"}
     if set(listed_checksums) != expected_names:
-        raise MonitoringExportError("SHA256SUMS.txt does not cover every package entry exactly once")
+        raise MonitoringExportError(
+            "SHA256SUMS.txt does not cover every package entry exactly once"
+        )
     for name, expected_digest in listed_checksums.items():
         if hashlib.sha256(entries[name]).hexdigest() != expected_digest:
             raise MonitoringExportError(f"Package checksum mismatch: {name}")
@@ -420,11 +426,14 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     if (
         not isinstance(declared_checksums, dict)
         or set(declared_checksums) != declared_names
-        or export_manifest.get("entry_count_excluding_export_manifest_and_checksums") != len(declared_names)
+        or export_manifest.get("entry_count_excluding_export_manifest_and_checksums")
+        != len(declared_names)
     ):
         raise MonitoringExportError("Export manifest checksum inventory is incomplete")
     if any(declared_checksums[name] != listed_checksums[name] for name in declared_names):
-        raise MonitoringExportError("Export manifest checksum inventory does not match SHA256SUMS.txt")
+        raise MonitoringExportError(
+            "Export manifest checksum inventory does not match SHA256SUMS.txt"
+        )
 
     if (
         not isinstance(history, list) or not isinstance(attachment_manifest, list)
@@ -447,7 +456,9 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             ):
                 raise MonitoringExportError("Attachment manifest contains an invalid archive path")
             if hashlib.sha256(entries[archive_name]).hexdigest() != attachment.get("sha256"):
-                raise MonitoringExportError("Included attachment checksum does not match its manifest")
+                raise MonitoringExportError(
+                    "Included attachment checksum does not match its manifest"
+                )
             included_paths.add(archive_name)
         elif archive_name is not None:
             raise MonitoringExportError("Omitted attachment unexpectedly has an archive path")
@@ -455,7 +466,9 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         name for name in entries if name.startswith("attachments/")
     }
     if archived_attachments != included_paths:
-        raise MonitoringExportError("Archive attachment entries do not match the attachment manifest")
+        raise MonitoringExportError(
+            "Archive attachment entries do not match the attachment manifest"
+        )
 
     history_verified = _verify_exported_history(
         plan_id, history, current_record, current_manifest,
@@ -473,7 +486,10 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         "attachments_included": len(included_paths),
         "attachments_omitted": len(attachment_manifest) - len(included_paths),
         "limitations": [
-            "Package checksums detect changes relative to the included checksum inventory; they do not authenticate the package creator.",
+            (
+                "Package checksums detect changes relative to the included checksum inventory; "
+                "they do not authenticate the package creator."
+            ),
             "Plan event hashes are verified from the exported event data but are not externally anchored.",
             "Reviewer and uploader identities remain operator-entered and unauthenticated.",
         ],
