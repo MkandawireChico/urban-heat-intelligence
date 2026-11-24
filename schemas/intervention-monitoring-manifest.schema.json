@@ -64,17 +64,6 @@
                 "reviewed_at": {"type": ["string", "null"], "format": "date-time"},
                 "review_notes": {"type": ["string", "null"]},
                 "review_checklist": {
-                  "type": "object", "additionalProperties": false,
-                  "required": ["source_material_examined", "site_and_date_match", "indicator_and_unit_match", "method_matches_indicator", "transcription_reconciled"],
-                  "properties": {
-                    "source_material_examined": {"type": "boolean"},
-                    "site_and_date_match": {"type": "boolean"},
-                    "indicator_and_unit_match": {"type": "boolean"},
-                    "method_matches_indicator": {"type": "boolean"},
-                    "transcription_reconciled": {"type": "boolean"}
-                  }
-                },
-                "review_checklist": {
                   "type": ["object", "null"],
                   "additionalProperties": false,
                   "required": [
