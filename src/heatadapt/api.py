@@ -1482,7 +1482,9 @@ def review_monitoring_observation(
             request.reviewer, request.notes, request.corrected_value,
             request.corrected_source_reference, request.corrected_method,
         )
-        saved = update_monitoring_record(plan_id, revised, request.expected_version)
+        saved = update_monitoring_record(
+            plan_id, revised, request.expected_version, allow_observation_review=True,
+        )
     except KeyError as error:
         raise HTTPException(status_code=404, detail="Indicator or observation not found") from error
     except MonitoringRecordConflict as error:
