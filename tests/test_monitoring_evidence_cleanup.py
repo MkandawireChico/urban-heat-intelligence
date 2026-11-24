@@ -190,3 +190,58 @@ def test_restore_refuses_corrupt_backup_and_existing_destination(tmp_path, monke
     with pytest.raises(MonitoringEvidenceError, match="verification failed"):
         restore_evidence_backup_to_staging(tmp_path / "backup", tmp_path / "restore")
     assert not (tmp_path / "restore").exists()
+
+
+
+def test_restore_rejects_metadata_event_chain_tampering(tmp_path, monkeypatch):
+    import sqlite3
+    import pytest
+    from heatadapt.monitoring_evidence import (
+        MonitoringEvidenceError, create_evidence_backup,
+        register_observation_attachment, restore_evidence_backup_to_staging,
+    )
+    from heatadapt.monitoring_store import create_monitoring_record
+
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "monitoring.sqlite3"))
+    root = tmp_path / "live-evidence"
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(root))
+    manifest = {
+        "schema_version": "1.0", "plan_id": "tampered-chain-plan",
+        "intervention_id": "shade", "site_id": "site-01", "decision_id": None,
+        "feasibility_assessment_id": "feasibility-01", "geography": "Blantyre",
+        "boundary_version": "provisional", "evidence_references": [],
+        "indicators": [{
+            "indicator_id": "OUT-01", "indicator_type": "output", "name": "Trees",
+            "unit": "count", "measurement_method": "Count", "data_source": "Register",
+            "collection_frequency": "Monthly", "responsible_party": "Team",
+            "target_direction": "higher",
+            "baseline": {"status": "unavailable", "date": None, "value": None, "source_reference": None},
+            "target": {"date": "2027-01-01", "value": 10, "rationale": "Plan"},
+            "observations": [{
+                "date": "2026-05-01", "value": 1,
+                "verification_status": "recorded_unverified",
+                "source_reference": "register", "verification_method": "Count",
+            }],
+        }],
+    }
+    create_monitoring_record(manifest)
+    register_observation_attachment(
+        "tampered-chain-plan", "OUT-01", "2026-05-01", "source.pdf",
+        "application/pdf", b"%PDF-1.7\\nsource", "Source", "Officer",
+        expected_version=1,
+    )
+    database = root / "evidence.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("DROP TRIGGER observation_evidence_events_no_update")
+    connection.execute(
+        "UPDATE observation_evidence_events SET metadata_json = ?",
+        ('{"attachment_id":"forged"}',),
+    )
+    connection.commit()
+    connection.close()
+    create_evidence_backup(tmp_path / "backup")
+    with pytest.raises(MonitoringEvidenceError, match="metadata history failed"):
+        restore_evidence_backup_to_staging(
+            tmp_path / "backup", tmp_path / "restored-evidence",
+        )
+    assert not (tmp_path / "restored-evidence").exists()
