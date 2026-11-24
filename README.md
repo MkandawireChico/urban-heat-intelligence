@@ -517,3 +517,6 @@ Evidence recovery also verifies each referenced monitoring plan's append-only hi
 
 
 Evidence backup assessment now emits a unified recovery summary with evidence object integrity, attachment metadata-chain integrity, cross-store observation linkage, monitoring plan/event counts and a deterministic fingerprint of the read-only monitoring database snapshot. The monitoring-plan database remains a separate backup responsibility.
+
+
+Recovery timing note: evidence backup and monitoring database snapshots are separate, not atomic across stores. Pause writes to both stores during a controlled recovery assessment and repeat checks after any changes.
