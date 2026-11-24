@@ -535,13 +535,7 @@ def test_observation_review_api_preserves_verification_and_correction_history(
     accepted = client.post(endpoint, json={
         "action": "accept", "reviewer": "Quality Officer",
         "notes": "Matched against the signed register.", "expected_version": 1,
-        "review_checklist": {
-            "source_material_examined": True,
-            "site_and_date_match": True,
-            "indicator_and_unit_match": True,
-            "method_matches_indicator": True,
-            "transcription_reconciled": True,
-        },
+        "review_checklist": EVIDENCE_CHECKLIST,
     })
     assert accepted.status_code == 200
     assert accepted.json()["manifest"]["indicators"][0]["observations"][0]["verified_by"] == "Quality Officer"
