@@ -480,3 +480,6 @@ Saved monitoring plans now have a reproducible PDF report download in the Monito
 PDF reports and ZIP audit exports now share a frozen plan/version-history snapshot. Both downloads expose a snapshot ID, record version and record hash. The PDF and ZIP manifest retain this identity for cross-checking. The report-consistency API also lists observation verification counts, attachment checksums, integrity states and orphan references. See [Intervention Monitoring](docs/INTERVENTION_MONITORING.md) and [API documentation](docs/API.md).
 
 The plan snapshot is atomic within the monitoring SQLite database. Evidence attachments use a separate store, so their inventory is independently checked rather than claimed as a cross-database atomic transaction. There is no CSV report export yet. Snapshot IDs and SHA-256 checksums do not authenticate authors or source measurements.
+
+
+The monitoring audit verifier now checks snapshot identity and observation-count consistency independently of the ZIP checksum inventory. PDF metadata also carries the shared plan snapshot identity.
