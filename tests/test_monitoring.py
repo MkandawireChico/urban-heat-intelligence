@@ -256,6 +256,13 @@ def test_observation_acceptance_rejects_already_reviewed_observation() -> None:
     with pytest.raises(MonitoringError, match="Only unverified"):
         apply_observation_review(
             data, "OUT-01", "2026-02-01", "accept", "Reviewer B", "Second approval.",
+            review_checklist={
+                "source_material_examined": True,
+                "site_and_date_match": True,
+                "indicator_and_unit_match": True,
+                "method_matches_indicator": True,
+                "transcription_reconciled": True,
+            },
         )
 
 
