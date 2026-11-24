@@ -7,6 +7,7 @@ import io
 import json
 import re
 import zipfile
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
@@ -144,7 +145,7 @@ def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
             "missing_objects": sum(row["integrity_status"] == "missing_object" for row in integrity_rows),
             "checksum_failures": sum(row["integrity_status"] == "checksum_mismatch" for row in integrity_rows),
             "unsupported_types": sum(row["integrity_status"] == "unsupported_type" for row in integrity_rows),
-            "duplicate_files": sum(row["duplicate_checksum"] for row in integrity_rows),
+            "duplicate_files": sum(\n                count - 1 for count in Counter(row["sha256"] for row in integrity_rows).values()\n                if count > 1\n            ),
             "orphan_attachments": sum(not row["observation_reference_exists"] for row in integrity_rows),
             "omitted_from_export": sum(item["archive_status"] != "included_checksum_verified" for item in attachment_manifest),
         },
@@ -234,8 +235,14 @@ def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
         ],
     }
     entries["audit/export-manifest.json"] = _json_bytes(export_manifest)
+    package_checksums = {
+        **checksums,
+        "audit/export-manifest.json": hashlib.sha256(
+            entries["audit/export-manifest.json"]
+        ).hexdigest(),
+    }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\n" for name, digest in sorted(checksums.items())
+        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
     ).encode("utf-8")
 
     buffer = io.BytesIO()
