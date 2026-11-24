@@ -373,3 +373,10 @@ PDF document metadata includes the plan ID, snapshot ID, record version and reco
 The snapshot ID also includes the captured latest alert-review dispositions. The ZIP verifier recomputes this component from `audit/reviewer-decisions.json`, so a modified reviewer-disposition inventory invalidates the snapshot identity even if plan version and history hashes remain unchanged.
 
 Monitoring report endpoints expose three identity headers: `X-Monitoring-Snapshot-ID`, `X-Monitoring-Evidence-Snapshot-ID` and `X-Monitoring-Report-Snapshot-ID`. The PDF metadata and ZIP export manifest carry the same identifiers. Evidence metadata and event rows are captured in one evidence-database read transaction. File bytes are read and hashed once; ZIP assembly uses the captured bytes. The ZIP verifier recomputes the evidence inventory digest and combined report identity. The plan and evidence databases remain separate transactional stores, so this contract does not claim a globally atomic snapshot.
+
+
+### Evidence attachment upload concurrency
+
+`POST /api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/evidence`
+
+The multipart form requires `expected_version` alongside the file, source description and uploader name. The client must submit the plan version displayed when the attachment form was loaded. A stale version returns HTTP 409 and creates no attachment metadata record. Reload the plan before retrying. The server also rechecks the plan fingerprint during registration to detect a revision that races with the upload. These checks do not create a transaction spanning the monitoring database, evidence database and filesystem.
