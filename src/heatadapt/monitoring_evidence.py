@@ -4,6 +4,7 @@ Attachments are provenance records, not independently verified evidence.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -719,3 +720,111 @@ def capture_plan_evidence_snapshot(
             "Checksums establish byte integrity, not source authenticity, authorship or measurement truth.",
         ],
     }
+
+
+def inspect_and_cleanup_evidence_storage(
+    minimum_age_hours: float = 24.0,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Inventory orphaned content objects; delete only when explicitly requested."""
+    if not isinstance(minimum_age_hours, (int, float)) or not 24 <= minimum_age_hours <= 8760:
+        raise MonitoringEvidenceError(
+            "Minimum cleanup age must be between 24 and 8,760 hours"
+        )
+    root, _ = _paths()
+    objects_root = root / "objects"
+    objects_root.mkdir(parents=True, exist_ok=True)
+    cutoff = datetime.now(UTC).timestamp() - float(minimum_age_hours) * 3600
+    connection = _connect()
+    candidates: list[tuple[Path, str, int]] = []
+    removed = 0
+    removed_bytes = 0
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        referenced = {
+            row["storage_key"] for row in connection.execute(
+                "SELECT storage_key FROM observation_evidence"
+            ).fetchall()
+        }
+        for path in objects_root.rglob("*"):
+            if path.is_symlink() or not path.is_file():
+                continue
+            relative = path.relative_to(objects_root).as_posix()
+            is_temporary = path.name.endswith(".tmp") and path.name.startswith(".")
+            is_unreferenced_object = relative not in referenced and re.fullmatch(
+                r"[0-9a-f]{2}/[0-9a-f]{64}", relative
+            ) is not None
+            if not (is_temporary or is_unreferenced_object):
+                continue
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                continue
+            if stat.st_mtime > cutoff:
+                continue
+            reason = "stale_temporary_upload" if is_temporary else "unreferenced_object"
+            candidates.append((path, reason, stat.st_size))
+        if apply:
+            for path, _, size in candidates:
+                try:
+                    path.unlink()
+                    removed += 1
+                    removed_bytes += size
+                except FileNotFoundError:
+                    continue
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+    return {
+        "report_type": "monitoring_evidence_storage_cleanup",
+        "mode": "applied" if apply else "dry_run",
+        "minimum_age_hours": float(minimum_age_hours),
+        "candidate_count": len(candidates),
+        "candidate_bytes": sum(item[2] for item in candidates),
+        "removed_count": removed,
+        "removed_bytes": removed_bytes,
+        "candidates": [
+            {
+                "storage_path": path.relative_to(root).as_posix(),
+                "reason": reason,
+                "byte_size": size,
+            }
+            for path, reason, size in candidates
+        ],
+        "limitations": [
+            "Only unreferenced SHA-256 object paths and stale temporary upload files are considered.",
+            "A minimum age of at least 24 hours protects ordinary in-flight uploads.",
+            "The evidence database write lock prevents metadata registration commits during inventory and deletion.",
+            "The monitoring database and filesystem do not share an atomic transaction.",
+            "Dry-run is the default; deletion requires explicit apply mode.",
+            "Back up the evidence database and object store before cleanup.",
+        ],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Safely inventory or remove stale unreferenced monitoring evidence objects."
+    )
+    parser.add_argument("--minimum-age-hours", type=float, default=24.0)
+    parser.add_argument(
+        "--apply", action="store_true",
+        help="Delete listed candidates. Without this flag, only report candidates.",
+    )
+    args = parser.parse_args()
+    try:
+        report = inspect_and_cleanup_evidence_storage(
+            minimum_age_hours=args.minimum_age_hours,
+            apply=args.apply,
+        )
+    except (OSError, ValueError, sqlite3.Error) as error:
+        parser.exit(1, f"Evidence cleanup failed: {error}\\n")
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
