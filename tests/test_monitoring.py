@@ -8,6 +8,14 @@ import pytest
 from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
 from heatadapt.monitoring_verification import apply_observation_review
 
+EVIDENCE_CHECKLIST = {
+    "source_material_examined": True,
+    "site_and_date_match": True,
+    "indicator_and_unit_match": True,
+    "method_matches_indicator": True,
+    "transcription_reconciled": True,
+}
+
 
 def manifest() -> dict[str, object]:
     return {
@@ -99,7 +107,7 @@ def test_observation_does_not_auto_calculate_target_attainment() -> None:
     data["indicators"][0]["observations"] = [{
         "date": "2026-02-01", "value": 120, "verification_status": "verified",
         "source_reference": "field-log", "verification_method": "Independent document review",
-        "verified_by": "Reviewer A",
+        "verified_by": "Reviewer A", "review_checklist": EVIDENCE_CHECKLIST,
     }]
     result = assess_monitoring_plan(data)
     assert result["indicators"][0]["target_attainment"] == "not_assessed"
@@ -210,6 +218,7 @@ def test_observation_rejection_is_preserved_and_not_counted_as_verified() -> Non
     }]
     revised = apply_observation_review(
         data, "OUT-01", "2026-02-01", "reject", "Reviewer B", "Source register does not support count.",
+        review_checklist=None,
     )
     assessment = assess_monitoring_plan(revised)
     assert assessment["indicators"][0]["observations"][0]["verification_status"] == "rejected"
@@ -222,7 +231,7 @@ def test_observation_correction_preserves_previous_measurement_and_resets_verifi
     data["indicators"][0]["observations"] = [{
         "date": "2026-02-01", "value": 12, "verification_status": "verified",
         "source_reference": "field-log:001", "verification_method": "Register inspection",
-        "verified_by": "Reviewer A",
+        "verified_by": "Reviewer A", "review_checklist": EVIDENCE_CHECKLIST,
     }]
     revised = apply_observation_review(
         data, "OUT-01", "2026-02-01", "correct", "Reviewer C",
@@ -251,7 +260,7 @@ def test_observation_acceptance_rejects_already_reviewed_observation() -> None:
     data["indicators"][0]["observations"] = [{
         "date": "2026-02-01", "value": 12, "verification_status": "verified",
         "source_reference": "field-log:001", "verification_method": "Register inspection",
-        "verified_by": "Reviewer A",
+        "verified_by": "Reviewer A", "review_checklist": EVIDENCE_CHECKLIST,
     }]
     with pytest.raises(MonitoringError, match="Only unverified"):
         apply_observation_review(
