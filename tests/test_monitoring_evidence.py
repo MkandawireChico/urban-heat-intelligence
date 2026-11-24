@@ -5,6 +5,7 @@ import sqlite3
 
 import pytest
 
+from heatadapt import monitoring_evidence as evidence_module
 from heatadapt.monitoring_evidence import (
     MonitoringEvidenceError,
     list_observation_attachments,
@@ -138,3 +139,62 @@ def test_evidence_metadata_event_log_is_append_only(evidence_environment, tmp_pa
                 (item["attachment_id"],),
             )
     assert verify_observation_evidence_history(item["attachment_id"]) is True
+
+
+
+def test_registration_rolls_back_if_plan_changes_during_upload(
+    evidence_environment, tmp_path, monkeypatch,
+):
+    original_lookup = evidence_module.get_monitoring_record
+    calls = 0
+
+    def changing_lookup(plan_id: str):
+        nonlocal calls
+        calls += 1
+        record = original_lookup(plan_id)
+        if calls >= 2 and record is not None:
+            return {**record, "version": record["version"] + 1}
+        return record
+
+    monkeypatch.setattr(evidence_module, "get_monitoring_record", changing_lookup)
+    with pytest.raises(MonitoringEvidenceError, match="changed during attachment registration"):
+        register_observation_attachment(
+            "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
+            "application/pdf", b"%PDF-1.7\\nsource", "Source record", "Reviewer A",
+        )
+
+    database = tmp_path / "evidence" / "evidence.sqlite3"
+    with sqlite3.connect(database) as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM observation_evidence"
+        ).fetchone()[0]
+    assert count == 0
+
+
+def test_registration_rechecks_plan_before_commit(
+    evidence_environment, tmp_path, monkeypatch,
+):
+    original_lookup = evidence_module.get_monitoring_record
+    calls = 0
+
+    def changing_lookup(plan_id: str):
+        nonlocal calls
+        calls += 1
+        record = original_lookup(plan_id)
+        if calls >= 3 and record is not None:
+            return {**record, "record_hash": "f" * 64}
+        return record
+
+    monkeypatch.setattr(evidence_module, "get_monitoring_record", changing_lookup)
+    with pytest.raises(MonitoringEvidenceError, match="changed while attachment registration"):
+        register_observation_attachment(
+            "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
+            "application/pdf", b"%PDF-1.7\\nsource", "Source record", "Reviewer A",
+        )
+
+    database = tmp_path / "evidence" / "evidence.sqlite3"
+    with sqlite3.connect(database) as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM observation_evidence"
+        ).fetchone()[0]
+    assert count == 0
