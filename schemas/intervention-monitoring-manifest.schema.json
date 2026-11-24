@@ -56,10 +56,32 @@
               "properties": {
                 "date": {"type": "string", "format": "date"},
                 "value": {"type": "number"},
-                "verification_status": {"enum": ["recorded_unverified", "verified"]},
+                "verification_status": {"enum": ["recorded_unverified", "verified", "rejected"]},
                 "source_reference": {"type": "string", "minLength": 1},
                 "verification_method": {"type": "string", "minLength": 1},
                 "verified_by": {"type": ["string", "null"]},
+                "reviewed_by": {"type": ["string", "null"]},
+                "reviewed_at": {"type": ["string", "null"], "format": "date-time"},
+                "review_notes": {"type": ["string", "null"]},
+                "correction_history": {
+                  "type": "array", "maxItems": 50,
+                  "items": {
+                    "type": "object", "additionalProperties": false,
+                    "required": ["previous_value", "corrected_value", "previous_source_reference", "corrected_source_reference", "previous_verification_method", "corrected_method", "corrected_by", "corrected_at", "reason", "previous_verification_status"],
+                    "properties": {
+                      "previous_value": {"type": "number"},
+                      "corrected_value": {"type": "number"},
+                      "previous_source_reference": {"type": "string", "minLength": 1},
+                      "corrected_source_reference": {"type": "string", "minLength": 1},
+                      "previous_verification_method": {"type": "string", "minLength": 1},
+                      "corrected_method": {"type": "string", "minLength": 1},
+                      "corrected_by": {"type": "string", "minLength": 1},
+                      "corrected_at": {"type": "string", "format": "date-time"},
+                      "reason": {"type": "string", "minLength": 1},
+                      "previous_verification_status": {"enum": ["recorded_unverified", "verified", "rejected"]}
+                    }
+                  }
+                },
                 "notes": {"type": ["string", "null"]}
               }
             }
