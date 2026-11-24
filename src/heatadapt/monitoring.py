@@ -203,6 +203,14 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                     _text(correction.get(key), f"{cp}.{key}")
                 if correction.get("previous_verification_status") not in OBSERVATION_STATUSES:
                     raise MonitoringError(f"{cp}.previous_verification_status is invalid")
+                correction_checklist = correction.get("review_checklist")
+                if (
+                    not isinstance(correction_checklist, dict)
+                    or set(correction_checklist) != OBSERVATION_REVIEW_CHECKS
+                    or any(type(value) is not bool for value in correction_checklist.values())
+                    or not all(correction_checklist.values())
+                ):
+                    raise MonitoringError(f"{cp}.review_checklist must confirm all evidence checks")
                 _date(correction["corrected_at"][:10], f"{cp}.corrected_at")
             notes = obs.get("notes")
             if notes is not None and not isinstance(notes, str):
