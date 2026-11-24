@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
-from datetime import UTC, date, datetime
 import math
+from copy import deepcopy
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
@@ -71,7 +71,10 @@ def apply_observation_review(
             or not math.isfinite(corrected_value)
         ):
             raise MonitoringError("corrected_value must be a finite number")
-        if not isinstance(corrected_source_reference, str) or not corrected_source_reference.strip():
+        if (
+            not isinstance(corrected_source_reference, str)
+            or not corrected_source_reference.strip()
+        ):
             raise MonitoringError("corrected_source_reference is required")
         if not isinstance(corrected_method, str) or not corrected_method.strip():
             raise MonitoringError("corrected_method is required")
@@ -97,6 +100,9 @@ def apply_observation_review(
         observation["verified_by"] = None
         observation["reviewed_by"] = reviewer.strip()
         observation["reviewed_at"] = now
-        observation["review_notes"] = f"Corrected; new evidence requires independent review. {notes.strip()}"
+        observation["review_notes"] = (
+            "Corrected; new evidence requires independent review. "
+            f"{notes.strip()}"
+        )
     assess_monitoring_plan(revised)
     return revised
