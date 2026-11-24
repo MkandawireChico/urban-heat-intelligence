@@ -40,16 +40,18 @@ def _json_bytes(value: Any) -> bytes:
     return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
 
 
-def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
-    """Build a ZIP containing one plan's records, evidence and audit metadata."""
-    record = get_monitoring_record(plan_id)
-    if record is None:
+def build_monitoring_audit_export(
+    plan_id: str, snapshot: dict[str, Any] | None = None,
+) -> tuple[str, bytes]:
+    """Build a ZIP from one immutable record/history snapshot."""
+    if snapshot is None:
+        from heatadapt.monitoring_store import get_monitoring_snapshot
+        snapshot = get_monitoring_snapshot(plan_id)
+    if snapshot is None:
         raise KeyError(plan_id)
-    history = get_monitoring_history(plan_id)
-    if history is None:
-        raise MonitoringExportError("Monitoring plan history is unavailable")
-
-    chain_verified = verify_monitoring_history(plan_id)
+    record = snapshot["record"]
+    history = snapshot["history"]
+    chain_verified = snapshot["history_verified"]
     manifest = record["manifest"]
     integrity_global = build_evidence_integrity_report()
     integrity_rows = [
@@ -255,6 +257,8 @@ def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
         "generated_at": generated_at,
         "record_version": record["version"],
         "record_hash": record["record_hash"],
+        "snapshot_id": snapshot["snapshot_id"],
+        "snapshot_captured_at": snapshot["captured_at"],
         "history_chain_verified": chain_verified,
         "entry_count_excluding_export_manifest_and_checksums": len(entries),
         "attachment_count": len(attachment_manifest),
