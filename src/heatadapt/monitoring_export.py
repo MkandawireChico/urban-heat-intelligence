@@ -504,6 +504,43 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         or any(not isinstance(item, dict) for item in attachment_manifest)
     ):
         raise MonitoringExportError("Audit export history or attachment manifest is invalid")
+    evidence_identity_fields = (
+        "attachment_id", "indicator_id", "observation_date", "filename",
+        "media_type", "byte_size", "sha256", "metadata_integrity_status",
+        "integrity_status", "duplicate_checksum", "observation_reference_exists",
+    )
+    evidence_identity_rows = []
+    for item in attachment_manifest:
+        if any(field not in item for field in evidence_identity_fields):
+            raise MonitoringExportError("Attachment manifest lacks evidence snapshot identity fields")
+        evidence_identity_rows.append({
+            field: item[field] for field in evidence_identity_fields
+        })
+    expected_evidence_snapshot_id = hashlib.sha256(
+        json.dumps(
+            {"plan_id": plan_id, "attachments": evidence_identity_rows},
+            sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        ).encode("utf-8")
+    ).hexdigest()
+    evidence_snapshot_id = export_manifest.get("evidence_snapshot_id")
+    evidence_snapshot_captured_at = export_manifest.get("evidence_snapshot_captured_at")
+    report_snapshot_id = export_manifest.get("report_snapshot_id")
+    expected_report_snapshot_id = hashlib.sha256(
+        json.dumps(
+            {
+                "plan_snapshot_id": snapshot_id,
+                "evidence_snapshot_id": expected_evidence_snapshot_id,
+            },
+            sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        ).encode("utf-8")
+    ).hexdigest()
+    if (
+        evidence_snapshot_id != expected_evidence_snapshot_id
+        or not isinstance(evidence_snapshot_captured_at, str)
+        or not evidence_snapshot_captured_at
+        or report_snapshot_id != expected_report_snapshot_id
+    ):
+        raise MonitoringExportError("Export evidence or combined report snapshot identity is inconsistent")
     if (
         export_manifest.get("attachment_count") != len(attachment_manifest)
         or not isinstance(current_record.get("version"), int)
@@ -581,6 +618,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         "monitoring_plan_id": plan_id,
         "record_version": current_record["version"],
         "snapshot_id": snapshot_id,
+        "evidence_snapshot_id": evidence_snapshot_id,
+        "report_snapshot_id": report_snapshot_id,
         "observation_counts": verification_counts,
         "entries_checked": len(expected_names),
         "attachments_included": len(included_paths),
