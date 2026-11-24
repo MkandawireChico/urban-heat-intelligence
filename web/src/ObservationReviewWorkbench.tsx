@@ -80,7 +80,7 @@ export default function ObservationReviewWorkbench() {
     return [plan, indicator, date].join("::");
   }
 
-  function updateDraft(key: string, field: keyof Draft, value: string | boolean) {
+  function updateDraft<K extends keyof Draft>(key: string, field: K, value: Draft[K]) {
     setDrafts(current => ({
       ...current, [key]: { ...(current[key] ?? emptyDraft()), [field]: value },
     }));
