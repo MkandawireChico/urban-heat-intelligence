@@ -371,7 +371,8 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
       <div><strong>{verified}</strong><span>Verified</span></div>
       <div><strong>{rejected}</strong><span>Rejected</span></div>
     </div>
-    {error && <div className="quality-error" role="alert"><AlertCircle size={15}/>{error}</div>}\n    <section className="evidence-integrity-dashboard" aria-label="Evidence integrity summary">
+    {error && <div className="quality-error" role="alert"><AlertCircle size={15}/>{error}</div>}
+    <section className="evidence-integrity-dashboard" aria-label="Evidence integrity summary">
       <div className="evidence-integrity-title">
         <div><strong>Evidence integrity and coverage</strong><span>File integrity and observation review are reported separately.</span></div>
         <span className="observation-evidence-unverified">Screening report · review required</span>
