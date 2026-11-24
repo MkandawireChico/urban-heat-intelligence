@@ -17,6 +17,7 @@ from uuid import uuid4
 from heatadapt.monitoring_store import get_monitoring_record
 
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+MAX_EVIDENCE_SNAPSHOT_BYTES = 100 * 1024 * 1024
 ALLOWED_TYPES = {
     "application/pdf": {".pdf"},
     "image/jpeg": {".jpg", ".jpeg"},
@@ -530,16 +531,14 @@ def capture_plan_evidence_snapshot(
                ORDER BY indicator_id, observation_date, recorded_at, attachment_id""",
             (plan_id,),
         ).fetchall()
-        attachment_ids = [row["attachment_id"] for row in rows]
-        event_rows = []
-        if attachment_ids:
-            placeholders = ",".join("?" for _ in attachment_ids)
-            event_rows = connection.execute(
-                f"""SELECT * FROM observation_evidence_events
-                    WHERE attachment_id IN ({placeholders})
-                    ORDER BY attachment_id, event_id""",
-                attachment_ids,
-            ).fetchall()
+        event_rows = connection.execute(
+            """SELECT events.* FROM observation_evidence_events AS events
+               INNER JOIN observation_evidence AS attachments
+                   ON attachments.attachment_id = events.attachment_id
+               WHERE attachments.plan_id = ?
+               ORDER BY events.attachment_id, events.event_id""",
+            (plan_id,),
+        ).fetchall()
         connection.commit()
     except Exception:
         connection.rollback()
@@ -553,6 +552,7 @@ def capture_plan_evidence_snapshot(
 
     captured: list[dict[str, Any]] = []
     checksum_counts = Counter(row["sha256"] for row in rows)
+    captured_bytes_total = 0
     for row in rows:
         metadata = {
             key: row[key] for key in (
@@ -574,6 +574,8 @@ def capture_plan_evidence_snapshot(
             not in ALLOWED_TYPES.get(row["media_type"], set())
         ):
             content_status = "unsupported_type"
+        elif captured_bytes_total + row["byte_size"] > MAX_EVIDENCE_SNAPSHOT_BYTES:
+            content_status = "capture_limit_exceeded"
         else:
             object_path = root / "objects" / row["storage_key"]
             try:
@@ -597,6 +599,7 @@ def capture_plan_evidence_snapshot(
                     captured_content_sha256 = digest.hexdigest()
                 if content_status == "intact":
                     content = b"".join(chunks)
+                    captured_bytes_total += len(content)
                     if total != row["byte_size"] or captured_content_sha256 != row["sha256"]:
                         content_status = "checksum_mismatch"
                         content = None
@@ -652,7 +655,12 @@ def capture_plan_evidence_snapshot(
             "checksum_failures": sum(item["integrity_status"] == "checksum_mismatch" for item in captured),
             "unsupported_types": sum(item["integrity_status"] == "unsupported_type" for item in captured),
             "unreadable_objects": sum(item["integrity_status"] == "unreadable_object" for item in captured),
-            "oversized_objects": sum(item["integrity_status"] == "oversized_object" for item in captured),
+            "oversized_objects": sum(
+                item["integrity_status"] == "oversized_object" for item in captured
+            ),
+            "capture_limit_exceeded": sum(
+                item["integrity_status"] == "capture_limit_exceeded" for item in captured
+            ),
             "metadata_issues": sum(item["metadata_integrity_status"] != "intact" for item in captured),
             "duplicate_files": sum(
                 item["duplicate_checksum"] for item in captured
