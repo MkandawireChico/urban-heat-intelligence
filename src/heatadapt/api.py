@@ -1708,6 +1708,9 @@ def download_monitoring_report(plan_id: str) -> Response:
             "metadata_mismatches": sum(
                 item["metadata_integrity_status"] == "metadata_mismatch" for item in attachments
             ),
+            "unreadable_objects": evidence_counts["unreadable_objects"],
+            "oversized_objects": evidence_counts["oversized_objects"],
+            "capture_limit_exceeded": evidence_counts["capture_limit_exceeded"],
             "orphan_attachments": evidence_counts["orphan_attachments"],
         },
         "observation_coverage": {
