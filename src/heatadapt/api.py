@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import (
@@ -278,11 +278,11 @@ class ObservationEvidenceChecklist(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    source_material_examined: bool
-    site_and_date_match: bool
-    indicator_and_unit_match: bool
-    method_matches_indicator: bool
-    transcription_reconciled: bool
+    source_material_examined: StrictBool
+    site_and_date_match: StrictBool
+    indicator_and_unit_match: StrictBool
+    method_matches_indicator: StrictBool
+    transcription_reconciled: StrictBool
 
 
 class MonitoringObservationReviewRequest(BaseModel):
