@@ -12,6 +12,10 @@ INDICATOR_TYPES = {"output", "outcome"}
 DIRECTIONS = {"higher", "lower", "monitor_only"}
 BASELINE_STATUSES = {"measured", "unavailable", "not_applicable"}
 OBSERVATION_STATUSES = {"recorded_unverified", "verified", "rejected"}
+OBSERVATION_REVIEW_CHECKS = {
+    "source_material_examined", "site_and_date_match", "indicator_and_unit_match",
+    "method_matches_indicator", "transcription_reconciled",
+}
 REVIEW_CHECKLIST_KEYS = (
     "source_material_examined",
     "site_and_date_match",
@@ -142,6 +146,20 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             reviewed_by = obs.get("reviewed_by")
             reviewed_at = obs.get("reviewed_at")
             review_notes = obs.get("review_notes")
+            review_checklist = obs.get("review_checklist")
+            if review_checklist is not None:
+                if (
+                    not isinstance(review_checklist, dict)
+                    or set(review_checklist) != OBSERVATION_REVIEW_CHECKS
+                    or any(type(value) is not bool for value in review_checklist.values())
+                ):
+                    raise MonitoringError(f"{op}.review_checklist is invalid")
+            if verification == "verified" and (
+                review_checklist is None or not all(review_checklist.values())
+            ):
+                raise MonitoringError(
+                    f"{op}.review_checklist must confirm all evidence checks for verified observations"
+                )
             if verification == "rejected":
                 _text(reviewed_by, f"{op}.reviewed_by")
                 _text(reviewed_at, f"{op}.reviewed_at")
