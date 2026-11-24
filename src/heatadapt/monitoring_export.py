@@ -544,7 +544,7 @@ def main(argv: list[str] | None = None) -> int:
             args.output.write_text(rendered, encoding="utf-8")
         else:
             sys.stdout.write(rendered)
-    except (MonitoringExportError, OSError, UnicodeError, ValueError) as error:
+    except (OSError, ValueError) as error:
         sys.stderr.write(f"Audit export verification failed: {error}\n")
         return 1
     return 0 if report["status"] == "verified" else 2
