@@ -15,10 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from heatadapt.monitoring_evidence import (
-    MonitoringEvidenceError,
-    capture_plan_evidence_snapshot,
-)
+from heatadapt.monitoring_evidence import capture_plan_evidence_snapshot
 
 MAX_EXPORT_BYTES = 100 * 1024 * 1024
 
