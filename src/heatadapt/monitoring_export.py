@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import io
 import json
 import re
+import stat
+import sys
 import zipfile
 from collections import Counter
 from datetime import UTC, datetime
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from heatadapt.monitoring_evidence import (
@@ -255,3 +259,217 @@ def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
             archive.writestr(name, content)
     safe_plan_id = re.sub(r"[^A-Za-z0-9._-]", "_", plan_id)[:100] or "plan"
     return f"monitoring-audit-{safe_plan_id}.zip", buffer.getvalue()
+
+MAX_PACKAGE_UNCOMPRESSED_BYTES = 125 * 1024 * 1024
+MAX_PACKAGE_ENTRIES = 10_000
+_REQUIRED_EXPORT_ENTRIES = {
+    "README.txt", "monitoring/manifest.json", "monitoring/current-record.json",
+    "history/versions.json", "audit/reviewer-decisions.json",
+    "audit/attachment-manifest.json", "audit/integrity-report.json",
+    "audit/export-manifest.json", "SHA256SUMS.txt",
+}
+
+
+def _safe_archive_name(name: str) -> bool:
+    path = PurePosixPath(name)
+    return (
+        bool(name)
+        and not name.startswith("/")
+        and "\\" not in name
+        and "\x00" not in name
+        and all(part not in {"", ".", ".."} for part in path.parts)
+    )
+
+
+def _verify_exported_history(
+    plan_id: str,
+    events: list[dict[str, Any]],
+    current_record: dict[str, Any],
+    current_manifest: dict[str, Any],
+) -> bool:
+    if not events:
+        return False
+    previous_hash = ""
+    for expected_version, event in enumerate(events, start=1):
+        if (
+            event.get("version") != expected_version
+            or event.get("previous_hash") != previous_hash
+        ):
+            return False
+        manifest_json = json.dumps(
+            event.get("manifest"), sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        )
+        assessment_json = json.dumps(
+            event.get("assessment"), sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        )
+        payload = {
+            "plan_id": plan_id, "version": event["version"],
+            "action": event["action"], "manifest_json": manifest_json,
+            "assessment_json": assessment_json, "previous_hash": previous_hash,
+            "recorded_at": event["recorded_at"],
+        }
+        expected_hash = hashlib.sha256(
+            json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            .encode("utf-8")
+        ).hexdigest()
+        if expected_hash != event.get("event_hash"):
+            return False
+        previous_hash = expected_hash
+    latest = events[-1]
+    return (
+        latest.get("event_hash") == current_record.get("record_hash")
+        and latest.get("version") == current_record.get("version")
+        and latest.get("manifest") == current_manifest
+        and latest.get("assessment") == current_record.get("assessment")
+    )
+
+
+def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
+    """Verify package structure, SHA-256 inventory, plan history and attachment links."""
+    path = Path(archive_path).expanduser()
+    if not path.is_file():
+        raise MonitoringExportError("Audit export file does not exist")
+    if path.stat().st_size > MAX_PACKAGE_UNCOMPRESSED_BYTES:
+        raise MonitoringExportError("Audit export exceeds the package size limit")
+    try:
+        with zipfile.ZipFile(path, "r") as archive:
+            infos = archive.infolist()
+            if not infos or len(infos) > MAX_PACKAGE_ENTRIES:
+                raise MonitoringExportError("Audit export has an invalid entry count")
+            names = [item.filename for item in infos]
+            if len(names) != len(set(names)):
+                raise MonitoringExportError("Audit export contains duplicate entry names")
+            total_uncompressed = sum(item.file_size for item in infos)
+            if total_uncompressed > MAX_PACKAGE_UNCOMPRESSED_BYTES:
+                raise MonitoringExportError("Audit export exceeds the uncompressed size limit")
+            for item in infos:
+                mode = item.external_attr >> 16
+                if (
+                    not _safe_archive_name(item.filename)
+                    or stat.S_ISLNK(mode)
+                    or item.flag_bits & 0x1
+                    or item.is_dir()
+                ):
+                    raise MonitoringExportError("Audit export contains an unsafe ZIP entry")
+            entries = {item.filename: archive.read(item) for item in infos}
+    except (zipfile.BadZipFile, OSError, RuntimeError) as error:
+        raise MonitoringExportError(f"Unable to read audit export: {error}") from error
+
+    missing = _REQUIRED_EXPORT_ENTRIES - set(entries)
+    if missing:
+        raise MonitoringExportError(
+            "Audit export is missing required entries: " + ", ".join(sorted(missing))
+        )
+    checksum_lines = entries["SHA256SUMS.txt"].decode("utf-8").splitlines()
+    listed_checksums: dict[str, str] = {}
+    for line in checksum_lines:
+        match = re.fullmatch(r"([0-9a-f]{64})  (.+)", line)
+        if match is None:
+            raise MonitoringExportError("SHA256SUMS.txt contains an invalid line")
+        digest, name = match.groups()
+        if not _safe_archive_name(name) or name == "SHA256SUMS.txt" or name in listed_checksums:
+            raise MonitoringExportError("SHA256SUMS.txt contains an unsafe or duplicate path")
+        listed_checksums[name] = digest
+    expected_names = set(entries) - {"SHA256SUMS.txt"}
+    if set(listed_checksums) != expected_names:
+        raise MonitoringExportError("SHA256SUMS.txt does not cover every package entry exactly once")
+    for name, expected_digest in listed_checksums.items():
+        if hashlib.sha256(entries[name]).hexdigest() != expected_digest:
+            raise MonitoringExportError(f"Package checksum mismatch: {name}")
+
+    try:
+        export_manifest = json.loads(entries["audit/export-manifest.json"])
+        current_record = json.loads(entries["monitoring/current-record.json"])
+        current_manifest = json.loads(entries["monitoring/manifest.json"])
+        history = json.loads(entries["history/versions.json"])
+        attachment_manifest = json.loads(entries["audit/attachment-manifest.json"])
+        integrity_report = json.loads(entries["audit/integrity-report.json"])
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise MonitoringExportError(f"Audit export contains invalid JSON: {error}") from error
+    plan_id = export_manifest.get("monitoring_plan_id")
+    if (
+        not isinstance(plan_id, str) or not plan_id
+        or current_record.get("plan_id") != plan_id
+        or current_manifest.get("plan_id") != plan_id
+        or integrity_report.get("monitoring_plan_id") != plan_id
+    ):
+        raise MonitoringExportError("Audit export plan identifiers do not match")
+    if export_manifest.get("record_version") != current_record.get("version"):
+        raise MonitoringExportError("Export manifest version does not match current record")
+    if export_manifest.get("record_hash") != current_record.get("record_hash"):
+        raise MonitoringExportError("Export manifest record hash does not match current record")
+    declared_checksums = export_manifest.get("checksums_sha256")
+    declared_names = expected_names - {"audit/export-manifest.json"}
+    if not isinstance(declared_checksums, dict) or set(declared_checksums) != declared_names:
+        raise MonitoringExportError("Export manifest checksum inventory is incomplete")
+    if any(declared_checksums[name] != listed_checksums[name] for name in declared_names):
+        raise MonitoringExportError("Export manifest checksum inventory does not match SHA256SUMS.txt")
+
+    if not isinstance(history, list) or not isinstance(attachment_manifest, list):
+        raise MonitoringExportError("Audit export history or attachment manifest is invalid")
+    included_paths: set[str] = set()
+    for attachment in attachment_manifest:
+        archive_name = attachment.get("archive_path")
+        if attachment.get("archive_status") == "included_checksum_verified":
+            if (
+                not isinstance(archive_name, str)
+                or not archive_name.startswith("attachments/")
+                or archive_name not in entries
+                or archive_name in included_paths
+            ):
+                raise MonitoringExportError("Attachment manifest contains an invalid archive path")
+            if hashlib.sha256(entries[archive_name]).hexdigest() != attachment.get("sha256"):
+                raise MonitoringExportError("Included attachment checksum does not match its manifest")
+            included_paths.add(archive_name)
+        elif archive_name is not None:
+            raise MonitoringExportError("Omitted attachment unexpectedly has an archive path")
+    archived_attachments = {
+        name for name in entries if name.startswith("attachments/")
+    }
+    if archived_attachments != included_paths:
+        raise MonitoringExportError("Archive attachment entries do not match the attachment manifest")
+
+    history_verified = _verify_exported_history(
+        plan_id, history, current_record, current_manifest,
+    )
+    if export_manifest.get("history_chain_verified") is not history_verified:
+        history_verified = False
+    return {
+        "report_type": "monitoring_audit_export_verification",
+        "status": "verified" if history_verified else "review_required",
+        "package_checksums_verified": True,
+        "plan_history_chain_verified": history_verified,
+        "monitoring_plan_id": plan_id,
+        "record_version": current_record["version"],
+        "entries_checked": len(expected_names),
+        "attachments_included": len(included_paths),
+        "attachments_omitted": len(attachment_manifest) - len(included_paths),
+        "limitations": [
+            "Package checksums detect changes relative to the included checksum inventory; they do not authenticate the package creator.",
+            "Plan event hashes are verified from the exported event data but are not externally anchored.",
+            "Reviewer and uploader identities remain operator-entered and unauthenticated.",
+        ],
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Verify the checksums and monitoring history in a portable audit ZIP.",
+    )
+    parser.add_argument("archive", type=Path, help="Monitoring audit ZIP package")
+    parser.add_argument("--output", type=Path, help="Optional JSON verification report")
+    args = parser.parse_args(argv)
+    try:
+        report = verify_monitoring_audit_export(args.archive)
+        rendered = json.dumps(report, indent=2, ensure_ascii=False) + "\\n"
+        if args.output is not None:
+            if args.output.exists():
+                raise MonitoringExportError("Output report already exists")
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(rendered, encoding="utf-8")
+        else:
+            sys.stdout.write(rendered)
+    except (MonitoringExportError, OSError, UnicodeError, ValueError) as error:
+        sys.stderr.write(f"Audit export verification failed: {error}\\n")
+        return 1
+    return 0 if report["status"] == "verified" else 2
