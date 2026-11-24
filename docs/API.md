@@ -168,6 +168,13 @@ details in correction history and reset the current observation to
 version. The API rejects stale versions and blocks review when the existing
 hash chain fails verification.
 
+Acceptance and correction also require a `review_checklist` object with five
+boolean fields: `source_material_examined`, `site_and_date_match`,
+`indicator_and_unit_match`, `method_matches_indicator` and
+`transcription_reconciled`. All five must be true. The checklist is stored
+with the observation as a reviewer attestation; it does not mean the API
+inspected or authenticated the referenced source.
+
 ## Persistent intervention monitoring records
 
 | Method | Path | Purpose |
