@@ -13,6 +13,8 @@ from heatadapt.monitoring_store import (
     create_monitoring_record,
     get_monitoring_history,
     get_monitoring_record,
+    get_monitoring_snapshot,
+    record_monitoring_alert_review,
     list_monitoring_records,
     update_monitoring_record,
     verify_monitoring_history,
@@ -138,3 +140,21 @@ def test_persistence_round_trips_multiple_indicator_histories(database) -> None:
     assert len(saved["assessment"]["indicators"]) == 2
     assert saved["assessment"]["indicators"][1]["latest_observation"]["value"] == 2
     assert verify_monitoring_history("persistent-001")
+
+
+
+def test_monitoring_snapshot_freezes_alert_review_dispositions(database) -> None:
+    create_monitoring_record(sample())
+    before_review = get_monitoring_snapshot("persistent-001")
+    assert before_review is not None
+    assert before_review["alert_reviews"] == []
+
+    record_monitoring_alert_review(
+        "alert-001", "persistent-001", "OUT-01",
+        "action_required", "Reviewer A", "Follow-up required.",
+    )
+    after_review = get_monitoring_snapshot("persistent-001")
+    assert after_review is not None
+    assert before_review["alert_reviews"] == []
+    assert len(after_review["alert_reviews"]) == 1
+    assert after_review["alert_reviews"][0]["disposition"] == "action_required"
