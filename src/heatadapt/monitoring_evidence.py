@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -732,6 +733,170 @@ def capture_plan_evidence_snapshot(
     }
 
 
+
+def _sha256_file(path: Path) -> tuple[str, int]:
+    digest = hashlib.sha256()
+    size = 0
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024 * 1024):
+            digest.update(chunk)
+            size += len(chunk)
+    return digest.hexdigest(), size
+
+
+def create_evidence_backup(destination: str | Path) -> dict[str, Any]:
+    """Create a self-contained evidence-store backup and checksum manifest."""
+    root, database = _paths()
+    target = Path(destination).resolve()
+    if target.exists():
+        raise MonitoringEvidenceError("Backup destination already exists")
+    if target == root.resolve() or root.resolve() in target.parents:
+        raise MonitoringEvidenceError("Backup destination must be outside the live evidence store")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(f".{target.name}.{uuid4().hex}.tmp")
+    temporary.mkdir()
+    connection = _connect()
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        backup_db = temporary / "evidence.sqlite3"
+        backup_connection = sqlite3.connect(backup_db)
+        try:
+            connection.backup(backup_connection)
+        finally:
+            backup_connection.close()
+        objects = root / "objects"
+        if objects.exists():
+            shutil.copytree(objects, temporary / "objects", symlinks=False)
+        entries: list[dict[str, Any]] = []
+        for path in sorted(item for item in temporary.rglob("*") if item.is_file()):
+            if path.is_symlink():
+                raise MonitoringEvidenceError("Backup contains an unexpected symbolic link")
+            digest, size = _sha256_file(path)
+            entries.append({
+                "path": path.relative_to(temporary).as_posix(),
+                "sha256": digest,
+                "byte_size": size,
+            })
+        manifest = {
+            "schema_version": "1.0",
+            "backup_type": "monitoring_evidence_store",
+            "created_at": datetime.now(UTC).isoformat(),
+            "file_count": len(entries),
+            "files": entries,
+            "limitations": [
+                "The evidence SQLite database is copied with SQLite's online backup API.",
+                "Object files are copied while evidence metadata writers are blocked.",
+                "The monitoring-plan database is separate and is not included.",
+                "This backup does not establish authenticity or off-site durability.",
+            ],
+        }
+        manifest_path = temporary / "BACKUP-MANIFEST.json"
+        manifest_path.write_text(
+            json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n",
+            encoding="utf-8",
+        )
+        connection.commit()
+        os.replace(temporary, target)
+    except Exception:
+        connection.rollback()
+        shutil.rmtree(temporary, ignore_errors=True)
+        raise
+    finally:
+        connection.close()
+    return {
+        "status": "backup_created",
+        "backup_path": str(target),
+        "manifest_path": str(target / "BACKUP-MANIFEST.json"),
+        "file_count": len(entries),
+        "total_bytes": sum(item["byte_size"] for item in entries),
+    }
+
+
+def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
+    """Verify backup file inventory, byte counts and SHA-256 checksums."""
+    root = Path(backup_path).resolve()
+    manifest_path = root / "BACKUP-MANIFEST.json"
+    if not root.is_dir() or not manifest_path.is_file():
+        raise MonitoringEvidenceError("Backup directory or manifest is missing")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise MonitoringEvidenceError(f"Backup manifest is unreadable: {error}") from error
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("schema_version") != "1.0"
+        or manifest.get("backup_type") != "monitoring_evidence_store"
+        or not isinstance(manifest.get("files"), list)
+    ):
+        raise MonitoringEvidenceError("Backup manifest schema or backup type is invalid")
+    expected: dict[str, dict[str, Any]] = {}
+    for entry in manifest["files"]:
+        if not isinstance(entry, dict):
+            raise MonitoringEvidenceError("Backup manifest contains an invalid file entry")
+        relative = entry.get("path")
+        if (
+            not isinstance(relative, str) or not relative
+            or relative.startswith("/") or "\\\\" in relative
+            or any(part in {"", ".", ".."} for part in relative.split("/"))
+            or relative in expected
+            or not isinstance(entry.get("sha256"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
+            or not isinstance(entry.get("byte_size"), int)
+            or entry["byte_size"] < 0
+        ):
+            raise MonitoringEvidenceError("Backup manifest contains an unsafe or invalid path")
+        expected[relative] = entry
+    actual = {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*")
+        if path.is_file() and path.name != "BACKUP-MANIFEST.json" and not path.is_symlink()
+    }
+    missing = sorted(set(expected) - actual)
+    unexpected = sorted(actual - set(expected))
+    mismatches: list[dict[str, Any]] = []
+    for relative in sorted(set(expected) & actual):
+        path = root / relative
+        digest, size = _sha256_file(path)
+        entry = expected[relative]
+        if digest != entry["sha256"] or size != entry["byte_size"]:
+            mismatches.append({
+                "path": relative,
+                "expected_sha256": entry["sha256"],
+                "actual_sha256": digest,
+                "expected_byte_size": entry["byte_size"],
+                "actual_byte_size": size,
+            })
+    database_path = root / "evidence.sqlite3"
+    database_check = "missing"
+    if database_path.is_file():
+        check = sqlite3.connect(f"file:{database_path}?mode=ro", uri=True)
+        try:
+            result = check.execute("PRAGMA integrity_check").fetchone()
+            database_check = str(result[0]) if result else "no_result"
+        finally:
+            check.close()
+    valid = (
+        not missing and not unexpected and not mismatches
+        and database_check == "ok"
+        and manifest.get("file_count") == len(expected)
+    )
+    return {
+        "status": "verified" if valid else "hold",
+        "backup_path": str(root),
+        "manifest_file_count": len(expected),
+        "missing_files": missing,
+        "unexpected_files": unexpected,
+        "checksum_or_size_mismatches": mismatches,
+        "sqlite_integrity_check": database_check,
+        "limitations": [
+            "A verified backup passed inventory, checksum, size and SQLite structural checks.",
+            "Verification does not prove source authenticity, backup completeness outside this store, or restore success.",
+            "The separate monitoring-plan database is not included.",
+            "Perform a controlled restore drill before relying on this backup for disaster recovery.",
+        ],
+    }
+
+
 def inspect_and_cleanup_evidence_storage(
     minimum_age_hours: float = 24.0,
     apply: bool = False,
@@ -817,23 +982,28 @@ def inspect_and_cleanup_evidence_storage(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Safely inventory or remove stale unreferenced monitoring evidence objects."
+        description="Back up, verify or safely clean the monitoring evidence store."
     )
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--backup-to", type=Path, help="Create a new evidence-store backup directory.")
+    actions.add_argument("--verify-backup", type=Path, help="Verify an existing evidence-store backup.")
+    actions.add_argument("--apply", action="store_true", help="Delete cleanup candidates instead of dry-run.")
     parser.add_argument("--minimum-age-hours", type=float, default=24.0)
-    parser.add_argument(
-        "--apply", action="store_true",
-        help="Delete listed candidates. Without this flag, only report candidates.",
-    )
     args = parser.parse_args()
     try:
-        report = inspect_and_cleanup_evidence_storage(
-            minimum_age_hours=args.minimum_age_hours,
-            apply=args.apply,
-        )
+        if args.backup_to is not None:
+            report = create_evidence_backup(args.backup_to)
+        elif args.verify_backup is not None:
+            report = verify_evidence_backup(args.verify_backup)
+        else:
+            report = inspect_and_cleanup_evidence_storage(
+                minimum_age_hours=args.minimum_age_hours,
+                apply=args.apply,
+            )
     except (OSError, ValueError, sqlite3.Error) as error:
-        parser.exit(1, f"Evidence cleanup failed: {error}\\n")
+        parser.exit(1, f"Evidence storage operation failed: {error}\\n")
     print(json.dumps(report, indent=2, ensure_ascii=False))
-    return 0
+    return 0 if report.get("status") in {None, "backup_created", "verified"} else 1
 
 
 if __name__ == "__main__":
