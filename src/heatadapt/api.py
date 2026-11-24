@@ -1757,6 +1757,24 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
     observation_keys = {
         (item["indicator_id"], item["date"]) for item in observations
     }
+    assessment_summary = snapshot["record"]["assessment"].get("summary", {})
+    observed_verified = sum(
+        item["verification_status"] == "verified" for item in observations
+    )
+    observed_rejected = sum(
+        item["verification_status"] == "rejected" for item in observations
+    )
+    assessment_count_mismatches = []
+    for field, observed in (
+        ("verified_observation_count", observed_verified),
+        ("rejected_observation_count", observed_rejected),
+    ):
+        if assessment_summary.get(field) != observed:
+            assessment_count_mismatches.append({
+                "field": field,
+                "assessment_value": assessment_summary.get(field),
+                "observation_inventory_value": observed,
+            })
     discrepancies = [
         {
             "attachment_id": item["attachment_id"],
@@ -1767,6 +1785,13 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
         for item in attachments
         if (item["indicator_id"], item["observation_date"]) not in observation_keys
     ]
+    discrepancies.extend(
+        {
+            "type": "assessment_observation_count_mismatch",
+            **item,
+        }
+        for item in assessment_count_mismatches
+    )
     discrepancies.extend(
         {
             "attachment_id": item["attachment_id"],
@@ -1813,6 +1838,7 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
         "record_version": snapshot["record"]["version"],
         "record_hash": snapshot["record"]["record_hash"],
         "history_chain_verified": snapshot["history_verified"],
+        "assessment_count_mismatches": assessment_count_mismatches,
         "counts": counts,
         "observations": observations,
         "attachments": [
