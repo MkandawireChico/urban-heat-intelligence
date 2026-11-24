@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import sqlite3
 import zipfile
 
 from fastapi.testclient import TestClient
@@ -107,6 +108,7 @@ def test_monitoring_audit_export_contains_history_evidence_and_checksum_manifest
         attachments = json.loads(archive.read("audit/attachment-manifest.json"))
         assert attachments[0]["attachment_id"] == attachment["attachment_id"]
         assert attachments[0]["archive_status"] == "included_checksum_verified"
+        assert attachments[0]["metadata_integrity_status"] == "intact"
         assert attachments[0]["evidence_status"] == "attached_not_independently_verified"
         source_path = attachments[0]["archive_path"]
         assert archive.read(source_path) == source
@@ -284,3 +286,36 @@ def test_verifier_separates_valid_package_checksums_from_broken_plan_history(
     assert report["package_checksums_verified"] is True
     assert report["plan_history_chain_verified"] is False
     assert report["status"] == "review_required"
+
+def test_audit_export_omits_attachment_with_tampered_metadata(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "metadata-export.sqlite3"))
+    evidence_root = tmp_path / "metadata-export-evidence"
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    client = TestClient(app)
+    plan_id = "metadata-export-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    uploaded = client.post(
+        f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
+        files={"file": ("source.pdf", b"%PDF-1.7\\nsource", "application/pdf")},
+        data={"source_description": "Original register", "uploaded_by": "Officer"},
+    )
+    assert uploaded.status_code == 201
+    attachment_id = uploaded.json()["attachment_id"]
+    with sqlite3.connect(evidence_root / "evidence.sqlite3") as connection:
+        connection.execute(
+            "UPDATE observation_evidence SET source_description = ? WHERE attachment_id = ?",
+            ("Altered register description", attachment_id),
+        )
+
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    assert response.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        manifest = json.loads(archive.read("audit/attachment-manifest.json"))
+        assert manifest[0]["metadata_integrity_status"] == "metadata_mismatch"
+        assert manifest[0]["archive_status"] == "omitted_integrity_error"
+        assert manifest[0]["archive_path"] is None
+        report = json.loads(archive.read("audit/integrity-report.json"))
+        assert report["attachment_integrity"]["metadata_mismatches"] == 1
+        assert report["attachment_integrity"]["omitted_from_export"] == 1
