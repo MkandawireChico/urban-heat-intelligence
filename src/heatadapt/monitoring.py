@@ -140,7 +140,9 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 _text(reviewed_at, f"{op}.reviewed_at")
                 _text(review_notes, f"{op}.review_notes")
                 _date(reviewed_at[:10], f"{op}.reviewed_at")
-            elif reviewed_by is not None and (not isinstance(reviewed_by, str) or not reviewed_by.strip()):
+            elif reviewed_by is not None and (
+                not isinstance(reviewed_by, str) or not reviewed_by.strip()
+            ):
                 raise MonitoringError(f"{op}.reviewed_by must be non-empty text or null")
             if reviewed_at is not None:
                 _text(reviewed_at, f"{op}.reviewed_at")
