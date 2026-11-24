@@ -176,6 +176,18 @@ function ObservationEvidencePanel({
           <span>{item.source_description} · Uploaded by {item.uploaded_by}</span>
           <code>SHA-256: {item.sha256}</code>
           <small>{item.evidence_status.replaceAll("_", " ")} · metadata {item.metadata_integrity_status.replaceAll("_", " ")}</small>
+          <label className="observation-evidence-select">
+            <input
+              type="checkbox"
+              checked={selectedAttachmentIds.includes(item.attachment_id)}
+              onChange={event => onSelectionChange(
+                event.target.checked
+                  ? [...selectedAttachmentIds, item.attachment_id]
+                  : selectedAttachmentIds.filter(id => id !== item.attachment_id),
+              )}
+            />
+            Include this file in the next review decision
+          </label>
         </div>
         <button type="button" disabled={busy} onClick={() => void download(item)}>Download</button>
       </li>)}
