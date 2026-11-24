@@ -794,7 +794,7 @@ def create_evidence_backup(destination: str | Path) -> dict[str, Any]:
         }
         manifest_path = temporary / "BACKUP-MANIFEST.json"
         manifest_path.write_text(
-            json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n",
+            json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
         connection.commit()
