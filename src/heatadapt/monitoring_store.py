@@ -572,6 +572,7 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
         "plan_id": plan_id, "version": record["version"],
         "record_hash": record["record_hash"],
         "history_hashes": [event["event_hash"] for event in events],
+        "alert_reviews": [dict(item) for item in alert_rows],
     }
     snapshot_id = hashlib.sha256(_canonical(snapshot_payload).encode("utf-8")).hexdigest()
     return {
