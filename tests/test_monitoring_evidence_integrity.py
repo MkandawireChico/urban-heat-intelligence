@@ -54,7 +54,7 @@ def test_integrity_report_separates_missing_files_duplicates_and_review_status(i
         register_observation_attachment(
             "integrity-plan", "OUT-01", day, "source.pdf", "application/pdf",
             content, "Signed source register", "Officer", expected_version=1,
-        
+        )
     report = build_evidence_integrity_report()
     assert report["status"] == "review_required"
     assert report["scope"] == {"monitoring_plans": 1, "observations": 2, "attachments": 2}
