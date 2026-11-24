@@ -18,9 +18,7 @@ from typing import Any
 
 from heatadapt.monitoring_evidence import (
     MonitoringEvidenceError,
-    build_evidence_integrity_report,
-    list_plan_observation_attachments,
-    read_observation_attachment,
+    capture_plan_evidence_snapshot,
 )
 
 MAX_EXPORT_BYTES = 100 * 1024 * 1024
@@ -35,7 +33,9 @@ def _json_bytes(value: Any) -> bytes:
 
 
 def build_monitoring_audit_export(
-    plan_id: str, snapshot: dict[str, Any] | None = None,
+    plan_id: str,
+    snapshot: dict[str, Any] | None = None,
+    evidence_snapshot: dict[str, Any] | None = None,
 ) -> tuple[str, bytes]:
     """Build a ZIP from one immutable record/history snapshot."""
     if snapshot is None:
@@ -47,51 +47,48 @@ def build_monitoring_audit_export(
     history = snapshot["history"]
     chain_verified = snapshot["history_verified"]
     manifest = record["manifest"]
-    integrity_global = build_evidence_integrity_report()
-    integrity_rows = [
-        item for item in integrity_global["attachments"]
-        if item["plan_id"] == plan_id
-    ]
-    integrity_by_id = {item["attachment_id"]: item for item in integrity_rows}
+    if evidence_snapshot is None:
+        observation_refs = {
+            (indicator["indicator_id"], observation["date"])
+            for indicator in manifest["indicators"]
+            for observation in indicator["observations"]
+        }
+        evidence_snapshot = capture_plan_evidence_snapshot(
+            plan_id, snapshot["snapshot_id"], observation_refs,
+        )
+    if (
+        evidence_snapshot.get("plan_id") != plan_id
+        or evidence_snapshot.get("plan_snapshot_id") != snapshot["snapshot_id"]
+    ):
+        raise MonitoringExportError("Evidence snapshot does not match the plan snapshot")
 
+    integrity_rows = evidence_snapshot["attachments"]
     attachment_manifest: list[dict[str, Any]] = []
     archive_entries: dict[str, bytes] = {}
     total_attachment_bytes = 0
-    for metadata in list_plan_observation_attachments(plan_id):
-        integrity = integrity_by_id.get(metadata["attachment_id"], {})
-        item = {
-            **metadata,
-            "integrity_status": integrity.get("integrity_status", "not_assessed"),
-            "metadata_integrity_status": integrity.get(
-                "metadata_integrity_status", "not_assessed",
-            ),
-            "duplicate_checksum": integrity.get("duplicate_checksum", False),
-            "observation_reference_exists": integrity.get(
-                "observation_reference_exists", False,
-            ),
-            "archive_path": None,
-            "archive_status": "not_exported",
-        }
-        try:
-            result = read_observation_attachment(metadata["attachment_id"])
-            if result is None:
-                raise MonitoringEvidenceError("Attachment metadata disappeared during export")
-            verified_metadata, content = result
+    for captured in integrity_rows:
+        content = captured.pop("content_bytes", None)
+        item = {**captured, "archive_path": None, "archive_status": "not_exported"}
+        if (
+            captured["integrity_status"] == "intact"
+            and captured["metadata_integrity_status"] == "intact"
+            and captured["observation_reference_exists"]
+            and content is not None
+        ):
             total_attachment_bytes += len(content)
             if total_attachment_bytes > MAX_EXPORT_BYTES:
                 raise MonitoringExportError(
                     "Plan attachments exceed the 100 MiB audit export limit"
                 )
-            archive_path = (
-                f"attachments/{metadata['attachment_id']}_{metadata['filename']}"
-            )
+            archive_path = f"attachments/{captured['attachment_id']}_{captured['filename']}"
             archive_entries[archive_path] = content
             item["archive_path"] = archive_path
             item["archive_status"] = "included_checksum_verified"
-            item["sha256"] = verified_metadata["sha256"]
-        except MonitoringEvidenceError as error:
+        else:
             item["archive_status"] = "omitted_integrity_error"
-            item["archive_error"] = str(error)
+            item["archive_error"] = (
+                "Captured object, metadata history or observation link failed its integrity check"
+            )
         attachment_manifest.append(item)
 
     plan_alert_reviews = snapshot["alert_reviews"]
@@ -136,7 +133,10 @@ def build_monitoring_audit_export(
 
     plan_integrity = {
         "report_type": "monitoring_plan_evidence_integrity",
-        "generated_at": integrity_global["generated_at"],
+        "generated_at": evidence_snapshot["captured_at"],
+        "plan_snapshot_id": snapshot["snapshot_id"],
+        "evidence_snapshot_id": evidence_snapshot["evidence_snapshot_id"],
+        "report_snapshot_id": evidence_snapshot["report_snapshot_id"],
         "monitoring_plan_id": plan_id,
         "status": "review_required",
         "plan_history_chain_verified": chain_verified,
@@ -152,11 +152,7 @@ def build_monitoring_audit_export(
             "unsupported_types": sum(
                 row["integrity_status"] == "unsupported_type" for row in integrity_rows
             ),
-            "duplicate_files": sum(
-                count - 1
-                for count in Counter(row["sha256"] for row in integrity_rows).values()
-                if count > 1
-            ),
+            "duplicate_files": evidence_snapshot["counts"]["duplicate_files"],
             "orphan_attachments": sum(
                 not row["observation_reference_exists"] for row in integrity_rows
             ),
@@ -165,16 +161,13 @@ def build_monitoring_audit_export(
                 for item in attachment_manifest
             ),
             "missing_metadata_events": sum(
-                row["metadata_integrity_status"] == "missing_event"
-                for row in integrity_rows
+                row["metadata_integrity_status"] == "missing_event" for row in integrity_rows
             ),
             "metadata_chain_failures": sum(
-                row["metadata_integrity_status"] == "invalid_event"
-                for row in integrity_rows
+                row["metadata_integrity_status"] == "invalid_event" for row in integrity_rows
             ),
             "metadata_mismatches": sum(
-                row["metadata_integrity_status"] == "metadata_mismatch"
-                for row in integrity_rows
+                row["metadata_integrity_status"] == "metadata_mismatch" for row in integrity_rows
             ),
         },
         "observation_coverage": {
@@ -205,7 +198,12 @@ def build_monitoring_audit_export(
             ),
         },
         "attachment_checks": attachment_manifest,
-        "interpretation_limits": integrity_global["interpretation_limits"],
+        "interpretation_limits": [
+            "Attachment metadata history and file bytes are checked independently of measurement validity.",
+            "A checksum confirms byte integrity, not source authenticity, authorship or measurement truth.",
+            "Duplicate checksums do not prove duplicate observations or fraud.",
+            "The plan and evidence databases do not share an atomic transaction.",
+        ],
     }
 
     generated_at = datetime.now(UTC).isoformat()
@@ -250,6 +248,9 @@ def build_monitoring_audit_export(
         "record_hash": record["record_hash"],
         "snapshot_id": snapshot["snapshot_id"],
         "snapshot_captured_at": snapshot["captured_at"],
+        "evidence_snapshot_id": evidence_snapshot["evidence_snapshot_id"],
+        "evidence_snapshot_captured_at": evidence_snapshot["captured_at"],
+        "report_snapshot_id": evidence_snapshot["report_snapshot_id"],
         "history_chain_verified": chain_verified,
         "entry_count_excluding_export_manifest_and_checksums": len(entries),
         "attachment_count": len(attachment_manifest),
@@ -257,7 +258,9 @@ def build_monitoring_audit_export(
         "attachments_omitted": len(attachment_manifest) - len(archive_entries),
         "checksums_sha256": checksums,
         "limitations": [
-            "Export reflects a point-in-time snapshot and does not lock the source database.",
+            "Plan and evidence records are captured in separate database transactions.",
+            "File bytes are captured and hashed once; the archive contains those captured bytes.",
+            "The combined report snapshot ID binds the plan snapshot ID to the evidence inventory digest.",
             (
                 "A valid hash chain is tamper-evident within the application database, "
                 "not externally anchored."
