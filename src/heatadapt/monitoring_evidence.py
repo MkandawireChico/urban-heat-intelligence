@@ -907,48 +907,175 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
 
 
 
-def _attachment_observation_link_status(rows: list[Any], monitoring_database_path: str | Path | None) -> dict[str, Any]:
-    """Check attachment plan, indicator and observation references."""
+def _attachment_observation_link_status(
+    rows: list[Any], monitoring_database_path: str | Path | None,
+) -> dict[str, Any]:
+    """Verify attachment references and the complete monitoring event chains."""
     configured = os.getenv("HEATADAPT_MONITORING_DB")
-    candidate = Path(monitoring_database_path) if monitoring_database_path is not None else Path(configured) if configured else PROJECT_ROOT / "data" / "intervention_monitoring.sqlite3"
+    candidate = (
+        Path(monitoring_database_path) if monitoring_database_path is not None
+        else Path(configured) if configured
+        else PROJECT_ROOT / "data" / "intervention_monitoring.sqlite3"
+    )
     if not candidate.is_file():
-        return {"status": "not_assessed", "monitoring_database": str(candidate), "attachments_checked": 0, "missing_plans": [], "missing_observations": [], "invalid_manifests": []}
+        return {
+            "status": "not_assessed", "monitoring_database": str(candidate),
+            "attachments_checked": 0, "missing_plans": [],
+            "missing_observations": [], "invalid_manifests": [],
+            "history_checks": [],
+        }
     connection = sqlite3.connect(f"file:{candidate.resolve()}?mode=ro", uri=True)
     connection.row_factory = sqlite3.Row
     try:
-        columns = {item["name"] for item in connection.execute("PRAGMA table_info(monitoring_records)").fetchall()}
-        if not {"plan_id", "manifest_json"}.issubset(columns):
-            return {"status": "invalid_monitoring_database", "monitoring_database": str(candidate), "attachments_checked": 0, "missing_plans": [], "missing_observations": [], "invalid_manifests": ["monitoring_records table or required columns missing"]}
-        records = connection.execute("SELECT plan_id, manifest_json FROM monitoring_records").fetchall()
+        table_names = {
+            item["name"] for item in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        required_tables = {"monitoring_records", "monitoring_events"}
+        if not required_tables.issubset(table_names):
+            return {
+                "status": "invalid_monitoring_database",
+                "monitoring_database": str(candidate),
+                "attachments_checked": 0, "missing_plans": [],
+                "missing_observations": [],
+                "invalid_manifests": ["monitoring records or event table missing"],
+                "history_checks": [],
+            }
+        record_columns = {
+            item["name"] for item in connection.execute(
+                "PRAGMA table_info(monitoring_records)"
+            ).fetchall()
+        }
+        event_columns = {
+            item["name"] for item in connection.execute(
+                "PRAGMA table_info(monitoring_events)"
+            ).fetchall()
+        }
+        if not {"plan_id", "current_version", "current_hash", "manifest_json", "assessment_json"}.issubset(record_columns):
+            raise MonitoringEvidenceError("Monitoring record table is missing history verification columns")
+        if not {"plan_id", "version", "action", "manifest_json", "assessment_json", "previous_hash", "event_hash", "recorded_at"}.issubset(event_columns):
+            raise MonitoringEvidenceError("Monitoring event table is missing required history columns")
+        plan_ids = sorted({row["plan_id"] for row in rows})
+        records = {}
+        event_groups: dict[str, list[Any]] = {}
+        for plan_id in plan_ids:
+            record = connection.execute(
+                "SELECT * FROM monitoring_records WHERE plan_id = ?", (plan_id,)
+            ).fetchone()
+            if record is not None:
+                records[plan_id] = record
+            event_groups[plan_id] = connection.execute(
+                """SELECT version, action, manifest_json, assessment_json,
+                          previous_hash, event_hash, recorded_at
+                   FROM monitoring_events WHERE plan_id = ? ORDER BY version""",
+                (plan_id,),
+            ).fetchall()
+        orphan_events = connection.execute(
+            """SELECT DISTINCT event.plan_id FROM monitoring_events AS event
+               LEFT JOIN monitoring_records AS record ON record.plan_id = event.plan_id
+               WHERE record.plan_id IS NULL ORDER BY event.plan_id"""
+        ).fetchall()
     finally:
         connection.close()
-    manifests = {}
-    invalid = []
-    for record in records:
-        try:
-            value = json.loads(record["manifest_json"])
-            if not isinstance(value, dict) or value.get("plan_id") != record["plan_id"]:
-                raise ValueError("plan identity mismatch")
-            manifests[record["plan_id"]] = value
-        except (TypeError, ValueError, json.JSONDecodeError):
-            invalid.append(record["plan_id"])
-    missing_plans = []
-    missing_observations = []
-    for row in rows:
-        plan_id = row["plan_id"]
-        manifest = manifests.get(plan_id)
-        if manifest is None:
-            if plan_id not in invalid and plan_id not in missing_plans:
-                missing_plans.append(plan_id)
+
+    missing_plans: list[str] = []
+    missing_observations: list[dict[str, str]] = []
+    invalid_manifests: list[str] = []
+    history_checks: list[dict[str, Any]] = []
+    for plan_id in plan_ids:
+        record = records.get(plan_id)
+        events = event_groups.get(plan_id, [])
+        if record is None:
+            missing_plans.append(plan_id)
+            history_checks.append({"plan_id": plan_id, "status": "missing_record", "events_checked": 0})
             continue
-        indicators = manifest.get("indicators")
-        indicator = next((item for item in indicators if isinstance(item, dict) and item.get("indicator_id") == row["indicator_id"]), None) if isinstance(indicators, list) else None
-        observations = indicator.get("observations") if indicator else None
-        exists = isinstance(observations, list) and any(isinstance(item, dict) and item.get("date") == row["observation_date"] for item in observations)
-        if not exists:
-            missing_observations.append({"attachment_id": row["attachment_id"], "plan_id": plan_id, "indicator_id": row["indicator_id"], "observation_date": row["observation_date"]})
-    status = "consistent" if not missing_plans and not missing_observations and not invalid else "review_required"
-    return {"status": status, "monitoring_database": str(candidate), "attachments_checked": len(rows), "missing_plans": sorted(missing_plans), "missing_observations": missing_observations, "invalid_manifests": sorted(set(invalid))}
+        previous_hash = ""
+        valid = bool(events)
+        last_manifest: dict[str, Any] | None = None
+        last_assessment: dict[str, Any] | None = None
+        failure_reason = None
+        for expected_version, event in enumerate(events, start=1):
+            try:
+                manifest = json.loads(event["manifest_json"])
+                assessment = json.loads(event["assessment_json"])
+                if not isinstance(manifest, dict) or not isinstance(assessment, dict):
+                    raise ValueError("event payloads must be JSON objects")
+                if event["version"] != expected_version or event["previous_hash"] != previous_hash:
+                    raise ValueError("event sequence or previous-hash link is invalid")
+                payload = {
+                    "plan_id": plan_id, "version": expected_version,
+                    "action": event["action"],
+                    "manifest_json": _canonical(manifest),
+                    "assessment_json": _canonical(assessment),
+                    "previous_hash": previous_hash,
+                    "recorded_at": event["recorded_at"],
+                }
+                expected_hash = hashlib.sha256(
+                    _canonical(payload).encode("utf-8")
+                ).hexdigest()
+                if expected_hash != event["event_hash"]:
+                    raise ValueError("event hash mismatch")
+                previous_hash = expected_hash
+                last_manifest, last_assessment = manifest, assessment
+            except (TypeError, ValueError, json.JSONDecodeError) as error:
+                valid = False
+                failure_reason = str(error)
+                break
+        try:
+            current_manifest = json.loads(record["manifest_json"])
+            current_assessment = json.loads(record["assessment_json"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            current_manifest, current_assessment = None, None
+        if (
+            not valid or record["current_version"] != len(events)
+            or record["current_hash"] != previous_hash
+            or last_manifest != current_manifest
+            or last_assessment != current_assessment
+        ):
+            valid = False
+            failure_reason = failure_reason or "current record does not match verified event-chain head"
+        history_checks.append({
+            "plan_id": plan_id,
+            "status": "intact" if valid else "failed",
+            "events_checked": len(events),
+            "failure_reason": failure_reason,
+        })
+        if current_manifest is None or current_manifest.get("plan_id") != plan_id:
+            invalid_manifests.append(plan_id)
+            continue
+        indicators = current_manifest.get("indicators")
+        for attachment in (item for item in rows if item["plan_id"] == plan_id):
+            indicator = next(
+                (item for item in indicators if isinstance(item, dict)
+                 and item.get("indicator_id") == attachment["indicator_id"]),
+                None,
+            ) if isinstance(indicators, list) else None
+            observations = indicator.get("observations") if indicator else None
+            exists = isinstance(observations, list) and any(
+                isinstance(item, dict) and item.get("date") == attachment["observation_date"]
+                for item in observations
+            )
+            if not exists:
+                missing_observations.append({
+                    "attachment_id": attachment["attachment_id"],
+                    "plan_id": plan_id,
+                    "indicator_id": attachment["indicator_id"],
+                    "observation_date": attachment["observation_date"],
+                })
+    status = (
+        "consistent" if not missing_plans and not missing_observations
+        and not invalid_manifests and all(item["status"] == "intact" for item in history_checks)
+        and not orphan_events else "review_required"
+    )
+    return {
+        "status": status, "monitoring_database": str(candidate),
+        "attachments_checked": len(rows), "missing_plans": sorted(missing_plans),
+        "missing_observations": missing_observations,
+        "invalid_manifests": sorted(set(invalid_manifests)),
+        "history_checks": history_checks,
+        "orphan_event_plans": [item["plan_id"] for item in orphan_events],
+    }
 
 def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database_path: str | Path | None = None) -> dict[str, Any]:
     """Assess whether a verified evidence backup is ready for an isolated restore drill."""
