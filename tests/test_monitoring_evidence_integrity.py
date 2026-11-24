@@ -53,8 +53,8 @@ def test_integrity_report_separates_missing_files_duplicates_and_review_status(i
     for day in ("2026-05-01", "2026-05-02"):
         register_observation_attachment(
             "integrity-plan", "OUT-01", day, "source.pdf", "application/pdf",
-            content, "Signed source register", "Officer",
-        )
+            content, "Signed source register", "Officer", expected_version=1,
+        
     report = build_evidence_integrity_report()
     assert report["status"] == "review_required"
     assert report["scope"] == {"monitoring_plans": 1, "observations": 2, "attachments": 2}
@@ -69,8 +69,8 @@ def test_integrity_report_separates_missing_files_duplicates_and_review_status(i
 def test_integrity_report_flags_missing_object_and_checksum_failure(integrity_environment):
     item = register_observation_attachment(
         "integrity-plan", "OUT-01", "2026-05-01", "source.pdf",
-        "application/pdf", b"%PDF-1.7\\noriginal", "Source", "Officer",
-    )
+        "application/pdf", b"%PDF-1.7\\noriginal", "Source", "Officer", expected_version=1,
+    
     root = integrity_environment / "evidence" / "objects"
     stored = root / item["sha256"][:2] / item["sha256"]
     stored.write_bytes(b"%PDF-1.7\\ntampered")
