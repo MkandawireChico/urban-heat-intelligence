@@ -1225,6 +1225,7 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
 def restore_evidence_backup_to_staging(
     backup_path: str | Path,
     destination: str | Path,
+    monitoring_database_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Restore a verified evidence backup into a new isolated staging directory."""
     source = Path(backup_path).resolve()
@@ -1301,7 +1302,7 @@ def restore_evidence_backup_to_staging(
             raise MonitoringEvidenceError(
                 "Restored evidence database contains metadata events without attachment records"
             )
-        observation_link_assessment = _attachment_observation_link_status(rows, None)
+        observation_link_assessment = _attachment_observation_link_status(rows, monitoring_database_path)
         if observation_link_assessment["status"] != "consistent":
             raise MonitoringEvidenceError("Attachment references do not match monitoring-plan records")
         checked_objects = 0
@@ -1345,6 +1346,16 @@ def restore_evidence_backup_to_staging(
         "attachment_metadata_chains_verified": checked_objects,
         "orphan_metadata_event_attachments": orphan_event_ids,
         "observation_link_assessment": observation_link_assessment,
+        "recovery_summary": {
+            "overall_status": "staged_restore_verified",
+            "evidence_backup_status": staged_verification["status"],
+            "attachment_objects_checked": checked_objects,
+            "attachment_metadata_chains_verified": checked_objects,
+            "monitoring_link_status": observation_link_assessment["status"],
+            "monitoring_plans_checked": observation_link_assessment["monitoring_plans_checked"],
+            "monitoring_events_checked": observation_link_assessment["monitoring_events_checked"],
+            "monitoring_snapshot_sha256": observation_link_assessment["monitoring_snapshot_sha256"],
+        },
         "sqlite_integrity_check": staged_verification["sqlite_integrity_check"],
         "activation_performed": False,
         "limitations": [
@@ -1465,9 +1476,9 @@ def main() -> int:
         elif args.restore_to is not None:
             if args.from_backup is None:
                 parser.error("--restore-to requires --from-backup")
-            if args.monitoring_database is not None:
-                os.environ["HEATADAPT_MONITORING_DB"] = str(args.monitoring_database)
-            report = restore_evidence_backup_to_staging(args.from_backup, args.restore_to)
+            report = restore_evidence_backup_to_staging(
+                args.from_backup, args.restore_to, args.monitoring_database
+            )
         else:
             if args.from_backup is not None:
                 parser.error("--from-backup is only valid with --restore-to")
