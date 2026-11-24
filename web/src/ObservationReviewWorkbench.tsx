@@ -37,7 +37,6 @@ const EVIDENCE_CHECKS = [
   { key: "method_matches_indicator", label: "The recorded measurement method is appropriate and reproducible." },
   { key: "transcription_reconciled", label: "The entered value matches the source or the documented correction." },
 ] as const;
-type EvidenceCheckKey = keyof EvidenceChecklist;
 type Draft = {
   reviewer: string; notes: string; corrected_value: string;
   corrected_source_reference: string; corrected_method: string;
