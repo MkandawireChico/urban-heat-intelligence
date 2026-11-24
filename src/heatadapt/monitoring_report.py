@@ -362,6 +362,14 @@ def build_monitoring_pdf_report(
         story.append(Spacer(1, 1.5 * mm))
 
     def footer(canvas: Any, document: Any) -> None:
+        canvas.setSubject(
+            f"Snapshot ID: {record.get('snapshot_id', 'not-recorded')}; "
+            f"record version: {record['version']}; record hash: {record['record_hash']}"
+        )
+        canvas.setKeywords(
+            f"plan_id={record['plan_id']};snapshot_id={record.get('snapshot_id', 'not-recorded')};"
+            f"record_version={record['version']};record_hash={record['record_hash']}"
+        )
         canvas.saveState()
         canvas.setFont("Helvetica", 7)
         canvas.setFillColor(colors.HexColor("#64748b"))
