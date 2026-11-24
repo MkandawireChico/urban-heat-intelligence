@@ -160,8 +160,18 @@ def build_monitoring_pdf_report(
         ]))
         story.append(KeepTogether([
             Paragraph(" | ".join(header), styles["BodyText"]),
-            Paragraph(f"Measurement method: {_safe(indicator['measurement_method'])}", styles["SmallNote"]),
+            Paragraph(
+                f"Measurement method: {_safe(indicator['measurement_method'])} | "
+                f"Data source: {_safe(indicator['data_source'])} | "
+                f"Responsible: {_safe(indicator['responsible_party'])}",
+                styles["SmallNote"],
+            ),
             detail_table,
+            Paragraph(
+                f"Baseline source: {_safe(baseline.get('source_reference'))} | "
+                f"Target rationale: {_safe(target.get('rationale'))}",
+                styles["SmallNote"],
+            ),
         ]))
         if observations:
             rows: list[list[Any]] = [[
@@ -169,7 +179,7 @@ def build_monitoring_pdf_report(
             ]]
             for observation in observations:
                 reviewer = observation.get("reviewed_by") or observation.get("verified_by")
-                decision = observation.get("review_notes") or observation.get("review_notes")
+                decision = observation.get("review_notes") or observation.get("notes")
                 rows.append([
                     _safe(observation["date"]),
                     _number(observation["value"], indicator["unit"]),
