@@ -142,6 +142,9 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 _date(reviewed_at[:10], f"{op}.reviewed_at")
             elif reviewed_by is not None and (not isinstance(reviewed_by, str) or not reviewed_by.strip()):
                 raise MonitoringError(f"{op}.reviewed_by must be non-empty text or null")
+            if reviewed_at is not None:
+                _text(reviewed_at, f"{op}.reviewed_at")
+                _date(reviewed_at[:10], f"{op}.reviewed_at")
             if review_notes is not None and not isinstance(review_notes, str):
                 raise MonitoringError(f"{op}.review_notes must be text or null")
             corrections = obs.get("correction_history", [])
@@ -151,10 +154,18 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 raise MonitoringError(f"{op}.correction_history exceeds 50 entries")
             for correction_index, correction in enumerate(corrections):
                 cp = f"{op}.correction_history[{correction_index}]"
+                if not isinstance(correction, dict):
+                    raise MonitoringError(f"{cp} must be an object")
                 _number(correction.get("previous_value"), f"{cp}.previous_value")
                 _number(correction.get("corrected_value"), f"{cp}.corrected_value")
-                for key in ("corrected_by", "corrected_at", "reason", "previous_source_reference", "previous_verification_method"):
+                for key in (
+                    "corrected_by", "corrected_at", "reason",
+                    "previous_source_reference", "corrected_source_reference",
+                    "previous_verification_method", "corrected_method",
+                ):
                     _text(correction.get(key), f"{cp}.{key}")
+                if correction.get("previous_verification_status") not in OBSERVATION_STATUSES:
+                    raise MonitoringError(f"{cp}.previous_verification_status is invalid")
                 _date(correction["corrected_at"][:10], f"{cp}.corrected_at")
             notes = obs.get("notes")
             if notes is not None and not isinstance(notes, str):
