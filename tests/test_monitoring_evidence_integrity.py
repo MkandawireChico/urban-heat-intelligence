@@ -70,7 +70,7 @@ def test_integrity_report_flags_missing_object_and_checksum_failure(integrity_en
     item = register_observation_attachment(
         "integrity-plan", "OUT-01", "2026-05-01", "source.pdf",
         "application/pdf", b"%PDF-1.7\\noriginal", "Source", "Officer", expected_version=1,
-    
+    )
     root = integrity_environment / "evidence" / "objects"
     stored = root / item["sha256"][:2] / item["sha256"]
     stored.write_bytes(b"%PDF-1.7\\ntampered")
