@@ -582,3 +582,88 @@ def test_monitoring_plan_creation_rejects_preverified_observations(
     }]
     response = client.post("/api/v1/monitoring-plans", json={"manifest": data})
     assert response.status_code == 422
+
+def test_observation_review_api_accepts_rejects_and_corrects_with_version_history(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "review-history.sqlite3"))
+    client = TestClient(app)
+    data = manifest("review-history")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 14,
+        "verification_status": "recorded_unverified",
+        "source_reference": "site-register:page-4",
+        "verification_method": "Initial transcription",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    endpoint = "/api/v1/monitoring-plans/review-history/observations/OUT-1/2026-11-20/review"
+
+    direct = manifest("review-history")
+    direct["indicators"][0]["observations"] = [{
+        **data["indicators"][0]["observations"][0],
+        "verification_status": "verified", "verified_by": "Unapproved editor",
+    }]
+    assert client.put(
+        "/api/v1/monitoring-plans/review-history",
+        json={"manifest": direct, "expected_version": 1},
+    ).status_code == 422
+
+    accepted = client.post(endpoint, json={
+        "action": "accept", "reviewer": "Quality Officer",
+        "notes": "Matched to the signed site register.", "expected_version": 1,
+    })
+    assert accepted.status_code == 200
+    assert accepted.json()["manifest"]["indicators"][0]["observations"][0]["verified_by"] == "Quality Officer"
+
+    corrected = client.post(endpoint, json={
+        "action": "correct", "reviewer": "Data Supervisor",
+        "notes": "Transcription error confirmed from original register.",
+        "expected_version": 2, "corrected_value": 12,
+        "corrected_source_reference": "site-register:page-4-line-2",
+        "corrected_method": "Recounted against the original register",
+    })
+    assert corrected.status_code == 200
+    row = corrected.json()["manifest"]["indicators"][0]["observations"][0]
+    assert row["value"] == 12
+    assert row["verification_status"] == "recorded_unverified"
+    assert row["correction_history"][0]["previous_value"] == 14
+    history = client.get("/api/v1/monitoring-plans/review-history/history").json()
+    assert history["verified"] is True
+    assert len(history["events"]) == 3
+
+
+def test_observation_rejection_and_preverified_creation_are_blocked_or_recorded(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "review-reject.sqlite3"))
+    client = TestClient(app)
+    preverified = manifest("preverified-review")
+    preverified["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 0, "verification_status": "verified",
+        "verified_by": "Submitter", "source_reference": "register",
+        "verification_method": "Manual count",
+    }]
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": preverified},
+    ).status_code == 422
+
+    data = manifest("review-reject")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 0,
+        "verification_status": "recorded_unverified",
+        "source_reference": "site-register:page-8",
+        "verification_method": "Manual count",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    rejected = client.post(
+        "/api/v1/monitoring-plans/review-reject/observations/OUT-1/2026-11-20/review",
+        json={
+            "action": "reject", "reviewer": "Quality Officer",
+            "notes": "Source register does not support the recorded count.",
+            "expected_version": 1,
+        },
+    )
+    assert rejected.status_code == 200
+    assessment = rejected.json()["assessment"]
+    assert assessment["summary"]["rejected_observation_count"] == 1
+    assert assessment["summary"]["verified_observation_count"] == 0
