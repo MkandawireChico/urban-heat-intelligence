@@ -94,7 +94,7 @@ def test_monitoring_audit_export_contains_history_evidence_and_checksum_manifest
         assert len(history) == 2
         decisions = json.loads(archive.read("audit/reviewer-decisions.json"))
         review = decisions["plan_history_events"][1]["observation_review_decisions"][0]
-        assert review["reviewer"] == "Reviewer A"
+        assert review["reviewed_by"] == "Reviewer A"
         assert review["verification_status"] == "verified"
         assert review["review_checklist"]["source_material_examined"] is True
 
