@@ -297,6 +297,7 @@ class MonitoringObservationReviewRequest(BaseModel):
     corrected_value: float | None = None
     corrected_source_reference: str | None = Field(default=None, max_length=1000)
     corrected_method: str | None = Field(default=None, max_length=2000)
+    reviewed_attachment_ids: list[str] = Field(default_factory=list, max_length=10)
 
 
 class InterventionResponse(BaseModel):
@@ -1575,17 +1576,43 @@ def review_monitoring_observation(
             detail="Monitoring plan changed; reload before reviewing this observation",
         )
     try:
+        if len(set(request.reviewed_attachment_ids)) != len(request.reviewed_attachment_ids):
+            raise MonitoringError("reviewed_attachment_ids must be unique")
+        available = {
+            item["attachment_id"]: item
+            for item in list_observation_attachments(plan_id, indicator_id, observation_date)
+        }
+        reviewed_attachments: list[dict[str, Any]] = []
+        for attachment_id in request.reviewed_attachment_ids:
+            if attachment_id not in available:
+                raise MonitoringError(
+                    f"Attachment {attachment_id} is not linked to this observation"
+                )
+            verified_attachment = read_observation_attachment(attachment_id)
+            if verified_attachment is None:
+                raise MonitoringEvidenceError("Selected attachment no longer exists")
+            metadata, _content = verified_attachment
+            reviewed_attachments.append({
+                "attachment_id": metadata["attachment_id"],
+                "filename": metadata["filename"],
+                "media_type": metadata["media_type"],
+                "sha256": metadata["sha256"],
+                "checksum_verified_at": datetime.now(UTC).isoformat(),
+            })
         revised = apply_observation_review(
             record["manifest"], indicator_id, observation_date, request.action,
             request.reviewer, request.notes, request.corrected_value,
             request.corrected_source_reference, request.corrected_method,
             request.review_checklist.model_dump() if request.review_checklist is not None else None,
+            reviewed_attachments,
         )
         saved = update_monitoring_record(
             plan_id, revised, request.expected_version, allow_observation_review=True,
         )
     except KeyError as error:
         raise HTTPException(status_code=404, detail="Indicator or observation not found") from error
+    except MonitoringEvidenceError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
     except MonitoringRecordConflict as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     except MonitoringError as error:
@@ -1595,6 +1622,7 @@ def review_monitoring_observation(
         "review_action": request.action,
         "reviewer": request.reviewer.strip(),
         "review_note": request.notes.strip(),
+        "reviewed_attachment_count": len(reviewed_attachments),
     }
 
 
