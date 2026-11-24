@@ -180,11 +180,14 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         rows.sort(key=lambda row: row["date"])
         verified = sum(row["verification_status"] == "verified" for row in rows)
         rejected = sum(row["verification_status"] == "rejected" for row in rows)
+        unverified = sum(row["verification_status"] == "recorded_unverified" for row in rows)
         progress = (
             "planned_no_observations" if not rows else
+            "observations_verified" if verified == len(rows) else
             "observations_rejected" if rejected == len(rows) else
-            "observations_unverified" if verified == 0 else
-            "observations_verified" if verified == len(rows) else "mixed_verification"
+            "observations_unverified" if verified == 0 and rejected == 0 else
+            "observations_reviewed_with_rejections" if unverified == 0 else
+            "mixed_verification"
         )
         compiled.append({
             "indicator_id": indicator_id, "indicator_type": kind,
