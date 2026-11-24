@@ -496,3 +496,74 @@ def test_observation_rejection_requires_named_reviewer_and_reason(tmp_path, monk
     result = response.json()["assessment"]
     assert result["summary"]["rejected_observation_count"] == 1
     assert result["summary"]["verified_observation_count"] == 0
+
+def test_observation_review_api_preserves_verification_and_correction_history(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "review-flow.sqlite3"))
+    client = TestClient(app)
+    data = manifest("review-flow")
+    observation = {
+        "date": "2026-11-20", "value": 14,
+        "verification_status": "recorded_unverified",
+        "source_reference": "site-register:page-4",
+        "verification_method": "Initial transcription",
+    }
+    data["indicators"][0]["observations"] = [observation]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+
+    edited = manifest("review-flow")
+    edited["indicators"][0]["observations"] = [{
+        **observation, "verification_status": "verified", "verified_by": "Unauthorised editor",
+    }]
+    direct_edit = client.put(
+        "/api/v1/monitoring-plans/review-flow",
+        json={"manifest": edited, "expected_version": 1},
+    )
+    assert direct_edit.status_code == 422
+
+    endpoint = "/api/v1/monitoring-plans/review-flow/observations/OUT-1/2026-11-20/review"
+    accepted = client.post(endpoint, json={
+        "action": "accept", "reviewer": "Quality Officer",
+        "notes": "Matched against the signed register.", "expected_version": 1,
+    })
+    assert accepted.status_code == 200
+    assert accepted.json()["manifest"]["indicators"][0]["observations"][0]["verified_by"] == "Quality Officer"
+
+    stale = client.post(endpoint, json={
+        "action": "reject", "reviewer": "Second Officer",
+        "notes": "Stale review attempt.", "expected_version": 1,
+    })
+    assert stale.status_code == 409
+
+    corrected = client.post(endpoint, json={
+        "action": "correct", "reviewer": "Data Supervisor",
+        "notes": "Transcription error confirmed from source.",
+        "expected_version": 2, "corrected_value": 12,
+        "corrected_source_reference": "site-register:page-4-line-2",
+        "corrected_method": "Recounted against original register",
+    })
+    assert corrected.status_code == 200
+    current = client.get("/api/v1/monitoring-plans/review-flow").json()
+    corrected_observation = current["manifest"]["indicators"][0]["observations"][0]
+    assert corrected_observation["value"] == 12
+    assert corrected_observation["verification_status"] == "recorded_unverified"
+    assert corrected_observation["correction_history"][0]["previous_value"] == 14
+    history = client.get("/api/v1/monitoring-plans/review-flow/history").json()
+    assert history["verified"] is True
+    assert len(history["events"]) == 3
+
+
+def test_monitoring_plan_creation_rejects_preverified_observations(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "preverified.sqlite3"))
+    client = TestClient(app)
+    data = manifest("preverified-plan")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 4,
+        "verification_status": "verified", "verified_by": "Entered by submitter",
+        "source_reference": "register", "verification_method": "Manual count",
+    }]
+    response = client.post("/api/v1/monitoring-plans", json={"manifest": data})
+    assert response.status_code == 422
