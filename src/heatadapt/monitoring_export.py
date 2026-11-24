@@ -147,16 +147,27 @@ def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
         "attachment_integrity": {
             "attachments": len(integrity_rows),
             "intact": sum(row["integrity_status"] == "intact" for row in integrity_rows),
-            "missing_objects": sum(row["integrity_status"] == "missing_object" for row in integrity_rows),
-            "checksum_failures": sum(row["integrity_status"] == "checksum_mismatch" for row in integrity_rows),
-            "unsupported_types": sum(row["integrity_status"] == "unsupported_type" for row in integrity_rows),
+            "missing_objects": sum(
+                row["integrity_status"] == "missing_object" for row in integrity_rows
+            ),
+            "checksum_failures": sum(
+                row["integrity_status"] == "checksum_mismatch" for row in integrity_rows
+            ),
+            "unsupported_types": sum(
+                row["integrity_status"] == "unsupported_type" for row in integrity_rows
+            ),
             "duplicate_files": sum(
                 count - 1
                 for count in Counter(row["sha256"] for row in integrity_rows).values()
                 if count > 1
             ),
-            "orphan_attachments": sum(not row["observation_reference_exists"] for row in integrity_rows),
-            "omitted_from_export": sum(item["archive_status"] != "included_checksum_verified" for item in attachment_manifest),
+            "orphan_attachments": sum(
+                not row["observation_reference_exists"] for row in integrity_rows
+            ),
+            "omitted_from_export": sum(
+                item["archive_status"] != "included_checksum_verified"
+                for item in attachment_manifest
+            ),
         },
         "observation_coverage": {
             "observations": sum(len(item["observations"]) for item in manifest["indicators"]),
@@ -237,7 +248,10 @@ def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
         "checksums_sha256": checksums,
         "limitations": [
             "Export reflects a point-in-time snapshot and does not lock the source database.",
-            "A valid hash chain is tamper-evident within the application database, not externally anchored.",
+            (
+                "A valid hash chain is tamper-evident within the application database, "
+                "not externally anchored."
+            ),
             "Reviewer and uploader identities are not authenticated.",
             "Attachments are not independently verified by inclusion in this package.",
             "No intervention effectiveness, cooling or health outcome is inferred.",
@@ -490,7 +504,10 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                 "Package checksums detect changes relative to the included checksum inventory; "
                 "they do not authenticate the package creator."
             ),
-            "Plan event hashes are verified from the exported event data but are not externally anchored.",
+            (
+                "Plan event hashes are verified from the exported event data but are "
+                "not externally anchored."
+            ),
             "Reviewer and uploader identities remain operator-entered and unauthenticated.",
         ],
     }
