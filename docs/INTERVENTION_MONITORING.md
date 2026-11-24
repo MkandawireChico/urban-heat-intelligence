@@ -354,3 +354,12 @@ against an administrator who replaces the database or rewrites the database
 and its triggers. Back up the metadata database and content-addressed object
 store together, restrict write access, and consider external audit anchoring
 before relying on the register for formal assurance.
+
+
+## Portable monitoring audit export
+
+Each saved monitoring plan has a ZIP export at `GET /api/v1/monitoring-plans/{plan_id}/audit-export`. The package includes the current manifest and assessment, complete append-only version history, observation reviewer decisions, review checklists, correction history, reviewed-attachment references, alert dispositions, attachment metadata, a plan-level evidence integrity report, and source files whose stored SHA-256 checksums pass at export time.
+
+The package includes `audit/export-manifest.json` and `SHA256SUMS.txt` for integrity checking of the exported entries. Attachments with missing or mismatched stored content are listed with an omission reason and are not included as if they were intact. The export is limited to 100 MiB of source attachments per plan.
+
+The export is a point-in-time snapshot. It does not lock the database during assembly. The hash chain is verified and its result is recorded, including a failed result. Reviewer and uploader names remain operator-entered and unauthenticated. File checksums establish byte integrity, not authenticity, authorship, measurement accuracy or intervention effectiveness. Exporting an attachment does not change its independent verification status.
