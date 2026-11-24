@@ -47,6 +47,7 @@ from heatadapt.monitoring_import import (
     MonitoringImportError, preview_monitoring_csv, select_import_rows,
 )
 from heatadapt.monitoring_verification import apply_observation_review
+from heatadapt.monitoring_report import build_monitoring_pdf_report
 from heatadapt.monitoring_export import MonitoringExportError, build_monitoring_audit_export
 from heatadapt.monitoring_evidence import (
     MAX_ATTACHMENT_BYTES,
@@ -1625,6 +1626,95 @@ def review_monitoring_observation(
         "review_note": request.notes.strip(),
         "reviewed_attachment_count": len(reviewed_attachments),
     }
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}/report.pdf",
+    tags=["monitoring"],
+)
+def download_monitoring_report(plan_id: str) -> Response:
+    """Download a point-in-time PDF report for one monitoring plan."""
+    record = get_monitoring_record(plan_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found")
+    history = get_monitoring_history(plan_id)
+    if history is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan history not found")
+    history_verified = verify_monitoring_history(plan_id)
+    global_integrity = build_evidence_integrity_report()
+    attachments = [
+        item for item in global_integrity["attachments"]
+        if item["plan_id"] == plan_id
+    ]
+    attachment_refs = {
+        (item["indicator_id"], item["observation_date"]) for item in attachments
+        if item["observation_reference_exists"]
+    }
+    observations = [
+        (indicator, observation)
+        for indicator in record["manifest"]["indicators"]
+        for observation in indicator["observations"]
+    ]
+    verified = sum(
+        observation["verification_status"] == "verified"
+        for _indicator, observation in observations
+    )
+    rejected = sum(
+        observation["verification_status"] == "rejected"
+        for _indicator, observation in observations
+    )
+    unverified = sum(
+        observation["verification_status"] == "recorded_unverified"
+        for _indicator, observation in observations
+    )
+    scoped_integrity = {
+        "status": "review_required",
+        "generated_at": global_integrity["generated_at"],
+        "attachment_integrity": {
+            "attachments": len(attachments),
+            "intact": sum(item["integrity_status"] == "intact" for item in attachments),
+            "missing_objects": sum(item["integrity_status"] == "missing_object" for item in attachments),
+            "checksum_failures": sum(item["integrity_status"] == "checksum_mismatch" for item in attachments),
+            "duplicate_files": sum(item["duplicate_checksum"] for item in attachments),
+            "unsupported_types": sum(item["integrity_status"] == "unsupported_type" for item in attachments),
+        },
+        "observation_coverage": {
+            "observations": len(observations),
+            "observations_with_attachments": sum(
+                (indicator["indicator_id"], observation["date"]) in attachment_refs
+                for indicator, observation in observations
+            ),
+            "observations_without_attachments": sum(
+                (indicator["indicator_id"], observation["date"]) not in attachment_refs
+                for indicator, observation in observations
+            ),
+            "observations_awaiting_measurement_review": unverified,
+            "verified_observations": verified,
+            "rejected_observations": rejected,
+        },
+    }
+    alert_reviews = [
+        review for review in list_monitoring_alert_reviews()
+        if review["plan_id"] == plan_id
+    ]
+    try:
+        pdf = build_monitoring_pdf_report(
+            record, history, history_verified, alert_reviews, scoped_integrity,
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise HTTPException(
+            status_code=409, detail=f"Monitoring report could not be generated: {error}",
+        ) from error
+    safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", plan_id)[:100] or "plan"
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="monitoring-report-{safe_id}.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get(
