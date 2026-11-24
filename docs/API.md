@@ -273,3 +273,16 @@ When the file offers more rows than the indicator's remaining 500-observation
 capacity, the preview includes a capacity warning and leaves otherwise valid
 rows selectable. Commit rechecks the selected row count and rejects an
 over-capacity selection without changing the plan.
+### Observation review
+
+`POST /api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/review`
+
+Request fields: `action` (`accept`, `reject`, or `correct`), `reviewer`,
+`notes`, and `expected_version`. Corrections also require
+`corrected_value`, `corrected_source_reference`, and `corrected_method`.
+The route checks the current plan version and existing hash-chain integrity
+before applying a review. Every successful review appends a new monitoring
+version. Corrections preserve the prior value, source, method and verification
+state, then reset the corrected observation to unverified. Rejected values are
+retained and excluded from verified counts. Reviewer names are operator
+supplied and are not authenticated identities.
