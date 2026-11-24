@@ -72,11 +72,12 @@ type EvidenceIntegrityReport = {
 type Attachment = {
   attachment_id: string; filename: string; media_type: string; byte_size: number;
   sha256: string; source_description: string; uploaded_by: string;
-  recorded_at: string; evidence_status: string;
+  recorded_at: string; evidence_status: string; metadata_integrity_status: string;
 };
 
-function ObservationEvidencePanel({planId, indicatorId, observationDate}: {
+function ObservationEvidencePanel({planId, indicatorId, observationDate, onAttachmentAdded}: {
   planId: string; indicatorId: string; observationDate: string;
+  onAttachmentAdded?: () => Promise<void> | void;
 }) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [file, setFile] = useState<File | null>(null);
@@ -123,6 +124,7 @@ function ObservationEvidencePanel({planId, indicatorId, observationDate}: {
       const input = document.getElementById(`evidence-file-${planId}-${indicatorId}-${observationDate}`) as HTMLInputElement | null;
       if (input) input.value = "";
       await refresh();
+      await onAttachmentAdded?.();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Attachment upload failed.");
     } finally {
@@ -160,7 +162,7 @@ function ObservationEvidencePanel({planId, indicatorId, observationDate}: {
         <div><strong>{item.filename}</strong><span>{item.media_type} · {(item.byte_size / 1024).toFixed(1)} KB · {new Date(item.recorded_at).toLocaleString()}</span>
           <span>{item.source_description} · Uploaded by {item.uploaded_by}</span>
           <code>SHA-256: {item.sha256}</code>
-          <small>{item.evidence_status.replaceAll("_", " ")}</small>
+          <small>{item.evidence_status.replaceAll("_", " ")} · metadata {item.metadata_integrity_status.replaceAll("_", " ")}</small>
         </div>
         <button type="button" disabled={busy} onClick={() => void download(item)}>Download</button>
       </li>)}
@@ -196,17 +198,20 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
     setRecords(await response.json() as MonitoringRecord[]);
   }, []);
 
+  const refreshIntegrity = useCallback(async () => {
+    const response = await fetch(`${API_BASE}/api/v1/monitoring-evidence/integrity`);
+    if (!response.ok) throw new Error("Evidence integrity report is unavailable.");
+    setIntegrity(await response.json() as EvidenceIntegrityReport);
+    setIntegrityError("");
+  }, []);
+
   useEffect(() => {
     let active = true;
-    fetch(`${API_BASE}/api/v1/monitoring-evidence/integrity`)
-      .then(async response => {
-        if (!response.ok) throw new Error("Evidence integrity report is unavailable.");
-        return await response.json() as EvidenceIntegrityReport;
-      })
-      .then(report => { if (active) setIntegrity(report); })
-      .catch(reason => { if (active) setIntegrityError(reason instanceof Error ? reason.message : "Evidence integrity report unavailable."); });
+    refreshIntegrity().catch(reason => {
+      if (active) setIntegrityError(reason instanceof Error ? reason.message : "Evidence integrity report unavailable.");
+    });
     return () => { active = false; };
-  }, []);
+  }, [refreshIntegrity]);
 
   useEffect(() => {
     let active = true;
@@ -308,6 +313,8 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
       setNotice(`${indicator.name} · ${observation.date}: ${action} recorded in plan version ${payload.version}.`);
       setDrafts(current => ({ ...current, [key]: emptyDraft() }));
       await refresh();
+      await onUpdated?.();
+      await refreshIntegrity();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to save observation review.");
     } finally {
@@ -411,7 +418,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
             <span>Method: {change.previous_verification_method} → {change.corrected_method}</span>
           </p>)}
         </div>}
-        <ObservationEvidencePanel planId={record.plan_id} indicatorId={indicator.indicator_id} observationDate={observation.date}/>
+        <ObservationEvidencePanel planId={record.plan_id} indicatorId={indicator.indicator_id} observationDate={observation.date} onAttachmentAdded={refreshIntegrity}/>
         <button type="button" className="observation-review-toggle" onClick={() => setExpanded(current => ({...current,[key]:!current[key]}))}>
           {isExpanded ? "Close review" : "Review or correct observation"}
         </button>
