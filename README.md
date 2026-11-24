@@ -461,3 +461,5 @@ Monitoring follow-up alerts now flag missing observations, overdue supported col
 Field monitoring observations now support controlled CSV intake. Uploads receive a row-level preview, plan and indicator matching, duplicate checks, source validation and named reviewer approval before selected rows are appended. Imported measurements always enter as unverified and retain the CSV checksum and batch reference. See [monitoring CSV import](docs/INTERVENTION_MONITORING.md).
 
 Saved monitoring observations now have a separate reviewer workflow for acceptance, rejection and correction. Review decisions create hash-chained plan versions. Corrections preserve previous values and source details, then return the revised measurement to unverified status. See [observation verification](docs/INTERVENTION_MONITORING.md).
+
+Field monitoring records include a reviewer workspace for accepting, rejecting or correcting individual observations. Every action creates a new hash-chained plan version; corrections preserve the previous measurement and return the corrected record to unverified status. See [observation verification and correction](docs/INTERVENTION_MONITORING.md).
