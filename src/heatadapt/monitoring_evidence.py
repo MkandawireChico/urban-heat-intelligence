@@ -939,12 +939,28 @@ def restore_evidence_backup_to_staging(
                     "Restored evidence database is missing observation_evidence"
                 )
             rows = connection.execute(
-                "SELECT storage_key, sha256, byte_size FROM observation_evidence"
+                "SELECT * FROM observation_evidence ORDER BY attachment_id"
+            ).fetchall()
+            events = connection.execute(
+                "SELECT * FROM observation_evidence_events ORDER BY attachment_id, event_id"
             ).fetchall()
         finally:
             connection.close()
+        events_by_attachment: dict[str, list[Any]] = {}
+        for event in events:
+            events_by_attachment.setdefault(event["attachment_id"], []).append(event)
+        row_ids = {row["attachment_id"] for row in rows}
+        orphan_event_ids = sorted(
+            attachment_id for attachment_id in events_by_attachment
+            if attachment_id not in row_ids
+        )
+        if orphan_event_ids:
+            raise MonitoringEvidenceError(
+                "Restored evidence database contains metadata events without attachment records"
+            )
         checked_objects = 0
-        for storage_key, expected_hash, expected_size in rows:
+        for row in rows:
+            storage_key = row["storage_key"]
             if (
                 not isinstance(storage_key, str)
                 or storage_key.startswith("/")
@@ -958,9 +974,17 @@ def restore_evidence_backup_to_staging(
                     f"Restored database references a missing object: {storage_key}"
                 )
             actual_hash, actual_size = _sha256_file(object_path)
-            if actual_hash != expected_hash or actual_size != expected_size:
+            if actual_hash != row["sha256"] or actual_size != row["byte_size"]:
                 raise MonitoringEvidenceError(
                     f"Restored object failed metadata checksum verification: {storage_key}"
+                )
+            chain_status = _metadata_chain_status(
+                row, events_by_attachment.get(row["attachment_id"], [])
+            )
+            if chain_status != "intact":
+                raise MonitoringEvidenceError(
+                    f"Restored attachment metadata history failed verification "
+                    f"({chain_status}): {row['attachment_id']}"
                 )
             checked_objects += 1
         os.replace(temporary, target)
@@ -972,6 +996,8 @@ def restore_evidence_backup_to_staging(
         "restore_path": str(target),
         "source_backup": str(source),
         "attachment_objects_checked": checked_objects,
+        "attachment_metadata_chains_verified": checked_objects,
+        "orphan_metadata_event_attachments": orphan_event_ids,
         "sqlite_integrity_check": staged_verification["sqlite_integrity_check"],
         "activation_performed": False,
         "limitations": [
