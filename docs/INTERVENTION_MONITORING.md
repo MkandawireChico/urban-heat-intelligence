@@ -407,3 +407,16 @@ means the package checksum inventory is valid but the plan history requires
 review. Exit code 1 means package verification failed or the report could not
 be written. A verified package is not an authenticated audit opinion; its
 checksum list is included in the same ZIP and is not a digital signature.
+
+
+## Increment 46: frozen report snapshots and consistency checks
+
+The monitoring report and audit ZIP endpoints now obtain the current plan envelope and its complete version history through one SQLite read transaction. The returned snapshot includes a deterministic SHA-256 snapshot ID derived from the plan ID, current version, record hash and ordered event hashes. The capture timestamp is recorded separately.
+
+The PDF and ZIP responses expose the same snapshot ID, record version and record hash in response headers. The PDF prints the snapshot ID and capture time. The ZIP export manifest records both values alongside the current record version and hash. This allows a recipient to confirm whether separately downloaded report artefacts describe the same plan revision.
+
+Use `GET /api/v1/monitoring-plans/{plan_id}/report-consistency` to retrieve the snapshot identity, observation counts by verification state, attachment checksums, attachment content and metadata integrity states, and orphan attachment references. The endpoint reports discrepancies rather than silently changing records.
+
+The plan and version history share one SQLite snapshot. Evidence attachment metadata and content live in a separate store and are checked independently. Their inventory is therefore a separate point-in-time read, not a cross-database atomic transaction. A concurrent attachment upload or metadata change can occur while a report is assembled. Re-run the consistency endpoint and compare snapshot IDs when a fresh evidence inventory is required.
+
+There is no standalone CSV monitoring report export in this release, so CSV-to-PDF/ZIP parity is not claimed. Package checksums and snapshot IDs are not digital signatures and do not authenticate the report creator, reviewers or source measurements. A matching snapshot ID proves matching plan-version identity, not scientific validity or intervention effectiveness.
