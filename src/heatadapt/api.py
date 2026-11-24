@@ -50,6 +50,7 @@ from heatadapt.monitoring_verification import apply_observation_review
 from heatadapt.monitoring_evidence import (
     MAX_ATTACHMENT_BYTES,
     MonitoringEvidenceError,
+    build_evidence_integrity_report,
     list_observation_attachments,
     read_observation_attachment,
     register_observation_attachment,
@@ -1471,6 +1472,19 @@ def revise_monitoring_plan(
         raise HTTPException(status_code=409, detail=str(error)) from error
     except MonitoringError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/monitoring-evidence/integrity",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def get_monitoring_evidence_integrity() -> dict[str, Any]:
+    """Summarise attachment integrity and observation evidence coverage."""
+    try:
+        return build_evidence_integrity_report()
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
 
 
 @app.post(
