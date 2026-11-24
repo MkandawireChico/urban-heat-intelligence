@@ -491,7 +491,7 @@ def test_export_verifier_rejects_evidence_inventory_tampering_after_package_reha
     ).status_code == 201
     upload = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
-        files={"file": ("register.pdf", b"%PDF-1.7\\nregister", "application/pdf")},
+        files={"file": ("register.pdf", b"%PDF-1.7\nregister", "application/pdf")},
         data={"source_description": "Original register", "uploaded_by": "Officer"},
     )
     assert upload.status_code == 201
@@ -503,7 +503,7 @@ def test_export_verifier_rejects_evidence_inventory_tampering_after_package_reha
     attachment_manifest = json.loads(entries["audit/attachment-manifest.json"])
     attachment_manifest[0]["source_description"] = "Altered after capture"
     entries["audit/attachment-manifest.json"] = (
-        json.dumps(attachment_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(attachment_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     export_manifest = json.loads(entries["audit/export-manifest.json"])
     checksums = {
@@ -513,7 +513,7 @@ def test_export_verifier_rejects_evidence_inventory_tampering_after_package_reha
     }
     export_manifest["checksums_sha256"] = checksums
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     package_checksums = {
         **checksums,
@@ -522,7 +522,7 @@ def test_export_verifier_rejects_evidence_inventory_tampering_after_package_reha
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "evidence-inventory-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
