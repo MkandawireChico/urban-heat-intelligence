@@ -331,3 +331,72 @@ def test_restore_rejects_database_missing_metadata_event_table_even_with_valid_b
     with pytest.raises(MonitoringEvidenceError, match="observation_evidence_events"):
         restore_evidence_backup_to_staging(backup, tmp_path / "restored")
     assert not (tmp_path / "restored").exists()
+
+
+
+def test_attachment_observation_link_status_detects_missing_observation(tmp_path):
+    import json
+    import sqlite3
+    from heatadapt.monitoring_evidence import _attachment_observation_link_status
+
+    database = tmp_path / "monitoring.sqlite3"
+    manifest = {
+        "plan_id": "plan-link-check",
+        "indicators": [{
+            "indicator_id": "OUT-01",
+            "observations": [{"date": "2026-05-01"}],
+        }],
+    }
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "CREATE TABLE monitoring_records (plan_id TEXT PRIMARY KEY, manifest_json TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO monitoring_records VALUES (?, ?)",
+            ("plan-link-check", json.dumps(manifest)),
+        )
+    attachment = {
+        "attachment_id": "attachment-01",
+        "plan_id": "plan-link-check",
+        "indicator_id": "OUT-01",
+        "observation_date": "2026-05-02",
+    }
+    result = _attachment_observation_link_status([attachment], database)
+    assert result["status"] == "review_required"
+    assert result["missing_observations"] == [{
+        "attachment_id": "attachment-01",
+        "plan_id": "plan-link-check",
+        "indicator_id": "OUT-01",
+        "observation_date": "2026-05-02",
+    }]
+
+
+def test_attachment_observation_link_status_accepts_exact_observation(tmp_path):
+    import json
+    import sqlite3
+    from heatadapt.monitoring_evidence import _attachment_observation_link_status
+
+    database = tmp_path / "monitoring.sqlite3"
+    manifest = {
+        "plan_id": "plan-link-check",
+        "indicators": [{
+            "indicator_id": "OUT-01",
+            "observations": [{"date": "2026-05-01"}],
+        }],
+    }
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "CREATE TABLE monitoring_records (plan_id TEXT PRIMARY KEY, manifest_json TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO monitoring_records VALUES (?, ?)",
+            ("plan-link-check", json.dumps(manifest)),
+        )
+    result = _attachment_observation_link_status([{
+        "attachment_id": "attachment-01",
+        "plan_id": "plan-link-check",
+        "indicator_id": "OUT-01",
+        "observation_date": "2026-05-01",
+    }], database)
+    assert result["status"] == "consistent"
+    assert result["attachments_checked"] == 1
