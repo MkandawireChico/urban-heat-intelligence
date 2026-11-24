@@ -874,7 +874,6 @@ def test_observation_review_binds_only_intact_attachments_to_the_audit_record(
 
 
 def test_observation_review_blocks_tampered_selected_attachment(tmp_path, monkeypatch) -> None:
-    import hashlib
 
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "tampered-review.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "tampered-evidence"))
