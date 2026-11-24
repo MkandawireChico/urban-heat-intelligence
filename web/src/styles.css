@@ -235,3 +235,9 @@
 .monitoring-import-capacity{padding:10px 12px;border:1px solid #e8c98f;border-radius:8px;background:#fff8e9;color:#80550f;font-size:10px;line-height:1.5}
 .monitoring-import-capacity p{margin:0}
 .monitoring-import-capacity p+p{margin-top:5px}
+.observation-evidence-checklist{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--canvas)}
+.observation-evidence-checklist legend{padding:0 5px;color:var(--ink);font-size:10px;font-weight:700}
+.observation-evidence-checklist label{display:flex;align-items:flex-start;gap:8px;color:var(--ink);font-size:10px;line-height:1.45}
+.observation-evidence-checklist input{width:14px;height:14px;flex:0 0 14px;margin:0;accent-color:var(--blue)}
+.observation-evidence-checklist p{grid-column:1/-1;margin:0;color:var(--muted);font-size:9px;line-height:1.5}
+@media(max-width:560px){.observation-evidence-checklist{grid-template-columns:1fr}}
