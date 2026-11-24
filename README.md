@@ -511,3 +511,6 @@ Staged restore validates the required evidence tables and columns before checkin
 
 
 Before a staged restore, cross-check evidence attachment references against the monitoring-plan database using --monitoring-database /path/to/intervention_monitoring.sqlite3. The check matches plan, indicator and observation date. It does not restore or modify the monitoring-plan database.
+
+
+Evidence recovery also verifies each referenced monitoring plan's append-only history, including event order, hash links and consistency between the latest event and the current record. Broken history produces a hold before staged restore publication.
