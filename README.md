@@ -520,3 +520,15 @@ Evidence backup assessment now emits a unified recovery summary with evidence ob
 
 
 Recovery timing note: evidence backup and monitoring database snapshots are separate, not atomic across stores. Pause writes to both stores during a controlled recovery assessment and repeat checks after any changes.
+
+
+### Coordinated monitoring recovery package
+
+Pause writes to both the monitoring-plan database and evidence store before creating a coordinated package:
+
+\`\`\`bash
+heatadapt-backup-monitoring --backup-to /secure/backups/monitoring-YYYYMMDD --writes-paused
+heatadapt-backup-monitoring --verify /secure/backups/monitoring-YYYYMMDD
+\`\`\`
+
+The package contains a SQLite online backup of monitoring plans and history, plus the evidence database and content-addressed objects. Verification checks the outer package inventory, evidence backup checksums and SQLite integrity, and monitoring database schema and SQLite integrity. The write-pause flag is an operator attestation. The stores are copied sequentially and do not share a global transaction. Keep writes paused throughout creation, verify the package, and complete an isolated restore drill before relying on recovery.
