@@ -12,11 +12,19 @@ type Observation = {
   reviewed_at?: string | null;
   review_notes?: string | null;
   review_checklist?: EvidenceChecklist | null;
+  reviewed_attachments?: Array<{
+    attachment_id: string; filename: string; media_type: string;
+    sha256: string; checksum_verified_at: string;
+  }>;
   correction_history?: Array<{
     previous_value: number; corrected_value: number; corrected_by: string;
     corrected_at: string; reason: string; previous_source_reference: string;
     corrected_source_reference: string; previous_verification_method: string;
     corrected_method: string;
+    previous_reviewed_attachments?: Array<{
+      attachment_id: string; filename: string; media_type: string;
+      sha256: string; checksum_verified_at: string;
+    }>;
   }>;
 };
 type Indicator = { indicator_id: string; name: string; unit: string; observations: Observation[] };
@@ -75,9 +83,14 @@ type Attachment = {
   recorded_at: string; evidence_status: string; metadata_integrity_status: string;
 };
 
-function ObservationEvidencePanel({planId, indicatorId, observationDate, onAttachmentAdded}: {
+function ObservationEvidencePanel({
+  planId, indicatorId, observationDate, onAttachmentAdded,
+  selectedAttachmentIds, onSelectionChange,
+}: {
   planId: string; indicatorId: string; observationDate: string;
   onAttachmentAdded?: () => Promise<void> | void;
+  selectedAttachmentIds: string[];
+  onSelectionChange: (ids: string[]) => void;
 }) {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [file, setFile] = useState<File | null>(null);
@@ -188,6 +201,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
   const [notice, setNotice] = useState("");
   const [integrity, setIntegrity] = useState<EvidenceIntegrityReport | null>(null);
   const [integrityError, setIntegrityError] = useState("");
+  const [selectedAttachments, setSelectedAttachments] = useState<Record<string, string[]>>({});
   const [exportBusy, setExportBusy] = useState("");
   const [exportError, setExportError] = useState("");
   const [exportNotice, setExportNotice] = useState("");
@@ -299,6 +313,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           body: JSON.stringify({
             action, reviewer: draft.reviewer.trim(), notes: draft.notes.trim(),
             expected_version: record.version,
+            reviewed_attachment_ids: selectedAttachments[key] ?? [],
             ...(action === "reject" ? {} : { review_checklist: reviewChecklist }),
             ...(action === "correct" ? {
               corrected_value: correctedValue,
@@ -312,6 +327,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
       if (!response.ok) throw new Error(payload.detail ?? "Observation review failed.");
       setNotice(`${indicator.name} · ${observation.date}: ${action} recorded in plan version ${payload.version}.`);
       setDrafts(current => ({ ...current, [key]: emptyDraft() }));
+      setSelectedAttachments(current => ({ ...current, [key]: [] }));
       await refresh();
       await onUpdated?.();
       await refreshIntegrity();
@@ -408,6 +424,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           {observation.reviewed_by && <div><dt>Last reviewed by</dt><dd>{observation.reviewed_by} · {observation.reviewed_at}</dd></div>}
           {observation.review_notes && <div><dt>Review note</dt><dd>{observation.review_notes}</dd></div>}
           {observation.review_checklist && <div><dt>Evidence checklist</dt><dd>{EVIDENCE_CHECKS.filter(check => observation.review_checklist?.[check.key]).length}/5 confirmed</dd></div>}
+          {(observation.reviewed_attachments?.length ?? 0) > 0 && <div><dt>Files included in review</dt><dd>{observation.reviewed_attachments?.map(item => `${item.filename} · ${item.sha256.slice(0, 12)}…`).join("; ")}</dd></div>}
         </dl>
         {(observation.correction_history?.length ?? 0) > 0 && <div className="observation-correction-history">
           <strong><History size={13}/> Correction history</strong>
@@ -418,7 +435,14 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
             <span>Method: {change.previous_verification_method} → {change.corrected_method}</span>
           </p>)}
         </div>}
-        <ObservationEvidencePanel planId={record.plan_id} indicatorId={indicator.indicator_id} observationDate={observation.date} onAttachmentAdded={refreshIntegrity}/>
+        <ObservationEvidencePanel
+          planId={record.plan_id}
+          indicatorId={indicator.indicator_id}
+          observationDate={observation.date}
+          onAttachmentAdded={refreshIntegrity}
+          selectedAttachmentIds={selectedAttachments[key] ?? []}
+          onSelectionChange={ids => setSelectedAttachments(current => ({...current,[key]:ids}))}
+        />
         <button type="button" className="observation-review-toggle" onClick={() => setExpanded(current => ({...current,[key]:!current[key]}))}>
           {isExpanded ? "Close review" : "Review or correct observation"}
         </button>
