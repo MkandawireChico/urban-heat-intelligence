@@ -464,3 +464,23 @@ The plan database and evidence database still use separate transactions. The fil
 Evidence snapshot capture is bounded to 100 MiB of aggregate attachment bytes per report. Each attachment remains limited to 10 MiB. Objects beyond the aggregate capture limit are listed with `capture_limit_exceeded` and omitted from the archive. This prevents report generation from loading an unbounded evidence collection into memory.
 
 The evidence snapshot identity also includes each attachment's metadata-event count and ordered event hashes. The ZIP attachment manifest preserves these values alongside the metadata-chain verification result.
+
+
+## Concurrent attachment registration
+
+Evidence registration reads the monitoring plan version and record hash before
+writing an attachment. It rechecks both while holding an immediate write
+transaction in the evidence database, then checks the plan again before
+committing the attachment metadata and its registration event. If either
+recheck detects a plan revision or a missing observation, the evidence
+transaction rolls back and the API returns a conflict requiring the operator
+to reload and retry.
+
+The attachment object is written to content-addressed storage before the
+metadata transaction. A failed concurrent registration can therefore leave
+an unreferenced object for later storage cleanup; it does not create a visible
+attachment record. The monitoring database and evidence database are separate
+SQLite databases, so these checks reduce and detect ordinary races but do not
+provide a cross-database atomic transaction. A plan update immediately after
+the final recheck is still possible. Report snapshot IDs continue to identify
+the exact plan and evidence inventories captured for each report.
