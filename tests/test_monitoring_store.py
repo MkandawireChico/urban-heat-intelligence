@@ -158,3 +158,4 @@ def test_monitoring_snapshot_freezes_alert_review_dispositions(database) -> None
     assert before_review["alert_reviews"] == []
     assert len(after_review["alert_reviews"]) == 1
     assert after_review["alert_reviews"][0]["disposition"] == "action_required"
+    assert after_review["snapshot_id"] != before_review["snapshot_id"]
