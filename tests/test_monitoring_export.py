@@ -64,6 +64,7 @@ def test_monitoring_audit_export_contains_history_evidence_and_checksum_manifest
             "action": "accept", "reviewer": "Reviewer A",
             "notes": "Compared with the signed register.",
             "expected_version": 1,
+            "reviewed_attachment_ids": [attachment["attachment_id"]],
             "review_checklist": {
                 "source_material_examined": True,
                 "site_and_date_match": True,
@@ -98,6 +99,7 @@ def test_monitoring_audit_export_contains_history_evidence_and_checksum_manifest
         assert review["reviewed_by"] == "Reviewer A"
         assert review["verification_status"] == "verified"
         assert review["review_checklist"]["source_material_examined"] is True
+        assert review["reviewed_attachments"][0]["attachment_id"] == attachment["attachment_id"]
 
         attachments = json.loads(archive.read("audit/attachment-manifest.json"))
         assert attachments[0]["attachment_id"] == attachment["attachment_id"]
