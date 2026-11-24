@@ -1881,7 +1881,18 @@ def export_monitoring_plan_audit(plan_id: str) -> Response:
         snapshot = get_monitoring_snapshot(plan_id)
         if snapshot is None:
             raise KeyError(plan_id)
-        filename, package = build_monitoring_audit_export(plan_id, snapshot=snapshot)
+        manifest = snapshot["record"]["manifest"]
+        observation_refs = {
+            (indicator["indicator_id"], observation["date"])
+            for indicator in manifest["indicators"]
+            for observation in indicator["observations"]
+        }
+        evidence_snapshot = capture_plan_evidence_snapshot(
+            plan_id, snapshot["snapshot_id"], observation_refs,
+        )
+        filename, package = build_monitoring_audit_export(
+            plan_id, snapshot=snapshot, evidence_snapshot=evidence_snapshot,
+        )
     except KeyError as error:
         raise HTTPException(status_code=404, detail="Monitoring plan not found") from error
     except (MonitoringExportError, MonitoringEvidenceError, OSError, ValueError) as error:
@@ -1896,6 +1907,8 @@ def export_monitoring_plan_audit(plan_id: str) -> Response:
             "X-Monitoring-Snapshot-ID": snapshot["snapshot_id"],
             "X-Monitoring-Record-Version": str(snapshot["record"]["version"]),
             "X-Monitoring-Record-Hash": snapshot["record"]["record_hash"],
+            "X-Monitoring-Evidence-Snapshot-ID": evidence_snapshot["evidence_snapshot_id"],
+            "X-Monitoring-Report-Snapshot-ID": evidence_snapshot["report_snapshot_id"],
         },
     )
 
