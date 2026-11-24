@@ -779,3 +779,123 @@ def test_monitoring_evidence_integrity_endpoint_reports_coverage(tmp_path, monke
     assert report["attachment_integrity"]["missing_metadata_events"] == 0
     assert report["attachment_integrity"]["metadata_chain_failures"] == 0
     assert report["attachment_integrity"]["metadata_mismatches"] == 0
+
+def test_observation_review_binds_only_intact_attachments_to_the_audit_record(
+    tmp_path, monkeypatch,
+) -> None:
+    import hashlib
+
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "review-attachments.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "review-evidence"))
+    client = TestClient(app)
+    data = manifest("review-attachments")
+    data["indicators"][0]["observations"] = [
+        {
+            "date": "2026-11-20", "value": 14,
+            "verification_status": "recorded_unverified",
+            "source_reference": "site-register:page-4",
+            "verification_method": "Initial transcription",
+        },
+        {
+            "date": "2026-11-21", "value": 15,
+            "verification_status": "recorded_unverified",
+            "source_reference": "site-register:page-5",
+            "verification_method": "Initial transcription",
+        },
+    ]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    evidence_url = (
+        "/api/v1/monitoring-plans/review-attachments/observations/"
+        "OUT-1/2026-11-20/evidence"
+    )
+    upload = client.post(
+        evidence_url,
+        files={"file": ("register.pdf", b"%PDF-1.7\\nsource page four", "application/pdf")},
+        data={"source_description": "Signed register page 4", "uploaded_by": "Field Officer"},
+    )
+    assert upload.status_code == 201
+    attachment = upload.json()
+    assert attachment["sha256"] == hashlib.sha256(b"%PDF-1.7\\nsource page four").hexdigest()
+    review_url = (
+        "/api/v1/monitoring-plans/review-attachments/observations/"
+        "OUT-1/2026-11-20/review"
+    )
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    wrong_observation = client.post(review_url.replace("2026-11-20", "2026-11-21"), json={
+        "action": "accept", "reviewer": "Quality Reviewer",
+        "notes": "Checked the selected file.", "expected_version": 1,
+        "review_checklist": checklist,
+        "reviewed_attachment_ids": [attachment["attachment_id"]],
+    })
+    assert wrong_observation.status_code == 422
+    accepted = client.post(review_url, json={
+        "action": "accept", "reviewer": "Quality Reviewer",
+        "notes": "Matched the observation to the attached signed register.",
+        "expected_version": 1, "review_checklist": checklist,
+        "reviewed_attachment_ids": [attachment["attachment_id"]],
+    })
+    assert accepted.status_code == 200
+    observation = accepted.json()["manifest"]["indicators"][0]["observations"][0]
+    assert observation["reviewed_attachments"] == [{
+        "attachment_id": attachment["attachment_id"],
+        "filename": "register.pdf",
+        "media_type": "application/pdf",
+        "sha256": attachment["sha256"],
+        "checksum_verified_at": observation["reviewed_attachments"][0]["checksum_verified_at"],
+    }]
+    assert accepted.json()["reviewed_attachment_count"] == 1
+    history = client.get("/api/v1/monitoring-plans/review-attachments/history").json()
+    assert history["verified"] is True
+    assert history["events"][-1]["manifest"]["indicators"][0]["observations"][0]["reviewed_attachments"][0]["sha256"] == attachment["sha256"]
+
+
+def test_observation_review_blocks_tampered_selected_attachment(tmp_path, monkeypatch) -> None:
+    import hashlib
+
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "tampered-review.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "tampered-evidence"))
+    client = TestClient(app)
+    data = manifest("tampered-review")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 14,
+        "verification_status": "recorded_unverified",
+        "source_reference": "site-register:page-4",
+        "verification_method": "Initial transcription",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    upload = client.post(
+        "/api/v1/monitoring-plans/tampered-review/observations/OUT-1/2026-11-20/evidence",
+        files={"file": ("register.pdf", b"%PDF-1.7\\noriginal", "application/pdf")},
+        data={"source_description": "Signed register page 4", "uploaded_by": "Field Officer"},
+    )
+    assert upload.status_code == 201
+    attachment = upload.json()
+    object_path = (
+        tmp_path / "tampered-evidence" / "objects"
+        / attachment["sha256"][:2] / attachment["sha256"]
+    )
+    object_path.write_bytes(b"%PDF-1.7\\ntampered")
+    response = client.post(
+        "/api/v1/monitoring-plans/tampered-review/observations/OUT-1/2026-11-20/review",
+        json={
+            "action": "accept", "reviewer": "Quality Reviewer",
+            "notes": "Attempted review of modified file.", "expected_version": 1,
+            "review_checklist": {
+                "source_material_examined": True,
+                "site_and_date_match": True,
+                "indicator_and_unit_match": True,
+                "method_matches_indicator": True,
+                "transcription_reconciled": True,
+            },
+            "reviewed_attachment_ids": [attachment["attachment_id"]],
+        },
+    )
+    assert response.status_code == 422
+    assert "checksum verification failed" in response.json()["detail"]
+    assert client.get("/api/v1/monitoring-plans/tampered-review").json()["version"] == 1
