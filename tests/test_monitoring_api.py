@@ -851,8 +851,23 @@ def test_observation_review_binds_only_intact_attachments_to_the_audit_record(
         "checksum_verified_at": observation["reviewed_attachments"][0]["checksum_verified_at"],
     }]
     assert accepted.json()["reviewed_attachment_count"] == 1
+    corrected = client.post(review_url, json={
+        "action": "correct", "reviewer": "Data Supervisor",
+        "notes": "Corrected after rechecking the attached source.",
+        "expected_version": 2, "corrected_value": 13,
+        "corrected_source_reference": "site-register:page-4-corrected",
+        "corrected_method": "Recounted against signed source",
+        "review_checklist": checklist,
+        "reviewed_attachment_ids": [attachment["attachment_id"]],
+    })
+    assert corrected.status_code == 200
+    current_observation = corrected.json()["manifest"]["indicators"][0]["observations"][0]
+    assert current_observation["verification_status"] == "recorded_unverified"
+    assert current_observation["correction_history"][0]["previous_reviewed_attachments"][0]["sha256"] == attachment["sha256"]
     history = client.get("/api/v1/monitoring-plans/review-attachments/history").json()
     assert history["verified"] is True
+    assert len(history["events"]) == 3
+    assert history["events"][1]["manifest"]["indicators"][0]["observations"][0]["reviewed_attachments"][0]["sha256"] == attachment["sha256"]
     assert history["events"][-1]["manifest"]["indicators"][0]["observations"][0]["reviewed_attachments"][0]["sha256"] == attachment["sha256"]
 
 
