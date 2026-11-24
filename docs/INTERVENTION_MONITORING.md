@@ -310,6 +310,17 @@ The upload form is limited to 10 MiB per file. The API checks the file extension
 
 The attachment register is stored separately from the monitoring manifest. Uploading a file does not silently change the observation's verification state or rewrite the plan's observation history. Reviewers still need to inspect source material and complete the structured evidence checklist before acceptance. The attachment interface does not scan for malware, authenticate the uploader, validate document signatures or establish measurement accuracy.
 
+Before submitting a review, a reviewer can select specific attachments to
+include in the decision. The review endpoint confirms every selected file is
+linked to the exact observation and recomputes its SHA-256. The monitoring
+version stores the selected attachment ID, filename, media type, checksum and
+verification timestamp. A missing or altered file blocks the review. When an
+observation is corrected, the previous attachment snapshots are retained in
+correction history and the newly selected files are recorded for the corrected
+measurement. This establishes which stored files were referenced by a review;
+it does not establish who authored the source or whether the measurement is
+true.
+
 The API currently has no authentication or site-level permissions. Keep upload and download endpoints restricted to a trusted development environment until access control, malware scanning, backup, retention and privacy controls are implemented.
 
 For acceptance and correction, the reviewer must complete five evidence
