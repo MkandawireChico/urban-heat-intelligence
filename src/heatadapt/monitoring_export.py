@@ -168,6 +168,9 @@ def build_monitoring_audit_export(
             "metadata_mismatches": sum(
                 row["metadata_integrity_status"] == "metadata_mismatch" for row in integrity_rows
             ),
+            "unreadable_objects": evidence_snapshot["counts"]["unreadable_objects"],
+            "oversized_objects": evidence_snapshot["counts"]["oversized_objects"],
+            "capture_limit_exceeded": evidence_snapshot["counts"]["capture_limit_exceeded"],
         },
         "observation_coverage": {
             "observations": sum(len(item["observations"]) for item in manifest["indicators"]),
@@ -559,6 +562,10 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                 or not archive_name.startswith("attachments/")
                 or archive_name not in entries
                 or archive_name in included_paths
+                or attachment.get("integrity_status") != "intact"
+                or attachment.get("metadata_integrity_status") != "intact"
+                or attachment.get("observation_reference_exists") is not True
+                or attachment.get("captured_content_sha256") != attachment.get("sha256")
             ):
                 raise MonitoringExportError("Attachment manifest contains an invalid archive path")
             if hashlib.sha256(entries[archive_name]).hexdigest() != attachment.get("sha256"):
