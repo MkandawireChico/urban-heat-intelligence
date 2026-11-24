@@ -333,3 +333,24 @@ The evidence integrity report inventories registered observation attachments and
 `GET /api/v1/monitoring-evidence/integrity` returns a point-in-time report. The report status remains `review_required`; counts are operational screening signals, not a certification. Missing attachments do not prove a measurement is invalid. Repeated hashes indicate identical bytes and do not establish duplicate observations. Checksum integrity does not establish authorship, authenticity or measurement accuracy.
 
 Measurement review counts are kept separate from attachment integrity. A verified observation may still have a missing attachment, and an intact attachment may support an observation still awaiting review. The report does not score intervention performance or health outcomes.
+
+### Evidence attachment metadata integrity
+
+Every attachment registration now appends a metadata event to a separate
+SQLite event table. The event captures the attachment ID, observation link,
+filename, media type, byte size, SHA-256, source description, uploader,
+storage key and registration timestamp. The event hash links to the previous
+event for the same attachment. Database triggers reject event updates and
+deletions through ordinary SQL operations.
+
+The evidence integrity report checks both the stored file bytes and the
+metadata event chain. It distinguishes missing metadata events, invalid event
+chains, current-row metadata mismatches and orphan events. A file can have an
+intact content checksum while its metadata record fails verification.
+
+The event chain is stored in the same SQLite database as the attachment
+metadata. It is tamper-evident against ordinary row edits, not tamper-proof
+against an administrator who replaces the database or rewrites the database
+and its triggers. Back up the metadata database and content-addressed object
+store together, restrict write access, and consider external audit anchoring
+before relying on the register for formal assurance.
