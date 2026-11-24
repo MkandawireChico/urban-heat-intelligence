@@ -917,6 +917,8 @@ def _attachment_observation_link_status(
             "attachments_checked": 0, "missing_plans": [],
             "missing_observations": [], "invalid_manifests": [],
             "history_checks": [], "orphan_event_plans": [],
+            "monitoring_plans_checked": 0, "monitoring_events_checked": 0,
+            "monitoring_snapshot_sha256": hashlib.sha256(b"{}").hexdigest(),
         }
     configured = os.getenv("HEATADAPT_MONITORING_DB")
     candidate = (
