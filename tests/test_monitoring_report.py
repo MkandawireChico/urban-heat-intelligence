@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import io
+import json
 import re
+import zipfile
 
 from fastapi.testclient import TestClient
 
@@ -103,3 +106,43 @@ def test_monitoring_pdf_report_returns_404_for_unknown_plan(tmp_path, monkeypatc
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence"))
     response = TestClient(app).get("/api/v1/monitoring-plans/missing/report.pdf")
     assert response.status_code == 404
+
+
+
+def test_pdf_and_audit_zip_share_one_monitoring_snapshot_identity(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "snapshot.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "snapshot-evidence"))
+    client = TestClient(app)
+    plan_id = "snapshot-consistency-plan"
+    created = client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    )
+    assert created.status_code == 201
+
+    consistency = client.get(
+        f"/api/v1/monitoring-plans/{plan_id}/report-consistency",
+    )
+    assert consistency.status_code == 200
+    snapshot = consistency.json()
+    assert snapshot["counts"]["observations"] == 2
+    assert snapshot["counts"]["unverified"] == 2
+    assert snapshot["counts"]["verified"] == 0
+    assert snapshot["history_chain_verified"] is True
+
+    pdf = client.get(f"/api/v1/monitoring-plans/{plan_id}/report.pdf")
+    audit = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    assert pdf.status_code == 200
+    assert audit.status_code == 200
+    assert pdf.headers["x-monitoring-snapshot-id"] == snapshot["snapshot_id"]
+    assert audit.headers["x-monitoring-snapshot-id"] == snapshot["snapshot_id"]
+    assert pdf.headers["x-monitoring-record-version"] == "1"
+    assert audit.headers["x-monitoring-record-version"] == "1"
+
+    with zipfile.ZipFile(io.BytesIO(audit.content)) as archive:
+        export_manifest = json.loads(archive.read("audit/export-manifest.json"))
+        current_record = json.loads(archive.read("monitoring/current-record.json"))
+    assert export_manifest["snapshot_id"] == snapshot["snapshot_id"]
+    assert current_record["version"] == snapshot["record_version"]
+    assert current_record["record_hash"] == snapshot["record_hash"]
