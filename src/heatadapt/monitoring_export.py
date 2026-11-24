@@ -450,6 +450,29 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         raise MonitoringExportError("Export manifest version does not match current record")
     if export_manifest.get("record_hash") != current_record.get("record_hash"):
         raise MonitoringExportError("Export manifest record hash does not match current record")
+    snapshot_id = export_manifest.get("snapshot_id")
+    snapshot_captured_at = export_manifest.get("snapshot_captured_at")
+    history_hashes = [
+        event.get("event_hash") if isinstance(event, dict) else None for event in history
+    ]
+    snapshot_payload = {
+        "plan_id": plan_id,
+        "version": current_record.get("version"),
+        "record_hash": current_record.get("record_hash"),
+        "history_hashes": history_hashes,
+    }
+    expected_snapshot_id = hashlib.sha256(
+        json.dumps(
+            snapshot_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        ).encode("utf-8")
+    ).hexdigest()
+    if (
+        not isinstance(snapshot_id, str)
+        or snapshot_id != expected_snapshot_id
+        or not isinstance(snapshot_captured_at, str)
+        or not snapshot_captured_at
+    ):
+        raise MonitoringExportError("Export snapshot identity is missing or inconsistent")
     declared_checksums = export_manifest.get("checksums_sha256")
     declared_names = expected_names - {"audit/export-manifest.json"}
     if (
@@ -515,6 +538,27 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     history_verified = _verify_exported_history(
         plan_id, history, current_record, current_manifest,
     )
+    observations = [
+        observation
+        for indicator in current_manifest.get("indicators", [])
+        for observation in indicator.get("observations", [])
+    ]
+    verification_counts = {
+        "verified": sum(row.get("verification_status") == "verified" for row in observations),
+        "recorded_unverified": sum(
+            row.get("verification_status") == "recorded_unverified" for row in observations
+        ),
+        "rejected": sum(row.get("verification_status") == "rejected" for row in observations),
+    }
+    assessment_summary = current_record.get("assessment", {}).get("summary", {})
+    for field, expected in (
+        ("verified_observation_count", verification_counts["verified"]),
+        ("rejected_observation_count", verification_counts["rejected"]),
+    ):
+        if assessment_summary.get(field) != expected:
+            raise MonitoringExportError(
+                f"Assessment {field} does not match the current observation inventory"
+            )
     if export_manifest.get("history_chain_verified") is not history_verified:
         history_verified = False
     return {
@@ -524,6 +568,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         "plan_history_chain_verified": history_verified,
         "monitoring_plan_id": plan_id,
         "record_version": current_record["version"],
+        "snapshot_id": snapshot_id,
+        "observation_counts": verification_counts,
         "entries_checked": len(expected_names),
         "attachments_included": len(included_paths),
         "attachments_omitted": len(attachment_manifest) - len(included_paths),
