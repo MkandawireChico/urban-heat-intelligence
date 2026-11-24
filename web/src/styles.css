@@ -414,3 +414,18 @@
 }
 .observation-evidence-select{display:flex;align-items:flex-start;gap:7px;margin-top:4px;color:var(--text-primary,#0f172a);font-size:11px;font-weight:600;line-height:1.4}
 .observation-evidence-select input{width:14px;height:14px;flex:0 0 14px;margin:1px 0 0;accent-color:var(--blue,#2563eb)}
+
+
+.monitoring-record-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.monitoring-record-actions a {
+  text-decoration: none;
+}
+@media (max-width: 640px) {
+  .monitoring-record-actions { width: 100%; }
+  .monitoring-record-actions > * { flex: 1 1 100%; text-align: center; }
+}
