@@ -6,6 +6,14 @@ from fastapi.testclient import TestClient
 
 from heatadapt.api import app
 
+EVIDENCE_CHECKLIST = {
+    "source_material_examined": True,
+    "site_and_date_match": True,
+    "indicator_and_unit_match": True,
+    "method_matches_indicator": True,
+    "transcription_reconciled": True,
+}
+
 
 def manifest(plan_id: str = "api-monitor-1") -> dict[str, object]:
     return {
@@ -628,6 +636,7 @@ def test_observation_review_api_accepts_rejects_and_corrects_with_version_histor
         "expected_version": 2, "corrected_value": 12,
         "corrected_source_reference": "site-register:page-4-line-2",
         "corrected_method": "Recounted against the original register",
+        "review_checklist": EVIDENCE_CHECKLIST,
         "review_checklist": {
             "source_material_examined": True,
             "site_and_date_match": True,
