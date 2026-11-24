@@ -104,6 +104,7 @@ function ObservationEvidencePanel({planId, indicatorId, observationDate}: {
       const input = document.getElementById(`evidence-file-${planId}-${indicatorId}-${observationDate}`) as HTMLInputElement | null;
       if (input) input.value = "";
       await refresh();
+      await onUpdated?.();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Attachment upload failed.");
     } finally {
@@ -158,7 +159,7 @@ function ObservationEvidencePanel({planId, indicatorId, observationDate}: {
   </section>;
 }
 
-export default function ObservationReviewWorkbench() {
+export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: () => Promise<void> | void }) {
   const [records, setRecords] = useState<MonitoringRecord[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
