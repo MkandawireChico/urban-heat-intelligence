@@ -490,3 +490,6 @@ Snapshot identity also covers the latest alert-review dispositions captured with
 
 Monitoring reports now carry separate plan and evidence snapshot IDs plus a combined report snapshot ID. Evidence metadata is captured in one evidence-database read transaction. Attachment bytes are read once, hashed and retained for ZIP assembly. The ZIP verifier recomputes the evidence inventory identity. Plan and evidence databases remain separate, so the combined ID identifies both captured components without claiming a globally atomic transaction.
 Evidence snapshot capture is bounded to 100 MiB of aggregate attachment bytes per report. Each attachment remains limited to 10 MiB. Objects beyond the aggregate capture limit are listed with `capture_limit_exceeded` and omitted from the archive. This prevents report generation from loading an unbounded evidence collection into memory.
+
+
+Abandoned monitoring evidence uploads can be inspected with `heatadapt-cleanup-monitoring-evidence`. The command defaults to a dry run and considers only unreferenced content-addressed objects and temporary upload files at least 24 hours old. Add `--apply` to remove listed candidates after reviewing the report. Back up the evidence database and object store first.
