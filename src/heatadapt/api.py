@@ -46,6 +46,7 @@ from heatadapt.monitoring_alerts import build_monitoring_alerts
 from heatadapt.monitoring_import import (
     MonitoringImportError, preview_monitoring_csv, select_import_rows,
 )
+from heatadapt.monitoring_verification import apply_observation_review
 from heatadapt.monitoring_store import (
     MonitoringRecordConflict,
     commit_monitoring_import_record,
@@ -263,6 +264,18 @@ class MonitoringRecordUpdateRequest(BaseModel):
 
     manifest: dict[str, Any]
     expected_version: int = Field(ge=1)
+
+
+class MonitoringObservationReviewRequest(BaseModel):
+    """Reviewer decision for one saved observation."""
+
+    action: Literal["accept", "reject", "correct"]
+    reviewer: str = Field(min_length=1, max_length=200)
+    notes: str = Field(min_length=1, max_length=4000)
+    expected_version: int = Field(ge=1)
+    corrected_value: float | None = None
+    corrected_source_reference: str | None = Field(default=None, max_length=1000)
+    corrected_method: str | None = Field(default=None, max_length=2000)
 
 
 class InterventionResponse(BaseModel):
@@ -1438,6 +1451,50 @@ def revise_monitoring_plan(
         raise HTTPException(status_code=409, detail=str(error)) from error
     except MonitoringError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post(
+    "/api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/review",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def review_monitoring_observation(
+    plan_id: str, indicator_id: str, observation_date: str,
+    request: MonitoringObservationReviewRequest,
+) -> dict[str, Any]:
+    """Review one observation and append an immutable monitoring version."""
+    record = get_monitoring_record(plan_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found")
+    if not verify_monitoring_history(plan_id):
+        raise HTTPException(
+            status_code=409,
+            detail="Monitoring plan history failed integrity verification; review is blocked",
+        )
+    if record["version"] != request.expected_version:
+        raise HTTPException(
+            status_code=409,
+            detail="Monitoring plan changed; reload before reviewing this observation",
+        )
+    try:
+        revised = apply_observation_review(
+            record["manifest"], indicator_id, observation_date, request.action,
+            request.reviewer, request.notes, request.corrected_value,
+            request.corrected_source_reference, request.corrected_method,
+        )
+        saved = update_monitoring_record(plan_id, revised, request.expected_version)
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail="Indicator or observation not found") from error
+    except MonitoringRecordConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        **saved,
+        "review_action": request.action,
+        "reviewer": request.reviewer.strip(),
+        "review_note": request.notes.strip(),
+    }
 
 
 @app.get(
