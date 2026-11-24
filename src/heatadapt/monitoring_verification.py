@@ -41,7 +41,7 @@ def apply_observation_review(
         or not all(review_checklist.values())
     ):
         raise MonitoringError(
-            "All five evidence review checklist items must be confirmed"
+            "A complete evidence review checklist is required; all evidence checks must be confirmed"
         )
     indicator = next(
         (item for item in revised.get("indicators", [])
