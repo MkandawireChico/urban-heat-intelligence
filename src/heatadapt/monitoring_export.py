@@ -117,6 +117,7 @@ def build_monitoring_audit_export(plan_id: str) -> tuple[str, bytes]:
                         "reviewed_at": observation.get("reviewed_at"),
                         "review_notes": observation.get("review_notes"),
                         "review_checklist": observation.get("review_checklist"),
+                        "reviewed_attachments": observation.get("reviewed_attachments", []),
                         "correction_history": observation.get("correction_history", []),
                     }
                     for indicator in event["manifest"]["indicators"]
