@@ -290,6 +290,7 @@ def _safe_archive_name(name: str) -> bool:
     return (
         bool(name)
         and not path.is_absolute()
+        and bool(path.parts)
         and not name.startswith("//")
         and not path.parts[0].endswith(":")
         and "\\" not in name
@@ -462,7 +463,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         raise MonitoringExportError("Audit export record or attachment counts are inconsistent")
     included_paths: set[str] = set()
     for attachment in attachment_manifest:
-        if attachment.get("archive_status") not in {
+        archive_status = attachment.get("archive_status")
+        if not isinstance(archive_status, str) or archive_status not in {
             "included_checksum_verified", "omitted_integrity_error", "not_exported",
         }:
             raise MonitoringExportError("Attachment manifest contains an unknown export status")
