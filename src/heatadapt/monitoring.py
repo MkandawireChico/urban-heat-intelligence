@@ -12,6 +12,13 @@ INDICATOR_TYPES = {"output", "outcome"}
 DIRECTIONS = {"higher", "lower", "monitor_only"}
 BASELINE_STATUSES = {"measured", "unavailable", "not_applicable"}
 OBSERVATION_STATUSES = {"recorded_unverified", "verified", "rejected"}
+REVIEW_CHECKLIST_KEYS = (
+    "source_material_examined",
+    "site_and_date_match",
+    "indicator_and_unit_match",
+    "method_matches_indicator",
+    "transcription_reconciled",
+)
 
 
 class MonitoringError(ValueError):
@@ -149,6 +156,16 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 _date(reviewed_at[:10], f"{op}.reviewed_at")
             if review_notes is not None and not isinstance(review_notes, str):
                 raise MonitoringError(f"{op}.review_notes must be text or null")
+            review_checklist = obs.get("review_checklist")
+            if review_checklist is not None:
+                if not isinstance(review_checklist, dict):
+                    raise MonitoringError(f"{op}.review_checklist must be an object or null")
+                if set(review_checklist) != set(REVIEW_CHECKLIST_KEYS):
+                    raise MonitoringError(
+                        f"{op}.review_checklist must contain exactly the required evidence checks"
+                    )
+                if any(type(review_checklist[key]) is not bool for key in REVIEW_CHECKLIST_KEYS):
+                    raise MonitoringError(f"{op}.review_checklist values must be booleans")
             corrections = obs.get("correction_history", [])
             if not isinstance(corrections, list):
                 raise MonitoringError(f"{op}.correction_history must be an array")
@@ -177,7 +194,9 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 "source_reference": source, "verification_method": method,
                 "verified_by": reviewer, "notes": notes,
                 "reviewed_by": reviewed_by, "reviewed_at": reviewed_at,
-                "review_notes": review_notes, "correction_history": corrections,
+                "review_notes": review_notes,
+                "review_checklist": review_checklist,
+                "correction_history": corrections,
             })
         rows.sort(key=lambda row: row["date"])
         verified = sum(row["verification_status"] == "verified" for row in rows)
