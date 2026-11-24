@@ -346,3 +346,10 @@ The package is a point-in-time snapshot, not an atomic database lock or independ
 The report is built from the latest saved manifest and assessment, full append-only version history, plan-scoped attachment integrity results and alert-review dispositions. It distinguishes verified, recorded-unverified and rejected observations; retains original units, source references, baselines and targets; and lists reviewer decisions and corrections.
 
 Target attainment is explicitly not assessed. The report does not infer intervention effectiveness, cooling, heat-exposure reduction or health impact. The evidence integrity summary is point-in-time and does not establish source authenticity or measurement accuracy. The endpoint returns `application/pdf` with `Cache-Control: no-store`.
+The downloaded ZIP can be checked offline with
+`heatadapt-verify-monitoring-export package.zip`. The verifier checks ZIP
+entry safety, SHA-256 coverage, attachment manifest references and recomputes
+the plan history hash chain. Exit code 0 means checksums and history verified;
+exit code 2 means package checksums passed but plan history requires review;
+exit code 1 means package verification failed. The checksum list is inside the
+package and is not a digital signature or proof of package authorship.
