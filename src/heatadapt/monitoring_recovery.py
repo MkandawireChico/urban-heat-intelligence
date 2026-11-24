@@ -1,0 +1,270 @@
+"""Coordinated backup and verification for monitoring and evidence stores."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from heatadapt.monitoring_evidence import (
+    MonitoringEvidenceError,
+    _sha256_file,
+    create_evidence_backup,
+    verify_evidence_backup,
+)
+from heatadapt.monitoring_store import DEFAULT_DATABASE_PATH
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+class CoordinatedBackupError(ValueError):
+    """Invalid or incomplete coordinated recovery package."""
+
+
+def _monitoring_path(value: str | Path | None) -> Path:
+    if value is not None:
+        return Path(value).expanduser().resolve()
+    configured = os.getenv("HEATADAPT_MONITORING_DB")
+    return Path(configured).expanduser().resolve() if configured else DEFAULT_DATABASE_PATH.resolve()
+
+
+def _inventory(root: Path) -> list[dict[str, Any]]:
+    entries = []
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink():
+            raise CoordinatedBackupError("Backup package must not contain symbolic links")
+        if path.is_file() and path.name != "COORDINATED-BACKUP.json":
+            digest, size = _sha256_file(path)
+            entries.append({
+                "path": path.relative_to(root).as_posix(),
+                "sha256": digest,
+                "byte_size": size,
+            })
+    return entries
+
+
+def create_coordinated_backup(
+    destination: str | Path,
+    *,
+    writes_paused: bool,
+    monitoring_database: str | Path | None = None,
+) -> dict[str, Any]:
+    """Back up both stores; caller must pause writes across the application first."""
+    if writes_paused is not True:
+        raise CoordinatedBackupError(
+            "Coordinated backup requires explicit confirmation that writes to both stores are paused"
+        )
+    source_db = _monitoring_path(monitoring_database)
+    if not source_db.is_file():
+        raise CoordinatedBackupError(f"Monitoring database does not exist: {source_db}")
+    target = Path(destination).expanduser().resolve()
+    evidence_root = Path(os.getenv(
+        "HEATADAPT_EVIDENCE_DIR",
+        str(PROJECT_ROOT / "data" / "monitoring_evidence"),
+    )).expanduser().resolve()
+    if target.exists():
+        raise CoordinatedBackupError("Backup destination already exists")
+    if target == source_db or source_db in target.parents or target in source_db.parents:
+        raise CoordinatedBackupError("Backup destination must not overlap the monitoring database")
+    if target == evidence_root or evidence_root in target.parents or target in evidence_root.parents:
+        raise CoordinatedBackupError("Backup destination must not overlap the live evidence store")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staging = target.with_name(f".{target.name}.{uuid4().hex}.tmp")
+    staging.mkdir()
+    try:
+        evidence_backup_path = staging / "evidence-store"
+        evidence_result = create_evidence_backup(evidence_backup_path)
+        monitoring_backup_path = staging / "monitoring.sqlite3"
+        source = sqlite3.connect(f"file:{source_db}?mode=ro", uri=True, timeout=10)
+        try:
+            source.execute("BEGIN")
+            backup = sqlite3.connect(monitoring_backup_path)
+            try:
+                source.backup(backup)
+            finally:
+                backup.close()
+        finally:
+            source.close()
+        check = sqlite3.connect(f"file:{monitoring_backup_path}?mode=ro", uri=True)
+        try:
+            integrity = check.execute("PRAGMA integrity_check").fetchone()
+            tables = {
+                row[0] for row in check.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+        finally:
+            check.close()
+        if not integrity or integrity[0] != "ok" or not {
+            "monitoring_records", "monitoring_events"
+        }.issubset(tables):
+            raise CoordinatedBackupError("Monitoring database backup failed integrity or schema checks")
+        entries = _inventory(staging)
+        manifest = {
+            "schema_version": "1.0",
+            "backup_type": "urban_heat_intelligence_coordinated_monitoring_recovery",
+            "created_at": datetime.now(UTC).isoformat(),
+            "writes_paused_attested": True,
+            "monitoring_database_source": str(source_db),
+            "monitoring_database_backup": "monitoring.sqlite3",
+            "monitoring_sqlite_integrity_check": "ok",
+            "monitoring_tables": sorted(tables),
+            "evidence_backup": "evidence-store",
+            "evidence_backup_status": evidence_result["status"],
+            "file_count": len(entries),
+            "files": entries,
+            "limitations": [
+                "The caller attests that writes to both stores were paused before backup.",
+                "The two databases are copied sequentially and do not share a cross-database transaction.",
+                "Keep application writes paused until both backups complete and verify the package after creation.",
+                "A coordinated package does not prove off-site durability, source authenticity or successful application cutover.",
+            ],
+        }
+        (staging / "COORDINATED-BACKUP.json").write_text(
+            json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        os.replace(staging, target)
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    return {
+        "status": "backup_created",
+        "backup_path": str(target),
+        "file_count": len(entries),
+        "total_bytes": sum(item["byte_size"] for item in entries),
+        "evidence_backup_status": evidence_result["status"],
+        "monitoring_sqlite_integrity_check": "ok",
+    }
+
+
+def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
+    """Verify outer inventory plus each underlying SQLite/evidence backup."""
+    root = Path(backup_path).expanduser().resolve()
+    manifest_path = root / "COORDINATED-BACKUP.json"
+    if not root.is_dir() or not manifest_path.is_file():
+        raise CoordinatedBackupError("Coordinated backup or manifest is missing")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise CoordinatedBackupError(f"Coordinated manifest is unreadable: {error}") from error
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("schema_version") != "1.0"
+        or manifest.get("backup_type") != "urban_heat_intelligence_coordinated_monitoring_recovery"
+        or manifest.get("writes_paused_attested") is not True
+        or not isinstance(manifest.get("files"), list)
+    ):
+        raise CoordinatedBackupError("Coordinated backup manifest is invalid")
+    expected: dict[str, dict[str, Any]] = {}
+    for item in manifest["files"]:
+        if not isinstance(item, dict):
+            raise CoordinatedBackupError("Invalid file inventory entry")
+        relative = item.get("path")
+        digest = item.get("sha256")
+        size = item.get("byte_size")
+        if (
+            not isinstance(relative, str) or not relative or relative.startswith("/")
+            or "\\" in relative or any(part in {"", ".", ".."} for part in relative.split("/"))
+            or relative in expected or not isinstance(digest, str) or len(digest) != 64
+            or any(char not in "0123456789abcdef" for char in digest)
+            or not isinstance(size, int) or size < 0
+        ):
+            raise CoordinatedBackupError("Unsafe or invalid file inventory entry")
+        expected[relative] = item
+    symlinks = [
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*") if path.is_symlink()
+    ]
+    actual = {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*")
+        if path.is_file() and path.name != "COORDINATED-BACKUP.json" and not path.is_symlink()
+    }
+    missing = sorted(set(expected) - actual)
+    unexpected = sorted((actual - set(expected)) | set(symlinks))
+    mismatches = []
+    for relative in sorted(set(expected) & actual):
+        digest, size = _sha256_file(root / relative)
+        if digest != expected[relative]["sha256"] or size != expected[relative]["byte_size"]:
+            mismatches.append(relative)
+    evidence_result = verify_evidence_backup(root / "evidence-store")
+    monitoring_path = root / "monitoring.sqlite3"
+    monitoring_integrity = "missing"
+    monitoring_tables: list[str] = []
+    if monitoring_path.is_file():
+        connection = sqlite3.connect(f"file:{monitoring_path}?mode=ro", uri=True)
+        try:
+            row = connection.execute("PRAGMA integrity_check").fetchone()
+            monitoring_integrity = str(row[0]) if row else "no_result"
+            monitoring_tables = sorted(
+                item[0] for item in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            )
+        finally:
+            connection.close()
+    schema_valid = {"monitoring_records", "monitoring_events"}.issubset(monitoring_tables)
+    inventory_valid = (
+        not missing and not unexpected and not mismatches
+        and manifest.get("file_count") == len(expected)
+    )
+    valid = (
+        inventory_valid and evidence_result["status"] == "verified"
+        and monitoring_integrity == "ok" and schema_valid
+    )
+    return {
+        "status": "verified" if valid else "hold",
+        "backup_path": str(root),
+        "outer_inventory": {
+            "valid": inventory_valid, "file_count": len(expected),
+            "missing_files": missing, "unexpected_files": unexpected,
+            "checksum_or_size_mismatches": mismatches,
+        },
+        "evidence_store": evidence_result,
+        "monitoring_store": {
+            "sqlite_integrity_check": monitoring_integrity,
+            "required_schema_present": schema_valid,
+            "tables": monitoring_tables,
+        },
+        "limitations": [
+            "Verification checks package bytes, evidence objects and SQLite structural integrity.",
+            "It does not prove the two database states were captured at one globally atomic instant.",
+            "The write-pause declaration is an operator attestation, not independently enforced.",
+            "Run a staged restore and application-level recovery drill before relying on this package.",
+        ],
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Create or verify coordinated monitoring recovery backups")
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--backup-to", type=Path)
+    action.add_argument("--verify", type=Path)
+    parser.add_argument("--writes-paused", action="store_true")
+    parser.add_argument("--monitoring-database", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.backup_to:
+            result = create_coordinated_backup(
+                args.backup_to,
+                writes_paused=args.writes_paused,
+                monitoring_database=args.monitoring_database,
+            )
+        else:
+            result = verify_coordinated_backup(args.verify)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        if result["status"] == "hold":
+            raise SystemExit(1)
+    except (CoordinatedBackupError, MonitoringEvidenceError, OSError, sqlite3.Error) as error:
+        parser.exit(2, f"error: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
