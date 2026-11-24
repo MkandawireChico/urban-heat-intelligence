@@ -493,3 +493,6 @@ Evidence snapshot capture is bounded to 100 MiB of aggregate attachment bytes pe
 
 
 Abandoned monitoring evidence uploads can be inspected with `heatadapt-cleanup-monitoring-evidence`. The command defaults to a dry run and considers only unreferenced content-addressed objects and temporary upload files at least 24 hours old. Add `--apply` to remove listed candidates after reviewing the report. Back up the evidence database and object store first.
+
+
+Create an evidence-store backup with `heatadapt-cleanup-monitoring-evidence --backup-to /secure/backups/evidence-YYYYMMDD`, then verify it with `heatadapt-cleanup-monitoring-evidence --verify-backup /secure/backups/evidence-YYYYMMDD` before relying on the copy. The backup covers the evidence database and object store, not the separate monitoring-plan database.
