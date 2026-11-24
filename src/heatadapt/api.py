@@ -1677,6 +1677,9 @@ def download_monitoring_report(plan_id: str) -> Response:
             "checksum_failures": sum(item["integrity_status"] == "checksum_mismatch" for item in attachments),
             "duplicate_files": sum(item["duplicate_checksum"] for item in attachments),
             "unsupported_types": sum(item["integrity_status"] == "unsupported_type" for item in attachments),
+            "missing_metadata_events": sum(item["metadata_integrity_status"] == "missing_event" for item in attachments),
+            "metadata_chain_failures": sum(item["metadata_integrity_status"] == "invalid_event" for item in attachments),
+            "metadata_mismatches": sum(item["metadata_integrity_status"] == "metadata_mismatch" for item in attachments),
         },
         "observation_coverage": {
             "observations": len(observations),
