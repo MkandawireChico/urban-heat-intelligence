@@ -10,6 +10,7 @@ import re
 import stat
 import sys
 import zipfile
+import zlib
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -274,7 +275,9 @@ def _safe_archive_name(name: str) -> bool:
     path = PurePosixPath(name)
     return (
         bool(name)
-        and not name.startswith("/")
+        and not path.is_absolute()
+        and not name.startswith("//")
+        and not path.parts[0].endswith(":")
         and "\\" not in name
         and "\x00" not in name
         and all(part not in {"", ".", ".."} for part in name.split("/"))
@@ -356,7 +359,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                 ):
                     raise MonitoringExportError("Audit export contains an unsafe ZIP entry")
             entries = {item.filename: archive.read(item) for item in infos}
-    except (zipfile.BadZipFile, OSError, RuntimeError) as error:
+    except (zipfile.BadZipFile, OSError, RuntimeError, EOFError, KeyError, zlib.error) as error:
         raise MonitoringExportError(f"Unable to read audit export: {error}") from error
 
     missing = _REQUIRED_EXPORT_ENTRIES - set(entries)
@@ -364,7 +367,10 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         raise MonitoringExportError(
             "Audit export is missing required entries: " + ", ".join(sorted(missing))
         )
-    checksum_lines = entries["SHA256SUMS.txt"].decode("utf-8").splitlines()
+    try:
+        checksum_lines = entries["SHA256SUMS.txt"].decode("utf-8").splitlines()
+    except UnicodeDecodeError as error:
+        raise MonitoringExportError("SHA256SUMS.txt is not valid UTF-8") from error
     listed_checksums: dict[str, str] = {}
     for line in checksum_lines:
         match = re.fullmatch(r"([0-9a-f]{64})  (.+)", line)
@@ -390,9 +396,16 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         integrity_report = json.loads(entries["audit/integrity-report.json"])
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
         raise MonitoringExportError(f"Audit export contains invalid JSON: {error}") from error
+    if not all(
+        isinstance(value, dict)
+        for value in (export_manifest, current_record, current_manifest, integrity_report)
+    ):
+        raise MonitoringExportError("Audit export JSON entries must contain objects")
     plan_id = export_manifest.get("monitoring_plan_id")
     if (
-        not isinstance(plan_id, str) or not plan_id
+        export_manifest.get("package_type") != "urban_heat_intelligence_monitoring_audit_export"
+        or export_manifest.get("schema_version") != "1.0"
+        or not isinstance(plan_id, str) or not plan_id
         or current_record.get("plan_id") != plan_id
         or current_manifest.get("plan_id") != plan_id
         or integrity_report.get("monitoring_plan_id") != plan_id
