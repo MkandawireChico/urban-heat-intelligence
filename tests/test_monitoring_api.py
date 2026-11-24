@@ -413,6 +413,7 @@ def test_observation_review_api_appends_acceptance_and_correction_history(
     accepted_observation = accepted.json()["manifest"]["indicators"][0]["observations"][0]
     assert accepted_observation["verification_status"] == "verified"
     assert accepted_observation["review_checklist"] == checklist
+    assert accepted.json()["assessment"]["indicators"][0]["observations"][0]["review_checklist"] == checklist
 
     corrected = client.post(route, json={
         "action": "correct", "reviewer": "Data Supervisor",
