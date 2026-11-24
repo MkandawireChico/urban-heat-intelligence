@@ -259,3 +259,44 @@
 .monitoring-verification-caveat{margin:0;color:var(--muted);font-size:10px;line-height:1.55}
 @media(max-width:760px){.monitoring-verification-toolbar{grid-template-columns:1fr 1fr}.monitoring-verification-evidence{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.monitoring-verification-toolbar,.monitoring-verification-form,.monitoring-verification-evidence{grid-template-columns:1fr}.monitoring-verification-wide,.monitoring-verification-actions{grid-column:auto}.monitoring-verification-actions{align-items:stretch;flex-direction:column}.monitoring-verification-actions button{justify-content:center}}
+.observation-review-workbench{margin-top:24px;padding:18px;border:1px solid var(--line);border-radius:13px;background:var(--surface);display:grid;gap:13px}
+.observation-review-workbench .monitoring-section-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.monitoring-review-refresh,.observation-review-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:11px;font-weight:650;cursor:pointer}
+.observation-review-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.observation-review-summary>div{padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--canvas);display:grid;gap:3px}
+.observation-review-summary strong{font-size:20px;font-variant-numeric:tabular-nums}
+.observation-review-summary span{font-size:10px;color:var(--muted)}
+.observation-review-card{padding:14px;border:1px solid var(--line);border-radius:10px;display:grid;gap:10px;min-width:0}
+.observation-review-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.observation-review-heading>div{display:grid;gap:4px;min-width:0}
+.observation-review-heading strong{font-size:12px}
+.observation-review-heading span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.observation-status{white-space:nowrap;padding:4px 8px;border-radius:20px;font-size:9px;font-weight:750;text-transform:uppercase}
+.observation-status-recorded_unverified{background:#fff4df;color:#93600b}
+.observation-status-verified{background:#e7f5ed;color:#267044}
+.observation-status-rejected{background:#fff0ec;color:#a34d37}
+.observation-review-value{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.observation-review-value>strong{font-size:22px;font-variant-numeric:tabular-nums}
+.observation-review-value small{font-size:11px;color:var(--muted)}
+.observation-review-value>span{font-size:10px;color:var(--muted)}
+.observation-review-source{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.observation-review-source>div{min-width:0}
+.observation-review-source dt{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.observation-review-source dd{margin:3px 0 0;font-size:10px;overflow-wrap:anywhere}
+.observation-review-form{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.observation-review-form label{display:grid;gap:5px;font-size:10px;color:var(--muted)}
+.observation-review-form input,.observation-review-form textarea{width:100%;min-width:0;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--canvas);color:var(--ink);font:inherit;font-size:11px}
+.observation-correction-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.observation-correction-help,.observation-review-footnote{margin:0;color:var(--muted);font-size:10px;line-height:1.55}
+.observation-review-actions{display:flex;flex-wrap:wrap;gap:8px}
+.observation-review-actions button{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:0;border-radius:7px;background:var(--green);color:white;font:inherit;font-size:10px;font-weight:700;cursor:pointer}
+.observation-review-actions button.observation-reject{background:#a34d37}
+.observation-review-actions button.observation-correct{background:var(--blue)}
+.observation-review-actions button:disabled{opacity:.5;cursor:not-allowed}
+.observation-correction-history{padding:9px 11px;border-radius:8px;background:var(--canvas);display:grid;gap:6px}
+.observation-correction-history>strong{display:flex;align-items:center;gap:6px;font-size:10px}
+.observation-correction-history p{margin:0;font-size:10px}
+.observation-correction-history p span{display:block;margin-top:3px;color:var(--muted);line-height:1.5}
+.monitoring-review-notice{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:8px;background:#eaf7ef;color:#267044;font-size:10px}
+.monitoring-review-empty{margin:0;padding:14px;color:var(--muted);font-size:11px}
+@media(max-width:620px){.observation-review-workbench{padding:12px}.observation-review-workbench .monitoring-section-title{flex-direction:column}.observation-correction-fields{grid-template-columns:1fr}.observation-review-source{grid-template-columns:1fr}}
