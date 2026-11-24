@@ -755,3 +755,24 @@ def test_observation_evidence_api_rejects_unknown_observation_and_mime_mismatch(
         data={"source_description": "Source", "uploaded_by": "Officer"},
     )
     assert mismatch.status_code == 422
+
+
+def test_monitoring_evidence_integrity_endpoint_reports_coverage(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "integrity-api.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "integrity-evidence"))
+    client = TestClient(app)
+    data = manifest("integrity-api-plan")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 14,
+        "verification_status": "recorded_unverified",
+        "source_reference": "site-register:page-4",
+        "verification_method": "Initial transcription",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    response = client.get("/api/v1/monitoring-evidence/integrity")
+    assert response.status_code == 200
+    report = response.json()
+    assert report["scope"]["observations"] == 1
+    assert report["observation_coverage"]["observations_without_attachments"] == 1
+    assert report["observation_coverage"]["observations_awaiting_measurement_review"] == 1
+    assert report["status"] == "review_required"
