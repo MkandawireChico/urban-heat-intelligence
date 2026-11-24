@@ -450,6 +450,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         raise MonitoringExportError("Export manifest version does not match current record")
     if export_manifest.get("record_hash") != current_record.get("record_hash"):
         raise MonitoringExportError("Export manifest record hash does not match current record")
+    if not isinstance(history, list):
+        raise MonitoringExportError("Audit export version history must be a list")
     snapshot_id = export_manifest.get("snapshot_id")
     snapshot_captured_at = export_manifest.get("snapshot_captured_at")
     history_hashes = [
