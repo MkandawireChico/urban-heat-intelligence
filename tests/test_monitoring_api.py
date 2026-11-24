@@ -381,3 +381,118 @@ def test_csv_import_capacity_is_checked_against_selected_rows(tmp_path, monkeypa
     )
     assert committed.status_code == 422
     assert client.get("/api/v1/monitoring-plans/capacity-plan").json()["version"] == 1
+
+def test_observation_review_api_appends_acceptance_and_correction_history(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "observation-review.sqlite3"))
+    client = TestClient(app)
+    data = manifest("review-plan")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 14,
+        "verification_status": "recorded_unverified",
+        "source_reference": "site-register:page-4",
+        "verification_method": "Initial transcription",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    route = "/api/v1/monitoring-plans/review-plan/observations/OUT-1/2026-11-20/review"
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    accepted = client.post(route, json={
+        "action": "accept", "reviewer": "Monitoring Reviewer",
+        "notes": "Matched against the signed site register.",
+        "expected_version": 1, "review_checklist": checklist,
+    })
+    assert accepted.status_code == 200
+    assert accepted.json()["version"] == 2
+    accepted_observation = accepted.json()["manifest"]["indicators"][0]["observations"][0]
+    assert accepted_observation["verification_status"] == "verified"
+    assert accepted_observation["review_checklist"] == checklist
+
+    corrected = client.post(route, json={
+        "action": "correct", "reviewer": "Data Supervisor",
+        "notes": "Original register shows a transcription error.",
+        "expected_version": 2, "corrected_value": 12,
+        "corrected_source_reference": "site-register:page-4-line-2",
+        "corrected_method": "Recounted against original register",
+        "review_checklist": checklist,
+    })
+    assert corrected.status_code == 200
+    current = client.get("/api/v1/monitoring-plans/review-plan").json()
+    observation = current["manifest"]["indicators"][0]["observations"][0]
+    assert observation["value"] == 12
+    assert observation["verification_status"] == "recorded_unverified"
+    assert observation["correction_history"][0]["previous_value"] == 14
+    assert observation["review_checklist"] == checklist
+    history = client.get("/api/v1/monitoring-plans/review-plan/history").json()
+    assert history["verified"] is True
+    assert len(history["events"]) == 3
+    assert history["events"][1]["manifest"]["indicators"][0]["observations"][0]["verification_status"] == "verified"
+
+
+def test_observation_review_api_requires_complete_checklist_and_current_version(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "observation-review-stale.sqlite3"))
+    client = TestClient(app)
+    data = manifest("review-stale")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 14,
+        "verification_status": "recorded_unverified",
+        "source_reference": "site-register:page-4",
+        "verification_method": "Initial transcription",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    route = "/api/v1/monitoring-plans/review-stale/observations/OUT-1/2026-11-20/review"
+    incomplete = client.post(route, json={
+        "action": "accept", "reviewer": "Reviewer", "notes": "Checked.",
+        "expected_version": 1,
+        "review_checklist": {
+            "source_material_examined": True,
+            "site_and_date_match": True,
+            "indicator_and_unit_match": True,
+            "method_matches_indicator": True,
+            "transcription_reconciled": False,
+        },
+    })
+    assert incomplete.status_code == 422
+    missing = client.post(route, json={
+        "action": "accept", "reviewer": "Reviewer",
+        "notes": "No checklist supplied.", "expected_version": 1,
+    })
+    assert missing.status_code == 422
+    stale = client.post(route, json={
+        "action": "reject", "reviewer": "Reviewer",
+        "notes": "Source not available.", "expected_version": 2,
+    })
+    assert stale.status_code == 409
+    current = client.get("/api/v1/monitoring-plans/review-stale").json()
+    assert current["version"] == 1
+    assert current["manifest"]["indicators"][0]["observations"][0]["verification_status"] == "recorded_unverified"
+
+
+def test_observation_rejection_requires_named_reviewer_and_reason(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "observation-review-reject.sqlite3"))
+    client = TestClient(app)
+    data = manifest("review-reject")
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-11-20", "value": 14,
+        "verification_status": "recorded_unverified",
+        "source_reference": "site-register:page-4",
+        "verification_method": "Initial transcription",
+    }]
+    assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
+    route = "/api/v1/monitoring-plans/review-reject/observations/OUT-1/2026-11-20/review"
+    response = client.post(route, json={
+        "action": "reject", "reviewer": "Reviewer",
+        "notes": "Register did not support this count.", "expected_version": 1,
+    })
+    assert response.status_code == 200
+    result = response.json()["assessment"]
+    assert result["summary"]["rejected_observation_count"] == 1
+    assert result["summary"]["verified_observation_count"] == 0
