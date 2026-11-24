@@ -1757,7 +1757,7 @@ def download_monitoring_report(plan_id: str) -> Response:
     tags=["monitoring"],
 )
 def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
-    """Expose one frozen record snapshot and cross-check its observation/evidence inventory."""
+    """Compare one frozen plan snapshot with a separately captured evidence snapshot."""
     snapshot = get_monitoring_snapshot(plan_id)
     if snapshot is None:
         raise HTTPException(status_code=404, detail="Monitoring plan not found")
@@ -1771,14 +1771,14 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
         for indicator in manifest["indicators"]
         for observation in indicator["observations"]
     ]
-    global_integrity = build_evidence_integrity_report()
-    attachments = [
-        item for item in global_integrity["attachments"]
-        if item["plan_id"] == plan_id
-    ]
-    observation_keys = {
-        (item["indicator_id"], item["date"]) for item in observations
-    }
+    observation_refs = {(item["indicator_id"], item["date"]) for item in observations}
+    try:
+        evidence_snapshot = capture_plan_evidence_snapshot(
+            plan_id, snapshot["snapshot_id"], observation_refs,
+        )
+    except (MonitoringEvidenceError, OSError, ValueError) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    attachments = evidence_snapshot["attachments"]
     assessment_summary = snapshot["record"]["assessment"].get("summary", {})
     observed_verified = sum(
         item["verification_status"] == "verified" for item in observations
@@ -1804,14 +1804,10 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
             "indicator_id": item["indicator_id"],
             "observation_date": item["observation_date"],
         }
-        for item in attachments
-        if (item["indicator_id"], item["observation_date"]) not in observation_keys
+        for item in attachments if not item["observation_reference_exists"]
     ]
     discrepancies.extend(
-        {
-            "type": "assessment_observation_count_mismatch",
-            **item,
-        }
+        {"type": "assessment_observation_count_mismatch", **item}
         for item in assessment_count_mismatches
     )
     discrepancies.extend(
@@ -1824,28 +1820,17 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
         for item in attachments
         if item["integrity_status"] != "intact"
         or item["metadata_integrity_status"] != "intact"
-        or item.get("duplicate_checksum", False)
+        or item["duplicate_checksum"]
     )
     counts = {
         "observations": len(observations),
-        "verified": sum(item["verification_status"] == "verified" for item in observations),
+        "verified": observed_verified,
         "unverified": sum(
             item["verification_status"] == "recorded_unverified" for item in observations
         ),
-        "rejected": sum(item["verification_status"] == "rejected" for item in observations),
-        "attachments": len(attachments),
-        "attachments_intact": sum(
-            item["integrity_status"] == "intact" for item in attachments
-        ),
-        "attachments_missing": sum(
-            item["integrity_status"] == "missing_object" for item in attachments
-        ),
-        "attachment_checksum_failures": sum(
-            item["integrity_status"] == "checksum_mismatch" for item in attachments
-        ),
-        "attachment_metadata_issues": sum(
-            item["metadata_integrity_status"] != "intact" for item in attachments
-        ),
+        "rejected": observed_rejected,
+        **evidence_snapshot["counts"],
+        "alert_review_dispositions": len(snapshot["alert_reviews"]),
     }
     return {
         "report_type": "monitoring_report_consistency_snapshot",
@@ -1856,41 +1841,32 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
         ),
         "snapshot_id": snapshot["snapshot_id"],
         "captured_at": snapshot["captured_at"],
+        "evidence_snapshot_id": evidence_snapshot["evidence_snapshot_id"],
+        "evidence_captured_at": evidence_snapshot["captured_at"],
+        "report_snapshot_id": evidence_snapshot["report_snapshot_id"],
         "plan_id": plan_id,
         "record_version": snapshot["record"]["version"],
         "record_hash": snapshot["record"]["record_hash"],
         "history_chain_verified": snapshot["history_verified"],
         "assessment_count_mismatches": assessment_count_mismatches,
-        "counts": {
-            **counts,
-            "alert_review_dispositions": len(snapshot["alert_reviews"]),
-        },
+        "counts": counts,
         "alert_reviews": snapshot["alert_reviews"],
         "observations": observations,
         "attachments": [
             {
-                "attachment_id": item["attachment_id"],
-                "indicator_id": item["indicator_id"],
-                "observation_date": item["observation_date"],
-                "sha256": item["sha256"],
-                "integrity_status": item["integrity_status"],
-                "metadata_integrity_status": item["metadata_integrity_status"],
-                "archive_status": (
-                    "eligible_for_checksum_checked_export"
-                    if item["integrity_status"] == "intact"
-                    and item["metadata_integrity_status"] == "intact"
-                    else "must_be_omitted_or_flagged"
-                ),
+                key: value for key, value in item.items() if key != "content_bytes"
             }
             for item in attachments
         ],
         "discrepancies": discrepancies,
         "limitations": [
-            "Snapshot identity covers the plan record and version history, not a database lock.",
-            "Evidence inventory is read separately from the plan database and represents its own point-in-time read.",
-            "PDF and ZIP downloads expose the same snapshot ID; independently downloaded files are not cryptographically signed.",
-            "No CSV report export is currently included in this consistency contract.",
+            "The plan record, event history and alert reviews share one SQLite read transaction.",
+            "Evidence metadata and metadata events share a separate evidence-database read transaction.",
+            "Attachment bytes are read once and hashed; file-system changes during or after capture are not locked.",
+            "The combined report snapshot ID binds the plan snapshot ID to the captured evidence inventory digest.",
+            "The plan and evidence databases do not share an atomic transaction.",
             "A checksum does not prove source authenticity, authorship or measurement accuracy.",
+            "No CSV report export is currently included in this consistency contract.",
         ],
     }
 
