@@ -269,6 +269,55 @@ def read_observation_attachment(attachment_id: str) -> tuple[dict[str, Any], byt
 
 
 
+def _metadata_chain_status(row: Any, events: list[Any]) -> str:
+    if not events:
+        return "missing_event"
+    previous_hash = ""
+    latest_metadata: dict[str, Any] | None = None
+    for event in events:
+        try:
+            metadata_json = event["metadata_json"]
+            metadata = json.loads(metadata_json)
+        except (TypeError, json.JSONDecodeError):
+            return "invalid_event"
+        if (
+            event["attachment_id"] != row["attachment_id"]
+            or event["previous_hash"] != previous_hash
+            or event["event_type"] != "registered"
+        ):
+            return "invalid_event"
+        expected_hash = _evidence_event_hash(
+            event["attachment_id"], event["event_type"], metadata_json,
+            event["previous_hash"], event["recorded_at"],
+        )
+        if expected_hash != event["event_hash"]:
+            return "invalid_event"
+        previous_hash = expected_hash
+        latest_metadata = metadata
+    if latest_metadata != _evidence_metadata(row):
+        return "metadata_mismatch"
+    return "intact"
+
+
+def verify_observation_evidence_history(attachment_id: str) -> bool:
+    """Verify the append-only metadata event chain and current attachment row."""
+    connection = _connect()
+    try:
+        row = connection.execute(
+            "SELECT * FROM observation_evidence WHERE attachment_id = ?",
+            (attachment_id,),
+        ).fetchone()
+        if row is None:
+            return False
+        events = connection.execute(
+            "SELECT * FROM observation_evidence_events WHERE attachment_id = ? ORDER BY event_id",
+            (attachment_id,),
+        ).fetchall()
+        return _metadata_chain_status(row, events) == "intact"
+    finally:
+        connection.close()
+
+
 def build_evidence_integrity_report() -> dict[str, Any]:
     """Report attachment integrity and observation coverage without judging evidence quality."""
     from collections import Counter
@@ -280,13 +329,20 @@ def build_evidence_integrity_report() -> dict[str, Any]:
     try:
         rows = connection.execute("""
             SELECT attachment_id, plan_id, indicator_id, observation_date,
-                   filename, media_type, byte_size, sha256, storage_key
+                   filename, media_type, byte_size, sha256, source_description,
+                   uploaded_by, recorded_at, storage_key
             FROM observation_evidence
             ORDER BY plan_id, indicator_id, observation_date, recorded_at
         """).fetchall()
     finally:
         connection.close()
 
+    event_rows = connection.execute(
+        "SELECT * FROM observation_evidence_events ORDER BY attachment_id, event_id"
+    ).fetchall()
+    events_by_attachment: dict[str, list[Any]] = {}
+    for event in event_rows:
+        events_by_attachment.setdefault(event["attachment_id"], []).append(event)
     records = list_monitoring_records()
     observation_refs: set[tuple[str, str, str]] = set()
     pending_review = 0
@@ -309,6 +365,14 @@ def build_evidence_integrity_report() -> dict[str, Any]:
     checksum_failures = 0
     unsupported_types = 0
     orphan_attachments = 0
+    missing_metadata_events = 0
+    metadata_chain_failures = 0
+    metadata_mismatches = 0
+    row_attachment_ids = {row["attachment_id"] for row in rows}
+    orphan_events = len({
+        event["attachment_id"] for event in event_rows
+        if event["attachment_id"] not in row_attachment_ids
+    })
     duplicate_files = sum(count - 1 for count in checksum_counts.values() if count > 1)
     for row in rows:
         reference = (row["plan_id"], row["indicator_id"], row["observation_date"])
@@ -326,8 +390,15 @@ def build_evidence_integrity_report() -> dict[str, Any]:
             checksum_failures += 1
         if reference not in observation_refs:
             orphan_attachments += 1
+        metadata_status = _metadata_chain_status(
+            row, events_by_attachment.get(row["attachment_id"], []),
+        )
+        missing_metadata_events += metadata_status == "missing_event"
+        metadata_chain_failures += metadata_status == "invalid_event"
+        metadata_mismatches += metadata_status == "metadata_mismatch"
         attachment_checks.append({
             "attachment_id": row["attachment_id"],
+            "metadata_integrity_status": metadata_status,
             "plan_id": row["plan_id"],
             "indicator_id": row["indicator_id"],
             "observation_date": row["observation_date"],
@@ -358,6 +429,10 @@ def build_evidence_integrity_report() -> dict[str, Any]:
             "unsupported_types": unsupported_types,
             "duplicate_files": duplicate_files,
             "orphan_attachments": orphan_attachments,
+            "missing_metadata_events": missing_metadata_events,
+            "metadata_chain_failures": metadata_chain_failures,
+            "metadata_mismatches": metadata_mismatches,
+            "orphan_events": orphan_events,
         },
         "observation_coverage": {
             "observations_without_attachments": len(missing_attachment_refs),
@@ -375,6 +450,7 @@ def build_evidence_integrity_report() -> dict[str, Any]:
             "Missing attachments are a documentation coverage signal, not proof that a measurement is invalid.",
             "Duplicate checksums indicate identical bytes, not necessarily duplicate observations or fraudulent evidence.",
             "Checksum integrity confirms byte equality with the registered digest, not source authenticity or measurement accuracy.",
+            "Metadata event hashes expose ordinary row tampering but are not anchored outside this SQLite database and are not tamper-proof against database replacement.",
             "Measurement verification status is reported separately from attachment integrity.",
             "This report does not assess intervention effectiveness or health outcomes.",
         ],
