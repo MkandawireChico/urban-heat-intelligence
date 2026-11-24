@@ -266,3 +266,24 @@ or establish whether a reviewer is institutionally authorised. Acceptance
 records a declared review decision, not proof of measurement accuracy.
 Correction does not erase the original value. Do not put personal or
 sensitive information in review notes or source references.
+
+### Structured evidence checklist
+
+Acceptance and correction require five reviewer confirmations:
+
+1. The cited source material was inspected.
+2. The source matches the recorded site and observation date.
+3. The source measures the declared indicator in the stated unit.
+4. The measurement method is appropriate and reproducible.
+5. The entered value matches the source or the documented correction.
+
+All five checks must be confirmed before an observation is accepted or
+corrected. The checklist and reviewer notes are retained with the observation
+and its version history. Rejection remains available when evidence is
+insufficient and requires a reviewer reason.
+
+Checklist entries are reviewer attestations, not automated tests of evidence
+quality. The platform does not receive or inspect source documents through
+this checklist. A checked box does not prove source authenticity, independent
+measurement, representativeness or intervention effectiveness. A corrected
+observation returns to unverified status and must pass a new review.
