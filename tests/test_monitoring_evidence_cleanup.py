@@ -139,7 +139,9 @@ def test_evidence_backup_restores_to_isolated_staging_directory(tmp_path, monkey
     )
 
     root = tmp_path / "live-evidence"
+    monitoring_db = tmp_path / "monitoring.sqlite3"
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(root))
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(monitoring_db))
     manifest = {
         "schema_version": "1.0", "plan_id": "restore-plan",
         "intervention_id": "shade", "site_id": "site-01", "decision_id": None,
@@ -166,10 +168,12 @@ def test_evidence_backup_restores_to_isolated_staging_directory(tmp_path, monkey
     )
     create_evidence_backup(tmp_path / "backup")
     restored = restore_evidence_backup_to_staging(
-        tmp_path / "backup", tmp_path / "restored-evidence",
+        tmp_path / "backup", tmp_path / "restored-evidence", monitoring_db,
     )
     assert restored["status"] == "staged_restore_verified"
     assert restored["attachment_objects_checked"] == 1
+    assert restored["recovery_summary"]["monitoring_link_status"] == "consistent"
+    assert len(restored["recovery_summary"]["monitoring_snapshot_sha256"]) == 64
     assert restored["activation_performed"] is False
     assert (tmp_path / "restored-evidence" / "evidence.sqlite3").is_file()
 
@@ -289,6 +293,11 @@ def test_backup_recovery_assessment_checks_objects_and_metadata_chains(tmp_path,
     assert report["metadata_chains_intact"] == 1
     assert report["objects_intact"] == 1
     assert report["metadata_chain_failures"] == []
+    assert report["observation_link_assessment"]["monitoring_plans_checked"] == 1
+    assert report["observation_link_assessment"]["monitoring_events_checked"] == 1
+    assert len(report["observation_link_assessment"]["monitoring_snapshot_sha256"]) == 64
+    assert report["recovery_summary"]["overall_status"] == "ready_for_staged_restore"
+    assert report["recovery_summary"]["monitoring_link_status"] == "consistent"
 
 
 
