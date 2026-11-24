@@ -385,3 +385,25 @@ The report includes plan and site identifiers, record version and hash, history-
 The report labels target attainment as not assessed. It does not calculate a percentage toward target, infer a trend from incomparable observations, or attribute outcome changes to an intervention. It does not establish cooling, heat-exposure or health effects. The evidence integrity summary is a point-in-time operational check, not an independent audit opinion.
 
 Download endpoint: `GET /api/v1/monitoring-plans/{plan_id}/report.pdf`. The response is a PDF attachment and uses `Cache-Control: no-store`. Report generation requires the ReportLab dependency, included in the `api` and `dev` optional dependency groups. Reviewer and uploader names are operator-entered and not authenticated by the current API.
+
+### Independent audit ZIP verification
+
+A portable audit ZIP can be checked offline with:
+
+`heatadapt-verify-monitoring-export monitoring-audit-plan-id.zip`
+
+The verifier checks ZIP path safety, duplicate entries, package size limits,
+required files, exact SHA-256 inventory coverage, every package-entry digest,
+the export manifest, attachment paths and attachment checksums. It also
+recomputes the plan event hash chain from the exported versions and confirms
+the final event matches the exported current record.
+
+An optional JSON report can be written without overwriting an existing file:
+
+`heatadapt-verify-monitoring-export monitoring-audit-plan-id.zip --output verification-report.json`
+
+Exit code 0 means package checksums and plan history both verified. Exit code 2
+means the package checksum inventory is valid but the plan history requires
+review. Exit code 1 means package verification failed or the report could not
+be written. A verified package is not an authenticated audit opinion; its
+checksum list is included in the same ZIP and is not a digital signature.
