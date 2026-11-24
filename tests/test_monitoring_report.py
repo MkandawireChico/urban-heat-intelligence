@@ -139,6 +139,7 @@ def test_pdf_and_audit_zip_share_one_monitoring_snapshot_identity(
     assert audit.headers["x-monitoring-snapshot-id"] == snapshot["snapshot_id"]
     assert pdf.headers["x-monitoring-record-version"] == "1"
     assert audit.headers["x-monitoring-record-version"] == "1"
+    assert f"Snapshot ID: {snapshot['snapshot_id']}".encode("ascii") in pdf.content
 
     with zipfile.ZipFile(io.BytesIO(audit.content)) as archive:
         export_manifest = json.loads(archive.read("audit/export-manifest.json"))
