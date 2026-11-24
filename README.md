@@ -473,3 +473,10 @@ Observation review decisions now retain the specific source attachments selected
 Portable monitoring audit ZIPs include a checksum inventory and exported plan history. Verify them offline with `heatadapt-verify-monitoring-export package.zip`. The command checks package entries, attachment references and the plan hash chain. See [monitoring audit export verification](docs/INTERVENTION_MONITORING.md).
 
 Saved monitoring plans now have a reproducible PDF report download in the Monitoring workspace and at `GET /api/v1/monitoring-plans/{plan_id}/report.pdf`. Reports include indicator definitions, baselines, targets, dated observations, verification states, reviewer decisions, correction history, plan version hashes, alert dispositions and plan-scoped evidence integrity counts. Missing baselines stay unavailable. Unverified and rejected observations remain distinct. Target attainment is not calculated, and no intervention cooling or health effect is inferred. See [monitoring report specification](docs/INTERVENTION_MONITORING.md).
+
+
+### Monitoring report consistency
+
+PDF reports and ZIP audit exports now share a frozen plan/version-history snapshot. Both downloads expose a snapshot ID, record version and record hash. The PDF and ZIP manifest retain this identity for cross-checking. The report-consistency API also lists observation verification counts, attachment checksums, integrity states and orphan references. See [Intervention Monitoring](docs/INTERVENTION_MONITORING.md) and [API documentation](docs/API.md).
+
+The plan snapshot is atomic within the monitoring SQLite database. Evidence attachments use a separate store, so their inventory is independently checked rather than claimed as a cross-database atomic transaction. There is no CSV report export yet. Snapshot IDs and SHA-256 checksums do not authenticate authors or source measurements.
