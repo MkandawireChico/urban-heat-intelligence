@@ -186,6 +186,13 @@ def test_observation_acceptance_requires_reviewer_and_records_review_metadata() 
     }]
     revised = apply_observation_review(
         data, "OUT-01", "2026-02-01", "accept", "Reviewer A", "Matched to signed register.",
+        review_checklist={
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    },
     )
     observation = revised["indicators"][0]["observations"][0]
     assert observation["verification_status"] == "verified"
@@ -221,6 +228,13 @@ def test_observation_correction_preserves_previous_measurement_and_resets_verifi
         data, "OUT-01", "2026-02-01", "correct", "Reviewer C",
         "Transcription error confirmed against original register.", 10,
         "field-log:001-page-2", "Recounted from original signed register",
+        review_checklist={
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    },
     )
     observation = revised["indicators"][0]["observations"][0]
     assert observation["value"] == 10
@@ -243,3 +257,76 @@ def test_observation_acceptance_rejects_already_reviewed_observation() -> None:
         apply_observation_review(
             data, "OUT-01", "2026-02-01", "accept", "Reviewer B", "Second approval.",
         )
+
+
+
+def test_acceptance_requires_all_five_evidence_checks() -> None:
+    data = manifest()
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-02-01", "value": 12,
+        "verification_status": "recorded_unverified",
+        "source_reference": "field-log:001",
+        "verification_method": "Register inspection",
+    }]
+    with pytest.raises(MonitoringError, match="complete evidence review checklist"):
+        apply_observation_review(
+            data, "OUT-01", "2026-02-01", "accept", "Reviewer A", "Reviewed source.",
+        )
+    incomplete = {
+        "source_material_examined": True,
+        "site_and_date_match": False,
+        "indicator_and_unit_match": False,
+        "method_matches_indicator": False,
+        "transcription_reconciled": False,
+    }
+    incomplete["transcription_reconciled"] = False
+    with pytest.raises(MonitoringError, match="all evidence checks must be confirmed"):
+        apply_observation_review(
+            data, "OUT-01", "2026-02-01", "accept", "Reviewer A", "Reviewed source.",
+            review_checklist=incomplete,
+        )
+
+
+def test_acceptance_persists_complete_evidence_checklist() -> None:
+    data = manifest()
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-02-01", "value": 12,
+        "verification_status": "recorded_unverified",
+        "source_reference": "field-log:001",
+        "verification_method": "Register inspection",
+    }]
+    revised = apply_observation_review(
+        data, "OUT-01", "2026-02-01", "accept", "Reviewer A", "Matched to source.",
+        review_checklist={
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    },
+    )
+    saved = revised["indicators"][0]["observations"][0]["review_checklist"]
+    assert saved == {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+
+
+def test_rejection_preserves_measurement_without_claiming_evidence_pass() -> None:
+    data = manifest()
+    data["indicators"][0]["observations"] = [{
+        "date": "2026-02-01", "value": 12,
+        "verification_status": "recorded_unverified",
+        "source_reference": "field-log:001",
+        "verification_method": "Register inspection",
+    }]
+    revised = apply_observation_review(
+        data, "OUT-01", "2026-02-01", "reject", "Reviewer B", "Source does not support value.",
+    )
+    observation = revised["indicators"][0]["observations"][0]
+    assert observation["value"] == 12
+    assert observation["verification_status"] == "rejected"
+    assert observation["review_checklist"] is None
