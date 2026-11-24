@@ -289,3 +289,45 @@ def test_backup_recovery_assessment_checks_objects_and_metadata_chains(tmp_path,
     assert report["metadata_chains_intact"] == 1
     assert report["objects_intact"] == 1
     assert report["metadata_chain_failures"] == []
+
+
+
+def test_restore_rejects_database_missing_metadata_event_table_even_with_valid_backup_manifest(
+    tmp_path, monkeypatch,
+):
+    import hashlib
+    import json
+    import sqlite3
+    import pytest
+    from heatadapt.monitoring_evidence import (
+        MonitoringEvidenceError, create_evidence_backup,
+        restore_evidence_backup_to_staging,
+    )
+
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "live-evidence"))
+    backup = tmp_path / "backup"
+    create_evidence_backup(backup)
+    database = backup / "evidence.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("DROP TABLE observation_evidence_events")
+    connection.commit()
+    connection.close()
+
+    manifest_path = backup / "BACKUP-MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entries = []
+    for path in sorted(backup.rglob("*")):
+        if path.is_file() and path != manifest_path:
+            payload = path.read_bytes()
+            entries.append({
+                "path": path.relative_to(backup).as_posix(),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+                "byte_size": len(payload),
+            })
+    manifest["files"] = entries
+    manifest["file_count"] = len(entries)
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
+
+    with pytest.raises(MonitoringEvidenceError, match="observation_evidence_events"):
+        restore_evidence_backup_to_staging(backup, tmp_path / "restored")
+    assert not (tmp_path / "restored").exists()
