@@ -5,6 +5,7 @@ Attachments are provenance records, not independently verified evidence.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import sqlite3
@@ -24,6 +25,37 @@ ALLOWED_TYPES = {
     "text/plain": {".txt"},
 }
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _canonical(value: dict[str, Any]) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _evidence_metadata(row: Any) -> dict[str, Any]:
+    return {
+        key: row[key] for key in (
+            "attachment_id", "plan_id", "indicator_id", "observation_date",
+            "filename", "media_type", "byte_size", "sha256", "source_description",
+            "uploaded_by", "recorded_at", "storage_key",
+        )
+    }
+
+
+def _evidence_event_hash(
+    attachment_id: str,
+    event_type: str,
+    metadata_json: str,
+    previous_hash: str,
+    recorded_at: str,
+) -> str:
+    payload = {
+        "attachment_id": attachment_id,
+        "event_type": event_type,
+        "metadata": json.loads(metadata_json),
+        "previous_hash": previous_hash,
+        "recorded_at": recorded_at,
+    }
+    return hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
 
 
 class MonitoringEvidenceError(ValueError):
@@ -60,6 +92,33 @@ def _connect() -> sqlite3.Connection:
     connection.execute("""
         CREATE INDEX IF NOT EXISTS idx_observation_evidence_ref
         ON observation_evidence(plan_id, indicator_id, observation_date)
+    """)
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS observation_evidence_events (
+            event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            attachment_id TEXT NOT NULL,
+            event_type TEXT NOT NULL CHECK (event_type = 'registered'),
+            metadata_json TEXT NOT NULL,
+            previous_hash TEXT NOT NULL,
+            event_hash TEXT NOT NULL,
+            recorded_at TEXT NOT NULL
+        )
+    """)
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_observation_evidence_events_attachment
+        ON observation_evidence_events(attachment_id, event_id)
+    """)
+    connection.executescript("""
+        CREATE TRIGGER IF NOT EXISTS observation_evidence_events_no_update
+        BEFORE UPDATE ON observation_evidence_events
+        BEGIN
+            SELECT RAISE(ABORT, 'evidence metadata events are append-only');
+        END;
+        CREATE TRIGGER IF NOT EXISTS observation_evidence_events_no_delete
+        BEFORE DELETE ON observation_evidence_events
+        BEGIN
+            SELECT RAISE(ABORT, 'evidence metadata events are append-only');
+        END;
     """)
     return connection
 
@@ -119,6 +178,7 @@ def register_observation_attachment(
     connection = _connect()
     try:
         connection.execute("BEGIN IMMEDIATE")
+        recorded_at = datetime.now(UTC).isoformat()
         connection.execute("""
             INSERT INTO observation_evidence
             (attachment_id, plan_id, indicator_id, observation_date, filename,
@@ -128,8 +188,25 @@ def register_observation_attachment(
         """, (
             attachment_id, plan_id, indicator_id, observation_date, safe_name,
             media_type, len(content), checksum, source_description.strip(),
-            uploaded_by.strip(), datetime.now(UTC).isoformat(), storage_key,
+            uploaded_by.strip(), recorded_at, storage_key,
         ))
+        metadata = {
+            "attachment_id": attachment_id, "plan_id": plan_id,
+            "indicator_id": indicator_id, "observation_date": observation_date,
+            "filename": safe_name, "media_type": media_type, "byte_size": len(content),
+            "sha256": checksum, "source_description": source_description.strip(),
+            "uploaded_by": uploaded_by.strip(), "recorded_at": recorded_at,
+            "storage_key": storage_key,
+        }
+        metadata_json = _canonical(metadata)
+        event_hash = _evidence_event_hash(
+            attachment_id, "registered", metadata_json, "", recorded_at,
+        )
+        connection.execute("""
+            INSERT INTO observation_evidence_events
+            (attachment_id, event_type, metadata_json, previous_hash, event_hash, recorded_at)
+            VALUES (?, 'registered', ?, '', ?, ?)
+        """, (attachment_id, metadata_json, event_hash, recorded_at))
         connection.commit()
     except Exception:
         connection.rollback()
