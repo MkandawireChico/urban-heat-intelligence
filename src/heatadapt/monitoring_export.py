@@ -454,6 +454,12 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         or any(not isinstance(item, dict) for item in attachment_manifest)
     ):
         raise MonitoringExportError("Audit export history or attachment manifest is invalid")
+    if (
+        export_manifest.get("attachment_count") != len(attachment_manifest)
+        or not isinstance(current_record.get("version"), int)
+        or not isinstance(current_record.get("record_hash"), str)
+    ):
+        raise MonitoringExportError("Audit export record or attachment counts are inconsistent")
     included_paths: set[str] = set()
     for attachment in attachment_manifest:
         if attachment.get("archive_status") not in {
@@ -483,6 +489,12 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         raise MonitoringExportError(
             "Archive attachment entries do not match the attachment manifest"
         )
+    if (
+        export_manifest.get("attachments_included") != len(included_paths)
+        or export_manifest.get("attachments_omitted")
+        != len(attachment_manifest) - len(included_paths)
+    ):
+        raise MonitoringExportError("Export manifest attachment counts do not match the archive")
 
     history_verified = _verify_exported_history(
         plan_id, history, current_record, current_manifest,
