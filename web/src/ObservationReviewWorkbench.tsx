@@ -180,6 +180,7 @@ function ObservationEvidencePanel({
             <input
               type="checkbox"
               checked={selectedAttachmentIds.includes(item.attachment_id)}
+              disabled={item.metadata_integrity_status !== "intact"}
               onChange={event => onSelectionChange(
                 event.target.checked
                   ? [...selectedAttachmentIds, item.attachment_id]
