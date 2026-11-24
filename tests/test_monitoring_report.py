@@ -141,6 +141,10 @@ def test_pdf_and_audit_zip_share_one_monitoring_snapshot_identity(
     assert audit.status_code == 200
     assert pdf.headers["x-monitoring-snapshot-id"] == snapshot["snapshot_id"]
     assert audit.headers["x-monitoring-snapshot-id"] == snapshot["snapshot_id"]
+    assert pdf.headers["x-monitoring-evidence-snapshot-id"] == snapshot["evidence_snapshot_id"]
+    assert audit.headers["x-monitoring-evidence-snapshot-id"] == snapshot["evidence_snapshot_id"]
+    assert pdf.headers["x-monitoring-report-snapshot-id"] == snapshot["report_snapshot_id"]
+    assert audit.headers["x-monitoring-report-snapshot-id"] == snapshot["report_snapshot_id"]
     assert pdf.headers["x-monitoring-record-version"] == "1"
     assert audit.headers["x-monitoring-record-version"] == "1"
     assert f"Snapshot ID: {snapshot['snapshot_id']}".encode("ascii") in pdf.content
@@ -149,6 +153,8 @@ def test_pdf_and_audit_zip_share_one_monitoring_snapshot_identity(
         export_manifest = json.loads(archive.read("audit/export-manifest.json"))
         current_record = json.loads(archive.read("monitoring/current-record.json"))
     assert export_manifest["snapshot_id"] == snapshot["snapshot_id"]
+    assert export_manifest["evidence_snapshot_id"] == snapshot["evidence_snapshot_id"]
+    assert export_manifest["report_snapshot_id"] == snapshot["report_snapshot_id"]
     assert current_record["version"] == snapshot["record_version"]
     assert current_record["record_hash"] == snapshot["record_hash"]
 
