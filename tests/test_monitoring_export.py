@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import zipfile
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -110,9 +111,49 @@ def test_monitoring_audit_export_contains_history_evidence_and_checksum_manifest
         sums = archive.read("SHA256SUMS.txt").decode("utf-8")
         expected = hashlib.sha256(archive.read(source_path)).hexdigest()
         assert f"{expected}  {source_path}" in sums
+        export_manifest_hash = hashlib.sha256(
+            archive.read("audit/export-manifest.json")
+        ).hexdigest()
+        assert f"{export_manifest_hash}  audit/export-manifest.json" in sums
 
 
 def test_monitoring_audit_export_returns_not_found_for_unknown_plan(tmp_path, monkeypatch):
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "monitoring.sqlite3"))
     response = TestClient(app).get("/api/v1/monitoring-plans/not-a-plan/audit-export")
     assert response.status_code == 404
+
+
+
+def test_monitoring_audit_export_omits_checksum_mismatch_but_preserves_manifest(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "monitoring.sqlite3"))
+    evidence_root = tmp_path / "evidence"
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    client = TestClient(app)
+    plan_id = "audit-export-corrupt"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    source = b"%PDF-1.7\\nsource bytes"
+    uploaded = client.post(
+        f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
+        files={"file": ("source.pdf", source, "application/pdf")},
+        data={"source_description": "Site register", "uploaded_by": "Officer"},
+    )
+    assert uploaded.status_code == 201
+    digest = uploaded.json()["sha256"]
+    stored = evidence_root / "objects" / digest[:2] / digest
+    stored.write_bytes(b"%PDF-1.7\\ntampered bytes")
+
+    exported = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    assert exported.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(exported.content)) as archive:
+        attachment_manifest = json.loads(archive.read("audit/attachment-manifest.json"))
+        assert attachment_manifest[0]["integrity_status"] == "checksum_mismatch"
+        assert attachment_manifest[0]["archive_status"] == "omitted_integrity_error"
+        assert attachment_manifest[0]["archive_path"] is None
+        assert not any(name.startswith("attachments/") for name in archive.namelist())
+        report = json.loads(archive.read("audit/integrity-report.json"))
+        assert report["attachment_integrity"]["checksum_failures"] == 1
+        assert report["attachment_integrity"]["omitted_from_export"] == 1
