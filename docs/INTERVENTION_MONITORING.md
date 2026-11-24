@@ -491,3 +491,12 @@ the exact plan and evidence inventories captured for each report.
 The attachment form now submits the monitoring plan version displayed when the form was loaded. The API requires this `expected_version` field and returns HTTP 409 when the current plan version differs. This prevents a stale browser view from attaching source material to a newer revision merely because the same observation date and indicator ID still exist.
 
 The registration service retains its server-side fingerprint checks before and during the evidence metadata transaction. A conflict leaves no visible attachment metadata or registration event. The content-addressed object is written before the metadata transaction, so a failed upload race can leave an unreferenced object for later cleanup. The separate monitoring and evidence databases still do not share one atomic transaction.
+
+
+## Increment 51: evidence storage recovery and cleanup
+
+The evidence store now has a conservative cleanup utility for content-addressed objects left behind when an upload writes a file but its metadata transaction later rolls back, plus stale temporary upload files left by interrupted writes. The utility inventories only unreferenced objects under the managed `objects` directory and temporary files matching the internal upload naming convention. It never removes an object referenced by an attachment metadata row.
+
+Run `heatadapt-cleanup-monitoring-evidence` for a dry-run inventory. The default minimum age is 24 hours, and the utility refuses a lower threshold. Review the candidate paths and byte counts, then add `--apply` to delete them. The evidence database is held under an immediate write transaction during inventory and deletion so concurrent metadata registration cannot commit against an object being removed. The age threshold protects ordinary uploads that have written an object but have not yet registered metadata.
+
+The operation does not remove empty directories, alter attachment metadata or event history, repair missing objects, or certify backups. The monitoring database and object filesystem remain separate systems. Back up both the evidence SQLite database and object store before cleanup. The command defaults to dry-run because deletion is irreversible.
