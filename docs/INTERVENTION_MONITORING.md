@@ -534,3 +534,8 @@ Staged restore now opens the evidence database with named-column access and vali
 ## Increment 57: attachment-to-observation reference validation
 
 Backup recovery assessment cross-checks each attachment's plan ID, indicator ID and observation date against the separate monitoring-plan database. Missing plans, invalid manifests, missing indicators or absent observations produce a review hold. Supply the database with --monitoring-database /path/to/intervention_monitoring.sqlite3 when running --assess-backup. Staged restore performs the same check against the configured monitoring database and refuses publication when the reference cannot be confirmed. The monitoring-plan database is read-only during this check and is not included in the evidence backup or restored by this operation.
+
+
+## Increment 58: monitoring-plan history verification during evidence recovery
+
+The attachment linkage check now verifies the full append-only monitoring event chain for every referenced plan. It checks sequential versions, previous-hash links, recomputed event hashes, and agreement between the final event and the current record version, hash, manifest and assessment. Missing event tables or records, broken chains, and event rows without a corresponding monitoring record produce a review hold. Evidence backup assessment and staged restore both use this verification. The monitoring-plan database is read-only and remains separate from the evidence backup. This check does not restore the monitoring-plan database or prove external authenticity.
