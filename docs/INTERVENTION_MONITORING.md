@@ -519,3 +519,8 @@ This operation never activates the restored evidence store or changes the live a
 ## Increment 54: attachment metadata history verification on restore
 
 The staged restore now validates each attachment's append-only metadata event chain after checking database integrity and object checksums. It checks event ordering, previous-hash links, event hashes, attachment identity and agreement between the latest event metadata and the attachment row. Metadata events without a corresponding attachment record also stop restoration. A chain failure prevents the staging directory from being published. The restore report records the number of attachment chains checked. This is a local hash-chain consistency check, not a digital signature or proof of who created the records.
+
+
+## Increment 55: consolidated evidence backup recovery assessment
+
+Run `heatadapt-cleanup-monitoring-evidence --assess-backup /secure/backups/evidence-YYYYMMDD` before a staged restore. The report combines backup inventory and SQLite integrity results with per-attachment metadata-chain checks, orphan event detection and object existence, byte-size and SHA-256 checks. It returns `ready_for_staged_restore` only when all recorded attachments have intact metadata histories and matching stored objects. A hold identifies chain or object failures. This command is read-only and does not perform or activate a restore. The monitoring-plan database remains outside this backup scope.
