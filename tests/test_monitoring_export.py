@@ -442,6 +442,8 @@ def test_audit_export_uses_exact_bytes_captured_before_file_changes(
     assert mutation_results == [original_bytes]
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         attachment_manifest = json.loads(archive.read("audit/attachment-manifest.json"))
+        assert attachment_manifest[0]["metadata_event_count"] == 1
+        assert len(attachment_manifest[0]["metadata_event_hashes"]) == 1
         archived_path = attachment_manifest[0]["archive_path"]
         assert archive.read(archived_path) == original_bytes
     package_path = tmp_path / "captured-bytes.zip"
