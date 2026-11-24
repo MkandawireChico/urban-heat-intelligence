@@ -36,6 +36,7 @@ heatadapt-optimise-portfolios = "heatadapt.portfolio:main"
 heatadapt-stress-test-portfolios = "heatadapt.portfolio_stress:main"
 heatadapt-assess-intervention-monitoring = "heatadapt.monitoring:main"
 heatadapt-api = "heatadapt.api:main"
+heatadapt-verify-monitoring-export = "heatadapt.monitoring_export:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
