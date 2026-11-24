@@ -458,6 +458,7 @@ def commit_monitoring_import_record(
                 f"current version is {current['current_version']}"
             )
         previous_manifest = json.loads(current["manifest_json"])
+        _validate_observation_changes(previous_manifest, manifest)
         for field in ("intervention_id", "site_id", "geography", "boundary_version"):
             if manifest.get(field) != previous_manifest.get(field):
                 raise MonitoringError(f"{field} is immutable after plan creation")
