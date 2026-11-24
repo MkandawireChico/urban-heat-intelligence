@@ -8,8 +8,7 @@ from typing import Any
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER
-from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import (
@@ -245,23 +244,29 @@ def build_monitoring_pdf_report(
     attachment_rows = integrity_report.get("attachment_integrity", {})
     coverage = integrity_report.get("observation_coverage", {})
     integrity_table = Table([
-        ["Attachments", "Intact", "Missing", "Checksum failures", "Duplicate files"],
+        ["Attachments", "Intact", "Missing", "Checksum failures", "Unsupported", "Metadata issues"],
         [
             str(attachment_rows.get("attachments", 0)),
             str(attachment_rows.get("intact", 0)),
             str(attachment_rows.get("missing_objects", 0)),
             str(attachment_rows.get("checksum_failures", 0)),
-            str(attachment_rows.get("duplicate_files", 0)),
+            str(attachment_rows.get("unsupported_types", 0)),
+            str(
+                attachment_rows.get("missing_metadata_events", 0)
+                + attachment_rows.get("metadata_chain_failures", 0)
+                + attachment_rows.get("metadata_mismatches", 0)
+            ),
         ],
-        ["Observations", "With attachments", "Without attachments", "Awaiting review", "Verified"],
+        ["Observations", "With attachments", "Without attachments", "Awaiting review", "Verified", "Rejected"],
         [
             str(coverage.get("observations", 0)),
             str(coverage.get("observations_with_attachments", 0)),
             str(coverage.get("observations_without_attachments", 0)),
             str(coverage.get("observations_awaiting_measurement_review", 0)),
             str(coverage.get("verified_observations", 0)),
+            str(coverage.get("rejected_observations", 0)),
         ],
-    ], colWidths=[31 * mm, 31 * mm, 35 * mm, 35 * mm, 33 * mm])
+    ], colWidths=[29 * mm, 29 * mm, 29 * mm, 29 * mm, 29 * mm, 29 * mm])
     integrity_table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
         ("BACKGROUND", (0, 2), (-1, 2), colors.HexColor("#e8eef5")),
