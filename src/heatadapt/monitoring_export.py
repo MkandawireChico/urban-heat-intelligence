@@ -501,9 +501,11 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     ):
         raise MonitoringExportError("Audit export history or attachment manifest is invalid")
     evidence_identity_fields = (
-        "attachment_id", "indicator_id", "observation_date", "filename",
-        "media_type", "byte_size", "sha256", "metadata_integrity_status",
-        "integrity_status", "duplicate_checksum", "observation_reference_exists",
+        "attachment_id", "plan_id", "indicator_id", "observation_date", "filename",
+        "media_type", "byte_size", "sha256", "source_description", "uploaded_by",
+        "recorded_at", "evidence_status", "metadata_integrity_status",
+        "integrity_status", "captured_content_sha256", "duplicate_checksum",
+        "observation_reference_exists",
     )
     evidence_identity_rows = []
     for item in attachment_manifest:
