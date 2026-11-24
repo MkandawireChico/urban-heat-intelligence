@@ -314,3 +314,16 @@ records share one SQLite database, so this is tamper-evident history rather
 than protection against database replacement.
  
 
+
+
+## Monitoring audit package export
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/monitoring-plans/{plan_id}/audit-export` | Download a ZIP audit package for one saved monitoring plan |
+
+The ZIP contains the current manifest and assessment, append-only plan history, observation reviewer decisions and checklists, correction history, reviewed attachment references, latest alert-review dispositions, attachment metadata, a plan-level integrity report and checksum-verified source files. Attachments with missing or mismatched stored bytes are recorded with an omission reason and are not included as intact source material.
+
+The export manifest records the plan version, record hash, hash-chain verification result, included attachment count and SHA-256 hashes for package entries. `SHA256SUMS.txt` includes the export manifest checksum. The attachment payload limit is 100 MiB per plan. A larger export returns HTTP 409.
+
+The package is a point-in-time snapshot, not an atomic database lock or independent audit opinion. The export preserves reviewer-entered names but does not authenticate identities. Attachment inclusion does not change observation verification status. Checksums establish byte integrity, not authenticity, authorship, measurement accuracy or intervention effectiveness.
