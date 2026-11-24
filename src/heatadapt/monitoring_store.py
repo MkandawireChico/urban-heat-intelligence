@@ -504,3 +504,68 @@ def commit_monitoring_import_record(
         "plan_id": plan_id, "version": version, "record_hash": event_hash,
         "manifest": manifest, "assessment": assessment,
     }
+
+
+def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
+    """Read the current record and complete event history from one SQLite snapshot."""
+    with _connect() as connection:
+        _initialise(connection)
+        connection.execute("BEGIN")
+        row = connection.execute(
+            "SELECT * FROM monitoring_records WHERE plan_id = ?", (plan_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        event_rows = connection.execute(
+            """SELECT version, action, manifest_json, assessment_json, previous_hash,
+                      event_hash, recorded_at
+               FROM monitoring_events WHERE plan_id = ? ORDER BY version""",
+            (plan_id,),
+        ).fetchall()
+        record = _envelope(row)
+        events = [{
+            "version": item["version"], "action": item["action"],
+            "manifest": json.loads(item["manifest_json"]),
+            "assessment": json.loads(item["assessment_json"]),
+            "previous_hash": item["previous_hash"], "event_hash": item["event_hash"],
+            "recorded_at": item["recorded_at"],
+        } for item in event_rows]
+
+    previous_hash = ""
+    verified = bool(events)
+    for expected_version, event in enumerate(events, start=1):
+        if (
+            event["version"] != expected_version
+            or event["previous_hash"] != previous_hash
+        ):
+            verified = False
+            break
+        expected_hash = _hash_event(
+            plan_id, expected_version, event["action"],
+            _canonical(event["manifest"]), _canonical(event["assessment"]),
+            previous_hash, event["recorded_at"],
+        )
+        if expected_hash != event["event_hash"]:
+            verified = False
+            break
+        previous_hash = expected_hash
+    verified = bool(
+        verified
+        and record["version"] == len(events)
+        and record["record_hash"] == previous_hash
+        and events[-1]["manifest"] == record["manifest"]
+        and events[-1]["assessment"] == record["assessment"]
+    )
+    snapshot_payload = {
+        "plan_id": plan_id, "version": record["version"],
+        "record_hash": record["record_hash"],
+        "history_hashes": [event["event_hash"] for event in events],
+    }
+    snapshot_id = hashlib.sha256(_canonical(snapshot_payload).encode("utf-8")).hexdigest()
+    return {
+        "snapshot_id": snapshot_id,
+        "captured_at": datetime.now(UTC).isoformat(),
+        "record": record,
+        "history": events,
+        "history_verified": verified,
+    }
