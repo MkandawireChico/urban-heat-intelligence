@@ -84,10 +84,10 @@ type Attachment = {
 };
 
 function ObservationEvidencePanel({
-  planId, indicatorId, observationDate, onAttachmentAdded,
+  planId, planVersion, indicatorId, observationDate, onAttachmentAdded,
   selectedAttachmentIds, onSelectionChange,
 }: {
-  planId: string; indicatorId: string; observationDate: string;
+  planId: string; planVersion: number; indicatorId: string; observationDate: string;
   onAttachmentAdded?: () => Promise<void> | void;
   selectedAttachmentIds: string[];
   onSelectionChange: (ids: string[]) => void;
@@ -127,6 +127,7 @@ function ObservationEvidencePanel({
     body.append("file", file);
     body.append("source_description", description.trim());
     body.append("uploaded_by", uploader.trim());
+    body.append("expected_version", String(planVersion));
     setBusy(true); setError(""); setNotice("");
     try {
       const response = await fetch(endpoint, {method: "POST", body});
@@ -451,6 +452,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
         </div>}
         <ObservationEvidencePanel
           planId={record.plan_id}
+          planVersion={record.version}
           indicatorId={indicator.indicator_id}
           observationDate={observation.date}
           onAttachmentAdded={refreshIntegrity}
