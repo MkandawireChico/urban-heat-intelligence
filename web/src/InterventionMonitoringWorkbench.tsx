@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Activity, AlertCircle, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import MonitoringImportWorkbench from "./MonitoringImportWorkbench";
-import ObservationVerificationWorkbench from "./ObservationVerificationWorkbench";
 import ObservationReviewWorkbench from "./ObservationReviewWorkbench";
 
 type Observation = {
@@ -434,7 +433,6 @@ export default function InterventionMonitoringWorkbench() {
     </div>
     <div className="quality-caveat"><ShieldAlert size={17}/><span>Plans and observations are operator supplied. A monitoring record does not prove delivery or effectiveness. Verified status records a named reviewer, not an independent audit of source evidence. Records are now stored in the configured server database with version history.</span></div>
     {storageError && <div className="quality-error" role="status"><AlertCircle size={16}/>{storageError}</div>}
-    <ObservationVerificationWorkbench />
     <section className="monitoring-alerts" aria-label="Monitoring alerts and review workflow">
       <div className="monitoring-section-title"><div><h3>Monitoring alerts</h3><p>Follow-up prompts from saved records. Alerts do not establish intervention failure.</p></div><span className="monitoring-count">{monitoringAlerts.length} active</span></div>
       {monitoringAlerts.length ? <div className="monitoring-alert-list">{monitoringAlerts.map(alert => {
