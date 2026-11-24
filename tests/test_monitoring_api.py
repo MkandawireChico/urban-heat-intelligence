@@ -526,7 +526,8 @@ def test_observation_review_api_appends_acceptance_and_correction_history(tmp_pa
     history = client.get("/api/v1/monitoring-plans/review-plan/history").json()
     assert history["verified"] is True
     assert len(history["events"]) == 3
-    assert history["events"][1]["manifest"]["indicators"][0]["observations"][0]["verification_status"] == "verified"
+    accepted_observation = history["events"][1]["manifest"]["indicators"][0]["observations"][0]
+    assert accepted_observation["verification_status"] == "verified"
 
 
 def test_observation_review_api_rejects_stale_versions_and_bad_evidence(tmp_path, monkeypatch) -> None:
@@ -554,7 +555,8 @@ def test_observation_review_api_rejects_stale_versions_and_bad_evidence(tmp_path
     assert stale.status_code == 409
     current = client.get("/api/v1/monitoring-plans/review-stale").json()
     assert current["version"] == 1
-    assert current["manifest"]["indicators"][0]["observations"][0]["verification_status"] == "recorded_unverified"
+    current_observation = current["manifest"]["indicators"][0]["observations"][0]
+    assert current_observation["verification_status"] == "recorded_unverified"
 
 
 def test_observation_rejection_requires_named_reviewer_and_reason(tmp_path, monkeypatch) -> None:
