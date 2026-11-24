@@ -185,3 +185,116 @@ def read_observation_attachment(attachment_id: str) -> tuple[dict[str, Any], byt
     )}
     metadata["evidence_status"] = "attached_not_independently_verified"
     return metadata, content
+
+
+
+def build_evidence_integrity_report() -> dict[str, Any]:
+    """Report attachment integrity and observation coverage without judging evidence quality."""
+    from collections import Counter
+
+    from heatadapt.monitoring_store import list_monitoring_records
+
+    root, _ = _paths()
+    connection = _connect()
+    try:
+        rows = connection.execute("""
+            SELECT attachment_id, plan_id, indicator_id, observation_date,
+                   filename, media_type, byte_size, sha256, storage_key
+            FROM observation_evidence
+            ORDER BY plan_id, indicator_id, observation_date, recorded_at
+        """).fetchall()
+    finally:
+        connection.close()
+
+    records = list_monitoring_records()
+    observation_refs: set[tuple[str, str, str]] = set()
+    pending_review = 0
+    rejected_observations = 0
+    verified_observations = 0
+    for record in records:
+        plan_id = record["plan_id"]
+        for indicator in record["manifest"]["indicators"]:
+            for observation in indicator["observations"]:
+                observation_refs.add((plan_id, indicator["indicator_id"], observation["date"]))
+                status = observation["verification_status"]
+                pending_review += status == "recorded_unverified"
+                rejected_observations += status == "rejected"
+                verified_observations += status == "verified"
+
+    attachments_by_ref: dict[tuple[str, str, str], int] = {}
+    checksum_counts = Counter(row["sha256"] for row in rows)
+    attachment_checks: list[dict[str, Any]] = []
+    missing_objects = 0
+    checksum_failures = 0
+    unsupported_types = 0
+    orphan_attachments = 0
+    duplicate_files = sum(count - 1 for count in checksum_counts.values() if count > 1)
+    for row in rows:
+        reference = (row["plan_id"], row["indicator_id"], row["observation_date"])
+        attachments_by_ref[reference] = attachments_by_ref.get(reference, 0) + 1
+        path = root / "objects" / row["storage_key"]
+        integrity = "intact"
+        if row["media_type"] not in ALLOWED_TYPES or Path(row["filename"]).suffix.lower() not in ALLOWED_TYPES.get(row["media_type"], set()):
+            integrity = "unsupported_type"
+            unsupported_types += 1
+        elif not path.is_file():
+            integrity = "missing_object"
+            missing_objects += 1
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != row["sha256"]:
+            integrity = "checksum_mismatch"
+            checksum_failures += 1
+        if reference not in observation_refs:
+            orphan_attachments += 1
+        attachment_checks.append({
+            "attachment_id": row["attachment_id"],
+            "plan_id": row["plan_id"],
+            "indicator_id": row["indicator_id"],
+            "observation_date": row["observation_date"],
+            "filename": row["filename"],
+            "media_type": row["media_type"],
+            "byte_size": row["byte_size"],
+            "sha256": row["sha256"],
+            "integrity_status": integrity,
+            "duplicate_checksum": checksum_counts[row["sha256"]] > 1,
+            "observation_reference_exists": reference in observation_refs,
+            "evidence_status": "attached_not_independently_verified",
+        })
+
+    missing_attachment_refs = sorted(observation_refs - set(attachments_by_ref))
+    return {
+        "report_type": "monitoring_evidence_integrity",
+        "status": "review_required",
+        "generated_at": datetime.now(UTC).isoformat(),
+        "scope": {
+            "monitoring_plans": len(records),
+            "observations": len(observation_refs),
+            "attachments": len(rows),
+        },
+        "attachment_integrity": {
+            "intact": sum(item["integrity_status"] == "intact" for item in attachment_checks),
+            "missing_objects": missing_objects,
+            "checksum_failures": checksum_failures,
+            "unsupported_types": unsupported_types,
+            "duplicate_files": duplicate_files,
+            "orphan_attachments": orphan_attachments,
+        },
+        "observation_coverage": {
+            "observations_without_attachments": len(missing_attachment_refs),
+            "observations_with_attachments": len(observation_refs) - len(missing_attachment_refs),
+            "observations_awaiting_measurement_review": pending_review,
+            "verified_observations": verified_observations,
+            "rejected_observations": rejected_observations,
+            "observations_without_attachments_refs": [
+                {"plan_id": plan, "indicator_id": indicator, "observation_date": date}
+                for plan, indicator, date in missing_attachment_refs
+            ],
+        },
+        "attachments": attachment_checks,
+        "interpretation_limits": [
+            "Missing attachments are a documentation coverage signal, not proof that a measurement is invalid.",
+            "Duplicate checksums indicate identical bytes, not necessarily duplicate observations or fraudulent evidence.",
+            "Checksum integrity confirms byte equality with the registered digest, not source authenticity or measurement accuracy.",
+            "Measurement verification status is reported separately from attachment integrity.",
+            "This report does not assess intervention effectiveness or health outcomes.",
+        ],
+    }
