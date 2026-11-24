@@ -288,10 +288,18 @@ def read_observation_attachment(attachment_id: str) -> tuple[dict[str, Any], byt
             "SELECT * FROM observation_evidence WHERE attachment_id = ?",
             (attachment_id,),
         ).fetchone()
+        if row is None:
+            return None
+        events = connection.execute(
+            "SELECT * FROM observation_evidence_events WHERE attachment_id = ? ORDER BY event_id",
+            (attachment_id,),
+        ).fetchall()
+        if _metadata_chain_status(row, events) != "intact":
+            raise MonitoringEvidenceError(
+                "Stored attachment metadata history failed integrity verification"
+            )
     finally:
         connection.close()
-    if row is None:
-        return None
     root, _ = _paths()
     path = root / "objects" / row["storage_key"]
     if not path.is_file():
