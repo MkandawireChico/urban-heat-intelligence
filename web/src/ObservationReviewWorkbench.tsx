@@ -186,6 +186,9 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
   const [notice, setNotice] = useState("");
   const [integrity, setIntegrity] = useState<EvidenceIntegrityReport | null>(null);
   const [integrityError, setIntegrityError] = useState("");
+  const [exportBusy, setExportBusy] = useState("");
+  const [exportError, setExportError] = useState("");
+  const [exportNotice, setExportNotice] = useState("");
 
   const refresh = useCallback(async () => {
     const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
@@ -216,6 +219,31 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load observations."); });
     return () => { active = false; };
   }, []);
+
+  async function downloadAuditPackage(planId: string) {
+    setExportBusy(planId); setExportError(""); setExportNotice("");
+    try {
+      const response = await fetch(
+        `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/audit-export`,
+      );
+      if (!response.ok) {
+        const payload = await response.json() as {detail?: string};
+        throw new Error(payload.detail ?? "Audit package export failed.");
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = `monitoring-audit-${planId}.zip`;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setExportNotice(`Audit package prepared for ${planId}. Check the package integrity report and export manifest.`);
+    } catch (reason) {
+      setExportError(reason instanceof Error ? reason.message : "Audit package export failed.");
+    } finally {
+      setExportBusy("");
+    }
+  }
 
   function keyFor(plan: string, indicator: string, date: string) {
     return [plan, indicator, date].join("::");
@@ -300,6 +328,21 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
         <p>Review each saved measurement against its cited source. Every decision appends a new, traceable plan version.</p></div>
       <button type="button" className="monitoring-review-refresh" onClick={() => { setError(""); void refresh().catch(reason => setError(reason instanceof Error ? reason.message : "Refresh failed.")); }}><RefreshCw size={14}/> Refresh</button>
     </div>
+    <section className="monitoring-audit-export" aria-label="Monitoring audit exports">
+      <div><strong>Monitoring audit packages</strong><span>Export a plan snapshot with version history, reviewer decisions, correction records, attachment metadata, integrity results and checksum-verified source files.</span></div>
+      {exportError && <p role="alert" className="quality-error">{exportError}</p>}
+      {exportNotice && <p role="status" className="monitoring-review-notice">{exportNotice}</p>}
+      {records.length === 0 ? <p>No saved plans are available for export.</p> : records.map(record => {
+        const count = record.manifest.indicators.reduce((total, indicator) => total + indicator.observations.length, 0);
+        return <div className="monitoring-audit-export-row" key={record.plan_id}>
+          <div><strong>{record.plan_id}</strong><span>Version {record.version} · {count} observations · {record.manifest.site_id}</span></div>
+          <button type="button" disabled={Boolean(exportBusy)} onClick={() => void downloadAuditPackage(record.plan_id)}>
+            {exportBusy === record.plan_id ? "Preparing..." : "Download audit ZIP"}
+          </button>
+        </div>;
+      })}
+      <small>Exports are point-in-time records. Reviewer identities are not authenticated. Files included in the ZIP passed checksum verification at export time; this does not prove source authenticity or measurement accuracy.</small>
+    </section>
     <div className="observation-review-summary">
       <div><strong>{pending}</strong><span>Awaiting review</span></div>
       <div><strong>{verified}</strong><span>Verified</span></div>
