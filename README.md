@@ -487,3 +487,5 @@ The monitoring audit verifier now checks snapshot identity and observation-count
 Monitoring PDF and ZIP exports now include alert-review dispositions from the same SQLite snapshot as the plan and version history. Concurrent revision tests verify each artefact retains its captured version and hash even when a newer plan revision is committed during report generation. Evidence attachments remain in a separate store and are not part of the SQLite transaction.
 
 Snapshot identity also covers the latest alert-review dispositions captured with the plan history. A change to an alert disposition changes the snapshot ID even if the plan version itself does not change.
+
+Monitoring reports now carry separate plan and evidence snapshot IDs plus a combined report snapshot ID. Evidence metadata is captured in one evidence-database read transaction. Attachment bytes are read once, hashed and retained for ZIP assembly. The ZIP verifier recomputes the evidence inventory identity. Plan and evidence databases remain separate, so the combined ID identifies both captured components without claiming a globally atomic transaction.
