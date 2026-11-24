@@ -70,12 +70,16 @@ export default function ObservationVerificationWorkbench() {
 
   const selectedPlan = records.find(item => item.plan_id === planId);
   const selectedIndicator = selectedPlan?.manifest.indicators.find(item => item.indicator_id === indicatorId);
-  const observations = selectedIndicator?.observations ?? [];
+  const observations = [...(selectedIndicator?.observations ?? [])].sort((left, right) => {
+    const pendingOrder = Number(right.verification_status === "recorded_unverified")
+      - Number(left.verification_status === "recorded_unverified");
+    return pendingOrder || right.date.localeCompare(left.date);
+  });
   const selectedObservation = observations.find(item => item.date === observationDate);
   useEffect(() => {
     if (!selectedObservation) return;
     setAction(selectedObservation.verification_status === "recorded_unverified" ? "accept" : "correct");
-  }, [selectedObservation?.date, selectedObservation?.verification_status]);
+  }, [planId, indicatorId, selectedObservation?.date, selectedObservation?.verification_status]);
 
   const pendingCount = useMemo(
     () => records.reduce((sum, record) => sum + record.manifest.indicators.reduce(
