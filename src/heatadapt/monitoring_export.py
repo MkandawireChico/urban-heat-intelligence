@@ -22,12 +22,7 @@ from heatadapt.monitoring_evidence import (
     list_plan_observation_attachments,
     read_observation_attachment,
 )
-from heatadapt.monitoring_store import (
-    get_monitoring_history,
-    get_monitoring_record,
-    list_monitoring_alert_reviews,
-    verify_monitoring_history,
-)
+from heatadapt.monitoring_store import list_monitoring_alert_reviews
 
 MAX_EXPORT_BYTES = 100 * 1024 * 1024
 
