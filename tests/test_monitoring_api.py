@@ -723,6 +723,7 @@ def test_observation_evidence_upload_list_download_and_checksum(tmp_path, monkey
     listed = client.get(endpoint)
     assert listed.status_code == 200
     assert listed.json()[0]["sha256"] == metadata["sha256"]
+    assert listed.json()[0]["metadata_integrity_status"] == "intact"
     downloaded = client.get(f"/api/v1/monitoring-evidence/{metadata['attachment_id']}/content")
     assert downloaded.status_code == 200
     assert downloaded.content == content
