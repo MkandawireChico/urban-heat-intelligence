@@ -476,3 +476,58 @@ def test_new_attachment_changes_evidence_and_combined_report_snapshot_ids(
     assert second["snapshot_id"] == first["snapshot_id"]
     assert second["evidence_snapshot_id"] != first["evidence_snapshot_id"]
     assert second["report_snapshot_id"] != first["report_snapshot_id"]
+
+
+
+def test_export_verifier_rejects_evidence_inventory_tampering_after_package_rehash(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "evidence-inventory-verify.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence-inventory-verify-store"))
+    client = TestClient(app)
+    plan_id = "evidence-inventory-tamper-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    upload = client.post(
+        f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
+        files={"file": ("register.pdf", b"%PDF-1.7\\nregister", "application/pdf")},
+        data={"source_description": "Original register", "uploaded_by": "Officer"},
+    )
+    assert upload.status_code == 201
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    source = zipfile.ZipFile(io.BytesIO(response.content))
+    entries = {name: source.read(name) for name in source.namelist()}
+    source.close()
+
+    attachment_manifest = json.loads(entries["audit/attachment-manifest.json"])
+    attachment_manifest[0]["source_description"] = "Altered after capture"
+    entries["audit/attachment-manifest.json"] = (
+        json.dumps(attachment_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+    ).encode("utf-8")
+    export_manifest = json.loads(entries["audit/export-manifest.json"])
+    checksums = {
+        name: hashlib.sha256(content).hexdigest()
+        for name, content in entries.items()
+        if name not in {"audit/export-manifest.json", "SHA256SUMS.txt"}
+    }
+    export_manifest["checksums_sha256"] = checksums
+    entries["audit/export-manifest.json"] = (
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+    ).encode("utf-8")
+    package_checksums = {
+        **checksums,
+        "audit/export-manifest.json": hashlib.sha256(
+            entries["audit/export-manifest.json"]
+        ).hexdigest(),
+    }
+    entries["SHA256SUMS.txt"] = "".join(
+        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+    ).encode("utf-8")
+    tampered_path = tmp_path / "evidence-inventory-tampered.zip"
+    with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, content in entries.items():
+            archive.writestr(name, content)
+
+    with pytest.raises(MonitoringExportError, match="evidence or combined report snapshot identity"):
+        verify_monitoring_audit_export(tampered_path)
