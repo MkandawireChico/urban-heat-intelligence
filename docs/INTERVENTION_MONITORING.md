@@ -324,3 +324,12 @@ mark observations verified, alter or remove saved observations, or remove
 indicators from a saved plan. Only the dedicated review endpoint changes an
 observation's review state. This protects the reviewer history from ordinary
 form edits.
+
+
+## Evidence integrity and coverage report
+
+The evidence integrity report inventories registered observation attachments and checks stored object existence, SHA-256 equality, declared media-type support and observation linkage. It also reports repeated file checksums, observations without attachments, and measurement-verification counts.
+
+`GET /api/v1/monitoring-evidence/integrity` returns a point-in-time report. The report status remains `review_required`; counts are operational screening signals, not a certification. Missing attachments do not prove a measurement is invalid. Repeated hashes indicate identical bytes and do not establish duplicate observations. Checksum integrity does not establish authorship, authenticity or measurement accuracy.
+
+Measurement review counts are kept separate from attachment integrity. A verified observation may still have a missing attachment, and an intact attachment may support an observation still awaiting review. The report does not score intervention performance or health outcomes.
