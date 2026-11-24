@@ -50,7 +50,22 @@ const emptyDraft = (): Draft => ({
 });
 
 
-type Attachment = {
+
+type EvidenceIntegrityReport = {
+  status: string;
+  generated_at: string;
+  scope: {monitoring_plans: number; observations: number; attachments: number};
+  attachment_integrity: {
+    intact: number; missing_objects: number; checksum_failures: number;
+    unsupported_types: number; duplicate_files: number; orphan_attachments: number;
+  };
+  observation_coverage: {
+    observations_without_attachments: number; observations_with_attachments: number;
+    observations_awaiting_measurement_review: number; verified_observations: number;
+    rejected_observations: number;
+  };
+};
+\ntype Attachment = {
   attachment_id: string; filename: string; media_type: string; byte_size: number;
   sha256: string; source_description: string; uploaded_by: string;
   recorded_at: string; evidence_status: string;
@@ -66,6 +81,8 @@ function ObservationEvidencePanel({planId, indicatorId, observationDate}: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [integrity, setIntegrity] = useState<EvidenceIntegrityReport | null>(null);
+  const [integrityError, setIntegrityError] = useState("");
   const endpoint = `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/observations/${encodeURIComponent(indicatorId)}/${observationDate}/evidence`;
 
   const refresh = useCallback(async () => {
@@ -175,6 +192,18 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
 
   useEffect(() => {
     let active = true;
+    fetch(`${API_BASE}/api/v1/monitoring-evidence/integrity`)
+      .then(async response => {
+        if (!response.ok) throw new Error("Evidence integrity report is unavailable.");
+        return await response.json() as EvidenceIntegrityReport;
+      })
+      .then(report => { if (active) setIntegrity(report); })
+      .catch(reason => { if (active) setIntegrityError(reason instanceof Error ? reason.message : "Evidence integrity report unavailable."); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     fetch(`${API_BASE}/api/v1/monitoring-plans`)
       .then(async response => {
         if (!response.ok) throw new Error("Saved monitoring plans are unavailable.");
@@ -273,7 +302,32 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
       <div><strong>{verified}</strong><span>Verified</span></div>
       <div><strong>{rejected}</strong><span>Rejected</span></div>
     </div>
-    {error && <div className="quality-error" role="alert"><AlertCircle size={15}/>{error}</div>}
+    {error && <div className="quality-error" role="alert"><AlertCircle size={15}/>{error}</div>}\n    <section className="evidence-integrity-dashboard" aria-label="Evidence integrity summary">
+      <div className="evidence-integrity-title">
+        <div><strong>Evidence integrity and coverage</strong><span>File integrity and observation review are reported separately.</span></div>
+        <span className="observation-evidence-unverified">Screening report · review required</span>
+      </div>
+      {integrityError && <div className="quality-error" role="alert">{integrityError}</div>}
+      {integrity ? <>
+        <div className="evidence-integrity-metrics">
+          <div><strong>{integrity.scope.attachments}</strong><span>Attachments</span></div>
+          <div><strong>{integrity.attachment_integrity.intact}</strong><span>Checksum intact</span></div>
+          <div><strong>{integrity.observation_coverage.observations_without_attachments}</strong><span>Observations without files</span></div>
+          <div><strong>{integrity.observation_coverage.observations_awaiting_measurement_review}</strong><span>Awaiting measurement review</span></div>
+        </div>
+        <div className="evidence-integrity-details">
+          <span>Missing files: {integrity.attachment_integrity.missing_objects}</span>
+          <span>Checksum failures: {integrity.attachment_integrity.checksum_failures}</span>
+          <span>Duplicate file hashes: {integrity.attachment_integrity.duplicate_files}</span>
+          <span>Unsupported types: {integrity.attachment_integrity.unsupported_types}</span>
+          <span>Orphan attachments: {integrity.attachment_integrity.orphan_attachments}</span>
+          <span>Verified observations: {integrity.observation_coverage.verified_observations}</span>
+          <span>Rejected observations: {integrity.observation_coverage.rejected_observations}</span>
+        </div>
+        <small>Generated {new Date(integrity.generated_at).toLocaleString()}. Missing attachments do not prove invalid measurements. Duplicate hashes do not prove duplicate observations. Checksums do not establish source authenticity.</small>
+      </> : !integrityError && <p>Loading evidence integrity report...</p>}
+    </section>
+
     {notice && <div className="monitoring-review-notice" role="status"><CheckCircle2 size={15}/>{notice}</div>}
     {observations.length === 0 && <p className="monitoring-review-empty">No saved field observations are awaiting review.</p>}
     {records.map(record => record.manifest.indicators.flatMap(indicator => indicator.observations.map(observation => {
