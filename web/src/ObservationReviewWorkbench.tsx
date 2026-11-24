@@ -65,7 +65,9 @@ type EvidenceIntegrityReport = {
     rejected_observations: number;
   };
 };
-\ntype Attachment = {
+
+
+type Attachment = {
   attachment_id: string; filename: string; media_type: string; byte_size: number;
   sha256: string; source_description: string; uploaded_by: string;
   recorded_at: string; evidence_status: string;
@@ -119,7 +121,6 @@ function ObservationEvidencePanel({planId, indicatorId, observationDate}: {
       const input = document.getElementById(`evidence-file-${planId}-${indicatorId}-${observationDate}`) as HTMLInputElement | null;
       if (input) input.value = "";
       await refresh();
-      await onUpdated?.();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Attachment upload failed.");
     } finally {
