@@ -508,3 +508,6 @@ Assess an evidence backup before a restore drill with `heatadapt-cleanup-monitor
 
 
 Staged restore validates the required evidence tables and columns before checking attachment metadata histories. A checksum-valid SQLite database with a missing metadata event table is rejected.
+
+
+Before a staged restore, cross-check evidence attachment references against the monitoring-plan database using --monitoring-database /path/to/intervention_monitoring.sqlite3. The check matches plan, indicator and observation date. It does not restore or modify the monitoring-plan database.
