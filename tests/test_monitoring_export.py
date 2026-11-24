@@ -8,6 +8,9 @@ import zipfile
 from fastapi.testclient import TestClient
 
 from heatadapt.api import app
+from heatadapt.monitoring_export import (
+    MonitoringExportError, main, verify_monitoring_audit_export,
+)
 
 
 def _manifest(plan_id: str) -> dict:
@@ -158,3 +161,70 @@ def test_monitoring_audit_export_omits_checksum_mismatch_but_preserves_manifest(
         report = json.loads(archive.read("audit/integrity-report.json"))
         assert report["attachment_integrity"]["checksum_failures"] == 1
         assert report["attachment_integrity"]["omitted_from_export"] == 1
+
+def test_verifier_checks_package_checksums_and_plan_history(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "verify-monitoring.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "verify-evidence"))
+    client = TestClient(app)
+    plan_id = "verify-package-plan"
+    created = client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    )
+    assert created.status_code == 201
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    assert response.status_code == 200
+    archive_path = tmp_path / "monitoring-audit.zip"
+    archive_path.write_bytes(response.content)
+
+    report = verify_monitoring_audit_export(archive_path)
+    assert report["status"] == "verified"
+    assert report["package_checksums_verified"] is True
+    assert report["plan_history_chain_verified"] is True
+    assert report["monitoring_plan_id"] == plan_id
+
+
+def test_verifier_rejects_changed_package_entry(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "verify-tamper.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "verify-tamper-evidence"))
+    client = TestClient(app)
+    plan_id = "verify-tamper-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    original = zipfile.ZipFile(io.BytesIO(response.content))
+    archive_path = tmp_path / "tampered-audit.zip"
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as changed:
+        for name in original.namelist():
+            content = original.read(name)
+            if name == "monitoring/manifest.json":
+                content += b" "
+            changed.writestr(name, content)
+    original.close()
+    with pytest.raises(MonitoringExportError, match="Package checksum mismatch"):
+        verify_monitoring_audit_export(archive_path)
+
+
+def test_verifier_rejects_unsafe_zip_paths(tmp_path) -> None:
+    archive_path = tmp_path / "unsafe.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("../outside.txt", b"not allowed")
+    with pytest.raises(MonitoringExportError, match="unsafe ZIP entry"):
+        verify_monitoring_audit_export(archive_path)
+
+
+def test_verifier_cli_writes_report_without_overwriting(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "cli-monitoring.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "cli-evidence"))
+    client = TestClient(app)
+    plan_id = "verify-cli-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    archive_path = tmp_path / "cli-audit.zip"
+    archive_path.write_bytes(response.content)
+    report_path = tmp_path / "verification.json"
+    assert main([str(archive_path), "--output", str(report_path)]) == 0
+    assert json.loads(report_path.read_text(encoding="utf-8"))["status"] == "verified"
+    assert main([str(archive_path), "--output", str(report_path)]) == 1
