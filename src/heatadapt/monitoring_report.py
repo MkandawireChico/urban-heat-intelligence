@@ -1,0 +1,356 @@
+"""Reproducible PDF reports for intervention monitoring records."""
+
+from __future__ import annotations
+
+import io
+from datetime import UTC, datetime
+from typing import Any
+from xml.sax.saxutils import escape
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import (
+    KeepTogether,
+    PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
+
+
+def _safe(value: Any) -> str:
+    if value is None or value == "":
+        return "Not recorded"
+    return escape(str(value)).replace("\n", "<br/>")
+
+
+def _number(value: Any, unit: str) -> str:
+    if value is None:
+        return "Unavailable"
+    if isinstance(value, (int, float)):
+        return f"{value:,.4g} {escape(unit)}".strip()
+    return f"{_safe(value)} {escape(unit)}".strip()
+
+
+def build_monitoring_pdf_report(
+    record: dict[str, Any],
+    history: list[dict[str, Any]],
+    history_verified: bool,
+    alert_reviews: list[dict[str, Any]],
+    integrity_report: dict[str, Any],
+) -> bytes:
+    """Render a point-in-time PDF report without inferring target attainment."""
+    manifest = record["manifest"]
+    assessment = record["assessment"]
+    generated = datetime.now(UTC).isoformat()
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4, rightMargin=16 * mm, leftMargin=16 * mm,
+        topMargin=18 * mm, bottomMargin=18 * mm,
+        title=f"Monitoring report - {record['plan_id']}",
+        author="Urban Heat Intelligence",
+    )
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(
+        name="ReportTitle", parent=styles["Title"], fontSize=19,
+        leading=23, alignment=TA_CENTER, spaceAfter=5 * mm,
+    ))
+    styles.add(ParagraphStyle(
+        name="SectionHeading", parent=styles["Heading2"],
+        fontSize=12, leading=15, spaceBefore=5 * mm, spaceAfter=2 * mm,
+    ))
+    styles.add(ParagraphStyle(
+        name="SmallNote", parent=styles["BodyText"],
+        fontSize=8, leading=10, textColor=colors.HexColor("#475569"),
+    ))
+    styles.add(ParagraphStyle(
+        name="Cell", parent=styles["BodyText"], fontSize=7.5, leading=9,
+    ))
+    story: list[Any] = [
+        Paragraph("Intervention Monitoring Report", styles["ReportTitle"]),
+        Paragraph("Urban Heat Intelligence | Blantyre, Malawi planning context", styles["BodyText"]),
+        Spacer(1, 3 * mm),
+    ]
+
+    metadata = [
+        ["Plan ID", _safe(record["plan_id"]), "Current version", str(record["version"])],
+        ["Intervention", _safe(manifest["intervention_id"]), "Site", _safe(manifest["site_id"])],
+        ["Geography", _safe(manifest["geography"]), "Boundary version", _safe(manifest["boundary_version"])],
+        ["Report generated (UTC)", _safe(generated), "Plan status", _safe(assessment["status"])],
+        ["Record hash", _safe(record["record_hash"]), "History chain", "Verified" if history_verified else "FAILED / NOT VERIFIED"],
+    ]
+    meta = Table(metadata, colWidths=[31 * mm, 54 * mm, 31 * mm, 54 * mm])
+    meta.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eff4f8")),
+        ("BACKGROUND", (2, 0), (2, -1), colors.HexColor("#eff4f8")),
+        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#cbd5e1")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.extend([meta, Paragraph("Executive summary", styles["SectionHeading"])])
+
+    summary = assessment["summary"]
+    summary_rows = [
+        ["Indicators", "Outputs", "Outcomes", "Observations verified", "Observations rejected"],
+        [
+            str(summary["indicator_count"]), str(summary["output_indicator_count"]),
+            str(summary["outcome_indicator_count"]),
+            str(summary["verified_observation_count"]),
+            str(summary.get("rejected_observation_count", 0)),
+        ],
+    ]
+    summary_table = Table(summary_rows, colWidths=[31 * mm, 25 * mm, 27 * mm, 44 * mm, 38 * mm])
+    summary_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
+        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#cbd5e1")),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.extend([
+        summary_table, Spacer(1, 2 * mm),
+        Paragraph(
+            "Counts describe records and review labels. They are not evidence of intervention "
+            "effectiveness, cooling benefit, heat-exposure reduction or health impact.",
+            styles["SmallNote"],
+        ),
+    ])
+
+    story.append(Paragraph("Indicator results", styles["SectionHeading"]))
+    for indicator in assessment["indicators"]:
+        baseline = indicator["baseline"]
+        target = indicator["target"]
+        observations = indicator["observations"]
+        verified = [row for row in observations if row["verification_status"] == "verified"]
+        unverified = [row for row in observations if row["verification_status"] == "recorded_unverified"]
+        rejected = [row for row in observations if row["verification_status"] == "rejected"]
+        header = [
+            f"<b>{_safe(indicator['name'])}</b> ({_safe(indicator['indicator_id'])})",
+            f"Type: {_safe(indicator['indicator_type'])}",
+            f"Unit: {_safe(indicator['unit'])}",
+        ]
+        detail = [
+            ["Baseline", _number(baseline["value"], indicator["unit"]),
+             f"Status: {_safe(baseline['status'])}",
+             f"Date: {_safe(baseline['date'])}"],
+            ["Target", _number(target["value"], indicator["unit"]),
+             f"Target date: {_safe(target['date'])}",
+             "Attainment: NOT ASSESSED"],
+            ["Observations", str(len(observations)),
+             f"Verified: {len(verified)}",
+             f"Unverified: {len(unverified)} / Rejected: {len(rejected)}"],
+        ]
+        detail_table = Table(detail, colWidths=[26 * mm, 42 * mm, 49 * mm, 48 * mm])
+        detail_table.setStyle(TableStyle([
+            ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#d5dde6")),
+            ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f1f5f9")),
+            ("FONTSIZE", (0, 0), (-1, -1), 7),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        story.append(KeepTogether([
+            Paragraph(" | ".join(header), styles["BodyText"]),
+            Paragraph(f"Measurement method: {_safe(indicator['measurement_method'])}", styles["SmallNote"]),
+            detail_table,
+        ]))
+        if observations:
+            rows: list[list[Any]] = [[
+                "Date", "Value", "Verification", "Source reference", "Reviewer / decision",
+            ]]
+            for observation in observations:
+                reviewer = observation.get("reviewed_by") or observation.get("verified_by")
+                decision = observation.get("review_notes") or observation.get("review_notes")
+                rows.append([
+                    _safe(observation["date"]),
+                    _number(observation["value"], indicator["unit"]),
+                    _safe(observation["verification_status"]),
+                    Paragraph(_safe(observation["source_reference"]), styles["Cell"]),
+                    Paragraph(
+                        f"{_safe(reviewer)}<br/>{_safe(decision)}",
+                        styles["Cell"],
+                    ),
+                ])
+            observation_table = Table(
+                rows, repeatRows=1,
+                colWidths=[22 * mm, 27 * mm, 29 * mm, 48 * mm, 39 * mm],
+            )
+            observation_table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
+                ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#cbd5e1")),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("FONTSIZE", (0, 0), (-1, -1), 7),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]))
+            story.append(observation_table)
+        else:
+            story.append(Paragraph("No observations recorded.", styles["SmallNote"]))
+        story.append(Spacer(1, 3 * mm))
+
+    story.append(Paragraph("Reviewer decisions and corrections", styles["SectionHeading"]))
+    review_rows: list[list[Any]] = [["Version", "Date", "Indicator", "Observation", "Decision / correction details"]]
+    for event in history:
+        for indicator in event["manifest"]["indicators"]:
+            for observation in indicator["observations"]:
+                if (
+                    observation.get("reviewed_by") or observation.get("verified_by")
+                    or observation.get("correction_history")
+                    or observation.get("verification_status") == "rejected"
+                ):
+                    notes = observation.get("review_notes") or observation.get("notes") or ""
+                    corrections = observation.get("correction_history", [])
+                    correction_text = "; ".join(
+                        f"{item.get('corrected_at')}: {item.get('previous_value')} -> "
+                        f"{item.get('corrected_value')} ({item.get('reason')})"
+                        for item in corrections
+                    )
+                    review_rows.append([
+                        str(event["version"]), _safe(event["recorded_at"]),
+                        _safe(indicator["indicator_id"]), _safe(observation["date"]),
+                        Paragraph(
+                            f"Status: {_safe(observation['verification_status'])}<br/>"
+                            f"Reviewer: {_safe(observation.get('reviewed_by') or observation.get('verified_by'))}<br/>"
+                            f"Notes: {_safe(notes)}<br/>Corrections: {_safe(correction_text)}",
+                            styles["Cell"],
+                        ),
+                    ])
+    if len(review_rows) == 1:
+        review_rows.append(["-", "-", "-", "-", "No reviewer decisions or corrections recorded"])
+    review_table = Table(
+        review_rows, repeatRows=1,
+        colWidths=[15 * mm, 31 * mm, 27 * mm, 24 * mm, 68 * mm],
+    )
+    review_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
+        ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#cbd5e1")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("FONTSIZE", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(review_table)
+
+    story.append(Paragraph("Evidence integrity and coverage", styles["SectionHeading"]))
+    attachment_rows = integrity_report.get("attachment_integrity", {})
+    coverage = integrity_report.get("observation_coverage", {})
+    integrity_table = Table([
+        ["Attachments", "Intact", "Missing", "Checksum failures", "Duplicate files"],
+        [
+            str(attachment_rows.get("attachments", 0)),
+            str(attachment_rows.get("intact", 0)),
+            str(attachment_rows.get("missing_objects", 0)),
+            str(attachment_rows.get("checksum_failures", 0)),
+            str(attachment_rows.get("duplicate_files", 0)),
+        ],
+        ["Observations", "With attachments", "Without attachments", "Awaiting review", "Verified"],
+        [
+            str(coverage.get("observations", 0)),
+            str(coverage.get("observations_with_attachments", 0)),
+            str(coverage.get("observations_without_attachments", 0)),
+            str(coverage.get("observations_awaiting_measurement_review", 0)),
+            str(coverage.get("verified_observations", 0)),
+        ],
+    ], colWidths=[31 * mm, 31 * mm, 35 * mm, 35 * mm, 33 * mm])
+    integrity_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
+        ("BACKGROUND", (0, 2), (-1, 2), colors.HexColor("#e8eef5")),
+        ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#cbd5e1")),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("FONTSIZE", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.extend([
+        integrity_table,
+        Paragraph(
+            f"Integrity report status: {_safe(integrity_report.get('status'))}. "
+            "An intact checksum confirms stored bytes match the registered digest. "
+            "It does not prove source authenticity, authorship or measurement truth.",
+            styles["SmallNote"],
+        ),
+    ])
+
+    story.append(Paragraph("Alert review dispositions", styles["SectionHeading"]))
+    if alert_reviews:
+        alert_rows = [["Alert ID", "Disposition", "Reviewer", "Reviewed at", "Notes"]]
+        for review in alert_reviews:
+            alert_rows.append([
+                _safe(review.get("alert_id")), _safe(review.get("disposition")),
+                _safe(review.get("reviewer")), _safe(review.get("reviewed_at")),
+                Paragraph(_safe(review.get("notes")), styles["Cell"]),
+            ])
+        alert_table = Table(
+            alert_rows, repeatRows=1,
+            colWidths=[35 * mm, 27 * mm, 30 * mm, 34 * mm, 39 * mm],
+        )
+        alert_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
+            ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#cbd5e1")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("FONTSIZE", (0, 0), (-1, -1), 7),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        story.append(alert_table)
+    else:
+        story.append(Paragraph("No alert review dispositions recorded.", styles["SmallNote"]))
+
+    story.append(Paragraph("Version history", styles["SectionHeading"]))
+    event_rows = [["Version", "Action", "Recorded at", "Previous hash", "Event hash"]]
+    for event in history:
+        event_rows.append([
+            str(event["version"]), _safe(event["action"]), _safe(event["recorded_at"]),
+            _safe(event["previous_hash"][:16] if event["previous_hash"] else "Genesis"),
+            _safe(event["event_hash"]),
+        ])
+    event_table = Table(
+        event_rows, repeatRows=1,
+        colWidths=[14 * mm, 19 * mm, 39 * mm, 40 * mm, 53 * mm],
+    )
+    event_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
+        ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#cbd5e1")),
+        ("FONTSIZE", (0, 0), (-1, -1), 6.5),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(event_table)
+
+    story.append(PageBreak())
+    story.append(Paragraph("Interpretation limits and reporting notes", styles["SectionHeading"]))
+    limitations = list(assessment.get("limitations", [])) + [
+        "The report reproduces operator-entered monitoring records. It does not independently validate measurements.",
+        "Recorded-unverified and rejected observations are shown separately and are not counted as verified.",
+        "Target attainment is not calculated. Values with different dates or methods are not assumed comparable.",
+        "Output delivery records do not demonstrate outcome change or causal intervention impact.",
+        "No cooling, air-temperature, personal heat-exposure, clinical or health benefit is inferred.",
+        "Reviewer and uploader names are operator-entered. The API does not authenticate identities.",
+        "A verified plan hash chain is tamper-evident within the database, not externally anchored.",
+        "The evidence integrity report is a point-in-time operational check, not an independent audit opinion.",
+    ]
+    for note in dict.fromkeys(limitations):
+        story.append(Paragraph(f"• {_safe(note)}", styles["BodyText"]))
+        story.append(Spacer(1, 1.5 * mm))
+
+    def footer(canvas: Any, document: Any) -> None:
+        canvas.saveState()
+        canvas.setFont("Helvetica", 7)
+        canvas.setFillColor(colors.HexColor("#64748b"))
+        canvas.drawString(16 * mm, 9 * mm, "Urban Heat Intelligence | Monitoring report | Internal planning record")
+        canvas.drawRightString(194 * mm, 9 * mm, f"Page {document.page}")
+        canvas.restoreState()
+
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    return buffer.getvalue()
