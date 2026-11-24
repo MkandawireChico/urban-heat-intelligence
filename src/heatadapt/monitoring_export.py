@@ -71,7 +71,6 @@ def build_monitoring_audit_export(
         if (
             captured["integrity_status"] == "intact"
             and captured["metadata_integrity_status"] == "intact"
-            and captured["observation_reference_exists"]
             and content is not None
         ):
             total_attachment_bytes += len(content)
@@ -564,7 +563,6 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                 or archive_name in included_paths
                 or attachment.get("integrity_status") != "intact"
                 or attachment.get("metadata_integrity_status") != "intact"
-                or attachment.get("observation_reference_exists") is not True
                 or attachment.get("captured_content_sha256") != attachment.get("sha256")
             ):
                 raise MonitoringExportError("Attachment manifest contains an invalid archive path")
