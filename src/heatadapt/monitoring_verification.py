@@ -80,7 +80,9 @@ def apply_observation_review(
         if set(item) != {
             "attachment_id", "filename", "media_type", "sha256", "checksum_verified_at",
         }:
-            raise MonitoringError("reviewed attachment metadata is incomplete or contains extra fields")
+            raise MonitoringError(
+                "reviewed attachment metadata is incomplete or contains extra fields"
+            )
     current_status = observation.get("verification_status")
     if action in {"accept", "reject"} and current_status != "recorded_unverified":
         raise MonitoringError(
