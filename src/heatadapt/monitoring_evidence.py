@@ -226,19 +226,38 @@ def register_observation_attachment(
 def list_observation_attachments(
     plan_id: str, indicator_id: str, observation_date: str,
 ) -> list[dict[str, Any]]:
+    """List attachment provenance with metadata-chain status for one observation."""
     connection = _connect()
     try:
         rows = connection.execute("""
-            SELECT attachment_id, plan_id, indicator_id, observation_date,
-                   filename, media_type, byte_size, sha256, source_description,
-                   uploaded_by, recorded_at
-            FROM observation_evidence
+            SELECT * FROM observation_evidence
             WHERE plan_id = ? AND indicator_id = ? AND observation_date = ?
             ORDER BY recorded_at, attachment_id
         """, (plan_id, indicator_id, observation_date)).fetchall()
+        event_rows = connection.execute(
+            "SELECT * FROM observation_evidence_events WHERE attachment_id IN "
+            "(SELECT attachment_id FROM observation_evidence "
+            "WHERE plan_id = ? AND indicator_id = ? AND observation_date = ?) "
+            "ORDER BY attachment_id, event_id",
+            (plan_id, indicator_id, observation_date),
+        ).fetchall()
     finally:
         connection.close()
-    return [{**dict(row), "evidence_status": "attached_not_independently_verified"} for row in rows]
+    events_by_attachment: dict[str, list[Any]] = {}
+    for event in event_rows:
+        events_by_attachment.setdefault(event["attachment_id"], []).append(event)
+    visible_fields = (
+        "attachment_id", "plan_id", "indicator_id", "observation_date",
+        "filename", "media_type", "byte_size", "sha256", "source_description",
+        "uploaded_by", "recorded_at",
+    )
+    return [{
+        **{key: row[key] for key in visible_fields},
+        "evidence_status": "attached_not_independently_verified",
+        "metadata_integrity_status": _metadata_chain_status(
+            row, events_by_attachment.get(row["attachment_id"], []),
+        ),
+    } for row in rows]
 
 
 def read_observation_attachment(attachment_id: str) -> tuple[dict[str, Any], bytes] | None:
