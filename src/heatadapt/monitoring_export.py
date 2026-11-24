@@ -22,7 +22,6 @@ from heatadapt.monitoring_evidence import (
     list_plan_observation_attachments,
     read_observation_attachment,
 )
-from heatadapt.monitoring_store import list_monitoring_alert_reviews
 
 MAX_EXPORT_BYTES = 100 * 1024 * 1024
 
@@ -95,10 +94,7 @@ def build_monitoring_audit_export(
             item["archive_error"] = str(error)
         attachment_manifest.append(item)
 
-    plan_alert_reviews = [
-        review for review in list_monitoring_alert_reviews()
-        if review["plan_id"] == plan_id
-    ]
+    plan_alert_reviews = snapshot["alert_reviews"]
     reviewer_decisions = {
         "monitoring_plan_id": plan_id,
         "plan_history_chain_verified": chain_verified,
