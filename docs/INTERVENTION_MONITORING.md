@@ -539,3 +539,8 @@ Backup recovery assessment cross-checks each attachment's plan ID, indicator ID 
 ## Increment 58: monitoring-plan history verification during evidence recovery
 
 The attachment linkage check now verifies the full append-only monitoring event chain for every referenced plan. It checks sequential versions, previous-hash links, recomputed event hashes, and agreement between the final event and the current record version, hash, manifest and assessment. Missing event tables or records, broken chains, and event rows without a corresponding monitoring record produce a review hold. Evidence backup assessment and staged restore both use this verification. The monitoring-plan database is read-only and remains separate from the evidence backup. This check does not restore the monitoring-plan database or prove external authenticity.
+
+
+## Increment 59: unified cross-store recovery report
+
+The recovery assessment now reads the referenced monitoring-plan records and event history inside one read-only SQLite transaction. It computes a deterministic SHA-256 fingerprint over the checked plan records, ordered events and orphan-event references. The report includes the number of plans and events checked, the monitoring snapshot fingerprint, evidence object and metadata-chain counts, cross-store linkage status and an overall recovery summary. Staged restore accepts an explicit monitoring database path and returns the same cross-store summary. The fingerprint identifies the exact checked record/event content; it is not a signature or proof of authenticity. The evidence backup still contains only the evidence store, so operators must preserve and back up the monitoring-plan database separately.
