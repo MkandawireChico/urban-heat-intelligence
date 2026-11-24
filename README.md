@@ -514,3 +514,6 @@ Before a staged restore, cross-check evidence attachment references against the 
 
 
 Evidence recovery also verifies each referenced monitoring plan's append-only history, including event order, hash links and consistency between the latest event and the current record. Broken history produces a hold before staged restore publication.
+
+
+Evidence backup assessment now emits a unified recovery summary with evidence object integrity, attachment metadata-chain integrity, cross-store observation linkage, monitoring plan/event counts and a deterministic fingerprint of the read-only monitoring database snapshot. The monitoring-plan database remains a separate backup responsibility.
