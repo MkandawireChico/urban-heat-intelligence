@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import sqlite3
 
 import pytest
 
@@ -9,6 +10,8 @@ from heatadapt.monitoring_evidence import (
     list_observation_attachments,
     read_observation_attachment,
     register_observation_attachment,
+    verify_observation_evidence_history,
+    build_evidence_integrity_report,
 )
 from heatadapt.monitoring_store import create_monitoring_record
 
@@ -54,6 +57,7 @@ def test_registers_content_addressed_evidence_for_observation(evidence_environme
     )
     assert item["sha256"] == hashlib.sha256(content).hexdigest()
     assert item["evidence_status"] == "attached_not_independently_verified"
+    assert verify_observation_evidence_history(item["attachment_id"]) is True
     listed = list_observation_attachments("evidence-plan", "OUT-01", "2026-05-01")
     assert len(listed) == 1
     assert listed[0]["attachment_id"] == item["attachment_id"]
@@ -100,3 +104,34 @@ def test_detects_tampered_stored_attachment(evidence_environment, tmp_path, monk
     path.write_bytes(b"%PDF-1.7\ntampered")
     with pytest.raises(MonitoringEvidenceError, match="checksum verification failed"):
         read_observation_attachment(item["attachment_id"])
+
+def test_detects_tampered_attachment_metadata(evidence_environment, tmp_path, monkeypatch):
+    item = register_observation_attachment(
+        "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
+        "application/pdf", b"%PDF-1.7\\nsource", "Original source description", "Reviewer A",
+    )
+    database = tmp_path / "evidence" / "evidence.sqlite3"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE observation_evidence SET source_description = ? WHERE attachment_id = ?",
+            ("Tampered description", item["attachment_id"]),
+        )
+    assert verify_observation_evidence_history(item["attachment_id"]) is False
+    report = build_evidence_integrity_report()
+    assert report["attachment_integrity"]["metadata_mismatches"] == 1
+    assert report["attachments"][0]["metadata_integrity_status"] == "metadata_mismatch"
+
+
+def test_evidence_metadata_event_log_is_append_only(evidence_environment, tmp_path):
+    item = register_observation_attachment(
+        "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
+        "application/pdf", b"%PDF-1.7\\nsource", "Source description", "Reviewer A",
+    )
+    database = tmp_path / "evidence" / "evidence.sqlite3"
+    with sqlite3.connect(database) as connection:
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            connection.execute(
+                "UPDATE observation_evidence_events SET metadata_json = '{}' WHERE attachment_id = ?",
+                (item["attachment_id"],),
+            )
+    assert verify_observation_evidence_history(item["attachment_id"]) is True
