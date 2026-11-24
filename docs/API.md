@@ -312,3 +312,5 @@ The report distinguishes missing events, invalid chains, metadata mismatches
 and orphan events from file-content checksum failures. Metadata and event
 records share one SQLite database, so this is tamper-evident history rather
 than protection against database replacement.
+ 
+
