@@ -502,3 +502,6 @@ Restore an evidence backup into an isolated new directory for validation with `h
 
 
 Staged evidence restoration also validates each attachment metadata event chain and rejects orphan metadata events. A checksum-valid SQLite file with altered event history is not accepted as a verified restore.
+
+
+Assess an evidence backup before a restore drill with `heatadapt-cleanup-monitoring-evidence --assess-backup /secure/backups/evidence-YYYYMMDD`. The read-only report checks backup inventory, SQLite integrity, attachment metadata chains, orphan events and object checksums. A ready status is not a full application recovery test.
