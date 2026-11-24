@@ -463,3 +463,5 @@ Field monitoring observations now support controlled CSV intake. Uploads receive
 Saved monitoring observations now have a separate reviewer workflow for acceptance, rejection and correction. Review decisions create hash-chained plan versions. Corrections preserve previous values and source details, then return the revised measurement to unverified status. See [observation verification](docs/INTERVENTION_MONITORING.md).
 
 Field monitoring records include a reviewer workspace for accepting, rejecting or correcting individual observations. Every action creates a new hash-chained plan version; corrections preserve the previous measurement and return the corrected record to unverified status. See [observation verification and correction](docs/INTERVENTION_MONITORING.md).
+
+Observation acceptance and correction now require a five-part reviewer checklist covering source inspection, site/date match, indicator/unit match, method suitability and transcription reconciliation. The checklist is stored with the reviewed observation and retained in the version history. Checklist entries are reviewer attestations, not automated evidence validation.
