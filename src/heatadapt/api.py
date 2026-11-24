@@ -66,6 +66,7 @@ from heatadapt.monitoring_store import (
     get_monitoring_history,
     get_monitoring_import,
     get_monitoring_record,
+    get_monitoring_snapshot,
     list_monitoring_alert_reviews,
     list_monitoring_records,
     record_monitoring_alert_review,
@@ -1637,13 +1638,12 @@ def review_monitoring_observation(
 )
 def download_monitoring_report(plan_id: str) -> Response:
     """Download a point-in-time PDF report for one monitoring plan."""
-    record = get_monitoring_record(plan_id)
-    if record is None:
+    snapshot = get_monitoring_snapshot(plan_id)
+    if snapshot is None:
         raise HTTPException(status_code=404, detail="Monitoring plan not found")
-    history = get_monitoring_history(plan_id)
-    if history is None:
-        raise HTTPException(status_code=404, detail="Monitoring plan history not found")
-    history_verified = verify_monitoring_history(plan_id)
+    record = snapshot["record"]
+    history = snapshot["history"]
+    history_verified = snapshot["history_verified"]
     global_integrity = build_evidence_integrity_report()
     attachments = [
         item for item in global_integrity["attachments"]
@@ -1730,7 +1730,10 @@ def download_monitoring_report(plan_id: str) -> Response:
 def export_monitoring_plan_audit(plan_id: str) -> Response:
     """Download a portable ZIP audit package for one monitoring plan."""
     try:
-        filename, package = build_monitoring_audit_export(plan_id)
+        snapshot = get_monitoring_snapshot(plan_id)
+        if snapshot is None:
+            raise KeyError(plan_id)
+        filename, package = build_monitoring_audit_export(plan_id, snapshot=snapshot)
     except KeyError as error:
         raise HTTPException(status_code=404, detail="Monitoring plan not found") from error
     except (MonitoringExportError, MonitoringEvidenceError, OSError, ValueError) as error:
