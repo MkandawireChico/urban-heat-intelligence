@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import (
@@ -276,6 +276,7 @@ class MonitoringObservationReviewRequest(BaseModel):
     corrected_value: float | None = None
     corrected_source_reference: str | None = Field(default=None, max_length=1000)
     corrected_method: str | None = Field(default=None, max_length=2000)
+    review_checklist: dict[str, StrictBool] | None = None
 
 
 class InterventionResponse(BaseModel):
@@ -1481,6 +1482,7 @@ def review_monitoring_observation(
             record["manifest"], indicator_id, observation_date, request.action,
             request.reviewer, request.notes, request.corrected_value,
             request.corrected_source_reference, request.corrected_method,
+            request.review_checklist,
         )
         saved = update_monitoring_record(
             plan_id, revised, request.expected_version, allow_observation_review=True,
