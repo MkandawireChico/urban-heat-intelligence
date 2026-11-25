@@ -1101,7 +1101,7 @@ def test_correction_prior_attachment_metadata_is_reconciled(
         "filename": "site-check.pdf",
         "media_type": "application/pdf",
         "sha256": "e" * 64,
-        "checksum_verified_at": "2026-11-24T09:00:00+00:00",
+        "checksum_verified_at": "2026-11-24T07:00:00+00:00",
     }
     checklist = {
         "source_material_examined": True,
@@ -1323,4 +1323,172 @@ def test_post_correction_review_requires_fresh_complete_checklist() -> None:
     assert any(
         "fresh complete evidence checklist" in item["detail"]
         for item in _review_decision_history_errors(events)
+    )
+
+
+def test_correction_must_follow_the_reviewed_decision_it_supersedes() -> None:
+    from heatadapt.monitoring_recovery import _correction_history_errors
+    from heatadapt.monitoring_store import _canonical
+
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    before = {
+        "date": "2026-11-20", "value": 12.5,
+        "source_reference": "source-a", "verification_method": "manual",
+        "verification_status": "verified", "reviewed_by": "Reviewer A",
+        "reviewed_at": "2026-11-24T10:00:00+00:00",
+        "review_notes": "Checked", "review_checklist": checklist,
+        "reviewed_attachments": [],
+    }
+    correction = {
+        "previous_value": 12.5, "corrected_value": 13.0,
+        "previous_source_reference": "source-a", "corrected_source_reference": "source-b",
+        "previous_verification_method": "manual", "corrected_method": "calibrated",
+        "corrected_by": "Reviewer B",
+        "corrected_at": "2026-11-24T10:00:00+00:00",
+        "reason": "Transcription correction",
+        "previous_verification_status": "verified",
+        "review_checklist": checklist, "previous_reviewed_attachments": [],
+    }
+    after = {
+        **before, "value": 13.0, "source_reference": "source-b",
+        "verification_method": "calibrated", "verification_status": "recorded_unverified",
+        "reviewed_by": "Reviewer B", "reviewed_at": correction["corrected_at"],
+        "review_notes": "Corrected; new evidence requires independent review. Transcription correction.",
+        "review_checklist": checklist, "reviewed_attachments": [],
+        "correction_history": [correction],
+    }
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.execute(
+        "CREATE TABLE events (plan_id TEXT, version INTEGER, manifest_json TEXT, recorded_at TEXT)"
+    )
+    for version, observation in enumerate((before, after), start=1):
+        connection.execute(
+            "INSERT INTO events VALUES (?, ?, ?, ?)",
+            ("plan-correction-order", version, _canonical({
+                "indicators": [{"indicator_id": "heat", "observations": [observation]}]
+            }), f"2026-11-24T{9 + version:02d}:00:00+00:00"),
+        )
+    events = connection.execute("SELECT * FROM events ORDER BY version").fetchall()
+    failures = _correction_history_errors(events)
+    connection.close()
+    assert any("correction must follow the reviewed decision" in item["detail"] for item in failures)
+
+
+def test_repeated_corrections_require_strictly_increasing_timestamps() -> None:
+    from heatadapt.monitoring_recovery import _correction_history_errors
+    from heatadapt.monitoring_store import _canonical
+
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    original = {
+        "date": "2026-11-20", "value": 10.0, "source_reference": "a",
+        "verification_method": "manual", "verification_status": "recorded_unverified",
+        "reviewed_attachments": [],
+    }
+    first = {
+        "previous_value": 10.0, "corrected_value": 11.0,
+        "previous_source_reference": "a", "corrected_source_reference": "b",
+        "previous_verification_method": "manual", "corrected_method": "calibrated",
+        "corrected_by": "Reviewer A", "corrected_at": "2026-11-24T10:00:00+00:00",
+        "reason": "First correction", "previous_verification_status": "recorded_unverified",
+        "review_checklist": checklist, "previous_reviewed_attachments": [],
+    }
+    second = {
+        "previous_value": 11.0, "corrected_value": 12.0,
+        "previous_source_reference": "b", "corrected_source_reference": "c",
+        "previous_verification_method": "calibrated", "corrected_method": "recalibrated",
+        "corrected_by": "Reviewer B", "corrected_at": "2026-11-24T10:00:00+00:00",
+        "reason": "Second correction", "previous_verification_status": "recorded_unverified",
+        "review_checklist": checklist, "previous_reviewed_attachments": [],
+    }
+    revised = {
+        **original, "value": 12.0, "source_reference": "c",
+        "verification_method": "recalibrated", "reviewed_by": "Reviewer B",
+        "reviewed_at": second["corrected_at"],
+        "review_notes": "Corrected; new evidence requires independent review. Second correction.",
+        "review_checklist": checklist, "correction_history": [first, second],
+    }
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.execute(
+        "CREATE TABLE events (plan_id TEXT, version INTEGER, manifest_json TEXT, recorded_at TEXT)"
+    )
+    for version, observation in enumerate((original, revised), start=1):
+        connection.execute(
+            "INSERT INTO events VALUES (?, ?, ?, ?)",
+            ("plan-repeated-correction", version, _canonical({
+                "indicators": [{"indicator_id": "heat", "observations": [observation]}]
+            }), "2026-11-24T12:00:00+00:00"),
+        )
+    events = connection.execute("SELECT * FROM events ORDER BY version").fetchall()
+    failures = _correction_history_errors(events)
+    connection.close()
+    assert any("strictly later timestamp" in item["detail"] for item in failures)
+
+
+def test_reviewed_attachment_checksum_time_must_precede_review(
+    tmp_path: Path,
+) -> None:
+    from heatadapt.monitoring_recovery import _verify_reviewed_attachment_objects
+    from heatadapt.monitoring_store import _canonical
+
+    reference = {
+        "attachment_id": "late-checksum-attachment",
+        "filename": "review.pdf",
+        "media_type": "application/pdf",
+        "sha256": "f" * 64,
+        "checksum_verified_at": "2026-11-24T12:00:00+00:00",
+    }
+    observation = {
+        "date": "2026-11-20", "value": 20.0, "source_reference": "source",
+        "verification_method": "manual", "verification_status": "verified",
+        "reviewed_by": "Reviewer", "reviewed_at": "2026-11-24T11:00:00+00:00",
+        "review_notes": "Reviewed", "reviewed_attachments": [reference],
+    }
+    monitoring = tmp_path / "late-checksum-monitoring.sqlite3"
+    evidence = tmp_path / "late-checksum-evidence.sqlite3"
+    connection = sqlite3.connect(monitoring)
+    connection.execute(
+        "CREATE TABLE monitoring_events (plan_id TEXT, version INTEGER, manifest_json TEXT)"
+    )
+    connection.execute(
+        "INSERT INTO monitoring_events VALUES (?, ?, ?)",
+        ("plan-late-checksum", 1, _canonical({
+            "indicators": [{"indicator_id": "heat", "observations": [observation]}]
+        })),
+    )
+    connection.commit()
+    connection.close()
+    connection = sqlite3.connect(evidence)
+    connection.execute(
+        """CREATE TABLE observation_evidence (
+            attachment_id TEXT, plan_id TEXT, indicator_id TEXT,
+            observation_date TEXT, filename TEXT, media_type TEXT,
+            sha256 TEXT, byte_size INTEGER, storage_key TEXT
+        )"""
+    )
+    connection.execute(
+        "INSERT INTO observation_evidence VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ("late-checksum-attachment", "plan-late-checksum", "heat", "2026-11-20",
+         "review.pdf", "application/pdf", "f" * 64, 1000, "ff/" + "f" * 64),
+    )
+    connection.commit()
+    connection.close()
+    result = _verify_reviewed_attachment_objects(monitoring, evidence)
+    assert result["status"] == "hold"
+    assert any(
+        failure["type"] == "reviewed_attachment_timestamp_invalid"
+        for failure in result["failures"]
     )
