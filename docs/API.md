@@ -380,3 +380,6 @@ Monitoring report endpoints expose three identity headers: `X-Monitoring-Snapsho
 `POST /api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/evidence`
 
 The multipart form requires `expected_version` alongside the file, source description and uploader name. The client must submit the plan version displayed when the attachment form was loaded. A stale version returns HTTP 409 and creates no attachment metadata record. Reload the plan before retrying. The server also rechecks the plan fingerprint during registration to detect a revision that races with the upload. These checks do not create a transaction spanning the monitoring database, evidence database and filesystem.
+
+
+A committed CSV import stores a receipt in its saved preview within the same transaction as the plan version event and batch status update. The receipt records the resulting plan version, event hash, selected row numbers and imported observation count. Audit export verification reconciles each selected row against the observation content in the matching immutable plan-history event. Imported observations must remain `recorded_unverified`. The verifier checks the batch marker, CSV checksum reference, date, value and source reference. This establishes record linkage, not source authenticity or measurement validity.
