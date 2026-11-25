@@ -384,11 +384,29 @@ def _assert_report_evidence_coverage(
 def _assert_report_record_matches_history(
     record: dict[str, Any], history: list[dict[str, Any]],
 ) -> None:
-    """Recompute the final event hash and bind PDF content to its frozen record."""
+    """Recompute every retained event hash and bind the PDF to the final record."""
     from heatadapt.monitoring_store import _hash_event
 
     if not history:
         raise ValueError("PDF report requires a non-empty plan history")
+    previous_hash = ""
+    for expected_version, event in enumerate(history, start=1):
+        if not isinstance(event, dict) or event.get("version") != expected_version:
+            raise ValueError("PDF history versions are not sequential")
+        if event.get("previous_hash") != previous_hash:
+            raise ValueError("PDF history previous-hash chain is inconsistent")
+        if event.get("action") != ("created" if expected_version == 1 else "updated"):
+            raise ValueError("PDF history event action is inconsistent")
+        try:
+            manifest_json = json.dumps(event["manifest"], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            assessment_json = json.dumps(event["assessment"], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            expected_hash = _hash_event(record["plan_id"], expected_version, event["action"], manifest_json, assessment_json, previous_hash, event["recorded_at"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(f"PDF history event {expected_version} is incomplete") from error
+        if expected_hash != event.get("event_hash"):
+            raise ValueError(f"PDF history event {expected_version} hash is invalid")
+        previous_hash = expected_hash
+
     latest = history[-1]
     if (
         latest.get("version") != record.get("version")
@@ -397,23 +415,6 @@ def _assert_report_record_matches_history(
         or latest.get("assessment") != record.get("assessment")
     ):
         raise ValueError("PDF record content does not match the latest frozen history event")
-    try:
-        manifest_json = json.dumps(
-            latest["manifest"], sort_keys=True, separators=(",", ":"), ensure_ascii=False,
-        )
-        assessment_json = json.dumps(
-            latest["assessment"], sort_keys=True, separators=(",", ":"), ensure_ascii=False,
-        )
-        expected_hash = _hash_event(
-            record["plan_id"], latest["version"], latest["action"],
-            manifest_json, assessment_json, latest["previous_hash"],
-            latest["recorded_at"],
-        )
-    except (KeyError, TypeError, ValueError) as error:
-        raise ValueError("PDF latest history event is incomplete") from error
-    if expected_hash != record.get("record_hash"):
-        raise ValueError("PDF frozen record hash does not match its latest history event")
-
 
 def build_monitoring_pdf_report(
     record: dict[str, Any],
@@ -426,6 +427,8 @@ def build_monitoring_pdf_report(
     manifest = record["manifest"]
     assessment = record["assessment"]
     _assert_assessment_matches_manifest(manifest, assessment)
+    if not history_verified:
+        raise ValueError("PDF report refuses an unverified monitoring history")
     _assert_report_record_matches_history(record, history)
     _assert_report_history_review_semantics(history, record["plan_id"])
     attachment_inventory = _assert_report_attachment_inventory(
