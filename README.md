@@ -547,3 +547,6 @@ The restore verifies the coordinated package first, stages the monitoring databa
 
 
 Coordinated recovery also verifies every monitoring plan's complete event hash chain, current-record consistency, orphan/missing events and alert-review references. This includes plans with no evidence attachments.
+
+
+Recovery verification now includes CSV import-batch provenance and state consistency, plus alert-review identity continuity and references to current monitoring plans and indicators.
