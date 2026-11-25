@@ -321,7 +321,6 @@ def main() -> None:
     action.add_argument("--backup-to", type=Path)
     action.add_argument("--verify", type=Path)
     action.add_argument("--restore-to", type=Path)
-    action.add_argument("--restore-to", type=Path)
     parser.add_argument("--from-backup", type=Path)
     parser.add_argument("--writes-paused", action="store_true")
     parser.add_argument("--monitoring-database", type=Path)
