@@ -86,3 +86,66 @@ def test_coordinated_backup_detects_monitoring_database_tampering(
 def test_coordinated_manifest_is_required(tmp_path: Path) -> None:
     with pytest.raises(CoordinatedBackupError, match="missing"):
         verify_coordinated_backup(tmp_path / "absent")
+
+
+def test_coordinated_restore_stages_both_stores(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from heatadapt.monitoring_recovery import restore_coordinated_backup_to_staging
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    restored = tmp_path / "restored"
+    result = restore_coordinated_backup_to_staging(
+        backup, restored, writes_paused=True,
+    )
+    assert result["status"] == "coordinated_staged_restore_verified"
+    assert (restored / "monitoring.sqlite3").is_file()
+    assert (restored / "evidence-store" / "evidence.sqlite3").is_file()
+    assert result["activation_performed"] is False
+
+
+def test_coordinated_restore_requires_write_pause(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from heatadapt.monitoring_recovery import restore_coordinated_backup_to_staging
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    with pytest.raises(CoordinatedBackupError, match="writes"):
+        restore_coordinated_backup_to_staging(
+            backup, tmp_path / "restored", writes_paused=False,
+        )
+
+
+def test_coordinated_restore_refuses_existing_destination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from heatadapt.monitoring_recovery import restore_coordinated_backup_to_staging
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    destination = tmp_path / "restored"
+    destination.mkdir()
+    with pytest.raises(CoordinatedBackupError, match="already exists"):
+        restore_coordinated_backup_to_staging(
+            backup, destination, writes_paused=True,
+        )
