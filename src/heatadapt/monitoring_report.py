@@ -151,6 +151,94 @@ def _assert_report_history_review_semantics(
         connection.close()
 
 
+def _assert_report_attachment_inventory(
+    history: list[dict[str, Any]], integrity_report: dict[str, Any], plan_id: str,
+) -> list[dict[str, Any]]:
+    """Match report attachment inventory to the captured evidence snapshot and history."""
+    attachments = integrity_report.get("attachment_inventory")
+    if not isinstance(attachments, list):
+        raise ValueError("Monitoring report attachment inventory is missing")
+    by_id: dict[str, dict[str, Any]] = {}
+    for item in attachments:
+        if not isinstance(item, dict):
+            raise ValueError("Monitoring report attachment inventory contains an invalid row")
+        attachment_id = item.get("attachment_id")
+        if not isinstance(attachment_id, str) or not attachment_id or attachment_id in by_id:
+            raise ValueError("Monitoring report attachment IDs must be unique")
+        if (
+            item.get("plan_id") != plan_id
+            or not isinstance(item.get("indicator_id"), str)
+            or not isinstance(item.get("observation_date"), str)
+            or not isinstance(item.get("filename"), str)
+            or not isinstance(item.get("media_type"), str)
+            or not isinstance(item.get("sha256"), str)
+            or len(item["sha256"]) != 64
+        ):
+            raise ValueError(f"Attachment {attachment_id} has invalid snapshot metadata")
+        by_id[attachment_id] = item
+
+    references: set[str] = set()
+    for event in history:
+        event_manifest = event.get("manifest") if isinstance(event, dict) else None
+        if not isinstance(event_manifest, dict):
+            raise ValueError("Report history contains an invalid manifest")
+        for indicator in event_manifest.get("indicators", []):
+            if not isinstance(indicator, dict):
+                raise ValueError("Report history contains an invalid indicator")
+            for observation in indicator.get("observations", []):
+                if not isinstance(observation, dict):
+                    raise ValueError("Report history contains an invalid observation")
+                attachment_refs = observation.get("reviewed_attachments", [])
+                if not isinstance(attachment_refs, list):
+                    raise ValueError("Reviewed attachment references must be a list")
+                correction_history = observation.get("correction_history", [])
+                if not isinstance(correction_history, list):
+                    raise ValueError("Correction history must be a list")
+                for correction in correction_history:
+                    if not isinstance(correction, dict):
+                        raise ValueError("Correction history contains an invalid entry")
+                    prior_refs = correction.get("previous_reviewed_attachments", [])
+                    if not isinstance(prior_refs, list):
+                        raise ValueError("Correction attachment references must be a list")
+                    attachment_refs = [*attachment_refs, *prior_refs]
+                for reference in attachment_refs:
+                    if not isinstance(reference, dict):
+                        raise ValueError("Historical reviewed attachment reference is invalid")
+                    attachment_id = reference.get("attachment_id")
+                    if not isinstance(attachment_id, str) or not attachment_id:
+                        raise ValueError("Historical reviewed attachment ID is invalid")
+                    captured = by_id.get(attachment_id)
+                    if captured is None:
+                        raise ValueError(
+                            f"Historical reviewed attachment {attachment_id} is absent from report snapshot"
+                        )
+                    if (
+                        captured.get("indicator_id") != indicator.get("indicator_id")
+                        or captured.get("observation_date") != observation.get("date")
+                    ):
+                        raise ValueError(
+                            f"Historical reviewed attachment {attachment_id} points to another observation"
+                        )
+                    for field in ("filename", "media_type", "sha256"):
+                        if reference.get(field) != captured.get(field):
+                            raise ValueError(
+                                f"Historical reviewed attachment {attachment_id} has mismatched {field}"
+                            )
+                    if (
+                        captured.get("integrity_status") != "intact"
+                        or captured.get("metadata_integrity_status") != "intact"
+                        or not captured.get("captured_content_sha256")
+                        or captured.get("captured_content_sha256") != captured.get("sha256")
+                    ):
+                        raise ValueError(
+                            f"Historical reviewed attachment {attachment_id} is not intact in report snapshot"
+                        )
+                    references.add(attachment_id)
+    return sorted(by_id.values(), key=lambda item: (
+        item["indicator_id"], item["observation_date"], item["attachment_id"],
+    ))
+
+
 def _assert_report_evidence_coverage(
     manifest: dict[str, Any], integrity_report: dict[str, Any],
 ) -> None:
@@ -240,6 +328,9 @@ def build_monitoring_pdf_report(
     assessment = record["assessment"]
     _assert_assessment_matches_manifest(manifest, assessment)
     _assert_report_history_review_semantics(history, record["plan_id"])
+    attachment_inventory = _assert_report_attachment_inventory(
+        history, integrity_report, record["plan_id"],
+    )
     _assert_report_evidence_coverage(manifest, integrity_report)
     generated = datetime.now(UTC).isoformat()
     buffer = io.BytesIO()
@@ -492,6 +583,35 @@ def build_monitoring_pdf_report(
             styles["SmallNote"],
         ),
     ])
+
+    story.append(Paragraph("Captured attachment inventory", styles["SectionHeading"]))
+    if attachment_inventory:
+        attachment_rows_pdf = [[
+            "Observation", "File", "Type", "SHA-256", "Integrity",
+        ]]
+        for item in attachment_inventory:
+            attachment_rows_pdf.append([
+                _safe(f"{item['indicator_id']} / {item['observation_date']}"),
+                _safe(item["filename"]),
+                _safe(item["media_type"]),
+                Paragraph(_safe(item["sha256"]), styles["Cell"]),
+                _safe(item["integrity_status"]),
+            ])
+        attachment_table = Table(
+            attachment_rows_pdf, repeatRows=1,
+            colWidths=[35 * mm, 37 * mm, 30 * mm, 52 * mm, 28 * mm],
+        )
+        attachment_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
+            ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#cbd5e1")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("FONTSIZE", (0, 0), (-1, -1), 7),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        story.append(attachment_table)
+    else:
+        story.append(Paragraph("No attachments captured for this plan snapshot.", styles["SmallNote"]))
 
     story.append(Paragraph("Alert review dispositions", styles["SectionHeading"]))
     if alert_reviews:
