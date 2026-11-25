@@ -511,7 +511,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             or preview.get("record_type") != "monitoring_csv_import_preview"
             or preview.get("plan_id") != plan_id
             or preview.get("csv_sha256") != digest
-            or batch.get("status") not in {"ready_for_review", "expired", "cancelled", "committed"}
+            or batch.get("status") not in {"ready_for_review", "expired", "superseded", "cancelled", "committed"}
             or not isinstance(batch.get("created_at"), str)
             or not batch["created_at"]
             or not isinstance(batch.get("expires_at"), str)
@@ -528,7 +528,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                 "Import batch lifecycle timestamps are invalid"
             ) from error
         batch_ids.add(batch_id)
-        if batch["status"] in {"ready_for_review", "expired", "cancelled"}:
+        if batch["status"] in {"ready_for_review", "expired", "superseded", "cancelled"}:
             if batch["status"] == "cancelled":
                 try:
                     cancelled_at = datetime.fromisoformat(
@@ -559,8 +559,16 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                 )
             if batch["status"] == "expired" and expires_at > snapshot_time:
                 raise MonitoringExportError("Import batch expiry state is inconsistent")
-            if batch["status"] == "ready_for_review" and expires_at <= snapshot_time:
-                raise MonitoringExportError("Import batch expiry state is inconsistent")
+            if batch["status"] == "ready_for_review" and (
+                expires_at <= snapshot_time
+                or preview.get("plan_version") != current_record.get("version")
+            ):
+                raise MonitoringExportError("Pending import batch state is inconsistent")
+            if batch["status"] == "superseded" and (
+                expires_at <= snapshot_time
+                or preview.get("plan_version") == current_record.get("version")
+            ):
+                raise MonitoringExportError("Superseded import batch state is inconsistent")
             has_commit_metadata = any(
                 batch.get(field) is not None
                 for field in ("committed_at", "committed_by", "commit_note")
