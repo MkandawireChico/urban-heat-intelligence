@@ -1348,6 +1348,8 @@ def commit_monitoring_import(
         raise HTTPException(status_code=409, detail="Import batch has been cancelled")
     if batch["status"] == "expired":
         raise HTTPException(status_code=409, detail="Import batch has expired; create a fresh preview")
+    if batch["status"] == "superseded":
+        raise HTTPException(status_code=409, detail="Monitoring plan changed after preview; create a fresh preview")
     if batch["status"] != "ready_for_review":
         raise HTTPException(status_code=409, detail="Import batch has already been committed")
     record = get_monitoring_record(batch["plan_id"])
