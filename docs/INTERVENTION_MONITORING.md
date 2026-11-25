@@ -578,3 +578,14 @@ The restore verifies the coordinated package first, stages the monitoring databa
 Coordinated backup creation, package verification and staged restore inspect every monitoring plan and every event. The verifier checks sequential versions, initial and subsequent event actions, previous-hash links, recalculated event hashes, and agreement between each current record and its latest event. It rejects orphan events and records with missing histories.
 
 Alert-review rows are checked for valid dispositions, required review metadata, an existing plan and an indicator present in the current plan manifest. Plans without evidence attachments are still included. The verifier reports plan, event and alert-review counts plus specific failure categories. These checks establish database consistency, not reviewer identity or the truth of source evidence.
+
+
+## Recovery validation of imports and alert reviews
+
+The coordinated monitoring recovery verifier checks the full append-only monitoring event chain for every plan, including plans without evidence attachments. It also validates the separate alert-review history and staged CSV import-batch register.
+
+Alert reviews are checked for stable alert-to-plan and alert-to-indicator identity, valid disposition values, reviewer notes and timestamps, and references to an existing plan and indicator. Historical dispositions are retained; a later disposition does not erase earlier entries.
+
+Each CSV import batch is checked for an existing plan, a valid preview object, matching preview and batch SHA-256 values, the expected preview record type, and consistent pending or committed metadata. Committed batches require a commit timestamp, reviewer-entered name and approval note. Pending batches must not contain commit metadata.
+
+These checks detect structural inconsistencies and broken references. They do not prove that a reviewer was authenticated, that an imported CSV was truthful, or that a measurement was independently verified. The original CSV bytes are not stored in the import-batch table, so the recorded checksum is checked for format and agreement with the saved preview, not against the original file.
