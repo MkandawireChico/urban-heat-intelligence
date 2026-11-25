@@ -299,6 +299,14 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                     cancelled_at = datetime.fromisoformat(
                         str(batch["cancelled_at"]).replace("Z", "+00:00")
                     )
+                    created_at = datetime.fromisoformat(
+                        str(batch["created_at"]).replace("Z", "+00:00")
+                    )
+                    if cancelled_at < created_at:
+                        failures.append({
+                            "type": "import_batch_cancelled_before_creation",
+                            "detail": batch_id,
+                        })
                     if cancelled_at >= datetime.fromisoformat(
                         str(batch["expires_at"]).replace("Z", "+00:00")
                     ):
