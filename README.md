@@ -544,3 +544,6 @@ heatadapt-backup-monitoring \
 \`\`\`
 
 The restore verifies the coordinated package first, stages the monitoring database, then restores the evidence database and objects. Attachment-to-observation links and the event histories of referenced plans are checked against the staged monitoring database before the combined directory is published. The restored stores are not activated. This is a staged validation, not a production cutover or full application recovery test.
+
+
+Coordinated recovery also verifies every monitoring plan's complete event hash chain, current-record consistency, orphan/missing events and alert-review references. This includes plans with no evidence attachments.
