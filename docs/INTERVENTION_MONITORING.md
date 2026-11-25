@@ -734,3 +734,11 @@ Regression coverage simulates both deletion and replacement after capture for PD
 The offline ZIP verifier now checks the exported integrity report against the exact frozen attachment manifest and current observation inventory. It recomputes attachment totals by integrity state, metadata-chain state, orphan status and export inclusion. It also recomputes observation coverage and review-state counts from the exported plan manifest. The report's plan, evidence and combined snapshot identifiers must match the export manifest, and its attachment detail rows must match the attachment manifest exactly.
 
 This is independent of the ZIP checksum inventory. Rebuilding package checksums after changing a summary does not make inconsistent report totals valid. The checks establish consistency between exported representations; they do not authenticate the export creator or establish source-document authenticity or measurement accuracy.
+
+
+
+### Independent PDF evidence-inventory validation
+
+PDF generation now validates each captured attachment's integrity state, metadata-chain state, metadata event count and SHA-256 event hashes, observation-reference flag, duplicate-checksum flag and captured-content checksum. An attachment labelled intact must have captured bytes whose digest matches the registered checksum. The report's evidence and combined snapshot identifiers must also match the identifiers on the frozen plan record.
+
+Malformed or internally inconsistent attachment metadata blocks PDF generation. These checks validate the captured inventory and its internal consistency. They do not authenticate uploaders, establish source-document authorship or prove measurement accuracy.
