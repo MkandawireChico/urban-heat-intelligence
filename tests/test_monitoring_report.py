@@ -529,3 +529,70 @@ def test_pdf_evidence_inventory_rejects_snapshot_digest_mismatch() -> None:
     snapshot["evidence_snapshot_id"] = "f" * 64
     with pytest.raises(ValueError, match="evidence snapshot ID"):
         _assert_report_attachment_inventory([], snapshot, "plan-a", "c" * 64)
+
+
+
+@pytest.mark.parametrize("report_kind", ["pdf", "audit"])
+@pytest.mark.parametrize("object_change", ["replace", "delete"])
+def test_reports_use_captured_attachment_bytes_after_live_object_change(
+    tmp_path, monkeypatch, report_kind, object_change,
+) -> None:
+    evidence_root = tmp_path / f"evidence-{report_kind}-{object_change}"
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / f"db-{report_kind}-{object_change}.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    client = TestClient(app)
+    plan_id = f"captured-object-{report_kind}-{object_change}"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    original_bytes = b"%PDF-1.4\\nOriginal captured evidence bytes"
+    uploaded = client.post(
+        f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
+        data={
+            "source_description": "Original evidence for snapshot test",
+            "uploaded_by": "Evidence custodian",
+            "expected_version": "1",
+        },
+        files={"file": ("source.pdf", original_bytes, "application/pdf")},
+    )
+    assert uploaded.status_code == 201
+    object_path = next(path for path in (evidence_root / "objects").rglob("*") if path.is_file())
+    assert object_path.read_bytes() == original_bytes
+
+    if report_kind == "pdf":
+        original_capture = api_module.capture_plan_evidence_snapshot
+
+        def capture_then_change(*args, **kwargs):
+            captured = original_capture(*args, **kwargs)
+            if object_change == "delete":
+                object_path.unlink()
+            else:
+                object_path.write_bytes(b"%PDF-1.4\\nReplacement evidence bytes")
+            return captured
+
+        monkeypatch.setattr(api_module, "capture_plan_evidence_snapshot", capture_then_change)
+        response = client.get(f"/api/v1/monitoring-plans/{plan_id}/report.pdf")
+        assert response.status_code == 200
+        assert response.headers["x-monitoring-evidence-snapshot-id"]
+        assert response.headers["x-monitoring-report-snapshot-id"]
+        assert response.content.startswith(b"%PDF-")
+    else:
+        original_capture = api_module.capture_plan_evidence_snapshot
+
+        def capture_then_change(*args, **kwargs):
+            captured = original_capture(*args, **kwargs)
+            if object_change == "delete":
+                object_path.unlink()
+            else:
+                object_path.write_bytes(b"%PDF-1.4\\nReplacement evidence bytes")
+            return captured
+
+        monkeypatch.setattr(api_module, "capture_plan_evidence_snapshot", capture_then_change)
+        response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+        assert response.status_code == 200
+        assert response.headers["x-monitoring-evidence-snapshot-id"]
+        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+            manifest = json.loads(archive.read("audit/attachment-manifest.json"))
+            attachment = manifest[0]
+            assert attachment["sha256"] == hashlib.sha256(original_bytes).hexdigest()
+            assert archive.read(attachment["archive_path"]) == original_bytes
