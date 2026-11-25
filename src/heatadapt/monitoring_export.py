@@ -237,7 +237,8 @@ def build_monitoring_audit_export(
             "batches": snapshot["import_batches"],
             "limitations": [
                 "The original CSV bytes are not retained in the monitoring database.",
-                "The recorded CSV checksum is compared with the stored preview, not recomputed from the original file.",
+                "The CSV checksum is compared with the stored preview, not recomputed "
+                "from the original file.",
             ],
         }),
         "audit/attachment-manifest.json": _json_bytes(attachment_manifest),
@@ -505,9 +506,16 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             or preview.get("plan_id") != plan_id
             or preview.get("csv_sha256") != digest
             or batch.get("status") not in {"ready_for_review", "committed"}
-            or not isinstance(batch.get("created_at"), str) or not batch["created_at"]
+            or not isinstance(batch.get("created_at"), str)
+            or not batch["created_at"]
         ):
             raise MonitoringExportError("Audit export import-batch provenance is inconsistent")
+        try:
+            datetime.fromisoformat(batch["created_at"].replace("Z", "+00:00"))
+        except ValueError as error:
+            raise MonitoringExportError(
+                "Import batch creation timestamp is invalid"
+            ) from error
         batch_ids.add(batch_id)
         if batch["status"] == "ready_for_review":
             has_commit_metadata = any(
