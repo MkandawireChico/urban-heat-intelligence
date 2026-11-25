@@ -381,6 +381,40 @@ def _assert_report_evidence_coverage(
         raise ValueError("Monitoring report attachment metadata totals are inconsistent")
 
 
+def _assert_report_record_matches_history(
+    record: dict[str, Any], history: list[dict[str, Any]],
+) -> None:
+    """Recompute the final event hash and bind PDF content to its frozen record."""
+    from heatadapt.monitoring_store import _hash_event
+
+    if not history:
+        raise ValueError("PDF report requires a non-empty plan history")
+    latest = history[-1]
+    if (
+        latest.get("version") != record.get("version")
+        or latest.get("event_hash") != record.get("record_hash")
+        or latest.get("manifest") != record.get("manifest")
+        or latest.get("assessment") != record.get("assessment")
+    ):
+        raise ValueError("PDF record content does not match the latest frozen history event")
+    try:
+        manifest_json = json.dumps(
+            latest["manifest"], sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        )
+        assessment_json = json.dumps(
+            latest["assessment"], sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        )
+        expected_hash = _hash_event(
+            record["plan_id"], latest["version"], latest["action"],
+            manifest_json, assessment_json, latest["previous_hash"],
+            latest["recorded_at"],
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError("PDF latest history event is incomplete") from error
+    if expected_hash != record.get("record_hash"):
+        raise ValueError("PDF frozen record hash does not match its latest history event")
+
+
 def build_monitoring_pdf_report(
     record: dict[str, Any],
     history: list[dict[str, Any]],
@@ -392,6 +426,7 @@ def build_monitoring_pdf_report(
     manifest = record["manifest"]
     assessment = record["assessment"]
     _assert_assessment_matches_manifest(manifest, assessment)
+    _assert_report_record_matches_history(record, history)
     _assert_report_history_review_semantics(history, record["plan_id"])
     attachment_inventory = _assert_report_attachment_inventory(
         history, integrity_report, record["plan_id"], record["snapshot_id"],
