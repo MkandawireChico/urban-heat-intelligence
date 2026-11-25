@@ -598,3 +598,12 @@ The monitoring audit ZIP now includes `audit/import-batches.json`, containing on
 The offline export verifier checks import-batch IDs are unique, plan references match the package, preview record type and plan ID are correct, and preview checksum matches the batch checksum. It checks pending batches have no commit metadata and committed batches have a reviewer-entered name, approval note and valid timestamp. It also validates alert-review plan and indicator references, allowed dispositions and timestamps. A checksum-correct archive with altered import-batch or alert-review content fails snapshot verification.
 
 The original CSV bytes are not retained in the import-batch table or audit ZIP. The verifier checks the recorded checksum's format and agreement with the stored preview. It does not recompute the checksum against the original CSV. Package verification does not authenticate the export creator or reviewer identities.
+
+
+## Increment 65: committed CSV import reconciliation
+
+A CSV import commit now writes a commit receipt into the saved batch preview in the same SQLite transaction as the monitoring-plan history event and batch status change. The receipt records the resulting plan version, event hash, selected CSV row numbers and imported observation count. A failed transaction does not leave a committed batch receipt detached from its plan update.
+
+The audit export verifier checks each committed batch receipt against the corresponding immutable plan-history event. It requires the event version to follow the preview version, the event hash and timestamp to match the receipt and batch commit time, and every selected row to appear exactly once in the event manifest as a `recorded_unverified` observation with the expected batch ID, CSV checksum, source reference and value. Unselected preview rows are not treated as imported. The verifier rejects a committed batch when selected rows do not reconcile with the recorded plan version.
+
+The receipt proves linkage between the saved preview, selected rows and recorded plan revision. It does not prove the original CSV source file is authentic or that imported measurements are accurate. Original CSV bytes are not retained, so the source checksum is not recomputed.
