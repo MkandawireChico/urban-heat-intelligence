@@ -1750,6 +1750,19 @@ def download_monitoring_report(plan_id: str) -> Response:
             "capture_limit_exceeded": evidence_counts["capture_limit_exceeded"],
             "orphan_attachments": evidence_counts["orphan_attachments"],
         },
+        "attachment_inventory": [
+            {
+                key: item.get(key)
+                for key in (
+                    "attachment_id", "plan_id", "indicator_id", "observation_date",
+                    "filename", "media_type", "byte_size", "sha256",
+                    "metadata_integrity_status", "integrity_status",
+                    "captured_content_sha256", "duplicate_checksum",
+                    "observation_reference_exists", "evidence_status",
+                )
+            }
+            for item in attachments
+        ],
         "observation_coverage": {
             "observations": len(observations),
             "observations_with_attachments": sum(
