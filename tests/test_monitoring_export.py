@@ -903,3 +903,87 @@ def test_audit_export_marks_pending_preview_superseded_after_plan_revision(tmp_p
     assert batches[0]["status"] == "superseded"
     verified = verify_monitoring_audit_export(package_path)
     assert verified["status"] == "verified"
+
+
+
+def _exported_correction_history(review_reviewer: str) -> tuple[list[dict], dict, dict]:
+    from heatadapt.monitoring_store import _canonical, _hash_event
+
+    plan_id = "export-correction-semantics"
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    original = {
+        "date": "2026-11-20", "value": 12.0,
+        "source_reference": "source-a", "verification_method": "manual",
+        "verification_status": "recorded_unverified", "reviewed_attachments": [],
+    }
+    correction = {
+        "previous_value": 12.0, "corrected_value": 13.0,
+        "previous_source_reference": "source-a", "corrected_source_reference": "source-b",
+        "previous_verification_method": "manual", "corrected_method": "calibrated",
+        "corrected_by": "Correction Reviewer",
+        "corrected_at": "2026-11-24T10:00:00+00:00",
+        "reason": "Corrected transcription", "previous_verification_status": "recorded_unverified",
+        "review_checklist": checklist, "previous_reviewed_attachments": [],
+    }
+    corrected = {
+        **original, "value": 13.0, "source_reference": "source-b",
+        "verification_method": "calibrated", "reviewed_by": "Correction Reviewer",
+        "reviewed_at": correction["corrected_at"],
+        "review_notes": "Corrected; new evidence requires independent review. Corrected transcription.",
+        "review_checklist": checklist, "correction_history": [correction],
+    }
+    reviewed = {
+        **corrected, "verification_status": "verified",
+        "reviewed_by": review_reviewer,
+        "reviewed_at": "2026-11-24T11:00:00+00:00",
+        "review_notes": "Independent review of corrected source.",
+        "review_checklist": checklist,
+    }
+    manifests = [
+        {"plan_id": plan_id, "indicators": [{"indicator_id": "heat", "observations": [item]}]}
+        for item in (original, corrected, reviewed)
+    ]
+    events = []
+    previous_hash = ""
+    for version, manifest in enumerate(manifests, start=1):
+        recorded_at = f"2026-11-24T{8 + version:02d}:00:00+00:00"
+        manifest_json = _canonical(manifest)
+        assessment_json = _canonical({})
+        event_hash = _hash_event(
+            plan_id, version, "created" if version == 1 else "updated",
+            manifest_json, assessment_json, previous_hash, recorded_at,
+        )
+        events.append({
+            "version": version, "action": "created" if version == 1 else "updated",
+            "manifest": manifest, "assessment": {}, "previous_hash": previous_hash,
+            "event_hash": event_hash, "recorded_at": recorded_at,
+        })
+        previous_hash = event_hash
+    current_record = {
+        "version": 3, "record_hash": previous_hash, "assessment": {},
+    }
+    return events, current_record, manifests[-1]
+
+
+def test_audit_export_history_verifies_correction_and_independent_review_semantics() -> None:
+    from heatadapt.monitoring_export import _verify_exported_history
+
+    events, record, manifest = _exported_correction_history("Independent Reviewer")
+    assert _verify_exported_history(
+        "export-correction-semantics", events, record, manifest,
+    )
+
+
+def test_audit_export_history_rejects_correction_author_reapproving_own_correction() -> None:
+    from heatadapt.monitoring_export import _verify_exported_history
+
+    events, record, manifest = _exported_correction_history("Correction Reviewer")
+    assert not _verify_exported_history(
+        "export-correction-semantics", events, record, manifest,
+    )
