@@ -447,7 +447,7 @@ def commit_monitoring_import_record(
         _initialise(connection)
         connection.execute("BEGIN IMMEDIATE")
         batch = connection.execute(
-            "SELECT plan_id, status, preview_json FROM monitoring_import_batches WHERE batch_id = ?",
+            "SELECT plan_id, csv_sha256, status, preview_json FROM monitoring_import_batches WHERE batch_id = ?",
             (batch_id,),
         ).fetchone()
         if batch is None:
@@ -468,6 +468,29 @@ def commit_monitoring_import_record(
             )
         previous_manifest = json.loads(current["manifest_json"])
         _validate_observation_changes(previous_manifest, manifest)
+        preview = json.loads(batch["preview_json"])
+        preview_rows = preview.get("rows")
+        selected_numbers = selected_row_numbers
+        valid_row_numbers = {
+            item.get("row_number") for item in preview_rows
+            if isinstance(item, dict) and item.get("status") == "valid"
+        } if isinstance(preview_rows, list) else set()
+        if (
+            preview.get("record_type") != "monitoring_csv_import_preview"
+            or preview.get("plan_id") != plan_id
+            or preview.get("plan_version") != expected_version
+            or preview.get("csv_sha256") != batch["csv_sha256"]
+            or not selected_numbers
+            or len(set(selected_numbers)) != len(selected_numbers)
+            or any(
+                not isinstance(number, int) or isinstance(number, bool)
+                or number not in valid_row_numbers
+                for number in selected_numbers
+            )
+        ):
+            raise MonitoringRecordConflict(
+                "Selected rows do not match the persisted import preview"
+            )
         for field in ("intervention_id", "site_id", "geography", "boundary_version"):
             if manifest.get(field) != previous_manifest.get(field):
                 raise MonitoringError(f"{field} is immutable after plan creation")
@@ -501,7 +524,6 @@ def commit_monitoring_import_record(
         )
         if cursor.rowcount != 1:
             raise MonitoringRecordConflict("Import batch was consumed concurrently")
-        preview = json.loads(batch["preview_json"])
         preview["commit_receipt"] = {
             "committed_version": version,
             "committed_record_hash": event_hash,
