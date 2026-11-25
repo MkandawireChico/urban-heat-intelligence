@@ -420,7 +420,7 @@ def _pdf_evidence_inventory_snapshot(plan_id: str, plan_snapshot_id: str, attach
     )
     identity_rows = [
         {field: item.get(field) for field in identity_fields}
-        for item in sorted(attachments, key=lambda row: row["attachment_id"])
+        for item in attachments
     ]
     evidence_id = hashlib.sha256(
         _canonical({"plan_id": plan_id, "attachments": identity_rows}).encode("utf-8")
@@ -502,3 +502,13 @@ def test_pdf_attachment_inventory_rejects_missing_historical_evidence() -> None:
         _assert_report_attachment_inventory(
             history, snapshot, "plan-a", "c" * 64,
         )
+
+
+
+def test_pdf_evidence_inventory_rejects_snapshot_digest_mismatch() -> None:
+    from heatadapt.monitoring_report import _assert_report_attachment_inventory
+
+    snapshot = _pdf_evidence_inventory_snapshot("plan-a", "c" * 64, [])
+    snapshot["evidence_snapshot_id"] = "f" * 64
+    with pytest.raises(ValueError, match="evidence snapshot ID"):
+        _assert_report_attachment_inventory([], snapshot, "plan-a", "c" * 64)
