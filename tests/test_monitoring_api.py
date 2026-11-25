@@ -1043,3 +1043,81 @@ def test_legacy_import_batches_receive_expiry_from_creation_time(tmp_path, monke
     ).isoformat()
     assert batch is not None
     assert batch["expires_at"] == expected_expiry
+
+
+def test_csv_import_cancellation_is_audited_and_does_not_change_plan(tmp_path, monkeypatch) -> None:
+    database = tmp_path / "csv-cancel.sqlite3"
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(database))
+    client = TestClient(app)
+    plan_id = "cancel-import-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": manifest(plan_id)},
+    ).status_code == 201
+    preview = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": (
+            "cancel.csv",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+            f"{plan_id},OUT-1,2026-11-22,9,register,Count\n",
+            "text/csv",
+        )},
+    )
+    assert preview.status_code == 200
+    batch_id = preview.json()["batch_id"]
+    cancelled = client.post(
+        f"/api/v1/monitoring-imports/{batch_id}/cancel",
+        json={"reviewer": "Field Supervisor", "reason": "Source sheet requires correction."},
+    )
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    assert cancelled.json()["cancelled_by"] == "Field Supervisor"
+    assert cancelled.json()["cancellation_reason"] == "Source sheet requires correction."
+    assert client.get(f"/api/v1/monitoring-plans/{plan_id}").json()["version"] == 1
+    commit = client.post(
+        f"/api/v1/monitoring-imports/{batch_id}/commit",
+        json={
+            "selected_row_numbers": [2], "expected_version": 1,
+            "reviewer": "Field Supervisor", "approval_note": "Attempt after cancellation.",
+        },
+    )
+    assert commit.status_code == 409
+    assert "cancelled" in commit.json()["detail"].lower()
+    history = client.get(f"/api/v1/monitoring-plans/{plan_id}/history").json()
+    assert len(history["events"]) == 1
+    assert history["verified"] is True
+
+
+def test_committed_csv_import_cannot_be_cancelled(tmp_path, monkeypatch) -> None:
+    database = tmp_path / "csv-committed-cancel.sqlite3"
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(database))
+    client = TestClient(app)
+    plan_id = "committed-cancel-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": manifest(plan_id)},
+    ).status_code == 201
+    preview = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": (
+            "committed.csv",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+            f"{plan_id},OUT-1,2026-11-22,9,register,Count\n",
+            "text/csv",
+        )},
+    ).json()
+    batch_id = preview["batch_id"]
+    committed = client.post(
+        f"/api/v1/monitoring-imports/{batch_id}/commit",
+        json={
+            "selected_row_numbers": [2], "expected_version": 1,
+            "reviewer": "Officer", "approval_note": "Reviewed against register.",
+        },
+    )
+    assert committed.status_code == 200
+    rejected = client.post(
+        f"/api/v1/monitoring-imports/{batch_id}/cancel",
+        json={"reviewer": "Officer", "reason": "Attempt to cancel committed batch."},
+    )
+    assert rejected.status_code == 409
+    saved = client.get(f"/api/v1/monitoring-imports/{batch_id}").json()
+    assert saved["status"] == "committed"
+    assert saved["cancelled_at"] is None
