@@ -419,6 +419,93 @@ def _verify_exported_history(
         return False
 
 
+def _assert_export_attachment_references(
+    history: list[dict[str, Any]],
+    attachment_manifest: list[dict[str, Any]],
+) -> int:
+    """Reconcile every reviewed and correction-prior attachment in retained history."""
+    if not isinstance(attachment_manifest, list):
+        raise MonitoringExportError("Audit attachment manifest must be a list")
+    evidence_by_id: dict[str, dict[str, Any]] = {}
+    for item in attachment_manifest:
+        if not isinstance(item, dict):
+            raise MonitoringExportError("Audit attachment manifest contains an invalid row")
+        attachment_id = item.get("attachment_id")
+        if not isinstance(attachment_id, str) or not attachment_id or attachment_id in evidence_by_id:
+            raise MonitoringExportError("Audit attachment IDs must be unique non-empty strings")
+        evidence_by_id[attachment_id] = item
+
+    checked = 0
+    for event in history:
+        event_manifest = event.get("manifest") if isinstance(event, dict) else None
+        if not isinstance(event_manifest, dict):
+            raise MonitoringExportError("History event has no observation manifest")
+        indicators = event_manifest.get("indicators")
+        if not isinstance(indicators, list):
+            raise MonitoringExportError("History event indicator inventory is invalid")
+        for indicator in indicators:
+            if not isinstance(indicator, dict) or not isinstance(indicator.get("observations"), list):
+                raise MonitoringExportError("History event observation inventory is invalid")
+            indicator_id = indicator.get("indicator_id")
+            for observation in indicator["observations"]:
+                if not isinstance(observation, dict):
+                    raise MonitoringExportError("History contains an invalid observation")
+                references: list[dict[str, Any]] = []
+                reviewed = observation.get("reviewed_attachments", [])
+                if not isinstance(reviewed, list):
+                    raise MonitoringExportError("Reviewed attachment references must be a list")
+                references.extend(reviewed)
+                corrections = observation.get("correction_history", [])
+                if not isinstance(corrections, list):
+                    raise MonitoringExportError("Correction history must be a list")
+                for correction in corrections:
+                    if not isinstance(correction, dict):
+                        raise MonitoringExportError("Correction history contains an invalid entry")
+                    previous = correction.get("previous_reviewed_attachments", [])
+                    if not isinstance(previous, list):
+                        raise MonitoringExportError("Correction prior attachments must be a list")
+                    references.extend(previous)
+
+                seen: set[str] = set()
+                for reference in references:
+                    if not isinstance(reference, dict):
+                        raise MonitoringExportError("Reviewed attachment reference is invalid")
+                    attachment_id = reference.get("attachment_id")
+                    if not isinstance(attachment_id, str) or not attachment_id or attachment_id in seen:
+                        raise MonitoringExportError("Duplicate or invalid reviewed attachment reference")
+                    seen.add(attachment_id)
+                    evidence = evidence_by_id.get(attachment_id)
+                    if evidence is None:
+                        raise MonitoringExportError(
+                            f"Reviewed attachment {attachment_id} is absent from the evidence manifest"
+                        )
+                    expected = {
+                        "plan_id": event_manifest.get("plan_id"),
+                        "indicator_id": indicator_id,
+                        "observation_date": observation.get("date"),
+                    }
+                    for field, value in expected.items():
+                        if evidence.get(field) != value:
+                            raise MonitoringExportError(
+                                f"Reviewed attachment {attachment_id} has mismatched {field}"
+                            )
+                    for field in ("filename", "media_type", "sha256"):
+                        if reference.get(field) != evidence.get(field):
+                            raise MonitoringExportError(
+                                f"Reviewed attachment {attachment_id} has mismatched {field}"
+                            )
+                    if (
+                        evidence.get("integrity_status") != "intact"
+                        or evidence.get("metadata_integrity_status") != "intact"
+                        or evidence.get("archive_status") != "included_checksum_verified"
+                    ):
+                        raise MonitoringExportError(
+                            f"Reviewed attachment {attachment_id} is not intact in the exported package"
+                        )
+                    checked += 1
+    return checked
+
+
 def _assert_export_assessment_matches_manifest(
     manifest: dict[str, Any], assessment: dict[str, Any],
 ) -> dict[str, int]:
@@ -583,6 +670,9 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         raise MonitoringExportError("Export manifest record hash does not match current record")
     if not isinstance(history, list):
         raise MonitoringExportError("Audit export version history must be a list")
+    reviewed_attachment_references_checked = _assert_export_attachment_references(
+        history, attachment_manifest,
+    )
     snapshot_id = export_manifest.get("snapshot_id")
     snapshot_captured_at = export_manifest.get("snapshot_captured_at")
     try:
@@ -982,6 +1072,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         "evidence_snapshot_id": evidence_snapshot_id,
         "report_snapshot_id": report_snapshot_id,
         "observation_counts": verification_counts,
+        "reviewed_attachment_references_checked": reviewed_attachment_references_checked,
         "alert_reviews_checked": len(alert_reviews),
         "import_batches_checked": len(import_batches),
         "entries_checked": len(expected_names),
