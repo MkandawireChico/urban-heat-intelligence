@@ -922,19 +922,27 @@ def _review_decision_history_errors(
                 prior = previous.get(key)
                 if prior is None:
                     continue
-                if decision["status"] != prior["status"] and decision["status"] in {"verified", "rejected"}:
+                if decision["status"] in {"verified", "rejected"} and prior["status"] in {"verified", "rejected"}:
                     current_time = datetime.fromisoformat(decision["reviewed_at"].replace("Z", "+00:00"))
                     prior_time_text = prior.get("reviewed_at")
                     if prior_time_text:
                         prior_time = datetime.fromisoformat(prior_time_text.replace("Z", "+00:00"))
-                        if current_time <= prior_time:
-                            raise ValueError(
-                                f"{key[0]}:{key[1]}: changed decision must have a later review timestamp"
-                            )
-                    if decision["reviewer"] == prior.get("reviewer") and decision["notes"] == prior.get("notes"):
-                        raise ValueError(
-                            f"{key[0]}:{key[1]}: changed decision lacks a distinct reviewer record"
+                        reviewer_changed = (
+                            decision["reviewer"] != prior.get("reviewer")
+                            or decision["notes"] != prior.get("notes")
+                            or decision["status"] != prior.get("status")
                         )
+                        if reviewer_changed and current_time <= prior_time:
+                            raise ValueError(
+                                f"{key[0]}:{key[1]}: changed review record must have a later timestamp"
+                            )
+                        if decision["status"] != prior["status"] and (
+                            decision["reviewer"] == prior.get("reviewer")
+                            and decision["notes"] == prior.get("notes")
+                        ):
+                            raise ValueError(
+                                f"{key[0]}:{key[1]}: changed decision lacks a distinct reviewer record"
+                            )
             previous = current
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
             failures.append({
