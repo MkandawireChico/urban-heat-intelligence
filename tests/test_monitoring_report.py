@@ -150,6 +150,11 @@ def test_pdf_and_audit_zip_share_one_monitoring_snapshot_identity(
     audit = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
     assert pdf.status_code == 200
     assert audit.status_code == 200
+    captured_time = snapshot["captured_at"].replace("Z", "+00:00")
+    assert captured_time.encode("ascii") in pdf.content
+    repeated_pdf = client.get(f"/api/v1/monitoring-plans/{plan_id}/report.pdf")
+    assert repeated_pdf.status_code == 200
+    assert captured_time.encode("ascii") in repeated_pdf.content
     assert pdf.headers["x-monitoring-snapshot-id"] == snapshot["snapshot_id"]
     assert audit.headers["x-monitoring-snapshot-id"] == snapshot["snapshot_id"]
     assert pdf.headers["x-monitoring-evidence-snapshot-id"] == snapshot["evidence_snapshot_id"]
@@ -644,3 +649,38 @@ def test_pdf_attachment_inventory_rejects_invalid_integrity_metadata(
     snapshot = _pdf_evidence_inventory_snapshot("plan-a", "c" * 64, [attachment])
     with pytest.raises(ValueError, match=message):
         _assert_report_attachment_inventory([], snapshot, "plan-a", "c" * 64)
+
+
+
+def test_pdf_snapshot_metadata_requires_timezone_aware_capture_timestamp() -> None:
+    from heatadapt.monitoring_report import build_monitoring_pdf_report
+
+    record = {
+        "plan_id": "metadata-plan", "version": 1, "record_hash": "a" * 64,
+        "snapshot_id": "b" * 64, "snapshot_captured_at": "2026-11-20T10:00:00",
+        "evidence_snapshot_id": "c" * 64, "report_snapshot_id": "d" * 64,
+        "manifest": {"indicators": []},
+        "assessment": {"indicators": [], "summary": {
+            "indicator_count": 0, "verified_observation_count": 0,
+            "rejected_observation_count": 0,
+        }},
+    }
+    integrity = {
+        "attachment_inventory": [], "plan_snapshot_id": "b" * 64,
+        "evidence_snapshot_id": "c" * 64, "report_snapshot_id": "d" * 64,
+        "observation_coverage": {
+            "observations": 0, "observations_with_attachments": 0,
+            "observations_without_attachments": 0,
+            "observations_awaiting_measurement_review": 0,
+            "verified_observations": 0, "rejected_observations": 0,
+        },
+        "attachment_integrity": {
+            "attachments": 0, "intact": 0, "missing_objects": 0,
+            "checksum_failures": 0, "unsupported_types": 0,
+            "unreadable_objects": 0, "oversized_objects": 0,
+            "capture_limit_exceeded": 0, "missing_metadata_events": 0,
+            "metadata_chain_failures": 0, "metadata_mismatches": 0,
+        },
+    }
+    with pytest.raises(ValueError, match="must include a timezone"):
+        build_monitoring_pdf_report(record, [], True, [], integrity)
