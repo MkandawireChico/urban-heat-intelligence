@@ -572,8 +572,11 @@ def _validate_import_preview_for_commit(
             try:
                 from datetime import date
                 parsed_date = date.fromisoformat(str(row.get("date", "")))
-            except ValueError as error:
-                raise MonitoringRecordConflict("Valid preview row has an invalid date") from error
+                numeric_value = float(value)
+            except (OverflowError, TypeError, ValueError) as error:
+                raise MonitoringRecordConflict(
+                    "Valid preview row has an invalid date or numeric value"
+                ) from error
             if (
                 parsed_date.isoformat() != row.get("date")
                 or row.get("plan_id") != batch_plan_id
@@ -581,7 +584,7 @@ def _validate_import_preview_for_commit(
                 or not row["indicator_id"].strip()
                 or not isinstance(value, (int, float))
                 or isinstance(value, bool)
-                or not math.isfinite(float(value))
+                or not math.isfinite(numeric_value)
                 or not isinstance(row.get("source_reference"), str)
                 or not row["source_reference"].strip()
                 or not isinstance(row.get("verification_method"), str)
