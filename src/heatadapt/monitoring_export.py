@@ -1011,6 +1011,75 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         or not isinstance(current_record.get("record_hash"), str)
     ):
         raise MonitoringExportError("Audit export record or attachment counts are inconsistent")
+
+    # The integrity report is a second representation of the same frozen
+    # attachment inventory. Verify its identity and independently recompute
+    # the summary counters rather than trusting ZIP checksums alone.
+    if (
+        integrity_report.get("report_type") != "monitoring_plan_evidence_integrity"
+        or integrity_report.get("plan_snapshot_id") != snapshot_id
+        or integrity_report.get("evidence_snapshot_id") != evidence_snapshot_id
+        or integrity_report.get("report_snapshot_id") != report_snapshot_id
+        or integrity_report.get("attachment_checks") != attachment_manifest
+    ):
+        raise MonitoringExportError(
+            "Integrity report identity or attachment inventory does not match the export"
+        )
+    integrity_counts = integrity_report.get("attachment_integrity")
+    if not isinstance(integrity_counts, dict):
+        raise MonitoringExportError("Integrity report attachment counts are missing")
+    expected_integrity_counts = {
+        "attachments": len(attachment_manifest),
+        "intact": sum(item.get("integrity_status") == "intact" for item in attachment_manifest),
+        "missing_objects": sum(item.get("integrity_status") == "missing_object" for item in attachment_manifest),
+        "checksum_failures": sum(item.get("integrity_status") == "checksum_mismatch" for item in attachment_manifest),
+        "unsupported_types": sum(item.get("integrity_status") == "unsupported_type" for item in attachment_manifest),
+        "orphan_attachments": sum(not item.get("observation_reference_exists") for item in attachment_manifest),
+        "missing_metadata_events": sum(item.get("metadata_integrity_status") == "missing_event" for item in attachment_manifest),
+        "metadata_chain_failures": sum(item.get("metadata_integrity_status") == "invalid_event" for item in attachment_manifest),
+        "metadata_mismatches": sum(item.get("metadata_integrity_status") == "metadata_mismatch" for item in attachment_manifest),
+        "unreadable_objects": sum(item.get("integrity_status") == "unreadable_object" for item in attachment_manifest),
+        "oversized_objects": sum(item.get("integrity_status") == "oversized_object" for item in attachment_manifest),
+        "capture_limit_exceeded": sum(item.get("integrity_status") == "capture_limit_exceeded" for item in attachment_manifest),
+        "omitted_from_export": sum(item.get("archive_status") != "included_checksum_verified" for item in attachment_manifest),
+    }
+    if any(integrity_counts.get(key) != value for key, value in expected_integrity_counts.items()):
+        raise MonitoringExportError("Integrity report attachment counts do not reconcile")
+    coverage = integrity_report.get("observation_coverage")
+    if not isinstance(coverage, dict):
+        raise MonitoringExportError("Integrity report observation coverage is missing")
+    observations = [
+        (indicator, observation)
+        for indicator in current_manifest.get("indicators", [])
+        if isinstance(indicator, dict)
+        for observation in indicator.get("observations", [])
+        if isinstance(observation, dict)
+    ]
+    attached_refs = {
+        (item.get("indicator_id"), item.get("observation_date"))
+        for item in attachment_manifest if item.get("observation_reference_exists")
+    }
+    expected_coverage = {
+        "observations": len(observations),
+        "observations_without_attachments": sum(
+            (indicator.get("indicator_id"), observation.get("date")) not in attached_refs
+            for indicator, observation in observations
+        ),
+        "observations_awaiting_measurement_review": sum(
+            observation.get("verification_status") == "recorded_unverified"
+            for _, observation in observations
+        ),
+        "verified_observations": sum(
+            observation.get("verification_status") == "verified"
+            for _, observation in observations
+        ),
+        "rejected_observations": sum(
+            observation.get("verification_status") == "rejected"
+            for _, observation in observations
+        ),
+    }
+    if any(coverage.get(key) != value for key, value in expected_coverage.items()):
+        raise MonitoringExportError("Integrity report observation coverage does not reconcile")
     included_paths: set[str] = set()
     for attachment in attachment_manifest:
         archive_status = attachment.get("archive_status")
