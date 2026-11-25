@@ -80,7 +80,7 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             },
             "monitoring_import_batches": {
                 "batch_id", "plan_id", "csv_sha256", "preview_json", "status",
-                "created_at", "committed_at", "committed_by", "commit_note",
+                "created_at", "expires_at", "committed_at", "committed_by", "commit_note",
             },
         }
         schema_errors: list[str] = []
@@ -263,8 +263,26 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 failures.append({"type": "import_batch_provenance_mismatch", "detail": batch_id})
             if batch["status"] not in {"ready_for_review", "committed"}:
                 failures.append({"type": "import_batch_invalid_status", "detail": batch_id})
-            if not str(batch["created_at"]).strip():
-                failures.append({"type": "import_batch_missing_created_at", "detail": batch_id})
+            if not str(batch["created_at"]).strip() or not str(batch["expires_at"]).strip():
+                failures.append({"type": "import_batch_missing_lifecycle_timestamp", "detail": batch_id})
+            else:
+                try:
+                    created_at = datetime.fromisoformat(
+                        str(batch["created_at"]).replace("Z", "+00:00")
+                    )
+                    expires_at = datetime.fromisoformat(
+                        str(batch["expires_at"]).replace("Z", "+00:00")
+                    )
+                    if expires_at <= created_at:
+                        failures.append({
+                            "type": "import_batch_expiry_not_after_creation",
+                            "detail": batch_id,
+                        })
+                except ValueError:
+                    failures.append({
+                        "type": "import_batch_invalid_lifecycle_timestamp",
+                        "detail": batch_id,
+                    })
             if batch["status"] == "ready_for_review":
                 if any(batch[field] is not None for field in ("committed_at", "committed_by", "commit_note")):
                     failures.append({"type": "pending_import_has_commit_metadata", "detail": batch_id})
@@ -280,7 +298,16 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                     failures.append({"type": "committed_import_metadata_incomplete", "detail": batch_id})
                 if batch["committed_at"]:
                     try:
-                        datetime.fromisoformat(str(batch["committed_at"]).replace("Z", "+00:00"))
+                        committed_at = datetime.fromisoformat(
+                            str(batch["committed_at"]).replace("Z", "+00:00")
+                        )
+                        if batch["expires_at"] and committed_at >= datetime.fromisoformat(
+                            str(batch["expires_at"]).replace("Z", "+00:00")
+                        ):
+                            failures.append({
+                                "type": "import_batch_committed_after_expiry",
+                                "detail": batch_id,
+                            })
                     except ValueError:
                         failures.append({"type": "import_batch_invalid_commit_timestamp", "detail": batch_id})
                 receipt = preview.get("commit_receipt")
