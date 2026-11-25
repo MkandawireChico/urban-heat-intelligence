@@ -1021,7 +1021,6 @@ def _correction_history_errors(
                                 "previous_value": earlier.get("corrected_value"),
                                 "previous_source_reference": earlier.get("corrected_source_reference"),
                                 "previous_verification_method": earlier.get("corrected_method"),
-                                "previous_verification_status": "recorded_unverified",
                             }
                             for field, expected in chain_fields.items():
                                 if correction.get(field) != expected:
@@ -1064,6 +1063,12 @@ def _correction_history_errors(
                         "reviewed_attachments": observation.get("reviewed_attachments", []),
                         "corrections": corrections,
                     }
+            removed_observations = set(previous) - set(current)
+            if removed_observations:
+                removed_id, removed_date = sorted(removed_observations)[0]
+                raise ValueError(
+                    f"{removed_id}:{removed_date}: observation disappeared from a later revision"
+                )
             previous = current
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
             failures.append({
