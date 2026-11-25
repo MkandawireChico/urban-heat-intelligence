@@ -505,19 +505,26 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             or preview.get("record_type") != "monitoring_csv_import_preview"
             or preview.get("plan_id") != plan_id
             or preview.get("csv_sha256") != digest
-            or batch.get("status") not in {"ready_for_review", "committed"}
+            or batch.get("status") not in {"ready_for_review", "expired", "committed"}
             or not isinstance(batch.get("created_at"), str)
             or not batch["created_at"]
+            or not isinstance(batch.get("expires_at"), str)
+            or not batch["expires_at"]
         ):
             raise MonitoringExportError("Audit export import-batch provenance is inconsistent")
         try:
-            datetime.fromisoformat(batch["created_at"].replace("Z", "+00:00"))
+            created_at = datetime.fromisoformat(batch["created_at"].replace("Z", "+00:00"))
+            expires_at = datetime.fromisoformat(batch["expires_at"].replace("Z", "+00:00"))
+            if expires_at <= created_at:
+                raise ValueError("expiry must follow creation")
         except ValueError as error:
             raise MonitoringExportError(
-                "Import batch creation timestamp is invalid"
+                "Import batch lifecycle timestamps are invalid"
             ) from error
         batch_ids.add(batch_id)
-        if batch["status"] == "ready_for_review":
+        if batch["status"] in {"ready_for_review", "expired"}:
+            if (batch["status"] == "expired") != (expires_at <= datetime.now(UTC)):
+                raise MonitoringExportError("Import batch expiry state is inconsistent")
             has_commit_metadata = any(
                 batch.get(field) is not None
                 for field in ("committed_at", "committed_by", "commit_note")
@@ -536,10 +543,14 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             ):
                 raise MonitoringExportError("Committed import batch metadata is incomplete")
             try:
-                datetime.fromisoformat(batch["committed_at"].replace("Z", "+00:00"))
+                committed_at = datetime.fromisoformat(
+                    batch["committed_at"].replace("Z", "+00:00")
+                )
+                if committed_at >= expires_at:
+                    raise ValueError("batch committed after expiry")
             except ValueError as error:
                 raise MonitoringExportError(
-                    "Committed import batch timestamp is invalid"
+                    "Committed import batch timestamp is invalid or after expiry"
                 ) from error
             receipt = preview.get("commit_receipt")
             selected_numbers = (
