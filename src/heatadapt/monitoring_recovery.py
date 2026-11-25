@@ -19,7 +19,7 @@ from heatadapt.monitoring_evidence import (
     restore_evidence_backup_to_staging,
     verify_evidence_backup,
 )
-from heatadapt.monitoring_store import DEFAULT_DATABASE_PATH
+from heatadapt.monitoring_store import DEFAULT_DATABASE_PATH, _hash_event
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -48,6 +48,189 @@ def _inventory(root: Path) -> list[dict[str, Any]]:
                 "byte_size": size,
             })
     return entries
+
+
+
+def verify_monitoring_database_history(database_path: str | Path) -> dict[str, Any]:
+    """Verify every monitoring record, append-only event chain and alert review reference."""
+    path = Path(database_path).expanduser().resolve()
+    if not path.is_file():
+        raise CoordinatedBackupError("Monitoring database is missing")
+    connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10)
+    connection.row_factory = sqlite3.Row
+    failures: list[dict[str, str]] = []
+    try:
+        integrity_row = connection.execute("PRAGMA integrity_check").fetchone()
+        integrity = str(integrity_row[0]) if integrity_row else "no_result"
+        tables = {
+            row["name"] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        required = {
+            "monitoring_records": {
+                "plan_id", "current_version", "current_hash", "manifest_json", "assessment_json",
+            },
+            "monitoring_events": {
+                "plan_id", "version", "action", "manifest_json", "assessment_json",
+                "previous_hash", "event_hash", "recorded_at",
+            },
+            "monitoring_alert_reviews": {
+                "review_id", "alert_id", "plan_id", "indicator_id", "disposition",
+                "reviewer", "notes", "reviewed_at",
+            },
+        }
+        schema_errors: list[str] = []
+        for table, columns in required.items():
+            if table not in tables:
+                schema_errors.append(f"missing_table:{table}")
+                continue
+            actual_columns = {
+                row["name"] for row in connection.execute(f"PRAGMA table_info({table})")
+            }
+            missing_columns = sorted(columns - actual_columns)
+            if missing_columns:
+                schema_errors.append(f"missing_columns:{table}:{','.join(missing_columns)}")
+        if integrity != "ok":
+            failures.append({"type": "sqlite_integrity", "detail": integrity})
+        if schema_errors:
+            failures.extend({"type": "schema", "detail": item} for item in schema_errors)
+            return {
+                "status": "hold", "sqlite_integrity_check": integrity,
+                "plans_checked": 0, "events_checked": 0, "alert_reviews_checked": 0,
+                "failures": failures, "tables": sorted(tables),
+            }
+
+        records = connection.execute(
+            "SELECT plan_id, current_version, current_hash, manifest_json, assessment_json "
+            "FROM monitoring_records ORDER BY plan_id"
+        ).fetchall()
+        events = connection.execute(
+            "SELECT plan_id, version, action, manifest_json, assessment_json, "
+            "previous_hash, event_hash, recorded_at FROM monitoring_events "
+            "ORDER BY plan_id, version"
+        ).fetchall()
+        events_by_plan: dict[str, list[sqlite3.Row]] = {}
+        for event in events:
+            events_by_plan.setdefault(str(event["plan_id"]), []).append(event)
+        record_ids = {str(record["plan_id"]) for record in records}
+        event_ids = set(events_by_plan)
+        for orphan_id in sorted(event_ids - record_ids):
+            failures.append({"type": "orphan_events", "detail": orphan_id})
+
+        valid_plan_indicators: dict[str, set[str]] = {}
+        for record in records:
+            plan_id = str(record["plan_id"])
+            plan_events = events_by_plan.get(plan_id, [])
+            if not plan_events:
+                failures.append({"type": "missing_event_history", "detail": plan_id})
+                continue
+            previous_hash = ""
+            chain_valid = True
+            for expected_version, event in enumerate(plan_events, start=1):
+                version = event["version"]
+                if version != expected_version:
+                    failures.append({
+                        "type": "event_sequence",
+                        "detail": f"{plan_id}:expected={expected_version}:actual={version}",
+                    })
+                    chain_valid = False
+                    break
+                if event["previous_hash"] != previous_hash:
+                    failures.append({"type": "previous_hash", "detail": f"{plan_id}:v{version}"})
+                    chain_valid = False
+                    break
+                if event["action"] not in {"created", "updated"}:
+                    failures.append({"type": "event_action", "detail": f"{plan_id}:v{version}"})
+                    chain_valid = False
+                    break
+                try:
+                    manifest = json.loads(event["manifest_json"])
+                    assessment = json.loads(event["assessment_json"])
+                    if not isinstance(manifest, dict) or not isinstance(assessment, dict):
+                        raise ValueError("event payloads must be JSON objects")
+                    expected_hash = _hash_event(
+                        plan_id, expected_version, str(event["action"]),
+                        str(event["manifest_json"]), str(event["assessment_json"]),
+                        previous_hash, str(event["recorded_at"]),
+                    )
+                except (TypeError, ValueError, json.JSONDecodeError) as error:
+                    failures.append({
+                        "type": "event_payload", "detail": f"{plan_id}:v{version}:{error}",
+                    })
+                    chain_valid = False
+                    break
+                if expected_hash != event["event_hash"]:
+                    failures.append({"type": "event_hash", "detail": f"{plan_id}:v{version}"})
+                    chain_valid = False
+                    break
+                if expected_version == 1 and event["action"] != "created":
+                    failures.append({"type": "initial_event_action", "detail": plan_id})
+                    chain_valid = False
+                    break
+                if expected_version > 1 and event["action"] != "updated":
+                    failures.append({"type": "subsequent_event_action", "detail": f"{plan_id}:v{version}"})
+                    chain_valid = False
+                    break
+                previous_hash = expected_hash
+            if not chain_valid:
+                continue
+            latest = plan_events[-1]
+            if (
+                record["current_version"] != latest["version"]
+                or record["current_hash"] != previous_hash
+                or record["manifest_json"] != latest["manifest_json"]
+                or record["assessment_json"] != latest["assessment_json"]
+            ):
+                failures.append({"type": "current_record_mismatch", "detail": plan_id})
+                continue
+            try:
+                current_manifest = json.loads(record["manifest_json"])
+                indicators = current_manifest.get("indicators", [])
+                if not isinstance(indicators, list):
+                    raise ValueError("indicators must be a list")
+                valid_plan_indicators[plan_id] = {
+                    str(item["indicator_id"]) for item in indicators
+                    if isinstance(item, dict) and isinstance(item.get("indicator_id"), str)
+                }
+            except (TypeError, ValueError, json.JSONDecodeError) as error:
+                failures.append({"type": "current_manifest", "detail": f"{plan_id}:{error}"})
+
+        alert_reviews = connection.execute(
+            "SELECT review_id, alert_id, plan_id, indicator_id, disposition, reviewer, "
+            "notes, reviewed_at FROM monitoring_alert_reviews ORDER BY review_id"
+        ).fetchall()
+        previous_review_id = 0
+        for review in alert_reviews:
+            review_id = int(review["review_id"])
+            plan_id = str(review["plan_id"])
+            if review_id <= previous_review_id:
+                failures.append({"type": "alert_review_sequence", "detail": str(review_id)})
+            previous_review_id = review_id
+            if plan_id not in record_ids:
+                failures.append({"type": "alert_review_missing_plan", "detail": str(review_id)})
+            elif str(review["indicator_id"]) not in valid_plan_indicators.get(plan_id, set()):
+                failures.append({"type": "alert_review_missing_indicator", "detail": str(review_id)})
+            if (
+                not str(review["alert_id"]).strip()
+                or review["disposition"] not in {"reviewed", "action_required", "not_applicable"}
+                or not str(review["reviewer"]).strip()
+                or not str(review["notes"]).strip()
+                or not str(review["reviewed_at"]).strip()
+            ):
+                failures.append({"type": "alert_review_invalid_fields", "detail": str(review_id)})
+
+        return {
+            "status": "verified" if not failures else "hold",
+            "sqlite_integrity_check": integrity,
+            "plans_checked": len(records),
+            "events_checked": len(events),
+            "alert_reviews_checked": len(alert_reviews),
+            "failures": failures,
+            "tables": sorted(tables),
+        }
+    finally:
+        connection.close()
 
 
 def create_coordinated_backup(
@@ -102,10 +285,12 @@ def create_coordinated_backup(
             }
         finally:
             check.close()
-        if not integrity or integrity[0] != "ok" or not {
-            "monitoring_records", "monitoring_events"
-        }.issubset(tables):
-            raise CoordinatedBackupError("Monitoring database backup failed integrity or schema checks")
+        history_check = verify_monitoring_database_history(monitoring_backup_path)
+        if not integrity or integrity[0] != "ok" or history_check["status"] != "verified":
+            raise CoordinatedBackupError(
+                "Monitoring database backup failed integrity, history or alert-review checks: "
+                + json.dumps(history_check.get("failures", []), ensure_ascii=False)
+            )
         entries = _inventory(staging)
         manifest = {
             "schema_version": "1.0",
@@ -116,6 +301,7 @@ def create_coordinated_backup(
             "monitoring_database_backup": "monitoring.sqlite3",
             "monitoring_sqlite_integrity_check": "ok",
             "monitoring_tables": sorted(tables),
+            "monitoring_history_assessment": history_check,
             "evidence_backup": "evidence-store",
             "evidence_backup_status": evidence_result["status"],
             "file_count": len(entries),
@@ -142,6 +328,7 @@ def create_coordinated_backup(
         "total_bytes": sum(item["byte_size"] for item in entries),
         "evidence_backup_status": evidence_result["status"],
         "monitoring_sqlite_integrity_check": "ok",
+        "monitoring_history_assessment": history_check,
     }
 
 
@@ -211,7 +398,14 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
             )
         finally:
             connection.close()
-    schema_valid = {"monitoring_records", "monitoring_events"}.issubset(monitoring_tables)
+    schema_valid = {
+        "monitoring_records", "monitoring_events", "monitoring_alert_reviews"
+    }.issubset(monitoring_tables)
+    history_check = (
+        verify_monitoring_database_history(monitoring_path)
+        if monitoring_integrity == "ok" and schema_valid
+        else {"status": "hold", "failures": [{"type": "schema_or_integrity"}]}
+    )
     inventory_valid = (
         not missing and not unexpected and not mismatches
         and manifest.get("file_count") == len(expected)
@@ -219,6 +413,7 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
     valid = (
         inventory_valid and evidence_result["status"] == "verified"
         and monitoring_integrity == "ok" and schema_valid
+        and history_check["status"] == "verified"
     )
     return {
         "status": "verified" if valid else "hold",
@@ -233,6 +428,7 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
             "sqlite_integrity_check": monitoring_integrity,
             "required_schema_present": schema_valid,
             "tables": monitoring_tables,
+            "history_assessment": history_check,
         },
         "limitations": [
             "Verification checks package bytes, evidence objects and SQLite structural integrity.",
@@ -282,10 +478,12 @@ def restore_coordinated_backup_to_staging(
             }
         finally:
             monitoring_check.close()
-        if not integrity or integrity[0] != "ok" or not {
-            "monitoring_records", "monitoring_events"
-        }.issubset(tables):
-            raise CoordinatedBackupError("Staged monitoring database failed integrity or schema checks")
+        history_check = verify_monitoring_database_history(staged_monitoring)
+        if not integrity or integrity[0] != "ok" or history_check["status"] != "verified":
+            raise CoordinatedBackupError(
+                "Staged monitoring database failed integrity, history or alert-review checks: "
+                + json.dumps(history_check.get("failures", []), ensure_ascii=False)
+            )
         evidence_result = restore_evidence_backup_to_staging(
             source / "evidence-store",
             staging / "evidence-store",
@@ -303,13 +501,14 @@ def restore_coordinated_backup_to_staging(
         "evidence_store": str(target / "evidence-store"),
         "monitoring_sqlite_integrity_check": "ok",
         "monitoring_schema_valid": True,
+        "monitoring_history_assessment": history_check,
         "evidence_restore": evidence_result,
         "cross_store_observation_links": evidence_result["observation_link_assessment"],
         "staged_file_count": len(staged_package_inventory),
         "activation_performed": False,
         "limitations": [
             "Both stores are restored into an isolated directory and are not activated.",
-            "Attachment references and the event histories of plans referenced by attachments are checked against the staged monitoring database.",
+            "Every monitoring plan event chain and every alert-review reference is checked against the staged monitoring database, including plans without attachments.",
             "This does not perform service startup, API integration, permissions validation or production cutover.",
             "The backup's write-pause declaration is an operator attestation, not independently enforced.",
         ],
