@@ -572,6 +572,28 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
                 "2026-11-25T12:00:00+00:00",
             ),
         )
+    committed_digest = "c" * 64
+    committed_preview = {
+        "record_type": "monitoring_csv_import_preview",
+        "status": "ready_for_review",
+        "csv_sha256": committed_digest,
+        "plan_id": plan_id,
+        "row_count": 1,
+        "valid_row_count": 1,
+        "rejected_row_count": 0,
+        "rows": [],
+    }
+    connection.execute(
+        """INSERT INTO monitoring_import_batches
+        (batch_id, plan_id, csv_sha256, preview_json, status, created_at,
+         committed_at, committed_by, commit_note)
+        VALUES (?, ?, ?, ?, 'committed', ?, ?, ?, ?)""",
+        (
+            "batch-committed", plan_id, committed_digest, json.dumps(committed_preview),
+            "2026-11-25T12:01:00+00:00", "2026-11-25T12:02:00+00:00",
+            "Reviewer", "Approved selected rows.",
+        ),
+    )
     connection.commit()
     connection.close()
 
@@ -582,11 +604,14 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         batch_export = json.loads(archive.read("audit/import-batches.json"))
         export_manifest = json.loads(archive.read("audit/export-manifest.json"))
-    assert [item["batch_id"] for item in batch_export["batches"]] == ["batch-current"]
-    assert export_manifest["import_batch_count"] == 1
+    assert [item["batch_id"] for item in batch_export["batches"]] == [
+        "batch-current", "batch-committed",
+    ]
+    assert batch_export["batches"][1]["status"] == "committed"
+    assert export_manifest["import_batch_count"] == 2
     verified = verify_monitoring_audit_export(package_path)
     assert verified["status"] == "verified"
-    assert verified["import_batches_checked"] == 1
+    assert verified["import_batches_checked"] == 2
 
     with zipfile.ZipFile(package_path) as source:
         entries = {name: source.read(name) for name in source.namelist()}
