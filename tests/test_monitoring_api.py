@@ -723,7 +723,7 @@ def test_observation_evidence_upload_list_download_and_checksum(tmp_path, monkey
     }]
     assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
     endpoint = "/api/v1/monitoring-plans/evidence-api-plan/observations/OUT-1/2026-11-20/evidence"
-    content = b"%PDF-1.7\\nsource record"
+    content = b"%PDF-1.7\nsource record"
     uploaded = client.post(
         endpoint,
         files={"file": ("field-record.pdf", content, "application/pdf")},
@@ -758,7 +758,7 @@ def test_observation_evidence_api_rejects_unknown_observation_and_mime_mismatch(
     assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
     missing = client.post(
         "/api/v1/monitoring-plans/evidence-reject-plan/observations/OUT-1/2026-11-21/evidence",
-        files={"file": ("field.pdf", b"%PDF-1.7\\nfile", "application/pdf")},
+        files={"file": ("field.pdf", b"%PDF-1.7\nfile", "application/pdf")},
         data={"source_description": "Source", "uploaded_by": "Officer", "expected_version": "1"},
     )
     assert missing.status_code == 422
@@ -823,12 +823,12 @@ def test_observation_review_binds_only_intact_attachments_to_the_audit_record(
     )
     upload = client.post(
         evidence_url,
-        files={"file": ("register.pdf", b"%PDF-1.7\\nsource page four", "application/pdf")},
+        files={"file": ("register.pdf", b"%PDF-1.7\nsource page four", "application/pdf")},
         data={"source_description": "Signed register page 4", "uploaded_by": "Field Officer", "expected_version": "1"},
     )
     assert upload.status_code == 201
     attachment = upload.json()
-    assert attachment["sha256"] == hashlib.sha256(b"%PDF-1.7\\nsource page four").hexdigest()
+    assert attachment["sha256"] == hashlib.sha256(b"%PDF-1.7\nsource page four").hexdigest()
     review_url = (
         "/api/v1/monitoring-plans/review-attachments/observations/"
         "OUT-1/2026-11-20/review"
@@ -900,7 +900,7 @@ def test_observation_review_blocks_tampered_selected_attachment(tmp_path, monkey
     assert client.post("/api/v1/monitoring-plans", json={"manifest": data}).status_code == 201
     upload = client.post(
         "/api/v1/monitoring-plans/tampered-review/observations/OUT-1/2026-11-20/evidence",
-        files={"file": ("register.pdf", b"%PDF-1.7\\noriginal", "application/pdf")},
+        files={"file": ("register.pdf", b"%PDF-1.7\noriginal", "application/pdf")},
         data={"source_description": "Signed register page 4", "uploaded_by": "Field Officer", "expected_version": "1"},
     )
     assert upload.status_code == 201
@@ -909,7 +909,7 @@ def test_observation_review_blocks_tampered_selected_attachment(tmp_path, monkey
         tmp_path / "tampered-evidence" / "objects"
         / attachment["sha256"][:2] / attachment["sha256"]
     )
-    object_path.write_bytes(b"%PDF-1.7\\ntampered")
+    object_path.write_bytes(b"%PDF-1.7\ntampered")
     response = client.post(
         "/api/v1/monitoring-plans/tampered-review/observations/OUT-1/2026-11-20/review",
         json={
@@ -948,7 +948,7 @@ def test_observation_evidence_upload_rejects_stale_plan_version(tmp_path, monkey
     assert revised.status_code == 200
     response = client.post(
         "/api/v1/monitoring-plans/evidence-stale-plan/observations/OUT-1/2026-11-20/evidence",
-        files={"file": ("register.pdf", b"%PDF-1.7\\nsource", "application/pdf")},
+        files={"file": ("register.pdf", b"%PDF-1.7\nsource", "application/pdf")},
         data={
             "source_description": "Signed register", "uploaded_by": "Officer",
             "expected_version": "1",
@@ -974,8 +974,8 @@ def test_expired_csv_import_batch_cannot_be_committed(tmp_path, monkeypatch) -> 
         "/api/v1/monitoring-imports/preview",
         files={"file": (
             "expired.csv",
-            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
-            "expired-import-plan,OUT-1,2026-11-22,9,register,Count\\n",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+            "expired-import-plan,OUT-1,2026-11-22,9,register,Count\n",
             "text/csv",
         )},
     )
