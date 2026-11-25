@@ -1204,6 +1204,7 @@ def _verify_reviewed_attachment_objects(
     evidence.row_factory = sqlite3.Row
     failures: list[dict[str, str]] = []
     checked = 0
+    correction_checked = 0
     try:
         history = monitoring.execute(
             "SELECT plan_id, version, manifest_json FROM monitoring_events "
@@ -1333,7 +1334,7 @@ def _verify_reviewed_attachment_objects(
                                         ),
                                     })
                                 else:
-                                    checked += 1
+                                    correction_checked += 1
             except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
                 failures.append({
                     "type": "reviewed_attachment_manifest_invalid",
@@ -1345,6 +1346,7 @@ def _verify_reviewed_attachment_objects(
     return {
         "status": "consistent" if not failures else "hold",
         "reviewed_attachment_references_checked": checked,
+        "correction_attachment_references_checked": correction_checked,
         "history_snapshots_checked": len(history),
         "failures": failures,
     }
