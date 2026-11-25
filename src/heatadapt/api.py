@@ -1282,12 +1282,13 @@ async def preview_monitoring_import(file: UploadFile = File(...)) -> dict[str, A
     batch_id = str(uuid.uuid4())
     if preview["plan_id"] and preview["valid_row_count"]:
         try:
-            stage_monitoring_import(
+            staged = stage_monitoring_import(
                 batch_id, preview["plan_id"], preview["csv_sha256"], preview,
             )
         except MonitoringError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
         preview["batch_id"] = batch_id
+        preview["expires_at"] = staged["expires_at"]
     else:
         preview["batch_id"] = None
     return preview
