@@ -399,8 +399,24 @@ def build_monitoring_pdf_report(
     for field in ("evidence_snapshot_id", "report_snapshot_id"):
         if record.get(field) != integrity_report.get(field):
             raise ValueError(f"PDF record {field} does not match the captured evidence report")
+    for field in ("snapshot_id", "evidence_snapshot_id", "report_snapshot_id", "record_hash"):
+        value = record.get(field)
+        if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None:
+            raise ValueError(f"PDF snapshot metadata field {field} is invalid")
+    captured_at = record.get("snapshot_captured_at")
+    if not isinstance(captured_at, str):
+        raise ValueError("PDF plan snapshot capture timestamp is missing")
+    try:
+        capture_time = datetime.fromisoformat(captured_at.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError("PDF plan snapshot capture timestamp is invalid") from error
+    if capture_time.tzinfo is None or capture_time.utcoffset() is None:
+        raise ValueError("PDF plan snapshot capture timestamp must include a timezone")
     _assert_report_evidence_coverage(manifest, integrity_report)
-    generated = datetime.now(UTC).isoformat()
+    # Anchor the report's displayed generation time to the frozen snapshot.
+    # Re-requesting the same snapshot therefore does not rewrite report content
+    # merely because wall-clock time has advanced.
+    generated = capture_time.astimezone(UTC).isoformat()
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
         buffer, pagesize=A4, rightMargin=16 * mm, leftMargin=16 * mm,
