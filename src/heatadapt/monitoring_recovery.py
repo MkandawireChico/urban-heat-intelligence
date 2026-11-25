@@ -81,6 +81,7 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             "monitoring_import_batches": {
                 "batch_id", "plan_id", "csv_sha256", "preview_json", "status",
                 "created_at", "expires_at", "committed_at", "committed_by", "commit_note",
+                "cancelled_at", "cancelled_by", "cancellation_reason",
             },
         }
         schema_errors: list[str] = []
@@ -237,8 +238,9 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                     failures.append({"type": "alert_review_invalid_timestamp", "detail": str(review_id)})
 
         import_batches = connection.execute(
-            "SELECT batch_id, plan_id, csv_sha256, preview_json, status, created_at, "
-            "committed_at, committed_by, commit_note FROM monitoring_import_batches ORDER BY batch_id"
+            "SELECT batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at, "
+            "committed_at, committed_by, commit_note, cancelled_at, cancelled_by, "
+            "cancellation_reason FROM monitoring_import_batches ORDER BY batch_id"
         ).fetchall()
         for batch in import_batches:
             batch_id = str(batch["batch_id"])
@@ -261,6 +263,7 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 or preview.get("plan_id") != plan_id
             ):
                 failures.append({"type": "import_batch_provenance_mismatch", "detail": batch_id})
+            cancelled = batch["cancelled_at"] is not None
             if batch["status"] not in {"ready_for_review", "committed"}:
                 failures.append({"type": "import_batch_invalid_status", "detail": batch_id})
             if not str(batch["created_at"]).strip() or not str(batch["expires_at"]).strip():
@@ -283,12 +286,35 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                         "type": "import_batch_invalid_lifecycle_timestamp",
                         "detail": batch_id,
                     })
+            cancellation_fields = ("cancelled_at", "cancelled_by", "cancellation_reason")
+            if cancelled:
+                if (
+                    not str(batch["cancelled_by"] or "").strip()
+                    or not str(batch["cancellation_reason"] or "").strip()
+                    or batch["status"] != "ready_for_review"
+                    or any(batch[field] is not None for field in ("committed_at", "committed_by", "commit_note"))
+                ):
+                    failures.append({"type": "import_batch_cancellation_metadata_invalid", "detail": batch_id})
+                try:
+                    cancelled_at = datetime.fromisoformat(
+                        str(batch["cancelled_at"]).replace("Z", "+00:00")
+                    )
+                    if cancelled_at >= datetime.fromisoformat(
+                        str(batch["expires_at"]).replace("Z", "+00:00")
+                    ):
+                        failures.append({"type": "import_batch_cancelled_after_expiry", "detail": batch_id})
+                except (TypeError, ValueError):
+                    failures.append({"type": "import_batch_invalid_cancellation_timestamp", "detail": batch_id})
+            elif any(batch[field] is not None for field in cancellation_fields):
+                failures.append({"type": "import_batch_partial_cancellation_metadata", "detail": batch_id})
             if batch["status"] == "ready_for_review":
                 if any(batch[field] is not None for field in ("committed_at", "committed_by", "commit_note")):
                     failures.append({"type": "pending_import_has_commit_metadata", "detail": batch_id})
                 if preview.get("status") != "ready_for_review":
                     failures.append({"type": "pending_import_preview_not_ready", "detail": batch_id})
             elif batch["status"] == "committed":
+                if cancelled:
+                    failures.append({"type": "committed_import_was_cancelled", "detail": batch_id})
                 if (
                     not str(batch["committed_at"] or "").strip()
                     or not str(batch["committed_by"] or "").strip()
