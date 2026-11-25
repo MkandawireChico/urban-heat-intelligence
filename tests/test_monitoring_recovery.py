@@ -990,3 +990,192 @@ def test_correction_history_rejects_prior_value_mismatch_even_when_current_value
     assert "previous_value" in failures[0]["detail"]
     connection.close()
 
+def test_correction_prior_attachments_are_reconciled_with_evidence_store(
+    tmp_path: Path,
+) -> None:
+    from heatadapt.monitoring_recovery import _verify_reviewed_attachment_objects
+    from heatadapt.monitoring_store import _canonical
+
+    reference = {
+        "attachment_id": "historic-review-attachment",
+        "filename": "site-check.pdf",
+        "media_type": "application/pdf",
+        "sha256": "d" * 64,
+        "checksum_verified_at": "2026-11-24T10:00:00+00:00",
+    }
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    before = {
+        "date": "2026-11-20",
+        "value": 12.5,
+        "source_reference": "field-sheet-1",
+        "verification_method": "manual reading",
+        "verification_status": "verified",
+        "reviewed_by": "Reviewer A",
+        "reviewed_at": "2026-11-24T09:00:00+00:00",
+        "review_notes": "Reviewed source",
+        "review_checklist": checklist,
+        "reviewed_attachments": [reference],
+    }
+    correction = {
+        "previous_value": 12.5,
+        "corrected_value": 13.0,
+        "previous_source_reference": "field-sheet-1",
+        "corrected_source_reference": "field-sheet-2",
+        "previous_verification_method": "manual reading",
+        "corrected_method": "calibrated reading",
+        "corrected_by": "Reviewer B",
+        "corrected_at": "2026-11-24T10:00:00+00:00",
+        "reason": "Updated field sheet",
+        "previous_verification_status": "verified",
+        "review_checklist": checklist,
+        "previous_reviewed_attachments": [reference],
+    }
+    after = {
+        "date": "2026-11-20",
+        "value": 13.0,
+        "source_reference": "field-sheet-2",
+        "verification_method": "calibrated reading",
+        "verification_status": "recorded_unverified",
+        "reviewed_by": "Reviewer B",
+        "reviewed_at": "2026-11-24T10:00:00+00:00",
+        "review_notes": (
+            "Corrected; new evidence requires independent review. Updated field sheet."
+        ),
+        "review_checklist": checklist,
+        "reviewed_attachments": [],
+        "correction_history": [correction],
+    }
+    monitoring = tmp_path / "correction-attachment-monitoring.sqlite3"
+    evidence = tmp_path / "correction-attachment-evidence.sqlite3"
+    connection = sqlite3.connect(monitoring)
+    connection.execute(
+        "CREATE TABLE monitoring_events (plan_id TEXT, version INTEGER, manifest_json TEXT)"
+    )
+    connection.executemany(
+        "INSERT INTO monitoring_events VALUES (?, ?, ?)",
+        [
+            ("plan-correction-attachment", 1, _canonical({
+                "indicators": [{"indicator_id": "heat", "observations": [before]}]
+            })),
+            ("plan-correction-attachment", 2, _canonical({
+                "indicators": [{"indicator_id": "heat", "observations": [after]}]
+            })),
+        ],
+    )
+    connection.commit()
+    connection.close()
+    connection = sqlite3.connect(evidence)
+    connection.execute(
+        """CREATE TABLE observation_evidence (
+            attachment_id TEXT, plan_id TEXT, indicator_id TEXT,
+            observation_date TEXT, filename TEXT, media_type TEXT,
+            sha256 TEXT, byte_size INTEGER, storage_key TEXT
+        )"""
+    )
+    connection.commit()
+    connection.close()
+
+    result = _verify_reviewed_attachment_objects(monitoring, evidence)
+
+    assert result["status"] == "hold"
+    assert any(
+        failure["type"] == "correction_attachment_missing_from_evidence_store"
+        for failure in result["failures"]
+    )
+
+
+def test_correction_prior_attachment_metadata_is_reconciled(
+    tmp_path: Path,
+) -> None:
+    from heatadapt.monitoring_recovery import _verify_reviewed_attachment_objects
+    from heatadapt.monitoring_store import _canonical
+
+    reference = {
+        "attachment_id": "historic-review-attachment",
+        "filename": "site-check.pdf",
+        "media_type": "application/pdf",
+        "sha256": "e" * 64,
+        "checksum_verified_at": "2026-11-24T09:00:00+00:00",
+    }
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    before = {
+        "date": "2026-11-20", "value": 12.5,
+        "source_reference": "field-sheet-1", "verification_method": "manual reading",
+        "verification_status": "verified", "reviewed_by": "Reviewer A",
+        "reviewed_at": "2026-11-24T08:00:00+00:00", "review_notes": "Reviewed source",
+        "review_checklist": checklist, "reviewed_attachments": [reference],
+    }
+    correction = {
+        "previous_value": 12.5, "corrected_value": 13.0,
+        "previous_source_reference": "field-sheet-1",
+        "corrected_source_reference": "field-sheet-2",
+        "previous_verification_method": "manual reading",
+        "corrected_method": "calibrated reading", "corrected_by": "Reviewer B",
+        "corrected_at": "2026-11-24T10:00:00+00:00", "reason": "Updated field sheet",
+        "previous_verification_status": "verified", "review_checklist": checklist,
+        "previous_reviewed_attachments": [reference],
+    }
+    after = {
+        "date": "2026-11-20", "value": 13.0,
+        "source_reference": "field-sheet-2", "verification_method": "calibrated reading",
+        "verification_status": "recorded_unverified", "reviewed_by": "Reviewer B",
+        "reviewed_at": "2026-11-24T10:00:00+00:00",
+        "review_notes": "Corrected; new evidence requires independent review. Updated field sheet.",
+        "review_checklist": checklist, "reviewed_attachments": [],
+        "correction_history": [correction],
+    }
+    monitoring = tmp_path / "correction-attachment-valid-monitoring.sqlite3"
+    evidence = tmp_path / "correction-attachment-valid-evidence.sqlite3"
+    connection = sqlite3.connect(monitoring)
+    connection.execute(
+        "CREATE TABLE monitoring_events (plan_id TEXT, version INTEGER, manifest_json TEXT)"
+    )
+    connection.executemany(
+        "INSERT INTO monitoring_events VALUES (?, ?, ?)",
+        [
+            ("plan-correction-attachment-valid", 1, _canonical({
+                "indicators": [{"indicator_id": "heat", "observations": [before]}]
+            })),
+            ("plan-correction-attachment-valid", 2, _canonical({
+                "indicators": [{"indicator_id": "heat", "observations": [after]}]
+            })),
+        ],
+    )
+    connection.commit()
+    connection.close()
+    connection = sqlite3.connect(evidence)
+    connection.execute(
+        """CREATE TABLE observation_evidence (
+            attachment_id TEXT, plan_id TEXT, indicator_id TEXT,
+            observation_date TEXT, filename TEXT, media_type TEXT,
+            sha256 TEXT, byte_size INTEGER, storage_key TEXT
+        )"""
+    )
+    connection.execute(
+        "INSERT INTO observation_evidence VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            "historic-review-attachment", "plan-correction-attachment-valid", "heat",
+            "2026-11-20", "site-check.pdf", "application/pdf", "e" * 64,
+            1500, "ee/" + "e" * 64,
+        ),
+    )
+    connection.commit()
+    connection.close()
+
+    result = _verify_reviewed_attachment_objects(monitoring, evidence)
+
+    assert result["status"] == "consistent"
+    assert result["reviewed_attachment_references_checked"] == 1
+
