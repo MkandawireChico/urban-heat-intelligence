@@ -466,6 +466,12 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         raise MonitoringExportError("Audit export version history must be a list")
     snapshot_id = export_manifest.get("snapshot_id")
     snapshot_captured_at = export_manifest.get("snapshot_captured_at")
+    try:
+        snapshot_time = datetime.fromisoformat(
+            str(snapshot_captured_at).replace("Z", "+00:00")
+        )
+    except ValueError as error:
+        raise MonitoringExportError("Audit export snapshot timestamp is invalid") from error
     history_hashes = [
         event.get("event_hash") if isinstance(event, dict) else None for event in history
     ]
@@ -523,7 +529,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             ) from error
         batch_ids.add(batch_id)
         if batch["status"] in {"ready_for_review", "expired"}:
-            if (batch["status"] == "expired") != (expires_at <= datetime.now(UTC)):
+            if (batch["status"] == "expired") != (expires_at <= snapshot_time):
                 raise MonitoringExportError("Import batch expiry state is inconsistent")
             has_commit_metadata = any(
                 batch.get(field) is not None
