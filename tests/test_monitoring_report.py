@@ -178,6 +178,7 @@ def test_pdf_and_audit_zip_share_one_monitoring_snapshot_identity(
     )
     assert f"Snapshot ID: {snapshot['snapshot_id']}".encode("ascii") in pdf.content
     assert f"record_hash: {snapshot['record_hash']}".encode("ascii") in pdf.content
+    assert b"CSV import batches" in pdf.content
     assert (
         f"report_snapshot_id={snapshot['report_snapshot_id']}".encode("ascii")
         in pdf.content
