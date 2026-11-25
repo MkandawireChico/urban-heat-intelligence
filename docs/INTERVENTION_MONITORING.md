@@ -789,3 +789,10 @@ PDF snapshot validation also recomputes the monitoring-store plan digest over th
 ### Independent ZIP audit timestamp and identity checks
 
 The offline audit-package verifier now requires timezone-aware plan and evidence snapshot timestamps and timezone-aware alert-review timestamps. It rejects duplicate or invalid review IDs, malformed record hashes and an integrity-report capture time that differs from the frozen evidence snapshot. These checks run independently of ZIP checksum verification, so rebuilding the package checksum inventory does not bypass semantic validation.
+
+
+### Recovery snapshot identity reconciliation
+
+Coordinated backup creation records a per-plan monitoring snapshot inventory using the same canonical payload as the live monitoring snapshot: plan ID, current version and record hash, ordered event hashes, latest alert-review rows and import-batch records. The inventory also records the snapshot capture time used to classify pending imports as expired or superseded.
+
+Coordinated backup verification and staged restore independently reconstruct every plan snapshot from the restored monitoring database and compare the complete inventory. A changed alert review, import batch, preview, history event or current record therefore blocks recovery readiness even when the outer file checksum inventory has been rebuilt. This is a consistency check between the backup manifest and database, not a digital signature or proof of backup authenticity.
