@@ -477,7 +477,8 @@ def commit_monitoring_import_record(
         _initialise(connection)
         connection.execute("BEGIN IMMEDIATE")
         batch = connection.execute(
-            "SELECT plan_id, csv_sha256, status, preview_json, expires_at FROM monitoring_import_batches WHERE batch_id = ?",
+            """SELECT plan_id, csv_sha256, status, preview_json, expires_at
+               FROM monitoring_import_batches WHERE batch_id = ?""",
             (batch_id,),
         ).fetchone()
         if batch is None:
