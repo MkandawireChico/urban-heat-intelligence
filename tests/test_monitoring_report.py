@@ -246,3 +246,32 @@ def test_report_uses_frozen_version_when_plan_changes_during_generation(
     assert latest.json()["manifest"]["indicators"][0]["target"]["rationale"] == (
         "Revised after report snapshot capture"
     )
+
+
+
+def test_pdf_report_rejects_assessment_observation_inventory_mismatch(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "mismatch.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "mismatch-evidence"))
+    client = TestClient(app)
+    plan_id = "report-inventory-mismatch"
+    created = client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    )
+    assert created.status_code == 201
+
+    original_get_snapshot = api_module.get_monitoring_snapshot
+
+    def mismatched_snapshot(requested_plan_id):
+        snapshot = original_get_snapshot(requested_plan_id)
+        if snapshot is not None:
+            snapshot["record"]["assessment"]["indicators"][0]["observations"][0][
+                "verification_status"
+            ] = "verified"
+        return snapshot
+
+    monkeypatch.setattr(api_module, "get_monitoring_snapshot", mismatched_snapshot)
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/report.pdf")
+    assert response.status_code == 409
+    assert "differs in verification_status" in response.json()["detail"]
