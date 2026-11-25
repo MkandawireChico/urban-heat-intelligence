@@ -774,3 +774,10 @@ PDF generation validates the frozen alert-review inventory against the plan and 
 The PDF builder also validates each retained CSV import batch. It checks batch provenance, preview identity, status and commit receipt. For committed imports, each selected source row must map to exactly one recorded_unverified observation in the exact committed history revision, including date, value, source reference, measurement method and reviewer note. Non-committed batches must not carry commit receipts.
 
 These checks bind displayed audit details to the captured monitoring snapshot. The original CSV bytes are not retained, so the saved preview checksum cannot independently prove the original file's authenticity.
+
+
+### PDF, ZIP and plan-snapshot identity reconciliation
+
+PDF generation now independently recomputes the plan snapshot digest from the same frozen inputs used by the monitoring store: plan ID, record version and hash, ordered history hashes, latest alert-review records and import-batch inventory. A changed review or batch record therefore invalidates the PDF snapshot identity. The PDF also includes a CSV import batch inventory with status, checksum, creation time and commit receipt summary. The ZIP export and PDF response expose the same plan, evidence and report snapshot identifiers and record version/hash.
+
+The PDF snapshot digest binds the captured audit metadata. The ZIP verifier remains the portable package verification route for archived file contents and checksums. Neither format provides an external digital signature.
