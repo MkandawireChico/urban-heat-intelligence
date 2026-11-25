@@ -758,3 +758,10 @@ Repeated generation from an unchanged plan snapshot therefore retains the same d
 Before rendering, the PDF builder compares the frozen record's manifest and assessment with the latest retained history event. It independently serializes those values using the monitoring store's canonical JSON representation, recomputes the event hash and compares the result with the frozen record hash. A mismatch blocks report generation, even when the supplied manifest and assessment are internally consistent with each other.
 
 This binds displayed PDF content to the retained event-chain record. It does not create a digital signature or externally anchor the hash chain.
+
+
+### Full historical PDF event-chain verification
+
+PDF generation now independently recomputes the event hash for every retained plan revision, in version order. It checks sequential versions, expected create/update actions, previous-hash continuity and each event's canonical manifest and assessment payload. The final event must match the frozen record version, hash, manifest and assessment. PDF generation is refused when the snapshot's history verification flag is false.
+
+This protects historical revisions as well as the latest record. Hash-chain verification detects internal alteration but does not provide external anchoring, signer identity or proof of source authenticity.
