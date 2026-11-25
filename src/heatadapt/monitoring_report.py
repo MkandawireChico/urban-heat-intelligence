@@ -621,20 +621,24 @@ def build_monitoring_pdf_report(
     story.append(Paragraph("Captured attachment inventory", styles["SectionHeading"]))
     if attachment_inventory:
         attachment_rows_pdf = [[
-            "Observation", "File", "Type", "Bytes", "SHA-256", "Integrity",
+            "Attachment ID", "Observation", "File", "Type", "Bytes", "SHA-256",
+            "File / metadata status",
         ]]
         for item in attachment_inventory:
             attachment_rows_pdf.append([
+                _safe(item["attachment_id"]),
                 _safe(f"{item['indicator_id']} / {item['observation_date']}"),
                 _safe(item["filename"]),
                 _safe(item["media_type"]),
                 f"{item['byte_size']:,}",
                 Paragraph(_safe(item["sha256"]), styles["Cell"]),
-                _safe(item["integrity_status"]),
+                _safe(
+                    f"{item['integrity_status']} / {item['metadata_integrity_status']}"
+                ),
             ])
         attachment_table = Table(
             attachment_rows_pdf, repeatRows=1,
-            colWidths=[31 * mm, 32 * mm, 25 * mm, 15 * mm, 49 * mm, 30 * mm],
+            colWidths=[22 * mm, 27 * mm, 27 * mm, 20 * mm, 12 * mm, 42 * mm, 23 * mm],
         )
         attachment_table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
