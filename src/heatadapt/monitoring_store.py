@@ -534,6 +534,13 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
                ORDER BY reviewed_at DESC""",
             (plan_id,),
         ).fetchall()
+        import_rows = connection.execute(
+            """SELECT batch_id, plan_id, csv_sha256, preview_json, status, created_at,
+                      committed_at, committed_by, commit_note
+               FROM monitoring_import_batches
+               WHERE plan_id = ? ORDER BY created_at, batch_id""",
+            (plan_id,),
+        ).fetchall()
         record = _envelope(row)
         events = [{
             "version": item["version"], "action": item["action"],
@@ -573,6 +580,20 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
         "record_hash": record["record_hash"],
         "history_hashes": [event["event_hash"] for event in events],
         "alert_reviews": [dict(item) for item in alert_rows],
+        "import_batches": [
+            {
+                "batch_id": item["batch_id"],
+                "plan_id": item["plan_id"],
+                "csv_sha256": item["csv_sha256"],
+                "preview": json.loads(item["preview_json"]),
+                "status": item["status"],
+                "created_at": item["created_at"],
+                "committed_at": item["committed_at"],
+                "committed_by": item["committed_by"],
+                "commit_note": item["commit_note"],
+            }
+            for item in import_rows
+        ],
     }
     snapshot_id = hashlib.sha256(_canonical(snapshot_payload).encode("utf-8")).hexdigest()
     return {
@@ -582,4 +603,5 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
         "history": events,
         "history_verified": verified,
         "alert_reviews": [dict(item) for item in alert_rows],
+        "import_batches": snapshot_payload["import_batches"],
     }
