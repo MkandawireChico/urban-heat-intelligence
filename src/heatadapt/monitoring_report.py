@@ -539,6 +539,27 @@ def _assert_report_import_batches(
         elif preview.get("commit_receipt") is not None:
             raise ValueError("PDF non-committed import batch contains a commit receipt")
 
+def _assert_report_plan_snapshot_identity(
+    record: dict[str, Any], history: list[dict[str, Any]],
+    alert_reviews: list[dict[str, Any]], import_batches: list[dict[str, Any]],
+) -> None:
+    """Recompute the same plan snapshot digest used by the monitoring store."""
+    from heatadapt.monitoring_store import _canonical
+
+    payload = {
+        "plan_id": record.get("plan_id"),
+        "version": record.get("version"),
+        "record_hash": record.get("record_hash"),
+        "history_hashes": [event.get("event_hash") for event in history],
+        "alert_reviews": alert_reviews,
+        "import_batches": import_batches,
+    }
+    expected = hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
+    if expected != record.get("snapshot_id"):
+        raise ValueError(
+            "PDF plan snapshot ID does not match its history, alert reviews and import batches"
+        )
+
 def build_monitoring_pdf_report(
     record: dict[str, Any],
     history: list[dict[str, Any]],
@@ -557,6 +578,9 @@ def build_monitoring_pdf_report(
     _assert_report_history_review_semantics(history, record["plan_id"])
     _assert_report_alert_reviews(alert_reviews, record["plan_id"], manifest)
     _assert_report_import_batches(import_batches or [], history, record["plan_id"])
+    _assert_report_plan_snapshot_identity(
+        record, history, alert_reviews, import_batches or [],
+    )
     attachment_inventory = _assert_report_attachment_inventory(
         history, integrity_report, record["plan_id"], record["snapshot_id"],
     )
