@@ -252,7 +252,7 @@ def build_monitoring_audit_export(
     }
     export_manifest = {
         "package_type": "urban_heat_intelligence_monitoring_audit_export",
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "monitoring_plan_id": plan_id,
         "generated_at": generated_at,
         "record_version": record["version"],
@@ -451,7 +451,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     plan_id = export_manifest.get("monitoring_plan_id")
     if (
         export_manifest.get("package_type") != "urban_heat_intelligence_monitoring_audit_export"
-        or export_manifest.get("schema_version") != "1.0"
+        or export_manifest.get("schema_version") != "1.1"
         or not isinstance(plan_id, str) or not plan_id
         or current_record.get("plan_id") != plan_id
         or current_manifest.get("plan_id") != plan_id
