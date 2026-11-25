@@ -670,3 +670,10 @@ Recovery validation now requires each correction to follow the reviewed decision
 The portable audit-export verifier now checks correction and reviewer-decision semantics across every exported plan revision, in addition to verifying event hashes and the current record snapshot. It rejects corrections that do not match the prior observation state, rewritten or removed correction history, invalid correction ordering, and post-correction approvals that reuse the correction author's identity or fail the independent-review checklist. A valid hash chain alone is not sufficient to establish a coherent review history.
 
 Reviewer names remain operator-entered and are not authenticated. These checks establish internal consistency across retained records, not reviewer identity, source authenticity or measurement accuracy.
+
+
+### PDF assessment-to-manifest consistency gate
+
+PDF generation now compares the compiled assessment against the frozen monitoring manifest before rendering. It checks indicator identity, observation dates, values, verification statuses, source references and measurement methods. It also reconciles the assessment summary's indicator, verified and rejected counts with the saved observation inventory. A mismatch stops PDF generation with a conflict response instead of publishing inconsistent totals or review labels.
+
+This is a record-consistency check. It does not independently verify source evidence or measurement accuracy.
