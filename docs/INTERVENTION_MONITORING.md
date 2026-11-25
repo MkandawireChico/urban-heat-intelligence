@@ -798,3 +798,10 @@ Coordinated backup creation records a per-plan monitoring snapshot inventory usi
 Coordinated backup verification and staged restore independently reconstruct every plan snapshot from the restored monitoring database and compare the complete inventory. A changed alert review, import batch, preview, history event or current record therefore blocks recovery readiness even when the outer file checksum inventory has been rebuilt. This is a consistency check between the backup manifest and database, not a digital signature or proof of backup authenticity.
 
 Staged restoration repeats the snapshot comparison against the copied monitoring database before publishing the restore directory. The staged result reports the number of plan snapshots checked. A mismatch prevents publication, even after the source package passed its initial verification.
+
+
+### Consolidated recovery verification report
+
+`heatadapt-backup-monitoring --verify` returns a machine-readable `recovery_report` alongside the detailed component assessments. The report provides an overall `verified` or `hold` decision, a pass/hold count, individual checks for the package inventory, evidence store, monitoring SQLite integrity and schema, event/reviewer/import history, and per-plan snapshot identity. Failure details retain missing, unexpected and checksum-mismatched files plus evidence, history and snapshot errors.
+
+A verified backup is eligible for a separate staged-restore drill. It is not proof of production recoverability. Staged restore produces its own consolidated report, adds cross-store observation and reviewed-attachment checks, and refuses publication if any check is held. Service startup, application/API integration, permissions and production cutover are not performed.
