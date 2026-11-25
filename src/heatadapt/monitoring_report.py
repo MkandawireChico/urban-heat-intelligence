@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+import json
+import sqlite3
 from datetime import UTC, datetime
 from typing import Any
 from xml.sax.saxutils import escape
@@ -100,6 +102,55 @@ def _assert_assessment_matches_manifest(
             raise ValueError(f"Assessment summary {field} does not match the observation inventory")
 
 
+def _assert_report_history_review_semantics(
+    history: list[dict[str, Any]], plan_id: str,
+) -> None:
+    """Apply the recovery verifier's reviewer and correction rules to PDF history."""
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute(
+            """CREATE TABLE report_history (
+                plan_id TEXT, version INTEGER, manifest_json TEXT, recorded_at TEXT
+            )"""
+        )
+        for event in history:
+            if not isinstance(event, dict) or not isinstance(event.get("manifest"), dict):
+                raise ValueError("Monitoring report history contains an invalid event manifest")
+            connection.execute(
+                "INSERT INTO report_history VALUES (?, ?, ?, ?)",
+                (
+                    plan_id, event.get("version"),
+                    json.dumps(event["manifest"], sort_keys=True, ensure_ascii=False),
+                    event.get("recorded_at"),
+                ),
+            )
+        rows = connection.execute(
+            "SELECT * FROM report_history ORDER BY version"
+        ).fetchall()
+        if [row["version"] for row in rows] != list(range(1, len(rows) + 1)):
+            raise ValueError("Monitoring report history versions are not sequential")
+        from heatadapt.monitoring_recovery import (
+            _correction_history_errors, _review_decision_history_errors,
+        )
+        review_errors = _review_decision_history_errors(rows)
+        correction_errors = _correction_history_errors(rows)
+        if review_errors or correction_errors:
+            details = (review_errors + correction_errors)[:5]
+            raise ValueError(
+                f"Monitoring report history contains inconsistent reviewer decisions "
+                f"or corrections: {details}"
+            )
+    except (KeyError, TypeError, ValueError, sqlite3.Error) as error:
+        if isinstance(error, ValueError) and str(error).startswith(
+            "Monitoring report history contains inconsistent"
+        ):
+            raise
+        raise ValueError(f"Monitoring report history validation failed: {error}") from error
+    finally:
+        connection.close()
+
+
 def _assert_report_evidence_coverage(
     manifest: dict[str, Any], integrity_report: dict[str, Any],
 ) -> None:
@@ -188,6 +239,7 @@ def build_monitoring_pdf_report(
     manifest = record["manifest"]
     assessment = record["assessment"]
     _assert_assessment_matches_manifest(manifest, assessment)
+    _assert_report_history_review_semantics(history, record["plan_id"])
     _assert_report_evidence_coverage(manifest, integrity_report)
     generated = datetime.now(UTC).isoformat()
     buffer = io.BytesIO()
