@@ -616,3 +616,12 @@ New CSV import previews receive a 30-day expiry timestamp. The preview response 
 Expiry does not delete the original preview or its audit metadata. The database retains the batch in its pending state with its expiry timestamp, while API reads and frozen audit exports report the effective expired state. Export verification anchors that state to the frozen snapshot timestamp. Coordinated recovery checks lifecycle timestamps and rejects a batch committed at or after expiry.
 
 Existing databases receive an `expires_at` migration based on each batch's original creation time. Expiry is a review-control boundary, not a data-retention or deletion policy. The current implementation does not automatically purge expired batches.
+
+
+## Increment 67: reviewed cancellation of staged CSV imports
+
+Pending CSV previews now support explicit cancellation through `POST /api/v1/monitoring-imports/{batch_id}/cancel`. The request requires a reviewer-entered name and a non-empty reason. The batch retains its original preview, checksum, creation and expiry timestamps, plus cancellation time, reviewer and reason. Cancellation is serialized in a SQLite write transaction.
+
+A cancelled preview cannot be committed or cancelled again. Committed and expired previews cannot be cancelled. Cancellation does not create a monitoring-plan revision and does not alter observations. The audit export captures cancellation metadata in its frozen snapshot. The export verifier and coordinated recovery verifier check cancellation fields and timestamp ordering. Reviewer names are operator-entered and are not authenticated identities.
+
+Cancellation is an audit lifecycle state, not deletion. Cancelled previews remain available for inspection and recovery verification.
