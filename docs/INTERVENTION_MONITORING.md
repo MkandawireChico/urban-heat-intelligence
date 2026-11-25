@@ -742,3 +742,11 @@ This is independent of the ZIP checksum inventory. Rebuilding package checksums 
 PDF generation now validates each captured attachment's integrity state, metadata-chain state, metadata event count and SHA-256 event hashes, observation-reference flag, duplicate-checksum flag and captured-content checksum. An attachment labelled intact must have captured bytes whose digest matches the registered checksum. The report's evidence and combined snapshot identifiers must also match the identifiers on the frozen plan record.
 
 Malformed or internally inconsistent attachment metadata blocks PDF generation. These checks validate the captured inventory and its internal consistency. They do not authenticate uploaders, establish source-document authorship or prove measurement accuracy.
+
+
+
+### Frozen-time PDF reproducibility
+
+PDF report generation now validates the plan snapshot, evidence snapshot, combined report snapshot and record hashes as 64-character lowercase SHA-256 values. The plan snapshot capture timestamp must be a valid timezone-aware ISO timestamp. The displayed report-generation time is anchored to that captured timestamp, rather than the time of each download request.
+
+Repeated generation from an unchanged plan snapshot therefore retains the same displayed report time and snapshot metadata. PDF container metadata and byte-for-byte output are not claimed to be identical across separate rendering runs. The snapshot identifiers and captured source inventory provide the reproducibility reference.
