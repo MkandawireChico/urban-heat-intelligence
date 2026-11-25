@@ -946,6 +946,34 @@ def _correction_history_errors(
                             "previous_verification_status": prior["verification_status"],
                             "previous_reviewed_attachments": prior["reviewed_attachments"],
                         }
+                        if prior["verification_status"] in {"verified", "rejected"}:
+                            prior_reviewed_at = prior.get("reviewed_at")
+                            if not isinstance(prior_reviewed_at, str) or not prior_reviewed_at.strip():
+                                raise ValueError(
+                                    f"{indicator_id}:{observation_date}: prior reviewed observation "
+                                    "has no review timestamp"
+                                )
+                            prior_review_time = datetime.fromisoformat(
+                                prior_reviewed_at.replace("Z", "+00:00")
+                            )
+                            correction_time_text = correction.get("corrected_at")
+                            if not isinstance(correction_time_text, str):
+                                raise ValueError(
+                                    f"{indicator_id}:{observation_date}: correction timestamp is missing"
+                                )
+                            correction_time = datetime.fromisoformat(
+                                correction_time_text.replace("Z", "+00:00")
+                            )
+                            if prior_review_time.tzinfo is None or correction_time.tzinfo is None:
+                                raise ValueError(
+                                    f"{indicator_id}:{observation_date}: review and correction timestamps "
+                                    "must include timezone"
+                                )
+                            if correction_time <= prior_review_time:
+                                raise ValueError(
+                                    f"{indicator_id}:{observation_date}: correction must follow "
+                                    "the reviewed decision it supersedes"
+                                )
                         for field, expected in expected_previous.items():
                             if correction.get(field, [] if field == "previous_reviewed_attachments" else None) != expected:
                                 raise ValueError(
@@ -995,9 +1023,9 @@ def _correction_history_errors(
                             raise ValueError(
                                 f"{indicator_id}:{observation_date}: correction timestamp is after its event"
                             )
-                        if previous_correction_time and corrected_at_dt < previous_correction_time:
+                        if previous_correction_time and corrected_at_dt <= previous_correction_time:
                             raise ValueError(
-                                f"{indicator_id}:{observation_date}: correction timestamps are not chronological"
+                                f"{indicator_id}:{observation_date}: each correction must have a strictly later timestamp"
                             )
                         previous_correction_time = corrected_at_dt
                         checklist = correction.get("review_checklist")
@@ -1060,6 +1088,8 @@ def _correction_history_errors(
                         "source_reference": observation.get("source_reference"),
                         "verification_method": observation.get("verification_method"),
                         "verification_status": observation.get("verification_status"),
+                        "reviewed_by": observation.get("reviewed_by"),
+                        "reviewed_at": observation.get("reviewed_at"),
                         "reviewed_attachments": observation.get("reviewed_attachments", []),
                         "corrections": corrections,
                     }
@@ -1283,6 +1313,28 @@ def _verify_reviewed_attachment_objects(
                     for observation in indicator["observations"]:
                         for reference in observation.get("reviewed_attachments", []):
                             attachment_id = reference["attachment_id"]
+                            checksum_time_text = reference.get("checksum_verified_at")
+                            review_time_text = observation.get("reviewed_at")
+                            try:
+                                if not isinstance(checksum_time_text, str) or not isinstance(
+                                    review_time_text, str
+                                ):
+                                    raise ValueError("checksum and review timestamps are required")
+                                checksum_time = datetime.fromisoformat(
+                                    checksum_time_text.replace("Z", "+00:00")
+                                )
+                                review_time = datetime.fromisoformat(
+                                    review_time_text.replace("Z", "+00:00")
+                                )
+                                if checksum_time.tzinfo is None or review_time.tzinfo is None:
+                                    raise ValueError("checksum and review timestamps must include timezone")
+                                if checksum_time > review_time:
+                                    raise ValueError("attachment checksum was recorded after the review")
+                            except ValueError as error:
+                                failures.append({
+                                    "type": "reviewed_attachment_timestamp_invalid",
+                                    "detail": f"{plan_id}:v{version}:{attachment_id}:{error}",
+                                })
                             if attachment_id in snapshot_ids:
                                 failures.append({
                                     "type": "duplicate_reviewed_attachment_reference",
@@ -1335,6 +1387,35 @@ def _verify_reviewed_attachment_objects(
                                 attachment_id = reference.get("attachment_id")
                                 if not isinstance(attachment_id, str) or not attachment_id.strip():
                                     raise ValueError("prior reviewed attachment ID is invalid")
+                                checksum_time_text = reference.get("checksum_verified_at")
+                                corrected_at_text = correction.get("corrected_at")
+                                try:
+                                    if not isinstance(checksum_time_text, str) or not isinstance(
+                                        corrected_at_text, str
+                                    ):
+                                        raise ValueError("checksum and correction timestamps are required")
+                                    checksum_time = datetime.fromisoformat(
+                                        checksum_time_text.replace("Z", "+00:00")
+                                    )
+                                    corrected_time = datetime.fromisoformat(
+                                        corrected_at_text.replace("Z", "+00:00")
+                                    )
+                                    if checksum_time.tzinfo is None or corrected_time.tzinfo is None:
+                                        raise ValueError(
+                                            "checksum and correction timestamps must include timezone"
+                                        )
+                                    if checksum_time > corrected_time:
+                                        raise ValueError(
+                                            "prior attachment checksum was recorded after the correction"
+                                        )
+                                except ValueError as error:
+                                    failures.append({
+                                        "type": "correction_attachment_timestamp_invalid",
+                                        "detail": (
+                                            f"{plan_id}:v{version}:{indicator_id}:"
+                                            f"{observation['date']}:{attachment_id}:{error}"
+                                        ),
+                                    })
                                 if attachment_id in correction_attachment_ids:
                                     failures.append({
                                         "type": "duplicate_correction_attachment_reference",
