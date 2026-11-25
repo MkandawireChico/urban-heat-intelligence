@@ -750,3 +750,11 @@ Malformed or internally inconsistent attachment metadata blocks PDF generation. 
 PDF report generation now validates the plan snapshot, evidence snapshot, combined report snapshot and record hashes as 64-character lowercase SHA-256 values. The plan snapshot capture timestamp must be a valid timezone-aware ISO timestamp. The displayed report-generation time is anchored to that captured timestamp, rather than the time of each download request.
 
 Repeated generation from an unchanged plan snapshot therefore retains the same displayed report time and snapshot metadata. PDF container metadata and byte-for-byte output are not claimed to be identical across separate rendering runs. The snapshot identifiers and captured source inventory provide the reproducibility reference.
+
+
+
+### PDF record-to-history content verification
+
+Before rendering, the PDF builder compares the frozen record's manifest and assessment with the latest retained history event. It independently serializes those values using the monitoring store's canonical JSON representation, recomputes the event hash and compares the result with the frozen record hash. A mismatch blocks report generation, even when the supplied manifest and assessment are internally consistent with each other.
+
+This binds displayed PDF content to the retained event-chain record. It does not create a digital signature or externally anchor the hash chain.
