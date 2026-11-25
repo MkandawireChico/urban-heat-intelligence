@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi.testclient import TestClient
 
@@ -1003,3 +1003,42 @@ def test_expired_csv_import_batch_cannot_be_committed(tmp_path, monkeypatch) -> 
     assert rejected.status_code == 409
     assert "expired" in rejected.json()["detail"].lower()
     assert client.get("/api/v1/monitoring-plans/expired-import-plan").json()["version"] == 1
+
+
+def test_legacy_import_batches_receive_expiry_from_creation_time(tmp_path, monkeypatch) -> None:
+    database = tmp_path / "legacy-imports.sqlite3"
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(database))
+    created_at = "2026-01-10T09:30:00+00:00"
+    connection = sqlite3.connect(database)
+    connection.execute(
+        """CREATE TABLE monitoring_import_batches (
+            batch_id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, csv_sha256 TEXT NOT NULL,
+            preview_json TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('ready_for_review', 'committed')),
+            created_at TEXT NOT NULL, committed_at TEXT, committed_by TEXT, commit_note TEXT
+        )"""
+    )
+    preview = {
+        "record_type": "monitoring_csv_import_preview",
+        "status": "ready_for_review",
+        "csv_sha256": "a" * 64,
+        "plan_id": "legacy-plan",
+        "rows": [],
+    }
+    connection.execute(
+        """INSERT INTO monitoring_import_batches
+        (batch_id, plan_id, csv_sha256, preview_json, status, created_at)
+        VALUES (?, ?, ?, ?, 'ready_for_review', ?)""",
+        ("legacy-batch", "legacy-plan", "a" * 64, json.dumps(preview), created_at),
+    )
+    connection.commit()
+    connection.close()
+
+    from heatadapt.monitoring_store import get_monitoring_import
+
+    batch = get_monitoring_import("legacy-batch")
+    expected_expiry = (
+        datetime.fromisoformat(created_at) + timedelta(days=30)
+    ).isoformat()
+    assert batch is not None
+    assert batch["expires_at"] == expected_expiry
