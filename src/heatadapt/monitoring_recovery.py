@@ -119,6 +119,10 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
         for event in events:
             events_by_plan.setdefault(str(event["plan_id"]), []).append(event)
         record_ids = {str(record["plan_id"]) for record in records}
+        record_versions = {
+            str(record["plan_id"]): int(record["current_version"])
+            for record in records
+        }
         event_ids = set(events_by_plan)
         for orphan_id in sorted(event_ids - record_ids):
             failures.append({"type": "orphan_events", "detail": orphan_id})
@@ -237,6 +241,7 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 except ValueError:
                     failures.append({"type": "alert_review_invalid_timestamp", "detail": str(review_id)})
 
+        superseded_import_batches = 0
         import_batches = connection.execute(
             "SELECT batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at, "
             "committed_at, committed_by, commit_note, cancelled_at, cancelled_by, "
@@ -316,6 +321,15 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             elif any(batch[field] is not None for field in cancellation_fields):
                 failures.append({"type": "import_batch_partial_cancellation_metadata", "detail": batch_id})
             if batch["status"] == "ready_for_review":
+                preview_version = preview.get("plan_version")
+                current_version = record_versions.get(plan_id)
+                if (
+                    isinstance(preview_version, int)
+                    and not isinstance(preview_version, bool)
+                    and current_version is not None
+                    and preview_version != current_version
+                ):
+                    superseded_import_batches += 1
                 if any(batch[field] is not None for field in ("committed_at", "committed_by", "commit_note")):
                     failures.append({"type": "pending_import_has_commit_metadata", "detail": batch_id})
                 if preview.get("status") != "ready_for_review":
@@ -439,6 +453,7 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             "events_checked": len(events),
             "alert_reviews_checked": len(alert_reviews),
             "import_batches_checked": len(import_batches),
+            "superseded_pending_import_batches": superseded_import_batches,
             "failures": failures,
             "tables": sorted(tables),
         }
