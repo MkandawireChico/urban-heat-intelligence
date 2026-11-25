@@ -80,7 +80,10 @@ def _initialise(connection: sqlite3.Connection) -> None:
             expires_at TEXT NOT NULL,
             committed_at TEXT,
             committed_by TEXT,
-            commit_note TEXT
+            commit_note TEXT,
+            cancelled_at TEXT,
+            cancelled_by TEXT,
+            cancellation_reason TEXT
         );
         CREATE TABLE IF NOT EXISTS monitoring_alert_reviews (
             review_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -129,6 +132,26 @@ def _initialise(connection: sqlite3.Connection) -> None:
         connection.execute(
             "ALTER TABLE monitoring_import_batches ADD COLUMN expires_at TEXT"
         )
+        legacy_rows = connection.execute(
+            "SELECT batch_id, created_at FROM monitoring_import_batches "
+            "WHERE expires_at IS NULL"
+        ).fetchall()
+        for legacy in legacy_rows:
+            created = datetime.fromisoformat(
+                legacy["created_at"].replace("Z", "+00:00")
+            )
+            connection.execute(
+                "UPDATE monitoring_import_batches SET expires_at = ? WHERE batch_id = ?",
+                (
+                    (created + timedelta(days=IMPORT_BATCH_TTL_DAYS)).isoformat(),
+                    legacy["batch_id"],
+                ),
+            )
+    for column in ("cancelled_at", "cancelled_by", "cancellation_reason"):
+        if column not in columns:
+            connection.execute(
+                f"ALTER TABLE monitoring_import_batches ADD COLUMN {column} TEXT"
+            )
         legacy_rows = connection.execute(
             "SELECT batch_id, created_at FROM monitoring_import_batches "
             "WHERE expires_at IS NULL"
@@ -446,14 +469,60 @@ def get_monitoring_import(batch_id: str) -> dict[str, Any] | None:
         "csv_sha256": row["csv_sha256"],
         "preview": json.loads(row["preview_json"]),
         "status": (
-            "expired" if row["status"] == "ready_for_review"
+            "cancelled" if row["cancelled_at"] is not None
+            else "expired" if row["status"] == "ready_for_review"
             and datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00")) <= datetime.now(UTC)
             else row["status"]
         ),
         "created_at": row["created_at"], "expires_at": row["expires_at"],
         "committed_at": row["committed_at"],
         "committed_by": row["committed_by"], "commit_note": row["commit_note"],
+        "cancelled_at": row["cancelled_at"], "cancelled_by": row["cancelled_by"],
+        "cancellation_reason": row["cancellation_reason"],
     }
+
+
+
+
+def cancel_monitoring_import(
+    batch_id: str, reviewer: str, reason: str,
+) -> dict[str, Any]:
+    """Cancel an uncommitted import preview without changing its monitoring plan."""
+    if not reviewer.strip() or not reason.strip():
+        raise MonitoringError("reviewer and cancellation reason are required")
+    cancelled_at = datetime.now(UTC).isoformat()
+    with _connect() as connection:
+        _initialise(connection)
+        connection.execute("BEGIN IMMEDIATE")
+        batch = connection.execute(
+            """SELECT status, expires_at, cancelled_at, committed_at
+               FROM monitoring_import_batches WHERE batch_id = ?""",
+            (batch_id,),
+        ).fetchone()
+        if batch is None:
+            raise KeyError(batch_id)
+        if batch["committed_at"] is not None or batch["status"] == "committed":
+            raise MonitoringRecordConflict("Committed import batches cannot be cancelled")
+        if batch["cancelled_at"] is not None:
+            raise MonitoringRecordConflict("Import batch has already been cancelled")
+        expires_at = datetime.fromisoformat(batch["expires_at"].replace("Z", "+00:00"))
+        if expires_at <= datetime.now(UTC):
+            raise MonitoringRecordConflict("Expired import batches cannot be cancelled")
+        if batch["status"] != "ready_for_review":
+            raise MonitoringRecordConflict("Import batch is not pending review")
+        connection.execute(
+            """UPDATE monitoring_import_batches
+               SET cancelled_at = ?, cancelled_by = ?, cancellation_reason = ?
+               WHERE batch_id = ? AND status = 'ready_for_review'
+                 AND cancelled_at IS NULL AND committed_at IS NULL""",
+            (cancelled_at, reviewer.strip(), reason.strip(), batch_id),
+        )
+        if connection.total_changes < 1:
+            raise MonitoringRecordConflict("Import batch changed during cancellation")
+    result = get_monitoring_import(batch_id)
+    if result is None:
+        raise KeyError(batch_id)
+    return result
 
 
 def commit_monitoring_import_record(
@@ -477,12 +546,14 @@ def commit_monitoring_import_record(
         _initialise(connection)
         connection.execute("BEGIN IMMEDIATE")
         batch = connection.execute(
-            """SELECT plan_id, csv_sha256, status, preview_json, expires_at
-               FROM monitoring_import_batches WHERE batch_id = ?""",
+            """SELECT plan_id, csv_sha256, status, preview_json, expires_at,
+                      cancelled_at FROM monitoring_import_batches WHERE batch_id = ?""",
             (batch_id,),
         ).fetchone()
         if batch is None:
             raise KeyError(batch_id)
+        if batch["cancelled_at"] is not None:
+            raise MonitoringRecordConflict("Import batch has been cancelled")
         if batch["status"] != "ready_for_review" or batch["plan_id"] != plan_id:
             raise MonitoringRecordConflict("Import batch is no longer available for this plan")
         expires_at = datetime.fromisoformat(batch["expires_at"].replace("Z", "+00:00"))
@@ -608,7 +679,8 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
         ).fetchall()
         import_rows = connection.execute(
             """SELECT batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at,
-                      committed_at, committed_by, commit_note
+                      committed_at, committed_by, commit_note, cancelled_at, cancelled_by,
+                      cancellation_reason
                FROM monitoring_import_batches
                WHERE plan_id = ? ORDER BY created_at, batch_id""",
             (plan_id,),
@@ -661,7 +733,8 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
                 "csv_sha256": item["csv_sha256"],
                 "preview": json.loads(item["preview_json"]),
                 "status": (
-                    "expired" if item["status"] == "ready_for_review"
+                    "cancelled" if item["cancelled_at"] is not None
+                    else "expired" if item["status"] == "ready_for_review"
                     and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")) <= captured_time
                     else item["status"]
                 ),
@@ -670,6 +743,9 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
                 "committed_at": item["committed_at"],
                 "committed_by": item["committed_by"],
                 "commit_note": item["commit_note"],
+                "cancelled_at": item["cancelled_at"],
+                "cancelled_by": item["cancelled_by"],
+                "cancellation_reason": item["cancellation_reason"],
             }
             for item in import_rows
         ],
