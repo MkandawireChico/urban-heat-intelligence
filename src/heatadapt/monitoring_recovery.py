@@ -1219,6 +1219,7 @@ def _verify_reviewed_attachment_objects(
             return {
                 "status": "consistent",
                 "reviewed_attachment_references_checked": 0,
+                "correction_attachment_references_checked": 0,
                 "history_snapshots_checked": 0,
                 "failures": [],
             }
