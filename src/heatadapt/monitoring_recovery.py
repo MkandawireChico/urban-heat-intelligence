@@ -951,6 +951,7 @@ def _correction_history_errors(
                                 raise ValueError(
                                     f"{indicator_id}:{observation_date}: correction does not match prior revision field {field}"
                                 )
+                    previous_correction_time: datetime | None = None
                     for correction_index, correction in enumerate(corrections):
                         if not isinstance(correction, dict):
                             raise ValueError("correction entry must be an object")
@@ -994,6 +995,11 @@ def _correction_history_errors(
                             raise ValueError(
                                 f"{indicator_id}:{observation_date}: correction timestamp is after its event"
                             )
+                        if previous_correction_time and corrected_at_dt < previous_correction_time:
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: correction timestamps are not chronological"
+                            )
+                        previous_correction_time = corrected_at_dt
                         checklist = correction.get("review_checklist")
                         if (
                             not isinstance(checklist, dict)
