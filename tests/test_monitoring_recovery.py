@@ -1517,7 +1517,7 @@ def test_coordinated_backup_rejects_snapshot_inventory_mismatch(
     assert inventory[0]["plan_id"] == "snapshot-plan"
     inventory[0]["snapshot_id"] = "0" * 64
     manifest_path.write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n",
+        json.dumps(manifest, indent=2, ensure_ascii=False) + chr(10),
         encoding="utf-8",
     )
 
@@ -1525,3 +1525,48 @@ def test_coordinated_backup_rejects_snapshot_inventory_mismatch(
     assert result["status"] == "hold"
     assert result["monitoring_store"]["snapshot_inventory_assessment"]["status"] == "hold"
     assert result["monitoring_store"]["snapshot_inventory_assessment"]["failures"]
+
+
+def test_coordinated_backup_rejects_alert_change_even_after_file_inventory_rebuild(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import hashlib
+    import json
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    _add_valid_monitoring_plan(monitoring, "alert-snapshot-plan")
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "alert-snapshot-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+
+    connection = sqlite3.connect(backup / "monitoring.sqlite3")
+    connection.execute(
+        """INSERT INTO monitoring_alert_reviews
+        (alert_id, plan_id, indicator_id, disposition, reviewer, notes, reviewed_at)
+        VALUES ('alert-new', 'alert-snapshot-plan', 'ind-1', 'reviewed',
+                'Reviewer', 'Reviewed after capture.', '2026-11-25T12:00:00+00:00')"""
+    )
+    connection.commit()
+    connection.close()
+
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    database_path = backup / "monitoring.sqlite3"
+    digest = hashlib.sha256(database_path.read_bytes()).hexdigest()
+    for item in manifest["files"]:
+        if item["path"] == "monitoring.sqlite3":
+            item["sha256"] = digest
+            item["byte_size"] = database_path.stat().st_size
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + chr(10),
+        encoding="utf-8",
+    )
+
+    result = verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    assert result["outer_inventory"]["valid"] is True
+    assert result["monitoring_store"]["snapshot_inventory_assessment"]["status"] == "hold"
