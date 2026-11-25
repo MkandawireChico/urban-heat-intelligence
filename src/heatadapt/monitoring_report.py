@@ -100,6 +100,77 @@ def _assert_assessment_matches_manifest(
             raise ValueError(f"Assessment summary {field} does not match the observation inventory")
 
 
+def _assert_report_evidence_coverage(
+    manifest: dict[str, Any], integrity_report: dict[str, Any],
+) -> None:
+    """Ensure PDF evidence coverage and integrity totals describe this exact plan snapshot."""
+    indicators = manifest.get("indicators")
+    if not isinstance(indicators, list):
+        raise ValueError("Monitoring report indicator inventory is invalid")
+    observations: list[tuple[str, dict[str, Any]]] = []
+    for indicator in indicators:
+        if not isinstance(indicator, dict) or not isinstance(indicator.get("observations"), list):
+            raise ValueError("Monitoring report observation inventory is invalid")
+        indicator_id = indicator.get("indicator_id")
+        for observation in indicator["observations"]:
+            if not isinstance(observation, dict) or not isinstance(observation.get("date"), str):
+                raise ValueError("Monitoring report contains an invalid observation reference")
+            observations.append((indicator_id, observation))
+
+    coverage = integrity_report.get("observation_coverage")
+    attachment = integrity_report.get("attachment_integrity")
+    if not isinstance(coverage, dict) or not isinstance(attachment, dict):
+        raise ValueError("Monitoring report evidence coverage is missing")
+    expected_coverage = {
+        "observations": len(observations),
+        "observations_with_attachments": coverage.get("observations_with_attachments"),
+        "observations_without_attachments": coverage.get("observations_without_attachments"),
+        "observations_awaiting_measurement_review": sum(
+            row.get("verification_status") == "recorded_unverified" for _, row in observations
+        ),
+        "verified_observations": sum(
+            row.get("verification_status") == "verified" for _, row in observations
+        ),
+        "rejected_observations": sum(
+            row.get("verification_status") == "rejected" for _, row in observations
+        ),
+    }
+    with_attachments = expected_coverage["observations_with_attachments"]
+    without_attachments = expected_coverage["observations_without_attachments"]
+    if (
+        not isinstance(with_attachments, int) or isinstance(with_attachments, bool)
+        or not isinstance(without_attachments, int) or isinstance(without_attachments, bool)
+        or with_attachments < 0 or without_attachments < 0
+        or with_attachments + without_attachments != len(observations)
+    ):
+        raise ValueError("Monitoring report attachment coverage totals are inconsistent")
+    for field, expected in expected_coverage.items():
+        if coverage.get(field) != expected:
+            raise ValueError(
+                f"Monitoring report coverage {field} does not match the plan snapshot"
+            )
+
+    attachment_count = attachment.get("attachments")
+    integrity_fields = (
+        "intact", "missing_objects", "checksum_failures", "unsupported_types",
+        "unreadable_objects", "oversized_objects", "capture_limit_exceeded",
+    )
+    values = [attachment.get(field) for field in integrity_fields]
+    if (
+        not isinstance(attachment_count, int) or isinstance(attachment_count, bool)
+        or attachment_count < 0
+        or any(not isinstance(value, int) or isinstance(value, bool) or value < 0 for value in values)
+        or sum(values) != attachment_count
+    ):
+        raise ValueError("Monitoring report attachment integrity totals are inconsistent")
+    metadata_issues = attachment.get("metadata_issues")
+    if (
+        not isinstance(metadata_issues, int) or isinstance(metadata_issues, bool)
+        or not 0 <= metadata_issues <= attachment_count
+    ):
+        raise ValueError("Monitoring report attachment metadata totals are inconsistent")
+
+
 def build_monitoring_pdf_report(
     record: dict[str, Any],
     history: list[dict[str, Any]],
@@ -111,6 +182,7 @@ def build_monitoring_pdf_report(
     manifest = record["manifest"]
     assessment = record["assessment"]
     _assert_assessment_matches_manifest(manifest, assessment)
+    _assert_report_evidence_coverage(manifest, integrity_report)
     generated = datetime.now(UTC).isoformat()
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
