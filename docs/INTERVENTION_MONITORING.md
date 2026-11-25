@@ -586,14 +586,14 @@ The coordinated monitoring recovery verifier checks the full append-only monitor
 
 Alert reviews are checked for stable alert-to-plan and alert-to-indicator identity, valid disposition values, reviewer notes and timestamps, and references to an existing plan and indicator. Historical dispositions are retained; a later disposition does not erase earlier entries.
 
-Each CSV import batch is checked for an existing plan, a valid preview object, matching preview and batch SHA-256 values, the expected preview record type, and consistent pending or committed metadata. Committed batches require a commit timestamp, reviewer-entered name and approval note. Pending batches must not contain commit metadata.
+Each CSV import batch is checked for an existing plan, a valid preview object, matching preview and batch SHA-256 values, the expected preview record type, and consistent pending or committed metadata. Committed batches require a commit timestamp, reviewer-entered name and approval note. Pending batches must not contain commit metadata. Pending previews expire after 30 days; expired previews remain in the audit register but cannot be committed.
 
 These checks detect structural inconsistencies and broken references. They do not prove that a reviewer was authenticated, that an imported CSV was truthful, or that a measurement was independently verified. The original CSV bytes are not stored in the import-batch table, so the recorded checksum is checked for format and agreement with the saved preview, not against the original file.
 
 
 ## Increment 64: plan-scoped import batch audit export
 
-The monitoring audit ZIP now includes `audit/import-batches.json`, containing only CSV import batches linked to the exported plan. Each entry preserves its batch ID, CSV checksum, saved preview, pending or committed state, creation time and commit metadata. Import batches and latest alert-review dispositions are read in the same SQLite snapshot as the current plan record and version history. Their content is included in the plan snapshot ID.
+The monitoring audit ZIP now includes `audit/import-batches.json`, containing only CSV import batches linked to the exported plan. Each entry preserves its batch ID, CSV checksum, saved preview, pending, expired or committed state, creation and expiry times, and commit metadata. Import batches and latest alert-review dispositions are read in the same SQLite snapshot as the current plan record and version history. Their content is included in the plan snapshot ID.
 
 The offline export verifier checks import-batch IDs are unique, plan references match the package, preview record type and plan ID are correct, and preview checksum matches the batch checksum. It checks pending batches have no commit metadata and committed batches have a reviewer-entered name, approval note and valid timestamp. It also validates alert-review plan and indicator references, allowed dispositions and timestamps. A checksum-correct archive with altered import-batch or alert-review content fails snapshot verification.
 
