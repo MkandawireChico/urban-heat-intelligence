@@ -621,3 +621,55 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
 
     with pytest.raises(MonitoringExportError, match="snapshot identity"):
         verify_monitoring_audit_export(tampered_path)
+
+
+def test_export_verifier_rejects_alert_review_tampering_after_package_rehash(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "alert-review-tamper.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "alert-review-tamper-evidence"))
+    client = TestClient(app)
+    plan_id = "alert-review-tamper-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    record_monitoring_alert_review(
+        "alert-tamper-01", plan_id, "OUT-01",
+        "reviewed", "Reviewer", "Checked source records.",
+    )
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    assert response.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(response.content)) as source:
+        entries = {name: source.read(name) for name in source.namelist()}
+
+    decisions = json.loads(entries["audit/reviewer-decisions.json"])
+    decisions["latest_alert_review_dispositions"][0]["notes"] = "Altered review note"
+    entries["audit/reviewer-decisions.json"] = (
+        json.dumps(decisions, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+    ).encode("utf-8")
+    export_manifest = json.loads(entries["audit/export-manifest.json"])
+    checksums = {
+        name: hashlib.sha256(content).hexdigest()
+        for name, content in entries.items()
+        if name not in {"audit/export-manifest.json", "SHA256SUMS.txt"}
+    }
+    export_manifest["checksums_sha256"] = checksums
+    entries["audit/export-manifest.json"] = (
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+    ).encode("utf-8")
+    package_checksums = {
+        **checksums,
+        "audit/export-manifest.json": hashlib.sha256(
+            entries["audit/export-manifest.json"]
+        ).hexdigest(),
+    }
+    entries["SHA256SUMS.txt"] = "".join(
+        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+    ).encode("utf-8")
+    tampered_path = tmp_path / "alert-review-tampered.zip"
+    with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, content in entries.items():
+            archive.writestr(name, content)
+
+    with pytest.raises(MonitoringExportError, match="snapshot identity"):
+        verify_monitoring_audit_export(tampered_path)
