@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shutil
 import sqlite3
@@ -198,10 +199,114 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 indicators = current_manifest.get("indicators", [])
                 if not isinstance(indicators, list):
                     raise ValueError("indicators must be a list")
-                valid_plan_indicators[plan_id] = {
-                    str(item["indicator_id"]) for item in indicators
-                    if isinstance(item, dict) and isinstance(item.get("indicator_id"), str)
-                }
+                valid_plan_indicators[plan_id] = set()
+                for indicator in indicators:
+                    if not isinstance(indicator, dict) or not isinstance(
+                        indicator.get("indicator_id"), str
+                    ):
+                        raise ValueError("indicator identity is invalid")
+                    indicator_id = indicator["indicator_id"]
+                    valid_plan_indicators[plan_id].add(indicator_id)
+                    observations = indicator.get("observations", [])
+                    if not isinstance(observations, list):
+                        raise ValueError(f"{indicator_id}: observations must be an array")
+                    for observation in observations:
+                        if not isinstance(observation, dict):
+                            raise ValueError(f"{indicator_id}: observation must be an object")
+                        status = observation.get("verification_status")
+                        reviewed_by = observation.get("reviewed_by")
+                        reviewed_at = observation.get("reviewed_at")
+                        review_notes = observation.get("review_notes")
+                        checklist = observation.get("review_checklist")
+                        corrections = observation.get("correction_history", [])
+                        reviewed_attachments = observation.get("reviewed_attachments", [])
+                        if not isinstance(corrections, list) or not isinstance(
+                            reviewed_attachments, list
+                        ):
+                            raise ValueError(f"{indicator_id}: review audit collections are invalid")
+                        has_review = any(
+                            value is not None for value in
+                            (reviewed_by, reviewed_at, review_notes, checklist)
+                        ) or bool(reviewed_attachments) or bool(corrections)
+                        if status == "recorded_unverified" and has_review:
+                            raise ValueError(
+                                f"{indicator_id}:{observation.get('date')}: unverified observation "
+                                "contains review or correction metadata"
+                            )
+                        if status in {"verified", "rejected"} and not all(
+                            isinstance(value, str) and value.strip()
+                            for value in (reviewed_by, reviewed_at, review_notes)
+                        ):
+                            raise ValueError(
+                                f"{indicator_id}:{observation.get('date')}: reviewed observation "
+                                "is missing reviewer metadata"
+                            )
+                        if checklist is not None and (
+                            not isinstance(checklist, dict)
+                            or set(checklist) != {
+                                "source_material_examined", "site_and_date_match",
+                                "indicator_and_unit_match", "method_matches_indicator",
+                                "transcription_reconciled",
+                            }
+                            or any(type(value) is not bool for value in checklist.values())
+                        ):
+                            raise ValueError(
+                                f"{indicator_id}:{observation.get('date')}: review checklist is invalid"
+                            )
+                        previous_correction_date = ""
+                        previous_corrected_value: float | None = None
+                        previous_corrected_source: str | None = None
+                        previous_corrected_method: str | None = None
+                        for correction_index, correction in enumerate(corrections):
+                            if not isinstance(correction, dict):
+                                raise ValueError("correction history entry must be an object")
+                            corrected_at = correction.get("corrected_at")
+                            corrected_by = correction.get("corrected_by")
+                            reason = correction.get("reason")
+                            corrected_value = correction.get("corrected_value")
+                            corrected_source = correction.get("corrected_source_reference")
+                            corrected_method = correction.get("corrected_method")
+                            if (
+                                not isinstance(corrected_at, str)
+                                or not corrected_at.strip()
+                                or not isinstance(corrected_by, str)
+                                or not corrected_by.strip()
+                                or not isinstance(reason, str)
+                                or not reason.strip()
+                                or not isinstance(corrected_value, (int, float))
+                                or isinstance(corrected_value, bool)
+                                or not math.isfinite(float(corrected_value))
+                                or not isinstance(corrected_source, str)
+                                or not corrected_source.strip()
+                                or not isinstance(corrected_method, str)
+                                or not corrected_method.strip()
+                                or corrected_at < previous_correction_date
+                            ):
+                                raise ValueError(
+                                    f"{indicator_id}:{observation.get('date')}: "
+                                    f"correction entry {correction_index} has invalid fields/order"
+                                )
+                            if previous_corrected_value is not None and (
+                                correction.get("previous_value") != previous_corrected_value
+                                or correction.get("previous_source_reference") != previous_corrected_source
+                                or correction.get("previous_verification_method") != previous_corrected_method
+                            ):
+                                raise ValueError(
+                                    f"{indicator_id}:{observation.get('date')}: correction chain is discontinuous"
+                                )
+                            previous_correction_date = corrected_at
+                            previous_corrected_value = float(corrected_value)
+                            previous_corrected_source = corrected_source
+                            previous_corrected_method = corrected_method
+                        if corrections and (
+                            previous_corrected_value != observation.get("value")
+                            or previous_corrected_source != observation.get("source_reference")
+                            or previous_corrected_method != observation.get("verification_method")
+                        ):
+                            raise ValueError(
+                                f"{indicator_id}:{observation.get('date')}: latest correction "
+                                "does not match current observation"
+                            )
             except (TypeError, ValueError, json.JSONDecodeError) as error:
                 failures.append({"type": "current_manifest", "detail": f"{plan_id}:{error}"})
 
