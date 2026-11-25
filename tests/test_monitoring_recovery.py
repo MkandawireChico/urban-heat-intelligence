@@ -289,6 +289,7 @@ def test_monitoring_history_verifier_retains_expired_pending_import_metadata(tmp
         "plan_id": "plan-1",
         "row_count": 1,
         "valid_row_count": 1,
+        "rejected_row_count": 0,
         "rows": [{"row_number": 2, "status": "valid", "errors": []}],
     }
     connection = sqlite3.connect(database)
@@ -380,6 +381,9 @@ def test_monitoring_history_verifier_accepts_cancelled_pending_import(tmp_path: 
         "csv_sha256": digest,
         "plan_id": "plan-1",
         "plan_version": 1,
+        "row_count": 1,
+        "valid_row_count": 1,
+        "rejected_row_count": 0,
         "rows": [{"row_number": 2, "status": "valid", "errors": []}],
     }
     connection = sqlite3.connect(database)
@@ -400,3 +404,47 @@ def test_monitoring_history_verifier_accepts_cancelled_pending_import(tmp_path: 
     result = verify_monitoring_database_history(database)
     assert result["status"] == "verified"
     assert result["import_batches_checked"] == 1
+
+
+def test_monitoring_history_verifier_rejects_duplicate_or_inconsistent_preview_rows(
+    tmp_path: Path,
+) -> None:
+    from heatadapt.monitoring_recovery import verify_monitoring_database_history
+
+    database = tmp_path / "duplicate-preview.sqlite3"
+    _monitoring_database(database)
+    _add_valid_monitoring_plan(database)
+    digest = "e" * 64
+    preview = {
+        "record_type": "monitoring_csv_import_preview",
+        "status": "ready_for_review",
+        "csv_sha256": digest,
+        "plan_id": "plan-1",
+        "plan_version": 1,
+        "row_count": 2,
+        "valid_row_count": 2,
+        "rejected_row_count": 0,
+        "rows": [
+            {"row_number": 2, "status": "valid", "errors": []},
+            {"row_number": 2, "status": "valid", "errors": []},
+        ],
+    }
+    connection = sqlite3.connect(database)
+    connection.execute(
+        """INSERT INTO monitoring_import_batches
+        (batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at)
+        VALUES (?, ?, ?, ?, 'ready_for_review', ?, ?)""",
+        (
+            "batch-duplicate-rows", "plan-1", digest, json.dumps(preview),
+            "2026-11-25T10:00:00+00:00", "2026-12-25T10:00:00+00:00",
+        ),
+    )
+    connection.commit()
+    connection.close()
+
+    result = verify_monitoring_database_history(database)
+    assert result["status"] == "hold"
+    assert any(
+        item["type"] == "import_preview_rows_invalid"
+        for item in result["failures"]
+    )
