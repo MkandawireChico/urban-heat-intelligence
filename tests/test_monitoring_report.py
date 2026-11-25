@@ -610,3 +610,37 @@ def test_reports_use_captured_attachment_bytes_after_live_object_change(
             attachment = manifest[0]
             assert attachment["sha256"] == hashlib.sha256(original_bytes).hexdigest()
             assert archive.read(attachment["archive_path"]) == original_bytes
+
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("metadata_event_hashes", ["not-a-hash"], "invalid integrity metadata"),
+        ("metadata_event_count", 2, "invalid integrity metadata"),
+        ("integrity_status", "unknown", "unknown integrity state"),
+        ("metadata_integrity_status", "unknown", "unknown metadata state"),
+        ("captured_content_sha256", "c" * 64, "matching captured bytes"),
+    ],
+)
+def test_pdf_attachment_inventory_rejects_invalid_integrity_metadata(
+    field, value, message,
+) -> None:
+    from heatadapt.monitoring_report import _assert_report_attachment_inventory
+
+    attachment = {
+        "attachment_id": "evidence-02", "plan_id": "plan-a",
+        "indicator_id": "OUT-01", "observation_date": "2026-11-20",
+        "filename": "source.pdf", "media_type": "application/pdf",
+        "byte_size": 123, "sha256": "a" * 64, "source_description": "Register scan",
+        "uploaded_by": "operator", "recorded_at": "2026-11-20T10:00:00+00:00",
+        "evidence_status": "attached_not_independently_verified",
+        "metadata_integrity_status": "intact", "metadata_event_count": 1,
+        "metadata_event_hashes": ["b" * 64], "integrity_status": "intact",
+        "captured_content_sha256": "a" * 64, "duplicate_checksum": False,
+        "observation_reference_exists": True,
+    }
+    attachment[field] = value
+    snapshot = _pdf_evidence_inventory_snapshot("plan-a", "c" * 64, [attachment])
+    with pytest.raises(ValueError, match=message):
+        _assert_report_attachment_inventory([], snapshot, "plan-a", "c" * 64)
