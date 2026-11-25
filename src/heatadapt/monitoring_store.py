@@ -450,16 +450,27 @@ def get_monitoring_import(batch_id: str) -> dict[str, Any] | None:
         ).fetchone()
     if row is None:
         return None
+    preview = json.loads(row["preview_json"])
+    with _connect() as connection:
+        _initialise(connection)
+        plan = connection.execute(
+            "SELECT current_version FROM monitoring_records WHERE plan_id = ?",
+            (row["plan_id"],),
+        ).fetchone()
+    current_version = plan["current_version"] if plan is not None else None
+    status = row["status"]
+    if row["cancelled_at"] is not None:
+        status = "cancelled"
+    elif status == "ready_for_review":
+        if datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00")) <= datetime.now(UTC):
+            status = "expired"
+        elif current_version is None or preview.get("plan_version") != current_version:
+            status = "superseded"
     return {
         "batch_id": row["batch_id"], "plan_id": row["plan_id"],
         "csv_sha256": row["csv_sha256"],
-        "preview": json.loads(row["preview_json"]),
-        "status": (
-            "cancelled" if row["cancelled_at"] is not None
-            else "expired" if row["status"] == "ready_for_review"
-            and datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00")) <= datetime.now(UTC)
-            else row["status"]
-        ),
+        "preview": preview,
+        "status": status,
         "created_at": row["created_at"], "expires_at": row["expires_at"],
         "committed_at": row["committed_at"],
         "committed_by": row["committed_by"], "commit_note": row["commit_note"],
@@ -664,11 +675,14 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
             (plan_id,),
         ).fetchall()
         import_rows = connection.execute(
-            """SELECT batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at,
-                      committed_at, committed_by, commit_note, cancelled_at, cancelled_by,
-                      cancellation_reason
-               FROM monitoring_import_batches
-               WHERE plan_id = ? ORDER BY created_at, batch_id""",
+            """SELECT batches.batch_id, batches.plan_id, batches.csv_sha256,
+                      batches.preview_json, batches.status, batches.created_at,
+                      batches.expires_at, batches.committed_at, batches.committed_by,
+                      batches.commit_note, batches.cancelled_at, batches.cancelled_by,
+                      batches.cancellation_reason, records.current_version AS plan_version
+               FROM monitoring_import_batches AS batches
+               LEFT JOIN monitoring_records AS records ON records.plan_id = batches.plan_id
+               WHERE batches.plan_id = ? ORDER BY batches.created_at, batches.batch_id""",
             (plan_id,),
         ).fetchall()
         record = _envelope(row)
@@ -722,6 +736,8 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
                     "cancelled" if item["cancelled_at"] is not None
                     else "expired" if item["status"] == "ready_for_review"
                     and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")) <= captured_time
+                    else "superseded" if item["status"] == "ready_for_review"
+                    and item["plan_version"] != json.loads(item["preview_json"]).get("plan_version")
                     else item["status"]
                 ),
                 "created_at": item["created_at"],
