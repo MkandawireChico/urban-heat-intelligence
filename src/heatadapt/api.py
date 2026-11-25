@@ -1751,18 +1751,12 @@ def download_monitoring_report(plan_id: str) -> Response:
             "orphan_attachments": evidence_counts["orphan_attachments"],
         },
         "attachment_inventory": [
-            {
-                key: item.get(key)
-                for key in (
-                    "attachment_id", "plan_id", "indicator_id", "observation_date",
-                    "filename", "media_type", "byte_size", "sha256",
-                    "metadata_integrity_status", "integrity_status",
-                    "captured_content_sha256", "duplicate_checksum",
-                    "observation_reference_exists", "evidence_status",
-                )
-            }
+            {key: value for key, value in item.items() if key != "content_bytes"}
             for item in attachments
         ],
+        "plan_snapshot_id": evidence_snapshot["plan_snapshot_id"],
+        "evidence_snapshot_id": evidence_snapshot["evidence_snapshot_id"],
+        "report_snapshot_id": evidence_snapshot["report_snapshot_id"],
         "observation_coverage": {
             "observations": len(observations),
             "observations_with_attachments": sum(
