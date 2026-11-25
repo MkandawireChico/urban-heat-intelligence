@@ -532,3 +532,15 @@ heatadapt-backup-monitoring --verify /secure/backups/monitoring-YYYYMMDD
 \`\`\`
 
 The package contains a SQLite online backup of monitoring plans and history, plus the evidence database and content-addressed objects. Verification checks the outer package inventory, evidence backup checksums and SQLite integrity, and monitoring database schema and SQLite integrity. The write-pause flag is an operator attestation. The stores are copied sequentially and do not share a global transaction. Keep writes paused throughout creation, verify the package, and complete an isolated restore drill before relying on recovery.
+
+
+To restore both stores into one isolated directory, keep application writes paused and run:
+
+\`\`\`bash
+heatadapt-backup-monitoring \
+  --restore-to /secure/restore-tests/monitoring-YYYYMMDD \
+  --from-backup /secure/backups/monitoring-YYYYMMDD \
+  --writes-paused
+\`\`\`
+
+The restore verifies the coordinated package first, stages the monitoring database, then restores the evidence database and objects. Attachment-to-observation links and the event histories of referenced plans are checked against the staged monitoring database before the combined directory is published. The restored stores are not activated. This is a staged validation, not a production cutover or full application recovery test.
