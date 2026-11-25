@@ -836,3 +836,42 @@ def test_pdf_import_receipt_must_reconcile_each_selected_preview_row() -> None:
     bad_history = [history[0], {**history[1], "manifest": {"indicators": []}}]
     with pytest.raises(ValueError, match="does not match committed history"):
         _assert_report_import_batches([batch], bad_history, plan_id)
+
+
+def test_pdf_plan_snapshot_digest_binds_alert_reviews_and_import_batches() -> None:
+    from heatadapt.monitoring_report import _assert_report_plan_snapshot_identity
+    from heatadapt.monitoring_store import _canonical
+
+    history = [{"event_hash": "a" * 64}]
+    alerts = [{
+        "review_id": 1, "alert_id": "alert-1", "plan_id": "plan-a",
+        "indicator_id": "OUT-01", "disposition": "reviewed",
+        "reviewer": "Reviewer A", "notes": "Reviewed.",
+        "reviewed_at": "2026-11-22T10:00:00+00:00",
+    }]
+    batches = [{
+        "batch_id": "batch-1", "plan_id": "plan-a",
+        "csv_sha256": "b" * 64, "preview": {"record_type": "monitoring_csv_import_preview"},
+        "status": "ready_for_review",
+    }]
+    record = {
+        "plan_id": "plan-a", "version": 1, "record_hash": "c" * 64,
+    }
+    payload = {
+        "plan_id": record["plan_id"], "version": record["version"],
+        "record_hash": record["record_hash"],
+        "history_hashes": [event["event_hash"] for event in history],
+        "alert_reviews": alerts, "import_batches": batches,
+    }
+    record["snapshot_id"] = hashlib.sha256(
+        _canonical(payload).encode("utf-8"),
+    ).hexdigest()
+    _assert_report_plan_snapshot_identity(record, history, alerts, batches)
+
+    altered_alerts = [{**alerts[0], "notes": "Changed after capture."}]
+    with pytest.raises(ValueError, match="snapshot ID does not match"):
+        _assert_report_plan_snapshot_identity(record, history, altered_alerts, batches)
+
+    altered_batches = [{**batches[0], "status": "expired"}]
+    with pytest.raises(ValueError, match="snapshot ID does not match"):
+        _assert_report_plan_snapshot_identity(record, history, alerts, altered_batches)
