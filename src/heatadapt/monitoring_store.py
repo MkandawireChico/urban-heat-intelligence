@@ -129,10 +129,21 @@ def _initialise(connection: sqlite3.Connection) -> None:
         connection.execute(
             "ALTER TABLE monitoring_import_batches ADD COLUMN expires_at TEXT"
         )
-        connection.execute(
-            "UPDATE monitoring_import_batches SET expires_at = "
-            "datetime(created_at, '+30 days') WHERE expires_at IS NULL"
-        )
+        legacy_rows = connection.execute(
+            "SELECT batch_id, created_at FROM monitoring_import_batches "
+            "WHERE expires_at IS NULL"
+        ).fetchall()
+        for legacy in legacy_rows:
+            created = datetime.fromisoformat(
+                legacy["created_at"].replace("Z", "+00:00")
+            )
+            connection.execute(
+                "UPDATE monitoring_import_batches SET expires_at = ? WHERE batch_id = ?",
+                (
+                    (created + timedelta(days=IMPORT_BATCH_TTL_DAYS)).isoformat(),
+                    legacy["batch_id"],
+                ),
+            )
 
 
 def _envelope(row: sqlite3.Row) -> dict[str, Any]:
