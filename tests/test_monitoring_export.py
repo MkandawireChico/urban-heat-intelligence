@@ -609,6 +609,7 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
     ]
     assert batch_export["batches"][1]["status"] == "committed"
     assert export_manifest["import_batch_count"] == 2
+    assert export_manifest["schema_version"] == "1.1"
     verified = verify_monitoring_audit_export(package_path)
     assert verified["status"] == "verified"
     assert verified["import_batches_checked"] == 2
