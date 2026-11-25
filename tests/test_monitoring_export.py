@@ -591,7 +591,7 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
     with zipfile.ZipFile(package_path) as source:
         entries = {name: source.read(name) for name in source.namelist()}
     batch_export = json.loads(entries["audit/import-batches.json"])
-    batch_export["batches"][0]["commit_note"] = "Altered after capture"
+    batch_export["batches"][0]["created_at"] = "2026-11-25T12:01:00+00:00"
     entries["audit/import-batches.json"] = (
         json.dumps(batch_export, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
