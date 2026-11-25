@@ -697,3 +697,83 @@ def test_export_verifier_rejects_alert_review_tampering_after_package_rehash(
 
     with pytest.raises(MonitoringExportError, match="snapshot identity"):
         verify_monitoring_audit_export(tampered_path)
+
+
+def test_export_verifier_rejects_commit_receipt_not_linked_to_history_even_after_rehash(
+    tmp_path, monkeypatch,
+) -> None:
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "receipt-history.sqlite3"))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "receipt-history-evidence"))
+    client = TestClient(app)
+    plan_id = "receipt-history-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    csv_content = (
+        "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+        f"{plan_id},OUT-01,2026-11-21,18,site-register:page-5,Field count\n"
+    )
+    preview = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": ("observations.csv", csv_content, "text/csv")},
+    ).json()
+    committed = client.post(
+        f"/api/v1/monitoring-imports/{preview['batch_id']}/commit",
+        json={
+            "expected_version": 1, "selected_row_numbers": [2],
+            "reviewer": "Reviewer", "approval_note": "Approved.",
+        },
+    )
+    assert committed.status_code == 200
+    exported = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    assert exported.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(exported.content)) as source:
+        entries = {name: source.read(name) for name in source.namelist()}
+
+    batches = json.loads(entries["audit/import-batches.json"])
+    batches["batches"][0]["preview"]["commit_receipt"]["committed_version"] = 3
+    entries["audit/import-batches.json"] = (
+        json.dumps(batches, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+    ).encode("utf-8")
+    decisions = json.loads(entries["audit/reviewer-decisions.json"])
+    export_manifest = json.loads(entries["audit/export-manifest.json"])
+    history = json.loads(entries["history/versions.json"])
+    current = json.loads(entries["monitoring/current-record.json"])
+    snapshot_payload = {
+        "plan_id": plan_id,
+        "version": current["version"],
+        "record_hash": current["record_hash"],
+        "history_hashes": [event["event_hash"] for event in history],
+        "alert_reviews": decisions["latest_alert_review_dispositions"],
+        "import_batches": batches["batches"],
+    }
+    export_manifest["snapshot_id"] = hashlib.sha256(
+        json.dumps(
+            snapshot_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        ).encode("utf-8")
+    ).hexdigest()
+    checksums = {
+        name: hashlib.sha256(content).hexdigest()
+        for name, content in entries.items()
+        if name not in {"audit/export-manifest.json", "SHA256SUMS.txt"}
+    }
+    export_manifest["checksums_sha256"] = checksums
+    entries["audit/export-manifest.json"] = (
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+    ).encode("utf-8")
+    package_checksums = {
+        **checksums,
+        "audit/export-manifest.json": hashlib.sha256(
+            entries["audit/export-manifest.json"]
+        ).hexdigest(),
+    }
+    entries["SHA256SUMS.txt"] = "".join(
+        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+    ).encode("utf-8")
+    tampered_path = tmp_path / "receipt-history-tampered.zip"
+    with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, content in entries.items():
+            archive.writestr(name, content)
+
+    with pytest.raises(MonitoringExportError, match="does not match plan history"):
+        verify_monitoring_audit_export(tampered_path)
