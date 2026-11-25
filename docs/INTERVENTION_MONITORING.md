@@ -691,3 +691,10 @@ The check confirms consistency between two saved representations. It does not in
 The portable audit-export verifier now traverses every retained plan-history snapshot. Each reviewed attachment and each correction's prior reviewed attachment must resolve to one unique entry in the exported evidence manifest. The verifier matches plan, indicator, observation date, filename, media type and SHA-256, and requires the referenced object and metadata history to be intact and included in the archive. Missing or mismatched reviewed evidence causes verification to fail rather than silently accepting an incomplete review trail.
 
 This proves consistency of exported references and captured bytes. It does not authenticate the source document or prove the underlying measurement.
+
+
+### PDF evidence coverage and review-count consistency
+
+PDF generation now reconciles evidence coverage totals against the frozen monitoring observation inventory. Total observations and verified, rejected and awaiting-review counts must match the saved review statuses. Observations with and without attachments must sum to the full observation count. Attachment integrity categories must sum to the captured attachment total, and metadata issue counts must be within that total. Inconsistent report inputs are rejected before PDF rendering.
+
+Coverage indicates whether an observation has an attachment. It does not establish that the attachment is relevant, authentic or sufficient to verify the measurement.
