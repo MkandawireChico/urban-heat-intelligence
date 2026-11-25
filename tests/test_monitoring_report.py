@@ -571,8 +571,22 @@ def test_reports_use_captured_attachment_bytes_after_live_object_change(
             return captured
 
         monkeypatch.setattr(api_module, "capture_plan_evidence_snapshot", capture_then_change)
+        original_builder = api_module.build_monitoring_pdf_report
+        captured_report_evidence = {}
+
+        def inspect_captured_report(*args, **kwargs):
+            integrity = args[4]
+            captured_report_evidence["attachment"] = integrity["attachment_inventory"][0]
+            return original_builder(*args, **kwargs)
+
+        monkeypatch.setattr(api_module, "build_monitoring_pdf_report", inspect_captured_report)
         response = client.get(f"/api/v1/monitoring-plans/{plan_id}/report.pdf")
         assert response.status_code == 200
+        assert captured_report_evidence["attachment"]["integrity_status"] == "intact"
+        assert (
+            captured_report_evidence["attachment"]["captured_content_sha256"]
+            == hashlib.sha256(original_bytes).hexdigest()
+        )
         assert response.headers["x-monitoring-evidence-snapshot-id"]
         assert response.headers["x-monitoring-report-snapshot-id"]
         assert response.content.startswith(b"%PDF-")
