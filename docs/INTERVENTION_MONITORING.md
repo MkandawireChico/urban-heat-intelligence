@@ -607,3 +607,12 @@ A CSV import commit now writes a commit receipt into the saved batch preview in 
 The audit export verifier checks each committed batch receipt against the corresponding immutable plan-history event. It requires the event version to follow the preview version, the event hash and timestamp to match the receipt and batch commit time, and every selected row to appear exactly once in the event manifest as a `recorded_unverified` observation with the expected batch ID, CSV checksum, source reference and value. Unselected preview rows are not treated as imported. The verifier rejects a committed batch when selected rows do not reconcile with the recorded plan version.
 
 The receipt proves linkage between the saved preview, selected rows and recorded plan revision. It does not prove the original CSV source file is authentic or that imported measurements are accurate. Original CSV bytes are not retained, so the source checksum is not recomputed.
+
+
+## Increment 66: staged CSV import expiry
+
+New CSV import previews receive a 30-day expiry timestamp. The preview response and batch detail endpoint expose `expires_at`. A pending batch is reported as `expired` after its deadline and cannot be committed. The commit transaction independently checks the deadline under the SQLite write lock, so a stale API read cannot bypass expiry. Users must upload and review a fresh preview against the current plan version.
+
+Expiry does not delete the original preview or its audit metadata. The database retains the batch in its pending state with its expiry timestamp, while API reads and frozen audit exports report the effective expired state. Export verification anchors that state to the frozen snapshot timestamp. Coordinated recovery checks lifecycle timestamps and rejects a batch committed at or after expiry.
+
+Existing databases receive an `expires_at` migration based on each batch's original creation time. Expiry is a review-control boundary, not a data-retention or deletion policy. The current implementation does not automatically purge expired batches.
