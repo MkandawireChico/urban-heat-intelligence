@@ -543,6 +543,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                     or not batch["cancelled_by"].strip()
                     or not isinstance(batch.get("cancellation_reason"), str)
                     or not batch["cancellation_reason"].strip()
+                    or cancelled_at < created_at
                     or cancelled_at >= expires_at
                     or cancelled_at > snapshot_time
                 ):
