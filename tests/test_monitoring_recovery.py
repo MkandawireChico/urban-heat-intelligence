@@ -123,6 +123,7 @@ def test_coordinated_restore_stages_both_stores(
     assert (restored / "monitoring.sqlite3").is_file()
     assert (restored / "evidence-store" / "evidence.sqlite3").is_file()
     assert result["activation_performed"] is False
+    assert result["monitoring_snapshot_assessment"]["status"] == "verified"
 
 
 def test_coordinated_restore_requires_write_pause(
