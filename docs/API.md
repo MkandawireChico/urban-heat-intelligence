@@ -383,3 +383,6 @@ The multipart form requires `expected_version` alongside the file, source descri
 
 
 A committed CSV import stores a receipt in its saved preview within the same transaction as the plan version event and batch status update. The receipt records the resulting plan version, event hash, selected row numbers and imported observation count. Audit export verification reconciles each selected row against the observation content in the matching immutable plan-history event. Imported observations must remain `recorded_unverified`. The verifier checks the batch marker, CSV checksum reference, date, value and source reference. This establishes record linkage, not source authenticity or measurement validity.
+
+
+Staged CSV import previews expire 30 days after creation. The preview response and `GET /api/v1/monitoring-imports/{batch_id}` include `expires_at`; the detail endpoint reports an overdue pending batch as `expired`. The commit endpoint checks expiry again inside the database write transaction and returns HTTP 409 for an expired batch. Create a fresh preview against the current plan version instead. Expired previews are retained for audit and are not automatically deleted.
