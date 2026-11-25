@@ -386,3 +386,6 @@ A committed CSV import stores a receipt in its saved preview within the same tra
 
 
 Staged CSV import previews expire 30 days after creation. The preview response and `GET /api/v1/monitoring-imports/{batch_id}` include `expires_at`; the detail endpoint reports an overdue pending batch as `expired`. The commit endpoint checks expiry again inside the database write transaction and returns HTTP 409 for an expired batch. Create a fresh preview against the current plan version instead. Expired previews are retained for audit and are not automatically deleted.
+
+
+Cancel a pending CSV preview with `POST /api/v1/monitoring-imports/{batch_id}/cancel` and JSON fields `reviewer` and `reason`. Both fields are required. The response includes `cancelled_at`, `cancelled_by` and `cancellation_reason`. The endpoint returns HTTP 409 for a previously cancelled, committed or expired batch. Cancellation preserves the preview and does not modify the monitoring plan version or observations. Reviewer identity is entered by the caller and is not authenticated by the current API.
