@@ -684,3 +684,10 @@ This is a record-consistency check. It does not independently verify source evid
 The portable ZIP verifier now reconciles the exported compiled assessment against the exact current observation manifest. It checks indicator identity and type, observation dates, values, verification statuses, source references and measurement methods. It also checks indicator totals and verified/rejected observation counts in the assessment summary. A package with rebuilt ZIP checksums but inconsistent assessment content is rejected.
 
 The check confirms consistency between two saved representations. It does not independently verify source evidence or measurement accuracy.
+
+
+### Historical reviewed-attachment reconciliation in audit exports
+
+The portable audit-export verifier now traverses every retained plan-history snapshot. Each reviewed attachment and each correction's prior reviewed attachment must resolve to one unique entry in the exported evidence manifest. The verifier matches plan, indicator, observation date, filename, media type and SHA-256, and requires the referenced object and metadata history to be intact and included in the archive. Missing or mismatched reviewed evidence causes verification to fail rather than silently accepting an incomplete review trail.
+
+This proves consistency of exported references and captured bytes. It does not authenticate the source document or prove the underlying measurement.
