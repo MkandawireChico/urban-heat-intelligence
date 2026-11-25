@@ -958,3 +958,47 @@ def test_observation_evidence_upload_rejects_stale_plan_version(tmp_path, monkey
     assert client.get(
         "/api/v1/monitoring-plans/evidence-stale-plan/observations/OUT-1/2026-11-20/evidence"
     ).json() == []
+
+
+def test_expired_csv_import_batch_cannot_be_committed(tmp_path, monkeypatch) -> None:
+    database = tmp_path / "csv-expired.sqlite3"
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(database))
+    client = TestClient(app)
+    assert client.post(
+        "/api/v1/monitoring-plans",
+        json={"manifest": manifest("expired-import-plan")},
+    ).status_code == 201
+    preview = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": (
+            "expired.csv",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
+            "expired-import-plan,OUT-1,2026-11-22,9,register,Count\\n",
+            "text/csv",
+        )},
+    )
+    assert preview.status_code == 200
+    batch_id = preview.json()["batch_id"]
+    assert preview.json()["expires_at"]
+
+    connection = sqlite3.connect(database)
+    connection.execute(
+        "UPDATE monitoring_import_batches SET expires_at = ? WHERE batch_id = ?",
+        ("2020-01-01T00:00:00+00:00", batch_id),
+    )
+    connection.commit()
+    connection.close()
+
+    saved_batch = client.get(f"/api/v1/monitoring-imports/{batch_id}")
+    assert saved_batch.status_code == 200
+    assert saved_batch.json()["status"] == "expired"
+    rejected = client.post(
+        f"/api/v1/monitoring-imports/{batch_id}/commit",
+        json={
+            "selected_row_numbers": [2], "expected_version": 1,
+            "reviewer": "Officer", "approval_note": "Attempt after expiry.",
+        },
+    )
+    assert rejected.status_code == 409
+    assert "expired" in rejected.json()["detail"].lower()
+    assert client.get("/api/v1/monitoring-plans/expired-import-plan").json()["version"] == 1
