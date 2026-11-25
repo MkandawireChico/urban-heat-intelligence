@@ -677,3 +677,10 @@ Reviewer names remain operator-entered and are not authenticated. These checks e
 PDF generation now compares the compiled assessment against the frozen monitoring manifest before rendering. It checks indicator identity, observation dates, values, verification statuses, source references and measurement methods. It also reconciles the assessment summary's indicator, verified and rejected counts with the saved observation inventory. A mismatch stops PDF generation with a conflict response instead of publishing inconsistent totals or review labels.
 
 This is a record-consistency check. It does not independently verify source evidence or measurement accuracy.
+
+
+### Audit export assessment-to-manifest consistency gate
+
+The portable ZIP verifier now reconciles the exported compiled assessment against the exact current observation manifest. It checks indicator identity and type, observation dates, values, verification statuses, source references and measurement methods. It also checks indicator totals and verified/rejected observation counts in the assessment summary. A package with rebuilt ZIP checksums but inconsistent assessment content is rejected.
+
+The check confirms consistency between two saved representations. It does not independently verify source evidence or measurement accuracy.
