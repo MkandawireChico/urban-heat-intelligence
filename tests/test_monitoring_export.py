@@ -1055,3 +1055,65 @@ def test_export_assessment_inventory_rejects_review_status_mismatch() -> None:
     }
     with pytest.raises(MonitoringExportError, match="differs in verification_status"):
         _assert_export_assessment_matches_manifest(manifest, assessment)
+
+
+
+def test_export_verifier_reconciles_reviewed_attachments_in_history() -> None:
+    from heatadapt.monitoring_export import _assert_export_attachment_references
+
+    attachment = {
+        "attachment_id": "att-001", "plan_id": "plan-a", "indicator_id": "OUT-01",
+        "observation_date": "2026-11-20", "filename": "register.pdf",
+        "media_type": "application/pdf", "sha256": "a" * 64,
+        "integrity_status": "intact", "metadata_integrity_status": "intact",
+        "archive_status": "included_checksum_verified",
+    }
+    history = [{
+        "manifest": {
+            "plan_id": "plan-a",
+            "indicators": [{
+                "indicator_id": "OUT-01",
+                "observations": [{
+                    "date": "2026-11-20",
+                    "reviewed_attachments": [{
+                        "attachment_id": "att-001", "filename": "register.pdf",
+                        "media_type": "application/pdf", "sha256": "a" * 64,
+                    }],
+                    "correction_history": [],
+                }],
+            }],
+        },
+    }]
+    assert _assert_export_attachment_references(history, [attachment]) == 1
+
+
+def test_export_verifier_rejects_reviewed_attachment_metadata_mismatch() -> None:
+    from heatadapt.monitoring_export import (
+        MonitoringExportError, _assert_export_attachment_references,
+    )
+
+    attachment = {
+        "attachment_id": "att-001", "plan_id": "plan-a", "indicator_id": "OUT-01",
+        "observation_date": "2026-11-20", "filename": "register.pdf",
+        "media_type": "application/pdf", "sha256": "b" * 64,
+        "integrity_status": "intact", "metadata_integrity_status": "intact",
+        "archive_status": "included_checksum_verified",
+    }
+    history = [{
+        "manifest": {
+            "plan_id": "plan-a",
+            "indicators": [{
+                "indicator_id": "OUT-01",
+                "observations": [{
+                    "date": "2026-11-20",
+                    "reviewed_attachments": [{
+                        "attachment_id": "att-001", "filename": "register.pdf",
+                        "media_type": "application/pdf", "sha256": "a" * 64,
+                    }],
+                    "correction_history": [],
+                }],
+            }],
+        },
+    }]
+    with pytest.raises(MonitoringExportError, match="mismatched sha256"):
+        _assert_export_attachment_references(history, [attachment])
