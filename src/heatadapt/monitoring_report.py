@@ -455,10 +455,6 @@ def _assert_report_alert_reviews(
 def _assert_report_import_batches(
     batches: list[dict[str, Any]], history: list[dict[str, Any]], plan_id: str,
 ) -> None:
-    known_indicators = {
-        item.get("indicator_id") for item in history[-1]["manifest"].get("indicators", [])
-        if isinstance(item, dict)
-    }
     seen: set[str] = set()
     events_by_version = {event["version"]: event for event in history}
     for batch in batches:
@@ -478,6 +474,31 @@ def _assert_report_import_batches(
         ):
             raise ValueError("PDF import batch provenance is inconsistent")
         seen.add(batch_id)
+        for timestamp_field in ("created_at", "expires_at"):
+            try:
+                parsed = datetime.fromisoformat(
+                    str(batch[timestamp_field]).replace("Z", "+00:00")
+                )
+            except (KeyError, ValueError) as error:
+                raise ValueError(
+                    f"PDF import batch {timestamp_field} timestamp is invalid"
+                ) from error
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise ValueError(
+                    f"PDF import batch {timestamp_field} timestamp must include a timezone"
+                )
+        preview_rows_list = preview.get("rows")
+        if not isinstance(preview_rows_list, list):
+            raise ValueError("PDF import batch preview rows are invalid")
+        row_numbers = [
+            row.get("row_number") for row in preview_rows_list if isinstance(row, dict)
+        ]
+        if (
+            len(row_numbers) != len(preview_rows_list)
+            or any(not isinstance(number, int) or isinstance(number, bool) for number in row_numbers)
+            or len(set(row_numbers)) != len(row_numbers)
+        ):
+            raise ValueError("PDF import batch preview row numbers are invalid")
         if batch.get("status") == "committed":
             receipt = preview.get("commit_receipt")
             if not isinstance(receipt, dict):
@@ -486,8 +507,13 @@ def _assert_report_import_batches(
             selected = receipt.get("selected_row_numbers")
             if (
                 not isinstance(version, int) or isinstance(version, bool)
+                or version != preview.get("plan_version", 0) + 1
                 or version not in events_by_version
                 or receipt.get("committed_record_hash") != events_by_version[version].get("event_hash")
+                or not isinstance(batch.get("committed_by"), str)
+                or not batch["committed_by"].strip()
+                or not isinstance(batch.get("commit_note"), str)
+                or not batch["commit_note"].strip()
                 or not isinstance(selected, list) or not selected
                 or any(not isinstance(number, int) or isinstance(number, bool) for number in selected)
                 or len(set(selected)) != len(selected)
@@ -536,8 +562,25 @@ def _assert_report_import_batches(
                     raise ValueError(
                         f"PDF import receipt row {row_number} does not match committed history"
                     )
+            try:
+                committed_at = datetime.fromisoformat(
+                    str(batch["committed_at"]).replace("Z", "+00:00")
+                )
+            except (KeyError, ValueError) as error:
+                raise ValueError("PDF import commit timestamp is invalid") from error
+            if committed_at.tzinfo is None or committed_at.utcoffset() is None:
+                raise ValueError("PDF import commit timestamp must include a timezone")
+            event_time = datetime.fromisoformat(
+                str(events_by_version[version]["recorded_at"]).replace("Z", "+00:00")
+            )
+            if committed_at != event_time:
+                raise ValueError("PDF import commit time differs from its history event")
         elif preview.get("commit_receipt") is not None:
             raise ValueError("PDF non-committed import batch contains a commit receipt")
+        elif batch.get("status") == "cancelled":
+            for field in ("cancelled_at", "cancelled_by", "cancellation_reason"):
+                if not isinstance(batch.get(field), str) or not batch[field].strip():
+                    raise ValueError("PDF cancelled import batch metadata is incomplete")
 
 def _assert_report_plan_snapshot_identity(
     record: dict[str, Any], history: list[dict[str, Any]],
