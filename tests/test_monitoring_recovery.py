@@ -858,3 +858,135 @@ def test_review_decision_history_rejects_timezone_naive_timestamp(
     assert len(failures) == 1
     assert "must include timezone" in failures[0]["detail"]
 
+def test_correction_history_links_first_correction_to_prior_revision() -> None:
+    from heatadapt.monitoring_recovery import _correction_history_errors
+    from heatadapt.monitoring_store import _canonical
+
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    original = {
+        "date": "2026-11-20", "value": 12.5,
+        "source_reference": "field-sheet-1",
+        "verification_method": "manual reading",
+        "verification_status": "recorded_unverified",
+        "reviewed_attachments": [],
+    }
+    corrected = {
+        **original,
+        "value": 13.0,
+        "source_reference": "field-sheet-2",
+        "verification_method": "calibrated reading",
+        "verification_status": "recorded_unverified",
+        "reviewed_by": "Reviewer A",
+        "reviewed_at": "2026-11-24T10:00:00+00:00",
+        "review_notes": "Corrected; new evidence requires independent review. Updated field sheet.",
+        "review_checklist": checklist,
+        "correction_history": [{
+            "previous_value": 12.5,
+            "corrected_value": 13.0,
+            "previous_source_reference": "field-sheet-1",
+            "corrected_source_reference": "field-sheet-2",
+            "previous_verification_method": "manual reading",
+            "corrected_method": "calibrated reading",
+            "corrected_by": "Reviewer A",
+            "corrected_at": "2026-11-24T10:00:00+00:00",
+            "reason": "Updated field sheet",
+            "previous_verification_status": "recorded_unverified",
+            "review_checklist": checklist,
+            "previous_reviewed_attachments": [],
+        }],
+    }
+    manifests = [
+        {"indicators": [{"indicator_id": "heat", "observations": [original]}]},
+        {"indicators": [{"indicator_id": "heat", "observations": [corrected]}]},
+    ]
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.execute(
+        "CREATE TABLE events (plan_id TEXT, version INTEGER, manifest_json TEXT, recorded_at TEXT)"
+    )
+    connection.executemany(
+        "INSERT INTO events VALUES (?, ?, ?, ?)",
+        [
+            ("plan-correction", 1, _canonical(manifests[0]), "2026-11-24T09:00:00+00:00"),
+            ("plan-correction", 2, _canonical(manifests[1]), "2026-11-24T10:01:00+00:00"),
+        ],
+    )
+    events = connection.execute("SELECT * FROM events ORDER BY version").fetchall()
+
+    assert _correction_history_errors(events) == []
+    connection.close()
+
+
+def test_correction_history_rejects_prior_value_mismatch_even_when_current_value_matches() -> None:
+    from heatadapt.monitoring_recovery import _correction_history_errors
+    from heatadapt.monitoring_store import _canonical
+
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    original = {
+        "date": "2026-11-20", "value": 12.5,
+        "source_reference": "field-sheet-1",
+        "verification_method": "manual reading",
+        "verification_status": "recorded_unverified",
+        "reviewed_attachments": [],
+    }
+    corrected = {
+        **original,
+        "value": 13.0,
+        "source_reference": "field-sheet-2",
+        "verification_method": "calibrated reading",
+        "verification_status": "recorded_unverified",
+        "reviewed_by": "Reviewer A",
+        "reviewed_at": "2026-11-24T10:00:00+00:00",
+        "review_notes": "Corrected; new evidence requires independent review. Updated field sheet.",
+        "review_checklist": checklist,
+        "correction_history": [{
+            "previous_value": 99.0,
+            "corrected_value": 13.0,
+            "previous_source_reference": "field-sheet-1",
+            "corrected_source_reference": "field-sheet-2",
+            "previous_verification_method": "manual reading",
+            "corrected_method": "calibrated reading",
+            "corrected_by": "Reviewer A",
+            "corrected_at": "2026-11-24T10:00:00+00:00",
+            "reason": "Updated field sheet",
+            "previous_verification_status": "recorded_unverified",
+            "review_checklist": checklist,
+            "previous_reviewed_attachments": [],
+        }],
+    }
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.execute(
+        "CREATE TABLE events (plan_id TEXT, version INTEGER, manifest_json TEXT, recorded_at TEXT)"
+    )
+    connection.executemany(
+        "INSERT INTO events VALUES (?, ?, ?, ?)",
+        [
+            ("plan-correction-bad", 1, _canonical({"indicators": [
+                {"indicator_id": "heat", "observations": [original]}
+            ]}), "2026-11-24T09:00:00+00:00"),
+            ("plan-correction-bad", 2, _canonical({"indicators": [
+                {"indicator_id": "heat", "observations": [corrected]}
+            ]}), "2026-11-24T10:01:00+00:00"),
+        ],
+    )
+    events = connection.execute("SELECT * FROM events ORDER BY version").fetchall()
+    failures = _correction_history_errors(events)
+
+    assert len(failures) == 1
+    assert failures[0]["type"] == "correction_history"
+    assert "previous_value" in failures[0]["detail"]
+    connection.close()
+
