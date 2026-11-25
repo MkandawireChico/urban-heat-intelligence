@@ -705,3 +705,10 @@ Coverage indicates whether an observation has an attachment. It does not establi
 PDF generation now runs the same semantic reviewer-decision and correction-history checks used by coordinated recovery verification. It checks sequential history revisions, reviewer attribution, timezone-aware review timestamps, decision transitions, correction chronology and independent review after correction. A hash-valid history with inconsistent reviewer or correction semantics is rejected before report rendering.
 
 The PDF therefore does not present an internally inconsistent decision trail as a valid report. This check does not authenticate reviewer identities.
+
+
+### PDF attachment snapshot inventory
+
+The PDF now includes a captured attachment inventory with observation linkage, original filename, media type, byte size, SHA-256 and integrity state. Before rendering, every reviewed attachment reference and every correction's prior attachment reference across retained history must match the same frozen evidence snapshot. The match includes plan, indicator, observation date, filename, media type and checksum. Referenced files must have intact captured bytes and intact metadata history.
+
+Unreviewed attachments are still listed with their own integrity state. A listed attachment is not automatically treated as reviewed evidence. The report snapshot remains a separately captured evidence snapshot because the monitoring and evidence stores do not share one atomic database transaction.
