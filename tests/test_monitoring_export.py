@@ -548,8 +548,8 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
     ).status_code == 201
 
     csv_content = (
-        "plan_id,indicator_id,date,value,source_reference,verification_method,notes\\n"
-        f"{plan_id},OUT-01,2026-11-21,18,site-register:page-5,Field count,Imported row\\n"
+        "plan_id,indicator_id,date,value,source_reference,verification_method,notes\n"
+        f"{plan_id},OUT-01,2026-11-21,18,site-register:page-5,Field count,Imported row\n"
     ).encode("utf-8")
     preview_response = client.post(
         "/api/v1/monitoring-imports/preview",
@@ -733,7 +733,7 @@ def test_export_verifier_rejects_commit_receipt_not_linked_to_history_even_after
     batches = json.loads(entries["audit/import-batches.json"])
     batches["batches"][0]["preview"]["commit_receipt"]["committed_version"] = 3
     entries["audit/import-batches.json"] = (
-        json.dumps(batches, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(batches, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     decisions = json.loads(entries["audit/reviewer-decisions.json"])
     export_manifest = json.loads(entries["audit/export-manifest.json"])
@@ -759,7 +759,7 @@ def test_export_verifier_rejects_commit_receipt_not_linked_to_history_even_after
     }
     export_manifest["checksums_sha256"] = checksums
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     package_checksums = {
         **checksums,
@@ -768,7 +768,7 @@ def test_export_verifier_rejects_commit_receipt_not_linked_to_history_even_after
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "receipt-history-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
