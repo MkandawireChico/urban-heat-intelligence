@@ -663,3 +663,10 @@ Recovery verification treats a correction as a return to an unverified state, no
 ### Correction and attachment chronology checks
 
 Recovery validation now requires each correction to follow the reviewed decision it supersedes. Repeated corrections must have strictly increasing timezone-aware timestamps. For reviewed attachment references, the recorded checksum-verification time must not be later than the review or correction that relies on the attachment. These checks establish chronology within the saved records only. They do not authenticate the person, source file, clock or measurement.
+
+
+### Audit export correction and review consistency
+
+The portable audit-export verifier now checks correction and reviewer-decision semantics across every exported plan revision, in addition to verifying event hashes and the current record snapshot. It rejects corrections that do not match the prior observation state, rewritten or removed correction history, invalid correction ordering, and post-correction approvals that reuse the correction author's identity or fail the independent-review checklist. A valid hash chain alone is not sufficient to establish a coherent review history.
+
+Reviewer names remain operator-entered and are not authenticated. These checks establish internal consistency across retained records, not reviewer identity, source authenticity or measurement accuracy.
