@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import sqlite3
 from collections.abc import Iterator
@@ -522,6 +523,90 @@ def cancel_monitoring_import(
     return result
 
 
+def _validate_import_preview_for_commit(
+    preview: Any, batch_plan_id: str, batch_sha256: str, expected_version: int,
+) -> set[int]:
+    """Validate the complete persisted preview before selected rows enter a plan."""
+    if not isinstance(preview, dict):
+        raise MonitoringRecordConflict("Persisted import preview is not an object")
+    if (
+        preview.get("record_type") != "monitoring_csv_import_preview"
+        or preview.get("plan_id") != batch_plan_id
+        or preview.get("plan_version") != expected_version
+        or preview.get("csv_sha256") != batch_sha256
+        or len(batch_sha256) != 64
+        or any(character not in "0123456789abcdef" for character in batch_sha256)
+    ):
+        raise MonitoringRecordConflict("Persisted import preview provenance is inconsistent")
+    rows = preview.get("rows")
+    if not isinstance(rows, list) or not rows:
+        raise MonitoringRecordConflict("Persisted import preview has no row inventory")
+    if (
+        preview.get("row_count") != len(rows)
+        or isinstance(preview.get("row_count"), bool)
+        or not isinstance(preview.get("valid_row_count"), int)
+        or isinstance(preview.get("valid_row_count"), bool)
+        or not isinstance(preview.get("rejected_row_count"), int)
+        or isinstance(preview.get("rejected_row_count"), bool)
+    ):
+        raise MonitoringRecordConflict("Persisted import preview row counts are inconsistent")
+    row_numbers: set[int] = set()
+    valid_numbers: set[int] = set()
+    rejected_count = 0
+    for row in rows:
+        if not isinstance(row, dict):
+            raise MonitoringRecordConflict("Persisted import preview contains an invalid row")
+        number = row.get("row_number")
+        if (
+            not isinstance(number, int) or isinstance(number, bool)
+            or number < 2 or number in row_numbers
+        ):
+            raise MonitoringRecordConflict("Persisted import preview row numbers are invalid")
+        row_numbers.add(number)
+        status = row.get("status")
+        errors = row.get("errors")
+        if not isinstance(errors, list) or any(not isinstance(error, str) for error in errors):
+            raise MonitoringRecordConflict("Persisted import preview row errors are invalid")
+        if status == "valid":
+            value = row.get("value")
+            try:
+                from datetime import date
+                parsed_date = date.fromisoformat(str(row.get("date", "")))
+            except ValueError as error:
+                raise MonitoringRecordConflict("Valid preview row has an invalid date") from error
+            if (
+                parsed_date.isoformat() != row.get("date")
+                or row.get("plan_id") != batch_plan_id
+                or not isinstance(row.get("indicator_id"), str)
+                or not row["indicator_id"].strip()
+                or not isinstance(value, (int, float))
+                or isinstance(value, bool)
+                or not math.isfinite(float(value))
+                or not isinstance(row.get("source_reference"), str)
+                or not row["source_reference"].strip()
+                or not isinstance(row.get("verification_method"), str)
+                or not row["verification_method"].strip()
+                or errors
+            ):
+                raise MonitoringRecordConflict("Valid preview row content is inconsistent")
+            valid_numbers.add(number)
+        elif status == "rejected":
+            if not errors:
+                raise MonitoringRecordConflict("Rejected preview row has no rejection reason")
+            rejected_count += 1
+        else:
+            raise MonitoringRecordConflict("Persisted import preview contains an unknown row status")
+    if (
+        len(valid_numbers) != preview["valid_row_count"]
+        or rejected_count != preview["rejected_row_count"]
+        or len(rows) != preview["valid_row_count"] + preview["rejected_row_count"]
+        or preview.get("status") != ("ready_for_review" if valid_numbers else "hold")
+        or not valid_numbers
+    ):
+        raise MonitoringRecordConflict("Persisted import preview summary is inconsistent")
+    return valid_numbers
+
+
 def commit_monitoring_import_record(
     plan_id: str,
     manifest: dict[str, Any],
@@ -570,22 +655,16 @@ def commit_monitoring_import_record(
             )
         previous_manifest = json.loads(current["manifest_json"])
         _validate_observation_changes(previous_manifest, manifest)
-        preview = json.loads(batch["preview_json"])
-        preview_rows = preview.get("rows")
+        try:
+            preview = json.loads(batch["preview_json"])
+        except (TypeError, ValueError) as error:
+            raise MonitoringRecordConflict("Persisted import preview is unreadable") from error
+        valid_row_numbers = _validate_import_preview_for_commit(
+            preview, plan_id, batch["csv_sha256"], expected_version,
+        )
         selected_numbers = selected_row_numbers
-        valid_row_numbers = {
-            item.get("row_number") for item in preview_rows
-            if isinstance(item, dict)
-            and isinstance(item.get("row_number"), int)
-            and not isinstance(item.get("row_number"), bool)
-            and item.get("status") == "valid"
-        } if isinstance(preview_rows, list) else set()
         if (
-            preview.get("record_type") != "monitoring_csv_import_preview"
-            or preview.get("plan_id") != plan_id
-            or preview.get("plan_version") != expected_version
-            or preview.get("csv_sha256") != batch["csv_sha256"]
-            or not isinstance(selected_numbers, list)
+            not isinstance(selected_numbers, list)
             or not selected_numbers
             or any(
                 not isinstance(number, int) or isinstance(number, bool)
