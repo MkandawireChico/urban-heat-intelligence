@@ -270,7 +270,7 @@ def test_verifier_separates_valid_package_checksums_from_broken_plan_history(
     export_manifest["checksums_sha256"] = checksums
     export_manifest["entry_count_excluding_export_manifest_and_checksums"] = len(checksums)
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + chr(10)
     ).encode("utf-8")
     package_checksums = {
         **checksums,
@@ -279,7 +279,7 @@ def test_verifier_separates_valid_package_checksums_from_broken_plan_history(
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}{chr(10)}" for digest, name in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "history-tampered-but-checksummed.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -344,7 +344,7 @@ def test_export_verifier_rejects_snapshot_id_mismatch_even_with_rebuilt_checksum
     export_manifest = json.loads(entries["audit/export-manifest.json"])
     export_manifest["snapshot_id"] = "0" * 64
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + chr(10)
     ).encode("utf-8")
     checksums = {
         name: hashlib.sha256(content).hexdigest()
@@ -358,7 +358,7 @@ def test_export_verifier_rejects_snapshot_id_mismatch_even_with_rebuilt_checksum
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}{chr(10)}" for digest, name in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "snapshot-id-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -515,7 +515,7 @@ def test_export_verifier_rejects_evidence_inventory_tampering_after_package_reha
     }
     export_manifest["checksums_sha256"] = checksums
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + chr(10)
     ).encode("utf-8")
     package_checksums = {
         **checksums,
@@ -524,7 +524,7 @@ def test_export_verifier_rejects_evidence_inventory_tampering_after_package_reha
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}{chr(10)}" for digest, name in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "evidence-inventory-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -627,7 +627,7 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
     }
     export_manifest["checksums_sha256"] = checksums
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + chr(10)
     ).encode("utf-8")
     package_checksums = {
         **checksums,
@@ -636,7 +636,7 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}{chr(10)}" for digest, name in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "import-batch-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -669,7 +669,7 @@ def test_export_verifier_rejects_alert_review_tampering_after_package_rehash(
     decisions = json.loads(entries["audit/reviewer-decisions.json"])
     decisions["latest_alert_review_dispositions"][0]["notes"] = "Altered review note"
     entries["audit/reviewer-decisions.json"] = (
-        json.dumps(decisions, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+        json.dumps(decisions, sort_keys=True, indent=2, ensure_ascii=False) + chr(10)
     ).encode("utf-8")
     export_manifest = json.loads(entries["audit/export-manifest.json"])
     checksums = {
@@ -679,7 +679,7 @@ def test_export_verifier_rejects_alert_review_tampering_after_package_rehash(
     }
     export_manifest["checksums_sha256"] = checksums
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + chr(10)
     ).encode("utf-8")
     package_checksums = {
         **checksums,
@@ -688,7 +688,7 @@ def test_export_verifier_rejects_alert_review_tampering_after_package_rehash(
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}{chr(10)}" for digest, name in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "alert-review-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -759,7 +759,7 @@ def test_export_verifier_rejects_commit_receipt_not_linked_to_history_even_after
     }
     export_manifest["checksums_sha256"] = checksums
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + chr(10)
     ).encode("utf-8")
     package_checksums = {
         **checksums,
@@ -768,7 +768,7 @@ def test_export_verifier_rejects_commit_receipt_not_linked_to_history_even_after
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}{chr(10)}" for digest, name in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "receipt-history-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -1150,7 +1150,7 @@ def test_export_verifier_rejects_integrity_report_drift_after_package_rehash(
     export_manifest["checksums_sha256"] = checksums
     export_manifest["entry_count_excluding_export_manifest_and_checksums"] = len(checksums)
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + chr(10)
     ).encode("utf-8")
     package_checksums = {
         **checksums,
@@ -1159,7 +1159,7 @@ def test_export_verifier_rejects_integrity_report_drift_after_package_rehash(
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}{chr(10)}" for digest, name in sorted(package_checksums.items())
     ).encode("utf-8")
 
     tampered_path = tmp_path / "rehash-integrity-report.zip"
@@ -1193,7 +1193,7 @@ def test_export_verifier_rejects_timezone_naive_alert_review_after_rehash(
     decisions = json.loads(entries["audit/reviewer-decisions.json"])
     decisions["latest_alert_review_dispositions"][0]["reviewed_at"] = "2026-11-25T10:00:00"
     entries["audit/reviewer-decisions.json"] = (
-        json.dumps(decisions, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(decisions, sort_keys=True, indent=2, ensure_ascii=False) + chr(10)
     ).encode("utf-8")
     export_manifest = json.loads(entries["audit/export-manifest.json"])
     package_checksums = {
@@ -1203,10 +1203,10 @@ def test_export_verifier_rejects_timezone_naive_alert_review_after_rehash(
     }
     export_manifest["checksums_sha256"] = package_checksums
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + chr(10)
     ).encode("utf-8")
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}{chr(10)}" for digest, name in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "naive-review-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
