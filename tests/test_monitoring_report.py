@@ -773,3 +773,66 @@ def test_pdf_history_verifies_every_retained_revision_hash_and_link() -> None:
     broken_link[2]["previous_hash"] = "f" * 64
     with pytest.raises(ValueError, match="previous-hash chain"):
         _assert_report_record_matches_history(record, broken_link)
+
+
+def test_pdf_alert_review_must_match_plan_indicator_and_reviewer_metadata() -> None:
+    from heatadapt.monitoring_report import _assert_report_alert_reviews
+
+    manifest = {"indicators": [{"indicator_id": "OUT-01"}]}
+    valid = {
+        "review_id": 4, "alert_id": "alert-1", "plan_id": "plan-a",
+        "indicator_id": "OUT-01", "disposition": "action_required",
+        "reviewer": "Reviewer A", "notes": "Follow up with site team.",
+        "reviewed_at": "2026-11-22T10:00:00+00:00",
+    }
+    _assert_report_alert_reviews([valid], "plan-a", manifest)
+    invalid = {**valid, "indicator_id": "UNKNOWN"}
+    with pytest.raises(ValueError, match="alert review metadata"):
+        _assert_report_alert_reviews([invalid], "plan-a", manifest)
+    naive = {**valid, "reviewed_at": "2026-11-22T10:00:00"}
+    with pytest.raises(ValueError, match="must include a timezone"):
+        _assert_report_alert_reviews([naive], "plan-a", manifest)
+
+
+def test_pdf_import_receipt_must_reconcile_each_selected_preview_row() -> None:
+    from heatadapt.monitoring_report import _assert_report_import_batches
+
+    plan_id = "import-report-plan"
+    batch_id = "batch-01"
+    digest = "a" * 64
+    source_row = {
+        "row_number": 2, "status": "valid", "indicator_id": "OUT-01",
+        "date": "2026-11-20", "value": 12,
+        "source_reference": "register:page-2",
+        "verification_method": "Visual register check",
+    }
+    preview = {
+        "record_type": "monitoring_csv_import_preview", "plan_id": plan_id,
+        "csv_sha256": digest, "rows": [source_row],
+        "commit_receipt": {
+            "committed_version": 2, "committed_record_hash": "b" * 64,
+            "selected_row_numbers": [2], "imported_observation_count": 1,
+        },
+    }
+    observation = {
+        "date": source_row["date"], "value": source_row["value"],
+        "source_reference": source_row["source_reference"],
+        "verification_method": f"CSV import {batch_id} (SHA-256 {digest}); Visual register check",
+        "verification_status": "recorded_unverified",
+        "notes": "CSV row 2 approved by Reviewer A: Checked source.",
+    }
+    history = [
+        {"version": 1, "event_hash": "c" * 64, "manifest": {"indicators": []}},
+        {"version": 2, "event_hash": "b" * 64, "manifest": {
+            "indicators": [{"indicator_id": "OUT-01", "observations": [observation]}],
+        }},
+    ]
+    batch = {
+        "batch_id": batch_id, "plan_id": plan_id, "csv_sha256": digest,
+        "preview": preview, "status": "committed",
+        "committed_by": "Reviewer A", "commit_note": "Checked source.",
+    }
+    _assert_report_import_batches([batch], history, plan_id)
+    bad_history = [history[0], {**history[1], "manifest": {"indicators": []}}]
+    with pytest.raises(ValueError, match="does not match committed history"):
+        _assert_report_import_batches([batch], bad_history, plan_id)
