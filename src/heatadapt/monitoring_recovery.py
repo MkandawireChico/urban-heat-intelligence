@@ -290,9 +290,11 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 preview_rows = preview.get("rows")
                 if (
                     not isinstance(receipt, dict)
-                    or receipt.get("committed_version") != preview.get("plan_version", 0) + 1
+                    or not isinstance(preview.get("plan_version"), int)
+                or receipt.get("committed_version") != preview["plan_version"] + 1
                     or not isinstance(receipt.get("committed_record_hash"), str)
                     or len(receipt["committed_record_hash"]) != 64
+                    or any(char not in "0123456789abcdef" for char in receipt["committed_record_hash"])
                     or not isinstance(selected_numbers, list)
                     or not selected_numbers
                     or any(not isinstance(number, int) or isinstance(number, bool) for number in selected_numbers)
