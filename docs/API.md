@@ -389,3 +389,6 @@ Staged CSV import previews expire 30 days after creation. The preview response a
 
 
 Cancel a pending CSV preview with `POST /api/v1/monitoring-imports/{batch_id}/cancel` and JSON fields `reviewer` and `reason`. Both fields are required. The response includes `cancelled_at`, `cancelled_by` and `cancellation_reason`. The endpoint returns HTTP 409 for a previously cancelled, committed or expired batch. Cancellation preserves the preview and does not modify the monitoring plan version or observations. Reviewer identity is entered by the caller and is not authenticated by the current API.
+
+
+A pending import preview is returned with status `superseded` when its captured `preview.plan_version` no longer matches the current monitoring plan version. This state is derived at read time and retained in frozen audit snapshots. Committing a superseded preview returns HTTP 409; upload a new preview against the current plan version.
