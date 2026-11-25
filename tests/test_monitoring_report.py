@@ -403,3 +403,63 @@ def test_pdf_history_gate_rejects_review_decision_without_reviewer() -> None:
     ]
     with pytest.raises(ValueError, match="inconsistent reviewer decisions"):
         _assert_report_history_review_semantics(history, "history-plan")
+
+
+
+def test_pdf_attachment_inventory_matches_historical_correction_references() -> None:
+    from heatadapt.monitoring_report import _assert_report_attachment_inventory
+
+    attachment = {
+        "attachment_id": "evidence-01", "plan_id": "plan-a",
+        "indicator_id": "OUT-01", "observation_date": "2026-11-20",
+        "filename": "source.pdf", "media_type": "application/pdf",
+        "sha256": "a" * 64, "integrity_status": "intact",
+        "metadata_integrity_status": "intact",
+        "captured_content_sha256": "a" * 64,
+    }
+    history = [{
+        "manifest": {
+            "plan_id": "plan-a",
+            "indicators": [{
+                "indicator_id": "OUT-01",
+                "observations": [{
+                    "date": "2026-11-20", "reviewed_attachments": [],
+                    "correction_history": [{
+                        "previous_reviewed_attachments": [{
+                            "attachment_id": "evidence-01", "filename": "source.pdf",
+                            "media_type": "application/pdf", "sha256": "a" * 64,
+                        }],
+                    }],
+                }],
+            }],
+        },
+    }]
+    result = _assert_report_attachment_inventory(
+        history, {"attachment_inventory": [attachment]}, "plan-a",
+    )
+    assert result[0]["attachment_id"] == "evidence-01"
+
+
+def test_pdf_attachment_inventory_rejects_missing_historical_evidence() -> None:
+    from heatadapt.monitoring_report import _assert_report_attachment_inventory
+
+    history = [{
+        "manifest": {
+            "plan_id": "plan-a",
+            "indicators": [{
+                "indicator_id": "OUT-01",
+                "observations": [{
+                    "date": "2026-11-20",
+                    "reviewed_attachments": [{
+                        "attachment_id": "missing-evidence", "filename": "source.pdf",
+                        "media_type": "application/pdf", "sha256": "a" * 64,
+                    }],
+                    "correction_history": [],
+                }],
+            }],
+        },
+    }]
+    with pytest.raises(ValueError, match="absent from report snapshot"):
+        _assert_report_attachment_inventory(
+            history, {"attachment_inventory": []}, "plan-a",
+        )
