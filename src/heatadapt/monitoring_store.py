@@ -510,14 +510,14 @@ def cancel_monitoring_import(
             raise MonitoringRecordConflict("Expired import batches cannot be cancelled")
         if batch["status"] != "ready_for_review":
             raise MonitoringRecordConflict("Import batch is not pending review")
-        connection.execute(
+        cursor = connection.execute(
             """UPDATE monitoring_import_batches
                SET cancelled_at = ?, cancelled_by = ?, cancellation_reason = ?
                WHERE batch_id = ? AND status = 'ready_for_review'
                  AND cancelled_at IS NULL AND committed_at IS NULL""",
             (cancelled_at, reviewer.strip(), reason.strip(), batch_id),
         )
-        if connection.total_changes < 1:
+        if cursor.rowcount != 1:
             raise MonitoringRecordConflict("Import batch changed during cancellation")
     result = get_monitoring_import(batch_id)
     if result is None:
