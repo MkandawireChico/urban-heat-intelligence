@@ -865,6 +865,7 @@ def create_coordinated_backup(
 def _build_recovery_verification_report(
     *,
     outer_inventory_valid: bool,
+    outer_inventory_failures: dict[str, list[str]],
     evidence_result: dict[str, Any],
     monitoring_integrity: str,
     schema_valid: bool,
@@ -936,9 +937,7 @@ def _build_recovery_verification_report(
             "monitoring_history": history_check.get("failures", []),
             "snapshot_identity": snapshot_inventory_check.get("failures", []),
             "evidence_store": evidence_result.get("failures", []),
-            "outer_inventory": {
-                "missing_files": evidence_result.get("outer_missing_files", []),
-            },
+            "outer_inventory": outer_inventory_failures,
         },
         "limitations": limitations,
     }
@@ -1060,6 +1059,11 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
     ]
     recovery_report = _build_recovery_verification_report(
         outer_inventory_valid=inventory_valid,
+        outer_inventory_failures={
+            "missing_files": missing,
+            "unexpected_files": unexpected,
+            "checksum_or_size_mismatches": mismatches,
+        },
         evidence_result=evidence_result,
         monitoring_integrity=monitoring_integrity,
         schema_valid=schema_valid,
