@@ -180,6 +180,37 @@ def _assert_report_attachment_inventory(
             or item["byte_size"] < 0
         ):
             raise ValueError(f"Attachment {attachment_id} has invalid snapshot metadata")
+        if item.get("integrity_status") not in {
+            "intact", "missing_object", "checksum_mismatch", "unsupported_type",
+            "unreadable_object", "oversized_object", "capture_limit_exceeded",
+        }:
+            raise ValueError(f"Attachment {attachment_id} has an unknown integrity state")
+        if item.get("metadata_integrity_status") not in {
+            "intact", "missing_event", "invalid_event", "metadata_mismatch",
+        }:
+            raise ValueError(f"Attachment {attachment_id} has an unknown metadata state")
+        event_hashes = item.get("metadata_event_hashes")
+        event_count = item.get("metadata_event_count")
+        if (
+            not isinstance(event_hashes, list)
+            or not isinstance(event_count, int) or isinstance(event_count, bool)
+            or event_count != len(event_hashes)
+            or any(
+                not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None
+                for value in event_hashes
+            )
+            or not isinstance(item.get("observation_reference_exists"), bool)
+            or not isinstance(item.get("duplicate_checksum"), bool)
+        ):
+            raise ValueError(f"Attachment {attachment_id} has invalid integrity metadata")
+        captured_digest = item.get("captured_content_sha256")
+        if captured_digest is not None and (
+            not isinstance(captured_digest, str)
+            or re.fullmatch(r"[0-9a-f]{64}", captured_digest) is None
+        ):
+            raise ValueError(f"Attachment {attachment_id} has an invalid captured-content checksum")
+        if item["integrity_status"] == "intact" and captured_digest != item["sha256"]:
+            raise ValueError(f"Intact attachment {attachment_id} lacks matching captured bytes")
         by_id[attachment_id] = item
 
     identity_fields = (
@@ -365,6 +396,9 @@ def build_monitoring_pdf_report(
     attachment_inventory = _assert_report_attachment_inventory(
         history, integrity_report, record["plan_id"], record["snapshot_id"],
     )
+    for field in ("evidence_snapshot_id", "report_snapshot_id"):
+        if record.get(field) != integrity_report.get(field):
+            raise ValueError(f"PDF record {field} does not match the captured evidence report")
     _assert_report_evidence_coverage(manifest, integrity_report)
     generated = datetime.now(UTC).isoformat()
     buffer = io.BytesIO()
