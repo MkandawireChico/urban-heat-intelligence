@@ -658,3 +658,8 @@ Staged recovery also reconciles attachments embedded in correction history. When
 ### Independent review after a correction
 
 Recovery verification treats a correction as a return to an unverified state, not as acceptance of the corrected measurement. A later verified or rejected decision must have a timezone-aware timestamp later than the correction, identify a reviewer different from the correction author, and include a complete evidence checklist. Reviewed attachment references from the later event are reconciled against the restored evidence store, while attachments retained by earlier reviews and correction history are checked separately. This is a recovery-integrity rule; it does not authenticate reviewer identities or establish measurement truth.
+
+
+### Correction and attachment chronology checks
+
+Recovery validation now requires each correction to follow the reviewed decision it supersedes. Repeated corrections must have strictly increasing timezone-aware timestamps. For reviewed attachment references, the recorded checksum-verification time must not be later than the review or correction that relies on the attachment. These checks establish chronology within the saved records only. They do not authenticate the person, source file, clock or measurement.
