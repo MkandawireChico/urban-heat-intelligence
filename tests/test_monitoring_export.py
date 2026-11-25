@@ -792,8 +792,8 @@ def test_audit_export_preserves_expired_pending_import_state(tmp_path, monkeypat
         "/api/v1/monitoring-imports/preview",
         files={"file": (
             "expired.csv",
-            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
-            f"{plan_id},OUT-01,2026-11-22,9,register,Count\\n",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+            f"{plan_id},OUT-01,2026-11-22,9,register,Count\n",
             "text/csv",
         )},
     ).json()
