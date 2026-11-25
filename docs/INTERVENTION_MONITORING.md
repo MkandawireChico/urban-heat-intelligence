@@ -719,3 +719,10 @@ Unreviewed attachments are still listed with their own integrity state. A listed
 PDF and ZIP exports now use the same evidence snapshot identity and combined report snapshot ID. PDF generation recomputes the evidence digest from the full captured attachment identity rows, in their canonical capture order, and verifies the digest against the plan snapshot. The PDF inventory exposes attachment ID, observation, filename, media type, byte size, checksum, file integrity and metadata integrity. The ZIP verifier independently checks the same evidence inventory digest and archived bytes.
 
 A regression test now uploads a source attachment before generating both formats, then checks matching snapshot identifiers and the ZIP's attachment manifest and archived object. This validates shared snapshot identity and archive inclusion, not source authenticity or measurement accuracy.
+
+
+### Post-capture attachment deletion and replacement
+
+PDF and ZIP report generation use the bytes captured during evidence snapshot creation. They do not reopen the live content-addressed object after the snapshot has been captured. A later deletion or replacement of the stored object therefore does not silently substitute different bytes into the same report. The captured checksum and snapshot identifiers continue to describe the bytes read at capture time. A later report request performs a new capture and will flag a missing or changed object.
+
+Regression coverage simulates both deletion and replacement after capture for PDF and ZIP generation. The ZIP test checks the archived bytes against the original captured content. The PDF test checks its inventory retains the original captured checksum and integrity state. This does not make the two underlying databases part of one atomic transaction.
