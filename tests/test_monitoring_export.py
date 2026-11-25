@@ -586,11 +586,11 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
     }
     connection.execute(
         """INSERT INTO monitoring_import_batches
-        (batch_id, plan_id, csv_sha256, preview_json, status, created_at)
-        VALUES (?, ?, ?, ?, 'ready_for_review', ?)""",
+        (batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at)
+        VALUES (?, ?, ?, ?, 'ready_for_review', ?, ?)""",
         (
             "batch-other-plan", "unrelated-plan", other_digest, json.dumps(other_preview),
-            "2026-11-25T12:00:00+00:00",
+            "2026-11-25T12:00:00+00:00", "2026-12-25T12:00:00+00:00",
         ),
     )
     connection.commit()
