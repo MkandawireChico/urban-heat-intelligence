@@ -539,8 +539,83 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                 datetime.fromisoformat(batch["committed_at"].replace("Z", "+00:00"))
             except ValueError as error:
                 raise MonitoringExportError(
-                "Committed import batch timestamp is invalid"
-            ) from error
+                    "Committed import batch timestamp is invalid"
+                ) from error
+            receipt = preview.get("commit_receipt")
+            selected_numbers = (
+                receipt.get("selected_row_numbers") if isinstance(receipt, dict) else None
+            )
+            preview_rows = preview.get("rows")
+            if (
+                not isinstance(receipt, dict)
+                or receipt.get("committed_version") != preview.get("plan_version", 0) + 1
+                or not isinstance(receipt.get("committed_record_hash"), str)
+                or re.fullmatch(r"[0-9a-f]{64}", receipt["committed_record_hash"]) is None
+                or not isinstance(selected_numbers, list)
+                or not selected_numbers
+                or any(not isinstance(number, int) or isinstance(number, bool) for number in selected_numbers)
+                or len(set(selected_numbers)) != len(selected_numbers)
+                or receipt.get("imported_observation_count") != len(selected_numbers)
+                or not isinstance(preview_rows, list)
+            ):
+                raise MonitoringExportError("Committed import batch receipt is invalid")
+            valid_rows = {
+                row.get("row_number"): row for row in preview_rows
+                if isinstance(row, dict) and row.get("status") == "valid"
+            }
+            if any(number not in valid_rows for number in selected_numbers):
+                raise MonitoringExportError("Import receipt selects rows absent from the saved preview")
+            committed_event = next(
+                (
+                    event for event in history
+                    if isinstance(event, dict)
+                    and event.get("version") == receipt["committed_version"]
+                ),
+                None,
+            )
+            if (
+                committed_event is None
+                or committed_event.get("action") != "updated"
+                or committed_event.get("event_hash") != receipt["committed_record_hash"]
+                or committed_event.get("recorded_at") != batch["committed_at"]
+            ):
+                raise MonitoringExportError(
+                    "Committed import receipt does not match plan history"
+                )
+            committed_manifest = committed_event.get("manifest")
+            if not isinstance(committed_manifest, dict):
+                raise MonitoringExportError("Committed import history manifest is invalid")
+            committed_indicators = {
+                item.get("indicator_id"): item
+                for item in committed_manifest.get("indicators", [])
+                if isinstance(item, dict)
+            }
+            for row_number in selected_numbers:
+                source_row = valid_rows[row_number]
+                indicator = committed_indicators.get(source_row.get("indicator_id"))
+                observations = indicator.get("observations", []) if indicator else []
+                expected_method = (
+                    f"CSV import {batch_id} (SHA-256 {digest}); "
+                    f"{source_row.get('verification_method')}"
+                )
+                expected_note_prefix = (
+                    f"CSV row {row_number} approved by {batch['committed_by']}: "
+                    f"{batch['commit_note']}."
+                )
+                matches = [
+                    observation for observation in observations
+                    if isinstance(observation, dict)
+                    and observation.get("date") == source_row.get("date")
+                    and observation.get("value") == source_row.get("value")
+                    and observation.get("source_reference") == source_row.get("source_reference")
+                    and observation.get("verification_method") == expected_method
+                    and str(observation.get("notes") or "").startswith(expected_note_prefix)
+                    and observation.get("verification_status") == "recorded_unverified"
+                ]
+                if len(matches) != 1:
+                    raise MonitoringExportError(
+                        "Committed import rows do not reconcile with the recorded plan version"
+                    )
 
     indicator_ids = {
         item.get("indicator_id") for item in current_manifest.get("indicators", [])
