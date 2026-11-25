@@ -712,3 +712,10 @@ The PDF therefore does not present an internally inconsistent decision trail as 
 The PDF now includes a captured attachment inventory with observation linkage, original filename, media type, byte size, SHA-256 and integrity state. Before rendering, every reviewed attachment reference and every correction's prior attachment reference across retained history must match the same frozen evidence snapshot. The match includes plan, indicator, observation date, filename, media type and checksum. Referenced files must have intact captured bytes and intact metadata history.
 
 Unreviewed attachments are still listed with their own integrity state. A listed attachment is not automatically treated as reviewed evidence. The report snapshot remains a separately captured evidence snapshot because the monitoring and evidence stores do not share one atomic database transaction.
+
+
+### PDF and ZIP attachment snapshot parity
+
+PDF and ZIP exports now use the same evidence snapshot identity and combined report snapshot ID. PDF generation recomputes the evidence digest from the full captured attachment identity rows, in their canonical capture order, and verifies the digest against the plan snapshot. The PDF inventory exposes attachment ID, observation, filename, media type, byte size, checksum, file integrity and metadata integrity. The ZIP verifier independently checks the same evidence inventory digest and archived bytes.
+
+A regression test now uploads a source attachment before generating both formats, then checks matching snapshot identifiers and the ZIP's attachment manifest and archived object. This validates shared snapshot identity and archive inclusion, not source authenticity or measurement accuracy.
