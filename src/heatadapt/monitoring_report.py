@@ -416,12 +416,115 @@ def _assert_report_record_matches_history(
     ):
         raise ValueError("PDF record content does not match the latest frozen history event")
 
+def _assert_report_alert_reviews(
+    reviews: list[dict[str, Any]], plan_id: str, manifest: dict[str, Any],
+) -> None:
+    indicator_ids = {
+        item.get("indicator_id") for item in manifest.get("indicators", [])
+        if isinstance(item, dict)
+    }
+    seen_alerts: set[str] = set()
+    seen_review_ids: set[int] = set()
+    for review in reviews:
+        if not isinstance(review, dict):
+            raise ValueError("PDF alert review inventory contains an invalid row")
+        alert_id = review.get("alert_id")
+        review_id = review.get("review_id")
+        if (
+            review.get("plan_id") != plan_id
+            or not isinstance(alert_id, str) or not alert_id
+            or alert_id in seen_alerts
+            or not isinstance(review_id, int) or isinstance(review_id, bool)
+            or review_id < 1 or review_id in seen_review_ids
+            or review.get("indicator_id") not in indicator_ids
+            or review.get("disposition") not in {"reviewed", "action_required", "not_applicable"}
+            or not isinstance(review.get("reviewer"), str) or not review["reviewer"].strip()
+            or not isinstance(review.get("notes"), str) or not review["notes"].strip()
+        ):
+            raise ValueError("PDF alert review metadata is inconsistent with the frozen plan")
+        try:
+            reviewed_at = datetime.fromisoformat(str(review["reviewed_at"]).replace("Z", "+00:00"))
+        except (KeyError, ValueError) as error:
+            raise ValueError("PDF alert review timestamp is invalid") from error
+        if reviewed_at.tzinfo is None or reviewed_at.utcoffset() is None:
+            raise ValueError("PDF alert review timestamp must include a timezone")
+        seen_alerts.add(alert_id)
+        seen_review_ids.add(review_id)
+
+
+def _assert_report_import_batches(
+    batches: list[dict[str, Any]], history: list[dict[str, Any]], plan_id: str,
+) -> None:
+    known_indicators = {
+        item.get("indicator_id") for item in history[-1]["manifest"].get("indicators", [])
+        if isinstance(item, dict)
+    }
+    seen: set[str] = set()
+    events_by_version = {event["version"]: event for event in history}
+    for batch in batches:
+        if not isinstance(batch, dict):
+            raise ValueError("PDF import batch inventory contains an invalid row")
+        batch_id = batch.get("batch_id")
+        digest = batch.get("csv_sha256")
+        preview = batch.get("preview")
+        if (
+            not isinstance(batch_id, str) or not batch_id or batch_id in seen
+            or batch.get("plan_id") != plan_id
+            or not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+            or not isinstance(preview, dict)
+            or preview.get("record_type") != "monitoring_csv_import_preview"
+            or preview.get("plan_id") != plan_id or preview.get("csv_sha256") != digest
+            or batch.get("status") not in {"ready_for_review", "committed", "cancelled", "expired", "superseded"}
+        ):
+            raise ValueError("PDF import batch provenance is inconsistent")
+        seen.add(batch_id)
+        if batch.get("status") == "committed":
+            receipt = preview.get("commit_receipt")
+            if not isinstance(receipt, dict):
+                raise ValueError("PDF committed import batch has no commit receipt")
+            version = receipt.get("committed_version")
+            selected = receipt.get("selected_row_numbers")
+            if (
+                not isinstance(version, int) or isinstance(version, bool)
+                or version not in events_by_version
+                or receipt.get("committed_record_hash") != events_by_version[version].get("event_hash")
+                or not isinstance(selected, list) or not selected
+                or any(not isinstance(number, int) or isinstance(number, bool) for number in selected)
+                or len(set(selected)) != len(selected)
+                or receipt.get("imported_observation_count") != len(selected)
+            ):
+                raise ValueError("PDF import commit receipt does not match retained history")
+            rows = {
+                row.get("row_number"): row for row in preview.get("rows", [])
+                if isinstance(row, dict)
+            }
+            if any(number not in rows or rows[number].get("status") != "valid" for number in selected):
+                raise ValueError("PDF import receipt selects rows outside its saved preview")
+            event_manifest = events_by_version[version].get("manifest", {})
+            event_observations = [
+                observation
+                for indicator in event_manifest.get("indicators", [])
+                if isinstance(indicator, dict)
+                for observation in indicator.get("observations", [])
+                if isinstance(observation, dict)
+            ]
+            batch_observations = [
+                observation for observation in event_observations
+                if observation.get("import_batch_id") == batch_id
+                or batch_id in str(observation.get("notes", ""))
+            ]
+            if len(batch_observations) != len(selected):
+                raise ValueError("PDF import receipt observation count differs from committed history")
+        elif preview.get("commit_receipt") is not None:
+            raise ValueError("PDF non-committed import batch contains a commit receipt")
+
 def build_monitoring_pdf_report(
     record: dict[str, Any],
     history: list[dict[str, Any]],
     history_verified: bool,
     alert_reviews: list[dict[str, Any]],
     integrity_report: dict[str, Any],
+    import_batches: list[dict[str, Any]] | None = None,
 ) -> bytes:
     """Render a point-in-time PDF report without inferring target attainment."""
     manifest = record["manifest"]
@@ -431,6 +534,8 @@ def build_monitoring_pdf_report(
         raise ValueError("PDF report refuses an unverified monitoring history")
     _assert_report_record_matches_history(record, history)
     _assert_report_history_review_semantics(history, record["plan_id"])
+    _assert_report_alert_reviews(alert_reviews, record["plan_id"], manifest)
+    _assert_report_import_batches(import_batches or [], history, record["plan_id"])
     attachment_inventory = _assert_report_attachment_inventory(
         history, integrity_report, record["plan_id"], record["snapshot_id"],
     )
