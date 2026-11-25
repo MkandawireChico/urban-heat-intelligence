@@ -473,20 +473,24 @@ def commit_monitoring_import_record(
         selected_numbers = selected_row_numbers
         valid_row_numbers = {
             item.get("row_number") for item in preview_rows
-            if isinstance(item, dict) and item.get("status") == "valid"
+            if isinstance(item, dict)
+            and isinstance(item.get("row_number"), int)
+            and not isinstance(item.get("row_number"), bool)
+            and item.get("status") == "valid"
         } if isinstance(preview_rows, list) else set()
         if (
             preview.get("record_type") != "monitoring_csv_import_preview"
             or preview.get("plan_id") != plan_id
             or preview.get("plan_version") != expected_version
             or preview.get("csv_sha256") != batch["csv_sha256"]
+            or not isinstance(selected_numbers, list)
             or not selected_numbers
-            or len(set(selected_numbers)) != len(selected_numbers)
             or any(
                 not isinstance(number, int) or isinstance(number, bool)
-                or number not in valid_row_numbers
                 for number in selected_numbers
             )
+            or len(set(selected_numbers)) != len(selected_numbers)
+            or any(number not in valid_row_numbers for number in selected_numbers)
         ):
             raise MonitoringRecordConflict(
                 "Selected rows do not match the persisted import preview"
