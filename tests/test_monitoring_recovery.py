@@ -274,7 +274,7 @@ def test_monitoring_history_verifier_rejects_current_record_mismatch(tmp_path: P
     assert any(item["type"] == "current_record_mismatch" for item in result["failures"])
 
 
-def test_monitoring_history_verifier_checks_import_batch_provenance_and_state(tmp_path: Path) -> None:
+def test_monitoring_history_verifier_retains_expired_pending_import_metadata(tmp_path: Path) -> None:
     from heatadapt.monitoring_recovery import verify_monitoring_database_history
 
     database = tmp_path / "monitoring.sqlite3"
@@ -297,7 +297,7 @@ def test_monitoring_history_verifier_checks_import_batch_provenance_and_state(tm
         VALUES (?, ?, ?, ?, 'ready_for_review', ?, ?)""",
         (
             "batch-1", "plan-1", digest, json.dumps(preview),
-            "2026-11-25T10:00:00+00:00", "2026-12-25T10:00:00+00:00",
+            "2019-11-25T10:00:00+00:00", "2020-12-25T10:00:00+00:00",
         ),
     )
     connection.commit()
