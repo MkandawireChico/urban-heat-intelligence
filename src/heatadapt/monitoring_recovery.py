@@ -119,6 +119,9 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
         events_by_plan: dict[str, list[sqlite3.Row]] = {}
         for event in events:
             events_by_plan.setdefault(str(event["plan_id"]), []).append(event)
+        for plan_events in events_by_plan.values():
+            failures.extend(_correction_history_errors(plan_events))
+            failures.extend(_review_decision_history_errors(plan_events))
         record_ids = {str(record["plan_id"]) for record in records}
         record_versions = {
             str(record["plan_id"]): int(record["current_version"])
@@ -263,11 +266,25 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                         has_review = any(
                             value is not None for value in
                             (reviewed_by, reviewed_at, review_notes, checklist)
-                        ) or bool(reviewed_attachments) or bool(corrections)
-                        if status == "recorded_unverified" and has_review:
+                        ) or bool(reviewed_attachments)
+                        correction_review_valid = bool(corrections) and (
+                            isinstance(corrections[-1], dict)
+                            and reviewed_by == corrections[-1].get("corrected_by")
+                            and reviewed_at == corrections[-1].get("corrected_at")
+                            and isinstance(review_notes, str)
+                            and review_notes.startswith(
+                                "Corrected; new evidence requires independent review."
+                            )
+                            and checklist == corrections[-1].get("review_checklist")
+                        )
+                        if status == "recorded_unverified" and has_review and not correction_review_valid:
                             raise ValueError(
                                 f"{indicator_id}:{observation.get('date')}: unverified observation "
-                                "contains review or correction metadata"
+                                "contains review metadata without a matching correction"
+                            )
+                        if status == "recorded_unverified" and corrections and not correction_review_valid:
+                            raise ValueError(
+                                f"{indicator_id}:{observation.get('date')}: correction metadata is inconsistent"
                             )
                         if status in {"verified", "rejected"} and not all(
                             isinstance(value, str) and value.strip()
@@ -857,6 +874,197 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         ],
     }
 
+
+
+def _correction_history_errors(
+    events: list[sqlite3.Row],
+) -> list[dict[str, str]]:
+    """Reconcile every correction against the observation state in the prior revision."""
+    failures: list[dict[str, str]] = []
+    previous: dict[tuple[str, str], dict[str, Any]] = {}
+    checklist_keys = {
+        "source_material_examined", "site_and_date_match",
+        "indicator_and_unit_match", "method_matches_indicator",
+        "transcription_reconciled",
+    }
+    for event in events:
+        plan_id = str(event["plan_id"])
+        version = int(event["version"])
+        try:
+            manifest = json.loads(event["manifest_json"])
+            if not isinstance(manifest, dict) or not isinstance(manifest.get("indicators"), list):
+                raise ValueError("manifest indicators must be an array")
+            event_time_text = event["recorded_at"] if "recorded_at" in event.keys() else None
+            event_time = None
+            if event_time_text:
+                event_time = datetime.fromisoformat(str(event_time_text).replace("Z", "+00:00"))
+                if event_time.tzinfo is None:
+                    raise ValueError("event timestamp must include timezone")
+            current: dict[tuple[str, str], dict[str, Any]] = {}
+            for indicator in manifest["indicators"]:
+                if not isinstance(indicator, dict) or not isinstance(indicator.get("indicator_id"), str):
+                    raise ValueError("indicator identity is invalid")
+                indicator_id = indicator["indicator_id"]
+                observations = indicator.get("observations", [])
+                if not isinstance(observations, list):
+                    raise ValueError(f"{indicator_id}: observations must be an array")
+                for observation in observations:
+                    if not isinstance(observation, dict):
+                        raise ValueError(f"{indicator_id}: observation must be an object")
+                    observation_date = observation.get("date")
+                    if not isinstance(observation_date, str) or not observation_date.strip():
+                        raise ValueError(f"{indicator_id}: observation date is invalid")
+                    key = (indicator_id, observation_date)
+                    if key in current:
+                        raise ValueError(f"{indicator_id}:{observation_date}: duplicate observation")
+                    corrections = observation.get("correction_history", [])
+                    if not isinstance(corrections, list) or len(corrections) > 50:
+                        raise ValueError(f"{indicator_id}:{observation_date}: invalid correction history")
+                    prior = previous.get(key)
+                    prior_corrections = prior.get("corrections", []) if prior else []
+                    if len(corrections) < len(prior_corrections) or corrections[:len(prior_corrections)] != prior_corrections:
+                        raise ValueError(
+                            f"{indicator_id}:{observation_date}: correction history was removed or rewritten"
+                        )
+                    added = corrections[len(prior_corrections):]
+                    if len(added) > 1:
+                        raise ValueError(
+                            f"{indicator_id}:{observation_date}: more than one correction was added in one revision"
+                        )
+                    if prior is None and corrections:
+                        raise ValueError(
+                            f"{indicator_id}:{observation_date}: initial observation already contains correction history"
+                        )
+                    if added:
+                        correction = added[0]
+                        if not isinstance(correction, dict):
+                            raise ValueError("correction entry must be an object")
+                        expected_previous = {
+                            "previous_value": prior["value"],
+                            "previous_source_reference": prior["source_reference"],
+                            "previous_verification_method": prior["verification_method"],
+                            "previous_verification_status": prior["verification_status"],
+                            "previous_reviewed_attachments": prior["reviewed_attachments"],
+                        }
+                        for field, expected in expected_previous.items():
+                            if correction.get(field, [] if field == "previous_reviewed_attachments" else None) != expected:
+                                raise ValueError(
+                                    f"{indicator_id}:{observation_date}: correction does not match prior revision field {field}"
+                                )
+                    for correction_index, correction in enumerate(corrections):
+                        if not isinstance(correction, dict):
+                            raise ValueError("correction entry must be an object")
+                        corrected_at = correction.get("corrected_at")
+                        corrected_by = correction.get("corrected_by")
+                        reason = correction.get("reason")
+                        previous_value = correction.get("previous_value")
+                        corrected_value = correction.get("corrected_value")
+                        if (
+                            isinstance(previous_value, bool)
+                            or not isinstance(previous_value, (int, float))
+                            or not math.isfinite(float(previous_value))
+                            or isinstance(corrected_value, bool)
+                            or not isinstance(corrected_value, (int, float))
+                            or not math.isfinite(float(corrected_value))
+                        ):
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: correction {correction_index} has invalid numeric values"
+                            )
+                        for field in (
+                            "previous_source_reference", "corrected_source_reference",
+                            "previous_verification_method", "corrected_method",
+                            "corrected_by", "reason", "corrected_at",
+                        ):
+                            if not isinstance(correction.get(field), str) or not correction[field].strip():
+                                raise ValueError(
+                                    f"{indicator_id}:{observation_date}: correction {correction_index} missing {field}"
+                                )
+                        if correction.get("previous_verification_status") not in {
+                            "recorded_unverified", "verified", "rejected"
+                        }:
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: correction {correction_index} has invalid prior status"
+                            )
+                        corrected_at_dt = datetime.fromisoformat(corrected_at.replace("Z", "+00:00"))
+                        if corrected_at_dt.tzinfo is None:
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: correction timestamp must include timezone"
+                            )
+                        if event_time and corrected_at_dt > event_time:
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: correction timestamp is after its event"
+                            )
+                        checklist = correction.get("review_checklist")
+                        if (
+                            not isinstance(checklist, dict)
+                            or set(checklist) != checklist_keys
+                            or any(type(value) is not bool for value in checklist.values())
+                            or not all(checklist.values())
+                        ):
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: correction checklist is incomplete"
+                            )
+                        prior_attachments = correction.get("previous_reviewed_attachments", [])
+                        if not isinstance(prior_attachments, list):
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: prior reviewed attachments must be an array"
+                            )
+                        if correction_index > 0:
+                            earlier = corrections[correction_index - 1]
+                            chain_fields = {
+                                "previous_value": earlier.get("corrected_value"),
+                                "previous_source_reference": earlier.get("corrected_source_reference"),
+                                "previous_verification_method": earlier.get("corrected_method"),
+                                "previous_verification_status": "recorded_unverified",
+                            }
+                            for field, expected in chain_fields.items():
+                                if correction.get(field) != expected:
+                                    raise ValueError(
+                                        f"{indicator_id}:{observation_date}: correction chain breaks at {field}"
+                                    )
+                    if corrections:
+                        latest = corrections[-1]
+                        if (
+                            observation.get("value") != latest.get("corrected_value")
+                            or observation.get("source_reference") != latest.get("corrected_source_reference")
+                            or observation.get("verification_method") != latest.get("corrected_method")
+                        ):
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: latest correction does not match observation values"
+                            )
+                        if observation.get("verification_status") == "recorded_unverified" and (
+                            observation.get("reviewed_by") != latest.get("corrected_by")
+                            or observation.get("reviewed_at") != latest.get("corrected_at")
+                            or not isinstance(observation.get("review_notes"), str)
+                            or not observation["review_notes"].startswith("Corrected; new evidence requires independent review.")
+                            or observation.get("review_checklist") != latest.get("review_checklist")
+                        ):
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: corrected observation review metadata does not match correction"
+                            )
+                    elif prior is not None and (
+                        observation.get("value") != prior["value"]
+                        or observation.get("source_reference") != prior["source_reference"]
+                        or observation.get("verification_method") != prior["verification_method"]
+                    ):
+                        raise ValueError(
+                            f"{indicator_id}:{observation_date}: observation values changed without a correction record"
+                        )
+                    current[key] = {
+                        "value": observation.get("value"),
+                        "source_reference": observation.get("source_reference"),
+                        "verification_method": observation.get("verification_method"),
+                        "verification_status": observation.get("verification_status"),
+                        "reviewed_attachments": observation.get("reviewed_attachments", []),
+                        "corrections": corrections,
+                    }
+            previous = current
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+            failures.append({
+                "type": "correction_history",
+                "detail": f"{plan_id}:v{version}:{error}",
+            })
+    return failures
 
 
 def _review_decision_history_errors(
