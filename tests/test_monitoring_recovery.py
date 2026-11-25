@@ -448,3 +448,63 @@ def test_monitoring_history_verifier_rejects_duplicate_or_inconsistent_preview_r
         item["type"] == "import_preview_rows_invalid"
         for item in result["failures"]
     )
+
+def test_monitoring_history_verifier_rejects_review_metadata_on_unverified_observation(
+    tmp_path: Path,
+) -> None:
+    from heatadapt.monitoring_recovery import verify_monitoring_database_history
+    from heatadapt.monitoring_store import _canonical, _hash_event
+
+    database = tmp_path / "review-metadata.sqlite3"
+    _monitoring_database(database)
+    manifest = {
+        "plan_id": "plan-review",
+        "indicators": [{
+            "indicator_id": "ind-1",
+            "observations": [{
+                "date": "2026-11-20",
+                "value": 24.5,
+                "source_reference": "field-log-1",
+                "verification_method": "manual reading",
+                "verification_status": "recorded_unverified",
+                "reviewed_by": "Reviewer",
+                "reviewed_at": "2026-11-25T10:00:00+00:00",
+                "review_notes": "Reviewed",
+                "correction_history": [],
+                "reviewed_attachments": [],
+            }],
+        }],
+    }
+    assessment = {"summary": {
+        "verified_observation_count": 0,
+        "rejected_observation_count": 0,
+    }}
+    manifest_json = _canonical(manifest)
+    assessment_json = _canonical(assessment)
+    recorded_at = "2026-11-25T10:00:00+00:00"
+    event_hash = _hash_event(
+        "plan-review", 1, "created", manifest_json, assessment_json, "", recorded_at,
+    )
+    connection = sqlite3.connect(database)
+    connection.execute(
+        "INSERT INTO monitoring_records VALUES (?, 1, ?, ?, ?)",
+        ("plan-review", event_hash, manifest_json, assessment_json),
+    )
+    connection.execute(
+        """INSERT INTO monitoring_events
+        (plan_id, version, action, manifest_json, assessment_json,
+         previous_hash, event_hash, recorded_at)
+        VALUES (?, 1, 'created', ?, ?, '', ?, ?)""",
+        ("plan-review", manifest_json, assessment_json, event_hash, recorded_at),
+    )
+    connection.commit()
+    connection.close()
+
+    result = verify_monitoring_database_history(database)
+    assert result["status"] == "hold"
+    assert any(
+        item["type"] == "current_manifest"
+        and "unverified observation contains review" in item["detail"]
+        for item in result["failures"]
+    )
+
