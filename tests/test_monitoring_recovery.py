@@ -39,7 +39,8 @@ def _monitoring_database(path: Path) -> None:
                 batch_id TEXT PRIMARY KEY, plan_id TEXT NOT NULL,
                 csv_sha256 TEXT NOT NULL, preview_json TEXT NOT NULL,
                 status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL,
-                committed_at TEXT, committed_by TEXT, commit_note TEXT
+                committed_at TEXT, committed_by TEXT, commit_note TEXT,
+                cancelled_at TEXT, cancelled_by TEXT, cancellation_reason TEXT
             );
         """)
         connection.commit()
