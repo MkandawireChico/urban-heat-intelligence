@@ -163,10 +163,16 @@ def _assert_report_evidence_coverage(
         or sum(values) != attachment_count
     ):
         raise ValueError("Monitoring report attachment integrity totals are inconsistent")
-    metadata_issues = attachment.get("metadata_issues")
+    metadata_issue_fields = (
+        "missing_metadata_events", "metadata_chain_failures", "metadata_mismatches",
+    )
+    metadata_values = [attachment.get(field) for field in metadata_issue_fields]
     if (
-        not isinstance(metadata_issues, int) or isinstance(metadata_issues, bool)
-        or not 0 <= metadata_issues <= attachment_count
+        any(
+            not isinstance(value, int) or isinstance(value, bool) or value < 0
+            for value in metadata_values
+        )
+        or sum(metadata_values) > attachment_count
     ):
         raise ValueError("Monitoring report attachment metadata totals are inconsistent")
 
