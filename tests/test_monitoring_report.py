@@ -123,6 +123,16 @@ def test_pdf_and_audit_zip_share_one_monitoring_snapshot_identity(
         "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
     )
     assert created.status_code == 201
+    uploaded = client.post(
+        f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
+        data={
+            "source_description": "Original site register scan",
+            "uploaded_by": "Evidence custodian",
+            "expected_version": "1",
+        },
+        files={"file": ("register.pdf", b"%PDF-1.4\\nSnapshot parity evidence", "application/pdf")},
+    )
+    assert uploaded.status_code == 201
 
     consistency = client.get(
         f"/api/v1/monitoring-plans/{plan_id}/report-consistency",
@@ -171,6 +181,13 @@ def test_pdf_and_audit_zip_share_one_monitoring_snapshot_identity(
     with zipfile.ZipFile(io.BytesIO(audit.content)) as archive:
         export_manifest = json.loads(archive.read("audit/export-manifest.json"))
         current_record = json.loads(archive.read("monitoring/current-record.json"))
+        attachment_manifest = json.loads(archive.read("audit/attachment-manifest.json"))
+        archived_attachments = [
+            name for name in archive.namelist() if name.startswith("attachments/")
+        ]
+    assert len(attachment_manifest) == 1
+    assert attachment_manifest[0]["attachment_id"] == uploaded.json()["attachment_id"]
+    assert len(archived_attachments) == 1
     assert export_manifest["snapshot_id"] == snapshot["snapshot_id"]
     assert export_manifest["evidence_snapshot_id"] == snapshot["evidence_snapshot_id"]
     assert export_manifest["report_snapshot_id"] == snapshot["report_snapshot_id"]
