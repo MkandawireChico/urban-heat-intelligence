@@ -987,3 +987,71 @@ def test_audit_export_history_rejects_correction_author_reapproving_own_correcti
     assert not _verify_exported_history(
         "export-correction-semantics", events, record, manifest,
     )
+
+
+
+def test_export_assessment_inventory_matches_manifest() -> None:
+    from heatadapt.monitoring_export import _assert_export_assessment_matches_manifest
+
+    manifest = {
+        "indicators": [{
+            "indicator_id": "OUT-01", "indicator_type": "output",
+            "observations": [{
+                "date": "2026-11-20", "value": 14,
+                "verification_status": "recorded_unverified",
+                "source_reference": "register:4", "verification_method": "Count",
+            }],
+        }],
+    }
+    assessment = {
+        "indicators": [{
+            "indicator_id": "OUT-01",
+            "observations": [{
+                "date": "2026-11-20", "value": 14,
+                "verification_status": "recorded_unverified",
+                "source_reference": "register:4", "verification_method": "Count",
+            }],
+        }],
+        "summary": {
+            "indicator_count": 1, "output_indicator_count": 1,
+            "outcome_indicator_count": 0, "verified_observation_count": 0,
+            "rejected_observation_count": 0,
+        },
+    }
+    assert _assert_export_assessment_matches_manifest(manifest, assessment) == {
+        "verified": 0, "recorded_unverified": 1, "rejected": 0,
+    }
+
+
+def test_export_assessment_inventory_rejects_review_status_mismatch() -> None:
+    from heatadapt.monitoring_export import (
+        MonitoringExportError, _assert_export_assessment_matches_manifest,
+    )
+
+    manifest = {
+        "indicators": [{
+            "indicator_id": "OUT-01", "indicator_type": "output",
+            "observations": [{
+                "date": "2026-11-20", "value": 14,
+                "verification_status": "recorded_unverified",
+                "source_reference": "register:4", "verification_method": "Count",
+            }],
+        }],
+    }
+    assessment = {
+        "indicators": [{
+            "indicator_id": "OUT-01",
+            "observations": [{
+                "date": "2026-11-20", "value": 14,
+                "verification_status": "verified",
+                "source_reference": "register:4", "verification_method": "Count",
+            }],
+        }],
+        "summary": {
+            "indicator_count": 1, "output_indicator_count": 1,
+            "outcome_indicator_count": 0, "verified_observation_count": 1,
+            "rejected_observation_count": 0,
+        },
+    }
+    with pytest.raises(MonitoringExportError, match="differs in verification_status"):
+        _assert_export_assessment_matches_manifest(manifest, assessment)
