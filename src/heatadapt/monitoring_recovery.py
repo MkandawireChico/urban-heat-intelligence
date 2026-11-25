@@ -872,6 +872,7 @@ def _build_recovery_verification_report(
     history_check: dict[str, Any],
     snapshot_inventory_check: dict[str, Any],
     limitations: list[str],
+    additional_checks: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Return a compact, machine-readable recovery decision with explicit gates."""
     checks = [
@@ -919,6 +920,7 @@ def _build_recovery_verification_report(
             ),
         },
     ]
+    checks.extend(additional_checks or [])
     passed = sum(item["status"] == "passed" for item in checks)
     held = len(checks) - passed
     return {
@@ -1771,6 +1773,56 @@ def restore_coordinated_backup_to_staging(
                 + json.dumps(reviewed_attachment_assessment["failures"], ensure_ascii=False)
             )
         staged_package_inventory = _inventory(staging)
+        staged_recovery_report = _build_recovery_verification_report(
+            outer_inventory_valid=backup_check["outer_inventory"]["valid"],
+            outer_inventory_failures={
+                "missing_files": backup_check["outer_inventory"]["missing_files"],
+                "unexpected_files": backup_check["outer_inventory"]["unexpected_files"],
+                "checksum_or_size_mismatches": backup_check["outer_inventory"]["checksum_or_size_mismatches"],
+            },
+            evidence_result={
+                "status": "verified"
+                if evidence_result.get("status") == "staged_restore_verified"
+                else "hold",
+                "failures": evidence_result.get("failures", []),
+            },
+            monitoring_integrity="ok" if integrity and integrity[0] == "ok" else "hold",
+            schema_valid={"monitoring_records", "monitoring_events", "monitoring_alert_reviews"}.issubset(tables),
+            history_check=history_check,
+            snapshot_inventory_check=snapshot_assessment,
+            limitations=[
+                "Staged restore has not been activated or tested through a running application.",
+                "The write-pause declaration is an operator attestation, not independently enforced.",
+                "Production permissions, service startup, API integration and cutover remain untested.",
+            ],
+            additional_checks=[
+                {
+                    "check": "staged_observation_cross_store_links",
+                    "status": "passed"
+                    if evidence_result["observation_link_assessment"]["status"] == "consistent"
+                    else "hold",
+                    "detail": (
+                        f"Attachment-to-observation references checked: "
+                        f"{evidence_result['observation_link_assessment'].get('references_checked', 0)}."
+                    ),
+                },
+                {
+                    "check": "staged_reviewed_attachment_references",
+                    "status": "passed" if reviewed_attachment_assessment["status"] == "consistent" else "hold",
+                    "detail": (
+                        f"Reviewed references checked: "
+                        f"{reviewed_attachment_assessment.get('reviewed_attachment_references_checked', 0)}; "
+                        f"correction references checked: "
+                        f"{reviewed_attachment_assessment.get('correction_attachment_references_checked', 0)}."
+                    ),
+                },
+            ],
+        )
+        if staged_recovery_report["status"] != "verified":
+            raise CoordinatedBackupError(
+                "Consolidated staged recovery report contains held checks: "
+                + json.dumps(staged_recovery_report, ensure_ascii=False)
+            )
         os.replace(staging, target)
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
@@ -1784,6 +1836,7 @@ def restore_coordinated_backup_to_staging(
         "monitoring_schema_valid": True,
         "monitoring_history_assessment": history_check,
         "monitoring_snapshot_assessment": snapshot_assessment,
+        "recovery_report": staged_recovery_report,
         "evidence_restore": evidence_result,
         "cross_store_observation_links": evidence_result["observation_link_assessment"],
         "reviewed_attachment_assessment": reviewed_attachment_assessment,
