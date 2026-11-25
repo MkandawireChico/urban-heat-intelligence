@@ -390,11 +390,48 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 ):
                     failures.append({"type": "import_batch_receipt_invalid", "detail": batch_id})
                     continue
-                valid_rows = {
-                    row.get("row_number"): row for row in preview_rows
-                    if isinstance(row, dict) and row.get("status") == "valid"
-                }
-                if any(number not in valid_rows for number in selected_numbers):
+                valid_rows: dict[int, dict[str, Any]] = {}
+                seen_row_numbers: set[int] = set()
+                rejected_rows = 0
+                preview_rows_valid = True
+                for row in preview_rows:
+                    if not isinstance(row, dict):
+                        preview_rows_valid = False
+                        break
+                    row_number = row.get("row_number")
+                    row_status = row.get("status")
+                    errors = row.get("errors")
+                    if (
+                        not isinstance(row_number, int)
+                        or isinstance(row_number, bool)
+                        or row_number < 2
+                        or row_number in seen_row_numbers
+                        or not isinstance(errors, list)
+                    ):
+                        preview_rows_valid = False
+                        break
+                    seen_row_numbers.add(row_number)
+                    if row_status == "valid":
+                        if errors:
+                            preview_rows_valid = False
+                            break
+                        valid_rows[row_number] = row
+                    elif row_status == "rejected":
+                        if not errors:
+                            preview_rows_valid = False
+                            break
+                        rejected_rows += 1
+                    else:
+                        preview_rows_valid = False
+                        break
+                if (
+                    not preview_rows_valid
+                    or len(valid_rows) != preview.get("valid_row_count")
+                    or rejected_rows != preview.get("rejected_row_count")
+                    or len(preview_rows) != preview.get("row_count")
+                    or preview.get("status") != "ready_for_review"
+                    or any(number not in valid_rows for number in selected_numbers)
+                ):
                     failures.append({"type": "import_batch_receipt_rows_invalid", "detail": batch_id})
                     continue
                 plan_events = events_by_plan.get(plan_id, [])
