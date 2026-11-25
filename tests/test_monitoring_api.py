@@ -1124,3 +1124,57 @@ def test_committed_csv_import_cannot_be_cancelled(tmp_path, monkeypatch) -> None
     saved = client.get(f"/api/v1/monitoring-imports/{batch_id}").json()
     assert saved["status"] == "committed"
     assert saved["cancelled_at"] is None
+
+
+def test_csv_import_commit_rejects_tampered_persisted_preview_inventory(
+    tmp_path, monkeypatch,
+) -> None:
+    database = tmp_path / "tampered-import-preview.sqlite3"
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(database))
+    client = TestClient(app)
+    plan_id = "tampered-preview-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": manifest(plan_id)},
+    ).status_code == 201
+    preview_response = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": (
+            "tampered.csv",
+            (
+                "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+                f"{plan_id},OUT-1,2026-11-22,9,register,Count\n"
+                f"{plan_id},OUT-1,2026-11-23,10,register,Count\n"
+            ).encode("utf-8"),
+            "text/csv",
+        )},
+    )
+    assert preview_response.status_code == 200
+    batch_id = preview_response.json()["batch_id"]
+    connection = sqlite3.connect(database)
+    try:
+        row = connection.execute(
+            "SELECT preview_json FROM monitoring_import_batches WHERE batch_id = ?",
+            (batch_id,),
+        ).fetchone()
+        saved_preview = json.loads(row[0])
+        saved_preview["rows"][1]["row_number"] = saved_preview["rows"][0]["row_number"]
+        connection.execute(
+            "UPDATE monitoring_import_batches SET preview_json = ? WHERE batch_id = ?",
+            (json.dumps(saved_preview), batch_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = client.post(
+        f"/api/v1/monitoring-imports/{batch_id}/commit",
+        json={
+            "selected_row_numbers": [2], "expected_version": 1,
+            "reviewer": "Supervisor", "approval_note": "Reviewed preview.",
+        },
+    )
+    assert response.status_code == 409
+    assert "row numbers" in response.json()["detail"].lower()
+    saved_plan = client.get(f"/api/v1/monitoring-plans/{plan_id}").json()
+    assert saved_plan["version"] == 1
+    assert saved_plan["manifest"]["indicators"][0]["observations"] == []
