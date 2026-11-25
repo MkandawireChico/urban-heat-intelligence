@@ -1777,6 +1777,7 @@ def download_monitoring_report(plan_id: str) -> Response:
     try:
         pdf = build_monitoring_pdf_report(
             record, history, history_verified, alert_reviews, scoped_integrity,
+            import_batches=snapshot["import_batches"],
         )
     except (KeyError, TypeError, ValueError) as error:
         raise HTTPException(
