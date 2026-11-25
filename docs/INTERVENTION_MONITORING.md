@@ -632,3 +632,10 @@ Cancellation is an audit lifecycle state, not deletion. Cancelled previews remai
 A pending CSV preview is now reported as `superseded` when its saved plan version differs from the current monitoring plan version. Expiry and explicit cancellation take precedence over supersession. The commit endpoint returns HTTP 409 with a fresh-preview instruction. The original preview and checksum remain available for audit.
 
 The frozen monitoring snapshot records the derived superseded state. Portable export verification checks the state against the plan version captured in the same snapshot. Coordinated recovery reports the number of pending batches superseded by later plan revisions. Supersession does not alter the plan, observations or batch preview.
+
+
+## Increment 69: persisted CSV preview integrity gate
+
+The import commit transaction now validates the full saved preview inventory before applying any selected row. It checks batch and preview provenance, plan identity and version, the SHA-256 format, row inventory presence, unique positive CSV row numbers, row status and rejection reasons, finite numeric values, ISO observation dates, required source and method fields, and agreement between row totals and preview summary counts. The preview status must also agree with whether valid rows exist.
+
+A selected row is accepted only when the complete persisted preview passes these checks and the row is marked valid. A malformed or altered preview is rejected before the plan revision or import receipt is written. This protects the commit boundary against inconsistent saved preview metadata; it does not independently re-read or authenticate the original CSV because the source bytes are not retained.
