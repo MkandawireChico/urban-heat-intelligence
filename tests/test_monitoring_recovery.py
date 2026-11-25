@@ -29,6 +29,12 @@ def _monitoring_database(path: Path) -> None:
                 previous_hash TEXT NOT NULL, event_hash TEXT NOT NULL,
                 recorded_at TEXT NOT NULL
             );
+            CREATE TABLE monitoring_alert_reviews (
+                review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                alert_id TEXT NOT NULL, plan_id TEXT NOT NULL,
+                indicator_id TEXT NOT NULL, disposition TEXT NOT NULL,
+                reviewer TEXT NOT NULL, notes TEXT NOT NULL, reviewed_at TEXT NOT NULL
+            );
         """)
         connection.commit()
     finally:
@@ -149,3 +155,114 @@ def test_coordinated_restore_refuses_existing_destination(
         restore_coordinated_backup_to_staging(
             backup, destination, writes_paused=True,
         )
+
+
+def _add_valid_monitoring_plan(path: Path, plan_id: str = "plan-1") -> None:
+    import hashlib
+
+    manifest = {"plan_id": plan_id, "indicators": [{"indicator_id": "ind-1"}]}
+    assessment = {"summary": {"verified_observation_count": 0, "rejected_observation_count": 0}}
+    manifest_json = json.dumps(manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    assessment_json = json.dumps(assessment, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    recorded_at = "2026-11-25T10:00:00+00:00"
+    payload = {
+        "plan_id": plan_id, "version": 1, "action": "created",
+        "manifest_json": manifest_json, "assessment_json": assessment_json,
+        "previous_hash": "", "recorded_at": recorded_at,
+    }
+    event_hash = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute(
+            "INSERT INTO monitoring_records VALUES (?, 1, ?, ?, ?)",
+            (plan_id, event_hash, manifest_json, assessment_json),
+        )
+        connection.execute(
+            """INSERT INTO monitoring_events
+            (plan_id, version, action, manifest_json, assessment_json, previous_hash, event_hash, recorded_at)
+            VALUES (?, 1, 'created', ?, ?, '', ?, ?)""",
+            (plan_id, manifest_json, assessment_json, event_hash, recorded_at),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def test_monitoring_history_verifier_checks_all_plan_chains_and_alert_reviews(tmp_path: Path) -> None:
+    from heatadapt.monitoring_recovery import verify_monitoring_database_history
+
+    database = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(database)
+    _add_valid_monitoring_plan(database, "plan-1")
+    _add_valid_monitoring_plan(database, "plan-2")
+    connection = sqlite3.connect(database)
+    connection.execute(
+        """INSERT INTO monitoring_alert_reviews
+        (alert_id, plan_id, indicator_id, disposition, reviewer, notes, reviewed_at)
+        VALUES ('alert-1', 'plan-1', 'ind-1', 'reviewed', 'Reviewer', 'Checked source', '2026-11-25T11:00:00+00:00')"""
+    )
+    connection.commit()
+    connection.close()
+
+    result = verify_monitoring_database_history(database)
+    assert result["status"] == "verified"
+    assert result["plans_checked"] == 2
+    assert result["events_checked"] == 2
+    assert result["alert_reviews_checked"] == 1
+
+
+def test_monitoring_history_verifier_rejects_tampered_event_hash(tmp_path: Path) -> None:
+    from heatadapt.monitoring_recovery import verify_monitoring_database_history
+
+    database = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(database)
+    _add_valid_monitoring_plan(database)
+    connection = sqlite3.connect(database)
+    connection.execute("UPDATE monitoring_events SET event_hash = ?", ("f" * 64,))
+    connection.commit()
+    connection.close()
+
+    result = verify_monitoring_database_history(database)
+    assert result["status"] == "hold"
+    assert any(item["type"] == "event_hash" for item in result["failures"])
+
+
+def test_monitoring_history_verifier_rejects_missing_history_and_orphan_events(tmp_path: Path) -> None:
+    from heatadapt.monitoring_recovery import verify_monitoring_database_history
+
+    database = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(database)
+    _add_valid_monitoring_plan(database, "missing-events")
+    connection = sqlite3.connect(database)
+    connection.execute("DELETE FROM monitoring_events WHERE plan_id = 'missing-events'")
+    connection.execute(
+        """INSERT INTO monitoring_events
+        (plan_id, version, action, manifest_json, assessment_json, previous_hash, event_hash, recorded_at)
+        VALUES ('orphan', 1, 'created', '{}', '{}', '', 'orphan-hash', '2026-11-25T10:00:00+00:00')"""
+    )
+    connection.commit()
+    connection.close()
+
+    result = verify_monitoring_database_history(database)
+    assert result["status"] == "hold"
+    kinds = {item["type"] for item in result["failures"]}
+    assert "missing_event_history" in kinds
+    assert "orphan_events" in kinds
+
+
+def test_monitoring_history_verifier_rejects_current_record_mismatch(tmp_path: Path) -> None:
+    from heatadapt.monitoring_recovery import verify_monitoring_database_history
+
+    database = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(database)
+    _add_valid_monitoring_plan(database)
+    connection = sqlite3.connect(database)
+    connection.execute("UPDATE monitoring_records SET current_hash = ?", ("0" * 64,))
+    connection.commit()
+    connection.close()
+
+    result = verify_monitoring_database_history(database)
+    assert result["status"] == "hold"
+    assert any(item["type"] == "current_record_mismatch" for item in result["failures"])
