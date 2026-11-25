@@ -625,3 +625,10 @@ Pending CSV previews now support explicit cancellation through `POST /api/v1/mon
 A cancelled preview cannot be committed or cancelled again. Committed and expired previews cannot be cancelled. Cancellation does not create a monitoring-plan revision and does not alter observations. The audit export captures cancellation metadata in its frozen snapshot. The export verifier and coordinated recovery verifier check cancellation fields and timestamp ordering. Reviewer names are operator-entered and are not authenticated identities.
 
 Cancellation is an audit lifecycle state, not deletion. Cancelled previews remain available for inspection and recovery verification.
+
+
+## Increment 68: stale preview supersession
+
+A pending CSV preview is now reported as `superseded` when its saved plan version differs from the current monitoring plan version. Expiry and explicit cancellation take precedence over supersession. The commit endpoint returns HTTP 409 with a fresh-preview instruction. The original preview and checksum remain available for audit.
+
+The frozen monitoring snapshot records the derived superseded state. Portable export verification checks the state against the plan version captured in the same snapshot. Coordinated recovery reports the number of pending batches superseded by later plan revisions. Supersession does not alter the plan, observations or batch preview.
