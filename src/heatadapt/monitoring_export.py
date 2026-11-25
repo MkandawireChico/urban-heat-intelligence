@@ -511,7 +511,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             or preview.get("record_type") != "monitoring_csv_import_preview"
             or preview.get("plan_id") != plan_id
             or preview.get("csv_sha256") != digest
-            or batch.get("status") not in {"ready_for_review", "expired", "committed"}
+            or batch.get("status") not in {"ready_for_review", "expired", "cancelled", "committed"}
             or not isinstance(batch.get("created_at"), str)
             or not batch["created_at"]
             or not isinstance(batch.get("expires_at"), str)
@@ -528,8 +528,37 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                 "Import batch lifecycle timestamps are invalid"
             ) from error
         batch_ids.add(batch_id)
-        if batch["status"] in {"ready_for_review", "expired"}:
-            if (batch["status"] == "expired") != (expires_at <= snapshot_time):
+        if batch["status"] in {"ready_for_review", "expired", "cancelled"}:
+            if batch["status"] == "cancelled":
+                try:
+                    cancelled_at = datetime.fromisoformat(
+                        batch["cancelled_at"].replace("Z", "+00:00")
+                    )
+                except (AttributeError, ValueError) as error:
+                    raise MonitoringExportError(
+                        "Cancelled import batch timestamp is invalid"
+                    ) from error
+                if (
+                    not isinstance(batch.get("cancelled_by"), str)
+                    or not batch["cancelled_by"].strip()
+                    or not isinstance(batch.get("cancellation_reason"), str)
+                    or not batch["cancellation_reason"].strip()
+                    or cancelled_at >= expires_at
+                    or cancelled_at > snapshot_time
+                ):
+                    raise MonitoringExportError(
+                        "Cancelled import batch metadata is inconsistent"
+                    )
+            elif any(
+                batch.get(field) is not None
+                for field in ("cancelled_at", "cancelled_by", "cancellation_reason")
+            ):
+                raise MonitoringExportError(
+                    "Uncancelled import batch contains cancellation metadata"
+                )
+            if batch["status"] == "expired" and expires_at > snapshot_time:
+                raise MonitoringExportError("Import batch expiry state is inconsistent")
+            if batch["status"] == "ready_for_review" and expires_at <= snapshot_time:
                 raise MonitoringExportError("Import batch expiry state is inconsistent")
             has_commit_metadata = any(
                 batch.get(field) is not None
