@@ -731,7 +731,7 @@ def test_export_verifier_rejects_commit_receipt_not_linked_to_history_even_after
         entries = {name: source.read(name) for name in source.namelist()}
 
     batches = json.loads(entries["audit/import-batches.json"])
-    batches["batches"][0]["preview"]["commit_receipt"]["committed_version"] = 3
+    batches["batches"][0]["preview"]["commit_receipt"]["committed_record_hash"] = "f" * 64
     entries["audit/import-batches.json"] = (
         json.dumps(batches, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
