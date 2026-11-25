@@ -433,6 +433,7 @@ def commit_monitoring_import_record(
     batch_id: str,
     reviewer: str,
     approval_note: str,
+    selected_row_numbers: list[int],
 ) -> dict[str, Any]:
     """Append imported observations and consume their batch in one transaction."""
     if manifest.get("plan_id") != plan_id:
@@ -446,7 +447,7 @@ def commit_monitoring_import_record(
         _initialise(connection)
         connection.execute("BEGIN IMMEDIATE")
         batch = connection.execute(
-            "SELECT plan_id, status FROM monitoring_import_batches WHERE batch_id = ?",
+            "SELECT plan_id, status, preview_json FROM monitoring_import_batches WHERE batch_id = ?",
             (batch_id,),
         ).fetchone()
         if batch is None:
@@ -500,6 +501,17 @@ def commit_monitoring_import_record(
         )
         if cursor.rowcount != 1:
             raise MonitoringRecordConflict("Import batch was consumed concurrently")
+        preview = json.loads(batch["preview_json"])
+        preview["commit_receipt"] = {
+            "committed_version": version,
+            "committed_record_hash": event_hash,
+            "selected_row_numbers": selected_row_numbers,
+            "imported_observation_count": len(selected_row_numbers),
+        }
+        connection.execute(
+            "UPDATE monitoring_import_batches SET preview_json = ? WHERE batch_id = ?",
+            (_canonical(preview), batch_id),
+        )
     return {
         "plan_id": plan_id, "version": version, "record_hash": event_hash,
         "manifest": manifest, "assessment": assessment,
