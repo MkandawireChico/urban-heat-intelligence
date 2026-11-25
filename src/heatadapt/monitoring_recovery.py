@@ -859,6 +859,91 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
 
 
 
+def _review_decision_history_errors(
+    events: list[sqlite3.Row],
+) -> list[dict[str, str]]:
+    """Validate reviewer attribution and decision transitions across event revisions."""
+    failures: list[dict[str, str]] = []
+    previous: dict[tuple[str, str], dict[str, Any]] = {}
+    for event in events:
+        plan_id = str(event["plan_id"])
+        version = int(event["version"])
+        try:
+            manifest = json.loads(event["manifest_json"])
+            if not isinstance(manifest, dict) or not isinstance(manifest.get("indicators"), list):
+                raise ValueError("manifest indicators must be an array")
+            current: dict[tuple[str, str], dict[str, Any]] = {}
+            for indicator in manifest["indicators"]:
+                if not isinstance(indicator, dict) or not isinstance(
+                    indicator.get("indicator_id"), str
+                ):
+                    raise ValueError("indicator identity is invalid")
+                indicator_id = indicator["indicator_id"]
+                observations = indicator.get("observations", [])
+                if not isinstance(observations, list):
+                    raise ValueError(f"{indicator_id}: observations must be an array")
+                for observation in observations:
+                    if not isinstance(observation, dict):
+                        raise ValueError(f"{indicator_id}: observation must be an object")
+                    observation_date = observation.get("date")
+                    if not isinstance(observation_date, str) or not observation_date.strip():
+                        raise ValueError(f"{indicator_id}: observation date is invalid")
+                    key = (indicator_id, observation_date)
+                    if key in current:
+                        raise ValueError(f"{indicator_id}:{observation_date}: duplicate observation")
+                    status = observation.get("verification_status")
+                    reviewer = observation.get("reviewed_by")
+                    reviewed_at = observation.get("reviewed_at")
+                    notes = observation.get("review_notes")
+                    if status not in {"recorded_unverified", "verified", "rejected"}:
+                        raise ValueError(f"{indicator_id}:{observation_date}: invalid review status")
+                    if status in {"verified", "rejected"}:
+                        if not all(isinstance(value, str) and value.strip()
+                                   for value in (reviewer, reviewed_at, notes)):
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: reviewer, timestamp and decision notes required"
+                            )
+                        parsed = datetime.fromisoformat(reviewed_at.replace("Z", "+00:00"))
+                        if parsed.tzinfo is None:
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: review timestamp must include timezone"
+                            )
+                    elif any(value is not None for value in (reviewer, reviewed_at, notes)):
+                        raise ValueError(
+                            f"{indicator_id}:{observation_date}: unverified observation has reviewer metadata"
+                        )
+                    current[key] = {
+                        "status": status,
+                        "reviewer": reviewer,
+                        "reviewed_at": reviewed_at,
+                        "notes": notes,
+                    }
+            for key, decision in current.items():
+                prior = previous.get(key)
+                if prior is None:
+                    continue
+                if decision["status"] != prior["status"] and decision["status"] in {"verified", "rejected"}:
+                    current_time = datetime.fromisoformat(decision["reviewed_at"].replace("Z", "+00:00"))
+                    prior_time_text = prior.get("reviewed_at")
+                    if prior_time_text:
+                        prior_time = datetime.fromisoformat(prior_time_text.replace("Z", "+00:00"))
+                        if current_time <= prior_time:
+                            raise ValueError(
+                                f"{key[0]}:{key[1]}: changed decision must have a later review timestamp"
+                            )
+                    if decision["reviewer"] == prior.get("reviewer") and decision["notes"] == prior.get("notes"):
+                        raise ValueError(
+                            f"{key[0]}:{key[1]}: changed decision lacks a distinct reviewer record"
+                        )
+            previous = current
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+            failures.append({
+                "type": "review_decision_history",
+                "detail": f"{plan_id}:v{version}:{error}",
+            })
+    return failures
+
+
 def _verify_reviewed_attachment_objects(
     monitoring_database_path: str | Path,
     evidence_database_path: str | Path,
@@ -879,6 +964,11 @@ def _verify_reviewed_attachment_objects(
             "SELECT plan_id, version, manifest_json FROM monitoring_events "
             "ORDER BY plan_id, version"
         ).fetchall()
+        events_by_plan: dict[str, list[sqlite3.Row]] = {}
+        for history_event in history:
+            events_by_plan.setdefault(str(history_event["plan_id"]), []).append(history_event)
+        for plan_events in events_by_plan.values():
+            failures.extend(_review_decision_history_errors(plan_events))
         if not history:
             return {
                 "status": "consistent",
