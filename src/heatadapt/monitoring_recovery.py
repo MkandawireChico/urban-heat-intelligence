@@ -283,6 +283,84 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                         datetime.fromisoformat(str(batch["committed_at"]).replace("Z", "+00:00"))
                     except ValueError:
                         failures.append({"type": "import_batch_invalid_commit_timestamp", "detail": batch_id})
+                receipt = preview.get("commit_receipt")
+                selected_numbers = (
+                    receipt.get("selected_row_numbers") if isinstance(receipt, dict) else None
+                )
+                preview_rows = preview.get("rows")
+                if (
+                    not isinstance(receipt, dict)
+                    or receipt.get("committed_version") != preview.get("plan_version", 0) + 1
+                    or not isinstance(receipt.get("committed_record_hash"), str)
+                    or len(receipt["committed_record_hash"]) != 64
+                    or not isinstance(selected_numbers, list)
+                    or not selected_numbers
+                    or any(not isinstance(number, int) or isinstance(number, bool) for number in selected_numbers)
+                    or len(set(selected_numbers)) != len(selected_numbers)
+                    or receipt.get("imported_observation_count") != len(selected_numbers)
+                    or not isinstance(preview_rows, list)
+                ):
+                    failures.append({"type": "import_batch_receipt_invalid", "detail": batch_id})
+                    continue
+                valid_rows = {
+                    row.get("row_number"): row for row in preview_rows
+                    if isinstance(row, dict) and row.get("status") == "valid"
+                }
+                if any(number not in valid_rows for number in selected_numbers):
+                    failures.append({"type": "import_batch_receipt_rows_invalid", "detail": batch_id})
+                    continue
+                plan_events = events_by_plan.get(plan_id, [])
+                committed_event = next(
+                    (
+                        event for event in plan_events
+                        if event["version"] == receipt["committed_version"]
+                    ),
+                    None,
+                )
+                if (
+                    committed_event is None
+                    or committed_event["event_hash"] != receipt["committed_record_hash"]
+                    or committed_event["recorded_at"] != batch["committed_at"]
+                    or committed_event["action"] != "updated"
+                ):
+                    failures.append({"type": "import_batch_receipt_history_mismatch", "detail": batch_id})
+                    continue
+                try:
+                    committed_manifest = json.loads(committed_event["manifest_json"])
+                    committed_indicators = {
+                        item.get("indicator_id"): item
+                        for item in committed_manifest.get("indicators", [])
+                        if isinstance(item, dict)
+                    }
+                    for row_number in selected_numbers:
+                        source_row = valid_rows[row_number]
+                        indicator = committed_indicators.get(source_row.get("indicator_id"))
+                        observations = indicator.get("observations", []) if indicator else []
+                        expected_method = (
+                            f"CSV import {batch_id} (SHA-256 {digest}); "
+                            f"{source_row.get('verification_method')}"
+                        )
+                        expected_note_prefix = (
+                            f"CSV row {row_number} approved by {batch['committed_by']}: "
+                            f"{batch['commit_note']}."
+                        )
+                        matches = [
+                            observation for observation in observations
+                            if isinstance(observation, dict)
+                            and observation.get("date") == source_row.get("date")
+                            and observation.get("value") == source_row.get("value")
+                            and observation.get("source_reference") == source_row.get("source_reference")
+                            and observation.get("verification_method") == expected_method
+                            and str(observation.get("notes") or "").startswith(expected_note_prefix)
+                            and observation.get("verification_status") == "recorded_unverified"
+                        ]
+                        if len(matches) != 1:
+                            failures.append({
+                                "type": "import_batch_observation_mismatch",
+                                "detail": f"{batch_id}:row={row_number}",
+                            })
+                except (AttributeError, TypeError, ValueError):
+                    failures.append({"type": "import_batch_event_manifest_invalid", "detail": batch_id})
 
         return {
             "status": "verified" if not failures else "hold",
