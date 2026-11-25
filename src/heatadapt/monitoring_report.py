@@ -154,6 +154,7 @@ def _assert_report_history_review_semantics(
 
 def _assert_report_attachment_inventory(
     history: list[dict[str, Any]], integrity_report: dict[str, Any], plan_id: str,
+    plan_snapshot_id: str,
 ) -> list[dict[str, Any]]:
     """Match report attachment inventory to the captured evidence snapshot and history."""
     attachments = integrity_report.get("attachment_inventory")
@@ -197,9 +198,11 @@ def _assert_report_attachment_inventory(
     evidence_snapshot_id = hashlib.sha256(
         _canonical({"plan_id": plan_id, "attachments": identity_rows}).encode("utf-8")
     ).hexdigest()
+    if integrity_report.get("plan_snapshot_id") != plan_snapshot_id:
+        raise ValueError("PDF evidence inventory belongs to a different plan snapshot")
     report_snapshot_id = hashlib.sha256(
         _canonical({
-            "plan_snapshot_id": integrity_report.get("plan_snapshot_id"),
+            "plan_snapshot_id": plan_snapshot_id,
             "evidence_snapshot_id": evidence_snapshot_id,
         }).encode("utf-8")
     ).hexdigest()
@@ -360,7 +363,7 @@ def build_monitoring_pdf_report(
     _assert_assessment_matches_manifest(manifest, assessment)
     _assert_report_history_review_semantics(history, record["plan_id"])
     attachment_inventory = _assert_report_attachment_inventory(
-        history, integrity_report, record["plan_id"],
+        history, integrity_report, record["plan_id"], record["snapshot_id"],
     )
     _assert_report_evidence_coverage(manifest, integrity_report)
     generated = datetime.now(UTC).isoformat()
