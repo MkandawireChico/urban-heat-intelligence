@@ -76,6 +76,7 @@ def test_coordinated_backup_captures_and_verifies_both_stores(
     assert verified["status"] == "verified"
     assert verified["evidence_store"]["status"] == "verified"
     assert verified["monitoring_store"]["sqlite_integrity_check"] == "ok"
+    assert verified["monitoring_store"]["snapshot_inventory_assessment"]["status"] == "verified"
 
 
 def test_coordinated_backup_detects_monitoring_database_tampering(
@@ -1492,3 +1493,35 @@ def test_reviewed_attachment_checksum_time_must_precede_review(
         failure["type"] == "reviewed_attachment_timestamp_invalid"
         for failure in result["failures"]
     )
+
+
+def test_coordinated_backup_rejects_snapshot_inventory_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    _add_valid_monitoring_plan(monitoring, "snapshot-plan")
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "snapshot-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    inventory = manifest["monitoring_snapshot_inventory"]
+    assert len(inventory) == 1
+    assert inventory[0]["plan_id"] == "snapshot-plan"
+    inventory[0]["snapshot_id"] = "0" * 64
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n",
+        encoding="utf-8",
+    )
+
+    result = verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    assert result["monitoring_store"]["snapshot_inventory_assessment"]["status"] == "hold"
+    assert result["monitoring_store"]["snapshot_inventory_assessment"]["failures"]
