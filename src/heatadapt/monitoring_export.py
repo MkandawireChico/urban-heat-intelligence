@@ -633,6 +633,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         raise MonitoringExportError("Export evidence or combined report snapshot identity is inconsistent")
     if (
         export_manifest.get("attachment_count") != len(attachment_manifest)
+        or export_manifest.get("import_batch_count") != len(import_batches)
         or not isinstance(current_record.get("version"), int)
         or not isinstance(current_record.get("record_hash"), str)
     ):
@@ -716,6 +717,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         "evidence_snapshot_id": evidence_snapshot_id,
         "report_snapshot_id": report_snapshot_id,
         "observation_counts": verification_counts,
+        "alert_reviews_checked": len(alert_reviews),
+        "import_batches_checked": len(import_batches),
         "entries_checked": len(expected_names),
         "attachments_included": len(included_paths),
         "attachments_omitted": len(attachment_manifest) - len(included_paths),
