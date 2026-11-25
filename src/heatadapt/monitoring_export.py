@@ -548,7 +548,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             preview_rows = preview.get("rows")
             if (
                 not isinstance(receipt, dict)
-                or receipt.get("committed_version") != preview.get("plan_version", 0) + 1
+                or not isinstance(preview.get("plan_version"), int)
+                or receipt.get("committed_version") != preview["plan_version"] + 1
                 or not isinstance(receipt.get("committed_record_hash"), str)
                 or re.fullmatch(r"[0-9a-f]{64}", receipt["committed_record_hash"]) is None
                 or not isinstance(selected_numbers, list)
