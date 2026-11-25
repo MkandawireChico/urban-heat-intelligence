@@ -17,6 +17,7 @@ from heatadapt.monitoring_evidence import (
     _sha256_file,
     create_evidence_backup,
     verify_evidence_backup,
+    restore_evidence_backup_to_staging,
 )
 from heatadapt.monitoring_store import DEFAULT_DATABASE_PATH
 
@@ -242,11 +243,86 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
     }
 
 
+
+def restore_coordinated_backup_to_staging(
+    backup_path: str | Path,
+    destination: str | Path,
+    *,
+    writes_paused: bool,
+) -> dict[str, Any]:
+    """Restore both stores into one isolated directory and cross-check their links."""
+    if writes_paused is not True:
+        raise CoordinatedBackupError(
+            "Coordinated restore requires explicit confirmation that application writes are paused"
+        )
+    source = Path(backup_path).expanduser().resolve()
+    target = Path(destination).expanduser().resolve()
+    if target.exists():
+        raise CoordinatedBackupError("Restore destination already exists")
+    if target == source or source in target.parents or target in source.parents:
+        raise CoordinatedBackupError("Restore source and destination must be separate")
+    backup_check = verify_coordinated_backup(source)
+    if backup_check["status"] != "verified":
+        raise CoordinatedBackupError("Coordinated backup verification failed; restore was not started")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staging = target.with_name(f".{target.name}.{uuid4().hex}.restore")
+    staging.mkdir()
+    try:
+        staged_monitoring = staging / "monitoring.sqlite3"
+        shutil.copy2(source / "monitoring.sqlite3", staged_monitoring)
+        monitoring_check = sqlite3.connect(
+            f"file:{staged_monitoring}?mode=ro", uri=True,
+        )
+        try:
+            integrity = monitoring_check.execute("PRAGMA integrity_check").fetchone()
+            tables = {
+                row[0] for row in monitoring_check.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+        finally:
+            monitoring_check.close()
+        if not integrity or integrity[0] != "ok" or not {
+            "monitoring_records", "monitoring_events"
+        }.issubset(tables):
+            raise CoordinatedBackupError("Staged monitoring database failed integrity or schema checks")
+        evidence_result = restore_evidence_backup_to_staging(
+            source / "evidence-store",
+            staging / "evidence-store",
+            monitoring_database_path=staged_monitoring,
+        )
+        staged_package_inventory = _inventory(staging)
+        os.replace(staging, target)
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    return {
+        "status": "coordinated_staged_restore_verified",
+        "restore_path": str(target),
+        "monitoring_database": str(target / "monitoring.sqlite3"),
+        "evidence_store": str(target / "evidence-store"),
+        "monitoring_sqlite_integrity_check": "ok",
+        "monitoring_schema_valid": True,
+        "evidence_restore": evidence_result,
+        "cross_store_observation_links": evidence_result["observation_link_assessment"],
+        "staged_file_count": len(staged_package_inventory),
+        "activation_performed": False,
+        "limitations": [
+            "Both stores are restored into an isolated directory and are not activated.",
+            "Attachment references and the event histories of plans referenced by attachments are checked against the staged monitoring database.",
+            "This does not perform service startup, API integration, permissions validation or production cutover.",
+            "The backup's write-pause declaration is an operator attestation, not independently enforced.",
+        ],
+    }
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Create or verify coordinated monitoring recovery backups")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--backup-to", type=Path)
     action.add_argument("--verify", type=Path)
+    action.add_argument("--restore-to", type=Path)
+    action.add_argument("--restore-to", type=Path)
+    parser.add_argument("--from-backup", type=Path)
     parser.add_argument("--writes-paused", action="store_true")
     parser.add_argument("--monitoring-database", type=Path)
     args = parser.parse_args()
@@ -257,8 +333,14 @@ def main() -> None:
                 writes_paused=args.writes_paused,
                 monitoring_database=args.monitoring_database,
             )
-        else:
+        elif args.verify:
             result = verify_coordinated_backup(args.verify)
+        else:
+            if args.from_backup is None:
+                parser.error("--from-backup is required with --restore-to")
+            result = restore_coordinated_backup_to_staging(
+                args.from_backup, args.restore_to, writes_paused=args.writes_paused,
+            )
         print(json.dumps(result, indent=2, ensure_ascii=False))
         if result["status"] == "hold":
             raise SystemExit(1)
