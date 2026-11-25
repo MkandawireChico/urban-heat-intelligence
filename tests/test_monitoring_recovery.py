@@ -293,9 +293,12 @@ def test_monitoring_history_verifier_checks_import_batch_provenance_and_state(tm
     connection = sqlite3.connect(database)
     connection.execute(
         """INSERT INTO monitoring_import_batches
-        (batch_id, plan_id, csv_sha256, preview_json, status, created_at)
-        VALUES (?, ?, ?, ?, 'ready_for_review', ?)""",
-        ("batch-1", "plan-1", digest, json.dumps(preview), "2026-11-25T10:00:00+00:00"),
+        (batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at)
+        VALUES (?, ?, ?, ?, 'ready_for_review', ?, ?)""",
+        (
+            "batch-1", "plan-1", digest, json.dumps(preview),
+            "2026-11-25T10:00:00+00:00", "2026-12-25T10:00:00+00:00",
+        ),
     )
     connection.commit()
     connection.close()
@@ -323,9 +326,12 @@ def test_monitoring_history_verifier_rejects_orphan_and_inconsistent_import_batc
     connection = sqlite3.connect(database)
     connection.execute(
         """INSERT INTO monitoring_import_batches
-        (batch_id, plan_id, csv_sha256, preview_json, status, created_at)
-        VALUES (?, ?, ?, ?, 'committed', ?)""",
-        ("batch-orphan", "missing-plan", "c" * 64, json.dumps(preview), "2026-11-25T10:00:00+00:00"),
+        (batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at)
+        VALUES (?, ?, ?, ?, 'committed', ?, ?)""",
+        (
+            "batch-orphan", "missing-plan", "c" * 64, json.dumps(preview),
+            "2026-11-25T10:00:00+00:00", "2026-12-25T10:00:00+00:00",
+        ),
     )
     connection.commit()
     connection.close()
