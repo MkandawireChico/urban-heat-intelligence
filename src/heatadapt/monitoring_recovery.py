@@ -1128,9 +1128,27 @@ def _review_decision_history_errors(
                                 f"{indicator_id}:{observation_date}: review timestamp must include timezone"
                             )
                     elif any(value is not None for value in (reviewer, reviewed_at, notes)):
-                        raise ValueError(
-                            f"{indicator_id}:{observation_date}: unverified observation has reviewer metadata"
+                        corrections = observation.get("correction_history", [])
+                        latest_correction = (
+                            corrections[-1] if isinstance(corrections, list) and corrections
+                            else None
                         )
+                        correction_review_valid = (
+                            isinstance(latest_correction, dict)
+                            and reviewer == latest_correction.get("corrected_by")
+                            and reviewed_at == latest_correction.get("corrected_at")
+                            and isinstance(notes, str)
+                            and notes.startswith(
+                                "Corrected; new evidence requires independent review."
+                            )
+                            and observation.get("review_checklist")
+                            == latest_correction.get("review_checklist")
+                        )
+                        if not correction_review_valid:
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: unverified observation "
+                                "has reviewer metadata without a matching correction"
+                            )
                     current[key] = {
                         "status": status,
                         "reviewer": reviewer,
