@@ -78,6 +78,10 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 "review_id", "alert_id", "plan_id", "indicator_id", "disposition",
                 "reviewer", "notes", "reviewed_at",
             },
+            "monitoring_import_batches": {
+                "batch_id", "plan_id", "csv_sha256", "preview_json", "status",
+                "created_at", "committed_at", "committed_by", "commit_note",
+            },
         }
         schema_errors: list[str] = []
         for table, columns in required.items():
@@ -96,7 +100,8 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             failures.extend({"type": "schema", "detail": item} for item in schema_errors)
             return {
                 "status": "hold", "sqlite_integrity_check": integrity,
-                "plans_checked": 0, "events_checked": 0, "alert_reviews_checked": 0,
+                "plans_checked": 0, "events_checked": 0,
+                "alert_reviews_checked": 0, "import_batches_checked": 0,
                 "failures": failures, "tables": sorted(tables),
             }
 
@@ -200,24 +205,84 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             "notes, reviewed_at FROM monitoring_alert_reviews ORDER BY review_id"
         ).fetchall()
         previous_review_id = 0
+        alert_identity: dict[str, tuple[str, str]] = {}
         for review in alert_reviews:
             review_id = int(review["review_id"])
             plan_id = str(review["plan_id"])
+            indicator_id = str(review["indicator_id"])
+            alert_id = str(review["alert_id"])
             if review_id <= previous_review_id:
                 failures.append({"type": "alert_review_sequence", "detail": str(review_id)})
             previous_review_id = review_id
+            identity = (plan_id, indicator_id)
+            if alert_id in alert_identity and alert_identity[alert_id] != identity:
+                failures.append({"type": "alert_review_identity_changed", "detail": str(review_id)})
+            alert_identity[alert_id] = identity
             if plan_id not in record_ids:
                 failures.append({"type": "alert_review_missing_plan", "detail": str(review_id)})
-            elif str(review["indicator_id"]) not in valid_plan_indicators.get(plan_id, set()):
+            elif indicator_id not in valid_plan_indicators.get(plan_id, set()):
                 failures.append({"type": "alert_review_missing_indicator", "detail": str(review_id)})
             if (
-                not str(review["alert_id"]).strip()
+                not alert_id.strip()
                 or review["disposition"] not in {"reviewed", "action_required", "not_applicable"}
                 or not str(review["reviewer"]).strip()
                 or not str(review["notes"]).strip()
                 or not str(review["reviewed_at"]).strip()
             ):
                 failures.append({"type": "alert_review_invalid_fields", "detail": str(review_id)})
+            else:
+                try:
+                    datetime.fromisoformat(str(review["reviewed_at"]).replace("Z", "+00:00"))
+                except ValueError:
+                    failures.append({"type": "alert_review_invalid_timestamp", "detail": str(review_id)})
+
+        import_batches = connection.execute(
+            "SELECT batch_id, plan_id, csv_sha256, preview_json, status, created_at, "
+            "committed_at, committed_by, commit_note FROM monitoring_import_batches ORDER BY batch_id"
+        ).fetchall()
+        for batch in import_batches:
+            batch_id = str(batch["batch_id"])
+            plan_id = str(batch["plan_id"])
+            digest = str(batch["csv_sha256"])
+            try:
+                preview = json.loads(batch["preview_json"])
+                if not isinstance(preview, dict):
+                    raise ValueError("preview must be a JSON object")
+            except (TypeError, ValueError, json.JSONDecodeError) as error:
+                failures.append({"type": "import_preview_invalid", "detail": f"{batch_id}:{error}"})
+                continue
+            if not batch_id.strip() or not plan_id.strip() or plan_id not in record_ids:
+                failures.append({"type": "import_batch_missing_plan", "detail": batch_id})
+            if (
+                len(digest) != 64
+                or any(character not in "0123456789abcdef" for character in digest)
+                or preview.get("csv_sha256") != digest
+                or preview.get("record_type") != "monitoring_csv_import_preview"
+                or preview.get("plan_id") != plan_id
+            ):
+                failures.append({"type": "import_batch_provenance_mismatch", "detail": batch_id})
+            if batch["status"] not in {"ready_for_review", "committed"}:
+                failures.append({"type": "import_batch_invalid_status", "detail": batch_id})
+            if not str(batch["created_at"]).strip():
+                failures.append({"type": "import_batch_missing_created_at", "detail": batch_id})
+            if batch["status"] == "ready_for_review":
+                if any(batch[field] is not None for field in ("committed_at", "committed_by", "commit_note")):
+                    failures.append({"type": "pending_import_has_commit_metadata", "detail": batch_id})
+                if preview.get("status") != "ready_for_review":
+                    failures.append({"type": "pending_import_preview_not_ready", "detail": batch_id})
+            elif batch["status"] == "committed":
+                if (
+                    not str(batch["committed_at"] or "").strip()
+                    or not str(batch["committed_by"] or "").strip()
+                    or not str(batch["commit_note"] or "").strip()
+                    or preview.get("status") != "ready_for_review"
+                ):
+                    failures.append({"type": "committed_import_metadata_incomplete", "detail": batch_id})
+                if batch["committed_at"]:
+                    try:
+                        datetime.fromisoformat(str(batch["committed_at"]).replace("Z", "+00:00"))
+                    except ValueError:
+                        failures.append({"type": "import_batch_invalid_commit_timestamp", "detail": batch_id})
 
         return {
             "status": "verified" if not failures else "hold",
@@ -225,6 +290,7 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             "plans_checked": len(records),
             "events_checked": len(events),
             "alert_reviews_checked": len(alert_reviews),
+            "import_batches_checked": len(import_batches),
             "failures": failures,
             "tables": sorted(tables),
         }
