@@ -777,3 +777,42 @@ def test_export_verifier_rejects_commit_receipt_not_linked_to_history_even_after
 
     with pytest.raises(MonitoringExportError, match="does not match plan history"):
         verify_monitoring_audit_export(tampered_path)
+
+
+def test_audit_export_preserves_expired_pending_import_state(tmp_path, monkeypatch) -> None:
+    database = tmp_path / "expired-import-export.sqlite3"
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(database))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "expired-import-evidence"))
+    client = TestClient(app)
+    plan_id = "expired-export-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+    preview = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": (
+            "expired.csv",
+            "plan_id,indicator_id,date,value,source_reference,verification_method\\n"
+            f"{plan_id},OUT-01,2026-11-22,9,register,Count\\n",
+            "text/csv",
+        )},
+    ).json()
+    batch_id = preview["batch_id"]
+    connection = sqlite3.connect(database)
+    connection.execute(
+        "UPDATE monitoring_import_batches SET expires_at = ? WHERE batch_id = ?",
+        ("2020-01-01T00:00:00+00:00", batch_id),
+    )
+    connection.commit()
+    connection.close()
+
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    assert response.status_code == 200
+    package_path = tmp_path / "expired-import-export.zip"
+    package_path.write_bytes(response.content)
+    with zipfile.ZipFile(package_path) as archive:
+        batch_export = json.loads(archive.read("audit/import-batches.json"))
+    assert batch_export["batches"][0]["status"] == "expired"
+    assert batch_export["batches"][0]["expires_at"] == "2020-01-01T00:00:00+00:00"
+    verified = verify_monitoring_audit_export(package_path)
+    assert verified["import_batches_checked"] == 1
