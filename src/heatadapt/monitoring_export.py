@@ -549,12 +549,16 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             if (
                 not isinstance(receipt, dict)
                 or not isinstance(preview.get("plan_version"), int)
+                or isinstance(preview.get("plan_version"), bool)
                 or receipt.get("committed_version") != preview["plan_version"] + 1
                 or not isinstance(receipt.get("committed_record_hash"), str)
                 or re.fullmatch(r"[0-9a-f]{64}", receipt["committed_record_hash"]) is None
                 or not isinstance(selected_numbers, list)
                 or not selected_numbers
-                or any(not isinstance(number, int) or isinstance(number, bool) for number in selected_numbers)
+                or any(
+                    not isinstance(number, int) or isinstance(number, bool)
+                    for number in selected_numbers
+                )
                 or len(set(selected_numbers)) != len(selected_numbers)
                 or receipt.get("imported_observation_count") != len(selected_numbers)
                 or not isinstance(preview_rows, list)
