@@ -726,3 +726,11 @@ A regression test now uploads a source attachment before generating both formats
 PDF and ZIP report generation use the bytes captured during evidence snapshot creation. They do not reopen the live content-addressed object after the snapshot has been captured. A later deletion or replacement of the stored object therefore does not silently substitute different bytes into the same report. The captured checksum and snapshot identifiers continue to describe the bytes read at capture time. A later report request performs a new capture and will flag a missing or changed object.
 
 Regression coverage simulates both deletion and replacement after capture for PDF and ZIP generation. The ZIP test checks the archived bytes against the original captured content. The PDF test checks its inventory retains the original captured checksum and integrity state. This does not make the two underlying databases part of one atomic transaction.
+
+
+
+### Independent audit integrity-report reconciliation
+
+The offline ZIP verifier now checks the exported integrity report against the exact frozen attachment manifest and current observation inventory. It recomputes attachment totals by integrity state, metadata-chain state, orphan status and export inclusion. It also recomputes observation coverage and review-state counts from the exported plan manifest. The report's plan, evidence and combined snapshot identifiers must match the export manifest, and its attachment detail rows must match the attachment manifest exactly.
+
+This is independent of the ZIP checksum inventory. Rebuilding package checksums after changing a summary does not make inconsistent report totals valid. The checks establish consistency between exported representations; they do not authenticate the export creator or establish source-document authenticity or measurement accuracy.
