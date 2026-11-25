@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sqlite3
 from datetime import UTC, datetime
 from typing import Any
@@ -172,7 +173,10 @@ def _assert_report_attachment_inventory(
             or not isinstance(item.get("filename"), str)
             or not isinstance(item.get("media_type"), str)
             or not isinstance(item.get("sha256"), str)
-            or len(item["sha256"]) != 64
+            or re.fullmatch(r"[0-9a-f]{64}", item["sha256"]) is None
+            or not isinstance(item.get("byte_size"), int)
+            or isinstance(item.get("byte_size"), bool)
+            or item["byte_size"] < 0
         ):
             raise ValueError(f"Attachment {attachment_id} has invalid snapshot metadata")
         by_id[attachment_id] = item
