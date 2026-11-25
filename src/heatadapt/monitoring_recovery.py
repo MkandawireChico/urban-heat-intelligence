@@ -224,6 +224,42 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                             reviewed_attachments, list
                         ):
                             raise ValueError(f"{indicator_id}: review audit collections are invalid")
+                        attachment_ids: set[str] = set()
+                        for attachment_index, attachment in enumerate(reviewed_attachments):
+                            if not isinstance(attachment, dict):
+                                raise ValueError(
+                                    f"{indicator_id}: reviewed attachment must be an object"
+                                )
+                            attachment_id = attachment.get("attachment_id")
+                            filename = attachment.get("filename")
+                            media_type = attachment.get("media_type")
+                            digest = attachment.get("sha256")
+                            checked_at = attachment.get("checksum_verified_at")
+                            if (
+                                not isinstance(attachment_id, str) or not attachment_id.strip()
+                                or attachment_id in attachment_ids
+                                or not isinstance(filename, str) or not filename.strip()
+                                or not isinstance(media_type, str) or not media_type.strip()
+                                or not isinstance(digest, str)
+                                or len(digest) != 64
+                                or any(character not in "0123456789abcdef" for character in digest)
+                                or not isinstance(checked_at, str) or not checked_at.strip()
+                            ):
+                                raise ValueError(
+                                    f"{indicator_id}:{observation.get('date')}: reviewed "
+                                    f"attachment {attachment_index} has invalid identity or checksum metadata"
+                                )
+                            attachment_ids.add(attachment_id)
+                            if (
+                                attachment.get("plan_id", plan_id) != plan_id
+                                or attachment.get("indicator_id", indicator_id) != indicator_id
+                                or attachment.get("observation_date", observation.get("date"))
+                                != observation.get("date")
+                            ):
+                                raise ValueError(
+                                    f"{indicator_id}:{observation.get('date')}: reviewed "
+                                    "attachment reference points to a different observation"
+                                )
                         has_review = any(
                             value is not None for value in
                             (reviewed_by, reviewed_at, review_notes, checklist)
