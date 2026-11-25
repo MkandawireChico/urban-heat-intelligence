@@ -646,3 +646,5 @@ Coordinated monitoring recovery validates the complete persisted CSV preview bef
 
 A valid package checksum alone does not establish that the preview is internally consistent. The original CSV bytes are not retained, so recovery still cannot independently recreate the source file or prove source authenticity. These checks establish consistency among the stored preview, commit receipt and recorded plan history.
 
+Recovery also inspects the latest saved observation review state. An observation still marked recorded-unverified must not carry reviewer decisions, reviewed attachments or correction history. Verified and rejected observations must retain reviewer, review timestamp and notes. Correction entries must contain their required attribution and reason, remain chronologically ordered and form a continuous value/source/method chain. The latest correction must agree with the current observation. These checks detect inconsistent audit metadata; they do not authenticate reviewers or establish measurement truth.
+
