@@ -291,13 +291,20 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 if (
                     not isinstance(receipt, dict)
                     or not isinstance(preview.get("plan_version"), int)
-                or receipt.get("committed_version") != preview["plan_version"] + 1
+                    or isinstance(preview.get("plan_version"), bool)
+                    or receipt.get("committed_version") != preview["plan_version"] + 1
                     or not isinstance(receipt.get("committed_record_hash"), str)
                     or len(receipt["committed_record_hash"]) != 64
-                    or any(char not in "0123456789abcdef" for char in receipt["committed_record_hash"])
+                    or any(
+                        char not in "0123456789abcdef"
+                        for char in receipt["committed_record_hash"]
+                    )
                     or not isinstance(selected_numbers, list)
                     or not selected_numbers
-                    or any(not isinstance(number, int) or isinstance(number, bool) for number in selected_numbers)
+                    or any(
+                        not isinstance(number, int) or isinstance(number, bool)
+                        for number in selected_numbers
+                    )
                     or len(set(selected_numbers)) != len(selected_numbers)
                     or receipt.get("imported_observation_count") != len(selected_numbers)
                     or not isinstance(preview_rows, list)
