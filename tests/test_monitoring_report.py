@@ -406,6 +406,39 @@ def test_pdf_history_gate_rejects_review_decision_without_reviewer() -> None:
 
 
 
+def _pdf_evidence_inventory_snapshot(plan_id: str, plan_snapshot_id: str, attachments: list[dict]):
+    import hashlib
+    from heatadapt.monitoring_evidence import _canonical
+
+    identity_fields = (
+        "attachment_id", "plan_id", "indicator_id", "observation_date",
+        "filename", "media_type", "byte_size", "sha256",
+        "source_description", "uploaded_by", "recorded_at", "evidence_status",
+        "metadata_integrity_status", "metadata_event_count", "metadata_event_hashes",
+        "integrity_status", "captured_content_sha256",
+        "duplicate_checksum", "observation_reference_exists",
+    )
+    identity_rows = [
+        {field: item.get(field) for field in identity_fields}
+        for item in sorted(attachments, key=lambda row: row["attachment_id"])
+    ]
+    evidence_id = hashlib.sha256(
+        _canonical({"plan_id": plan_id, "attachments": identity_rows}).encode("utf-8")
+    ).hexdigest()
+    report_id = hashlib.sha256(
+        _canonical({
+            "plan_snapshot_id": plan_snapshot_id,
+            "evidence_snapshot_id": evidence_id,
+        }).encode("utf-8")
+    ).hexdigest()
+    return {
+        "attachment_inventory": attachments,
+        "plan_snapshot_id": plan_snapshot_id,
+        "evidence_snapshot_id": evidence_id,
+        "report_snapshot_id": report_id,
+    }
+
+
 def test_pdf_attachment_inventory_matches_historical_correction_references() -> None:
     from heatadapt.monitoring_report import _assert_report_attachment_inventory
 
@@ -413,9 +446,13 @@ def test_pdf_attachment_inventory_matches_historical_correction_references() -> 
         "attachment_id": "evidence-01", "plan_id": "plan-a",
         "indicator_id": "OUT-01", "observation_date": "2026-11-20",
         "filename": "source.pdf", "media_type": "application/pdf",
-        "sha256": "a" * 64, "integrity_status": "intact",
-        "metadata_integrity_status": "intact",
-        "captured_content_sha256": "a" * 64,
+        "byte_size": 123, "sha256": "a" * 64, "source_description": "Register scan",
+        "uploaded_by": "operator", "recorded_at": "2026-11-20T10:00:00+00:00",
+        "evidence_status": "attached_not_independently_verified",
+        "metadata_integrity_status": "intact", "metadata_event_count": 1,
+        "metadata_event_hashes": ["b" * 64], "integrity_status": "intact",
+        "captured_content_sha256": "a" * 64, "duplicate_checksum": False,
+        "observation_reference_exists": True,
     }
     history = [{
         "manifest": {
@@ -434,8 +471,9 @@ def test_pdf_attachment_inventory_matches_historical_correction_references() -> 
             }],
         },
     }]
+    snapshot = _pdf_evidence_inventory_snapshot("plan-a", "c" * 64, [attachment])
     result = _assert_report_attachment_inventory(
-        history, {"attachment_inventory": [attachment]}, "plan-a",
+        history, snapshot, "plan-a", "c" * 64,
     )
     assert result[0]["attachment_id"] == "evidence-01"
 
@@ -459,7 +497,8 @@ def test_pdf_attachment_inventory_rejects_missing_historical_evidence() -> None:
             }],
         },
     }]
+    snapshot = _pdf_evidence_inventory_snapshot("plan-a", "c" * 64, [])
     with pytest.raises(ValueError, match="absent from report snapshot"):
         _assert_report_attachment_inventory(
-            history, {"attachment_inventory": []}, "plan-a",
+            history, snapshot, "plan-a", "c" * 64,
         )
