@@ -684,3 +684,42 @@ def test_pdf_snapshot_metadata_requires_timezone_aware_capture_timestamp() -> No
     }
     with pytest.raises(ValueError, match="must include a timezone"):
         build_monitoring_pdf_report(record, [], True, [], integrity)
+
+
+
+def test_pdf_record_content_must_match_recomputed_latest_history_hash() -> None:
+    from heatadapt.monitoring_report import _assert_report_record_matches_history
+    from heatadapt.monitoring_store import _hash_event
+
+    manifest = {"plan_id": "hash-plan", "indicators": []}
+    assessment = {"summary": {"indicator_count": 0}}
+    manifest_json = json.dumps(
+        manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    )
+    assessment_json = json.dumps(
+        assessment, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    )
+    recorded_at = "2026-11-20T10:00:00+00:00"
+    event_hash = _hash_event(
+        "hash-plan", 1, "created", manifest_json, assessment_json, "", recorded_at,
+    )
+    event = {
+        "plan_id": "hash-plan", "version": 1, "action": "created",
+        "manifest": manifest, "assessment": assessment,
+        "previous_hash": "", "event_hash": event_hash, "recorded_at": recorded_at,
+    }
+    record = {
+        "plan_id": "hash-plan", "version": 1, "record_hash": event_hash,
+        "manifest": manifest, "assessment": assessment,
+    }
+    _assert_report_record_matches_history(record, [event])
+
+    tampered = dict(record)
+    tampered["manifest"] = {"plan_id": "hash-plan", "indicators": [{"indicator_id": "forged"}]}
+    with pytest.raises(ValueError, match="does not match the latest frozen history event"):
+        _assert_report_record_matches_history(tampered, [event])
+
+    bad_event = dict(event)
+    bad_event["manifest"] = tampered["manifest"]
+    with pytest.raises(ValueError, match="hash does not match"):
+        _assert_report_record_matches_history({**record, "manifest": tampered["manifest"]}, [bad_event])
