@@ -37,6 +37,69 @@ def _number(value: Any, unit: str) -> str:
     return f"{_safe(value)} {escape(unit)}".strip()
 
 
+def _assert_assessment_matches_manifest(
+    manifest: dict[str, Any], assessment: dict[str, Any],
+) -> None:
+    """Reject PDF inputs whose compiled observation inventory differs from the saved manifest."""
+    source_indicators = manifest.get("indicators")
+    assessed_indicators = assessment.get("indicators")
+    if not isinstance(source_indicators, list) or not isinstance(assessed_indicators, list):
+        raise ValueError("Monitoring report requires indicator inventories in both snapshots")
+
+    source_by_id = {
+        item.get("indicator_id"): item for item in source_indicators if isinstance(item, dict)
+    }
+    assessed_by_id = {
+        item.get("indicator_id"): item for item in assessed_indicators if isinstance(item, dict)
+    }
+    if (
+        len(source_by_id) != len(source_indicators)
+        or len(assessed_by_id) != len(assessed_indicators)
+        or source_by_id.keys() != assessed_by_id.keys()
+    ):
+        raise ValueError("Assessment indicator inventory does not match the saved manifest")
+
+    counts = {"verified": 0, "recorded_unverified": 0, "rejected": 0}
+    for indicator_id, source in source_by_id.items():
+        assessed = assessed_by_id[indicator_id]
+        source_rows = source.get("observations")
+        assessed_rows = assessed.get("observations")
+        if not isinstance(source_rows, list) or not isinstance(assessed_rows, list):
+            raise ValueError(f"Observation inventory is invalid for indicator {indicator_id}")
+        source_rows_by_date = {row.get("date"): row for row in source_rows if isinstance(row, dict)}
+        assessed_rows_by_date = {row.get("date"): row for row in assessed_rows if isinstance(row, dict)}
+        if (
+            len(source_rows_by_date) != len(source_rows)
+            or len(assessed_rows_by_date) != len(assessed_rows)
+            or source_rows_by_date.keys() != assessed_rows_by_date.keys()
+        ):
+            raise ValueError(f"Assessment observation dates differ for indicator {indicator_id}")
+        for observation_date, source_row in source_rows_by_date.items():
+            assessed_row = assessed_rows_by_date[observation_date]
+            for field in ("value", "verification_status", "source_reference", "verification_method"):
+                if source_row.get(field) != assessed_row.get(field):
+                    raise ValueError(
+                        f"Assessment observation {indicator_id}/{observation_date} "
+                        f"differs in {field}"
+                    )
+            status = assessed_row.get("verification_status")
+            if status not in counts:
+                raise ValueError("Assessment contains an unsupported observation status")
+            counts[status] += 1
+
+    summary = assessment.get("summary")
+    if not isinstance(summary, dict):
+        raise ValueError("Monitoring report assessment summary is missing")
+    expected = {
+        "indicator_count": len(source_indicators),
+        "verified_observation_count": counts["verified"],
+        "rejected_observation_count": counts["rejected"],
+    }
+    for field, value in expected.items():
+        if summary.get(field) != value:
+            raise ValueError(f"Assessment summary {field} does not match the observation inventory")
+
+
 def build_monitoring_pdf_report(
     record: dict[str, Any],
     history: list[dict[str, Any]],
@@ -47,6 +110,7 @@ def build_monitoring_pdf_report(
     """Render a point-in-time PDF report without inferring target attainment."""
     manifest = record["manifest"]
     assessment = record["assessment"]
+    _assert_assessment_matches_manifest(manifest, assessment)
     generated = datetime.now(UTC).isoformat()
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
