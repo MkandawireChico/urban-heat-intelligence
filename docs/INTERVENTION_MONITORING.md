@@ -765,3 +765,12 @@ This binds displayed PDF content to the retained event-chain record. It does not
 PDF generation now independently recomputes the event hash for every retained plan revision, in version order. It checks sequential versions, expected create/update actions, previous-hash continuity and each event's canonical manifest and assessment payload. The final event must match the frozen record version, hash, manifest and assessment. PDF generation is refused when the snapshot's history verification flag is false.
 
 This protects historical revisions as well as the latest record. Hash-chain verification detects internal alteration but does not provide external anchoring, signer identity or proof of source authenticity.
+
+
+### PDF alert-review and CSV-import receipt verification
+
+PDF generation validates the frozen alert-review inventory against the plan and indicator IDs. Review IDs and alert IDs must be unique, dispositions must be supported, reviewer and notes must be present, and review timestamps must include a timezone.
+
+The PDF builder also validates each retained CSV import batch. It checks batch provenance, preview identity, status and commit receipt. For committed imports, each selected source row must map to exactly one recorded_unverified observation in the exact committed history revision, including date, value, source reference, measurement method and reviewer note. Non-committed batches must not carry commit receipts.
+
+These checks bind displayed audit details to the captured monitoring snapshot. The original CSV bytes are not retained, so the saved preview checksum cannot independently prove the original file's authenticity.
