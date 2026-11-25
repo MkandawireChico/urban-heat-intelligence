@@ -886,7 +886,7 @@ def test_audit_export_marks_pending_preview_superseded_after_plan_revision(tmp_p
     batch_id = preview_response.json()["batch_id"]
     current = client.get(f"/api/v1/monitoring-plans/{plan_id}").json()
     changed = current["manifest"]
-    changed["plan_title"] = "Revised after CSV preview"
+    changed["indicators"][0]["target"]["rationale"] = "Revised after CSV preview"
     updated = client.put(
         f"/api/v1/monitoring-plans/{plan_id}",
         json={"manifest": changed, "expected_version": 1},
