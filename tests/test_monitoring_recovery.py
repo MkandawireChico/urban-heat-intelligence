@@ -1179,3 +1179,148 @@ def test_correction_prior_attachment_metadata_is_reconciled(
     assert result["status"] == "consistent"
     assert result["reviewed_attachment_references_checked"] == 1
 
+
+
+def _review_history_events_for_correction_recheck(
+    correction_reviewer: str,
+    correction_time: str,
+    review_reviewer: str,
+    review_time: str,
+    review_checklist: dict[str, bool] | None,
+) -> list[sqlite3.Row]:
+    from heatadapt.monitoring_store import _canonical
+
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    original = {
+        "date": "2026-11-20",
+        "value": 12.5,
+        "source_reference": "field-sheet-1",
+        "verification_method": "manual reading",
+        "verification_status": "recorded_unverified",
+        "reviewed_attachments": [],
+        "correction_history": [],
+    }
+    correction = {
+        "previous_value": 12.5,
+        "corrected_value": 13.0,
+        "previous_source_reference": "field-sheet-1",
+        "corrected_source_reference": "field-sheet-2",
+        "previous_verification_method": "manual reading",
+        "corrected_method": "calibrated reading",
+        "corrected_by": correction_reviewer,
+        "corrected_at": correction_time,
+        "reason": "Updated field sheet",
+        "previous_verification_status": "recorded_unverified",
+        "review_checklist": checklist,
+        "previous_reviewed_attachments": [],
+    }
+    corrected = {
+        **original,
+        "value": 13.0,
+        "source_reference": "field-sheet-2",
+        "verification_method": "calibrated reading",
+        "reviewed_by": correction_reviewer,
+        "reviewed_at": correction_time,
+        "review_notes": "Corrected; new evidence requires independent review. Updated field sheet.",
+        "review_checklist": checklist,
+        "correction_history": [correction],
+    }
+    reviewed = {
+        **corrected,
+        "verification_status": "verified",
+        "reviewed_by": review_reviewer,
+        "reviewed_at": review_time,
+        "review_notes": "Independent review of corrected source.",
+        "review_checklist": review_checklist,
+    }
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.execute(
+        "CREATE TABLE events (plan_id TEXT, version INTEGER, manifest_json TEXT)"
+    )
+    manifests = [original, corrected, reviewed]
+    connection.executemany(
+        "INSERT INTO events VALUES (?, ?, ?)",
+        [
+            ("plan-correction-review", version, _canonical({
+                "indicators": [{
+                    "indicator_id": "heat",
+                    "observations": [manifest],
+                }],
+            }))
+            for version, manifest in enumerate(manifests, start=1)
+        ],
+    )
+    rows = connection.execute("SELECT * FROM events ORDER BY version").fetchall()
+    # Keep the in-memory database alive for the lifetime of its rows.
+    _REVIEW_HISTORY_TEST_CONNECTIONS.append(connection)
+    return rows
+
+
+_REVIEW_HISTORY_TEST_CONNECTIONS: list[sqlite3.Connection] = []
+
+
+def test_post_correction_review_requires_distinct_reviewer_and_later_timestamp() -> None:
+    from heatadapt.monitoring_recovery import _review_decision_history_errors
+
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    valid = _review_history_events_for_correction_recheck(
+        "Correction Reviewer", "2026-11-24T10:00:00+00:00",
+        "Independent Reviewer", "2026-11-24T11:00:00+00:00", checklist,
+    )
+    assert _review_decision_history_errors(valid) == []
+
+    same_reviewer = _review_history_events_for_correction_recheck(
+        "Correction Reviewer", "2026-11-24T10:00:00+00:00",
+        " correction reviewer ", "2026-11-24T11:00:00+00:00", checklist,
+    )
+    assert any(
+        "other than the correction author" in item["detail"]
+        for item in _review_decision_history_errors(same_reviewer)
+    )
+
+
+def test_post_correction_review_timestamp_must_follow_correction() -> None:
+    from heatadapt.monitoring_recovery import _review_decision_history_errors
+
+    checklist = {
+        "source_material_examined": True,
+        "site_and_date_match": True,
+        "indicator_and_unit_match": True,
+        "method_matches_indicator": True,
+        "transcription_reconciled": True,
+    }
+    events = _review_history_events_for_correction_recheck(
+        "Correction Reviewer", "2026-11-24T10:00:00+00:00",
+        "Independent Reviewer", "2026-11-24T10:00:00+00:00", checklist,
+    )
+    assert any(
+        "must have a later timestamp" in item["detail"]
+        for item in _review_decision_history_errors(events)
+    )
+
+
+def test_post_correction_review_requires_fresh_complete_checklist() -> None:
+    from heatadapt.monitoring_recovery import _review_decision_history_errors
+
+    events = _review_history_events_for_correction_recheck(
+        "Correction Reviewer", "2026-11-24T10:00:00+00:00",
+        "Independent Reviewer", "2026-11-24T11:00:00+00:00",
+        {"source_material_examined": True},
+    )
+    assert any(
+        "fresh complete evidence checklist" in item["detail"]
+        for item in _review_decision_history_errors(events)
+    )
