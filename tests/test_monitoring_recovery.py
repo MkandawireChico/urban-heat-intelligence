@@ -35,6 +35,12 @@ def _monitoring_database(path: Path) -> None:
                 indicator_id TEXT NOT NULL, disposition TEXT NOT NULL,
                 reviewer TEXT NOT NULL, notes TEXT NOT NULL, reviewed_at TEXT NOT NULL
             );
+            CREATE TABLE monitoring_import_batches (
+                batch_id TEXT PRIMARY KEY, plan_id TEXT NOT NULL,
+                csv_sha256 TEXT NOT NULL, preview_json TEXT NOT NULL,
+                status TEXT NOT NULL, created_at TEXT NOT NULL,
+                committed_at TEXT, committed_by TEXT, commit_note TEXT
+            );
         """)
         connection.commit()
     finally:
@@ -266,3 +272,89 @@ def test_monitoring_history_verifier_rejects_current_record_mismatch(tmp_path: P
     result = verify_monitoring_database_history(database)
     assert result["status"] == "hold"
     assert any(item["type"] == "current_record_mismatch" for item in result["failures"])
+
+
+def test_monitoring_history_verifier_checks_import_batch_provenance_and_state(tmp_path: Path) -> None:
+    from heatadapt.monitoring_recovery import verify_monitoring_database_history
+
+    database = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(database)
+    _add_valid_monitoring_plan(database)
+    digest = "a" * 64
+    preview = {
+        "record_type": "monitoring_csv_import_preview",
+        "status": "ready_for_review",
+        "csv_sha256": digest,
+        "plan_id": "plan-1",
+        "row_count": 1,
+        "valid_row_count": 1,
+        "rows": [{"row_number": 2, "status": "valid", "errors": []}],
+    }
+    connection = sqlite3.connect(database)
+    connection.execute(
+        """INSERT INTO monitoring_import_batches
+        (batch_id, plan_id, csv_sha256, preview_json, status, created_at)
+        VALUES (?, ?, ?, ?, 'ready_for_review', ?)""",
+        ("batch-1", "plan-1", digest, json.dumps(preview), "2026-11-25T10:00:00+00:00"),
+    )
+    connection.commit()
+    connection.close()
+
+    result = verify_monitoring_database_history(database)
+    assert result["status"] == "verified"
+    assert result["import_batches_checked"] == 1
+
+
+def test_monitoring_history_verifier_rejects_orphan_and_inconsistent_import_batches(tmp_path: Path) -> None:
+    from heatadapt.monitoring_recovery import verify_monitoring_database_history
+
+    database = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(database)
+    _add_valid_monitoring_plan(database)
+    preview = {
+        "record_type": "monitoring_csv_import_preview",
+        "status": "ready_for_review",
+        "csv_sha256": "b" * 64,
+        "plan_id": "missing-plan",
+        "row_count": 1,
+        "valid_row_count": 1,
+        "rows": [],
+    }
+    connection = sqlite3.connect(database)
+    connection.execute(
+        """INSERT INTO monitoring_import_batches
+        (batch_id, plan_id, csv_sha256, preview_json, status, created_at)
+        VALUES (?, ?, ?, ?, 'committed', ?)""",
+        ("batch-orphan", "missing-plan", "c" * 64, json.dumps(preview), "2026-11-25T10:00:00+00:00"),
+    )
+    connection.commit()
+    connection.close()
+
+    result = verify_monitoring_database_history(database)
+    assert result["status"] == "hold"
+    kinds = {item["type"] for item in result["failures"]}
+    assert "import_batch_missing_plan" in kinds
+    assert "import_batch_provenance_mismatch" in kinds
+    assert "committed_import_metadata_incomplete" in kinds
+
+
+def test_monitoring_history_verifier_rejects_alert_identity_reassignment(tmp_path: Path) -> None:
+    from heatadapt.monitoring_recovery import verify_monitoring_database_history
+
+    database = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(database)
+    _add_valid_monitoring_plan(database)
+    _add_valid_monitoring_plan(database, "plan-2")
+    connection = sqlite3.connect(database)
+    connection.executemany(
+        """INSERT INTO monitoring_alert_reviews
+        (alert_id, plan_id, indicator_id, disposition, reviewer, notes, reviewed_at)
+        VALUES (?, ?, 'ind-1', 'reviewed', 'Reviewer', 'Checked', '2026-11-25T11:00:00+00:00')""",
+        [("stable-alert", "plan-1"), ("stable-alert", "plan-2")],
+    )
+    connection.commit()
+    connection.close()
+
+    result = verify_monitoring_database_history(database)
+    assert result["status"] == "hold"
+    assert any(item["type"] == "alert_review_identity_changed" for item in result["failures"])
