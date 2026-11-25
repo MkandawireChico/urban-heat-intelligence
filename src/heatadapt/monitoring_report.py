@@ -915,6 +915,44 @@ def build_monitoring_pdf_report(
     else:
         story.append(Paragraph("No alert review dispositions recorded.", styles["SmallNote"]))
 
+    story.append(Paragraph("CSV import batches", styles["SectionHeading"]))
+    if import_batches:
+        batch_rows = [[
+            "Batch ID", "Status", "CSV SHA-256", "Created", "Commit receipt",
+        ]]
+        for batch in import_batches:
+            preview = batch["preview"]
+            receipt = preview.get("commit_receipt") or {}
+            selected_rows = receipt.get("selected_row_numbers", [])
+            receipt_text = (
+                f"v{receipt.get('committed_version')}; "
+                f"{len(selected_rows)} rows; by {batch.get('committed_by')}"
+                if batch.get("status") == "committed"
+                else _safe(batch.get("cancellation_reason") or batch.get("status"))
+            )
+            batch_rows.append([
+                Paragraph(_safe(batch["batch_id"]), styles["Cell"]),
+                _safe(batch["status"]),
+                Paragraph(_safe(batch["csv_sha256"]), styles["Cell"]),
+                Paragraph(_safe(batch.get("created_at")), styles["Cell"]),
+                Paragraph(_safe(receipt_text), styles["Cell"]),
+            ])
+        batch_table = Table(
+            batch_rows, repeatRows=1,
+            colWidths=[30 * mm, 23 * mm, 48 * mm, 32 * mm, 48 * mm],
+        )
+        batch_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
+            ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#cbd5e1")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("FONTSIZE", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        story.append(batch_table)
+    else:
+        story.append(Paragraph("No CSV import batches recorded.", styles["SmallNote"]))
+
     story.append(Paragraph("Version history", styles["SectionHeading"]))
     event_rows = [["Version", "Action", "Recorded at", "Previous hash", "Event hash"]]
     for event in history:
