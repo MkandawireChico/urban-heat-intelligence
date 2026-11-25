@@ -1149,20 +1149,29 @@ def _review_decision_history_errors(
                                 f"{indicator_id}:{observation_date}: unverified observation "
                                 "has reviewer metadata without a matching correction"
                             )
+                    corrections = observation.get("correction_history", [])
+                    latest_correction = (
+                        corrections[-1] if isinstance(corrections, list) and corrections
+                        and isinstance(corrections[-1], dict) else None
+                    )
                     current[key] = {
                         "status": status,
                         "reviewer": reviewer,
                         "reviewed_at": reviewed_at,
                         "notes": notes,
+                        "review_checklist": observation.get("review_checklist"),
+                        "latest_correction": latest_correction,
                     }
             for key, decision in current.items():
                 prior = previous.get(key)
                 if prior is None:
                     continue
-                if decision["status"] in {"verified", "rejected"} and prior["status"] in {"verified", "rejected"}:
-                    current_time = datetime.fromisoformat(decision["reviewed_at"].replace("Z", "+00:00"))
+                if decision["status"] in {"verified", "rejected"}:
+                    current_time = datetime.fromisoformat(
+                        decision["reviewed_at"].replace("Z", "+00:00")
+                    )
                     prior_time_text = prior.get("reviewed_at")
-                    if prior_time_text:
+                    if prior_time_text and prior["status"] in {"verified", "rejected"}:
                         prior_time = datetime.fromisoformat(prior_time_text.replace("Z", "+00:00"))
                         reviewer_changed = (
                             decision["reviewer"] != prior.get("reviewer")
@@ -1179,6 +1188,38 @@ def _review_decision_history_errors(
                         ):
                             raise ValueError(
                                 f"{key[0]}:{key[1]}: changed decision lacks a distinct reviewer record"
+                            )
+                    if prior["status"] == "recorded_unverified" and prior.get("latest_correction"):
+                        correction = prior["latest_correction"]
+                        correction_time = datetime.fromisoformat(
+                            correction["corrected_at"].replace("Z", "+00:00")
+                        )
+                        if current_time <= correction_time:
+                            raise ValueError(
+                                f"{key[0]}:{key[1]}: independent post-correction review "
+                                "must have a later timestamp"
+                            )
+                        if decision["reviewer"].strip().casefold() == str(
+                            correction["corrected_by"]
+                        ).strip().casefold():
+                            raise ValueError(
+                                f"{key[0]}:{key[1]}: post-correction review must be completed "
+                                "by a reviewer other than the correction author"
+                            )
+                        checklist = decision.get("review_checklist")
+                        required_checks = {
+                            "source_material_examined", "site_and_date_match",
+                            "indicator_and_unit_match", "method_matches_indicator",
+                            "transcription_reconciled",
+                        }
+                        if (
+                            not isinstance(checklist, dict)
+                            or set(checklist) != required_checks
+                            or any(type(value) is not bool for value in checklist.values())
+                        ):
+                            raise ValueError(
+                                f"{key[0]}:{key[1]}: post-correction review requires "
+                                "a fresh complete evidence checklist"
                             )
             previous = current
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
