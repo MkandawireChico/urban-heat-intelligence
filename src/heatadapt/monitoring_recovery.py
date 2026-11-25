@@ -16,8 +16,8 @@ from heatadapt.monitoring_evidence import (
     MonitoringEvidenceError,
     _sha256_file,
     create_evidence_backup,
-    verify_evidence_backup,
     restore_evidence_backup_to_staging,
+    verify_evidence_backup,
 )
 from heatadapt.monitoring_store import DEFAULT_DATABASE_PATH
 
@@ -316,7 +316,7 @@ def restore_coordinated_backup_to_staging(
     }
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Create or verify coordinated monitoring recovery backups")
+    parser = argparse.ArgumentParser(description="Create, verify or stage-restore coordinated monitoring recovery backups")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--backup-to", type=Path)
     action.add_argument("--verify", type=Path)
