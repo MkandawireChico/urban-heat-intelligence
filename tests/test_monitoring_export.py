@@ -533,3 +533,91 @@ def test_export_verifier_rejects_evidence_inventory_tampering_after_package_reha
 
     with pytest.raises(MonitoringExportError, match="evidence or combined report snapshot identity"):
         verify_monitoring_audit_export(tampered_path)
+
+
+def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
+    tmp_path, monkeypatch,
+) -> None:
+    database = tmp_path / "import-batch-export.sqlite3"
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(database))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "import-batch-evidence"))
+    client = TestClient(app)
+    plan_id = "import-batch-snapshot-plan"
+    assert client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    ).status_code == 201
+
+    connection = sqlite3.connect(database)
+    for batch_id, batch_plan in (
+        ("batch-current", plan_id),
+        ("batch-other-plan", "unrelated-plan"),
+    ):
+        digest = ("a" if batch_id == "batch-current" else "b") * 64
+        preview = {
+            "record_type": "monitoring_csv_import_preview",
+            "status": "ready_for_review",
+            "csv_sha256": digest,
+            "plan_id": batch_plan,
+            "row_count": 1,
+            "valid_row_count": 1,
+            "rejected_row_count": 0,
+            "rows": [],
+        }
+        connection.execute(
+            """INSERT INTO monitoring_import_batches
+            (batch_id, plan_id, csv_sha256, preview_json, status, created_at)
+            VALUES (?, ?, ?, ?, 'ready_for_review', ?)""",
+            (
+                batch_id, batch_plan, digest, json.dumps(preview),
+                "2026-11-25T12:00:00+00:00",
+            ),
+        )
+    connection.commit()
+    connection.close()
+
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    assert response.status_code == 200
+    package_path = tmp_path / "import-batches.zip"
+    package_path.write_bytes(response.content)
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        batch_export = json.loads(archive.read("audit/import-batches.json"))
+        export_manifest = json.loads(archive.read("audit/export-manifest.json"))
+    assert [item["batch_id"] for item in batch_export["batches"]] == ["batch-current"]
+    assert export_manifest["import_batch_count"] == 1
+    verified = verify_monitoring_audit_export(package_path)
+    assert verified["status"] == "verified"
+    assert verified["import_batches_checked"] == 1
+
+    with zipfile.ZipFile(package_path) as source:
+        entries = {name: source.read(name) for name in source.namelist()}
+    batch_export = json.loads(entries["audit/import-batches.json"])
+    batch_export["batches"][0]["commit_note"] = "Altered after capture"
+    entries["audit/import-batches.json"] = (
+        json.dumps(batch_export, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+    ).encode("utf-8")
+    export_manifest = json.loads(entries["audit/export-manifest.json"])
+    checksums = {
+        name: hashlib.sha256(content).hexdigest()
+        for name, content in entries.items()
+        if name not in {"audit/export-manifest.json", "SHA256SUMS.txt"}
+    }
+    export_manifest["checksums_sha256"] = checksums
+    entries["audit/export-manifest.json"] = (
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+    ).encode("utf-8")
+    package_checksums = {
+        **checksums,
+        "audit/export-manifest.json": hashlib.sha256(
+            entries["audit/export-manifest.json"]
+        ).hexdigest(),
+    }
+    entries["SHA256SUMS.txt"] = "".join(
+        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+    ).encode("utf-8")
+    tampered_path = tmp_path / "import-batch-tampered.zip"
+    with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, content in entries.items():
+            archive.writestr(name, content)
+
+    with pytest.raises(MonitoringExportError, match="snapshot identity"):
+        verify_monitoring_audit_export(tampered_path)
