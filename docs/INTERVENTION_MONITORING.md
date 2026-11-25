@@ -784,3 +784,8 @@ The PDF snapshot digest binds the captured audit metadata. The ZIP verifier rema
 
 
 PDF snapshot validation also recomputes the monitoring-store plan digest over the exact ordered event hashes, alert-review rows and import-batch records. Import batch validation checks preview row-number uniqueness, lifecycle timestamps, commit version/hash, reviewer receipt metadata and exact event time. The PDF now presents the frozen import batch inventory alongside alert-review dispositions and plan history. PDF and ZIP exports continue to share the same plan/evidence/report snapshot identifiers and record version/hash.
+
+
+### Independent ZIP audit timestamp and identity checks
+
+The offline audit-package verifier now requires timezone-aware plan and evidence snapshot timestamps and timezone-aware alert-review timestamps. It rejects duplicate or invalid review IDs, malformed record hashes and an integrity-report capture time that differs from the frozen evidence snapshot. These checks run independently of ZIP checksum verification, so rebuilding the package checksum inventory does not bypass semantic validation.
