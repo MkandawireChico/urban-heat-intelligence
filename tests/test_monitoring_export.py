@@ -1138,7 +1138,7 @@ def test_export_verifier_rejects_integrity_report_drift_after_package_rehash(
     integrity = json.loads(entries["audit/integrity-report.json"])
     integrity["observation_coverage"]["observations"] += 1
     entries["audit/integrity-report.json"] = (
-        json.dumps(integrity, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(integrity, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
 
     export_manifest = json.loads(entries["audit/export-manifest.json"])
@@ -1150,7 +1150,7 @@ def test_export_verifier_rejects_integrity_report_drift_after_package_rehash(
     export_manifest["checksums_sha256"] = checksums
     export_manifest["entry_count_excluding_export_manifest_and_checksums"] = len(checksums)
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     package_checksums = {
         **checksums,
@@ -1159,7 +1159,7 @@ def test_export_verifier_rejects_integrity_report_drift_after_package_rehash(
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
     ).encode("utf-8")
 
     tampered_path = tmp_path / "rehash-integrity-report.zip"
