@@ -8,6 +8,7 @@ import io
 import json
 import re
 import stat
+import sqlite3
 import sys
 import zipfile
 import zlib
@@ -367,12 +368,55 @@ def _verify_exported_history(
             return False
         previous_hash = expected_hash
     latest = events[-1]
-    return (
+    if not (
         latest.get("event_hash") == current_record.get("record_hash")
         and latest.get("version") == current_record.get("version")
         and latest.get("manifest") == current_manifest
         and latest.get("assessment") == current_record.get("assessment")
-    )
+    ):
+        return False
+
+    # Re-run the same semantic history checks used by coordinated recovery.
+    # The export must preserve valid reviewer decisions and correction lineage,
+    # not merely a self-consistent hash chain.
+    try:
+        from heatadapt.monitoring_recovery import (
+            _correction_history_errors,
+            _review_decision_history_errors,
+        )
+
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        connection.execute(
+            "CREATE TABLE exported_events (plan_id TEXT, version INTEGER, "
+            "manifest_json TEXT, recorded_at TEXT)"
+        )
+        connection.executemany(
+            "INSERT INTO exported_events VALUES (?, ?, ?, ?)",
+            [
+                (
+                    plan_id,
+                    event["version"],
+                    json.dumps(
+                        event["manifest"], sort_keys=True, separators=(",", ":"),
+                        ensure_ascii=False,
+                    ),
+                    event["recorded_at"],
+                )
+                for event in events
+            ],
+        )
+        semantic_events = connection.execute(
+            "SELECT * FROM exported_events ORDER BY version"
+        ).fetchall()
+        semantic_errors = (
+            _correction_history_errors(semantic_events)
+            + _review_decision_history_errors(semantic_events)
+        )
+        connection.close()
+        return not semantic_errors
+    except (ImportError, KeyError, TypeError, ValueError, sqlite3.Error):
+        return False
 
 
 def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
