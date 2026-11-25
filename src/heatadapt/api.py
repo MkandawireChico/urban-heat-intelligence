@@ -1344,6 +1344,10 @@ def commit_monitoring_import(
     batch = get_monitoring_import(batch_id)
     if batch is None:
         raise HTTPException(status_code=404, detail="Monitoring import batch not found")
+    if batch["status"] == "cancelled":
+        raise HTTPException(status_code=409, detail="Import batch has been cancelled")
+    if batch["status"] == "expired":
+        raise HTTPException(status_code=409, detail="Import batch has expired; create a fresh preview")
     if batch["status"] != "ready_for_review":
         raise HTTPException(status_code=409, detail="Import batch has already been committed")
     record = get_monitoring_record(batch["plan_id"])
