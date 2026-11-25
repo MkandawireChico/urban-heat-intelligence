@@ -646,6 +646,8 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
         and events[-1]["manifest"] == record["manifest"]
         and events[-1]["assessment"] == record["assessment"]
     )
+    captured_at = datetime.now(UTC).isoformat()
+    captured_time = datetime.fromisoformat(captured_at)
     snapshot_payload = {
         "plan_id": plan_id, "version": record["version"],
         "record_hash": record["record_hash"],
@@ -659,7 +661,7 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
                 "preview": json.loads(item["preview_json"]),
                 "status": (
                     "expired" if item["status"] == "ready_for_review"
-                    and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")) <= datetime.now(UTC)
+                    and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")) <= captured_time
                     else item["status"]
                 ),
                 "created_at": item["created_at"],
@@ -674,7 +676,7 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
     snapshot_id = hashlib.sha256(_canonical(snapshot_payload).encode("utf-8")).hexdigest()
     return {
         "snapshot_id": snapshot_id,
-        "captured_at": datetime.now(UTC).isoformat(),
+        "captured_at": captured_at,
         "record": record,
         "history": events,
         "history_verified": verified,
