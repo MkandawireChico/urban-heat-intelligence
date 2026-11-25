@@ -7,7 +7,7 @@ import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +15,7 @@ from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATABASE_PATH = PROJECT_ROOT / "data" / "intervention_monitoring.sqlite3"
+IMPORT_BATCH_TTL_DAYS = 30
 
 
 class MonitoringRecordConflict(MonitoringError):
@@ -76,6 +77,7 @@ def _initialise(connection: sqlite3.Connection) -> None:
             preview_json TEXT NOT NULL,
             status TEXT NOT NULL CHECK (status IN ('ready_for_review', 'committed')),
             created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
             committed_at TEXT,
             committed_by TEXT,
             commit_note TEXT
@@ -122,6 +124,14 @@ def _initialise(connection: sqlite3.Connection) -> None:
     if "commit_note" not in columns:
         connection.execute(
             "ALTER TABLE monitoring_import_batches ADD COLUMN commit_note TEXT"
+        )
+    if "expires_at" not in columns:
+        connection.execute(
+            "ALTER TABLE monitoring_import_batches ADD COLUMN expires_at TEXT"
+        )
+        connection.execute(
+            "UPDATE monitoring_import_batches SET expires_at = "
+            "datetime(created_at, '+30 days') WHERE expires_at IS NULL"
         )
 
 
@@ -391,19 +401,22 @@ def stage_monitoring_import(
     batch_id: str, plan_id: str, csv_sha256: str, preview: dict[str, Any],
 ) -> dict[str, Any]:
     """Persist a validated import preview until reviewed or committed."""
-    created_at = datetime.now(UTC).isoformat()
+    created = datetime.now(UTC)
+    created_at = created.isoformat()
+    expires_at = (created + timedelta(days=IMPORT_BATCH_TTL_DAYS)).isoformat()
     preview_json = _canonical(preview)
     with _connect() as connection:
         _initialise(connection)
         connection.execute(
             """INSERT INTO monitoring_import_batches
-            (batch_id, plan_id, csv_sha256, preview_json, status, created_at)
-            VALUES (?, ?, ?, ?, 'ready_for_review', ?)""",
-            (batch_id, plan_id, csv_sha256, preview_json, created_at),
+            (batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at)
+            VALUES (?, ?, ?, ?, 'ready_for_review', ?, ?)""",
+            (batch_id, plan_id, csv_sha256, preview_json, created_at, expires_at),
         )
     return {
         "batch_id": batch_id, "plan_id": plan_id, "csv_sha256": csv_sha256,
         "status": "ready_for_review", "created_at": created_at,
+        "expires_at": expires_at,
     }
 
 
@@ -420,8 +433,14 @@ def get_monitoring_import(batch_id: str) -> dict[str, Any] | None:
     return {
         "batch_id": row["batch_id"], "plan_id": row["plan_id"],
         "csv_sha256": row["csv_sha256"],
-        "preview": json.loads(row["preview_json"]), "status": row["status"],
-        "created_at": row["created_at"], "committed_at": row["committed_at"],
+        "preview": json.loads(row["preview_json"]),
+        "status": (
+            "expired" if row["status"] == "ready_for_review"
+            and datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00")) <= datetime.now(UTC)
+            else row["status"]
+        ),
+        "created_at": row["created_at"], "expires_at": row["expires_at"],
+        "committed_at": row["committed_at"],
         "committed_by": row["committed_by"], "commit_note": row["commit_note"],
     }
 
@@ -447,13 +466,16 @@ def commit_monitoring_import_record(
         _initialise(connection)
         connection.execute("BEGIN IMMEDIATE")
         batch = connection.execute(
-            "SELECT plan_id, csv_sha256, status, preview_json FROM monitoring_import_batches WHERE batch_id = ?",
+            "SELECT plan_id, csv_sha256, status, preview_json, expires_at FROM monitoring_import_batches WHERE batch_id = ?",
             (batch_id,),
         ).fetchone()
         if batch is None:
             raise KeyError(batch_id)
         if batch["status"] != "ready_for_review" or batch["plan_id"] != plan_id:
             raise MonitoringRecordConflict("Import batch is no longer available for this plan")
+        expires_at = datetime.fromisoformat(batch["expires_at"].replace("Z", "+00:00"))
+        if expires_at <= datetime.now(UTC):
+            raise MonitoringRecordConflict("Import batch has expired; create a new preview")
         current = connection.execute(
             "SELECT current_version, current_hash, manifest_json "
             "FROM monitoring_records WHERE plan_id = ?",
@@ -573,7 +595,7 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
             (plan_id,),
         ).fetchall()
         import_rows = connection.execute(
-            """SELECT batch_id, plan_id, csv_sha256, preview_json, status, created_at,
+            """SELECT batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at,
                       committed_at, committed_by, commit_note
                FROM monitoring_import_batches
                WHERE plan_id = ? ORDER BY created_at, batch_id""",
@@ -624,8 +646,13 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
                 "plan_id": item["plan_id"],
                 "csv_sha256": item["csv_sha256"],
                 "preview": json.loads(item["preview_json"]),
-                "status": item["status"],
+                "status": (
+                    "expired" if item["status"] == "ready_for_review"
+                    and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")) <= datetime.now(UTC)
+                    else item["status"]
+                ),
                 "created_at": item["created_at"],
+                "expires_at": item["expires_at"],
                 "committed_at": item["committed_at"],
                 "committed_by": item["committed_by"],
                 "commit_note": item["commit_note"],
