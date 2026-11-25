@@ -862,6 +862,88 @@ def create_coordinated_backup(
     }
 
 
+def _build_recovery_verification_report(
+    *,
+    outer_inventory_valid: bool,
+    evidence_result: dict[str, Any],
+    monitoring_integrity: str,
+    schema_valid: bool,
+    history_check: dict[str, Any],
+    snapshot_inventory_check: dict[str, Any],
+    limitations: list[str],
+) -> dict[str, Any]:
+    """Return a compact, machine-readable recovery decision with explicit gates."""
+    checks = [
+        {
+            "check": "coordinated_file_inventory",
+            "status": "passed" if outer_inventory_valid else "hold",
+            "detail": "All declared files, sizes and SHA-256 hashes match."
+            if outer_inventory_valid else "Missing, unexpected or altered package files were found.",
+        },
+        {
+            "check": "evidence_store_backup",
+            "status": "passed" if evidence_result.get("status") == "verified" else "hold",
+            "detail": "Evidence database, objects and backup manifest passed verification."
+            if evidence_result.get("status") == "verified"
+            else "Evidence-store verification did not pass.",
+        },
+        {
+            "check": "monitoring_sqlite_integrity",
+            "status": "passed" if monitoring_integrity == "ok" else "hold",
+            "detail": f"SQLite integrity result: {monitoring_integrity}.",
+        },
+        {
+            "check": "monitoring_schema",
+            "status": "passed" if schema_valid else "hold",
+            "detail": "Required monitoring tables are present."
+            if schema_valid else "One or more required monitoring tables are missing.",
+        },
+        {
+            "check": "monitoring_history_and_reviews",
+            "status": "passed" if history_check.get("status") == "verified" else "hold",
+            "detail": (
+                f"Plans: {history_check.get('plans_checked', 0)}; "
+                f"events: {history_check.get('events_checked', 0)}; "
+                f"alert reviews: {history_check.get('alert_reviews_checked', 0)}; "
+                f"import batches: {history_check.get('import_batches_checked', 0)}; "
+                f"failures: {len(history_check.get('failures', []))}."
+            ),
+        },
+        {
+            "check": "monitoring_snapshot_identity",
+            "status": "passed" if snapshot_inventory_check.get("status") == "verified" else "hold",
+            "detail": (
+                f"Per-plan snapshots checked: {snapshot_inventory_check.get('plans_checked', 0)}; "
+                f"failures: {len(snapshot_inventory_check.get('failures', []))}."
+            ),
+        },
+    ]
+    passed = sum(item["status"] == "passed" for item in checks)
+    held = len(checks) - passed
+    return {
+        "report_type": "coordinated_monitoring_recovery_verification",
+        "schema_version": "1.0",
+        "status": "verified" if held == 0 else "hold",
+        "decision": (
+            "Eligible for a separate staged-restore drill."
+            if held == 0 else "Do not rely on this backup for recovery until every held check is resolved."
+        ),
+        "check_summary": {
+            "total": len(checks), "passed": passed, "held": held,
+        },
+        "checks": checks,
+        "failure_details": {
+            "monitoring_history": history_check.get("failures", []),
+            "snapshot_identity": snapshot_inventory_check.get("failures", []),
+            "evidence_store": evidence_result.get("failures", []),
+            "outer_inventory": {
+                "missing_files": evidence_result.get("outer_missing_files", []),
+            },
+        },
+        "limitations": limitations,
+    }
+
+
 def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
     """Verify outer inventory plus each underlying SQLite/evidence backup."""
     root = Path(backup_path).expanduser().resolve()
@@ -970,8 +1052,24 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         and history_check["status"] == "verified"
         and snapshot_inventory_check["status"] == "verified"
     )
+    recovery_limitations = [
+        "Verification checks package bytes, evidence objects and SQLite structural integrity.",
+        "It does not prove the two database states were captured at one globally atomic instant.",
+        "The write-pause declaration is an operator attestation, not independently enforced.",
+        "Run a staged restore and application-level recovery drill before relying on this package.",
+    ]
+    recovery_report = _build_recovery_verification_report(
+        outer_inventory_valid=inventory_valid,
+        evidence_result=evidence_result,
+        monitoring_integrity=monitoring_integrity,
+        schema_valid=schema_valid,
+        history_check=history_check,
+        snapshot_inventory_check=snapshot_inventory_check,
+        limitations=recovery_limitations,
+    )
     return {
         "status": "verified" if valid else "hold",
+        "recovery_report": recovery_report,
         "backup_path": str(root),
         "outer_inventory": {
             "valid": inventory_valid, "file_count": len(expected),
@@ -986,12 +1084,7 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
             "history_assessment": history_check,
             "snapshot_inventory_assessment": snapshot_inventory_check,
         },
-        "limitations": [
-            "Verification checks package bytes, evidence objects and SQLite structural integrity.",
-            "It does not prove the two database states were captured at one globally atomic instant.",
-            "The write-pause declaration is an operator attestation, not independently enforced.",
-            "Run a staged restore and application-level recovery drill before relying on this package.",
-        ],
+        "limitations": recovery_limitations,
     }
 
 
