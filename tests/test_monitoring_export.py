@@ -547,37 +547,38 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
         "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
     ).status_code == 201
 
+    csv_content = (
+        "plan_id,indicator_id,date,value,source_reference,verification_method,notes\\n"
+        f"{plan_id},OUT-01,2026-11-21,18,site-register:page-5,Field count,Imported row\\n"
+    ).encode("utf-8")
+    preview_response = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": ("observations.csv", csv_content, "text/csv")},
+    )
+    assert preview_response.status_code == 200
+    preview = preview_response.json()
+    batch_id = preview["batch_id"]
+    assert batch_id
+
+    committed = client.post(
+        f"/api/v1/monitoring-imports/{batch_id}/commit",
+        json={
+            "expected_version": 1,
+            "selected_row_numbers": [2],
+            "reviewer": "Reviewer",
+            "approval_note": "Approved imported row.",
+        },
+    )
+    assert committed.status_code == 200
+    assert committed.json()["version"] == 2
+
     connection = sqlite3.connect(database)
-    for batch_id, batch_plan in (
-        ("batch-current", plan_id),
-        ("batch-other-plan", "unrelated-plan"),
-    ):
-        digest = ("a" if batch_id == "batch-current" else "b") * 64
-        preview = {
-            "record_type": "monitoring_csv_import_preview",
-            "status": "ready_for_review",
-            "csv_sha256": digest,
-            "plan_id": batch_plan,
-            "row_count": 1,
-            "valid_row_count": 1,
-            "rejected_row_count": 0,
-            "rows": [],
-        }
-        connection.execute(
-            """INSERT INTO monitoring_import_batches
-            (batch_id, plan_id, csv_sha256, preview_json, status, created_at)
-            VALUES (?, ?, ?, ?, 'ready_for_review', ?)""",
-            (
-                batch_id, batch_plan, digest, json.dumps(preview),
-                "2026-11-25T12:00:00+00:00",
-            ),
-        )
-    committed_digest = "c" * 64
-    committed_preview = {
+    other_digest = "b" * 64
+    other_preview = {
         "record_type": "monitoring_csv_import_preview",
         "status": "ready_for_review",
-        "csv_sha256": committed_digest,
-        "plan_id": plan_id,
+        "csv_sha256": other_digest,
+        "plan_id": "unrelated-plan",
         "row_count": 1,
         "valid_row_count": 1,
         "rejected_row_count": 0,
@@ -585,13 +586,11 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
     }
     connection.execute(
         """INSERT INTO monitoring_import_batches
-        (batch_id, plan_id, csv_sha256, preview_json, status, created_at,
-         committed_at, committed_by, commit_note)
-        VALUES (?, ?, ?, ?, 'committed', ?, ?, ?, ?)""",
+        (batch_id, plan_id, csv_sha256, preview_json, status, created_at)
+        VALUES (?, ?, ?, ?, 'ready_for_review', ?)""",
         (
-            "batch-committed", plan_id, committed_digest, json.dumps(committed_preview),
-            "2026-11-25T12:01:00+00:00", "2026-11-25T12:02:00+00:00",
-            "Reviewer", "Approved selected rows.",
+            "batch-other-plan", "unrelated-plan", other_digest, json.dumps(other_preview),
+            "2026-11-25T12:00:00+00:00",
         ),
     )
     connection.commit()
@@ -604,15 +603,14 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         batch_export = json.loads(archive.read("audit/import-batches.json"))
         export_manifest = json.loads(archive.read("audit/export-manifest.json"))
-    assert [item["batch_id"] for item in batch_export["batches"]] == [
-        "batch-current", "batch-committed",
-    ]
-    assert batch_export["batches"][1]["status"] == "committed"
-    assert export_manifest["import_batch_count"] == 2
+    assert [item["batch_id"] for item in batch_export["batches"]] == [batch_id]
+    assert batch_export["batches"][0]["status"] == "committed"
+    assert batch_export["batches"][0]["preview"]["commit_receipt"]["selected_row_numbers"] == [2]
+    assert export_manifest["import_batch_count"] == 1
     assert export_manifest["schema_version"] == "1.1"
     verified = verify_monitoring_audit_export(package_path)
     assert verified["status"] == "verified"
-    assert verified["import_batches_checked"] == 2
+    assert verified["import_batches_checked"] == 1
 
     with zipfile.ZipFile(package_path) as source:
         entries = {name: source.read(name) for name in source.namelist()}
