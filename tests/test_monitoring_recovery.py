@@ -1538,6 +1538,12 @@ def test_coordinated_backup_rejects_snapshot_inventory_mismatch(
     assert result["status"] == "hold"
     assert result["monitoring_store"]["snapshot_inventory_assessment"]["status"] == "hold"
     assert result["monitoring_store"]["snapshot_inventory_assessment"]["failures"]
+    assert result["recovery_report"]["status"] == "hold"
+    assert result["recovery_report"]["check_summary"]["held"] >= 1
+    assert any(
+        check["status"] == "hold"
+        for check in result["recovery_report"]["checks"]
+    )
 
 
 def test_coordinated_backup_rejects_alert_change_even_after_file_inventory_rebuild(
