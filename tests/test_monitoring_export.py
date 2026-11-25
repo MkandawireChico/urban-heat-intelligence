@@ -859,3 +859,47 @@ def test_audit_export_preserves_cancelled_import_reason_and_verifies(tmp_path, m
     verified = verify_monitoring_audit_export(package_path)
     assert verified["status"] == "verified"
     assert verified["import_batches_checked"] == 1
+
+
+def test_audit_export_marks_pending_preview_superseded_after_plan_revision(tmp_path, monkeypatch) -> None:
+    database = tmp_path / "superseded-import-export.sqlite3"
+    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(database))
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "superseded-import-evidence"))
+    client = TestClient(app)
+    plan_id = "superseded-export-plan"
+    created = client.post(
+        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+    )
+    assert created.status_code == 201
+    preview_response = client.post(
+        "/api/v1/monitoring-imports/preview",
+        files={"file": (
+            "stale.csv",
+            (
+                "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+                f"{plan_id},OUT-01,2026-11-22,13,register,Field count\n"
+            ).encode("utf-8"),
+            "text/csv",
+        )},
+    )
+    assert preview_response.status_code == 200
+    batch_id = preview_response.json()["batch_id"]
+    current = client.get(f"/api/v1/monitoring-plans/{plan_id}").json()
+    changed = current["manifest"]
+    changed["plan_title"] = "Revised after CSV preview"
+    updated = client.put(
+        f"/api/v1/monitoring-plans/{plan_id}",
+        json={"manifest": changed, "expected_version": 1},
+    )
+    assert updated.status_code == 200
+    assert client.get(f"/api/v1/monitoring-imports/{batch_id}").json()["status"] == "superseded"
+
+    response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
+    assert response.status_code == 200
+    package_path = tmp_path / "superseded-import.zip"
+    package_path.write_bytes(response.content)
+    with zipfile.ZipFile(package_path) as archive:
+        batches = json.loads(archive.read("audit/import-batches.json"))["batches"]
+    assert batches[0]["status"] == "superseded"
+    verified = verify_monitoring_audit_export(package_path)
+    assert verified["status"] == "verified"
