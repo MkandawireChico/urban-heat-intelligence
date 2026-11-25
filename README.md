@@ -552,3 +552,5 @@ Coordinated recovery also verifies every monitoring plan's complete event hash c
 Recovery verification now includes CSV import-batch provenance and state consistency, plus alert-review identity continuity and references to current monitoring plans and indicators.
 
 Coordinated backup verification also reconstructs each plan's frozen snapshot identity from the restored database, including event hashes, latest alert reviews and import batches. A mismatch blocks verification and staged restore, even if the outer file checksum inventory has been rebuilt.
+
+Coordinated backup verification returns a consolidated `recovery_report` with an overall pass/hold decision, check counts and detailed failure references. Staged restoration returns its own report and blocks publication when snapshot identity, monitoring history, evidence integrity or cross-store attachment checks fail. A verified staged restore is not a production cutover test.
