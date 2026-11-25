@@ -419,6 +419,81 @@ def _verify_exported_history(
         return False
 
 
+def _assert_export_assessment_matches_manifest(
+    manifest: dict[str, Any], assessment: dict[str, Any],
+) -> dict[str, int]:
+    """Reconcile the exported compiled assessment with its exact observation manifest."""
+    source_indicators = manifest.get("indicators")
+    assessed_indicators = assessment.get("indicators")
+    if not isinstance(source_indicators, list) or not isinstance(assessed_indicators, list):
+        raise MonitoringExportError("Assessment and manifest indicator inventories are required")
+    source_by_id = {
+        item.get("indicator_id"): item for item in source_indicators if isinstance(item, dict)
+    }
+    assessed_by_id = {
+        item.get("indicator_id"): item for item in assessed_indicators if isinstance(item, dict)
+    }
+    if (
+        len(source_by_id) != len(source_indicators)
+        or len(assessed_by_id) != len(assessed_indicators)
+        or source_by_id.keys() != assessed_by_id.keys()
+    ):
+        raise MonitoringExportError("Assessment indicator inventory differs from the manifest")
+
+    counts = {"verified": 0, "recorded_unverified": 0, "rejected": 0}
+    for indicator_id, source in source_by_id.items():
+        assessed = assessed_by_id[indicator_id]
+        source_rows = source.get("observations")
+        assessed_rows = assessed.get("observations")
+        if not isinstance(source_rows, list) or not isinstance(assessed_rows, list):
+            raise MonitoringExportError(f"Observation inventory is invalid for {indicator_id}")
+        source_by_date = {
+            row.get("date"): row for row in source_rows if isinstance(row, dict)
+        }
+        assessed_by_date = {
+            row.get("date"): row for row in assessed_rows if isinstance(row, dict)
+        }
+        if (
+            len(source_by_date) != len(source_rows)
+            or len(assessed_by_date) != len(assessed_rows)
+            or source_by_date.keys() != assessed_by_date.keys()
+        ):
+            raise MonitoringExportError(f"Assessment observation dates differ for {indicator_id}")
+        for observation_date, source_row in source_by_date.items():
+            assessed_row = assessed_by_date[observation_date]
+            for field in ("value", "verification_status", "source_reference", "verification_method"):
+                if source_row.get(field) != assessed_row.get(field):
+                    raise MonitoringExportError(
+                        f"Assessment observation {indicator_id}/{observation_date} "
+                        f"differs in {field}"
+                    )
+            status = assessed_row.get("verification_status")
+            if status not in counts:
+                raise MonitoringExportError("Assessment contains an unsupported observation status")
+            counts[status] += 1
+
+    summary = assessment.get("summary")
+    if not isinstance(summary, dict):
+        raise MonitoringExportError("Assessment summary is missing")
+    expected = {
+        "indicator_count": len(source_indicators),
+        "output_indicator_count": sum(
+            item.get("indicator_type") == "output" for item in source_indicators
+        ),
+        "outcome_indicator_count": sum(
+            item.get("indicator_type") == "outcome" for item in source_indicators
+        ),
+        "verified_observation_count": counts["verified"],
+        "rejected_observation_count": counts["rejected"],
+    }
+    for field, value in expected.items():
+        if summary.get(field) != value:
+            raise MonitoringExportError(
+                f"Assessment summary {field} does not match the manifest inventory"
+            )
+    return counts
+
+
 def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     """Verify package structure, SHA-256 inventory, plan history and attachment links."""
     path = Path(archive_path).expanduser()
@@ -889,27 +964,9 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     history_verified = _verify_exported_history(
         plan_id, history, current_record, current_manifest,
     )
-    observations = [
-        observation
-        for indicator in current_manifest.get("indicators", [])
-        for observation in indicator.get("observations", [])
-    ]
-    verification_counts = {
-        "verified": sum(row.get("verification_status") == "verified" for row in observations),
-        "recorded_unverified": sum(
-            row.get("verification_status") == "recorded_unverified" for row in observations
-        ),
-        "rejected": sum(row.get("verification_status") == "rejected" for row in observations),
-    }
-    assessment_summary = current_record.get("assessment", {}).get("summary", {})
-    for field, expected in (
-        ("verified_observation_count", verification_counts["verified"]),
-        ("rejected_observation_count", verification_counts["rejected"]),
-    ):
-        if assessment_summary.get(field) != expected:
-            raise MonitoringExportError(
-                f"Assessment {field} does not match the current observation inventory"
-            )
+    verification_counts = _assert_export_assessment_matches_manifest(
+        current_manifest, current_record.get("assessment", {}),
+    )
     if export_manifest.get("history_chain_verified") is not history_verified:
         history_verified = False
     return {
