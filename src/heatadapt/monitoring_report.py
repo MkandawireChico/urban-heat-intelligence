@@ -501,20 +501,41 @@ def _assert_report_import_batches(
             if any(number not in rows or rows[number].get("status") != "valid" for number in selected):
                 raise ValueError("PDF import receipt selects rows outside its saved preview")
             event_manifest = events_by_version[version].get("manifest", {})
-            event_observations = [
-                observation
-                for indicator in event_manifest.get("indicators", [])
-                if isinstance(indicator, dict)
-                for observation in indicator.get("observations", [])
-                if isinstance(observation, dict)
-            ]
-            batch_observations = [
-                observation for observation in event_observations
-                if observation.get("import_batch_id") == batch_id
-                or batch_id in str(observation.get("notes", ""))
-            ]
-            if len(batch_observations) != len(selected):
-                raise ValueError("PDF import receipt observation count differs from committed history")
+            event_indicators = {
+                item.get("indicator_id"): item
+                for item in event_manifest.get("indicators", [])
+                if isinstance(item, dict)
+            }
+            preview_rows = {
+                row.get("row_number"): row
+                for row in preview.get("rows", []) if isinstance(row, dict)
+            }
+            for row_number in selected:
+                source_row = preview_rows[row_number]
+                indicator = event_indicators.get(source_row.get("indicator_id"))
+                observations = indicator.get("observations", []) if indicator else []
+                expected_method = (
+                    f"CSV import {batch_id} (SHA-256 {digest}); "
+                    f"{source_row.get('verification_method')}"
+                )
+                expected_note_prefix = (
+                    f"CSV row {row_number} approved by {batch.get('committed_by')}: "
+                    f"{batch.get('commit_note')}."
+                )
+                matches = [
+                    observation for observation in observations
+                    if isinstance(observation, dict)
+                    and observation.get("date") == source_row.get("date")
+                    and observation.get("value") == source_row.get("value")
+                    and observation.get("source_reference") == source_row.get("source_reference")
+                    and observation.get("verification_method") == expected_method
+                    and str(observation.get("notes") or "").startswith(expected_note_prefix)
+                    and observation.get("verification_status") == "recorded_unverified"
+                ]
+                if len(matches) != 1:
+                    raise ValueError(
+                        f"PDF import receipt row {row_number} does not match committed history"
+                    )
         elif preview.get("commit_receipt") is not None:
             raise ValueError("PDF non-committed import batch contains a commit receipt")
 
