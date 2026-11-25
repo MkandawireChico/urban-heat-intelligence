@@ -574,3 +574,118 @@ def test_monitoring_history_verifier_rejects_invalid_reviewed_attachment_checksu
         for item in result["failures"]
     )
 
+def test_reviewed_attachment_references_reconcile_to_restored_evidence_metadata(
+    tmp_path: Path,
+) -> None:
+    from heatadapt.monitoring_recovery import _verify_reviewed_attachment_objects
+    from heatadapt.monitoring_store import _canonical
+
+    monitoring = tmp_path / "monitoring.sqlite3"
+    evidence = tmp_path / "evidence.sqlite3"
+    manifest = {
+        "plan_id": "plan-cross-store",
+        "indicators": [{
+            "indicator_id": "indicator-1",
+            "observations": [{
+                "date": "2026-11-20",
+                "reviewed_attachments": [{
+                    "attachment_id": "attachment-1",
+                    "filename": "field-note.pdf",
+                    "media_type": "application/pdf",
+                    "sha256": "a" * 64,
+                    "checksum_verified_at": "2026-11-25T10:00:00+00:00",
+                }],
+            }],
+        }],
+    }
+    connection = sqlite3.connect(monitoring)
+    connection.execute(
+        "CREATE TABLE monitoring_records (plan_id TEXT, manifest_json TEXT)"
+    )
+    connection.execute(
+        "INSERT INTO monitoring_records VALUES (?, ?)",
+        ("plan-cross-store", _canonical(manifest)),
+    )
+    connection.commit()
+    connection.close()
+
+    connection = sqlite3.connect(evidence)
+    connection.execute(
+        """CREATE TABLE observation_evidence (
+            attachment_id TEXT, plan_id TEXT, indicator_id TEXT,
+            observation_date TEXT, filename TEXT, media_type TEXT,
+            sha256 TEXT, byte_size INTEGER, storage_key TEXT
+        )"""
+    )
+    connection.execute(
+        "INSERT INTO observation_evidence VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            "attachment-1", "plan-cross-store", "indicator-1", "2026-11-20",
+            "field-note.pdf", "application/pdf", "a" * 64, 1200, "aa/" + "a" * 64,
+        ),
+    )
+    connection.commit()
+    connection.close()
+
+    result = _verify_reviewed_attachment_objects(monitoring, evidence)
+    assert result["status"] == "consistent"
+    assert result["reviewed_attachment_references_checked"] == 1
+
+
+def test_reviewed_attachment_reconciliation_rejects_metadata_mismatch(
+    tmp_path: Path,
+) -> None:
+    from heatadapt.monitoring_recovery import _verify_reviewed_attachment_objects
+    from heatadapt.monitoring_store import _canonical
+
+    monitoring = tmp_path / "monitoring-mismatch.sqlite3"
+    evidence = tmp_path / "evidence-mismatch.sqlite3"
+    manifest = {
+        "plan_id": "plan-cross-store",
+        "indicators": [{
+            "indicator_id": "indicator-1",
+            "observations": [{
+                "date": "2026-11-20",
+                "reviewed_attachments": [{
+                    "attachment_id": "attachment-1",
+                    "filename": "field-note.pdf",
+                    "media_type": "application/pdf",
+                    "sha256": "a" * 64,
+                    "checksum_verified_at": "2026-11-25T10:00:00+00:00",
+                }],
+            }],
+        }],
+    }
+    connection = sqlite3.connect(monitoring)
+    connection.execute(
+        "CREATE TABLE monitoring_records (plan_id TEXT, manifest_json TEXT)"
+    )
+    connection.execute(
+        "INSERT INTO monitoring_records VALUES (?, ?)",
+        ("plan-cross-store", _canonical(manifest)),
+    )
+    connection.commit()
+    connection.close()
+
+    connection = sqlite3.connect(evidence)
+    connection.execute(
+        """CREATE TABLE observation_evidence (
+            attachment_id TEXT, plan_id TEXT, indicator_id TEXT,
+            observation_date TEXT, filename TEXT, media_type TEXT,
+            sha256 TEXT, byte_size INTEGER, storage_key TEXT
+        )"""
+    )
+    connection.execute(
+        "INSERT INTO observation_evidence VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            "attachment-1", "plan-cross-store", "indicator-1", "2026-11-21",
+            "field-note.pdf", "application/pdf", "b" * 64, 1200, "bb/" + "b" * 64,
+        ),
+    )
+    connection.commit()
+    connection.close()
+
+    result = _verify_reviewed_attachment_objects(monitoring, evidence)
+    assert result["status"] == "hold"
+    assert result["failures"][0]["type"] == "reviewed_attachment_metadata_mismatch"
+
