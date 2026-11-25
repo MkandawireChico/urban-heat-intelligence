@@ -77,6 +77,10 @@ def test_coordinated_backup_captures_and_verifies_both_stores(
     assert verified["evidence_store"]["status"] == "verified"
     assert verified["monitoring_store"]["sqlite_integrity_check"] == "ok"
     assert verified["monitoring_store"]["snapshot_inventory_assessment"]["status"] == "verified"
+    report = verified["recovery_report"]
+    assert report["status"] == "verified"
+    assert report["check_summary"] == {"total": 6, "passed": 6, "held": 0}
+    assert all(item["status"] == "passed" for item in report["checks"])
 
 
 def test_coordinated_backup_detects_monitoring_database_tampering(
@@ -1571,3 +1575,38 @@ def test_coordinated_backup_rejects_alert_change_even_after_file_inventory_rebui
     assert result["status"] == "hold"
     assert result["outer_inventory"]["valid"] is True
     assert result["monitoring_store"]["snapshot_inventory_assessment"]["status"] == "hold"
+
+
+def test_consolidated_recovery_report_explains_hold_conditions() -> None:
+    from heatadapt.monitoring_recovery import _build_recovery_verification_report
+
+    report = _build_recovery_verification_report(
+        outer_inventory_valid=False,
+        outer_inventory_failures={
+            "missing_files": ["monitoring.sqlite3"],
+            "unexpected_files": [],
+            "checksum_or_size_mismatches": [],
+        },
+        evidence_result={"status": "verified", "failures": []},
+        monitoring_integrity="ok",
+        schema_valid=True,
+        history_check={
+            "status": "verified", "plans_checked": 2, "events_checked": 5,
+            "alert_reviews_checked": 1, "import_batches_checked": 2,
+            "failures": [],
+        },
+        snapshot_inventory_check={"status": "hold", "plans_checked": 0, "failures": [
+            {"type": "snapshot_inventory_mismatch", "detail": "snapshot digest differs"},
+        ]},
+        limitations=["Application cutover has not been tested."],
+    )
+    assert report["status"] == "hold"
+    assert report["check_summary"] == {"total": 6, "passed": 4, "held": 2}
+    assert report["failure_details"]["outer_inventory"]["missing_files"] == [
+        "monitoring.sqlite3",
+    ]
+    assert report["failure_details"]["snapshot_identity"][0]["type"] == (
+        "snapshot_inventory_mismatch"
+    )
+    assert "Do not rely on this backup" in report["decision"]
+    assert report["limitations"] == ["Application cutover has not been tested."]
