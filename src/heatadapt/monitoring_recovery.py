@@ -324,10 +324,14 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 preview_version = preview.get("plan_version")
                 current_version = record_versions.get(plan_id)
                 if (
-                    isinstance(preview_version, int)
+                    not cancelled
+                    and isinstance(preview_version, int)
                     and not isinstance(preview_version, bool)
                     and current_version is not None
                     and preview_version != current_version
+                    and datetime.fromisoformat(
+                        str(batch["expires_at"]).replace("Z", "+00:00")
+                    ) > datetime.now(UTC)
                 ):
                     superseded_import_batches += 1
                 if any(batch[field] is not None for field in ("committed_at", "committed_by", "commit_note")):
