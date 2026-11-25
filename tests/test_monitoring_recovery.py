@@ -365,3 +365,38 @@ def test_monitoring_history_verifier_rejects_alert_identity_reassignment(tmp_pat
     result = verify_monitoring_database_history(database)
     assert result["status"] == "hold"
     assert any(item["type"] == "alert_review_identity_changed" for item in result["failures"])
+
+
+def test_monitoring_history_verifier_accepts_cancelled_pending_import(tmp_path: Path) -> None:
+    from heatadapt.monitoring_recovery import verify_monitoring_database_history
+
+    database = tmp_path / "cancelled-import.sqlite3"
+    _monitoring_database(database)
+    _add_valid_monitoring_plan(database)
+    digest = "d" * 64
+    preview = {
+        "record_type": "monitoring_csv_import_preview",
+        "status": "ready_for_review",
+        "csv_sha256": digest,
+        "plan_id": "plan-1",
+        "plan_version": 1,
+        "rows": [{"row_number": 2, "status": "valid", "errors": []}],
+    }
+    connection = sqlite3.connect(database)
+    connection.execute(
+        """INSERT INTO monitoring_import_batches
+        (batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at,
+         cancelled_at, cancelled_by, cancellation_reason)
+        VALUES (?, ?, ?, ?, 'ready_for_review', ?, ?, ?, ?, ?)""",
+        (
+            "batch-cancelled", "plan-1", digest, json.dumps(preview),
+            "2026-11-25T10:00:00+00:00", "2026-12-25T10:00:00+00:00",
+            "2026-11-25T11:00:00+00:00", "Reviewer", "Source register needs correction.",
+        ),
+    )
+    connection.commit()
+    connection.close()
+
+    result = verify_monitoring_database_history(database)
+    assert result["status"] == "verified"
+    assert result["import_batches_checked"] == 1
