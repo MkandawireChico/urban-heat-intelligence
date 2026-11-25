@@ -63,6 +63,7 @@ from heatadapt.monitoring_import import (
 from heatadapt.monitoring_report import build_monitoring_pdf_report
 from heatadapt.monitoring_store import (
     MonitoringRecordConflict,
+    cancel_monitoring_import,
     commit_monitoring_import_record,
     create_monitoring_record,
     get_monitoring_history,
@@ -253,6 +254,11 @@ class InterventionMonitoringRequest(BaseModel):
     """Monitoring plan and observations supplied for validation and summary."""
 
     manifest: dict[str, Any]
+
+
+class MonitoringImportCancellationRequest(BaseModel):
+    reviewer: str = Field(min_length=1, max_length=200)
+    reason: str = Field(min_length=1, max_length=4000)
 
 
 class MonitoringImportCommitRequest(BaseModel):
@@ -1305,6 +1311,25 @@ def read_monitoring_import(batch_id: str) -> dict[str, Any]:
     if batch is None:
         raise HTTPException(status_code=404, detail="Monitoring import batch not found")
     return batch
+
+
+@app.post(
+    "/api/v1/monitoring-imports/{batch_id}/cancel",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def cancel_monitoring_import_batch(
+    batch_id: str, request: MonitoringImportCancellationRequest,
+) -> dict[str, Any]:
+    """Cancel a pending CSV preview with reviewer-attributed reason."""
+    try:
+        return cancel_monitoring_import(batch_id, request.reviewer, request.reason)
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail="Monitoring import batch not found") from error
+    except MonitoringRecordConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @app.post(
