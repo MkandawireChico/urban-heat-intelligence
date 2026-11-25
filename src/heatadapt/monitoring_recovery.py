@@ -859,6 +859,91 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
 
 
 
+def _verify_reviewed_attachment_objects(
+    monitoring_database_path: str | Path,
+    evidence_database_path: str | Path,
+) -> dict[str, Any]:
+    """Reconcile every reviewed attachment reference with restored evidence metadata."""
+    monitoring = sqlite3.connect(
+        f"file:{Path(monitoring_database_path).resolve()}?mode=ro", uri=True
+    )
+    monitoring.row_factory = sqlite3.Row
+    evidence = sqlite3.connect(
+        f"file:{Path(evidence_database_path).resolve()}?mode=ro", uri=True
+    )
+    evidence.row_factory = sqlite3.Row
+    failures: list[dict[str, str]] = []
+    checked = 0
+    try:
+        records = monitoring.execute(
+            "SELECT plan_id, manifest_json FROM monitoring_records ORDER BY plan_id"
+        ).fetchall()
+        attachments = {
+            row["attachment_id"]: row
+            for row in evidence.execute(
+                "SELECT attachment_id, plan_id, indicator_id, observation_date, "
+                "filename, media_type, sha256, byte_size, storage_key "
+                "FROM observation_evidence"
+            ).fetchall()
+        }
+        seen_ids: set[str] = set()
+        for record in records:
+            plan_id = str(record["plan_id"])
+            try:
+                manifest = json.loads(record["manifest_json"])
+                for indicator in manifest["indicators"]:
+                    indicator_id = indicator["indicator_id"]
+                    for observation in indicator["observations"]:
+                        for reference in observation.get("reviewed_attachments", []):
+                            attachment_id = reference["attachment_id"]
+                            if attachment_id in seen_ids:
+                                failures.append({
+                                    "type": "duplicate_reviewed_attachment_reference",
+                                    "detail": attachment_id,
+                                })
+                                continue
+                            seen_ids.add(attachment_id)
+                            row = attachments.get(attachment_id)
+                            if row is None:
+                                failures.append({
+                                    "type": "reviewed_attachment_missing_from_evidence_store",
+                                    "detail": attachment_id,
+                                })
+                                continue
+                            expected = {
+                                "plan_id": plan_id,
+                                "indicator_id": indicator_id,
+                                "observation_date": observation["date"],
+                                "filename": reference["filename"],
+                                "media_type": reference["media_type"],
+                                "sha256": reference["sha256"],
+                            }
+                            mismatches = [
+                                field for field, value in expected.items()
+                                if row[field] != value
+                            ]
+                            if mismatches:
+                                failures.append({
+                                    "type": "reviewed_attachment_metadata_mismatch",
+                                    "detail": f"{attachment_id}:{','.join(mismatches)}",
+                                })
+                            else:
+                                checked += 1
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+                failures.append({
+                    "type": "reviewed_attachment_manifest_invalid",
+                    "detail": f"{plan_id}:{error}",
+                })
+    finally:
+        monitoring.close()
+        evidence.close()
+    return {
+        "status": "consistent" if not failures else "hold",
+        "reviewed_attachment_references_checked": checked,
+        "failures": failures,
+    }
+
+
 def restore_coordinated_backup_to_staging(
     backup_path: str | Path,
     destination: str | Path,
@@ -908,6 +993,14 @@ def restore_coordinated_backup_to_staging(
             staging / "evidence-store",
             monitoring_database_path=staged_monitoring,
         )
+        reviewed_attachment_assessment = _verify_reviewed_attachment_objects(
+            staged_monitoring, staging / "evidence-store" / "evidence.sqlite3",
+        )
+        if reviewed_attachment_assessment["status"] != "consistent":
+            raise CoordinatedBackupError(
+                "Reviewed attachment references do not match restored evidence objects: "
+                + json.dumps(reviewed_attachment_assessment["failures"], ensure_ascii=False)
+            )
         staged_package_inventory = _inventory(staging)
         os.replace(staging, target)
     except Exception:
@@ -923,6 +1016,7 @@ def restore_coordinated_backup_to_staging(
         "monitoring_history_assessment": history_check,
         "evidence_restore": evidence_result,
         "cross_store_observation_links": evidence_result["observation_link_assessment"],
+        "reviewed_attachment_assessment": reviewed_attachment_assessment,
         "staged_file_count": len(staged_package_inventory),
         "activation_performed": False,
         "limitations": [
