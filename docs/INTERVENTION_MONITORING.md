@@ -639,3 +639,10 @@ The frozen monitoring snapshot records the derived superseded state. Portable ex
 The import commit transaction now validates the full saved preview inventory before applying any selected row. It checks batch and preview provenance, plan identity and version, the SHA-256 format, row inventory presence, unique positive CSV row numbers, row status and rejection reasons, finite numeric values, ISO observation dates, required source and method fields, and agreement between row totals and preview summary counts. The preview status must also agree with whether valid rows exist.
 
 A selected row is accepted only when the complete persisted preview passes these checks and the row is marked valid. A malformed or altered preview is rejected before the plan revision or import receipt is written. This protects the commit boundary against inconsistent saved preview metadata; it does not independently re-read or authenticate the original CSV because the source bytes are not retained.
+
+### Recovery verification of CSV import previews
+
+Coordinated monitoring recovery validates the complete persisted CSV preview before accepting an import batch. It checks unique source row numbers, row status values, rejection reasons, valid and rejected row totals, total row count, and consistency between the preview status and the rows it contains. Committed batches must also reconcile every selected row to exactly one recorded-unverified observation in the committed plan-history event, using the saved date, value, source reference, verification method, reviewer and approval note.
+
+A valid package checksum alone does not establish that the preview is internally consistent. The original CSV bytes are not retained, so recovery still cannot independently recreate the source file or prove source authenticity. These checks establish consistency among the stored preview, commit receipt and recorded plan history.
+
