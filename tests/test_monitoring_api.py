@@ -253,6 +253,11 @@ def test_csv_import_preview_commit_and_batch_replay_protection(tmp_path, monkeyp
     assert batch["status"] == "committed"
     assert batch["committed_by"] == "Field Data Officer"
     assert "signed field registers" in batch["commit_note"]
+    receipt = batch["preview"]["commit_receipt"]
+    assert receipt["committed_version"] == 2
+    assert receipt["committed_record_hash"] == committed.json()["record_hash"]
+    assert receipt["selected_row_numbers"] == [2, 3]
+    assert receipt["imported_observation_count"] == 2
     replay = client.post(
         f"/api/v1/monitoring-imports/{report['batch_id']}/commit",
         json={
