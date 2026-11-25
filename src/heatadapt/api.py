@@ -1384,7 +1384,7 @@ def commit_monitoring_import(
             indicator["observations"].sort(key=lambda item: item["date"])
         saved = commit_monitoring_import_record(
             batch["plan_id"], manifest, request.expected_version, batch_id,
-            request.reviewer, request.approval_note,
+            request.reviewer, request.approval_note, request.selected_row_numbers,
         )
     except MonitoringImportError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
