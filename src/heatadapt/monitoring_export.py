@@ -668,6 +668,14 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         raise MonitoringExportError("Export manifest version does not match current record")
     if export_manifest.get("record_hash") != current_record.get("record_hash"):
         raise MonitoringExportError("Export manifest record hash does not match current record")
+    if (
+        not isinstance(current_record.get("record_hash"), str)
+        or re.fullmatch(r"[0-9a-f]{64}", current_record["record_hash"]) is None
+        or not isinstance(current_record.get("version"), int)
+        or isinstance(current_record.get("version"), bool)
+        or current_record["version"] < 1
+    ):
+        raise MonitoringExportError("Export current record identity is invalid")
     if not isinstance(history, list):
         raise MonitoringExportError("Audit export version history must be a list")
     reviewed_attachment_references_checked = _assert_export_attachment_references(
@@ -681,6 +689,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         )
     except ValueError as error:
         raise MonitoringExportError("Audit export snapshot timestamp is invalid") from error
+    if snapshot_time.tzinfo is None or snapshot_time.utcoffset() is None:
+        raise MonitoringExportError("Audit export snapshot timestamp must include a timezone")
     history_hashes = [
         event.get("event_hash") if isinstance(event, dict) else None for event in history
     ]
@@ -891,10 +901,15 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         if isinstance(item, dict)
     }
     alert_ids: set[str] = set()
+    review_ids: set[int] = set()
     for review in alert_reviews:
         if (
             not isinstance(review, dict)
             or review.get("plan_id") != plan_id
+            or not isinstance(review.get("review_id"), int)
+            or isinstance(review.get("review_id"), bool)
+            or review["review_id"] < 1
+            or review["review_id"] in review_ids
             or not isinstance(review.get("alert_id"), str)
             or not review["alert_id"]
             or review["alert_id"] in alert_ids
@@ -908,12 +923,19 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         ):
             raise MonitoringExportError("Audit export alert-review snapshot is inconsistent")
         try:
-            datetime.fromisoformat(review["reviewed_at"].replace("Z", "+00:00"))
+            reviewed_at = datetime.fromisoformat(
+                review["reviewed_at"].replace("Z", "+00:00")
+            )
         except ValueError as error:
             raise MonitoringExportError(
                 "Audit export alert-review timestamp is invalid"
             ) from error
+        if reviewed_at.tzinfo is None or reviewed_at.utcoffset() is None:
+            raise MonitoringExportError(
+                "Audit export alert-review timestamp must include a timezone"
+            )
         alert_ids.add(review["alert_id"])
+        review_ids.add(review["review_id"])
 
     snapshot_payload = {
         "plan_id": plan_id,
@@ -997,11 +1019,18 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             sort_keys=True, separators=(",", ":"), ensure_ascii=False,
         ).encode("utf-8")
     ).hexdigest()
+    try:
+        evidence_capture_time = datetime.fromisoformat(
+            str(evidence_snapshot_captured_at).replace("Z", "+00:00")
+        )
+    except ValueError as error:
+        raise MonitoringExportError("Evidence snapshot timestamp is invalid") from error
     if (
-        evidence_snapshot_id != expected_evidence_snapshot_id
-        or not isinstance(evidence_snapshot_captured_at, str)
-        or not evidence_snapshot_captured_at
+        evidence_capture_time.tzinfo is None
+        or evidence_capture_time.utcoffset() is None
+        or evidence_snapshot_id != expected_evidence_snapshot_id
         or report_snapshot_id != expected_report_snapshot_id
+        or integrity_report.get("generated_at") != evidence_snapshot_captured_at
     ):
         raise MonitoringExportError("Export evidence or combined report snapshot identity is inconsistent")
     if (
