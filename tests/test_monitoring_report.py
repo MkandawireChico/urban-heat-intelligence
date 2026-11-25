@@ -723,3 +723,53 @@ def test_pdf_record_content_must_match_recomputed_latest_history_hash() -> None:
     bad_event["manifest"] = tampered["manifest"]
     with pytest.raises(ValueError, match="hash does not match"):
         _assert_report_record_matches_history({**record, "manifest": tampered["manifest"]}, [bad_event])
+
+
+def test_pdf_history_verifies_every_retained_revision_hash_and_link() -> None:
+    from heatadapt.monitoring_report import _assert_report_record_matches_history
+    from heatadapt.monitoring_store import _hash_event
+
+    plan_id = "full-history-plan"
+    previous_hash = ""
+    history = []
+    for version in (1, 2, 3):
+        manifest = {"plan_id": plan_id, "indicators": [], "revision_note": str(version)}
+        assessment = {"summary": {"indicator_count": 0, "revision": version}}
+        manifest_json = json.dumps(
+            manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        )
+        assessment_json = json.dumps(
+            assessment, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        )
+        action = "created" if version == 1 else "updated"
+        recorded_at = f"2026-11-{20 + version:02d}T10:00:00+00:00"
+        event_hash = _hash_event(
+            plan_id, version, action, manifest_json, assessment_json,
+            previous_hash, recorded_at,
+        )
+        history.append({
+            "plan_id": plan_id, "version": version, "action": action,
+            "manifest": manifest, "assessment": assessment,
+            "previous_hash": previous_hash, "event_hash": event_hash,
+            "recorded_at": recorded_at,
+        })
+        previous_hash = event_hash
+
+    latest = history[-1]
+    record = {
+        "plan_id": plan_id, "version": 3, "record_hash": latest["event_hash"],
+        "manifest": latest["manifest"], "assessment": latest["assessment"],
+    }
+    _assert_report_record_matches_history(record, history)
+
+    tampered_prior = [dict(event) for event in history]
+    tampered_prior[1]["manifest"] = {
+        **tampered_prior[1]["manifest"], "revision_note": "altered",
+    }
+    with pytest.raises(ValueError, match="event 2 hash is invalid"):
+        _assert_report_record_matches_history(record, tampered_prior)
+
+    broken_link = [dict(event) for event in history]
+    broken_link[2]["previous_hash"] = "f" * 64
+    with pytest.raises(ValueError, match="previous-hash chain"):
+        _assert_report_record_matches_history(record, broken_link)
