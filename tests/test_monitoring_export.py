@@ -415,7 +415,7 @@ def test_audit_export_uses_exact_bytes_captured_before_file_changes(
     assert client.post(
         "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
     ).status_code == 201
-    original_bytes = b"%PDF-1.7\\noriginal evidence"
+    original_bytes = b"%PDF-1.7\noriginal evidence"
     upload = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("register.pdf", original_bytes, "application/pdf")},
@@ -431,7 +431,7 @@ def test_audit_export_uses_exact_bytes_captured_before_file_changes(
     def mutate_after_capture(plan_id_arg, snapshot=None, evidence_snapshot=None):
         captured = evidence_snapshot["attachments"][0]["content_bytes"]
         mutation_results.append(captured)
-        object_path.write_bytes(b"%PDF-1.7\\nchanged after capture")
+        object_path.write_bytes(b"%PDF-1.7\nchanged after capture")
         return original_builder(
             plan_id_arg, snapshot=snapshot, evidence_snapshot=evidence_snapshot,
         )
@@ -468,7 +468,7 @@ def test_new_attachment_changes_evidence_and_combined_report_snapshot_ids(
     ).json()
     upload = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
-        files={"file": ("register.pdf", b"%PDF-1.7\\nregister", "application/pdf")},
+        files={"file": ("register.pdf", b"%PDF-1.7\nregister", "application/pdf")},
         data={"source_description": "Original register", "uploaded_by": "Officer"},
     )
     assert upload.status_code == 201
@@ -593,7 +593,7 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
     batch_export = json.loads(entries["audit/import-batches.json"])
     batch_export["batches"][0]["commit_note"] = "Altered after capture"
     entries["audit/import-batches.json"] = (
-        json.dumps(batch_export, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(batch_export, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     export_manifest = json.loads(entries["audit/export-manifest.json"])
     checksums = {
@@ -603,7 +603,7 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
     }
     export_manifest["checksums_sha256"] = checksums
     entries["audit/export-manifest.json"] = (
-        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\\n"
+        json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     package_checksums = {
         **checksums,
@@ -612,7 +612,7 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}\\n" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}\n" for name, digest in sorted(package_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "import-batch-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
