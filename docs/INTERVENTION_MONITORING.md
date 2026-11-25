@@ -589,3 +589,12 @@ Alert reviews are checked for stable alert-to-plan and alert-to-indicator identi
 Each CSV import batch is checked for an existing plan, a valid preview object, matching preview and batch SHA-256 values, the expected preview record type, and consistent pending or committed metadata. Committed batches require a commit timestamp, reviewer-entered name and approval note. Pending batches must not contain commit metadata.
 
 These checks detect structural inconsistencies and broken references. They do not prove that a reviewer was authenticated, that an imported CSV was truthful, or that a measurement was independently verified. The original CSV bytes are not stored in the import-batch table, so the recorded checksum is checked for format and agreement with the saved preview, not against the original file.
+
+
+## Increment 64: plan-scoped import batch audit export
+
+The monitoring audit ZIP now includes `audit/import-batches.json`, containing only CSV import batches linked to the exported plan. Each entry preserves its batch ID, CSV checksum, saved preview, pending or committed state, creation time and commit metadata. Import batches and latest alert-review dispositions are read in the same SQLite snapshot as the current plan record and version history. Their content is included in the plan snapshot ID.
+
+The offline export verifier checks import-batch IDs are unique, plan references match the package, preview record type and plan ID are correct, and preview checksum matches the batch checksum. It checks pending batches have no commit metadata and committed batches have a reviewer-entered name, approval note and valid timestamp. It also validates alert-review plan and indicator references, allowed dispositions and timestamps. A checksum-correct archive with altered import-batch or alert-review content fails snapshot verification.
+
+The original CSV bytes are not retained in the import-batch table or audit ZIP. The verifier checks the recorded checksum's format and agreement with the stored preview. It does not recompute the checksum against the original CSV. Package verification does not authenticate the export creator or reviewer identities.
