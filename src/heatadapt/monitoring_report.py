@@ -192,7 +192,7 @@ def _assert_report_attachment_inventory(
     )
     identity_rows = [
         {field: item.get(field) for field in identity_fields}
-        for item in sorted(by_id.values(), key=lambda row: row["attachment_id"])
+        for item in by_id.values()
     ]
     from heatadapt.monitoring_evidence import _canonical
     evidence_snapshot_id = hashlib.sha256(
@@ -621,19 +621,20 @@ def build_monitoring_pdf_report(
     story.append(Paragraph("Captured attachment inventory", styles["SectionHeading"]))
     if attachment_inventory:
         attachment_rows_pdf = [[
-            "Observation", "File", "Type", "SHA-256", "Integrity",
+            "Observation", "File", "Type", "Bytes", "SHA-256", "Integrity",
         ]]
         for item in attachment_inventory:
             attachment_rows_pdf.append([
                 _safe(f"{item['indicator_id']} / {item['observation_date']}"),
                 _safe(item["filename"]),
                 _safe(item["media_type"]),
+                f"{item['byte_size']:,}",
                 Paragraph(_safe(item["sha256"]), styles["Cell"]),
                 _safe(item["integrity_status"]),
             ])
         attachment_table = Table(
             attachment_rows_pdf, repeatRows=1,
-            colWidths=[35 * mm, 37 * mm, 30 * mm, 52 * mm, 28 * mm],
+            colWidths=[31 * mm, 32 * mm, 25 * mm, 15 * mm, 49 * mm, 30 * mm],
         )
         attachment_table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5")),
