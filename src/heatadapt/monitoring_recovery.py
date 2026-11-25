@@ -1258,6 +1258,64 @@ def _verify_reviewed_attachment_objects(
                                 })
                             else:
                                 checked += 1
+                        corrections = observation.get("correction_history", [])
+                        if not isinstance(corrections, list):
+                            raise ValueError("correction_history must be an array")
+                        for correction_index, correction in enumerate(corrections):
+                            if not isinstance(correction, dict):
+                                raise ValueError("correction history entry must be an object")
+                            previous_references = correction.get("previous_reviewed_attachments", [])
+                            if not isinstance(previous_references, list):
+                                raise ValueError("previous_reviewed_attachments must be an array")
+                            correction_attachment_ids: set[str] = set()
+                            for reference in previous_references:
+                                if not isinstance(reference, dict):
+                                    raise ValueError("prior reviewed attachment reference must be an object")
+                                attachment_id = reference.get("attachment_id")
+                                if not isinstance(attachment_id, str) or not attachment_id.strip():
+                                    raise ValueError("prior reviewed attachment ID is invalid")
+                                if attachment_id in correction_attachment_ids:
+                                    failures.append({
+                                        "type": "duplicate_correction_attachment_reference",
+                                        "detail": (
+                                            f"{plan_id}:v{version}:{indicator_id}:"
+                                            f"{observation['date']}:c{correction_index}:{attachment_id}"
+                                        ),
+                                    })
+                                    continue
+                                correction_attachment_ids.add(attachment_id)
+                                row = attachments.get(attachment_id)
+                                if row is None:
+                                    failures.append({
+                                        "type": "correction_attachment_missing_from_evidence_store",
+                                        "detail": (
+                                            f"{plan_id}:v{version}:{indicator_id}:"
+                                            f"{observation['date']}:c{correction_index}:{attachment_id}"
+                                        ),
+                                    })
+                                    continue
+                                expected = {
+                                    "plan_id": plan_id,
+                                    "indicator_id": indicator_id,
+                                    "observation_date": observation["date"],
+                                    "filename": reference.get("filename"),
+                                    "media_type": reference.get("media_type"),
+                                    "sha256": reference.get("sha256"),
+                                }
+                                mismatches = [
+                                    field for field, value in expected.items()
+                                    if row[field] != value
+                                ]
+                                if mismatches:
+                                    failures.append({
+                                        "type": "correction_attachment_metadata_mismatch",
+                                        "detail": (
+                                            f"{plan_id}:v{version}:{attachment_id}:"
+                                            f"{','.join(mismatches)}"
+                                        ),
+                                    })
+                                else:
+                                    checked += 1
             except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
                 failures.append({
                     "type": "reviewed_attachment_manifest_invalid",
