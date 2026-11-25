@@ -338,3 +338,68 @@ def test_pdf_evidence_coverage_rejects_inconsistent_review_counts() -> None:
     }
     with pytest.raises(ValueError, match="observations_awaiting_measurement_review"):
         _assert_report_evidence_coverage(manifest, integrity)
+
+
+
+def test_pdf_history_gate_accepts_sequential_unreviewed_history() -> None:
+    from heatadapt.monitoring_report import _assert_report_history_review_semantics
+
+    history = [
+        {
+            "version": 1, "recorded_at": "2026-11-20T09:00:00+00:00",
+            "manifest": {
+                "plan_id": "history-plan",
+                "indicators": [{
+                    "indicator_id": "OUT-01",
+                    "observations": [{
+                        "date": "2026-11-20", "value": 5,
+                        "verification_status": "recorded_unverified",
+                        "source_reference": "register:1",
+                        "verification_method": "Transcription",
+                    }],
+                }],
+            },
+        },
+    ]
+    _assert_report_history_review_semantics(history, "history-plan")
+
+
+def test_pdf_history_gate_rejects_review_decision_without_reviewer() -> None:
+    from heatadapt.monitoring_report import _assert_report_history_review_semantics
+
+    history = [
+        {
+            "version": 1, "recorded_at": "2026-11-20T09:00:00+00:00",
+            "manifest": {
+                "plan_id": "history-plan",
+                "indicators": [{
+                    "indicator_id": "OUT-01",
+                    "observations": [{
+                        "date": "2026-11-20", "value": 5,
+                        "verification_status": "recorded_unverified",
+                        "source_reference": "register:1",
+                        "verification_method": "Transcription",
+                    }],
+                }],
+            },
+        },
+        {
+            "version": 2, "recorded_at": "2026-11-21T09:00:00+00:00",
+            "manifest": {
+                "plan_id": "history-plan",
+                "indicators": [{
+                    "indicator_id": "OUT-01",
+                    "observations": [{
+                        "date": "2026-11-20", "value": 5,
+                        "verification_status": "verified",
+                        "source_reference": "register:1",
+                        "verification_method": "Transcription",
+                        "reviewed_at": "2026-11-21T08:00:00+00:00",
+                        "review_notes": "Accepted",
+                    }],
+                }],
+            },
+        },
+    ]
+    with pytest.raises(ValueError, match="inconsistent reviewer decisions"):
+        _assert_report_history_review_semantics(history, "history-plan")
