@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -19,7 +20,7 @@ from heatadapt.monitoring_evidence import (
     restore_evidence_backup_to_staging,
     verify_evidence_backup,
 )
-from heatadapt.monitoring_store import DEFAULT_DATABASE_PATH, _hash_event
+from heatadapt.monitoring_store import DEFAULT_DATABASE_PATH, _canonical, _hash_event
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -49,6 +50,94 @@ def _inventory(root: Path) -> list[dict[str, Any]]:
             })
     return entries
 
+
+
+def _monitoring_snapshot_inventory(
+    database_path: str | Path, captured_at: str,
+) -> list[dict[str, Any]]:
+    """Recreate monitoring-store snapshot IDs from a frozen database and capture time."""
+    try:
+        captured_time = datetime.fromisoformat(captured_at.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise CoordinatedBackupError("Snapshot capture timestamp is invalid") from error
+    if captured_time.tzinfo is None or captured_time.utcoffset() is None:
+        raise CoordinatedBackupError("Snapshot capture timestamp must include a timezone")
+    path = Path(database_path).expanduser().resolve()
+    connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10)
+    connection.row_factory = sqlite3.Row
+    try:
+        records = connection.execute(
+            "SELECT plan_id, current_version, current_hash FROM monitoring_records ORDER BY plan_id"
+        ).fetchall()
+        snapshots: list[dict[str, Any]] = []
+        for record in records:
+            plan_id = record["plan_id"]
+            events = connection.execute(
+                "SELECT event_hash FROM monitoring_events WHERE plan_id = ? ORDER BY version",
+                (plan_id,),
+            ).fetchall()
+            alert_rows = connection.execute(
+                """SELECT review_id, alert_id, plan_id, indicator_id, disposition,
+                          reviewer, notes, reviewed_at
+                   FROM monitoring_alert_reviews AS current
+                   WHERE plan_id = ? AND review_id = (
+                       SELECT MAX(previous.review_id)
+                       FROM monitoring_alert_reviews AS previous
+                       WHERE previous.alert_id = current.alert_id
+                   )
+                   ORDER BY reviewed_at DESC""",
+                (plan_id,),
+            ).fetchall()
+            import_rows = connection.execute(
+                """SELECT batches.batch_id, batches.plan_id, batches.csv_sha256,
+                          batches.preview_json, batches.status, batches.created_at,
+                          batches.expires_at, batches.committed_at, batches.committed_by,
+                          batches.commit_note, batches.cancelled_at, batches.cancelled_by,
+                          batches.cancellation_reason, records.current_version AS plan_version
+                   FROM monitoring_import_batches AS batches
+                   LEFT JOIN monitoring_records AS records ON records.plan_id = batches.plan_id
+                   WHERE batches.plan_id = ? ORDER BY batches.created_at, batches.batch_id""",
+                (plan_id,),
+            ).fetchall()
+            batches = []
+            for item in import_rows:
+                preview = json.loads(item["preview_json"])
+                status = (
+                    "cancelled" if item["cancelled_at"] is not None
+                    else "expired" if item["status"] == "ready_for_review"
+                    and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")) <= captured_time
+                    else "superseded" if item["status"] == "ready_for_review"
+                    and item["plan_version"] != preview.get("plan_version")
+                    else item["status"]
+                )
+                batches.append({
+                    "batch_id": item["batch_id"], "plan_id": item["plan_id"],
+                    "csv_sha256": item["csv_sha256"], "preview": preview,
+                    "status": status, "created_at": item["created_at"],
+                    "expires_at": item["expires_at"], "committed_at": item["committed_at"],
+                    "committed_by": item["committed_by"], "commit_note": item["commit_note"],
+                    "cancelled_at": item["cancelled_at"], "cancelled_by": item["cancelled_by"],
+                    "cancellation_reason": item["cancellation_reason"],
+                })
+            payload = {
+                "plan_id": plan_id,
+                "version": record["current_version"],
+                "record_hash": record["current_hash"],
+                "history_hashes": [item["event_hash"] for item in events],
+                "alert_reviews": [dict(item) for item in alert_rows],
+                "import_batches": batches,
+            }
+            digest = hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
+            snapshots.append({
+                "plan_id": plan_id, "captured_at": captured_at,
+                "snapshot_id": digest, "version": record["current_version"],
+                "record_hash": record["current_hash"],
+            })
+        return snapshots
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError, sqlite3.Error) as error:
+        raise CoordinatedBackupError(f"Could not recreate monitoring snapshot inventory: {error}") from error
+    finally:
+        connection.close()
 
 
 def verify_monitoring_database_history(database_path: str | Path) -> dict[str, Any]:
@@ -728,10 +817,15 @@ def create_coordinated_backup(
                 + json.dumps(history_check.get("failures", []), ensure_ascii=False)
             )
         entries = _inventory(staging)
+        snapshot_captured_at = datetime.now(UTC).isoformat()
+        snapshot_inventory = _monitoring_snapshot_inventory(
+            monitoring_backup_path, snapshot_captured_at,
+        )
         manifest = {
             "schema_version": "1.0",
             "backup_type": "urban_heat_intelligence_coordinated_monitoring_recovery",
-            "created_at": datetime.now(UTC).isoformat(),
+            "created_at": snapshot_captured_at,
+            "monitoring_snapshot_inventory": snapshot_inventory,
             "writes_paused_attested": True,
             "monitoring_database_source": str(source_db),
             "monitoring_database_backup": "monitoring.sqlite3",
@@ -842,6 +936,30 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         if monitoring_integrity == "ok" and schema_valid
         else {"status": "hold", "failures": [{"type": "schema_or_integrity"}]}
     )
+    snapshot_inventory_check: dict[str, Any] = {
+        "status": "hold", "plans_checked": 0, "failures": [],
+    }
+    if monitoring_integrity == "ok" and schema_valid:
+        try:
+            expected_snapshots = _monitoring_snapshot_inventory(
+                monitoring_path, str(manifest.get("created_at", "")),
+            )
+            recorded_snapshots = manifest.get("monitoring_snapshot_inventory")
+            if not isinstance(recorded_snapshots, list):
+                raise CoordinatedBackupError("Snapshot inventory is missing")
+            if recorded_snapshots != expected_snapshots:
+                raise CoordinatedBackupError(
+                    "Recorded monitoring snapshot inventory differs from restored database contents"
+                )
+            snapshot_inventory_check = {
+                "status": "verified", "plans_checked": len(expected_snapshots),
+                "failures": [],
+            }
+        except CoordinatedBackupError as error:
+            snapshot_inventory_check = {
+                "status": "hold", "plans_checked": 0,
+                "failures": [{"type": "snapshot_inventory_mismatch", "detail": str(error)}],
+            }
     inventory_valid = (
         not missing and not unexpected and not mismatches
         and manifest.get("file_count") == len(expected)
@@ -850,6 +968,7 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         inventory_valid and evidence_result["status"] == "verified"
         and monitoring_integrity == "ok" and schema_valid
         and history_check["status"] == "verified"
+        and snapshot_inventory_check["status"] == "verified"
     )
     return {
         "status": "verified" if valid else "hold",
@@ -865,6 +984,7 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
             "required_schema_present": schema_valid,
             "tables": monitoring_tables,
             "history_assessment": history_check,
+            "snapshot_inventory_assessment": snapshot_inventory_check,
         },
         "limitations": [
             "Verification checks package bytes, evidence objects and SQLite structural integrity.",
