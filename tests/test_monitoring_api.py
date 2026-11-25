@@ -317,6 +317,9 @@ def test_csv_import_rejects_duplicate_existing_observation_and_stale_preview(
         "/api/v1/monitoring-plans/csv-stale-plan",
         json={"manifest": changed, "expected_version": 1},
     ).status_code == 200
+    staged_after_revision = client.get(f"/api/v1/monitoring-imports/{batch_id}")
+    assert staged_after_revision.status_code == 200
+    assert staged_after_revision.json()["status"] == "superseded"
     stale = client.post(
         f"/api/v1/monitoring-imports/{batch_id}/commit",
         json={
