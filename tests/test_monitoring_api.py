@@ -258,6 +258,11 @@ def test_csv_import_preview_commit_and_batch_replay_protection(tmp_path, monkeyp
     assert receipt["committed_record_hash"] == committed.json()["record_hash"]
     assert receipt["selected_row_numbers"] == [2, 3]
     assert receipt["imported_observation_count"] == 2
+    from heatadapt.monitoring_recovery import verify_monitoring_database_history
+
+    recovery_check = verify_monitoring_database_history(tmp_path / "csv-import.sqlite3")
+    assert recovery_check["status"] == "verified"
+    assert recovery_check["import_batches_checked"] == 1
     replay = client.post(
         f"/api/v1/monitoring-imports/{report['batch_id']}/commit",
         json={
