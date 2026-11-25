@@ -275,3 +275,66 @@ def test_pdf_report_rejects_assessment_observation_inventory_mismatch(
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/report.pdf")
     assert response.status_code == 409
     assert "differs in verification_status" in response.json()["detail"]
+
+
+
+def test_pdf_evidence_coverage_reconciles_with_observation_statuses() -> None:
+    from heatadapt.monitoring_report import _assert_report_evidence_coverage
+
+    manifest = {
+        "indicators": [{
+            "indicator_id": "OUT-01",
+            "observations": [
+                {"date": "2026-11-20", "verification_status": "verified"},
+                {"date": "2026-11-21", "verification_status": "recorded_unverified"},
+                {"date": "2026-11-22", "verification_status": "rejected"},
+            ],
+        }],
+    }
+    integrity = {
+        "observation_coverage": {
+            "observations": 3, "observations_with_attachments": 2,
+            "observations_without_attachments": 1,
+            "observations_awaiting_measurement_review": 1,
+            "verified_observations": 1, "rejected_observations": 1,
+        },
+        "attachment_integrity": {
+            "attachments": 2, "intact": 1, "missing_objects": 0,
+            "checksum_failures": 1, "unsupported_types": 0,
+            "unreadable_objects": 0, "oversized_objects": 0,
+            "capture_limit_exceeded": 0, "missing_metadata_events": 0,
+            "metadata_chain_failures": 0, "metadata_mismatches": 0,
+        },
+    }
+    _assert_report_evidence_coverage(manifest, integrity)
+
+
+def test_pdf_evidence_coverage_rejects_inconsistent_review_counts() -> None:
+    from heatadapt.monitoring_report import _assert_report_evidence_coverage
+
+    manifest = {
+        "indicators": [{
+            "indicator_id": "OUT-01",
+            "observations": [
+                {"date": "2026-11-20", "verification_status": "verified"},
+                {"date": "2026-11-21", "verification_status": "recorded_unverified"},
+            ],
+        }],
+    }
+    integrity = {
+        "observation_coverage": {
+            "observations": 2, "observations_with_attachments": 1,
+            "observations_without_attachments": 1,
+            "observations_awaiting_measurement_review": 0,
+            "verified_observations": 2, "rejected_observations": 0,
+        },
+        "attachment_integrity": {
+            "attachments": 1, "intact": 1, "missing_objects": 0,
+            "checksum_failures": 0, "unsupported_types": 0,
+            "unreadable_objects": 0, "oversized_objects": 0,
+            "capture_limit_exceeded": 0, "missing_metadata_events": 0,
+            "metadata_chain_failures": 0, "metadata_mismatches": 0,
+        },
+    }
+    with pytest.raises(ValueError, match="observations_awaiting_measurement_review"):
+        _assert_report_evidence_coverage(manifest, integrity)
