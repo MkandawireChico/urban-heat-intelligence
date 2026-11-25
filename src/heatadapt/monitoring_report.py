@@ -181,6 +181,33 @@ def _assert_report_attachment_inventory(
             raise ValueError(f"Attachment {attachment_id} has invalid snapshot metadata")
         by_id[attachment_id] = item
 
+    identity_fields = (
+        "attachment_id", "plan_id", "indicator_id", "observation_date",
+        "filename", "media_type", "byte_size", "sha256",
+        "source_description", "uploaded_by", "recorded_at", "evidence_status",
+        "metadata_integrity_status", "metadata_event_count", "metadata_event_hashes",
+        "integrity_status", "captured_content_sha256",
+        "duplicate_checksum", "observation_reference_exists",
+    )
+    identity_rows = [
+        {field: item.get(field) for field in identity_fields}
+        for item in sorted(by_id.values(), key=lambda row: row["attachment_id"])
+    ]
+    from heatadapt.monitoring_evidence import _canonical
+    evidence_snapshot_id = hashlib.sha256(
+        _canonical({"plan_id": plan_id, "attachments": identity_rows}).encode("utf-8")
+    ).hexdigest()
+    report_snapshot_id = hashlib.sha256(
+        _canonical({
+            "plan_snapshot_id": integrity_report.get("plan_snapshot_id"),
+            "evidence_snapshot_id": evidence_snapshot_id,
+        }).encode("utf-8")
+    ).hexdigest()
+    if evidence_snapshot_id != integrity_report.get("evidence_snapshot_id"):
+        raise ValueError("PDF evidence snapshot ID does not match the captured attachment inventory")
+    if report_snapshot_id != integrity_report.get("report_snapshot_id"):
+        raise ValueError("PDF report snapshot ID does not match the plan and evidence snapshots")
+
     references: set[str] = set()
     for event in history:
         event_manifest = event.get("manifest") if isinstance(event, dict) else None
