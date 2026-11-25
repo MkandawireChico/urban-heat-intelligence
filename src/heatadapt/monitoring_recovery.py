@@ -1634,10 +1634,31 @@ def restore_coordinated_backup_to_staging(
         finally:
             monitoring_check.close()
         history_check = verify_monitoring_database_history(staged_monitoring)
-        if not integrity or integrity[0] != "ok" or history_check["status"] != "verified":
+        backup_manifest = json.loads(
+            (source / "COORDINATED-BACKUP.json").read_text(encoding="utf-8")
+        )
+        staged_snapshot_inventory = _monitoring_snapshot_inventory(
+            staged_monitoring, str(backup_manifest.get("created_at", "")),
+        )
+        recorded_snapshot_inventory = backup_manifest.get("monitoring_snapshot_inventory")
+        snapshot_assessment = {
+            "status": (
+                "verified" if staged_snapshot_inventory == recorded_snapshot_inventory
+                else "hold"
+            ),
+            "plans_checked": len(staged_snapshot_inventory),
+        }
+        if (
+            not integrity or integrity[0] != "ok"
+            or history_check["status"] != "verified"
+            or snapshot_assessment["status"] != "verified"
+        ):
             raise CoordinatedBackupError(
-                "Staged monitoring database failed integrity, history or alert-review checks: "
-                + json.dumps(history_check.get("failures", []), ensure_ascii=False)
+                "Staged monitoring database failed integrity, history, alert-review or snapshot identity checks: "
+                + json.dumps({
+                    "history_failures": history_check.get("failures", []),
+                    "snapshot_assessment": snapshot_assessment,
+                }, ensure_ascii=False)
             )
         evidence_result = restore_evidence_backup_to_staging(
             source / "evidence-store",
@@ -1665,6 +1686,7 @@ def restore_coordinated_backup_to_staging(
         "monitoring_sqlite_integrity_check": "ok",
         "monitoring_schema_valid": True,
         "monitoring_history_assessment": history_check,
+        "monitoring_snapshot_assessment": snapshot_assessment,
         "evidence_restore": evidence_result,
         "cross_store_observation_links": evidence_result["observation_link_assessment"],
         "reviewed_attachment_assessment": reviewed_attachment_assessment,
