@@ -572,6 +572,15 @@ def build_monitoring_pdf_report(
     manifest = record["manifest"]
     assessment = record["assessment"]
     _assert_assessment_matches_manifest(manifest, assessment)
+    captured_at = record.get("snapshot_captured_at")
+    if not isinstance(captured_at, str):
+        raise ValueError("PDF plan snapshot capture timestamp is missing")
+    try:
+        capture_time = datetime.fromisoformat(captured_at.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError("PDF plan snapshot capture timestamp is invalid") from error
+    if capture_time.tzinfo is None or capture_time.utcoffset() is None:
+        raise ValueError("PDF plan snapshot capture timestamp must include a timezone")
     if not history_verified:
         raise ValueError("PDF report refuses an unverified monitoring history")
     _assert_report_record_matches_history(record, history)
@@ -591,15 +600,6 @@ def build_monitoring_pdf_report(
         value = record.get(field)
         if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None:
             raise ValueError(f"PDF snapshot metadata field {field} is invalid")
-    captured_at = record.get("snapshot_captured_at")
-    if not isinstance(captured_at, str):
-        raise ValueError("PDF plan snapshot capture timestamp is missing")
-    try:
-        capture_time = datetime.fromisoformat(captured_at.replace("Z", "+00:00"))
-    except ValueError as error:
-        raise ValueError("PDF plan snapshot capture timestamp is invalid") from error
-    if capture_time.tzinfo is None or capture_time.utcoffset() is None:
-        raise ValueError("PDF plan snapshot capture timestamp must include a timezone")
     _assert_report_evidence_coverage(manifest, integrity_report)
     # Anchor the report's displayed generation time to the frozen snapshot.
     # Re-requesting the same snapshot therefore does not rewrite report content
