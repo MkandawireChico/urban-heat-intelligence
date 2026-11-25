@@ -875,9 +875,17 @@ def _verify_reviewed_attachment_objects(
     failures: list[dict[str, str]] = []
     checked = 0
     try:
-        records = monitoring.execute(
-            "SELECT plan_id, manifest_json FROM monitoring_records ORDER BY plan_id"
+        history = monitoring.execute(
+            "SELECT plan_id, version, manifest_json FROM monitoring_events "
+            "ORDER BY plan_id, version"
         ).fetchall()
+        if not history:
+            return {
+                "status": "consistent",
+                "reviewed_attachment_references_checked": 0,
+                "history_snapshots_checked": 0,
+                "failures": [],
+            }
         attachments = {
             row["attachment_id"]: row
             for row in evidence.execute(
@@ -886,28 +894,29 @@ def _verify_reviewed_attachment_objects(
                 "FROM observation_evidence"
             ).fetchall()
         }
-        seen_ids: set[str] = set()
-        for record in records:
-            plan_id = str(record["plan_id"])
+        for event in history:
+            plan_id = str(event["plan_id"])
+            version = int(event["version"])
+            snapshot_ids: set[str] = set()
             try:
-                manifest = json.loads(record["manifest_json"])
+                manifest = json.loads(event["manifest_json"])
                 for indicator in manifest["indicators"]:
                     indicator_id = indicator["indicator_id"]
                     for observation in indicator["observations"]:
                         for reference in observation.get("reviewed_attachments", []):
                             attachment_id = reference["attachment_id"]
-                            if attachment_id in seen_ids:
+                            if attachment_id in snapshot_ids:
                                 failures.append({
                                     "type": "duplicate_reviewed_attachment_reference",
-                                    "detail": attachment_id,
+                                    "detail": f"{plan_id}:v{version}:{attachment_id}",
                                 })
                                 continue
-                            seen_ids.add(attachment_id)
+                            snapshot_ids.add(attachment_id)
                             row = attachments.get(attachment_id)
                             if row is None:
                                 failures.append({
                                     "type": "reviewed_attachment_missing_from_evidence_store",
-                                    "detail": attachment_id,
+                                    "detail": f"{plan_id}:v{version}:{attachment_id}",
                                 })
                                 continue
                             expected = {
@@ -925,14 +934,17 @@ def _verify_reviewed_attachment_objects(
                             if mismatches:
                                 failures.append({
                                     "type": "reviewed_attachment_metadata_mismatch",
-                                    "detail": f"{attachment_id}:{','.join(mismatches)}",
+                                    "detail": (
+                                        f"{plan_id}:v{version}:{attachment_id}:"
+                                        f"{','.join(mismatches)}"
+                                    ),
                                 })
                             else:
                                 checked += 1
             except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
                 failures.append({
                     "type": "reviewed_attachment_manifest_invalid",
-                    "detail": f"{plan_id}:{error}",
+                    "detail": f"{plan_id}:v{version}:{error}",
                 })
     finally:
         monitoring.close()
@@ -940,6 +952,7 @@ def _verify_reviewed_attachment_objects(
     return {
         "status": "consistent" if not failures else "hold",
         "reviewed_attachment_references_checked": checked,
+        "history_snapshots_checked": len(history),
         "failures": failures,
     }
 
