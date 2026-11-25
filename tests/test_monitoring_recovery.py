@@ -38,7 +38,7 @@ def _monitoring_database(path: Path) -> None:
             CREATE TABLE monitoring_import_batches (
                 batch_id TEXT PRIMARY KEY, plan_id TEXT NOT NULL,
                 csv_sha256 TEXT NOT NULL, preview_json TEXT NOT NULL,
-                status TEXT NOT NULL, created_at TEXT NOT NULL,
+                status TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL,
                 committed_at TEXT, committed_by TEXT, commit_note TEXT
             );
         """)
