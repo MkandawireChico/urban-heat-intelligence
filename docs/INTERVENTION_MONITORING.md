@@ -698,3 +698,10 @@ This proves consistency of exported references and captured bytes. It does not a
 PDF generation now reconciles evidence coverage totals against the frozen monitoring observation inventory. Total observations and verified, rejected and awaiting-review counts must match the saved review statuses. Observations with and without attachments must sum to the full observation count. Attachment integrity categories must sum to the captured attachment total, and metadata issue counts must be within that total. Inconsistent report inputs are rejected before PDF rendering.
 
 Coverage indicates whether an observation has an attachment. It does not establish that the attachment is relevant, authentic or sufficient to verify the measurement.
+
+
+### PDF historical reviewer and correction validation
+
+PDF generation now runs the same semantic reviewer-decision and correction-history checks used by coordinated recovery verification. It checks sequential history revisions, reviewer attribution, timezone-aware review timestamps, decision transitions, correction chronology and independent review after correction. A hash-valid history with inconsistent reviewer or correction semantics is rejected before report rendering.
+
+The PDF therefore does not present an internally inconsistent decision trail as a valid report. This check does not authenticate reviewer identities.
