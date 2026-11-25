@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import re
@@ -145,9 +146,23 @@ def test_pdf_and_audit_zip_share_one_monitoring_snapshot_identity(
     assert audit.headers["x-monitoring-evidence-snapshot-id"] == snapshot["evidence_snapshot_id"]
     assert pdf.headers["x-monitoring-report-snapshot-id"] == snapshot["report_snapshot_id"]
     assert audit.headers["x-monitoring-report-snapshot-id"] == snapshot["report_snapshot_id"]
-    assert pdf.headers["x-monitoring-record-version"] == "1"
-    assert audit.headers["x-monitoring-record-version"] == "1"
+    assert pdf.headers["x-monitoring-record-version"] == str(snapshot["record_version"])
+    assert audit.headers["x-monitoring-record-version"] == str(snapshot["record_version"])
+    assert pdf.headers["x-monitoring-record-hash"] == snapshot["record_hash"]
+    assert audit.headers["x-monitoring-record-hash"] == snapshot["record_hash"]
+    assert (
+        hashlib.sha256(
+            json.dumps(
+                {
+                    "plan_snapshot_id": snapshot["snapshot_id"],
+                    "evidence_snapshot_id": snapshot["evidence_snapshot_id"],
+                },
+                sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest() == snapshot["report_snapshot_id"]
+    )
     assert f"Snapshot ID: {snapshot['snapshot_id']}".encode("ascii") in pdf.content
+    assert f"record_hash: {snapshot['record_hash']}".encode("ascii") in pdf.content
     assert (
         f"report_snapshot_id={snapshot['report_snapshot_id']}".encode("ascii")
         in pdf.content
