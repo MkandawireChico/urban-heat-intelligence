@@ -603,7 +603,14 @@ def test_reviewed_attachment_references_reconcile_to_restored_evidence_metadata(
         "CREATE TABLE monitoring_records (plan_id TEXT, manifest_json TEXT)"
     )
     connection.execute(
+        "CREATE TABLE monitoring_events (plan_id TEXT, version INTEGER, manifest_json TEXT)"
+    )
+    connection.execute(
         "INSERT INTO monitoring_records VALUES (?, ?)",
+        ("plan-cross-store", _canonical(manifest)),
+    )
+    connection.execute(
+        "INSERT INTO monitoring_events VALUES (?, 1, ?)",
         ("plan-cross-store", _canonical(manifest)),
     )
     connection.commit()
@@ -661,7 +668,14 @@ def test_reviewed_attachment_reconciliation_rejects_metadata_mismatch(
         "CREATE TABLE monitoring_records (plan_id TEXT, manifest_json TEXT)"
     )
     connection.execute(
+        "CREATE TABLE monitoring_events (plan_id TEXT, version INTEGER, manifest_json TEXT)"
+    )
+    connection.execute(
         "INSERT INTO monitoring_records VALUES (?, ?)",
+        ("plan-cross-store", _canonical(manifest)),
+    )
+    connection.execute(
+        "INSERT INTO monitoring_events VALUES (?, 1, ?)",
         ("plan-cross-store", _canonical(manifest)),
     )
     connection.commit()
@@ -688,4 +702,72 @@ def test_reviewed_attachment_reconciliation_rejects_metadata_mismatch(
     result = _verify_reviewed_attachment_objects(monitoring, evidence)
     assert result["status"] == "hold"
     assert result["failures"][0]["type"] == "reviewed_attachment_metadata_mismatch"
+
+def test_reviewed_attachment_reconciliation_checks_prior_history_revisions(
+    tmp_path: Path,
+) -> None:
+    from heatadapt.monitoring_recovery import _verify_reviewed_attachment_objects
+    from heatadapt.monitoring_store import _canonical
+
+    monitoring = tmp_path / "monitoring-history.sqlite3"
+    evidence = tmp_path / "evidence-history.sqlite3"
+    earlier_manifest = {
+        "plan_id": "plan-history",
+        "indicators": [{
+            "indicator_id": "indicator-1",
+            "observations": [{
+                "date": "2026-11-20",
+                "reviewed_attachments": [{
+                    "attachment_id": "missing-old-attachment",
+                    "filename": "old.pdf",
+                    "media_type": "application/pdf",
+                    "sha256": "c" * 64,
+                    "checksum_verified_at": "2026-11-24T10:00:00+00:00",
+                }],
+            }],
+        }],
+    }
+    current_manifest = {
+        "plan_id": "plan-history",
+        "indicators": [{
+            "indicator_id": "indicator-1",
+            "observations": [{"date": "2026-11-20", "reviewed_attachments": []}],
+        }],
+    }
+    connection = sqlite3.connect(monitoring)
+    connection.execute(
+        "CREATE TABLE monitoring_records (plan_id TEXT, manifest_json TEXT)"
+    )
+    connection.execute(
+        "CREATE TABLE monitoring_events (plan_id TEXT, version INTEGER, manifest_json TEXT)"
+    )
+    connection.execute(
+        "INSERT INTO monitoring_records VALUES (?, ?)",
+        ("plan-history", _canonical(current_manifest)),
+    )
+    connection.executemany(
+        "INSERT INTO monitoring_events VALUES (?, ?, ?)",
+        [
+            ("plan-history", 1, _canonical(earlier_manifest)),
+            ("plan-history", 2, _canonical(current_manifest)),
+        ],
+    )
+    connection.commit()
+    connection.close()
+
+    connection = sqlite3.connect(evidence)
+    connection.execute(
+        """CREATE TABLE observation_evidence (
+            attachment_id TEXT, plan_id TEXT, indicator_id TEXT,
+            observation_date TEXT, filename TEXT, media_type TEXT,
+            sha256 TEXT, byte_size INTEGER, storage_key TEXT
+        )"""
+    )
+    connection.commit()
+    connection.close()
+
+    result = _verify_reviewed_attachment_objects(monitoring, evidence)
+    assert result["status"] == "hold"
+    assert result["history_snapshots_checked"] == 2
+    assert result["failures"][0]["type"] == "reviewed_attachment_missing_from_evidence_store"
 
