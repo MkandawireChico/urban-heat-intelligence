@@ -771,3 +771,90 @@ def test_reviewed_attachment_reconciliation_checks_prior_history_revisions(
     assert result["history_snapshots_checked"] == 2
     assert result["failures"][0]["type"] == "reviewed_attachment_missing_from_evidence_store"
 
+def test_review_decision_history_requires_timezone_and_chronological_revisions(
+    tmp_path: Path,
+) -> None:
+    from heatadapt.monitoring_recovery import _review_decision_history_errors
+    from heatadapt.monitoring_store import _canonical
+
+    database = tmp_path / "review-history.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.row_factory = sqlite3.Row
+    connection.execute(
+        "CREATE TABLE events (plan_id TEXT, version INTEGER, manifest_json TEXT)"
+    )
+    first = {
+        "indicators": [{
+            "indicator_id": "indicator-1",
+            "observations": [{
+                "date": "2026-11-20",
+                "verification_status": "verified",
+                "reviewed_by": "Reviewer A",
+                "reviewed_at": "2026-11-24T10:00:00+00:00",
+                "review_notes": "Checked source",
+            }],
+        }],
+    }
+    second = {
+        "indicators": [{
+            "indicator_id": "indicator-1",
+            "observations": [{
+                "date": "2026-11-20",
+                "verification_status": "rejected",
+                "reviewed_by": "Reviewer B",
+                "reviewed_at": "2026-11-24T10:00:00+00:00",
+                "review_notes": "Reassessment",
+            }],
+        }],
+    }
+    connection.executemany(
+        "INSERT INTO events VALUES (?, ?, ?)",
+        [
+            ("plan-review-history", 1, _canonical(first)),
+            ("plan-review-history", 2, _canonical(second)),
+        ],
+    )
+    events = connection.execute("SELECT * FROM events ORDER BY version").fetchall()
+    failures = _review_decision_history_errors(events)
+    connection.close()
+
+    assert len(failures) == 1
+    assert failures[0]["type"] == "review_decision_history"
+    assert "later timestamp" in failures[0]["detail"]
+
+
+def test_review_decision_history_rejects_timezone_naive_timestamp(
+    tmp_path: Path,
+) -> None:
+    from heatadapt.monitoring_recovery import _review_decision_history_errors
+    from heatadapt.monitoring_store import _canonical
+
+    database = tmp_path / "review-timezone.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.row_factory = sqlite3.Row
+    connection.execute(
+        "CREATE TABLE events (plan_id TEXT, version INTEGER, manifest_json TEXT)"
+    )
+    manifest = {
+        "indicators": [{
+            "indicator_id": "indicator-1",
+            "observations": [{
+                "date": "2026-11-20",
+                "verification_status": "verified",
+                "reviewed_by": "Reviewer A",
+                "reviewed_at": "2026-11-24T10:00:00",
+                "review_notes": "Checked source",
+            }],
+        }],
+    }
+    connection.execute(
+        "INSERT INTO events VALUES (?, 1, ?)",
+        ("plan-review-timezone", _canonical(manifest)),
+    )
+    events = connection.execute("SELECT * FROM events ORDER BY version").fetchall()
+    failures = _review_decision_history_errors(events)
+    connection.close()
+
+    assert len(failures) == 1
+    assert "must include timezone" in failures[0]["detail"]
+
