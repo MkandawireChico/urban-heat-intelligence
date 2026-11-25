@@ -231,6 +231,14 @@ def build_monitoring_audit_export(
         }),
         "history/versions.json": _json_bytes(history),
         "audit/reviewer-decisions.json": _json_bytes(reviewer_decisions),
+        "audit/import-batches.json": _json_bytes({
+            "monitoring_plan_id": plan_id,
+            "batches": snapshot["import_batches"],
+            "limitations": [
+                "The original CSV bytes are not retained in the monitoring database.",
+                "The recorded CSV checksum is compared with the stored preview, not recomputed from the original file.",
+            ],
+        }),
         "audit/attachment-manifest.json": _json_bytes(attachment_manifest),
         "audit/integrity-report.json": _json_bytes(plan_integrity),
     }
@@ -255,6 +263,7 @@ def build_monitoring_audit_export(
         "history_chain_verified": chain_verified,
         "entry_count_excluding_export_manifest_and_checksums": len(entries),
         "attachment_count": len(attachment_manifest),
+        "import_batch_count": len(snapshot["import_batches"]),
         "attachments_included": len(archive_entries),
         "attachments_omitted": len(attachment_manifest) - len(archive_entries),
         "checksums_sha256": checksums,
@@ -293,7 +302,7 @@ MAX_PACKAGE_UNCOMPRESSED_BYTES = 125 * 1024 * 1024
 MAX_PACKAGE_ENTRIES = 10_000
 _REQUIRED_EXPORT_ENTRIES = {
     "README.txt", "monitoring/manifest.json", "monitoring/current-record.json",
-    "history/versions.json", "audit/reviewer-decisions.json",
+    "history/versions.json", "audit/reviewer-decisions.json", "audit/import-batches.json",
     "audit/attachment-manifest.json", "audit/integrity-report.json",
     "audit/export-manifest.json", "SHA256SUMS.txt",
 }
@@ -428,6 +437,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         current_manifest = json.loads(entries["monitoring/manifest.json"])
         history = json.loads(entries["history/versions.json"])
         attachment_manifest = json.loads(entries["audit/attachment-manifest.json"])
+        import_batch_export = json.loads(entries["audit/import-batches.json"])
         integrity_report = json.loads(entries["audit/integrity-report.json"])
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
         raise MonitoringExportError(f"Audit export contains invalid JSON: {error}") from error
@@ -464,12 +474,81 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         raise MonitoringExportError("Audit export alert-review snapshot is invalid") from error
     if not isinstance(alert_reviews, list):
         raise MonitoringExportError("Audit export alert-review snapshot must be a list")
+    if not isinstance(reviewer_decisions, dict) or reviewer_decisions.get("monitoring_plan_id") != plan_id:
+        raise MonitoringExportError("Audit export reviewer decisions are outside the plan scope")
+    if (
+        not isinstance(import_batch_export, dict)
+        or import_batch_export.get("monitoring_plan_id") != plan_id
+        or not isinstance(import_batch_export.get("batches"), list)
+    ):
+        raise MonitoringExportError("Audit export import-batch snapshot is invalid")
+    import_batches = import_batch_export["batches"]
+    batch_ids: set[str] = set()
+    for batch in import_batches:
+        if not isinstance(batch, dict):
+            raise MonitoringExportError("Audit export contains an invalid import batch")
+        batch_id = batch.get("batch_id")
+        preview = batch.get("preview")
+        digest = batch.get("csv_sha256")
+        if (
+            not isinstance(batch_id, str) or not batch_id or batch_id in batch_ids
+            or batch.get("plan_id") != plan_id
+            or not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+            or not isinstance(preview, dict)
+            or preview.get("record_type") != "monitoring_csv_import_preview"
+            or preview.get("plan_id") != plan_id
+            or preview.get("csv_sha256") != digest
+            or batch.get("status") not in {"ready_for_review", "committed"}
+            or not isinstance(batch.get("created_at"), str) or not batch["created_at"]
+        ):
+            raise MonitoringExportError("Audit export import-batch provenance is inconsistent")
+        batch_ids.add(batch_id)
+        if batch["status"] == "ready_for_review":
+            if any(batch.get(field) is not None for field in ("committed_at", "committed_by", "commit_note")) or preview.get("status") != "ready_for_review":
+                raise MonitoringExportError("Pending import batch contains commit metadata")
+        else:
+            if (
+                not all(isinstance(batch.get(field), str) and batch[field].strip()
+                        for field in ("committed_at", "committed_by", "commit_note"))
+                or preview.get("status") != "ready_for_review"
+            ):
+                raise MonitoringExportError("Committed import batch metadata is incomplete")
+            try:
+                datetime.fromisoformat(batch["committed_at"].replace("Z", "+00:00"))
+            except ValueError as error:
+                raise MonitoringExportError("Committed import batch timestamp is invalid") from error
+
+    indicator_ids = {
+        item.get("indicator_id") for item in current_manifest.get("indicators", [])
+        if isinstance(item, dict)
+    }
+    alert_ids: set[str] = set()
+    for review in alert_reviews:
+        if (
+            not isinstance(review, dict)
+            or review.get("plan_id") != plan_id
+            or not isinstance(review.get("alert_id"), str) or not review["alert_id"]
+            or review["alert_id"] in alert_ids
+            or review.get("indicator_id") not in indicator_ids
+            or review.get("disposition") not in {"reviewed", "action_required", "not_applicable"}
+            or not isinstance(review.get("reviewer"), str) or not review["reviewer"].strip()
+            or not isinstance(review.get("notes"), str) or not review["notes"].strip()
+            or not isinstance(review.get("reviewed_at"), str)
+        ):
+            raise MonitoringExportError("Audit export alert-review snapshot is inconsistent")
+        try:
+            datetime.fromisoformat(review["reviewed_at"].replace("Z", "+00:00"))
+        except ValueError as error:
+            raise MonitoringExportError("Audit export alert-review timestamp is invalid") from error
+        alert_ids.add(review["alert_id"])
+
     snapshot_payload = {
         "plan_id": plan_id,
         "version": current_record.get("version"),
         "record_hash": current_record.get("record_hash"),
         "history_hashes": history_hashes,
         "alert_reviews": alert_reviews,
+        "import_batches": import_batches,
     }
     expected_snapshot_id = hashlib.sha256(
         json.dumps(
@@ -632,6 +711,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         "monitoring_plan_id": plan_id,
         "record_version": current_record["version"],
         "snapshot_id": snapshot_id,
+        "import_batches_checked": len(import_batches),
+        "alert_reviews_checked": len(alert_reviews),
         "evidence_snapshot_id": evidence_snapshot_id,
         "report_snapshot_id": report_snapshot_id,
         "observation_counts": verification_counts,
