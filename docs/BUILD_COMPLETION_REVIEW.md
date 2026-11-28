@@ -128,3 +128,36 @@ The 100-prompt implementation cycle has produced a substantial research and engi
 The repository is not yet production-ready and does not yet contain validated Blantyre heat or population results. Pull request #5 remains draft and unmerged. No merge or deployment is authorised by this review.
 
 The next phase should prioritise executable CI, security controls, authoritative local data acquisition, independent scientific review and a production-like recovery drill.
+
+
+## Phase 2 progress update — 2026-11-28
+
+The first Phase 2 source-discovery and boundary-governance increment is documented on this branch.
+
+### Completed in this increment
+
+- Added `docs/BLANTYRE_DATA_SOURCE_INVENTORY.md` with candidate boundary, population, census and Landsat sources, licensing, vintages and acquisition controls.
+- Added `docs/BLANTYRE_BOUNDARY_DECISION.md` distinguishing Blantyre City planning/council geography from the MEC's proposed electoral ward geography.
+- Identified the Blantyre City Council Directorate of Town Planning and Estates Services as the priority source for its city GIS geodatabase and current planning ward polygons.
+- Added `docs/BLANTYRE_GIS_DATA_REQUEST_TEMPLATE.md`. This is a draft request and has not been sent.
+- Added `data/reference/blantyre_city_2018_ward_population.csv`, a transcription of the NSO 2018 city ward population table.
+- Added provenance and use restrictions in `data/reference/README.md`.
+- Added `tests/test_blantyre_reference_data.py` to reconcile the 23 ward records and their male/female/city totals.
+
+### Data findings
+
+The NSO 2018 Blantyre City report lists 23 city wards and a city total of 800,264. The transcribed 23 ward totals sum to 800,264; male counts sum to 401,172 and female counts to 399,092.
+
+The April 2024 Draft Blantyre Urban Structure Plan also describes 23 city wards. The MEC's 2022 boundary-review material for the 2025 elections separately describes 27 proposed Blantyre City electoral wards across nine constituencies. These geographies are not interchangeable. The NSO 2018 counts must not be joined to the proposed electoral geography without a reviewed crosswalk and defensible allocation method.
+
+### Still blocked
+
+- The World Bank Blantyre City ZIP was identified but could not be downloaded in this session. Its geometry has not been inspected.
+- No current City Council ward polygon file has been received or verified.
+- No WorldPop raster or Landsat scene has been acquired.
+- The new CSV reconciliation test has been added but has not been executed in a functioning CI runner.
+- The latest observable GitHub Actions attempts reported failures without available job steps or downloadable logs. The latest documentation commits have no workflow run records returned by the connected GitHub interface. No test/build success is claimed.
+
+### Next release gate
+
+Obtain the current Blantyre City Council GIS boundary and ward layer, together with metadata and written confirmation of its administrative purpose and effective date. Then validate geometry and ward IDs before any ward-level raster analysis.
