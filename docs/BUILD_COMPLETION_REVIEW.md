@@ -171,3 +171,10 @@ Obtain the current Blantyre City Council GIS boundary and ward layer, together w
 - Linked the runbook from the README.
 
 The commands are documented but have not been executed against an approved Blantyre boundary. The City Council GIS request remains unsent, and no WorldPop or Landsat data acquisition is claimed. CI execution remains unverified because the connected GitHub interface returns failed jobs without step summaries or downloadable logs.
+
+
+## Phase 2 progress update — regression-test correction
+
+- Corrected the new Landsat boundary-validation regression test to request pytest's `capsys` fixture before reading captured stderr.
+- Confirmed the test now declares `capsys` in its function signature and checks the intended message.
+- GitHub Actions still reports failed Python and web jobs. The connected GitHub interface exposes neither step summaries nor downloadable job logs, so the underlying CI failure is unresolved. The code change is not represented as a passing test.
