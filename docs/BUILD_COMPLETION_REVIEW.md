@@ -161,3 +161,13 @@ The April 2024 Draft Blantyre Urban Structure Plan also describes 23 city wards.
 ### Next release gate
 
 Obtain the current Blantyre City Council GIS boundary and ward layer, together with metadata and written confirmation of its administrative purpose and effective date. Then validate geometry and ward IDs before any ward-level raster analysis.
+
+
+## Phase 2 progress update — data acquisition runbook
+
+- Corrected the Landsat discovery boundary-validation message. It now refers to a single dissolved city outline rather than an outdated fixed ward count.
+- Added a regression assertion for the boundary-validation message.
+- Added `docs/BLANTYRE_DATA_ACQUISITION_RUNBOOK.md` with reproducible commands for source boundary inspection, WorldPop raster acquisition, Landsat STAC discovery and scene-asset download.
+- Linked the runbook from the README.
+
+The commands are documented but have not been executed against an approved Blantyre boundary. The City Council GIS request remains unsent, and no WorldPop or Landsat data acquisition is claimed. CI execution remains unverified because the connected GitHub interface returns failed jobs without step summaries or downloadable logs.
