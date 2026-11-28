@@ -47,7 +47,7 @@ Source: https://masdap.gov.mw/
 ## Study geography decision
 
 1. The target research geography is **Blantyre City**, not the whole Blantyre District.
-2. The 2018 World Bank city ward layer is retained as a historical candidate pending download and geometry inspection.
+2. The 2018 World Bank city ward layer is retained as a historical candidate pending download and geometry inspection. The NSO report and 2024 draft structure plan corroborate a 23-ward city structure, but do not replace spatial boundary verification.
 3. MEC electoral wards are retained only as a separate comparison geography unless the study is explicitly reframed around electoral wards.
 4. UN SALB and MASDAP are authority/discovery routes for administrative boundary confirmation, not automatic substitutes for city ward polygons.
 5. Until a city boundary and its ward geography are confirmed, no ward-level population, LST, exposure, equity or intervention ranking is approved.
@@ -67,6 +67,22 @@ Request the following from Blantyre City Council and the National Spatial Data C
 - Licence, attribution and conditions for research/publication.
 
 If current city ward polygons are not maintained, request written guidance on the recommended official geography for city planning and service-delivery analysis.
+
+## City ward structure corroboration
+
+The ward count and labels are better corroborated than the spatial boundary geometry:
+
+- The NSO 2018 Blantyre City census report contains a city ward map and a ward-level population table with 23 named wards. The 23 ward totals sum to 800,264, matching the report's city total.
+- The April 2024 Draft Blantyre Urban Structure Plan (2024–2039), prepared for Blantyre City Council, states that Blantyre has 23 wards represented by ward councillors.
+- A MapAction Blantyre City map dated 14 March 2023 lists 23 ward names and codes MW31531–MW31553. MapAction explicitly states that the boundaries and names on its map do not imply official endorsement or acceptance. Treat it as a corroborating reference, not an authoritative boundary source.
+
+These sources support using the 23-ward NSO city geography as the target for a historical crosswalk. They do not establish that a current official GIS polygon layer has been acquired or that the 2018 ward boundaries remain unchanged.
+
+Sources:
+- NSO 2018 Blantyre City Report: https://cms.nsomalawi.mw/api/download/305/2018-Census-District-Report-Blantyre-City.pdf
+- Draft Blantyre Urban Structure Plan 2024–2039: https://bccmw.com/assets/uploads/2024/04/Draft-Blantyre-Urban-Structure-Plan.pdf
+- MapAction Blantyre City map: https://maps.mapaction.org/dataset/eef70b01-b110-4ee9-b882-7aeae38acddd/resource/949ca120-d209-4ad5-97c0-c0e3fcb19a5c/download/ma005_v01_map_series_districts_with_tradauthority-300dpi.pdf
+- Structured NSO ward population transcription and limitations: [Blantyre City 2018 ward population reference](../data/reference/README.md)
 
 ## Acquisition status
 
