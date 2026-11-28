@@ -568,3 +568,5 @@ The current boundary decision is documented separately. Blantyre City, Blantyre 
 A structured reference extract of NSO's 2018 Blantyre City ward population table is available at `data/reference/blantyre_city_2018_ward_population.csv`. Its provenance and historical-use restrictions are documented in [data/reference/README.md](data/reference/README.md). The 23 ward totals reconcile to the NSO city total of 800,264; this is a historical census reference, not current population data or a substitute for ward polygons.
 
 The official boundary acquisition route is documented in [the Blantyre GIS data request template](docs/BLANTYRE_GIS_DATA_REQUEST_TEMPLATE.md). The template is a draft only and has not been sent.
+
+The reproducible acquisition sequence for an approved city boundary, WorldPop raster and Landsat scene discovery is documented in the [Blantyre data acquisition runbook](docs/BLANTYRE_DATA_ACQUISITION_RUNBOOK.md). The runbook contains example commands, validation gates and provenance requirements; it does not claim that source data have been acquired.
