@@ -135,6 +135,7 @@ def test_landsat_cli_rejects_ward_collection_as_study_geometry(tmp_path, monkeyp
             str(tmp_path / "scenes.json"),
         ]
     ) == 1
+    assert "single dissolved city-outline GeoJSON" in capsys.readouterr().err
 
 
 def test_output_is_not_overwritten_without_force(tmp_path):
