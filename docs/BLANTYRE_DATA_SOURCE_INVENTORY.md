@@ -81,3 +81,24 @@ The first practical acquisition targets are:
 - a reproducible set of Landsat Collection 2 Level-2 scenes selected using explicit seasonal and cloud criteria.
 
 No acquisition is recorded as complete by this document.
+## Priority local boundary source: Blantyre City Council GIS
+
+Blantyre City Council's Town Planning and Estates Services Directorate is responsible for city planning. A public service description states that the Council's GIS unit maintains a geodatabase covering the whole city and that the data is open for public and private planning purposes. This is the priority route for obtaining city planning boundaries and ward polygons.
+
+Request from the Directorate of Town Planning and Estates Services / GIS unit:
+
+- Current Blantyre City boundary polygon.
+- Current city planning / council ward polygons and stable ward IDs.
+- Dataset effective date and administrative purpose.
+- CRS, scale/resolution, source survey and metadata.
+- Ward count and changes from the NSO 2018 census geography.
+- Licence, attribution and conditions for academic research/publication.
+
+Contact listed by Blantyre City Council: info@bcc.mw; +265 1 823 435 / +265 1 820 928; Kasungu Crescent, Civic Centre, Blantyre.
+
+Sources:
+- https://bccmw.com/planning.html
+- https://www.bccmw.com/contact.html
+- https://www.mitc.mw/images/downloads/land-administration/Doing-Business-In-Malawi-BT-City-Council.pdf
+
+The MEC's 2022 boundary review material for the 2025 elections separately describes 27 proposed Blantyre City electoral wards across nine constituencies. Those units differ from the 23 wards in the NSO 2018 city census report and 2024 Draft Blantyre Urban Structure Plan. Do not substitute electoral wards for city planning wards without explicit study approval and a reviewed crosswalk.
