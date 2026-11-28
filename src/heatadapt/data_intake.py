@@ -67,7 +67,7 @@ def _single_geometry(collection: dict[str, Any]) -> dict[str, Any]:
     if len(collection["features"]) != 1:
         raise ValueError(
             "Landsat discovery requires a single dissolved city-boundary feature. "
-            "Use the city outline GeoJSON, not the 26-ward file."
+            "Use the single dissolved city-outline GeoJSON, not a ward collection."
         )
     geometry = collection["features"][0].get("geometry")
     if not isinstance(geometry, dict):
