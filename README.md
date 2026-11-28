@@ -566,3 +566,5 @@ The Phase 2 source-discovery register documents candidate authoritative boundari
 The current boundary decision is documented separately. Blantyre City, Blantyre District and electoral ward geographies are not interchangeable; no ward-level analysis is approved until an authoritative city boundary and ward layer are acquired and reviewed. See [Blantyre boundary decision note](docs/BLANTYRE_BOUNDARY_DECISION.md).
 
 A structured reference extract of NSO's 2018 Blantyre City ward population table is available at `data/reference/blantyre_city_2018_ward_population.csv`. Its provenance and historical-use restrictions are documented in [data/reference/README.md](data/reference/README.md). The 23 ward totals reconcile to the NSO city total of 800,264; this is a historical census reference, not current population data or a substitute for ward polygons.
+
+The official boundary acquisition route is documented in [the Blantyre GIS data request template](docs/BLANTYRE_GIS_DATA_REQUEST_TEMPLATE.md). The template is a draft only and has not been sent.
