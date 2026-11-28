@@ -562,3 +562,5 @@ The implementation-cycle review records delivered foundations, the coordinated r
 ## Blantyre data source inventory
 
 The Phase 2 source-discovery register documents candidate authoritative boundaries, WorldPop population products, NSO census references and USGS Landsat Collection 2 products, including vintages, licences, caveats and acquisition gates. No source is treated as downloaded or validated by the inventory. See [Blantyre data source inventory](docs/BLANTYRE_DATA_SOURCE_INVENTORY.md).
+
+The current boundary decision is documented separately. Blantyre City, Blantyre District and electoral ward geographies are not interchangeable; no ward-level analysis is approved until an authoritative city boundary and ward layer are acquired and reviewed. See [Blantyre boundary decision note](docs/BLANTYRE_BOUNDARY_DECISION.md).
