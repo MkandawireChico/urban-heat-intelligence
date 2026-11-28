@@ -558,3 +558,7 @@ Coordinated backup verification returns a consolidated `recovery_report` with an
 ## 100-prompt build review
 
 The implementation-cycle review records delivered foundations, the coordinated recovery operator procedure and outstanding release gates. See [the build completion review](docs/BUILD_COMPLETION_REVIEW.md). The review does not certify production readiness or scientific validation.
+
+## Blantyre data source inventory
+
+The Phase 2 source-discovery register documents candidate authoritative boundaries, WorldPop population products, NSO census references and USGS Landsat Collection 2 products, including vintages, licences, caveats and acquisition gates. No source is treated as downloaded or validated by the inventory. See [Blantyre data source inventory](docs/BLANTYRE_DATA_SOURCE_INVENTORY.md).
