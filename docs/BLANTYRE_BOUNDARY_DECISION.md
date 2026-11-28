@@ -68,21 +68,39 @@ Request the following from Blantyre City Council and the National Spatial Data C
 
 If current city ward polygons are not maintained, request written guidance on the recommended official geography for city planning and service-delivery analysis.
 
-## City ward structure corroboration
+### Blantyre City Council planning geography
 
-The ward count and labels are better corroborated than the spatial boundary geometry:
+The Blantyre City Council website identifies the Directorate of Town Planning and Estates Services as responsible for the city's planning functions. Its public Town Planning page describes the Blantyre Urban Structure Plan 2024–2039.
 
-- The NSO 2018 Blantyre City census report contains a city ward map and a ward-level population table with 23 named wards. The 23 ward totals sum to 800,264, matching the report's city total.
-- The April 2024 Draft Blantyre Urban Structure Plan (2024–2039), prepared for Blantyre City Council, states that Blantyre has 23 wards represented by ward councillors.
-- A MapAction Blantyre City map dated 14 March 2023 lists 23 ward names and codes MW31531–MW31553. MapAction explicitly states that the boundaries and names on its map do not imply official endorsement or acceptance. Treat it as a corroborating reference, not an authoritative boundary source.
+A published description of Blantyre City Council's GIS unit states that the Council maintains a geodatabase covering the whole city and that the data is open for public and private planning purposes. This is the strongest direct route identified for obtaining a city-wide planning GIS dataset. The statement comes from a public-facing service description, so the Council must confirm the current dataset, access conditions and exact layers.
 
-These sources support using the 23-ward NSO city geography as the target for a historical crosswalk. They do not establish that a current official GIS polygon layer has been acquired or that the 2018 ward boundaries remain unchanged.
+Official contact listed by Blantyre City Council:
+- Email: info@bcc.mw
+- Telephone: +265 1 823 435 / +265 1 820 928
+- Office: Kasungu Crescent, Civic Centre, Blantyre
+- Town Planning: https://bccmw.com/planning.html
+- Council contact page: https://www.bccmw.com/contact.html
+
+The request should go to the Directorate of Town Planning and Estates Services / GIS unit and ask for the current city boundary, ward polygons, stable ward IDs, effective dates, metadata, CRS, licence and a crosswalk to NSO 2018 census wards.
+
+Sources:
+- https://bccmw.com/planning.html
+- https://www.bccmw.com/contact.html
+- https://www.mitc.mw/images/downloads/land-administration/Doing-Business-In-Malawi-BT-City-Council.pdf
+
+### 2018 city council wards versus 2025 electoral boundary review
+
+The NSO 2018 Blantyre City census report lists 23 city wards and reports ward-level population counts for those units. The April 2024 Draft Blantyre Urban Structure Plan also states that Blantyre has 23 wards represented by ward councillors.
+
+Separately, the MEC's Blantyre City constituency and ward descriptions prepared during the 2022 boundary review for the 2025 elections describe nine Blantyre City constituencies, each with three electoral wards (27 ward descriptions in total). The PDF is titled "Constituency and Ward Boundary Descriptions for Confirmation", and the MEC demarcation page labels its maps as proposed. Treat these as the reviewed/proposed electoral geography unless MEC confirms the final legal/effective status and provides the approved vector layer.
+
+The 23-ward city council/census geography and the 27-ward electoral review geography are not interchangeable. Their ward names and boundaries differ. The 2018 NSO population table must not be joined to the 2025 electoral wards without a documented crosswalk and defensible areal allocation method. Prefer the City Council's planning GIS ward layer for a city adaptation-planning product, subject to confirmation of its effective date and current status.
 
 Sources:
 - NSO 2018 Blantyre City Report: https://cms.nsomalawi.mw/api/download/305/2018-Census-District-Report-Blantyre-City.pdf
 - Draft Blantyre Urban Structure Plan 2024–2039: https://bccmw.com/assets/uploads/2024/04/Draft-Blantyre-Urban-Structure-Plan.pdf
-- MapAction Blantyre City map: https://maps.mapaction.org/dataset/eef70b01-b110-4ee9-b882-7aeae38acddd/resource/949ca120-d209-4ad5-97c0-c0e3fcb19a5c/download/ma005_v01_map_series_districts_with_tradauthority-300dpi.pdf
-- Structured NSO ward population transcription and limitations: [Blantyre City 2018 ward population reference](../data/reference/README.md)
+- MEC Blantyre City boundary descriptions: https://demarcation.mec.org.mw/descriptions/BlantyreCity.pdf
+- MEC boundary review background: https://mec.org.mw/conclusion-of-constituency-and-ward-boundary-review-exercise-and-submission-of-report-to-the-national-assembly/
 
 ## Acquisition status
 
