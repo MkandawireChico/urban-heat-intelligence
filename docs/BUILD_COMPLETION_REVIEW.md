@@ -188,3 +188,16 @@ The commands are documented but have not been executed against an approved Blant
 - Updated the README to identify the active plan and the historical status of the Council request template.
 
 No new boundary, population raster, residential-place file or Landsat scene is claimed as acquired. The next data gate is retrieval and inspection of the public World Bank ward archive, followed by documented acquisition of WorldPop and Landsat assets. The CI failures remain unresolved because job steps and logs are unavailable through the connected GitHub interface.
+
+
+## Phase 2 progress update — first reproducible Blantyre baseline
+
+- Derived a ranked 23-ward population profile from the existing NSO 2018 census reference table.
+- Added `analysis/reference/blantyre_2018_population_profile.csv` with exact population shares, male/female composition, sex ratios and cumulative population shares.
+- Added `analysis/reference/BLANTYRE_2018_POPULATION_PROFILE.md` with reconciled descriptive findings and explicit interpretation limits.
+- Added `scripts/build_blantyre_2018_population_profile.py` to reproduce the derived CSV from the source reference table.
+- Added automated tests for ranking, total reconciliation and rejection of incomplete/unreconciled input.
+- Identified NSO/OCHA COD-AB version 02 Level 2, valid from 5 April 2023, as a public city-wide Blantyre City boundary fallback. It is a city-district polygon and cannot support ward-level outputs.
+- Updated the README and public-data-only plan.
+
+The census baseline is a valid descriptive result from the existing historical reference data. It does not measure heat, exposure, vulnerability or current population. No new GIS boundary, WorldPop raster or Landsat scene is claimed as acquired. The World Bank ward archive and the NSO/OCHA city-district geometry still require retrieval and validation. CI remains failed and undiagnosed because GitHub returns no step summaries or job logs.
