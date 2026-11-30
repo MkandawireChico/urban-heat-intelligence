@@ -55,7 +55,7 @@ USGS references:
 
 ## Processing order
 
-1. Use the supplied single-feature city GeoJSON as the study mask and retain its source checksum.
+1. Extract `processed/blantyre_city_2018.geojson` from the uploaded `blantyre_boundary_package.zip` into `data/processed/blantyre_city_2018.geojson`; use this single-feature GeoJSON as the study mask and retain its source checksum.
 2. Acquire the WorldPop 2025 100 m clipped GeoTIFF and sidecar.
 3. Discover Landsat scenes separately for each September–October period from 2022 to 2026.
 4. Review candidate scene metadata and pixel-QA asset availability before selecting scenes.
@@ -77,7 +77,7 @@ The execution environment used for this work does not have outbound network acce
 
 ## Reproducible commands
 
-From the repository root, after installing the `geo` extra:
+From the repository root, after installing the `geo` extra and extracting the uploaded boundary package's `processed/blantyre_city_2018.geojson` into `data/processed/`:
 
 ```powershell
 heatadapt-data-intake worldpop-raster --boundary .\data\boundaries\world_bank\blantyre_city_2018.geojson --year 2025 --resolution 100m --output .\data\raw\worldpop_blantyre_2025_100m.tif
