@@ -579,3 +579,8 @@ The active acquisition plan no longer depends on a Blantyre City Council data re
 The World Bank boundary archive is dated 2018 and has not yet been retrieved or validated. MapAction's PDF is not a GIS vector and does not confer official endorsement. Ward-level outputs stay disabled until a usable vector passes geometry, topology, identity and crosswalk checks. If no valid ward vector is obtainable, the project will restrict analysis to a defensible city-wide extent rather than fabricate wards.
 
 See the [public-data-only Blantyre analysis plan](docs/BLANTYRE_PUBLIC_DATA_ONLY_PLAN.md). The earlier Council GIS request template is retained as historical project documentation only and is not part of the active plan.
+
+
+A reproducible descriptive baseline is now available from the transcribed NSO 2018 ward table: [ward population profile](analysis/reference/BLANTYRE_2018_POPULATION_PROFILE.md) and [ranked ward indicators](analysis/reference/blantyre_2018_population_profile.csv). Rebuild the CSV with `python scripts/build_blantyre_2018_population_profile.py`. These are historical population descriptors only, not heat or vulnerability findings.
+
+The public-data plan now identifies the NSO/OCHA COD-AB version 02 Level 2 Blantyre City polygon, valid from 5 April 2023, as a city-wide fallback if the 2018 World Bank ward archive cannot be retrieved and validated. This boundary is a city-district polygon, not a ward layer. See [public-data-only plan](docs/BLANTYRE_PUBLIC_DATA_ONLY_PLAN.md).
