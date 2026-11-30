@@ -19,26 +19,27 @@ Use WorldPop Global2 R2025A, constrained population counts, 2025 reference year,
 - Licence: CC BY 4.0.
 - API documentation: https://api.worldpop.org/v3/documentation
 - Raster endpoint: POST https://api.worldpop.org/v3/raster
-- Request fields: GeoJSON geometry, year 2025, resolution 100m, layer population.
+- Request body: GeoJSON Polygon or MultiPolygon in EPSG:4326, year 2025, resolution 100m, layer population.
+- Output: Float32 GeoTIFF in EPSG:4326, people per cell. The API documents -99999 as NoData and 0 as a cell with no modelled residents.
 
 The API returns a GeoTIFF of modelled people per cell. The response headers include the total population and area. Retain the raster and JSON sidecar with the boundary checksum, request parameters, retrieval timestamp, response metadata and raster SHA-256.
 
-WorldPop R2025A is an alpha release and may change. The 100 m grid is a modelled spatial allocation, not 100 m observational accuracy. It is not a census count or a direct measure of heat exposure. Do not convert NoData (-99999) to zero; zero represents a cell with no modelled residents.
+WorldPop R2025A is an alpha release and may change. The 100 m grid is a modelled spatial allocation, not 100 m observational accuracy. It is not a census count or a direct measure of heat exposure. Do not convert NoData (-99999) to zero.
 
 Use the city-clipped raster for city-wide distribution and coverage summaries. Do not use the raster to manufacture population totals for the 26 polygons as a substitute for the unreconciled NSO wards.
 
 ## Landsat surface-temperature discovery
 
-Use Landsat Collection 2 Level-2 Surface Temperature, collection `landsat-c2-l2`, through the Microsoft Planetary Computer STAC endpoint already configured in the project.
+Use Landsat Collection 2 Level-2 Surface Temperature, collection `landsat-c2-l2`, through the Microsoft Planetary Computer STAC endpoint configured in the project.
 
-Primary candidate season: 1 September to 31 October for each year 2022–2026. This is a late dry-season screening window. Search each year separately so acquisition counts and missing years remain visible. Start with a scene cloud-cover filter of 20 percent, then review the actual footprint, dates, platform, processing level, assets and pixel-level QA. Do not treat scene cloud cover as pixel validity.
+Primary candidate season: 1 September to 31 October for each year 2022–2026. This is a late dry-season screening window. Search each year separately so acquisition counts and missing years remain visible. Start with a scene cloud-cover filter of 20 percent, then review the actual footprint, dates, platform, processing level, assets and pixel-level QA. Scene cloud cover does not measure valid pixels within the city boundary.
 
 Prefer Landsat 8 and Landsat 9 scenes with the same Collection 2 Level-2 processing. Record platform and acquisition date. Keep both platforms only after checking comparability; otherwise report platform-specific results or restrict the comparison to one platform. Do not silently pool scenes with different sensor characteristics.
 
 For each candidate scene, preserve:
 - STAC item ID, collection, acquisition timestamp and platform.
 - Scene cloud-cover metadata, footprint, EPSG code and processing level.
-- Availability of `lwir11`, `qa_pixel`, `qa_radsat` and `st_qa`.
+- Availability of `lwir11`, `qa_pixel`, `qa_radsat` and the surface-temperature uncertainty asset `qa`.
 - Selected/rejected decision and reason.
 - Downloaded asset checksums and source URLs without temporary signed query strings.
 
@@ -52,6 +53,9 @@ USGS references:
 - https://www.usgs.gov/landsat-missions/landsat-collection-2-surface-temperature
 - https://www.usgs.gov/landsat-missions/landsat-collection-2-level-2-science-products
 - https://doi.org/10.5066/P9OGBGM6
+
+Planetary Computer reference:
+- https://planetarycomputer.microsoft.com/docs/quickstarts/reading-stac-r/
 
 ## Processing order
 
@@ -67,26 +71,32 @@ USGS references:
 
 ## Current acquisition status
 
-- World Bank boundary archive: received and structurally inspected.
-- WorldPop 2025 100 m raster: source and API method identified; raster not yet acquired in this execution environment.
-- Landsat candidate scenes: source collection and candidate season identified; no STAC query has yet been executed.
+- World Bank boundary archive: received and structurally inspected. The supplied package contains the single dissolved city geometry at `processed/blantyre_city_2018.geojson`.
+- WorldPop 2025 100 m raster: source and API method identified; raster not yet acquired.
+- Landsat candidate scenes: collection, endpoint and candidate season identified; discovery queries have not yet completed.
 - Landsat imagery: not downloaded or processed.
 - Heat/population analytical results: none are claimed.
 
-The execution environment used for this work does not have outbound network access to the WorldPop API or Planetary Computer STAC service. The existing project CLI supports both operations. Run the commands in the data acquisition runbook from a network-enabled project environment when acquisition execution is available.
+The ChatGPT execution environment used for this work does not have outbound access to the WorldPop API or Planetary Computer STAC service. The repository now includes a Windows PowerShell acquisition runner for a network-enabled project environment. It extracts the supplied boundary, checks its checksum, requests the population raster, and writes separate Landsat discovery records for 2022–2026. It does not automatically select or download Landsat scenes.
 
-## Reproducible commands
+## Reproducible acquisition on Windows
 
-From the repository root, after installing the `geo` extra and extracting the uploaded boundary package's `processed/blantyre_city_2018.geojson` into `data/processed/`:
-
-```powershell
-heatadapt-data-intake worldpop-raster --boundary .\data\boundaries\world_bank\blantyre_city_2018.geojson --year 2025 --resolution 100m --output .\data\raw\worldpop_blantyre_2025_100m.tif
-```
-
-For each Landsat year, run a separate search. Example for 2022:
+From the repository root, install the geospatial extra:
 
 ```powershell
-heatadapt-data-intake landsat --boundary .\data\boundaries\world_bank\blantyre_city_2018.geojson --start 2022-09-01 --end 2022-10-31 --max-cloud 20 --limit 100 --output .\data\raw\landsat_scene_discovery_2022.json
+python -m pip install -e ".[geo]"
 ```
 
-Repeat with years 2023, 2024, 2025 and 2026, changing the dates and output filename. These commands discover candidates; they do not establish that suitable scenes exist or download imagery.
+Run the acquisition script with the ZIP package supplied in this conversation:
+
+```powershell
+.\scripts\acquire_blantyre_public_data.ps1 -BoundaryPackage "C:\path\to\blantyre_boundary_package.zip" -RepositoryRoot .
+```
+
+The script writes:
+- `data/processed/blantyre_city_2018.geojson`
+- `data/raw/worldpop_blantyre_2025_100m.tif`
+- `data/raw/worldpop_blantyre_2025_100m.tif.json`
+- `data/raw/landsat_scene_discovery_2022.json` through `landsat_scene_discovery_2026.json`
+
+It stops if an existing boundary differs from the supplied package or if any acquisition command fails. It does not overwrite existing outputs unless `-Force` is supplied. Review the five Landsat discovery files before selecting any scene for download.
