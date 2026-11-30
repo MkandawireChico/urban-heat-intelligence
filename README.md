@@ -584,3 +584,6 @@ See the [public-data-only Blantyre analysis plan](docs/BLANTYRE_PUBLIC_DATA_ONLY
 A reproducible descriptive baseline is now available from the transcribed NSO 2018 ward table: [ward population profile](analysis/reference/BLANTYRE_2018_POPULATION_PROFILE.md) and [ranked ward indicators](analysis/reference/blantyre_2018_population_profile.csv). Rebuild the CSV with `python scripts/build_blantyre_2018_population_profile.py`. These are historical population descriptors only, not heat or vulnerability findings.
 
 The public-data plan now identifies the NSO/OCHA COD-AB version 02 Level 2 Blantyre City polygon, valid from 5 April 2023, as a city-wide fallback if the 2018 World Bank ward archive cannot be retrieved and validated. This boundary is a city-district polygon, not a ward layer. See [public-data-only plan](docs/BLANTYRE_PUBLIC_DATA_ONLY_PLAN.md).
+
+
+For a public city-wide boundary, the repository includes `scripts/export_blantyre_city_boundary.R`. It exports the NSO/OCHA COD-AB v02 Blantyre City city-district polygon from the `mwmapdata` package after checking the feature count, identifiers, CRS and geometry validity. Install R packages `mwmapdata` and `sf`, then run `Rscript scripts/export_blantyre_city_boundary.R`. This does not produce ward polygons. See the [public-data-only plan](docs/BLANTYRE_PUBLIC_DATA_ONLY_PLAN.md).
