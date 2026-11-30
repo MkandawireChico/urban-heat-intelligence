@@ -201,3 +201,13 @@ No new boundary, population raster, residential-place file or Landsat scene is c
 - Updated the README and public-data-only plan.
 
 The census baseline is a valid descriptive result from the existing historical reference data. It does not measure heat, exposure, vulnerability or current population. No new GIS boundary, WorldPop raster or Landsat scene is claimed as acquired. The World Bank ward archive and the NSO/OCHA city-district geometry still require retrieval and validation. CI remains failed and undiagnosed because GitHub returns no step summaries or job logs.
+
+
+## Phase 2 progress update — reproducible city-boundary retrieval route
+
+- Confirmed a second public route to the NSO/OCHA COD-AB version 02 Level 2 boundaries through the CRAN `mwmapdata` package.
+- Added `scripts/export_blantyre_city_boundary.R` to export exactly one Blantyre City city-district feature as EPSG:4326 GeoJSON after checking required attributes, CRS and geometry validity.
+- Added a metadata sidecar identifying source version, package version, feature name/code, region, administrative level and interpretation limit.
+- Updated the public-data plan and README.
+
+The export helper has been committed but has not been executed in this environment. No geometry file is yet claimed as acquired or validated. It provides city-wide analysis only; ward analysis still depends on retrieval and validation of the separate World Bank 2018 ward archive. The helper requires R plus the `mwmapdata` and `sf` packages.
