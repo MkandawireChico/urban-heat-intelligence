@@ -570,3 +570,12 @@ A structured reference extract of NSO's 2018 Blantyre City ward population table
 The official boundary acquisition route is documented in [the Blantyre GIS data request template](docs/BLANTYRE_GIS_DATA_REQUEST_TEMPLATE.md). The template is a draft only and has not been sent.
 
 The reproducible acquisition sequence for an approved city boundary, WorldPop raster and Landsat scene discovery is documented in the [Blantyre data acquisition runbook](docs/BLANTYRE_DATA_ACQUISITION_RUNBOOK.md). The runbook contains example commands, validation gates and provenance requirements; it does not claim that source data have been acquired.
+
+
+## Public-data-only Blantyre analysis
+
+The active acquisition plan no longer depends on a Blantyre City Council data request. It uses the public World Bank Blantyre City ward archive as the primary historical boundary candidate, MapAction's 2023 map as a names/codes cross-check, NSO 2018 ward population as historical context, WorldPop population rasters and USGS Landsat Collection 2 surface temperature. Optional Blantyre District residential-place data are documented separately and are not treated as city wards or population counts.
+
+The World Bank boundary archive is dated 2018 and has not yet been retrieved or validated. MapAction's PDF is not a GIS vector and does not confer official endorsement. Ward-level outputs stay disabled until a usable vector passes geometry, topology, identity and crosswalk checks. If no valid ward vector is obtainable, the project will restrict analysis to a defensible city-wide extent rather than fabricate wards.
+
+See the [public-data-only Blantyre analysis plan](docs/BLANTYRE_PUBLIC_DATA_ONLY_PLAN.md). The earlier Council GIS request template is retained as historical project documentation only and is not part of the active plan.
