@@ -11,6 +11,7 @@ The analysis will use publicly accessible datasets with source dates, licences, 
 | Theme | Selected source | Role | Limitation |
 |---|---|---|---|
 | City ward polygons | World Bank, Malawi City Extents, Blantyre City ZIP | Primary candidate for the 23 historical Blantyre City wards | Last updated 24 February 2018. CC BY 4.0. Geometry has not yet been retrieved or inspected. Do not call this a current legal boundary. |
+| City-wide fallback boundary | NSO / OCHA Malawi COD-AB version 02, valid from 5 April 2023 | City-district polygon for Blantyre City; supports city-wide summaries if the ward archive cannot be retrieved | Level 2 is district/city-district geography, not city wards. Use only after downloading the source and confirming the Blantyre City feature, code, CRS and geometry. CC BY 3.0 IGO attribution conditions apply. |
 | Ward names and map cross-check | MapAction Blantyre City map, MA005 v01, created 14 March 2023 | Cross-check the 23 ward names/codes and broad spatial arrangement | PDF map only. MapAction explicitly states boundaries and names do not imply official endorsement or acceptance. It is not an analysis-ready vector. |
 | Historical ward population | NSO 2018 Blantyre City Census Report | Historical ward population reference and reconciliation check | 2018 counts, not current population. Use only after ward identity and geography are reconciled. |
 | Population surface | WorldPop API v3, Malawi, 100 m, selected reference year from R2025A | Gridded modelled population for spatial summaries | Modelled estimates, not census counts. Resolution is not accuracy. Preserve product metadata, NoData and checksum. |
@@ -28,7 +29,7 @@ The analysis will use publicly accessible datasets with source dates, licences, 
 5. If the layer contains 23 plausible city wards and passes geometry checks, use it as a historical 2018-era public ward geography, with the vintage disclosed in all outputs.
 6. Dissolve those polygons to a city study extent only if topology and coverage checks pass. Record the derived extent as a project-derived boundary, not a current official boundary.
 7. Do not substitute the MEC's proposed/reviewed 27 electoral wards for the 23-ward census geography. Do not combine their populations without a reviewed spatial crosswalk.
-8. If the World Bank archive cannot be obtained or fails validation, do not fabricate ward polygons from a PDF map. Continue only with a defensible city-wide boundary from a public vector source, and keep ward-level outputs disabled until a valid ward vector is available.
+8. If the World Bank archive cannot be obtained or fails validation, do not fabricate ward polygons from a PDF map. Use the NSO/OCHA COD-AB version 02 Level 2 Blantyre City city-district polygon as the city-wide fallback after retrieval and geometry validation. This supports city-wide summaries only; it does not support ward-level reporting. Keep ward-level outputs disabled until a valid ward vector is available.
 
 ## Analytical scope
 
@@ -54,6 +55,7 @@ The following sources have been identified publicly, but identification is not a
 - Landsat: USGS product identified; scenes not yet selected or downloaded.
 - Zenodo residential-area dataset: publication and DOI identified; optional asset not yet acquired or inspected.
 - UN SALB: public dataset page identified; relevant level not yet downloaded or inspected.
+- NSO/OCHA COD-AB version 02: public 2023 Level 2 city-district boundary source identified; Blantyre City geometry not yet downloaded or inspected.
 
 ## Reproducibility and release gates
 
@@ -78,6 +80,7 @@ Before analysis:
 - WorldPop API v3 documentation: https://api.worldpop.org/v3/documentation
 - WorldPop Malawi R2025A 1 km product: https://hub.worldpop.org/geodata/summary?id=78127
 - USGS Landsat Collection 2 Surface Temperature: https://www.usgs.gov/landsat-missions/landsat-collection-2-surface-temperature
+- NSO/OCHA COD-AB Malawi: https://data.humdata.org/dataset/cod-ab-mwi
 - UN SALB Malawi: https://salb.un.org/en/data/mwi
 - Blantyre residential-area dataset paper: https://doi.org/10.1038/s41597-025-05605-5
 - Zenodo dataset: https://doi.org/10.5281/zenodo.15487740
