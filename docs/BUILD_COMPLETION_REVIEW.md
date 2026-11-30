@@ -211,3 +211,24 @@ The census baseline is a valid descriptive result from the existing historical r
 - Updated the public-data plan and README.
 
 The export helper has been committed but has not been executed in this environment. No geometry file is yet claimed as acquired or validated. It provides city-wide analysis only; ward analysis still depends on retrieval and validation of the separate World Bank 2018 ward archive. The helper requires R plus the `mwmapdata` and `sf` packages.
+
+
+## Phase 2 progress update — 2026-11-30
+
+### Boundary asset status corrected
+
+The earlier review understated the boundary acquisition status. The user-supplied World Bank Malawi City Extents Blantyre archive was received and structurally inspected. The repository records its source SHA-256 in `data/boundaries/world_bank/blantyre_city_2018.json`. The archive contains 26 polygon features in EPSG:32736. The recorded checks found 26 unique names and source IDs, no null or empty geometries, no invalid polygons, no positive-area overlaps, and a dissolved area of approximately 236.38 km².
+
+The original archive and processed GeoJSON/GeoPackage delivery are supplied separately and are not committed to Git. The recorded checks do not establish completeness, absence of gaps, positional accuracy or current legal/planning authority.
+
+A critical geography mismatch remains open: the source contains 26 polygons, while the NSO 2018 Blantyre City census table contains 23 wards. These units must not be assumed equivalent. The census population table must not be joined to the 26 polygons until names, identifiers and spatial correspondence have been reconciled through a reviewed crosswalk. Ward-level population-weighted temperature and ward comparisons remain on hold.
+
+The World Bank boundary is provisional, dated 2018, and suitable only for pipeline development and initial spatial screening pending current-authority review. The separate NSO/OCHA COD-AB v02 export helper is an independent city-district reference route; it is not a ward layer and has not yet been executed.
+
+### Additional boundary export checks
+
+- The COD-AB export helper now rejects empty or non-polygon geometry, indeterminate validity, missing administrative identifiers, non-finite area/coordinates and extents outside a broad Malawi coordinate envelope.
+- It calculates area in UTM zone 36S and records the WGS84 bounds and representative point in a metadata sidecar.
+- These checks improve reproducibility but do not replace execution against the package or independent review of the resulting geometry.
+
+No WorldPop raster or Landsat scene is claimed as acquired. No measured Blantyre heat or population results are claimed. CI remains unverified until actionable logs are available.
