@@ -15,22 +15,33 @@
     "feature_count": 26,
     "geometry_type": "Polygon",
     "source_crs": "EPSG:32736",
-    "fields": ["TA", "TA_NAME", "ID_", "NAME1_", "NAME2_", "NAME3_", "AREA", "CODE", "TOTAL"],
+    "fields": [
+      "TA",
+      "TA_NAME",
+      "ID_",
+      "NAME1_",
+      "NAME2_",
+      "NAME3_",
+      "AREA",
+      "CODE",
+      "TOTAL"
+    ],
     "separate_city_outline_feature": false
   },
   "use_status": "provisional_for_pipeline_development_and_initial_screening",
   "intended_use": [
     "pipeline tests",
     "initial city extent visualisation",
-    "ward-level aggregation",
-    "provisional spatial screening"
+    "provisional polygon-level spatial screening",
+    "city-wide summaries using the dissolved provisional extent"
   ],
   "prohibited_interpretations": [
     "current legally authoritative boundary",
     "current planning boundary without council confirmation",
     "Blantyre District boundary",
     "future extension areas",
-    "population counts from the source TOTAL field"
+    "population counts from the source TOTAL field",
+    "one-to-one equivalence with the 23 NSO 2018 census wards without a reviewed crosswalk"
   ],
   "attribution": "World Bank. Malawi City Extents. Blantyre City shapefile, last updated 24 February 2018. Licensed under CC BY 4.0.",
   "processed_outputs": {
@@ -43,7 +54,7 @@
     "coordinate_reference_system_geopackage": "EPSG:32736"
   },
   "retrieval_status": "user_supplied_archive_received_and_inspected",
-  "validation_status": "structural_geometry_checks_passed; legal_and_current_boundary_confirmation_pending",
+  "validation_status": "structural_geometry_checks_passed; 26-feature-to-23-census-ward reconciliation pending; legal_and_current_boundary_confirmation_pending",
   "validation_summary": {
     "valid_polygon_features": 26,
     "null_or_empty_geometries": 0,
@@ -51,13 +62,19 @@
     "unique_source_ids": 26,
     "positive_area_overlapping_ward_pairs": 0,
     "dissolved_city_area_km2": 236.38,
-    "wgs84_bounds": [34.963576, -15.891652, 35.125586, -15.697246]
+    "wgs84_bounds": [
+      34.963576,
+      -15.891652,
+      35.125586,
+      -15.697246
+    ]
   },
   "known_data_quality_warnings": [
     "The source TOTAL field is 0 for all 26 features and is not population data.",
     "Some NAME3_ values contain spelling or capitalisation differences. Preserve source values; use TA_NAME for display names.",
     "No separate city-outline feature was supplied. The city outline is derived from the ward polygons.",
-    "Geometry validity and lack of positive-area overlaps do not prove boundary completeness, absence of gaps, positional accuracy, or legal authority."
+    "Geometry validity and lack of positive-area overlaps do not prove boundary completeness, absence of gaps, positional accuracy, or legal authority.",
+    "The archive contains 26 polygon features while the NSO 2018 Blantyre City census table lists 23 wards. Their correspondence is unresolved; do not join census population to these polygons or label polygon-level results as NSO ward results."
   ],
-  "notes": "The original archive was supplied by the user. Its SHA-256 is recorded above. Use the accompanying boundary QA report and processed delivery package. Compare the 2018 geometry with current Blantyre City Council and National Spatial Data Centre records before policy-facing publication."
+  "notes": "The original archive was supplied by the user. Its SHA-256 is recorded above. Use the accompanying boundary QA report and processed delivery package. Compare the 2018 geometry with current Blantyre City Council and National Spatial Data Centre records before policy-facing publication. The 26 polygon features have not been reconciled to the 23 NSO 2018 census wards. Do not use the historical census table as a polygon-level denominator until a reviewed crosswalk is completed."
 }
