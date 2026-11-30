@@ -84,3 +84,34 @@ Before analysis:
 - UN SALB Malawi: https://salb.un.org/en/data/mwi
 - Blantyre residential-area dataset paper: https://doi.org/10.1038/s41597-025-05605-5
 - Zenodo dataset: https://doi.org/10.5281/zenodo.15487740
+
+
+## Reproducible city-boundary export route
+
+A second public access route is now documented in the repository through `scripts/export_blantyre_city_boundary.R`. It uses the CRAN package `mwmapdata`, which distributes the NSO/OCHA COD-AB version 02 boundaries sourced from the Malawi Spatial Data Platform / OCHA HDX. Its Level 2 object contains 32 district/city-district features, including Blantyre City. The package documents the data as valid from 5 April 2023 and provides the feature name, administrative code, region and geometry.
+
+Run from the repository root after installing R and the two R packages:
+
+```r
+install.packages(c("mwmapdata", "sf"))
+```
+
+Then:
+
+```sh
+Rscript scripts/export_blantyre_city_boundary.R
+```
+
+The script:
+- Selects exactly one feature named `Blantyre City`.
+- Requires administrative identifiers and a defined CRS.
+- Rejects invalid geometry rather than silently repairing it.
+- Exports GeoJSON in EPSG:4326 and a metadata sidecar.
+- Labels the result as an ADM2 city-district boundary, not a 23-ward boundary.
+
+This is a reproducible acquisition route, not proof that the geometry has already been exported, inspected or accepted by the project. The generated files must still be checked into the working environment or supplied to the Python pipeline, with SHA-256 checksums and full spatial validation recorded. The route supports city-wide analysis only.
+
+Package/source references:
+- https://cran.r-project.org/package=mwmapdata
+- https://github.com/bitacanalytics/mwmapdata
+- https://data.humdata.org/dataset/cod-ab-mwi
