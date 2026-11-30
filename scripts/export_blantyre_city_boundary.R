@@ -31,8 +31,9 @@ if (nrow(blantyre) != 1) {
 if (is.na(sf::st_crs(blantyre))) {
   stop("Boundary CRS is missing")
 }
-if (!all(sf::st_is_valid(blantyre))) {
-  stop("Blantyre City boundary geometry is invalid; do not repair silently")
+geometry_validity <- sf::st_is_valid(blantyre)
+if (any(is.na(geometry_validity)) || !all(geometry_validity)) {
+  stop("Blantyre City boundary geometry is invalid or indeterminate; do not repair silently")
 }
 if (is.na(blantyre$ADM2_PCODE[[1]]) || is.na(blantyre$ADM1_EN[[1]])) {
   stop("Blantyre City administrative identifiers are incomplete")
