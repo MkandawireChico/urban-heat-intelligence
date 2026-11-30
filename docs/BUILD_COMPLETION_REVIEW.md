@@ -178,3 +178,13 @@ The commands are documented but have not been executed against an approved Blant
 - Corrected the new Landsat boundary-validation regression test to request pytest's `capsys` fixture before reading captured stderr.
 - Confirmed the test now declares `capsys` in its function signature and checks the intended message.
 - GitHub Actions still reports failed Python and web jobs. The connected GitHub interface exposes neither step summaries nor downloadable job logs, so the underlying CI failure is unresolved. The code change is not represented as a passing test.
+
+
+## Phase 2 progress update — public-data-only acquisition decision
+
+- Removed dependence on a Blantyre City Council GIS request from the active data-acquisition strategy.
+- Added a public-data-only plan covering the World Bank 2018 Blantyre City ward archive, MapAction 2023 map, NSO 2018 ward population table, WorldPop, USGS Landsat, UN SALB and an optional Zenodo residential-area dataset.
+- Set explicit fallback rules: use the World Bank ward layer only as a historical public geography after retrieval and validation; do not derive polygons from the MapAction PDF; do not substitute proposed/reviewed MEC electoral wards; restrict outputs to city-wide analysis if no valid ward vector is available.
+- Updated the README to identify the active plan and the historical status of the Council request template.
+
+No new boundary, population raster, residential-place file or Landsat scene is claimed as acquired. The next data gate is retrieval and inspection of the public World Bank ward archive, followed by documented acquisition of WorldPop and Landsat assets. The CI failures remain unresolved because job steps and logs are unavailable through the connected GitHub interface.
