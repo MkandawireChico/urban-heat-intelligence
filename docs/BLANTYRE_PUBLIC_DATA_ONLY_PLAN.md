@@ -10,7 +10,7 @@ The analysis will use publicly accessible datasets with source dates, licences, 
 
 | Theme | Selected source | Role | Limitation |
 |---|---|---|---|
-| City ward polygons | World Bank, Malawi City Extents, Blantyre City ZIP | Primary candidate for the 23 historical Blantyre City wards | Last updated 24 February 2018. CC BY 4.0. Geometry has not yet been retrieved or inspected. Do not call this a current legal boundary. |
+| Historical city boundary polygons | World Bank, Malawi City Extents, Blantyre City ZIP | Provisional 2018 city extent and polygon-level screening geography | User-supplied archive received and structurally inspected. It contains 26 polygons, not 23. The 26 features have not been reconciled to the 23 NSO census wards or 27 MEC electoral wards. CC BY 4.0. Not a current legal boundary. |
 | City-wide fallback boundary | NSO / OCHA Malawi COD-AB version 02, valid from 5 April 2023 | City-district polygon for Blantyre City; supports city-wide summaries if the ward archive cannot be retrieved | Level 2 is district/city-district geography, not city wards. Use only after downloading the source and confirming the Blantyre City feature, code, CRS and geometry. CC BY 3.0 IGO attribution conditions apply. |
 | Ward names and map cross-check | MapAction Blantyre City map, MA005 v01, created 14 March 2023 | Cross-check the 23 ward names/codes and broad spatial arrangement | PDF map only. MapAction explicitly states boundaries and names do not imply official endorsement or acceptance. It is not an analysis-ready vector. |
 | Historical ward population | NSO 2018 Blantyre City Census Report | Historical ward population reference and reconciliation check | 2018 counts, not current population. Use only after ward identity and geography are reconciled. |
@@ -48,14 +48,14 @@ No composite heat-risk score, causal cooling estimate, health outcome, intervent
 
 The following sources have been identified publicly, but identification is not acquisition:
 
-- World Bank Blantyre City ward archive: catalogue resource identified; previous download attempt in the working session failed. Retry from the published catalogue link before analysis.
+- World Bank Blantyre City archive: user-supplied archive received and structurally inspected. Source SHA-256 `8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7` is recorded in `data/boundaries/world_bank/blantyre_city_2018.json`. The original archive and processed vectors/GeoPackage are supplied separately and are not committed to Git. The 26-feature layer is not reconciled to the 23 NSO census wards.
 - MapAction MA005 v01: public PDF inspected; names/codes provide a cross-check only.
 - NSO 2018 ward population table: transcribed into data/reference/blantyre_city_2018_ward_population.csv; row totals reconcile to the published city total.
 - WorldPop: product/API identified; raster not yet recorded as acquired.
 - Landsat: USGS product identified; scenes not yet selected or downloaded.
 - Zenodo residential-area dataset: publication and DOI identified; optional asset not yet acquired or inspected.
 - UN SALB: public dataset page identified; relevant level not yet downloaded or inspected.
-- NSO/OCHA COD-AB version 02: public 2023 Level 2 city-district boundary source identified; Blantyre City geometry not yet downloaded or inspected.
+- NSO/OCHA COD-AB version 02: public 2023 Level 2 city-district source identified. A reproducible `mwmapdata` export script is committed; it has not been executed, so no COD-AB geometry is claimed as acquired.
 
 ## Reproducibility and release gates
 
@@ -109,7 +109,7 @@ The script:
 - Exports GeoJSON in EPSG:4326 and a metadata sidecar.
 - Labels the result as an ADM2 city-district boundary, not a 23-ward boundary.
 
-This is a reproducible acquisition route, not proof that the geometry has already been exported, inspected or accepted by the project. The generated files must still be checked into the working environment or supplied to the Python pipeline, with SHA-256 checksums and full spatial validation recorded. The route supports city-wide analysis only.
+This is a separate reproducible route for an independent city-district reference, not the source of the supplied 26-polygon 2018 archive. The export script now checks feature count, identifiers, CRS, geometry validity/type, non-empty geometry, positive projected area and a broad coordinate sanity envelope, then records area, bounds and a representative point. The script is committed but has not been executed. The route supports city-wide analysis only.
 
 Package/source references:
 - https://cran.r-project.org/package=mwmapdata
