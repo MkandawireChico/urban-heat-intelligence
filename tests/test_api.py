@@ -16,6 +16,29 @@ def test_health_endpoint_reports_service_only() -> None:
     assert response.json()["status"] == "ok"
 
 
+def test_database_health_endpoint_reports_connected_schema(monkeypatch) -> None:
+    monkeypatch.setattr("heatadapt.api.check_database_connection", lambda: None)
+
+    response = client.get("/health/database")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok", "database": "connected", "schema": "uhi"
+    }
+
+
+def test_database_health_endpoint_fails_closed_when_unavailable(monkeypatch) -> None:
+    def unavailable():
+        raise RuntimeError("private connection detail")
+
+    monkeypatch.setattr("heatadapt.api.check_database_connection", unavailable)
+
+    response = client.get("/health/database")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Database connection unavailable"
+
+
 def test_project_endpoint_includes_scientific_notice() -> None:
     response = client.get("/api/v1/project")
 
