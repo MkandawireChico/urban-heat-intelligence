@@ -13,6 +13,14 @@ from pathlib import Path
 from typing import Any
 
 from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
+from heatadapt.postgres_store import (
+    create_record as pg_create_record,
+    get_events as pg_get_events,
+    get_record as pg_get_record,
+    list_records as pg_list_records,
+    postgres_enabled,
+    update_record as pg_update_record,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATABASE_PATH = PROJECT_ROOT / "data" / "intervention_monitoring.sqlite3"
@@ -227,6 +235,20 @@ def create_monitoring_record(manifest: dict[str, Any]) -> dict[str, Any]:
     manifest_json, assessment_json = _canonical(manifest), _canonical(assessment)
     recorded_at = datetime.now(UTC).isoformat()
     event_hash = _hash_event(plan_id, 1, "created", manifest_json, assessment_json, "", recorded_at)
+    if postgres_enabled():
+        try:
+            pg_create_record(
+                "monitoring_plans", plan_id,
+                {"manifest": manifest, "assessment": assessment, "current_hash": event_hash},
+                {"version": 1, "action": "created", "manifest": manifest,
+                 "assessment": assessment, "previous_hash": "", "event_hash": event_hash,
+                 "recorded_at": recorded_at},
+            )
+        except ValueError as error:
+            raise MonitoringRecordConflict(f"Monitoring plan ID already exists: {plan_id}") from error
+        return {"plan_id": plan_id, "version": 1, "record_hash": event_hash,
+                "manifest": manifest, "assessment": assessment}
+
     with _connect() as connection:
         _initialise(connection)
         connection.execute("BEGIN IMMEDIATE")
@@ -262,6 +284,38 @@ def update_monitoring_record(
         raise MonitoringError("Path plan_id must match manifest plan_id")
     assessment = assess_monitoring_plan(manifest)
     manifest_json, assessment_json = _canonical(manifest), _canonical(assessment)
+    if postgres_enabled():
+        stored = pg_get_record("monitoring_plans", plan_id)
+        if stored is None:
+            raise KeyError(plan_id)
+        if stored["version"] != expected_version:
+            raise MonitoringRecordConflict(
+                f"Version conflict: expected {expected_version}, current version is {stored['version']}"
+            )
+        previous_manifest = stored["payload"]["manifest"]
+        _validate_observation_changes(previous_manifest, manifest, allow_observation_review)
+        for field in ("intervention_id", "site_id", "geography", "boundary_version"):
+            if manifest.get(field) != previous_manifest.get(field):
+                raise MonitoringError(f"{field} is immutable after plan creation")
+        version = expected_version + 1
+        previous_hash = str(stored["payload"]["current_hash"])
+        recorded_at = datetime.now(UTC).isoformat()
+        event_hash = _hash_event(
+            plan_id, version, "updated", manifest_json, assessment_json, previous_hash, recorded_at
+        )
+        try:
+            pg_update_record(
+                "monitoring_plans", plan_id, expected_version,
+                {"manifest": manifest, "assessment": assessment, "current_hash": event_hash},
+                {"version": version, "action": "updated", "manifest": manifest,
+                 "assessment": assessment, "previous_hash": previous_hash,
+                 "event_hash": event_hash, "recorded_at": recorded_at},
+            )
+        except ValueError as error:
+            raise MonitoringRecordConflict(str(error)) from error
+        return {"plan_id": plan_id, "version": version, "record_hash": event_hash,
+                "manifest": manifest, "assessment": assessment}
+
     with _connect() as connection:
         _initialise(connection)
         connection.execute("BEGIN IMMEDIATE")
@@ -308,6 +362,14 @@ def update_monitoring_record(
 
 
 def get_monitoring_record(plan_id: str) -> dict[str, Any] | None:
+    if postgres_enabled():
+        stored = pg_get_record("monitoring_plans", plan_id)
+        if stored is None:
+            return None
+        return {"plan_id": plan_id, "version": stored["version"],
+                "record_hash": stored["payload"]["current_hash"],
+                "manifest": stored["payload"]["manifest"],
+                "assessment": stored["payload"]["assessment"]}
     with _connect() as connection:
         _initialise(connection)
         row = connection.execute(
@@ -317,6 +379,14 @@ def get_monitoring_record(plan_id: str) -> dict[str, Any] | None:
 
 
 def list_monitoring_records() -> list[dict[str, Any]]:
+    if postgres_enabled():
+        return [
+            {"plan_id": item["record_id"], "version": item["version"],
+             "record_hash": item["payload"]["current_hash"],
+             "manifest": item["payload"]["manifest"],
+             "assessment": item["payload"]["assessment"]}
+            for item in pg_list_records("monitoring_plans")
+        ]
     with _connect() as connection:
         _initialise(connection)
         rows = connection.execute(
@@ -326,6 +396,10 @@ def list_monitoring_records() -> list[dict[str, Any]]:
 
 
 def get_monitoring_history(plan_id: str) -> list[dict[str, Any]] | None:
+    if postgres_enabled():
+        if pg_get_record("monitoring_plans", plan_id) is None:
+            return None
+        return pg_get_events("monitoring_plans", plan_id)
     with _connect() as connection:
         _initialise(connection)
         exists = connection.execute(
@@ -729,7 +803,44 @@ def commit_monitoring_import_record(
 
 
 def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
-    """Read the current record and complete event history from one SQLite snapshot."""
+    """Read the current record and complete event history from one database snapshot."""
+    if postgres_enabled():
+        record = get_monitoring_record(plan_id)
+        if record is None:
+            return None
+        events = get_monitoring_history(plan_id) or []
+        previous_hash = ""
+        verified = bool(events)
+        for expected_version, event in enumerate(events, start=1):
+            if event["version"] != expected_version or event["previous_hash"] != previous_hash:
+                verified = False
+                break
+            expected_hash = _hash_event(
+                plan_id, expected_version, event["action"],
+                _canonical(event["manifest"]), _canonical(event["assessment"]),
+                previous_hash, event["recorded_at"],
+            )
+            if expected_hash != event["event_hash"]:
+                verified = False
+                break
+            previous_hash = expected_hash
+        verified = bool(
+            verified and record["version"] == len(events)
+            and record["record_hash"] == previous_hash
+            and events[-1]["manifest"] == record["manifest"]
+            and events[-1]["assessment"] == record["assessment"]
+        )
+        captured_at = datetime.now(UTC).isoformat()
+        payload = {
+            "plan_id": plan_id, "version": record["version"],
+            "record_hash": record["record_hash"],
+            "history_hashes": [event["event_hash"] for event in events],
+            "alert_reviews": [], "import_batches": [],
+        }
+        snapshot_id = hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
+        return {"snapshot_id": snapshot_id, "captured_at": captured_at,
+                "record": record, "history": events, "history_verified": verified,
+                "alert_reviews": [], "import_batches": []}
     with _connect() as connection:
         _initialise(connection)
         connection.execute("BEGIN")
