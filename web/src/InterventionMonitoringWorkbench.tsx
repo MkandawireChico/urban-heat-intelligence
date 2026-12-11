@@ -306,7 +306,7 @@ export default function InterventionMonitoringWorkbench() {
     };
   }, [records, selectedTrend]);
   function exportMonitoringCsv() {
-    const rows = [["plan_id","site_id","intervention_id","indicator_id","indicator_name","indicator_type","unit","baseline_status","baseline_date","baseline_value","target_date","target_value","observation_date","observation_value","verification_status","source_reference","verification_method","verified_by","record_version"]];
+    const rows: Array<Array<string | number>> = [["plan_id","site_id","intervention_id","indicator_id","indicator_name","indicator_type","unit","baseline_status","baseline_date","baseline_value","target_date","target_value","observation_date","observation_value","verification_status","source_reference","verification_method","verified_by","record_version"]];
     for (const record of records) {
       for (const indicator of record.assessment.indicators) {
         if (!indicator.observations.length) {
@@ -617,12 +617,13 @@ export default function InterventionMonitoringWorkbench() {
           setError("An observation already exists for this date.");
           return;
         }
-        setObservations(rows => [...rows, {
+        const newObservation: Observation = {
           date: observationDate, value, verification_status: "recorded_unverified",
           source_reference: observationSource.trim(), verification_method: verificationMethod.trim(),
           verified_by: null,
           notes: observationNotes.trim() || null,
-        }].sort((a, b) => a.date.localeCompare(b.date)));
+        };
+        setObservations(rows => [...rows, newObservation].sort((a, b) => a.date.localeCompare(b.date)));
         setObservationValue(""); setObservationSource(""); setVerificationMethod(""); setObservationNotes("");
       }}><Plus size={15}/> Add observation</button><span>Observations stay in this unsaved plan until you submit the assessment.</span></div>
       {observations.length > 0 && <div className="monitoring-observation-list">{observations.map(row => <div className="monitoring-observation" key={row.date}><div><strong>{row.date}</strong><span>{row.source_reference} · {row.verification_method}</span></div><b>{row.value.toLocaleString()} {unit}</b><em className={row.verification_status === "verified" ? "monitoring-verified" : ""}>{row.verification_status.replace("_", " ")}</em><button type="button" disabled={currentVersion !== null} title={currentVersion !== null ? "Saved observations are immutable; use the review workspace to correct a record." : "Remove unsaved observation"} aria-label={`Remove observation from ${row.date}`} onClick={() => setObservations(items => items.filter(item => item.date !== row.date))}><Trash2 size={14}/></button></div>)}</div>}
