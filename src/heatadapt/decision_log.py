@@ -17,6 +17,15 @@ from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker
 
+from heatadapt.postgres_store import (
+    create_record as pg_create_record,
+    get_events as pg_get_events,
+    get_record as pg_get_record,
+    list_records as pg_list_records,
+    postgres_enabled,
+    update_record as pg_update_record,
+)
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = PROJECT_ROOT / "schemas" / "decision-log.schema.json"
 DEFAULT_DATABASE_PATH = PROJECT_ROOT / "data" / "decision_log.sqlite3"
@@ -155,6 +164,18 @@ def create_decision_record(record: dict[str, Any]) -> dict[str, Any]:
         decision_id, 1, "created", record_json, "", recorded_at
     )
 
+    if postgres_enabled():
+        try:
+            pg_create_record(
+                "decisions", decision_id,
+                {"record": record, "current_hash": event_hash},
+                {"version": 1, "action": "created", "record": record,
+                 "previous_hash": "", "event_hash": event_hash, "recorded_at": recorded_at},
+            )
+        except ValueError as error:
+            raise DecisionConflictError(f"Decision ID already exists: {decision_id}") from error
+        return {"decision_id": decision_id, "version": 1, "record_hash": event_hash, "record": record}
+
     with _connect() as connection:
         _initialise(connection)
         existing = connection.execute(
@@ -196,6 +217,42 @@ def update_decision_record(
     validate_decision_record(record)
     if record["decision_id"] != decision_id:
         raise DecisionRecordError("Path decision_id must match record decision_id")
+
+    if postgres_enabled():
+        stored = pg_get_record("decisions", decision_id)
+        if stored is None:
+            raise KeyError(decision_id)
+        if stored["version"] != expected_version:
+            raise DecisionConflictError(
+                f"Version conflict: expected {expected_version}, current version is {stored['version']}"
+            )
+        previous_record = stored["payload"]["record"]
+        old_status, new_status = previous_record["status"], record["status"]
+        if old_status in {"approved", "rejected", "superseded"} and new_status == old_status:
+            raise DecisionConflictError(
+                "Terminal decisions cannot be edited; create a new record or supersede the decision"
+            )
+        if new_status != old_status and new_status not in ALLOWED_TRANSITIONS[old_status]:
+            raise DecisionConflictError(
+                f"Invalid decision lifecycle transition: {old_status} -> {new_status}"
+            )
+        if record["decision_id"] != previous_record["decision_id"]:
+            raise DecisionRecordError("Decision identifiers are immutable")
+        version = expected_version + 1
+        previous_hash = str(stored["payload"]["current_hash"])
+        record_json = _canonical_json(record)
+        recorded_at = datetime.now(UTC).isoformat()
+        event_hash = _event_hash(decision_id, version, "updated", record_json, previous_hash, recorded_at)
+        try:
+            pg_update_record(
+                "decisions", decision_id, expected_version,
+                {"record": record, "current_hash": event_hash},
+                {"version": version, "action": "updated", "record": record,
+                 "previous_hash": previous_hash, "event_hash": event_hash, "recorded_at": recorded_at},
+            )
+        except ValueError as error:
+            raise DecisionConflictError(str(error)) from error
+        return {"decision_id": decision_id, "version": version, "record_hash": event_hash, "record": record}
 
     with _connect() as connection:
         _initialise(connection)
@@ -261,6 +318,14 @@ def update_decision_record(
 
 def get_decision_record(decision_id: str) -> dict[str, Any] | None:
     """Return the latest record and its current audit hash."""
+    if postgres_enabled():
+        stored = pg_get_record("decisions", decision_id)
+        if stored is None:
+            return None
+        return {"decision_id": decision_id, "version": stored["version"],
+                "record_hash": stored["payload"]["current_hash"],
+                "record": stored["payload"]["record"]}
+
     with _connect() as connection:
         _initialise(connection)
         row = connection.execute(
@@ -280,6 +345,13 @@ def get_decision_record(decision_id: str) -> dict[str, Any] | None:
 
 def list_decision_records() -> list[dict[str, Any]]:
     """Return latest versions ordered by stable decision ID."""
+    if postgres_enabled():
+        return [
+            {"decision_id": item["record_id"], "version": item["version"],
+             "record_hash": item["payload"]["current_hash"], "record": item["payload"]["record"]}
+            for item in pg_list_records("decisions")
+        ]
+
     with _connect() as connection:
         _initialise(connection)
         rows = connection.execute(
@@ -299,6 +371,11 @@ def list_decision_records() -> list[dict[str, Any]]:
 
 def get_decision_history(decision_id: str) -> list[dict[str, Any]] | None:
     """Return immutable event history for one decision."""
+    if postgres_enabled():
+        if pg_get_record("decisions", decision_id) is None:
+            return None
+        return pg_get_events("decisions", decision_id)
+
     with _connect() as connection:
         _initialise(connection)
         exists = connection.execute(
