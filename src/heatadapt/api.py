@@ -78,6 +78,7 @@ from heatadapt.monitoring_store import (
     verify_monitoring_history,
 )
 from heatadapt.monitoring_verification import apply_observation_review
+from heatadapt.postgres_store import check_database_connection
 from heatadapt.portfolio import PortfolioError, optimise_portfolios
 from heatadapt.portfolio_stress import PortfolioStressError, stress_test_portfolios
 from heatadapt.scoring import compare_weight_scenarios
@@ -826,6 +827,16 @@ app.add_middleware(
 def health() -> dict[str, str]:
     """Return service health without claiming that data pipelines are ready."""
     return {"status": "ok", "service": "urban-heat-intelligence-api"}
+
+
+@app.get("/health/database", tags=["operations"])
+def database_health() -> dict[str, str]:
+    """Verify the configured Supabase PostgreSQL connection and UHI tables."""
+    try:
+        check_database_connection()
+    except (RuntimeError, OSError) as error:
+        raise HTTPException(status_code=503, detail="Database connection unavailable") from error
+    return {"status": "ok", "database": "connected", "schema": "uhi"}
 
 
 @app.get("/api/v1/project", response_model=ProjectResponse, tags=["project"])
