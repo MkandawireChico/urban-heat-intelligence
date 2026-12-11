@@ -17,7 +17,11 @@ def _connect() -> psycopg.Connection:
 
 
 def postgres_enabled() -> bool:
-    return bool(os.environ.get("DATABASE_URL"))
+    """Enable persistent writes only after API authentication is configured."""
+    return (
+        bool(os.environ.get("DATABASE_URL"))
+        and os.environ.get("UHI_ENABLE_PERSISTENCE", "").lower() == "true"
+    )
 
 
 def check_database_connection() -> None:
