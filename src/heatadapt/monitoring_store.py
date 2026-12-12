@@ -20,6 +20,8 @@ from heatadapt.postgres_store import (
     list_records as pg_list_records,
     postgres_enabled,
     update_record as pg_update_record,
+    append_audit_event as pg_append_audit_event,
+    list_latest_audit_events as pg_list_latest_audit_events,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -448,7 +450,7 @@ def verify_monitoring_history(plan_id: str) -> bool:
 
 def record_monitoring_alert_review(
     alert_id: str, plan_id: str, indicator_id: str, disposition: str,
-    reviewer: str, notes: str,
+    reviewer: str, notes: str, actor_id: str | None = None,
 ) -> dict[str, Any]:
     """Append a reviewer disposition for a monitoring alert."""
     values = {
@@ -461,6 +463,18 @@ def record_monitoring_alert_review(
     if disposition not in {"reviewed", "action_required", "not_applicable"}:
         raise MonitoringError("disposition must be reviewed, action_required or not_applicable")
     reviewed_at = datetime.now(UTC).isoformat()
+    if postgres_enabled():
+        event = {
+            "alert_id": alert_id.strip(), "plan_id": plan_id.strip(),
+            "indicator_id": indicator_id.strip(), "disposition": disposition,
+            "reviewer": reviewer.strip(), "notes": notes.strip(),
+            "reviewed_at": reviewed_at,
+        }
+        review_id = pg_append_audit_event(
+            "monitoring_alert_reviews", alert_id.strip(), "reviewed",
+            event, actor_id or "",
+        )
+        return {"review_id": review_id, **event}
     with _connect() as connection:
         _initialise(connection)
         connection.execute(
@@ -481,6 +495,8 @@ def record_monitoring_alert_review(
 
 def list_monitoring_alert_reviews() -> list[dict[str, Any]]:
     """Return the latest recorded reviewer disposition for each alert."""
+    if postgres_enabled():
+        return pg_list_latest_audit_events("monitoring_alert_reviews")
     with _connect() as connection:
         _initialise(connection)
         rows = connection.execute(
