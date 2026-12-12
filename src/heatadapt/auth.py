@@ -69,7 +69,7 @@ async def require_write_access(request: Request) -> JSONResponse | None:
     app_metadata = user.get("app_metadata")
     app_metadata = app_metadata if isinstance(app_metadata, dict) else {}
     role = app_metadata.get("uhi_role")
-    if role not in WRITE_ROLES:
+    if not isinstance(role, str) or role not in WRITE_ROLES:
         return JSONResponse(
             status_code=403,
             content={"detail": "Your account does not have permission to change project records."},
