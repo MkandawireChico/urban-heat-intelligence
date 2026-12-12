@@ -44,16 +44,39 @@ def _database_error_reason(error: psycopg.Error) -> str:
         return "schema_not_found"
     if state == "42501":
         return "permission_denied"
+    if state == "42P01":
+        return "required_table_missing"
+    if state == "42703":
+        return "database_column_missing"
+    if state == "42601":
+        return "sql_syntax_error"
     if state == "57P03":
         return "server_unavailable"
     if state.startswith("08"):
         return "connection_failed"
 
-    # libpq often reports connection failures without a SQLSTATE. Classify
-    # known message patterns, but never return the raw message to the client.
+    # libpq and client-side ProgrammingError instances do not always carry
+    # a SQLSTATE. Map known patterns to safe categories; never return the
+    # raw server message, DSN, or credentials to the API client.
     message = str(error).lower()
     if "password authentication failed" in message or "authentication failed" in message:
         return "authentication_failed"
+    if "no password supplied" in message:
+        return "password_missing"
+    if "invalid dsn" in message or "invalid connection string" in message:
+        return "invalid_connection_string"
+    if "invalid connection option" in message:
+        return "invalid_connection_option"
+    if "permission denied" in message:
+        return "permission_denied"
+    if "does not exist" in message and "relation" in message:
+        return "required_table_missing"
+    if "does not exist" in message and "column" in message:
+        return "database_column_missing"
+    if "does not exist" in message and "schema" in message:
+        return "schema_not_found"
+    if "syntax error" in message:
+        return "sql_syntax_error"
     if "could not translate host name" in message or "name or service not known" in message:
         return "dns_resolution_failed"
     if "timeout expired" in message or "timed out" in message:
@@ -66,6 +89,8 @@ def _database_error_reason(error: psycopg.Error) -> str:
         return "connection_failed"
     if isinstance(error, psycopg.InterfaceError):
         return "driver_interface_error"
+    if isinstance(error, psycopg.ProgrammingError):
+        return "database_programming_error"
     return "postgresql_error"
 
 def check_database_connection() -> None:
