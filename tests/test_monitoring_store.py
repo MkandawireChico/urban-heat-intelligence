@@ -185,7 +185,8 @@ def test_postgres_alert_reviews_use_authenticated_audit_actor(monkeypatch) -> No
     assert captured["record_id"] == "alert-001"
     assert captured["action"] == "reviewed"
     assert captured["actor_id"] == "supabase-user-123"
-    assert captured["event"]["reviewer"] == "Display reviewer"
+    assert isinstance(captured["event"], dict)
+    assert captured["event"].get("reviewer") == "Display reviewer"
 
 
 def test_postgres_alert_review_rejects_missing_authenticated_actor(monkeypatch) -> None:
