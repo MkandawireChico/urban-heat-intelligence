@@ -227,7 +227,9 @@ def _validate_observation_changes(
             )
 
 
-def create_monitoring_record(manifest: dict[str, Any]) -> dict[str, Any]:
+def create_monitoring_record(
+    manifest: dict[str, Any], actor_id: str | None = None,
+) -> dict[str, Any]:
     """Validate and persist a monitoring plan as immutable version one."""
     assessment = assess_monitoring_plan(manifest)
     _validate_observation_changes(None, manifest)
@@ -243,6 +245,7 @@ def create_monitoring_record(manifest: dict[str, Any]) -> dict[str, Any]:
                 {"version": 1, "action": "created", "manifest": manifest,
                  "assessment": assessment, "previous_hash": "", "event_hash": event_hash,
                  "recorded_at": recorded_at},
+                actor_id=actor_id or "",
             )
         except ValueError as error:
             raise MonitoringRecordConflict(f"Monitoring plan ID already exists: {plan_id}") from error
@@ -277,7 +280,7 @@ def create_monitoring_record(manifest: dict[str, Any]) -> dict[str, Any]:
 
 def update_monitoring_record(
     plan_id: str, manifest: dict[str, Any], expected_version: int,
-    allow_observation_review: bool = False,
+    allow_observation_review: bool = False, actor_id: str | None = None,
 ) -> dict[str, Any]:
     """Append a new version, preserving prior records and rejecting stale writes."""
     if manifest.get("plan_id") != plan_id:
@@ -310,6 +313,7 @@ def update_monitoring_record(
                 {"version": version, "action": "updated", "manifest": manifest,
                  "assessment": assessment, "previous_hash": previous_hash,
                  "event_hash": event_hash, "recorded_at": recorded_at},
+                actor_id=actor_id or "",
             )
         except ValueError as error:
             raise MonitoringRecordConflict(str(error)) from error
