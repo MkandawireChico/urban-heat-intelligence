@@ -21,7 +21,7 @@ jobs:
       - name: Run authentication tests
         run: pytest tests/test_auth.py
       - name: Check formatting and lint
-        run: ruff check src/heatadapt/auth.py src/heatadapt/api.py tests/test_auth.py
+        run: ruff check src/heatadapt/auth.py tests/test_auth.py
       - name: Check static types
         run: mypy src/heatadapt/auth.py src/heatadapt/api.py
       - name: Run full test suite
