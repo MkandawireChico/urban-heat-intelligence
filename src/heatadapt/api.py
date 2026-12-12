@@ -1519,7 +1519,9 @@ def monitoring_alert_reviews() -> list[dict[str, Any]]:
     status_code=201,
     tags=["monitoring"],
 )
-def review_monitoring_alert(request: MonitoringAlertReviewRequest) -> dict[str, Any]:
+def review_monitoring_alert(
+    request: MonitoringAlertReviewRequest, http_request: Request,
+) -> dict[str, Any]:
     """Append a reviewer disposition for an alert which is still active."""
     active = build_monitoring_alerts(list_monitoring_records())
     match = next((item for item in active["alerts"] if item["alert_id"] == request.alert_id), None)
@@ -1533,6 +1535,7 @@ def review_monitoring_alert(request: MonitoringAlertReviewRequest) -> dict[str, 
         return record_monitoring_alert_review(
             request.alert_id, request.plan_id, request.indicator_id,
             request.disposition, request.reviewer, request.notes,
+            actor_id=http_request.state.uhi_user["id"],
         )
     except MonitoringError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
