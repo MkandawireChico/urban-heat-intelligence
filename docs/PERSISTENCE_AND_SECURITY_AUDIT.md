@@ -142,3 +142,8 @@ A first fail-closed authentication layer has been implemented on branch `feature
 Setup instructions are in [AUTHENTICATION_SETUP.md](AUTHENTICATION_SETUP.md).
 
 This implementation is not yet deployed or production-configured. The first administrator email has not been confirmed, no user has been invited, and no production environment variables have been changed. Fine-grained role permissions by workflow remain outstanding. Do not enable PostgreSQL application writes yet.
+
+
+### Protected read routes
+
+The middleware also requires a valid Supabase session for reads from decision records, monitoring records, monitoring evidence, monitoring imports and GeoJSON intake manifests. Public project metadata, dataset catalogue, data readiness, evidence register and boundary reads remain available without a session. The frontend attaches the current Supabase access token to API requests so protected reads and writes use the same session.
