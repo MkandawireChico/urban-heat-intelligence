@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/web-application-foundation
+      - feature/supabase-auth-foundation
   pull_request:
     paths:
       - "web/**"
