@@ -1,0 +1,651 @@
+# Urban Heat Intelligence: Project Status, Roadmap and Deliverables
+
+**Status date:** 12 December 2026  
+**Project version:** 0.1.0  
+**Study area:** Blantyre, Malawi  
+**Current development branch:** `fix/mypy-and-spatial-compatibility`  
+**Repository:** https://github.com/MkandawireChico/urban-heat-intelligence
+
+> This document is the project-level source of truth for delivery status and remaining work. It distinguishes implemented code, deployed infrastructure, verified behaviour, pending data acquisition and future deliverables. A feature appearing in the repository does not mean its outputs have been validated for Blantyre.
+
+## 1. Executive status
+
+Urban Heat Intelligence (UHI) is a research and decision-support platform for equitable, locally feasible urban heat adaptation planning. The first study area is Blantyre, Malawi.
+
+The project has moved beyond an initial code prototype. It now has a substantial Python geospatial and decision-support codebase, a React and TypeScript application, a FastAPI service, a documented API, data and evidence governance protocols, intervention planning tools, scenario analysis, equity assessment, decision traceability and intervention monitoring workflows.
+
+The web application and API are deployed. The production frontend deployment was confirmed READY on 12 December 2026. The API responds to project metadata requests. A database connectivity check against the configured PostgreSQL service also returned a successful connection and confirmed the `uhi` schema. These checks establish a working deployment foundation. They do not yet prove that every application workflow reads from or writes to the intended persistent database.
+
+**The main project bottleneck is now validated local evidence and end-to-end integration, not the absence of an application shell.** The priority is to connect the existing platform to properly sourced and quality-controlled Blantyre data, run reproducible analysis, validate outputs and then complete the operational decision-support workflows.
+
+### Current state at a glance
+
+| Area | Current status | What this means |
+| --- | --- | --- |
+| Python package and geospatial foundations | Implemented | Processing, validation and analytical modules exist. Full Blantyre production outputs are not yet available. |
+| Data catalogue and provenance rules | Implemented | Source metadata and readiness states are structured. Acquisition and verification remain incomplete. |
+| Blantyre boundary | Provisional | A World Bank 2018 source layer with 26 polygons was inspected. It is not confirmed as the current authoritative city or ward boundary. |
+| Landsat processing | Processing code implemented | Scene discovery and processing tools exist. No Blantyre scenes have yet been downloaded and processed, according to the current project record. |
+| Population analysis | Processing code implemented | WorldPop clients and zonal aggregation logic exist. No approved, validated Blantyre ward population results are available yet. |
+| Decision-support methods | Implemented as analytical foundations | Scenario, feasibility, equity, portfolio and monitoring logic exist. Local inputs and validation are still required. |
+| Frontend | Deployed | The React application and its workspaces are accessible. Several analytical pages remain intentionally data-empty or provisional. |
+| API | Deployed | FastAPI is live. Project metadata has been tested. The full API contract is documented. |
+| PostgreSQL connectivity | Connection verified | The deployed API's database health check connected and identified schema `uhi`. End-to-end persistence and workflow integration still need verification. |
+| Research validation | Incomplete | No policy-facing ward ranking, measured cooling result or health-risk estimate is being claimed. |
+| Production readiness | Not yet complete | Security, persistence, data validation, operational testing and release gates remain. |
+
+## 2. Product purpose and intended users
+
+### Problem being addressed
+
+Heat maps alone do not answer the planning questions faced by local authorities and urban stakeholders. A useful adaptation workflow must also consider:
+
+- Where heat-related surface conditions are observed and how reliable the measurements are.
+- Where people live and which groups face greater exposure or vulnerability.
+- Which interventions are technically and locally feasible.
+- Land access, water, maintenance, lifecycle cost and institutional delivery constraints.
+- How costs, potential benefits and implementation burdens are distributed.
+- How rankings change when assumptions, weights, budgets or evidence confidence change.
+- Which evidence supports a decision and what must be monitored after implementation.
+
+### Intended users
+
+The platform is being designed to support:
+
+- Urban planners and local government technical teams.
+- Climate adaptation and resilience practitioners.
+- GIS, remote-sensing and data analysts.
+- Public health and environmental researchers.
+- Development partners and programme teams.
+- Researchers evaluating urban adaptation options.
+
+These are intended user groups, not confirmed project partners or endorsing institutions.
+
+### Product objective
+
+Deliver a transparent, reproducible and locally grounded workflow that moves from source data intake to spatial analysis, equity assessment, intervention screening, scenario comparison, documented decisions and monitoring.
+
+## 3. What has been achieved
+
+This section records repository and deployment capabilities. It does not imply that every capability has completed local data validation or user acceptance testing.
+
+### 3.1 Research scope and scientific safeguards
+
+The repository documents the research problem, scope boundaries, evidence requirements and prior-art distinctions. The project is designed around evidence provenance, explicit uncertainty, local feasibility and distributional equity.
+
+Core scientific safeguards are already documented:
+
+- Satellite land-surface temperature (LST) is not outdoor air temperature, indoor temperature, personal heat exposure or clinical heat risk.
+- An association between vegetation and LST does not prove the cooling effect of a proposed intervention.
+- Modelled population estimates are not census counts.
+- A screening score is not a measured cooling effect, health benefit or causal estimate.
+- Scenario outputs depend on user-entered assumptions. Rank counts are not probabilities.
+- Evidence from another location is not automatically direct evidence for Blantyre.
+- Missing data must remain missing. It must not be silently converted to zero.
+- Provisional boundary geometry must not be represented as legally authoritative.
+
+Primary references:
+- [Research scope](RESEARCH_AND_SCOPE.md)
+- [Evidence governance](EVIDENCE_GOVERNANCE.md)
+- [Evidence register](EVIDENCE_REGISTER.md)
+- [Indicator comparability](INDICATOR_COMPARABILITY.md)
+
+### 3.2 Data catalogue and intake controls
+
+Implemented foundations include:
+
+- A machine-readable source catalogue at `data/catalogue.json`.
+- Dataset metadata and provenance validation.
+- GeoJSON structural inspection and validation.
+- CSV structure, required-column, missing-value and duplicate-key checks.
+- File identity and SHA-256 reporting utilities.
+- Acquisition and readiness states that distinguish planned, assessed, downloaded, verified and rejected sources.
+- A documented intake and quality-assessment process.
+
+Important boundary: metadata-led checks do not independently prove that a dataset is authoritative, complete, correctly measured or fit for a specific analysis. The full file-aware review and approval process must be completed for each production input.
+
+### 3.3 Blantyre boundary work
+
+The supplied World Bank Malawi City Extents archive was inspected and used to establish a provisional study geometry.
+
+Recorded findings:
+
+- The source layer contains 26 ward polygons.
+- The source archive does not contain a separate city-outline feature.
+- A provisional city extent was derived by dissolving the 26 polygons.
+- The source geometry was converted from EPSG:32736 to WGS84 for GeoJSON use.
+- Structural checks recorded non-empty, valid polygon geometries and no detected positive-area overlaps.
+- The derived extent was recorded at approximately 236.38 km².
+- The source layer was last updated in 2018.
+
+Outstanding boundary work:
+
+- Reconcile the 26 source polygons with the 23 NSO 2018 census wards.
+- Establish whether the source geometry matches the current Blantyre City Council planning boundary.
+- Confirm ward identifiers, names, topology, coverage and positional accuracy with authoritative records.
+- Decide and document the analysis geography before joining census or other ward-level data.
+- Keep any proposed extension areas separate from the confirmed study geography.
+
+The existing boundary is suitable for controlled pipeline development and provisional exploration. It is not yet approved for policy-facing ward rankings.
+
+References:
+- [Boundary workflow](GEOJSON_BOUNDARY_WORKFLOW.md)
+- [Boundary decision record](BLANTYRE_BOUNDARY_DECISION.md)
+- [GIS data request template](BLANTYRE_GIS_DATA_REQUEST_TEMPLATE.md)
+
+### 3.4 Geospatial processing foundations
+
+The Python package contains reusable modules and command-line entry points for a number of geospatial tasks, including:
+
+- Landsat Collection 2 surface-temperature scale and offset conversion.
+- QA-based masking of selected cloud, shadow and other invalid pixels.
+- NDVI helper calculations for appropriately scaled reflectance inputs.
+- STAC scene discovery and Landsat download workflows.
+- GeoTIFF processing and raster compatibility checks.
+- Analysis-grid creation and readiness assessment.
+- WorldPop population raster aggregation and zonal summaries.
+- Ward-level analytical dataset compilation.
+- Season-matched LST comparison.
+- Multi-year LST trend screening and planning-area summaries.
+- Multi-source indicator profile compilation.
+- Indicator review and comparability checks.
+
+These are code capabilities. They must be run against acquired, versioned Blantyre data, with reports and output checksums, before the project claims local analytical findings.
+
+### 3.5 Decision-support and planning methods
+
+The repository includes method and code foundations for:
+
+- Intervention reference catalogues.
+- Intervention feasibility assessment.
+- Lifecycle cost calculations.
+- Scenario ranking sensitivity across alternative weight sets.
+- Budget- and geography-constrained intervention portfolio optimisation.
+- Portfolio stress testing.
+- Equity metric definitions and calculation gates.
+- Evidence appraisal and local-relevance assessment.
+- Versioned decision records and audit-history verification.
+- Intervention monitoring plans, observations, review workflows and reporting.
+
+These methods support structured planning. They do not independently establish intervention effectiveness or approve a project. Local costs, implementation constraints, evidence quality and accountable review must be supplied and checked.
+
+### 3.6 Frontend application
+
+The React and TypeScript application is deployed on Vercel. The application currently provides navigation and workspaces for:
+
+| Workspace | Current implementation |
+| --- | --- |
+| Overview | Project overview, data-readiness summary, provisional spatial overview and explicit empty states for unavailable measurements. |
+| Heat and exposure | Workspace shell; validated local heat outputs are not yet available. |
+| Population | Workspace shell; validated local population results are not yet available. |
+| Ward profiles | Ward profile interface and supporting component; production ward indicators depend on approved joins and analysis outputs. |
+| Adaptation options | Intervention reference library and feasibility assessment workspace. |
+| Scenario analysis | User-entered scenario assumptions and ranking sensitivity workflow. |
+| Equity assessment | Candidate equity metrics with explicit source and quality gates. |
+| Evidence library | Evidence metadata and appraisal workflow. |
+| Decision register | Proposed decisions, versioned updates and history interface. |
+| Monitoring | Intervention monitoring plans, observations, review and reporting interface. |
+| Data sources | Dataset register and data-quality workspaces. |
+| Methodology | Method descriptions, formulas, assumptions and interpretation limits. |
+
+The overview intentionally displays unavailable metrics rather than fabricated values. The interface also warns users that the project is still connecting core geospatial workflows.
+
+**Known frontend limitations to close:**
+
+- Heat and population workspaces need real, validated analytical outputs.
+- Ward profiles need approved ward geometry and compatible source joins.
+- The overview still has disabled or placeholder actions, including report export and map-opening controls.
+- The global search and help affordances need a defined working behaviour or should be removed until implemented.
+- All visible workflows need end-to-end testing against the deployed API.
+- Loading, empty, error and success states need consistent testing on desktop and mobile.
+- The footer and status copy must reflect the actual release state rather than imply that all geospatial processing is complete.
+
+### 3.7 API and backend
+
+The backend is a Python FastAPI application served through Uvicorn. The documented API includes:
+
+- Health and project metadata.
+- Dataset catalogue and data-readiness information.
+- Boundary metadata and validated GeoJSON.
+- Intervention reference data.
+- Scenario ranking sensitivity.
+- Evidence register retrieval.
+- Data-quality assessment and compilation.
+- Equity metric calculation.
+- Decision register creation, retrieval, versioning and history.
+- Intervention monitoring plan, observation, review and alert workflows.
+- Monitoring CSV import preview and approved commit.
+- Monitoring audit exports and PDF reports.
+- Portfolio optimisation and stress testing.
+
+The full route list and request semantics are maintained in [API.md](API.md). Endpoint presence in the API contract must not be confused with successful production testing of every route.
+
+### 3.8 Deployment and infrastructure
+
+Current deployment components:
+
+| Component | Service | Current status |
+| --- | --- | --- |
+| Frontend | Vercel project `urban-heat-intelligence` | Production deployment confirmed READY on 12 December 2026. |
+| Backend | Render service `urban-heat-intelligence-api` | Live deployment. |
+| Database | Supabase PostgreSQL project used for UHI | Connection health check passed; schema `uhi` and application tables were provisioned. |
+| Source control | GitHub repository | Active development branch contains the deployment code and project documentation. |
+
+Application URLs:
+
+- Frontend production alias: https://urban-heat-intelligence-chico-mkandawires-projects.vercel.app
+- Backend base URL: https://urban-heat-intelligence-api.onrender.com
+- API project metadata: https://urban-heat-intelligence-api.onrender.com/api/v1/project
+
+Verified deployment events on 12 December 2026:
+
+- The Vercel production deployment built from commit `c14a8d979b185830406c3d9136c354f7c4f4f766`.
+- The deployment reached state `READY`.
+- The API project metadata route returned the expected UHI project identity, Blantyre study area, Malawi country value and scientific notice.
+- The deployed database health check returned a successful database connection and schema `uhi`.
+- Render environment configuration includes `DATABASE_URL`, `HEATADAPT_CORS_ORIGINS` and `PYTHON_VERSION`. Secret values are intentionally not documented here.
+
+**Important persistence caveat:** the deployed database connection test proves network and credential connectivity. It does not prove that each API workflow uses PostgreSQL, that the decision ledger and monitoring records persist in the intended Supabase tables, or that versioning and audit behaviour survive a restart. The existing API documentation describes different persistence approaches in different modules, including a SQLite-based decision ledger. The implementation and deployment configuration must be reconciled and tested before persistent production use is claimed.
+
+No passwords, database URLs, API keys or other secrets belong in this document or in Git.
+
+## 4. What has not yet been achieved
+
+The following are material gaps. They must remain visible until the relevant deliverable is completed and reviewed.
+
+### 4.1 Local data acquisition and approval
+
+- No completed, quality-approved Blantyre Landsat analysis dataset is recorded.
+- No validated population raster and approved ward-level population output is recorded.
+- The provisional World Bank boundary has not been reconciled with current authoritative boundaries.
+- Ward-level census joins remain on hold until geography and identifiers are resolved.
+- Additional layers such as land cover, built-up form, vegetation, drainage, roads, facilities and relevant vulnerability indicators need source-by-source assessment.
+- Data licences, source versions, acquisition dates and processing lineage must be retained.
+
+### 4.2 Validated analytical results
+
+- No approved LST composite or ward-level LST summary is currently claimed.
+- No validated population-weighted exposure estimate is currently claimed.
+- No final ward prioritisation or ranking is currently claimed.
+- No intervention cooling effect has been measured by this platform.
+- No personal heat exposure or clinical heat-risk model is currently validated.
+- No intervention outcome or health impact is currently demonstrated.
+
+### 4.3 Operational application readiness
+
+- Complete API route and UI integration testing.
+- Confirm the database used by each workflow and establish durable persistence.
+- Add authentication, authorisation and role-based access before sensitive or consequential records are used.
+- Configure production CORS, rate limits, backups, restore procedures and operational monitoring.
+- Verify imports, exports, audit packages and PDF reports against realistic data.
+- Complete browser, mobile, accessibility and error-state testing.
+- Establish a repeatable deployment and rollback procedure.
+
+### 4.4 Research and stakeholder validation
+
+- Appraise original evidence sources before entering findings into the evidence register.
+- Validate indicator definitions and transferability to Blantyre.
+- Obtain local technical review of boundary, data and intervention assumptions.
+- Review costs and lifecycle obligations with relevant local practitioners.
+- Test whether intended users understand the maps, uncertainty labels and decision outputs.
+- Document feedback, disagreements and changes made in response.
+
+## 5. Delivery roadmap
+
+Work should proceed in the sequence below. The sequence protects analytical validity and avoids polishing decision outputs before the underlying evidence is ready.
+
+### Phase 0. Stabilise the deployed platform
+
+**Goal:** establish a reliable application foundation and remove deployment ambiguity.
+
+Work:
+1. Confirm the production frontend and backend URLs remain available.
+2. Add a repeatable smoke-test script for frontend, API health, project metadata, dataset catalogue, data readiness and boundary response.
+3. Confirm the frontend production environment points to the correct API base URL.
+4. Reconcile the deployed PostgreSQL connection with the persistence implementation in each API module.
+5. Identify which tables and storage locations each workflow uses.
+6. Test create, read, update, version history and audit verification with clearly designated test records.
+7. Confirm persistence after service restart or redeployment.
+8. Add authentication and role permissions before real users create or approve records.
+9. Configure production CORS allowlists, request limits, error logging, backups and restore testing.
+10. Correct stale UI copy and disable or remove controls that do not work.
+
+**Exit criteria:**
+- A documented smoke test passes against production.
+- Frontend and API configuration is verified.
+- All persistent workflows have an explicit storage design.
+- A test record survives restart and has a verified audit history.
+- Unauthenticated users cannot create, approve or modify protected records.
+- Backup and restore procedures have been tested.
+- No secrets appear in source control or logs.
+
+### Phase 1. Confirm the study geography and acquire source data
+
+**Goal:** establish an approved spatial framework and reproducible input dataset.
+
+Work:
+1. Obtain authoritative Blantyre City and ward boundary records or document a defensible alternative.
+2. Reconcile source identifiers and names with NSO 2018 census geography.
+3. Record boundary version, date, source, licence, CRS, topology checks and limitations.
+4. Select and document an analysis grid that supports the resolution of the input datasets.
+5. Acquire Landsat Collection 2 Level-2 scenes for clearly defined seasons and years.
+6. Record scene IDs, acquisition dates, cloud metadata, processing level and download checksums.
+7. Acquire the appropriate WorldPop population surface and document its year, resolution, model basis and limitations.
+8. Assess land-cover, vegetation, built-up, terrain, drainage, road, facility and vulnerability sources.
+9. Review source licence, coverage, units, completeness, temporal compatibility and spatial compatibility.
+10. Produce a source-level QA report and mark each dataset's readiness honestly.
+
+**Deliverables:**
+- Approved study-area boundary package.
+- Ward identifier crosswalk.
+- Analysis-grid specification and reproducible grid.
+- Landsat scene manifest and source files.
+- WorldPop source raster and provenance sidecar.
+- Reviewed source catalogue.
+- File-level QA reports and checksums.
+- Data acquisition and gap report.
+
+**Exit criteria:**
+- Every production input has a traceable source and licence.
+- Boundary and ward identifiers pass documented review.
+- Required inputs pass the defined QA gate or have an explicit, accepted limitation.
+- No incompatible source is silently joined or resampled.
+
+### Phase 2. Produce reproducible heat and spatial indicators
+
+**Goal:** turn approved source data into documented, repeatable spatial measurements.
+
+Work:
+1. Apply Landsat QA masks and surface-temperature conversion.
+2. Define valid-pixel coverage thresholds and seasonal compositing rules.
+3. Generate season-matched LST composites with processing provenance.
+4. Generate vegetation and other supported land-cover indicators from suitable source bands.
+5. Aggregate raster measurements to the approved analysis units.
+6. Calculate population summaries using the documented WorldPop cell-in-polygon rules.
+7. Assess spatial coverage, NoData, edge effects, resolution mismatch and temporal mismatch.
+8. Produce repeatable ward and planning-area summaries only after boundary approval.
+9. Run temporal comparisons and trend screening where adequate multi-year coverage exists.
+10. Generate maps, tables, QA reports and machine-readable outputs with source and processing hashes.
+
+**Deliverables:**
+- Reproducible processing configuration.
+- LST composites and valid-pixel masks.
+- Vegetation and land-cover indicator outputs where supported.
+- Population raster and zonal summaries.
+- Ward/planning-area analytical dataset.
+- Temporal comparison and trend reports where data permit.
+- QA, uncertainty and provenance reports.
+- Map-ready layers and downloadable tables.
+
+**Exit criteria:**
+- A clean environment reproduces the same outputs from versioned inputs and parameters.
+- Raster alignment, CRS, units, NoData and coverage pass documented checks.
+- Every published statistic links to its input data and processing version.
+- LST is labelled as surface temperature, not air or personal exposure.
+
+### Phase 3. Build and validate ward profiles and equity analysis
+
+**Goal:** provide a defensible picture of how heat-related conditions and vulnerability differ across planning areas.
+
+Work:
+1. Define each indicator, unit, direction, denominator, spatial unit and reference period.
+2. Separate measured, modelled, derived and user-supplied indicators.
+3. Check denominator suitability and avoid double-counting overlapping populations.
+4. Apply missingness, quality, privacy and spatial-temporal compatibility gates.
+5. Calculate candidate equity indicators only from reviewed inputs.
+6. Document subgroup definitions and avoid unsupported vulnerability labels.
+7. Test sensitivity to indicator choice, normalisation and weighting.
+8. Validate ward profiles with local technical reviewers.
+9. Explain missing values and uncertainty in the interface.
+
+**Deliverables:**
+- Indicator dictionary and data lineage.
+- Approved ward profile dataset.
+- Equity metric definitions and calculation reports.
+- Sensitivity and comparability report.
+- Reviewed ward profile maps and tables.
+- Documented limitations and data gaps.
+
+**Exit criteria:**
+- Each metric has a defined numerator, denominator, unit and source.
+- Incompatible or missing inputs block calculation rather than create false precision.
+- Rankings are reproducible and sensitive assumptions are visible.
+- Local reviewers can trace a displayed value back to source and method.
+
+### Phase 4. Validate intervention feasibility and compare scenarios
+
+**Goal:** support transparent comparison of locally plausible adaptation options.
+
+Work:
+1. Review the generic intervention library and shortlist locally relevant options.
+2. Define implementation prerequisites and exclusions for each option.
+3. Assess land access, ownership, water needs, maintenance, delivery capacity, safeguards and co-benefits.
+4. Collect locally relevant capital and recurring cost evidence.
+5. Define lifecycle cost horizon, currency, price year and discounting approach where appropriate.
+6. Separate evidence-backed effects from analyst assumptions.
+7. Configure explicit scenario weights, budget constraints and geographic equity constraints.
+8. Run scenario sensitivity and portfolio optimisation.
+9. Stress-test uncertain costs, feasibility and screening assumptions.
+10. Document why candidates were excluded and who reviewed the assumptions.
+
+**Deliverables:**
+- Blantyre intervention shortlist.
+- Feasibility assessment records.
+- Cost and lifecycle assumptions register.
+- Evidence-linked intervention profiles.
+- Scenario comparison outputs.
+- Portfolio options and Pareto trade-off reports.
+- Stress-test and uncertainty report.
+- Reviewer sign-off and exclusions register.
+
+**Exit criteria:**
+- No option is presented as feasible without documented review.
+- All costs share a clearly declared unit and price basis.
+- Benefit assumptions are traceable and not described as measured cooling effects.
+- Scenario and portfolio outputs are reproducible and do not automatically approve projects.
+
+### Phase 5. Complete decision governance and monitoring
+
+**Goal:** link analysis to accountable decisions and later implementation evidence.
+
+Work:
+1. Finalise a persistent storage design for decisions, monitoring plans, observations and audit events.
+2. Implement authentication and role-based permissions for analyst, reviewer, decision-maker and administrator roles.
+3. Enforce lifecycle transitions and approval requirements in the API.
+4. Preserve immutable version history and test audit-chain verification.
+5. Link decisions to exact data versions, evidence records, scenario assumptions and QA reports.
+6. Finalise monitoring indicators, baseline values, targets, methods, frequency and responsibility.
+7. Validate observation import, review, correction and approval processes.
+8. Distinguish planned outputs, observed outputs and measured outcomes.
+9. Produce consistent audit exports and PDF reports.
+10. Define retention, backup, restore and data-access procedures.
+
+**Deliverables:**
+- Production persistence and access-control design.
+- Role and permission matrix.
+- Decision register with tested version history.
+- Evidence and data lineage links.
+- Monitoring plans and indicator dictionary.
+- Observation import and review workflow.
+- Verified audit exports and PDF reports.
+- Backup, restore and retention runbook.
+
+**Exit criteria:**
+- Every decision has an accountable owner and review state.
+- Changes create new versions rather than silently overwrite history.
+- Monitoring observations retain source, date, reviewer and correction history.
+- Reports reconcile with stored records.
+- Access controls and recovery procedures pass tests.
+
+### Phase 6. Validate, release and hand over
+
+**Goal:** deliver a stable, understandable and reviewable research decision-support product.
+
+Work:
+1. Run unit, integration, API contract and end-to-end browser tests.
+2. Test realistic missing, malformed, duplicate and incompatible data.
+3. Test performance with expected raster and tabular data sizes.
+4. Conduct desktop and mobile usability testing.
+5. Review accessibility, labels, colour contrast, keyboard use and error messages.
+6. Conduct scientific review of indicator definitions, uncertainty and claims.
+7. Conduct user review with relevant local practitioners where access is available.
+8. Fix critical defects and document accepted limitations.
+9. Publish a versioned release with reproducible deployment instructions.
+10. Prepare a research and technical handover package.
+
+**Deliverables:**
+- Test plan and results.
+- User acceptance notes and issue log.
+- Scientific and data QA sign-off.
+- Production release and rollback record.
+- User guide and administrator runbook.
+- Reproducibility package.
+- Final technical report and research limitations statement.
+- Demonstration dataset and walkthrough that do not misrepresent synthetic examples as observations.
+
+**Exit criteria:**
+- No open critical security, data-integrity or scientific-interpretation defects.
+- Release checks pass against production.
+- Users can understand what the platform measures, assumes and does not claim.
+- Another analyst can reproduce the core outputs from the documented inputs and methods.
+
+## 6. Deliverables register
+
+The following register defines the expected final project outputs. A deliverable is complete only when its acceptance evidence is recorded.
+
+| ID | Deliverable | Required contents | Completion evidence |
+| --- | --- | --- | --- |
+| D01 | Product and research specification | Problem, users, objectives, scope, scientific limits | Reviewed specification |
+| D02 | Deployment foundation | Frontend, API, environment configuration, smoke tests | Production URLs and passing smoke-test report |
+| D03 | Data source catalogue | Sources, licences, versions, geography, units, status | Validated catalogue and review records |
+| D04 | Study-area geography | City boundary, ward layer, crosswalk, CRS and QA | Approved boundary decision and validation report |
+| D05 | Analysis grid | Resolution, alignment, extent and reproducible generation | Grid specification and validation output |
+| D06 | Heat indicator dataset | Landsat scenes, LST composites, masks and summaries | Reproducible raster outputs and QA report |
+| D07 | Population dataset | WorldPop source, population raster and zonal summaries | Provenance sidecar and validated aggregation report |
+| D08 | Multi-source indicator dataset | Land cover, vegetation, built form and other supported inputs | Indicator lineage and compatibility review |
+| D09 | Ward profiles | Comparable ward-level measurements and limitations | Reviewed table, map and source lineage |
+| D10 | Equity assessment | Definitions, denominators, calculations and sensitivity | Metric reports and review evidence |
+| D11 | Intervention library | Local shortlist, feasibility criteria and evidence | Reviewed intervention profiles |
+| D12 | Lifecycle costing | Capital, maintenance, cost year, currency and horizon | Cost register and assumptions review |
+| D13 | Scenario analysis | Alternative weights, budget assumptions and ranking sensitivity | Reproducible scenario report |
+| D14 | Portfolio analysis | Feasible options, constraints and Pareto trade-offs | Portfolio output and stress-test report |
+| D15 | Evidence register | Original sources, appraisal, local relevance and limitations | Reviewed records with source links |
+| D16 | Decision governance | Roles, lifecycle, versions and audit history | Tested decision workflow and audit verification |
+| D17 | Monitoring system | Plans, indicators, observations, reviews and reports | End-to-end monitoring test and sample audit package |
+| D18 | Security and operations | Authentication, permissions, secrets, backups and recovery | Security checklist and restore-test evidence |
+| D19 | User-facing application | Complete workflows, responsive UI, maps and exports | User acceptance test results |
+| D20 | Final research and technical handover | Methods, results, limitations, reproducibility and operations | Versioned release and handover package |
+
+## 7. End-to-end workflow
+
+The intended product workflow is:
+
+1. Register a source and its provenance.
+2. Acquire the source and preserve the original file.
+3. Validate structure, coverage, units, licence and spatial-temporal compatibility.
+4. Record QA results and reviewer decisions.
+5. Process approved inputs with versioned parameters.
+6. Produce spatial indicators and planning-area summaries.
+7. Build ward profiles and calculate eligible equity metrics.
+8. Assess interventions, local feasibility and lifecycle costs.
+9. Compare alternative scenarios and portfolio trade-offs.
+10. Record a proposed decision with evidence, assumptions and review conditions.
+11. Approve or reject through the declared governance process.
+12. Monitor implementation using dated observations and reviewed evidence.
+13. Export an auditable report linking decisions to data and methods.
+
+A later stage must not bypass a failed gate in an earlier stage. For example, an unapproved boundary must not be used to publish official ward rankings.
+
+## 8. Release gates and quality standards
+
+### Data gate
+
+A dataset is eligible for analysis only when source identity, licence, version, spatial and temporal coverage, units, CRS, quality checks and limitations are documented. A downloaded file is not automatically verified.
+
+### Boundary gate
+
+The analysis geography and administrative identifiers must be reconciled and approved for the intended use. The provisional 2018 World Bank geometry is not sufficient for official ward-level conclusions without further review.
+
+### Scientific gate
+
+Every output must state what was measured, modelled, derived or assumed. LST must not be described as air temperature or personal exposure. Scenario assumptions must not be described as measured intervention outcomes.
+
+### Equity gate
+
+Each equity metric must have an explicit definition, numerator, denominator, population basis, geography, reference period, source and missing-data rule. Composite scores require a documented rationale and sensitivity analysis.
+
+### Decision gate
+
+A decision record must link the relevant data versions, methods, assumptions, constraints, evidence, uncertainty, reviewer and accountable decision-maker. A technical score does not approve a project.
+
+### Production gate
+
+Production release requires tested persistence, access controls, backups, monitoring, error handling, smoke tests, deployment rollback and end-to-end user workflows.
+
+## 9. Key risks and dependencies
+
+| Risk or dependency | Why it matters | Required response |
+| --- | --- | --- |
+| Provisional boundary does not match current city or ward geography | Incorrect joins and misleading ward comparisons | Obtain authoritative boundaries and maintain a reviewed crosswalk. |
+| 26 source polygons do not reconcile to 23 NSO wards | Population and census joins may be invalid | Resolve identifiers and geography before ward-level analysis. |
+| No processed Blantyre Landsat scenes yet | No local heat indicator results | Acquire, mask, process and QA suitable scenes. |
+| Population source year or model does not align with analysis period | Exposure summaries may be misleading | Document reference year and conduct sensitivity checks. |
+| LST is misinterpreted as human heat exposure | Scientific and public-health claims would be invalid | Maintain explicit measurement labels and validation limits. |
+| Missing or incompatible indicators | Composite rankings may imply false precision | Enforce readiness gates and preserve missingness. |
+| Generic intervention assumptions are mistaken for local recommendations | Feasibility and cost conclusions would be unsupported | Obtain local cost, land, water and maintenance review. |
+| Persistence differs between API modules | Records may be lost or split across stores | Standardise storage and test restart durability. |
+| Database connection is mistaken for application persistence | Users may trust records that are not durable | Test real CRUD, versioning, audit and recovery workflows. |
+| No authentication or role enforcement | Unauthorised changes to decisions or monitoring records | Implement and test access control before operational use. |
+| No local user review | Workflow may not fit municipal practice | Conduct structured usability and technical review. |
+
+## 10. Decisions and operating rules
+
+The following rules govern the next development cycle:
+
+1. Keep Blantyre as the initial study area. Do not expand geography before the first study-area workflow is defensible.
+2. Use public and properly licensed data where possible. Record all source restrictions.
+3. Do not depend on a municipal data-sharing agreement for the project to progress. Public-data work can proceed while authoritative boundary questions are documented.
+4. Do not substitute synthetic data for observed Blantyre evidence in production screens or research claims.
+5. Keep synthetic fixtures clearly labelled and confined to tests or demonstrations.
+6. Do not publish ward rankings until the boundary, inputs, indicators and QA gates pass.
+7. Do not claim cooling or health effects without appropriate outcome data and study design.
+8. Keep assumptions, weights and cost units visible.
+9. Preserve source files, checksums, parameters, versions and reviewer decisions.
+10. Keep credentials and private connection strings out of GitHub.
+11. Do not change unrelated Supabase projects or application environments during UHI work.
+12. Update this document whenever a phase changes state. Record the date, evidence and commit that supports the change.
+
+## 11. Immediate next work
+
+The next execution cycle should follow this order:
+
+1. Run a production smoke test covering frontend, API health, project metadata, datasets, data readiness and boundary response.
+2. Verify the frontend's data-readiness panel loads from the deployed API.
+3. Reconcile the PostgreSQL/Supabase connection with the API's actual persistence implementation. Test a designated test record end to end.
+4. Add the missing deployment, security and recovery checks before using real operational records.
+5. Resolve the boundary and ward crosswalk.
+6. Acquire and quality-check the first Landsat and WorldPop inputs.
+7. Produce the first reproducible LST and population outputs.
+8. Connect validated outputs to the overview, heat, population and ward workspaces.
+9. Validate equity and intervention workflows with reviewed local inputs.
+10. Complete user testing and prepare a versioned release.
+
+This order deliberately prioritises working evidence-to-interface functionality over adding more modules.
+
+## 12. Project definition of done
+
+Urban Heat Intelligence is ready for its first substantive Blantyre decision-support release when:
+
+- The study boundary and analysis units are reviewed and approved for the stated purpose.
+- Required datasets are acquired, licensed, quality-controlled and traceable.
+- Heat and population outputs are reproducible and carry appropriate uncertainty and limitations.
+- Ward profiles use compatible geography, time periods and denominators.
+- Equity and intervention methods have documented definitions and local review.
+- Scenario and portfolio results expose assumptions and sensitivity.
+- Decision and monitoring records persist securely with version history and verified audit trails.
+- The deployed frontend and API pass end-to-end tests.
+- Reports, maps and exports reconcile to the underlying records.
+- Users can distinguish measured data, modelled estimates, derived indicators and scenario assumptions.
+- A second analyst can reproduce the core outputs from the documented inputs, code and parameters.
+
+**Current overall assessment:** the software foundation and deployment milestone have been achieved. The project is now in the transition from platform construction to data acquisition, validated analysis and end-to-end operational integration. The first substantive research release is not complete.
