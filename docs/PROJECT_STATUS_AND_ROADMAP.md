@@ -649,3 +649,29 @@ Urban Heat Intelligence is ready for its first substantive Blantyre decision-sup
 - A second analyst can reproduce the core outputs from the documented inputs, code and parameters.
 
 **Current overall assessment:** the software foundation and deployment milestone have been achieved. The project is now in the transition from platform construction to data acquisition, validated analysis and end-to-end operational integration. The first substantive research release is not complete.
+
+
+## 13. Persistence and security audit update (12 December 2026)
+
+A source-code and deployed-service configuration audit has now been completed. The detailed findings, storage inventory, target architecture, implementation sequence and acceptance criteria are documented in [PERSISTENCE_AND_SECURITY_AUDIT.md](PERSISTENCE_AND_SECURITY_AUDIT.md).
+
+Verified findings:
+
+- The deployed Render API service is on the Free plan and has no persistent disk listed in its service configuration.
+- Its configured environment-variable names are `DATABASE_URL`, `HEATADAPT_CORS_ORIGINS` and `PYTHON_VERSION`. `UHI_ENABLE_PERSISTENCE` is not configured.
+- The code only enables PostgreSQL application writes when `UHI_ENABLE_PERSISTENCE=true`. Decision and core monitoring records otherwise use SQLite.
+- Monitoring alert reviews, CSV import records and monitoring evidence metadata still use SQLite paths. Evidence files and GeoJSON intake uploads use the service filesystem.
+- The API source does not currently show authentication middleware or authenticated route dependencies.
+- The successful database health check proves connectivity and required table presence. It does not prove application CRUD, audit durability or recovery.
+
+Status change: the persistence risk is no longer an unspecified architecture mismatch. The exact split-storage paths and deployment constraint have been identified. The production persistence and security milestone remains blocked.
+
+Next execution order:
+
+1. Implement API authentication and server-side role enforcement.
+2. Unify application records, monitoring support records and audit events in PostgreSQL.
+3. Move uploaded evidence and intake files to durable object storage.
+4. Test CRUD, concurrency, audit verification, redeploy durability and backup restoration.
+5. Enable PostgreSQL application persistence only after the security and persistence acceptance criteria pass.
+
+Do not enable `UHI_ENABLE_PERSISTENCE` before authentication and authorisation are in place. Do not store real operational records or irreplaceable uploads in the current deployment until durable storage is verified.
