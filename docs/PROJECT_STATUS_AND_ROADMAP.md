@@ -702,3 +702,6 @@ Not yet complete:
 - CI validation is pending.
 
 Release gate: do not enable PostgreSQL application persistence or enter real operational records until authentication is deployed, the first administrator is assigned, role tests pass, and the persistence acceptance criteria in the audit document are met.
+
+
+Authentication hardening update: protected reads for decision records, monitoring records, monitoring evidence/imports and GeoJSON intake manifests now require a valid Supabase session. Public project/catalogue/readiness and reference-data endpoints remain public. The frontend forwards the current session token with API requests. This closes the initial exposure of operational record reads, but endpoint-specific roles and tenant isolation are still required before production use.
