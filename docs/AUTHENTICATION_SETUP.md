@@ -7,6 +7,7 @@ Status: authentication code is implemented on `feature/supabase-auth-foundation`
 - The browser uses Supabase Auth email magic links.
 - Self-service account creation is disabled in the sign-in request.
 - The API validates bearer access tokens against Supabase Auth.
+- Decision records, monitoring records and GeoJSON intake records require an authenticated session for reads.
 - API write requests require a valid account and a server-managed `app_metadata.uhi_role`.
 - Accepted write roles are `admin`, `analyst` and `reviewer`.
 - A role in `user_metadata` does not grant access.
@@ -85,7 +86,7 @@ Before enabling production use:
 - Confirm a signed-in user without an approved `uhi_role` receives HTTP 403.
 - Confirm `user_metadata.uhi_role` alone never grants write access.
 - Confirm an approved role can use the intended API mutation routes.
-- Confirm read-only endpoints remain available.
+- Confirm public project/catalogue read endpoints remain available and protected decision, monitoring and GeoJSON intake reads reject unauthenticated requests.
 - Confirm CORS permits the production frontend origin and the Authorization header.
 - Confirm no service-role key or database password appears in browser assets, repository files or logs.
 - Confirm the application works after a clean Vercel and Render deployment.
