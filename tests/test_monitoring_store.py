@@ -159,3 +159,41 @@ def test_monitoring_snapshot_freezes_alert_review_dispositions(database) -> None
     assert len(after_review["alert_reviews"]) == 1
     assert after_review["alert_reviews"][0]["disposition"] == "action_required"
     assert after_review["snapshot_id"] != before_review["snapshot_id"]
+
+
+def test_postgres_alert_reviews_use_authenticated_audit_actor(monkeypatch) -> None:
+    import heatadapt.monitoring_store as store
+
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(store, "postgres_enabled", lambda: True)
+
+    def append(collection, record_id, action, event, actor_id):
+        captured.update({
+            "collection": collection, "record_id": record_id,
+            "action": action, "event": event, "actor_id": actor_id,
+        })
+        return 42
+
+    monkeypatch.setattr(store, "pg_append_audit_event", append)
+    result = record_monitoring_alert_review(
+        "alert-001", "plan-001", "OUT-01", "reviewed",
+        "Display reviewer", "Checked source.", actor_id="supabase-user-123",
+    )
+
+    assert result["review_id"] == 42
+    assert captured["collection"] == "monitoring_alert_reviews"
+    assert captured["record_id"] == "alert-001"
+    assert captured["action"] == "reviewed"
+    assert captured["actor_id"] == "supabase-user-123"
+    assert captured["event"]["reviewer"] == "Display reviewer"
+
+
+def test_postgres_alert_review_rejects_missing_authenticated_actor(monkeypatch) -> None:
+    import heatadapt.monitoring_store as store
+
+    monkeypatch.setattr(store, "postgres_enabled", lambda: True)
+    with pytest.raises(ValueError, match="Authenticated actor ID"):
+        record_monitoring_alert_review(
+            "alert-001", "plan-001", "OUT-01", "reviewed",
+            "Display reviewer", "Checked source.",
+        )
