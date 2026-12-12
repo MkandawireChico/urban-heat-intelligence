@@ -653,3 +653,41 @@ def test_database_connection_classifies_libpq_operational_messages_safely() -> N
     for message, expected in cases.items():
         error = psycopg.OperationalError(message)
         assert _database_error_reason(error) == expected
+
+
+
+def test_database_connection_classifies_programming_errors_safely() -> None:
+    import psycopg
+
+    from heatadapt.postgres_store import _database_error_reason
+
+    cases = {
+        "permission denied for schema uhi": "permission_denied",
+        'relation "uhi.application_records" does not exist': "required_table_missing",
+        'column "payloadx" does not exist': "database_column_missing",
+        "syntax error at or near SELECT": "sql_syntax_error",
+        "invalid connection option sslmode": "invalid_connection_option",
+        "invalid dsn: missing "="": "invalid_connection_string",
+        "unclassified driver issue": "database_programming_error",
+    }
+    for message, expected in cases.items():
+        error = psycopg.ProgrammingError(message)
+        assert error.sqlstate is None
+        assert _database_error_reason(error) == expected
+
+
+def test_database_connection_classifies_postgres_sqlstates() -> None:
+    import psycopg
+
+    from heatadapt.postgres_store import _database_error_reason
+
+    cases = {
+        "42P01": "required_table_missing",
+        "42703": "database_column_missing",
+        "42601": "sql_syntax_error",
+        "42501": "permission_denied",
+    }
+    for sqlstate, expected in cases.items():
+        error = psycopg.Error("database operation failed")
+        error.sqlstate = sqlstate
+        assert _database_error_reason(error) == expected
