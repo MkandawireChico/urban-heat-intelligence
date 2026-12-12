@@ -27,16 +27,37 @@ def test_database_health_endpoint_reports_connected_schema(monkeypatch) -> None:
     }
 
 
-def test_database_health_endpoint_fails_closed_when_unavailable(monkeypatch) -> None:
+def test_database_health_endpoint_returns_safe_diagnostic(monkeypatch) -> None:
+    from heatadapt.postgres_store import DatabaseConnectionError
+
     def unavailable():
-        raise RuntimeError("private connection detail")
+        raise DatabaseConnectionError("authentication_failed", "28P01")
 
     monkeypatch.setattr("heatadapt.api.check_database_connection", unavailable)
 
     response = client.get("/health/database")
 
     assert response.status_code == 503
-    assert response.json()["detail"] == "Database connection unavailable"
+    assert response.json()["detail"] == {
+        "message": "Database connection unavailable",
+        "reason": "authentication_failed",
+        "sqlstate": "28P01",
+    }
+
+
+def test_database_health_endpoint_does_not_expose_private_error(monkeypatch) -> None:
+    from heatadapt.postgres_store import DatabaseConnectionError
+
+    def unavailable():
+        raise DatabaseConnectionError("connection_failed", "08006")
+
+    monkeypatch.setattr("heatadapt.api.check_database_connection", unavailable)
+
+    response = client.get("/health/database")
+
+    assert response.status_code == 503
+    assert "password" not in response.text.lower()
+    assert "private connection detail" not in response.text
 
 
 def test_project_endpoint_includes_scientific_notice() -> None:
