@@ -17,10 +17,12 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
+from heatadapt.auth import WRITE_METHODS, require_write_access
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import (
     UnifiedAssessmentError,
@@ -801,6 +803,16 @@ def get_boundary() -> BoundaryResponse:
         geojson=geojson,
         **common,
     )
+
+
+@app.middleware("http")
+async def protect_mutating_api_routes(request: Request, call_next: Any) -> Response:
+    """Require an authorised Supabase identity for every mutating API request."""
+    if request.url.path.startswith("/api/") and request.method in WRITE_METHODS:
+        denial: JSONResponse | None = await require_write_access(request)
+        if denial is not None:
+            return denial
+    return await call_next(request)
 
 
 app = FastAPI(
