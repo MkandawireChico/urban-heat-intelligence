@@ -636,3 +636,20 @@ def test_database_connection_classifies_operational_error_without_sqlstate() -> 
     error = psycopg.OperationalError("connection failed")
     assert error.sqlstate is None
     assert _database_error_reason(error) == "connection_failed"
+
+
+def test_database_connection_classifies_libpq_operational_messages_safely() -> None:
+    import psycopg
+
+    from heatadapt.postgres_store import _database_error_reason
+
+    cases = {
+        "password authentication failed for user": "authentication_failed",
+        "could not translate host name to address": "dns_resolution_failed",
+        "connection timeout expired": "connection_timeout",
+        "connection refused": "connection_refused",
+        "SSL certificate verify failed": "ssl_error",
+    }
+    for message, expected in cases.items():
+        error = psycopg.OperationalError(message)
+        assert _database_error_reason(error) == expected
