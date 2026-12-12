@@ -213,3 +213,43 @@ def update_record(
                VALUES (%s, %s, 'updated', %s, %s)""",
             (collection, record_id, actor_id, Jsonb(event)),
         )
+
+
+def append_audit_event(
+    collection: str, record_id: str, action: str,
+    event: dict[str, Any], actor_id: str,
+) -> int:
+    """Append an authenticated, immutable workflow event and return its ID."""
+    if not actor_id.strip():
+        raise ValueError("Authenticated actor ID is required for audit persistence")
+    with _connect() as connection:
+        row = connection.execute(
+            """INSERT INTO uhi.audit_events
+               (collection, record_id, action, actor, event_payload)
+               VALUES (%s, %s, %s, %s, %s)
+               RETURNING id""",
+            (collection, record_id, action, actor_id, Jsonb(event)),
+        ).fetchone()
+    return int(row["id"])
+
+
+def list_latest_audit_events(collection: str) -> list[dict[str, Any]]:
+    """Return the latest append-only event for each record in a collection."""
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT DISTINCT ON (record_id)
+                      id, record_id, actor, event_payload, created_at
+               FROM uhi.audit_events
+               WHERE collection = %s
+               ORDER BY record_id, id DESC""",
+            (collection,),
+        ).fetchall()
+    return [
+        {
+            "review_id": row["id"],
+            **dict(row["event_payload"]),
+            "actor_id": row["actor"],
+            "recorded_at": row["created_at"].isoformat(),
+        }
+        for row in rows
+    ]
