@@ -9,8 +9,7 @@ import "./styles.css";
 const originalFetch = window.fetch.bind(window);
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-  const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-  if (url.includes("/api/") && ["POST", "PUT", "PATCH", "DELETE"].includes(method) && supabase) {
+  if (url.includes("/api/") && supabase) {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (token) {
