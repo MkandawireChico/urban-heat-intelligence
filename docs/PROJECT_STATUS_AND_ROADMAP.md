@@ -675,3 +675,30 @@ Next execution order:
 5. Enable PostgreSQL application persistence only after the security and persistence acceptance criteria pass.
 
 Do not enable `UHI_ENABLE_PERSISTENCE` before authentication and authorisation are in place. Do not store real operational records or irreplaceable uploads in the current deployment until durable storage is verified.
+
+
+## 14. Authentication foundation implementation (12 December 2026)
+
+The first authentication foundation is implemented on `feature/supabase-auth-foundation`. See [AUTHENTICATION_SETUP.md](AUTHENTICATION_SETUP.md) and [PERSISTENCE_AND_SECURITY_AUDIT.md](PERSISTENCE_AND_SECURITY_AUDIT.md).
+
+Implemented in code:
+
+- Supabase email magic-link sign-in for invited accounts only. The frontend requests `shouldCreateUser=false`.
+- Supabase Auth token validation for API mutation requests.
+- Fail-closed handling when auth configuration or a valid bearer token is missing.
+- Server-managed `app_metadata.uhi_role` check for `admin`, `analyst` and `reviewer`.
+- Explicit rejection of user-editable metadata as a role source.
+- Browser access-token forwarding for API mutations.
+- CORS support for the required mutation methods.
+- Initial unit tests for missing configuration, missing tokens, role rejection and role acceptance.
+
+Not yet complete:
+
+- Frontend and Render production environment variables have not been changed.
+- Supabase public sign-ups have not been verified as disabled.
+- No first administrator has been invited or assigned. The owner must confirm the administrator email.
+- No production deployment of this branch has occurred.
+- Fine-grained role-to-endpoint authorisation and tenant scoping remain outstanding.
+- CI validation is pending.
+
+Release gate: do not enable PostgreSQL application persistence or enter real operational records until authentication is deployed, the first administrator is assigned, role tests pass, and the persistence acceptance criteria in the audit document are met.
