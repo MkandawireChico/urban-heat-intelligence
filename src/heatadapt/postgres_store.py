@@ -24,8 +24,37 @@ def postgres_enabled() -> bool:
     )
 
 
+class DatabaseConnectionError(RuntimeError):
+    """Safe database diagnostic with no connection string or server message."""
+
+    def __init__(self, reason: str, sqlstate: str | None = None) -> None:
+        self.reason = reason
+        self.sqlstate = sqlstate
+        super().__init__(reason)
+
+
+def _database_error_reason(error: psycopg.Error) -> str:
+    """Map PostgreSQL errors to safe, actionable diagnostic categories."""
+    state = error.sqlstate or ""
+    if state.startswith("28"):
+        return "authentication_failed"
+    if state == "3D000":
+        return "database_not_found"
+    if state == "3F000":
+        return "schema_not_found"
+    if state == "42501":
+        return "permission_denied"
+    if state.startswith("08"):
+        return "connection_failed"
+    if state == "57P03":
+        return "server_unavailable"
+    return "postgresql_error"
+
+
 def check_database_connection() -> None:
     """Check the restricted application role and required UHI tables."""
+    if not os.environ.get("DATABASE_URL"):
+        raise DatabaseConnectionError("database_url_missing")
     try:
         with _connect() as connection:
             row = connection.execute(
@@ -34,9 +63,13 @@ def check_database_connection() -> None:
                           to_regclass('uhi.audit_events') IS NOT NULL AS events"""
             ).fetchone()
     except psycopg.Error as error:
-        raise RuntimeError("Supabase PostgreSQL connection failed") from error
-    if row is None or row["role"] != "uhi_app" or not row["records"] or not row["events"]:
-        raise RuntimeError("UHI database role or schema verification failed")
+        raise DatabaseConnectionError(
+            _database_error_reason(error), error.sqlstate
+        ) from error
+    if row is None or row["role"] != "uhi_app":
+        raise DatabaseConnectionError("application_role_mismatch")
+    if not row["records"] or not row["events"]:
+        raise DatabaseConnectionError("required_tables_missing")
 
 
 def get_record(collection: str, record_id: str) -> dict[str, Any] | None:
