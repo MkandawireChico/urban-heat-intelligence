@@ -22,7 +22,11 @@ Satellite land-surface temperature is not the same as air temperature, indoor te
 
 ## Project status
 
-Geospatial foundation in progress. The repository includes dataset and boundary validation, Landsat Collection 2 temperature conversion, GeoTIFF processing with QA masks, NDVI helpers, STAC scene discovery, boundary preparation, zonal summaries, aligned multi-scene composites, and WorldPop single-area and batch population clients. The user-supplied World Bank Blantyre archive has been structurally inspected: 26 polygons were retained, and a provisional city outline was derived by dissolving them. The source contains no separate city-outline feature. The 26 polygons have not been reconciled to the 23 NSO 2018 census wards, so ward-level census joins and population-weighted ward results remain on hold. The 2018 geometry is not confirmed as a current legal or planning boundary. No Blantyre satellite scenes have yet been downloaded or processed, and no live WorldPop ward estimates have yet been retrieved.
+The platform foundation is deployed. The React + TypeScript frontend is live on Vercel, the FastAPI service is live on Render, the project metadata endpoint responds, and the configured PostgreSQL connection has passed a database health check. These checks confirm the deployment foundation, not end-to-end persistence or validated analytical results.
+
+The repository contains substantial data intake, geospatial processing, decision-support, evidence governance, equity, scenario, portfolio, decision-log and monitoring foundations. The World Bank Blantyre boundary remains provisional: its 26 polygons have not been reconciled to the 23 NSO 2018 census wards. No approved Blantyre Landsat composite, validated ward-level population result or evidence-based ward ranking is currently claimed. The next major milestones are boundary reconciliation, Landsat and WorldPop acquisition, file-level quality review, reproducible spatial outputs, and full API/database workflow testing.
+
+See [the project status, roadmap and deliverables register](docs/PROJECT_STATUS_AND_ROADMAP.md) for the complete achievement record, deployment state, remaining work, acceptance criteria, risks and definition of done. The roadmap is the authoritative project-level delivery tracker.
 
 ## Repository guide
 
