@@ -18,8 +18,8 @@ from typing import Annotated, Any, Literal, TypedDict
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
-from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from heatadapt.auth import WRITE_METHODS, require_write_access
@@ -808,8 +808,9 @@ def get_boundary() -> BoundaryResponse:
 app = FastAPI(
     title="Urban Heat Intelligence API",
     version="0.2.0",
-    description="Read-only project metadata, provenance and validated spatial inputs.",
+    description="Project metadata, validated inputs and authenticated planning workflows.",
 )
+
 
 @app.middleware("http")
 async def protect_mutating_api_routes(request: Request, call_next: Any) -> Response:
