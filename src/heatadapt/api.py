@@ -978,10 +978,14 @@ def calculate_equity(request: EquityMetricRequest) -> EquityMetricResponse:
     status_code=201,
     tags=["decisions"],
 )
-def create_decision(request: DecisionRecordWrite) -> dict[str, Any]:
+def create_decision(
+    request: DecisionRecordWrite, http_request: Request,
+) -> dict[str, Any]:
     """Create a schema-validated decision and immutable version-one event."""
     try:
-        return create_decision_record(request.record)
+        return create_decision_record(
+            request.record, actor_id=http_request.state.uhi_user["id"],
+        )
     except DecisionConflictError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     except DecisionRecordError as error:
@@ -1019,6 +1023,7 @@ def read_decision(decision_id: str) -> dict[str, Any]:
 def revise_decision(
     decision_id: str,
     request: DecisionRecordUpdate,
+    http_request: Request,
 ) -> dict[str, Any]:
     """Append a new version; prior audit events are preserved."""
     try:
@@ -1026,6 +1031,7 @@ def revise_decision(
             decision_id,
             request.record,
             request.expected_version,
+            actor_id=http_request.state.uhi_user["id"],
         )
     except KeyError as error:
         raise HTTPException(status_code=404, detail="Decision record not found") from error
@@ -1296,10 +1302,14 @@ def stress_test_intervention_portfolios(
     status_code=201,
     tags=["monitoring"],
 )
-def create_monitoring_plan(request: InterventionMonitoringRequest) -> dict[str, Any]:
+def create_monitoring_plan(
+    request: InterventionMonitoringRequest, http_request: Request,
+) -> dict[str, Any]:
     """Persist a validated monitoring plan and immutable version-one event."""
     try:
-        return create_monitoring_record(request.manifest)
+        return create_monitoring_record(
+            request.manifest, actor_id=http_request.state.uhi_user["id"],
+        )
     except MonitoringRecordConflict as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     except MonitoringError as error:
@@ -1547,11 +1557,14 @@ def read_monitoring_plan(plan_id: str) -> dict[str, Any]:
     tags=["monitoring"],
 )
 def revise_monitoring_plan(
-    plan_id: str, request: MonitoringRecordUpdateRequest,
+    plan_id: str, request: MonitoringRecordUpdateRequest, http_request: Request,
 ) -> dict[str, Any]:
     """Append a new monitoring version using optimistic concurrency."""
     try:
-        return update_monitoring_record(plan_id, request.manifest, request.expected_version)
+        return update_monitoring_record(
+            plan_id, request.manifest, request.expected_version,
+            actor_id=http_request.state.uhi_user["id"],
+        )
     except KeyError as error:
         raise HTTPException(status_code=404, detail="Monitoring plan not found") from error
     except MonitoringRecordConflict as error:
@@ -1648,7 +1661,7 @@ def download_observation_evidence(attachment_id: str) -> Response:
 )
 def review_monitoring_observation(
     plan_id: str, indicator_id: str, observation_date: str,
-    request: MonitoringObservationReviewRequest,
+    request: MonitoringObservationReviewRequest, http_request: Request,
 ) -> dict[str, Any]:
     """Review one observation and append an immutable monitoring version."""
     record = get_monitoring_record(plan_id)
@@ -1697,6 +1710,7 @@ def review_monitoring_observation(
         )
         saved = update_monitoring_record(
             plan_id, revised, request.expected_version, allow_observation_review=True,
+            actor_id=http_request.state.uhi_user["id"],
         )
     except KeyError as error:
         raise HTTPException(status_code=404, detail="Indicator or observation not found") from error
