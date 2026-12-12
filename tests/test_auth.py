@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
@@ -24,46 +26,46 @@ def make_request(headers: list[tuple[bytes, bytes]] | None = None) -> Request:
     )
 
 
-async def test_missing_supabase_configuration_fails_closed(monkeypatch) -> None:
+def test_missing_supabase_configuration_fails_closed(monkeypatch) -> None:
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     monkeypatch.delenv("SUPABASE_PUBLISHABLE_KEY", raising=False)
 
-    assert await resolve_supabase_user(make_request()) is None
-    denial = await require_write_access(make_request())
+    assert asyncio.run(resolve_supabase_user(make_request())) is None
+    denial = asyncio.run(require_write_access(make_request()))
 
     assert isinstance(denial, JSONResponse)
     assert denial.status_code == 401
 
 
-async def test_missing_bearer_token_fails_closed(monkeypatch) -> None:
+def test_missing_bearer_token_fails_closed(monkeypatch) -> None:
     monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
     monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
 
-    assert await resolve_supabase_user(make_request()) is None
+    assert asyncio.run(resolve_supabase_user(make_request())) is None
 
 
-async def test_bearer_scheme_is_required(monkeypatch) -> None:
+def test_bearer_scheme_is_required(monkeypatch) -> None:
     monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
     monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
 
     request = make_request([(b"authorization", b"Basic abc123")])
-    assert await resolve_supabase_user(request) is None
+    assert asyncio.run(resolve_supabase_user(request)) is None
 
 
-async def test_unknown_or_user_editable_role_is_not_authorised(monkeypatch) -> None:
+def test_user_metadata_does_not_grant_a_role(monkeypatch) -> None:
     from heatadapt import auth
 
     async def fake_user(_request: Request):
         return {"id": "user-1", "app_metadata": {}, "user_metadata": {"uhi_role": "admin"}}
 
     monkeypatch.setattr(auth, "resolve_supabase_user", fake_user)
-    denial = await require_write_access(make_request())
+    denial = asyncio.run(require_write_access(make_request()))
 
     assert isinstance(denial, JSONResponse)
     assert denial.status_code == 403
 
 
-async def test_authorised_role_is_attached_to_request(monkeypatch) -> None:
+def test_authorised_role_is_attached_to_request(monkeypatch) -> None:
     from heatadapt import auth
 
     async def fake_user(_request: Request):
@@ -75,7 +77,7 @@ async def test_authorised_role_is_attached_to_request(monkeypatch) -> None:
 
     monkeypatch.setattr(auth, "resolve_supabase_user", fake_user)
     request = make_request()
-    denial = await require_write_access(request)
+    denial = asyncio.run(require_write_access(request))
 
     assert denial is None
     assert request.state.uhi_user == {
