@@ -161,8 +161,10 @@ def get_events(collection: str, record_id: str) -> list[dict[str, Any]]:
 
 def create_record(
     collection: str, record_id: str, payload: dict[str, Any],
-    event: dict[str, Any], action: str = "created",
+    event: dict[str, Any], actor_id: str, action: str = "created",
 ) -> None:
+    if not actor_id.strip():
+        raise ValueError("Authenticated actor ID is required for audit persistence")
     try:
         with _connect() as connection:
             connection.execute(
@@ -174,8 +176,8 @@ def create_record(
             connection.execute(
                 """INSERT INTO uhi.audit_events
                    (collection, record_id, action, actor, event_payload)
-                   VALUES (%s, %s, %s, 'api', %s)""",
-                (collection, record_id, action, Jsonb(event)),
+                   VALUES (%s, %s, %s, %s, %s)""",
+                (collection, record_id, action, actor_id, Jsonb(event)),
             )
     except psycopg.errors.UniqueViolation as error:
         raise ValueError(f"{collection} record already exists: {record_id}") from error
@@ -183,8 +185,10 @@ def create_record(
 
 def update_record(
     collection: str, record_id: str, expected_version: int,
-    payload: dict[str, Any], event: dict[str, Any],
+    payload: dict[str, Any], event: dict[str, Any], actor_id: str,
 ) -> None:
+    if not actor_id.strip():
+        raise ValueError("Authenticated actor ID is required for audit persistence")
     with _connect() as connection:
         current = connection.execute(
             """SELECT version FROM uhi.application_records
@@ -206,6 +210,6 @@ def update_record(
         connection.execute(
             """INSERT INTO uhi.audit_events
                (collection, record_id, action, actor, event_payload)
-               VALUES (%s, %s, 'updated', 'api', %s)""",
-            (collection, record_id, Jsonb(event)),
+               VALUES (%s, %s, 'updated', %s, %s)""",
+            (collection, record_id, actor_id, Jsonb(event)),
         )
