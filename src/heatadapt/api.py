@@ -841,6 +841,8 @@ def database_health() -> dict[str, Any]:
         }
         if error.sqlstate:
             detail["sqlstate"] = error.sqlstate
+        if error.__cause__ is not None:
+            detail["error_type"] = type(error.__cause__).__name__
         raise HTTPException(status_code=503, detail=detail) from error
     except (RuntimeError, OSError) as error:
         raise HTTPException(
