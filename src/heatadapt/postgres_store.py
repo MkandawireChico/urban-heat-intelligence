@@ -44,14 +44,29 @@ def _database_error_reason(error: psycopg.Error) -> str:
         return "schema_not_found"
     if state == "42501":
         return "permission_denied"
-    if state.startswith("08") or isinstance(error, psycopg.OperationalError):
-        return "connection_failed"
     if state == "57P03":
         return "server_unavailable"
+    if state.startswith("08"):
+        return "connection_failed"
+
+    # libpq often reports connection failures without a SQLSTATE. Classify
+    # known message patterns, but never return the raw message to the client.
+    message = str(error).lower()
+    if "password authentication failed" in message or "authentication failed" in message:
+        return "authentication_failed"
+    if "could not translate host name" in message or "name or service not known" in message:
+        return "dns_resolution_failed"
+    if "timeout expired" in message or "timed out" in message:
+        return "connection_timeout"
+    if "connection refused" in message:
+        return "connection_refused"
+    if "ssl" in message or "certificate" in message:
+        return "ssl_error"
+    if isinstance(error, psycopg.OperationalError):
+        return "connection_failed"
     if isinstance(error, psycopg.InterfaceError):
         return "driver_interface_error"
     return "postgresql_error"
-
 
 def check_database_connection() -> None:
     """Check the restricted application role and required UHI tables."""
