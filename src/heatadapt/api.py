@@ -821,7 +821,7 @@ async def protect_mutating_api_routes(request: Request, call_next: Any) -> Respo
         if denial is not None:
             return denial
     elif request.method in {"GET", "HEAD"} and path.startswith(
-        ("/api/v1/decisions", "/api/v1/monitoring-", "/api/v1/monitoring/")
+        ("/api/v1/decisions", "/api/v1/monitoring-", "/api/v1/monitoring/", "/api/v1/data-intake/geojson")
     ):
         denial = await require_authenticated(request)
         if denial is not None:
