@@ -78,7 +78,7 @@ from heatadapt.monitoring_store import (
     verify_monitoring_history,
 )
 from heatadapt.monitoring_verification import apply_observation_review
-from heatadapt.postgres_store import check_database_connection
+from heatadapt.postgres_store import DatabaseConnectionError, check_database_connection
 from heatadapt.portfolio import PortfolioError, optimise_portfolios
 from heatadapt.portfolio_stress import PortfolioStressError, stress_test_portfolios
 from heatadapt.scoring import compare_weight_scenarios
@@ -830,12 +830,23 @@ def health() -> dict[str, str]:
 
 
 @app.get("/health/database", tags=["operations"])
-def database_health() -> dict[str, str]:
-    """Verify the configured Supabase PostgreSQL connection and UHI tables."""
+def database_health() -> dict[str, Any]:
+    """Verify Supabase connectivity and return a safe diagnostic on failure."""
     try:
         check_database_connection()
+    except DatabaseConnectionError as error:
+        detail: dict[str, str] = {
+            "message": "Database connection unavailable",
+            "reason": error.reason,
+        }
+        if error.sqlstate:
+            detail["sqlstate"] = error.sqlstate
+        raise HTTPException(status_code=503, detail=detail) from error
     except (RuntimeError, OSError) as error:
-        raise HTTPException(status_code=503, detail="Database connection unavailable") from error
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "Database connection unavailable", "reason": "configuration_error"},
+        ) from error
     return {"status": "ok", "database": "connected", "schema": "uhi"}
 
 
