@@ -14,7 +14,7 @@ import uuid
 from dataclasses import asdict
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Annotated, Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict, cast
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
@@ -826,7 +826,7 @@ async def protect_mutating_api_routes(request: Request, call_next: Any) -> Respo
         denial = await require_authenticated(request)
         if denial is not None:
             return denial
-    return await call_next(request)
+    return cast(Response, await call_next(request))
 
 
 
