@@ -1,12 +1,16 @@
 """PostgreSQL persistence primitives for the UHI application role."""
 from __future__ import annotations
 
+import logging
 import os
+import re
 from typing import Any
 
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
+
+logger = logging.getLogger(__name__)
 
 
 def _connect() -> psycopg.Connection:
@@ -105,9 +109,17 @@ def check_database_connection() -> None:
                           to_regclass('uhi.audit_events') IS NOT NULL AS events"""
             ).fetchone()
     except psycopg.Error as error:
-        raise DatabaseConnectionError(
-            _database_error_reason(error), error.sqlstate
-        ) from error
+        reason = _database_error_reason(error)
+        # Log a bounded diagnostic, never the configured DATABASE_URL.
+        detail = str(error)
+        detail = re.sub(r"(?i)postgres(?:ql)?://[^\s'\"]+", "postgresql://[REDACTED]", detail)
+        detail = re.sub(r"(?i)(password\s*[=:]\s*)[^\s,;]+", r"\1[REDACTED]", detail)
+        detail = re.sub(r"(?i)(user\s*[=:]\s*)[^\s,;]+", r"\1[REDACTED]", detail)
+        logger.error(
+            "Database health check failed: category=%s exception=%s sqlstate=%s detail=%s",
+            reason, type(error).__name__, error.sqlstate, detail[:400],
+        )
+        raise DatabaseConnectionError(reason, error.sqlstate) from error
     if row is None or row["role"] != "uhi_app":
         raise DatabaseConnectionError("application_role_mismatch")
     if not row["records"] or not row["events"]:
