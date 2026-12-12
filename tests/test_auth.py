@@ -5,7 +5,7 @@ import asyncio
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from heatadapt.auth import require_write_access, resolve_supabase_user
+from heatadapt.auth import require_authenticated, require_write_access, resolve_supabase_user
 
 
 def make_request(headers: list[tuple[bytes, bytes]] | None = None) -> Request:
@@ -85,3 +85,30 @@ def test_authorised_role_is_attached_to_request(monkeypatch) -> None:
         "email": "analyst@example.org",
         "role": "analyst",
     }
+
+
+def test_authenticated_viewer_can_read_protected_records(monkeypatch) -> None:
+    from heatadapt import auth
+
+    async def fake_user(_request: Request):
+        return {"id": "user-2", "email": "viewer@example.org", "app_metadata": {}}
+
+    monkeypatch.setattr(auth, "resolve_supabase_user", fake_user)
+    request = make_request()
+    denial = asyncio.run(require_authenticated(request))
+
+    assert denial is None
+    assert request.state.uhi_user["role"] == "viewer"
+
+
+def test_unauthenticated_user_cannot_read_protected_records(monkeypatch) -> None:
+    from heatadapt import auth
+
+    async def fake_user(_request: Request):
+        return None
+
+    monkeypatch.setattr(auth, "resolve_supabase_user", fake_user)
+    denial = asyncio.run(require_authenticated(make_request()))
+
+    assert isinstance(denial, JSONResponse)
+    assert denial.status_code == 401
