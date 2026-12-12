@@ -625,3 +625,14 @@ def test_unified_data_quality_api_rejects_duplicate_categories() -> None:
 
     assert response.status_code == 422
 
+
+
+
+def test_database_connection_classifies_operational_error_without_sqlstate() -> None:
+    import psycopg
+
+    from heatadapt.postgres_store import _database_error_reason
+
+    error = psycopg.OperationalError("connection failed")
+    assert error.sqlstate is None
+    assert _database_error_reason(error) == "connection_failed"
