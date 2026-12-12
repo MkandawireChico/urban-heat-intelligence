@@ -2,7 +2,7 @@ name: Python checks
 
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main, 'feat/**', 'feature/supabase-auth-foundation']
   pull_request:
     branches: [main, 'feat/**']
 
