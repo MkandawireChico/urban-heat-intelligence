@@ -805,6 +805,12 @@ def get_boundary() -> BoundaryResponse:
     )
 
 
+app = FastAPI(
+    title="Urban Heat Intelligence API",
+    version="0.2.0",
+    description="Read-only project metadata, provenance and validated spatial inputs.",
+)
+
 @app.middleware("http")
 async def protect_mutating_api_routes(request: Request, call_next: Any) -> Response:
     """Require an authorised Supabase identity for every mutating API request."""
@@ -815,11 +821,6 @@ async def protect_mutating_api_routes(request: Request, call_next: Any) -> Respo
     return await call_next(request)
 
 
-app = FastAPI(
-    title="Urban Heat Intelligence API",
-    version="0.2.0",
-    description="Read-only project metadata, provenance and validated spatial inputs.",
-)
 
 allowed_origins = [
     origin.strip()
