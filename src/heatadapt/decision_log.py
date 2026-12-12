@@ -152,7 +152,7 @@ def _initialise(connection: sqlite3.Connection) -> None:
     )
 
 
-def create_decision_record(record: dict[str, Any]) -> dict[str, Any]:
+def create_decision_record(record: dict[str, Any], actor_id: str | None = None) -> dict[str, Any]:
     """Create version 1 and its immutable audit event."""
     validate_decision_record(record)
     if record["status"] != "proposed":
@@ -171,6 +171,7 @@ def create_decision_record(record: dict[str, Any]) -> dict[str, Any]:
                 {"record": record, "current_hash": event_hash},
                 {"version": 1, "action": "created", "record": record,
                  "previous_hash": "", "event_hash": event_hash, "recorded_at": recorded_at},
+                actor_id=actor_id or "",
             )
         except ValueError as error:
             raise DecisionConflictError(f"Decision ID already exists: {decision_id}") from error
@@ -212,6 +213,7 @@ def update_decision_record(
     decision_id: str,
     record: dict[str, Any],
     expected_version: int,
+    actor_id: str | None = None,
 ) -> dict[str, Any]:
     """Append a new version after optimistic concurrency and lifecycle checks."""
     validate_decision_record(record)
@@ -249,6 +251,7 @@ def update_decision_record(
                 {"record": record, "current_hash": event_hash},
                 {"version": version, "action": "updated", "record": record,
                  "previous_hash": previous_hash, "event_hash": event_hash, "recorded_at": recorded_at},
+                actor_id=actor_id or "",
             )
         except ValueError as error:
             raise DecisionConflictError(str(error)) from error
