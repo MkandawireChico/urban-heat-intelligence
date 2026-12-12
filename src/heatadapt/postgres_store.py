@@ -44,10 +44,12 @@ def _database_error_reason(error: psycopg.Error) -> str:
         return "schema_not_found"
     if state == "42501":
         return "permission_denied"
-    if state.startswith("08"):
+    if state.startswith("08") or isinstance(error, psycopg.OperationalError):
         return "connection_failed"
     if state == "57P03":
         return "server_unavailable"
+    if isinstance(error, psycopg.InterfaceError):
+        return "driver_interface_error"
     return "postgresql_error"
 
 
