@@ -57,8 +57,28 @@ async def resolve_supabase_user(request: Request) -> dict[str, Any] | None:
     return payload if isinstance(payload, dict) and payload.get("id") else None
 
 
+async def require_authenticated(request: Request) -> JSONResponse | None:
+    """Require a valid Supabase identity for protected record reads."""
+    user = await resolve_supabase_user(request)
+    if user is None:
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Sign in with an authorised UHI account."},
+        )
+
+    app_metadata = user.get("app_metadata")
+    app_metadata = app_metadata if isinstance(app_metadata, dict) else {}
+    role = app_metadata.get("uhi_role")
+    request.state.uhi_user = {
+        "id": user["id"],
+        "email": user.get("email"),
+        "role": role if isinstance(role, str) else "viewer",
+    }
+    return None
+
+
 async def require_write_access(request: Request) -> JSONResponse | None:
-    """Require a valid Supabase user with a server-assigned UHI role."""
+    """Require a valid Supabase user with a server-assigned UHI write role."""
     user = await resolve_supabase_user(request)
     if user is None:
         return JSONResponse(
