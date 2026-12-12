@@ -125,3 +125,20 @@ The persistence and security milestone is complete only when all of the followin
 ## Immediate next action
 
 Implement the authentication and authorisation foundation before enabling PostgreSQL writes. Then migrate the remaining SQLite-backed workflows and file storage. Do not use real operational records until the acceptance criteria pass.
+
+
+## Authentication implementation update (12 December 2026)
+
+A first fail-closed authentication layer has been implemented on branch `feature/supabase-auth-foundation`.
+
+- The API validates bearer tokens through the Supabase Auth user endpoint.
+- All mutating `/api/` requests now require a valid Supabase user.
+- Write access requires server-managed `app_metadata.uhi_role` set to `admin`, `analyst` or `reviewer`.
+- User-editable `user_metadata` is not accepted as a source of roles.
+- The frontend now has an invite-only email magic-link sign-in gate and attaches the current access token to API mutations.
+- CORS now permits the required mutation methods and Authorization header.
+- Automated tests cover missing configuration, missing bearer tokens, rejection of user-editable roles and accepted server-managed roles.
+
+Setup instructions are in [AUTHENTICATION_SETUP.md](AUTHENTICATION_SETUP.md).
+
+This implementation is not yet deployed or production-configured. The first administrator email has not been confirmed, no user has been invited, and no production environment variables have been changed. Fine-grained role permissions by workflow remain outstanding. Do not enable PostgreSQL application writes yet.
