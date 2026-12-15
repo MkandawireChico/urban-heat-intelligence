@@ -68,7 +68,7 @@ def preview_monitoring_csv(
             continue
         row: dict[str, Any] = {"row_number": row_number, "status": "rejected", "errors": []}
         if raw.get(None):
-            row["errors"].append("row contains more values than the declared CSV columns")
+            row["errors"].append("row contains extra values beyond the declared CSV columns")
         plan_id = (raw.get("plan_id") or "").strip()
         indicator_id = (raw.get("indicator_id") or "").strip()
         row.update({"plan_id": plan_id, "indicator_id": indicator_id})
