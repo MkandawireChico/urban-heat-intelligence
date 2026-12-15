@@ -16,7 +16,6 @@ from rasterio.errors import WindowError  # type: ignore[import-untyped]
 from rasterio.features import geometry_mask  # type: ignore[import-untyped]
 from rasterio.features import geometry_window  # type: ignore[import-untyped]
 from rasterio.windows import transform as window_transform  # type: ignore[import-untyped]
-from rasterio.warp import transform_bounds  # type: ignore[import-untyped]
 from shapely.geometry import box, mapping  # type: ignore[import-untyped]
 
 
@@ -85,10 +84,11 @@ def summarise_trends_by_area(
             raise ValueError("R-squared raster must identify linear fit R-squared")
         projected = areas.to_crs(reference.crs)
         equal_area = projected.to_crs("EPSG:6933")
-        raster_bounds = transform_bounds(
-            reference.crs, "EPSG:6933", *reference.bounds, densify_pts=21
+        raster_footprint = (
+            gpd.GeoSeries([box(*reference.bounds)], crs=reference.crs)
+            .to_crs("EPSG:6933")
+            .iloc[0]
         )
-        raster_footprint = box(*raster_bounds)
 
         for (identifier, geometry), equal_area_geometry in zip(
             zip(identifiers.astype(str).tolist(), projected.geometry.tolist(), strict=True),
