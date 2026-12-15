@@ -4,6 +4,7 @@ import json
 
 import geopandas as gpd
 import numpy as np
+import pytest
 import rasterio
 from rasterio.transform import from_origin
 from shapely.geometry import box
@@ -63,7 +64,7 @@ def test_readiness_accepts_exact_grids_and_reports_support(tmp_path):
     assert area["grid_cells"] == 4
     assert area["population_valid_cells"] == 4
     assert area["zero_population_cells"] == 1
-    assert area["mean_lst_source_valid_fraction"] == 0.825
+    assert area["mean_lst_source_valid_fraction"] == pytest.approx(0.825)
 
 
 def test_readiness_rejects_stale_population_provenance(tmp_path):
