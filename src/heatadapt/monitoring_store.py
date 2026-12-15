@@ -830,7 +830,9 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
             and events[-1]["manifest"] == record["manifest"]
             and events[-1]["assessment"] == record["assessment"]
         )
-        captured_at = datetime.now(UTC).isoformat()
+        # A snapshot timestamp must be reproducible across report and export requests.
+        # The latest immutable history event anchors the plan snapshot time.
+        captured_at = events[-1]["recorded_at"]
         payload = {
             "plan_id": plan_id, "version": record["version"],
             "record_hash": record["record_hash"],
@@ -912,8 +914,9 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
         and events[-1]["manifest"] == record["manifest"]
         and events[-1]["assessment"] == record["assessment"]
     )
-    captured_at = datetime.now(UTC).isoformat()
-    captured_time = datetime.fromisoformat(captured_at)
+    # Use wall-clock time only to evaluate expiring import previews. The public
+    # snapshot timestamp is derived from persisted state so repeated reads agree.
+    snapshot_evaluated_at = datetime.now(UTC)
     snapshot_payload = {
         "plan_id": plan_id, "version": record["version"],
         "record_hash": record["record_hash"],
@@ -945,6 +948,29 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
             for item in import_rows
         ],
     }
+    capture_times = [
+        datetime.fromisoformat(event["recorded_at"].replace("Z", "+00:00"))
+        for event in events
+    ]
+    capture_times.extend(
+        datetime.fromisoformat(item["reviewed_at"].replace("Z", "+00:00"))
+        for item in alert_rows
+    )
+    for item in import_rows:
+        for field in ("created_at", "committed_at", "cancelled_at"):
+            if item[field]:
+                capture_times.append(
+                    datetime.fromisoformat(item[field].replace("Z", "+00:00"))
+                )
+        if (
+            item["status"] == "ready_for_review"
+            and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00"))
+            <= snapshot_evaluated_at
+        ):
+            capture_times.append(
+                datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00"))
+            )
+    captured_at = max(capture_times).astimezone(UTC).isoformat()
     snapshot_id = hashlib.sha256(_canonical(snapshot_payload).encode("utf-8")).hexdigest()
     return {
         "snapshot_id": snapshot_id,
