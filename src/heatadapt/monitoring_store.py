@@ -931,7 +931,7 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
                 "status": (
                     "cancelled" if item["cancelled_at"] is not None
                     else "expired" if item["status"] == "ready_for_review"
-                    and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")) <= captured_time
+                    and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")) <= snapshot_evaluated_at
                     else "superseded" if item["status"] == "ready_for_review"
                     and item["plan_version"] != json.loads(item["preview_json"]).get("plan_version")
                     else item["status"]
