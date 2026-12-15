@@ -1551,20 +1551,23 @@ def _verify_reviewed_attachment_objects(
                             checksum_time_text = reference.get("checksum_verified_at")
                             review_time_text = observation.get("reviewed_at")
                             try:
-                                if not isinstance(checksum_time_text, str) or not isinstance(
-                                    review_time_text, str
-                                ):
-                                    raise ValueError("checksum and review timestamps are required")
+                                if not isinstance(checksum_time_text, str) or not checksum_time_text.strip():
+                                    raise ValueError("checksum verification timestamp is required")
                                 checksum_time = datetime.fromisoformat(
                                     checksum_time_text.replace("Z", "+00:00")
                                 )
-                                review_time = datetime.fromisoformat(
-                                    review_time_text.replace("Z", "+00:00")
-                                )
-                                if checksum_time.tzinfo is None or review_time.tzinfo is None:
-                                    raise ValueError("checksum and review timestamps must include timezone")
-                                if checksum_time > review_time:
-                                    raise ValueError("attachment checksum was recorded after the review")
+                                if checksum_time.tzinfo is None or checksum_time.utcoffset() is None:
+                                    raise ValueError("checksum timestamp must include timezone")
+                                if review_time_text is not None:
+                                    if not isinstance(review_time_text, str) or not review_time_text.strip():
+                                        raise ValueError("review timestamp must be a non-empty string")
+                                    review_time = datetime.fromisoformat(
+                                        review_time_text.replace("Z", "+00:00")
+                                    )
+                                    if review_time.tzinfo is None or review_time.utcoffset() is None:
+                                        raise ValueError("review timestamp must include timezone")
+                                    if checksum_time > review_time:
+                                        raise ValueError("attachment checksum was recorded after the review")
                             except ValueError as error:
                                 failures.append({
                                     "type": "reviewed_attachment_timestamp_invalid",
