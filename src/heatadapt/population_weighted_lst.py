@@ -202,7 +202,7 @@ def summarise_population_weighted_lst_by_area(
                 "joint_valid_pixels": joint_count,
                 "zero_population_pixels": int(np.count_nonzero(pop_values[pop_valid] == 0)),
                 "valid_population_people": valid_people if pop_valid.any() else None,
-                "represented_population_people": represented_people if joint.any() else None,
+                "represented_population_people": represented_people,
                 "population_support_fraction": (
                     represented_people / valid_people if valid_people > 0 else None
                 ),
