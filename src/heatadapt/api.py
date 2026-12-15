@@ -1044,6 +1044,22 @@ def data_quality_assess(
     return DataQualityAssessmentResponse.model_validate(report.to_dict())
 
 
+@app.post(
+    "/api/v1/data-quality/compile",
+    tags=["data"],
+)
+def compile_unified_data_quality(
+    request: UnifiedQualityAssessmentRequest,
+) -> dict[str, object]:
+    """Compile seven-category review attestations without inspecting source files."""
+    try:
+        return compile_unified_assessment(
+            [check.model_dump() for check in request.checks]
+        )
+    except UnifiedAssessmentError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
 
 
 @app.get(
