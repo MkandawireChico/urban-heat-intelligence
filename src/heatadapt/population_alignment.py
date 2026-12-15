@@ -155,7 +155,8 @@ def align_population_raster_to_grid(
                 raise ValueError("Population source grid must be finite, north-up and unrotated")
             if target.crs.is_geographic:
                 raise ValueError("Target analysis grid must use a projected CRS")
-            if not CRS.from_user_input(target.crs).axis_info or target.crs.axis_info[0].unit_conversion_factor != 1:
+            target_crs = CRS.from_user_input(target.crs)
+            if not target_crs.axis_info or target_crs.axis_info[0].unit_conversion_factor != 1:
                 raise ValueError("Target analysis grid must use metre-based projected units")
             transform = target.transform
             if (
