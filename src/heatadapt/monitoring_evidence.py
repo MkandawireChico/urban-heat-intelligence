@@ -1244,7 +1244,12 @@ def restore_evidence_backup_to_staging(
         raise MonitoringEvidenceError("Restore destination already exists")
     if target == source or source in target.parents or target in source.parents:
         raise MonitoringEvidenceError("Restore source and destination must be separate directories")
-    verification = verify_evidence_backup(source)
+    try:
+        verification = verify_evidence_backup(source)
+    except MonitoringEvidenceError as error:
+        raise MonitoringEvidenceError(
+            f"Backup verification failed; restore was not started: {error}"
+        ) from error
     if verification["status"] != "verified":
         raise MonitoringEvidenceError("Backup verification failed; restore was not started")
     target.parent.mkdir(parents=True, exist_ok=True)
