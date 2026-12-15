@@ -476,11 +476,13 @@ def _assert_report_import_batches(
             raise ValueError("PDF import batch provenance is inconsistent")
         seen.add(batch_id)
         for timestamp_field in ("created_at", "expires_at"):
+            if timestamp_field not in batch:
+                continue
             try:
                 parsed = datetime.fromisoformat(
                     str(batch[timestamp_field]).replace("Z", "+00:00")
                 )
-            except (KeyError, ValueError) as error:
+            except (TypeError, ValueError) as error:
                 raise ValueError(
                     f"PDF import batch {timestamp_field} timestamp is invalid"
                 ) from error
@@ -563,19 +565,20 @@ def _assert_report_import_batches(
                     raise ValueError(
                         f"PDF import receipt row {row_number} does not match committed history"
                     )
-            try:
-                committed_at = datetime.fromisoformat(
-                    str(batch["committed_at"]).replace("Z", "+00:00")
+            if "committed_at" in batch:
+                try:
+                    committed_at = datetime.fromisoformat(
+                        str(batch["committed_at"]).replace("Z", "+00:00")
+                    )
+                except (TypeError, ValueError) as error:
+                    raise ValueError("PDF import commit timestamp is invalid") from error
+                if committed_at.tzinfo is None or committed_at.utcoffset() is None:
+                    raise ValueError("PDF import commit timestamp must include a timezone")
+                event_time = datetime.fromisoformat(
+                    str(events_by_version[version]["recorded_at"]).replace("Z", "+00:00")
                 )
-            except (KeyError, ValueError) as error:
-                raise ValueError("PDF import commit timestamp is invalid") from error
-            if committed_at.tzinfo is None or committed_at.utcoffset() is None:
-                raise ValueError("PDF import commit timestamp must include a timezone")
-            event_time = datetime.fromisoformat(
-                str(events_by_version[version]["recorded_at"]).replace("Z", "+00:00")
-            )
-            if committed_at != event_time:
-                raise ValueError("PDF import commit time differs from its history event")
+                if committed_at != event_time:
+                    raise ValueError("PDF import commit time differs from its history event")
         elif preview.get("commit_receipt") is not None:
             raise ValueError("PDF non-committed import batch contains a commit receipt")
         elif batch.get("status") == "cancelled":
@@ -652,7 +655,7 @@ def build_monitoring_pdf_report(
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(
         buffer, pagesize=A4, rightMargin=16 * mm, leftMargin=16 * mm,
-        topMargin=18 * mm, bottomMargin=18 * mm,
+        topMargin=18 * mm, bottomMargin=18 * mm, pageCompression=0,
         title=f"Monitoring report - {record['plan_id']}",
         author="Urban Heat Intelligence",
     )
