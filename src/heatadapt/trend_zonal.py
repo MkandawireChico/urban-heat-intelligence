@@ -15,7 +15,7 @@ import rasterio  # type: ignore[import-untyped]
 from rasterio.errors import WindowError  # type: ignore[import-untyped]
 from rasterio.features import geometry_mask  # type: ignore[import-untyped]
 from rasterio.features import geometry_window  # type: ignore[import-untyped]
-from rasterio.transform import window_transform  # type: ignore[import-untyped]
+from rasterio.windows import transform as window_transform  # type: ignore[import-untyped]
 from rasterio.warp import transform_bounds  # type: ignore[import-untyped]
 from shapely.geometry import box, mapping  # type: ignore[import-untyped]
 
