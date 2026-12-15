@@ -667,13 +667,6 @@ def test_observation_review_api_accepts_rejects_and_corrects_with_version_histor
         "corrected_source_reference": "site-register:page-4-line-2",
         "corrected_method": "Recounted against the original register",
         "review_checklist": EVIDENCE_CHECKLIST,
-        "review_checklist": {
-            "source_material_examined": True,
-            "site_and_date_match": True,
-            "indicator_and_unit_match": True,
-            "method_matches_indicator": True,
-            "transcription_reconciled": True,
-        },
     })
     assert corrected.status_code == 200
     row = corrected.json()["manifest"]["indicators"][0]["observations"][0]
