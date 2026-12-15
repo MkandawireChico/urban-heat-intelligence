@@ -355,9 +355,9 @@ def main(argv: list[str] | None = None) -> int:
         if output.exists():
             raise FileExistsError(f"Refusing to overwrite existing output: {output}")
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+        output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, MonitoringError) as error:
-        parser.exit(1, f"Monitoring assessment failed: {error}\\n")
+        parser.exit(1, f"Monitoring assessment failed: {error}\n")
     print(json.dumps({"status": result["status"], "plan_id": result["plan_id"],
                       "indicator_count": result["summary"]["indicator_count"]}, indent=2))
     return 0
