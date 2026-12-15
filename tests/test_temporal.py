@@ -47,7 +47,8 @@ def test_period_comparison_uses_comparison_minus_baseline_and_joint_support(tmp_
         assert values.mask[1, 1]
         assert ds.tags(1)["direction"] == "comparison_minus_baseline"
     assert result["valid_comparison_pixels"] == 2
-    assert result["baseline_only_support_pixels"] == 1
+    assert result["baseline_only_support_pixels"] == 0
+    assert result["comparison_only_support_pixels"] == 1
     assert result["status"] == "review_required"
 
 
