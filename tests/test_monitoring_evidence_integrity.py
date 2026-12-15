@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import pytest
 
+from heatadapt.monitoring_store import update_monitoring_record
+from heatadapt.monitoring_verification import apply_observation_review
+
 from heatadapt.monitoring_evidence import (
     build_evidence_integrity_report,
     register_observation_attachment,
@@ -31,17 +34,9 @@ def _manifest() -> dict:
                  "source_reference": "register:page-2",
                  "verification_method": "Register count"},
                 {"date": "2026-05-02", "value": 13,
-                 "verification_status": "verified",
+                 "verification_status": "recorded_unverified",
                  "source_reference": "register:page-3",
-                 "verification_method": "Register count",
-                 "verified_by": "Reviewer", "verified_at": "2026-05-03T10:00:00+00:00",
-                 "review_checklist": {
-                     "source_material_examined": True,
-                     "site_and_date_match": True,
-                     "indicator_and_unit_match": True,
-                     "method_matches_indicator": True,
-                     "transcription_reconciled": True,
-                 }},
+                 "verification_method": "Register count"},
             ],
         }],
     }
@@ -51,7 +46,20 @@ def _manifest() -> dict:
 def integrity_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "monitoring.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence"))
-    create_monitoring_record(_manifest())
+    manifest = _manifest()
+    create_monitoring_record(manifest)
+    revised = apply_observation_review(
+        manifest, "OUT-01", "2026-05-02", "accept", "Reviewer",
+        "Source register reconciled",
+        review_checklist={
+            "source_material_examined": True,
+            "site_and_date_match": True,
+            "indicator_and_unit_match": True,
+            "method_matches_indicator": True,
+            "transcription_reconciled": True,
+        },
+    )
+    update_monitoring_record("integrity-plan", revised, expected_version=1, allow_observation_review=True)
     return tmp_path
 
 
