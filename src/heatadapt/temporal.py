@@ -68,11 +68,11 @@ def compare_lst_periods(
         raise ValueError("Period labels must be non-empty and distinct")
     baseline = _period(baseline_start, baseline_end, baseline_label)
     comparison = _period(comparison_start, comparison_end, comparison_label)
-    if baseline["months"] != comparison["months"]:
-        raise ValueError("Periods must cover the same calendar months to limit seasonal confounding")
     if not (baseline["end_date"] < comparison["start_date"]
             or comparison["end_date"] < baseline["start_date"]):
         raise ValueError("Comparison periods must not overlap")
+    if baseline["months"] != comparison["months"]:
+        raise ValueError("Periods must cover the same calendar months to limit seasonal confounding")
     if minimum_observations < 1:
         raise ValueError("minimum_observations must be at least 1")
 
