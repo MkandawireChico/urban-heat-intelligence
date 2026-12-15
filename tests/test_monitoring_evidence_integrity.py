@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import pytest
 
-from heatadapt.monitoring_store import update_monitoring_record
 from heatadapt.monitoring_verification import apply_observation_review
 
 from heatadapt.monitoring_evidence import (
     build_evidence_integrity_report,
     register_observation_attachment,
 )
-from heatadapt.monitoring_store import create_monitoring_record
+from heatadapt.monitoring_store import create_monitoring_record, update_monitoring_record
 
 
 def _manifest() -> dict:
@@ -59,7 +58,9 @@ def integrity_environment(tmp_path, monkeypatch):
             "transcription_reconciled": True,
         },
     )
-    update_monitoring_record("integrity-plan", revised, expected_version=1, allow_observation_review=True)
+    update_monitoring_record(
+        "integrity-plan", revised, expected_version=1, allow_observation_review=True,
+    )
     return tmp_path
 
 
