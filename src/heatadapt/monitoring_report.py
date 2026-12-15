@@ -552,7 +552,7 @@ def _assert_report_import_batches(
                 )
                 expected_note_prefix = (
                     f"CSV row {row_number} approved by {batch.get('committed_by')}: "
-                    f"{batch.get('commit_note')}."
+                    f"{batch.get('commit_note')}"
                 )
                 matches = [
                     observation for observation in observations
