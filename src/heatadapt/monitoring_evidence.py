@@ -93,9 +93,62 @@ def _connect() -> sqlite3.Connection:
             source_description TEXT NOT NULL,
             uploaded_by TEXT NOT NULL,
             recorded_at TEXT NOT NULL,
-            storage_key TEXT NOT NULL UNIQUE
+            storage_key TEXT NOT NULL
         )
     """)
+
+    # Older databases enforced one metadata row per content object. That
+    # conflicts with content-addressed storage, where multiple observations
+    # must be allowed to reference the same verified object.
+    unique_storage_key_index = None
+    for index in connection.execute("PRAGMA index_list(observation_evidence)").fetchall():
+        if not index["unique"]:
+            continue
+        index_name = index["name"].replace('"', '""')
+        indexed_columns = [
+            column["name"]
+            for column in connection.execute(
+                f'PRAGMA index_info("{index_name}")'
+            ).fetchall()
+        ]
+        if indexed_columns == ["storage_key"]:
+            unique_storage_key_index = index["name"]
+            break
+    if unique_storage_key_index is not None:
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            connection.execute("""
+                CREATE TABLE observation_evidence_migrated (
+                    attachment_id TEXT PRIMARY KEY,
+                    plan_id TEXT NOT NULL,
+                    indicator_id TEXT NOT NULL,
+                    observation_date TEXT NOT NULL,
+                    filename TEXT NOT NULL,
+                    media_type TEXT NOT NULL,
+                    byte_size INTEGER NOT NULL,
+                    sha256 TEXT NOT NULL,
+                    source_description TEXT NOT NULL,
+                    uploaded_by TEXT NOT NULL,
+                    recorded_at TEXT NOT NULL,
+                    storage_key TEXT NOT NULL
+                )
+            """)
+            connection.execute("""
+                INSERT INTO observation_evidence_migrated
+                SELECT attachment_id, plan_id, indicator_id, observation_date,
+                       filename, media_type, byte_size, sha256, source_description,
+                       uploaded_by, recorded_at, storage_key
+                FROM observation_evidence
+            """)
+            connection.execute("DROP TABLE observation_evidence")
+            connection.execute(
+                "ALTER TABLE observation_evidence_migrated RENAME TO observation_evidence"
+            )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+
     connection.execute("""
         CREATE INDEX IF NOT EXISTS idx_observation_evidence_ref
         ON observation_evidence(plan_id, indicator_id, observation_date)
