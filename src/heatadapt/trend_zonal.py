@@ -83,21 +83,30 @@ def summarise_trends_by_area(
         if r2.tags(1).get("quantity") != "linear_fit_r_squared":
             raise ValueError("R-squared raster must identify linear fit R-squared")
         projected = areas.to_crs(reference.crs)
-        equal_area = projected.to_crs("EPSG:6933")
-        raster_footprint = (
-            gpd.GeoSeries([box(*reference.bounds)], crs=reference.crs)
-            .to_crs("EPSG:6933")
-            .iloc[0]
-        )
+        raster_footprint = box(*reference.bounds)
+        if reference.crs.is_projected:
+            # Keep both geometries in the raster's projected coordinate system.
+            # Reprojecting polygon edges independently introduces small boundary
+            # approximation errors, which can misclassify fully covered areas.
+            footprint_geometries = projected.geometry.tolist()
+            footprint_measure = raster_footprint
+        else:
+            equal_area = projected.to_crs("EPSG:6933")
+            footprint_geometries = equal_area.geometry.tolist()
+            footprint_measure = (
+                gpd.GeoSeries([raster_footprint], crs=reference.crs)
+                .to_crs("EPSG:6933")
+                .iloc[0]
+            )
 
-        for (identifier, geometry), equal_area_geometry in zip(
+        for (identifier, geometry), area_measure_geometry in zip(
             zip(identifiers.astype(str).tolist(), projected.geometry.tolist(), strict=True),
-            equal_area.geometry.tolist(),
+            footprint_geometries,
             strict=True,
         ):
-            area_size = float(equal_area_geometry.area)
+            area_size = float(area_measure_geometry.area)
             footprint_fraction = (
-                float(equal_area_geometry.intersection(raster_footprint).area / area_size)
+                float(area_measure_geometry.intersection(footprint_measure).area / area_size)
                 if area_size > 0 else 0.0
             )
             try:
