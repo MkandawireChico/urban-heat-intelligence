@@ -60,7 +60,7 @@ def test_monitoring_audit_export_contains_history_evidence_and_checksum_manifest
     uploaded = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("source.pdf", source, "application/pdf")},
-        data={"source_description": "Site register scan", "uploaded_by": "Field Officer"},
+        data={"source_description": "Site register scan", "uploaded_by": "Field Officer", "expected_version": "1"},
     )
     assert uploaded.status_code == 201
     attachment = uploaded.json()
@@ -155,7 +155,7 @@ def test_monitoring_audit_export_omits_checksum_mismatch_but_preserves_manifest(
     uploaded = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("source.pdf", source, "application/pdf")},
-        data={"source_description": "Site register", "uploaded_by": "Officer"},
+        data={"source_description": "Site register", "uploaded_by": "Officer", "expected_version": "1"},
     )
     assert uploaded.status_code == 201
     digest = uploaded.json()["sha256"]
@@ -303,7 +303,7 @@ def test_audit_export_omits_attachment_with_tampered_metadata(tmp_path, monkeypa
     uploaded = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("source.pdf", b"%PDF-1.7\nsource", "application/pdf")},
-        data={"source_description": "Original register", "uploaded_by": "Officer"},
+        data={"source_description": "Original register", "uploaded_by": "Officer", "expected_version": "1"},
     )
     assert uploaded.status_code == 201
     attachment_id = uploaded.json()["attachment_id"]
@@ -419,7 +419,7 @@ def test_audit_export_uses_exact_bytes_captured_before_file_changes(
     upload = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("register.pdf", original_bytes, "application/pdf")},
-        data={"source_description": "Original register", "uploaded_by": "Officer"},
+        data={"source_description": "Original register", "uploaded_by": "Officer", "expected_version": "1"},
     )
     assert upload.status_code == 201
     object_path = (
@@ -469,7 +469,7 @@ def test_new_attachment_changes_evidence_and_combined_report_snapshot_ids(
     upload = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("register.pdf", b"%PDF-1.7\nregister", "application/pdf")},
-        data={"source_description": "Original register", "uploaded_by": "Officer"},
+        data={"source_description": "Original register", "uploaded_by": "Officer", "expected_version": "1"},
     )
     assert upload.status_code == 201
     second = client.get(
@@ -494,7 +494,7 @@ def test_export_verifier_rejects_evidence_inventory_tampering_after_package_reha
     upload = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("register.pdf", b"%PDF-1.7\nregister", "application/pdf")},
-        data={"source_description": "Original register", "uploaded_by": "Officer"},
+        data={"source_description": "Original register", "uploaded_by": "Officer", "expected_version": "1"},
     )
     assert upload.status_code == 201
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
