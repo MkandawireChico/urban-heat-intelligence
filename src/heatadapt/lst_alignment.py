@@ -48,13 +48,13 @@ def aggregate_landsat_lst_to_grid(
     outputs = {output.resolve(), coverage_output.resolve(), sidecar_output.resolve()}
     if len(outputs) != 3 or outputs.intersection(inputs):
         raise ValueError("Output paths must be distinct from each other and all inputs")
-    if not source_path.is_file() or not target_path.is_file():
-        raise FileNotFoundError("LST source raster and target analysis grid are required")
     if minimum_valid_fraction is not None and (
         not math.isfinite(minimum_valid_fraction)
         or not 0 < minimum_valid_fraction <= 1
     ):
         raise ValueError("minimum_valid_fraction must be greater than 0 and at most 1")
+    if not source_path.is_file() or not target_path.is_file():
+        raise FileNotFoundError("LST source raster and target analysis grid are required")
     if not force and any(path.exists() for path in (output, coverage_output, sidecar_output)):
         raise FileExistsError("One or more LST aggregation outputs already exist")
 
@@ -105,7 +105,8 @@ def aggregate_landsat_lst_to_grid(
                     or transform.d != 0
                 ):
                     raise ValueError(f"{label} grid must be finite, north-up and unrotated")
-            if not CRS.from_user_input(target.crs).axis_info or target.crs.axis_info[0].unit_conversion_factor != 1:
+            target_crs = CRS.from_user_input(target.crs)
+            if not target_crs.axis_info or target_crs.axis_info[0].unit_conversion_factor != 1:
                 raise ValueError("Target analysis grid must use metre-based projected units")
             source_cell_area = abs(source_transform.a * source_transform.e)
             target_cell_area = abs(target_transform.a * target_transform.e)
