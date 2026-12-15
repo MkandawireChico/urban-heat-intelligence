@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
+from pyproj import CRS
 from rasterio.enums import Resampling  # type: ignore[import-untyped]
 from rasterio.warp import reproject  # type: ignore[import-untyped]
 
@@ -104,7 +105,7 @@ def aggregate_landsat_lst_to_grid(
                     or transform.d != 0
                 ):
                     raise ValueError(f"{label} grid must be finite, north-up and unrotated")
-            if not target.crs.axis_info or target.crs.axis_info[0].unit_conversion_factor != 1:
+            if not CRS.from_user_input(target.crs).axis_info or target.crs.axis_info[0].unit_conversion_factor != 1:
                 raise ValueError("Target analysis grid must use metre-based projected units")
             source_cell_area = abs(source_transform.a * source_transform.e)
             target_cell_area = abs(target_transform.a * target_transform.e)
