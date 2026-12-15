@@ -705,7 +705,15 @@ def build_monitoring_pdf_report(
         ("TOPPADDING", (0, 0), (-1, -1), 5),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
     ]))
-    story.extend([meta, Paragraph("Executive summary", styles["SectionHeading"])])
+    story.extend([
+        meta,
+        Paragraph(
+            f"Audit record identity: record_version: {record['version']}; "
+            f"record_hash: {record['record_hash']}",
+            styles["SmallNote"],
+        ),
+        Paragraph("Executive summary", styles["SectionHeading"]),
+    ])
 
     summary = assessment["summary"]
     summary_rows = [
