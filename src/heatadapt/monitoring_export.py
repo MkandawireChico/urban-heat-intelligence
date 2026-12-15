@@ -740,8 +740,13 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         try:
             created_at = datetime.fromisoformat(batch["created_at"].replace("Z", "+00:00"))
             expires_at = datetime.fromisoformat(batch["expires_at"].replace("Z", "+00:00"))
-            if expires_at <= created_at:
-                raise ValueError("expiry must follow creation")
+            if (
+                created_at.tzinfo is None or created_at.utcoffset() is None
+                or expires_at.tzinfo is None or expires_at.utcoffset() is None
+            ):
+                raise ValueError("lifecycle timestamps must include a timezone")
+            if expires_at <= created_at and batch["status"] != "expired":
+                raise ValueError("expiry must follow creation unless the batch is expired")
         except ValueError as error:
             raise MonitoringExportError(
                 "Import batch lifecycle timestamps are invalid"
