@@ -221,8 +221,8 @@ def calculate_lst_trend(
                     "interpretation": "Descriptive per-pixel ordinary least squares fit; not climate attribution or causal intervention effect",
                 }
                 slope_dst.update_tags(1, units="degrees_Celsius_per_year", **common)
-                count_dst.update_tags(1, units="years", quantity="valid_annual_period_count", **common)
-                r2_dst.update_tags(1, units="dimensionless", quantity="linear_fit_r_squared", **common)
+                count_dst.update_tags(1, **{**common, "units": "years", "quantity": "valid_annual_period_count"})
+                r2_dst.update_tags(1, **{**common, "units": "dimensionless", "quantity": "linear_fit_r_squared"})
         for temp, final in zip(temporary, outputs, strict=True):
             temp.replace(final)
     finally:
