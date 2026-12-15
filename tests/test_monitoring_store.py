@@ -133,7 +133,7 @@ def test_persistence_round_trips_multiple_indicator_histories(database) -> None:
         }],
     })
     plan["indicators"].append(second)
-    created = create_monitoring_record(plan)
+    create_monitoring_record(plan)
     saved = get_monitoring_record("persistent-001")
     assert saved is not None
     assert len(saved["manifest"]["indicators"]) == 2
