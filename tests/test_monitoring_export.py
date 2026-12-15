@@ -1205,8 +1205,15 @@ def test_export_verifier_rejects_timezone_naive_alert_review_after_rehash(
     entries["audit/export-manifest.json"] = (
         json.dumps(export_manifest, sort_keys=True, indent=2, ensure_ascii=False) + chr(10)
     ).encode("utf-8")
+    complete_checksums = {
+        **package_checksums,
+        "audit/export-manifest.json": hashlib.sha256(
+            entries["audit/export-manifest.json"]
+        ).hexdigest(),
+    }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}{chr(10)}" for name, digest in sorted(package_checksums.items())
+        f"{digest}  {name}{chr(10)}"
+        for name, digest in sorted(complete_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "naive-review-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
