@@ -11,10 +11,11 @@ def saved_record() -> dict[str, object]:
     return {
         "plan_id": "plan-a", "version": 3,
         "manifest": {"indicators": [{
-            "indicator_id": "OUT-1",
+            "indicator_id": "OUT-1", "name": "Trees planted", "unit": "trees",
             "observations": [{"date": "2026-11-10", "value": 1}],
         }, {
-            "indicator_id": "OUT-2", "observations": [],
+            "indicator_id": "OUT-2", "name": "Trees planted", "unit": "trees",
+            "observations": [],
         }]},
     }
 
