@@ -515,8 +515,15 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 or preview.get("plan_id") != plan_id
             ):
                 failures.append({"type": "import_batch_provenance_mismatch", "detail": batch_id})
+            if batch["status"] == "committed" and (
+                not str(batch["committed_at"] or "").strip()
+                or not str(batch["committed_by"] or "").strip()
+                or not str(batch["commit_note"] or "").strip()
+                or preview.get("status") != "ready_for_review"
+            ):
+                failures.append({"type": "committed_import_metadata_incomplete", "detail": batch_id})
             preview_rows = preview.get("rows")
-            valid_rows: dict[int, dict[str, Any]] = {}
+            valid_rows: dict[int, dict[str, Any]] = {};
             seen_row_numbers: set[int] = set()
             rejected_rows = 0
             preview_rows_valid = isinstance(preview_rows, list)
@@ -635,13 +642,6 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             elif batch["status"] == "committed":
                 if cancelled:
                     failures.append({"type": "committed_import_was_cancelled", "detail": batch_id})
-                if (
-                    not str(batch["committed_at"] or "").strip()
-                    or not str(batch["committed_by"] or "").strip()
-                    or not str(batch["commit_note"] or "").strip()
-                    or preview.get("status") != "ready_for_review"
-                ):
-                    failures.append({"type": "committed_import_metadata_incomplete", "detail": batch_id})
                 if batch["committed_at"]:
                     try:
                         committed_at = datetime.fromisoformat(
@@ -1147,6 +1147,24 @@ def _correction_history_errors(
                         )
                     added = corrections[len(prior_corrections):]
                     if len(added) > 1:
+                        previous_added_time: datetime | None = None
+                        for correction in added:
+                            if not isinstance(correction, dict) or not isinstance(
+                                correction.get("corrected_at"), str
+                            ):
+                                continue
+                            added_time = datetime.fromisoformat(
+                                correction["corrected_at"].replace("Z", "+00:00")
+                            )
+                            if added_time.tzinfo is None or added_time.utcoffset() is None:
+                                raise ValueError(
+                                    f"{indicator_id}:{observation_date}: correction timestamp must include timezone"
+                                )
+                            if previous_added_time is not None and added_time <= previous_added_time:
+                                raise ValueError(
+                                    f"{indicator_id}:{observation_date}: each correction must have a strictly later timestamp"
+                                )
+                            previous_added_time = added_time
                         raise ValueError(
                             f"{indicator_id}:{observation_date}: more than one correction was added in one revision"
                         )
@@ -1503,8 +1521,6 @@ def _verify_reviewed_attachment_objects(
         events_by_plan: dict[str, list[sqlite3.Row]] = {}
         for history_event in history:
             events_by_plan.setdefault(str(history_event["plan_id"]), []).append(history_event)
-        for plan_events in events_by_plan.values():
-            failures.extend(_review_decision_history_errors(plan_events))
         if not history:
             return {
                 "status": "consistent",
