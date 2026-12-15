@@ -121,7 +121,7 @@ def test_monitoring_alerts_api_reports_follow_up_and_review_flags(tmp_path, monk
         },
     )
     assert verified.status_code == 200
-    response = client.get("/api/v1/monitoring-alerts?as_of=2026-11-23")
+    response = client.get("/api/v1/monitoring-alerts?as_of=2026-12-23")
     assert response.status_code == 200
     result = response.json()
     assert result["alert_counts"]["overdue_measurement"] == 1
@@ -308,11 +308,20 @@ def test_csv_import_rejects_duplicate_existing_observation_and_stale_preview(
     )
     batch_id = fresh.json()["batch_id"]
     changed = manifest("csv-stale-plan")
-    changed["indicators"][0]["observations"] = [{
-        "date": "2026-11-19", "value": 1,
-        "verification_status": "recorded_unverified",
-        "source_reference": "new-entry", "verification_method": "Manual check",
-    }]
+    changed["indicators"][0]["observations"] = [
+        {
+            "date": "2026-11-20", "value": 2,
+            "verification_status": "recorded_unverified",
+            "source_reference": "existing-register",
+            "verification_method": "Pending review",
+        },
+        {
+            "date": "2026-11-19", "value": 1,
+            "verification_status": "recorded_unverified",
+            "source_reference": "new-entry",
+            "verification_method": "Manual check",
+        },
+    ]
     assert client.put(
         "/api/v1/monitoring-plans/csv-stale-plan",
         json={"manifest": changed, "expected_version": 1},
