@@ -160,8 +160,9 @@ def test_population_weighted_lst_cli_writes_a_screening_report(tmp_path):
     boundary = tmp_path / "wards.geojson"
     output = tmp_path / "report.json"
     _write_pair(population, lst, [[1, 3], [0, 2]], [[20, 30], [40, -9999]])
-    _sidecar(population, sidecar)
     _areas().to_file(boundary, driver="GeoJSON")
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+    _sidecar(population, sidecar, boundary_hash=boundary_hash)
 
     from heatadapt.validation import main
 
