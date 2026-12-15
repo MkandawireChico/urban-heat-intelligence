@@ -335,7 +335,7 @@ def test_restore_rejects_database_missing_metadata_event_table_even_with_valid_b
             })
     manifest["files"] = entries
     manifest["file_count"] = len(entries)
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     with pytest.raises(MonitoringEvidenceError, match="observation_evidence_events"):
         restore_evidence_backup_to_staging(backup, tmp_path / "restored")
