@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
-from pyproj import Geod
+from pyproj import CRS, Geod
 from rasterio.enums import Resampling  # type: ignore[import-untyped]
 from rasterio.warp import reproject, transform_bounds  # type: ignore[import-untyped]
 
@@ -155,7 +155,7 @@ def align_population_raster_to_grid(
                 raise ValueError("Population source grid must be finite, north-up and unrotated")
             if target.crs.is_geographic:
                 raise ValueError("Target analysis grid must use a projected CRS")
-            if not target.crs.axis_info or target.crs.axis_info[0].unit_conversion_factor != 1:
+            if not CRS.from_user_input(target.crs).axis_info or target.crs.axis_info[0].unit_conversion_factor != 1:
                 raise ValueError("Target analysis grid must use metre-based projected units")
             transform = target.transform
             if (
