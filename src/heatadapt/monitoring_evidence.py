@@ -757,13 +757,19 @@ def create_evidence_backup(destination: str | Path) -> dict[str, Any]:
     temporary.mkdir()
     connection = _connect()
     try:
-        connection.execute("BEGIN IMMEDIATE")
+        # SQLite's online backup API must run before this connection starts a
+        # write transaction. Holding BEGIN IMMEDIATE during backup can cause
+        # the backup API to wait indefinitely for its own source lock.
         backup_db = temporary / "evidence.sqlite3"
         backup_connection = sqlite3.connect(backup_db)
         try:
             connection.backup(backup_connection)
         finally:
             backup_connection.close()
+
+        # Lock metadata writers and cleanup while the matching object store is
+        # copied. The database snapshot is already complete at this point.
+        connection.execute("BEGIN IMMEDIATE")
         objects = root / "objects"
         if objects.exists():
             shutil.copytree(objects, temporary / "objects", symlinks=True)
