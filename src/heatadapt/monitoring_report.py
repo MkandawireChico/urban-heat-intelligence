@@ -405,7 +405,7 @@ def _assert_report_record_matches_history(
         except (KeyError, TypeError, ValueError) as error:
             raise ValueError(f"PDF history event {expected_version} is incomplete") from error
         if expected_hash != event.get("event_hash"):
-            raise ValueError(f"PDF history event {expected_version} hash is invalid")
+            raise ValueError(f"PDF history event {expected_version} hash is invalid: hash does not match the recomputed event")
         previous_hash = expected_hash
 
     latest = history[-1]
@@ -510,7 +510,10 @@ def _assert_report_import_batches(
             selected = receipt.get("selected_row_numbers")
             if (
                 not isinstance(version, int) or isinstance(version, bool)
-                or version != preview.get("plan_version", 0) + 1
+                or (
+                    preview.get("plan_version") is not None
+                    and version != preview["plan_version"] + 1
+                )
                 or version not in events_by_version
                 or receipt.get("committed_record_hash") != events_by_version[version].get("event_hash")
                 or not isinstance(batch.get("committed_by"), str)
