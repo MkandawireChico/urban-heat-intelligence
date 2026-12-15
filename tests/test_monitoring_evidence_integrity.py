@@ -34,7 +34,14 @@ def _manifest() -> dict:
                  "verification_status": "verified",
                  "source_reference": "register:page-3",
                  "verification_method": "Register count",
-                 "verified_by": "Reviewer", "verified_at": "2026-05-03T10:00:00+00:00"},
+                 "verified_by": "Reviewer", "verified_at": "2026-05-03T10:00:00+00:00",
+                 "review_checklist": {
+                     "source_material_examined": True,
+                     "site_and_date_match": True,
+                     "indicator_and_unit_match": True,
+                     "method_matches_indicator": True,
+                     "transcription_reconciled": True,
+                 }},
             ],
         }],
     }
