@@ -193,9 +193,15 @@ def aggregate_landsat_lst_to_grid(
                     rasterio.open(coverage_temp, "w", **coverage_profile) as coverage_dst,
                     rasterio.open(valid_temp) as validity_src,
                 ):
+                    temperature_values = np.full(
+                        (target.height, target.width), -9999.0, dtype=np.float32,
+                    )
+                    coverage_values = np.full(
+                        (target.height, target.width), -9999.0, dtype=np.float32,
+                    )
                     reproject(
                         source=rasterio.band(source, 1),
-                        destination=rasterio.band(temperature_dst, 1),
+                        destination=temperature_values,
                         src_transform=source.transform,
                         src_crs=source.crs,
                         src_nodata=source.nodata,
@@ -208,7 +214,7 @@ def aggregate_landsat_lst_to_grid(
                     )
                     reproject(
                         source=rasterio.band(validity_src, 1),
-                        destination=rasterio.band(coverage_dst, 1),
+                        destination=coverage_values,
                         src_transform=validity_src.transform,
                         src_crs=validity_src.crs,
                         dst_transform=target.transform,
@@ -218,8 +224,6 @@ def aggregate_landsat_lst_to_grid(
                         init_dest_nodata=True,
                         num_threads=2,
                     )
-                    coverage_values = coverage_dst.read(1)
-                    temperature_values = temperature_dst.read(1)
                     coverage_valid = (
                         np.isfinite(coverage_values)
                         & (coverage_values >= 0)
