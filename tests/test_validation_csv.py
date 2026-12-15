@@ -388,3 +388,54 @@ def test_inspect_boundary_partition_cli_reports_overlaps_and_study_area_gaps(
     assert output["record_type"] == "polygon_partition_diagnostics"
     assert output["overlap_pair_count"] == 1
     assert output["study_area_comparison"]["gap_area_m2"] > 0
+
+
+def test_compile_data_quality_cli_writes_manifest_hash_and_review_gate(tmp_path, capsys):
+    import hashlib
+
+    from heatadapt.data_quality import REQUIRED_REPORT_CATEGORIES
+
+    manifest = tmp_path / "quality-manifest.json"
+    report_path = tmp_path / "reports" / "quality-report.json"
+    checks = [
+        {
+            "check_id": f"check-{category}",
+            "category": category,
+            "status": "passed",
+            "source_sha256": hashlib.sha256(category.encode()).hexdigest(),
+            "summary": f"Reviewed {category} evidence.",
+            "limitations": ["Source authority still requires independent confirmation."],
+            "reviewed_by": "reviewer",
+            "reviewed_at": "2026-11-23",
+        }
+        for category in REQUIRED_REPORT_CATEGORIES
+    ]
+    raw = json.dumps({"checks": checks}).encode()
+    manifest.write_bytes(raw)
+
+    exit_code = main([
+        "compile-data-quality",
+        str(manifest),
+        "--output",
+        str(report_path),
+    ])
+    printed = json.loads(capsys.readouterr().out)
+    saved = json.loads(report_path.read_text(encoding="utf-8"))
+
+    assert exit_code == 0
+    assert printed["overall_status"] == "ready_for_analysis"
+    assert saved["manifest_sha256"] == json.loads(json.dumps(hashlib.sha256(raw).hexdigest()))
+    assert saved["check_count"] == len(REQUIRED_REPORT_CATEGORIES)
+
+
+def test_compile_data_quality_cli_holds_when_required_checks_are_missing(
+    tmp_path, capsys
+):
+    manifest = tmp_path / "incomplete.json"
+    manifest.write_text('{"checks": []}', encoding="utf-8")
+
+    exit_code = main(["compile-data-quality", str(manifest)])
+    output = json.loads(capsys.readouterr().out)
+
+    assert exit_code == 1
+    assert output["overall_status"] == "hold"

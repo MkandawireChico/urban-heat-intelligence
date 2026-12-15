@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Literal
@@ -248,4 +250,156 @@ def assess_metadata(
             "particular analysis.",
             "No automated verification or promotion to the verified catalogue state occurs.",
         ),
+    )
+
+
+
+REQUIRED_REPORT_CATEGORIES = (
+    "boundary",
+    "raster_compatibility",
+    "provenance",
+    "temporal",
+    "units",
+    "coverage",
+    "analytical_fitness",
+)
+REPORT_STATUSES = {"passed", "review_required", "hold", "not_assessed"}
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+class UnifiedAssessmentError(ValueError):
+    """Invalid unified assessment manifest."""
+
+
+def compile_unified_assessment(
+    checks: Sequence[Mapping[str, object]],
+    *,
+    manifest_sha256: str | None = None,
+) -> dict[str, object]:
+    """Aggregate reviewed check attestations using conservative gate semantics.
+
+    This function does not inspect source files. Each check must identify the
+    SHA-256 of its supporting report. A passed check requires reviewer and date.
+    """
+    if not checks:
+        gate = "hold"
+    else:
+        gate = "ready_for_analysis"
+
+    ids: set[str] = set()
+    categories: set[str] = set()
+    records: list[dict[str, object]] = []
+    for index, raw in enumerate(checks):
+        check_id = raw.get("check_id")
+        category = raw.get("category")
+        status = raw.get("status")
+        digest = raw.get("source_sha256")
+        summary = raw.get("summary")
+        limitations = raw.get("limitations", [])
+        if not isinstance(check_id, str) or not check_id.strip():
+            raise UnifiedAssessmentError(f"Check {index + 1} requires check_id")
+        if check_id in ids:
+            raise UnifiedAssessmentError(f"Duplicate check_id: {check_id}")
+        ids.add(check_id)
+        if not isinstance(category, str) or category not in REQUIRED_REPORT_CATEGORIES:
+            raise UnifiedAssessmentError(f"Unsupported category: {category!r}")
+        if category in categories:
+            raise UnifiedAssessmentError(f"Duplicate category: {category}")
+        categories.add(category)
+        if not isinstance(status, str) or status not in REPORT_STATUSES:
+            raise UnifiedAssessmentError(f"Invalid status for {check_id}: {status!r}")
+        if not isinstance(digest, str) or not _SHA256_RE.fullmatch(digest):
+            raise UnifiedAssessmentError(f"Check {check_id} requires a lowercase SHA-256")
+        if not isinstance(summary, str) or not summary.strip():
+            raise UnifiedAssessmentError(f"Check {check_id} requires a summary")
+        if not isinstance(limitations, list) or any(
+            not isinstance(item, str) or not item.strip() for item in limitations
+        ):
+            raise UnifiedAssessmentError(f"Check {check_id} limitations must be text entries")
+
+        reviewer = raw.get("reviewed_by")
+        reviewed_at = raw.get("reviewed_at")
+        effective_status = status
+        review_note: str | None = None
+        if status == "passed":
+            if not isinstance(reviewer, str) or not reviewer.strip():
+                effective_status = "review_required"
+                review_note = "A passed check requires a named reviewer."
+            elif not isinstance(reviewed_at, str):
+                effective_status = "review_required"
+                review_note = "A passed check requires a review date."
+            else:
+                try:
+                    review_date = date.fromisoformat(reviewed_at)
+                except ValueError:
+                    effective_status = "review_required"
+                    review_note = "Review date must use YYYY-MM-DD."
+                else:
+                    if review_date > date.today():
+                        effective_status = "review_required"
+                        review_note = "Review date cannot be in the future."
+
+        if effective_status == "hold":
+            gate = "hold"
+        elif effective_status != "passed" and gate != "hold":
+            gate = "review_required"
+
+        records.append({
+            "check_id": check_id,
+            "category": category,
+            "status": effective_status,
+            "declared_status": status,
+            "source_sha256": digest,
+            "summary": summary.strip(),
+            "limitations": limitations,
+            "reviewed_by": reviewer.strip() if isinstance(reviewer, str) else None,
+            "reviewed_at": reviewed_at,
+            "review_note": review_note,
+        })
+
+    missing = sorted(set(REQUIRED_REPORT_CATEGORIES) - categories)
+    if missing and gate != "hold":
+        gate = "review_required"
+    if manifest_sha256 is not None and not _SHA256_RE.fullmatch(manifest_sha256):
+        raise UnifiedAssessmentError("Manifest SHA-256 must be 64 lowercase hexadecimal characters")
+
+    return {
+        "record_type": "unified_data_quality_assessment",
+        "overall_status": gate,
+        "required_categories": list(REQUIRED_REPORT_CATEGORIES),
+        "missing_categories": missing,
+        "check_count": len(records),
+        "status_counts": {
+            status: sum(record["status"] == status for record in records)
+            for status in ("passed", "review_required", "hold", "not_assessed")
+        },
+        "checks": records,
+        "manifest_sha256": manifest_sha256,
+        "limitations": [
+            "This report aggregates operator-supplied check attestations; it does not inspect source files.",
+            "A passed check depends on the quality of its reviewer, method and supporting report.",
+            "Spatial footprint coverage is not valid-pixel coverage or population coverage.",
+            "Satellite land-surface temperature is not air temperature or personal heat exposure.",
+            "A ready_for_analysis status is a screening gate, not scientific endorsement or catalogue promotion.",
+            "No source catalogue status is changed automatically.",
+        ],
+    }
+
+
+def compile_assessment_file(path: str) -> dict[str, object]:
+    """Read a JSON manifest, hash its exact bytes and compile its check records."""
+    from pathlib import Path
+    import json
+
+    source = Path(path)
+    raw_bytes = source.read_bytes()
+    try:
+        manifest = json.loads(raw_bytes)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise UnifiedAssessmentError(f"Invalid JSON manifest: {error}") from error
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("checks"), list):
+        raise UnifiedAssessmentError("Manifest must be an object with a checks array")
+    return compile_unified_assessment(
+        manifest["checks"],
+        manifest_sha256=hashlib.sha256(raw_bytes).hexdigest(),
     )

@@ -16,6 +16,50 @@ def test_health_endpoint_reports_service_only() -> None:
     assert response.json()["status"] == "ok"
 
 
+def test_database_health_endpoint_reports_connected_schema(monkeypatch) -> None:
+    monkeypatch.setattr("heatadapt.api.check_database_connection", lambda: None)
+
+    response = client.get("/health/database")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok", "database": "connected", "schema": "uhi"
+    }
+
+
+def test_database_health_endpoint_returns_safe_diagnostic(monkeypatch) -> None:
+    from heatadapt.postgres_store import DatabaseConnectionError
+
+    def unavailable():
+        raise DatabaseConnectionError("authentication_failed", "28P01")
+
+    monkeypatch.setattr("heatadapt.api.check_database_connection", unavailable)
+
+    response = client.get("/health/database")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == {
+        "message": "Database connection unavailable",
+        "reason": "authentication_failed",
+        "sqlstate": "28P01",
+    }
+
+
+def test_database_health_endpoint_does_not_expose_private_error(monkeypatch) -> None:
+    from heatadapt.postgres_store import DatabaseConnectionError
+
+    def unavailable():
+        raise DatabaseConnectionError("connection_failed", "08006")
+
+    monkeypatch.setattr("heatadapt.api.check_database_connection", unavailable)
+
+    response = client.get("/health/database")
+
+    assert response.status_code == 503
+    assert "password" not in response.text.lower()
+    assert "private connection detail" not in response.text
+
+
 def test_project_endpoint_includes_scientific_notice() -> None:
     response = client.get("/api/v1/project")
 
@@ -510,3 +554,139 @@ def test_geojson_intake_inventory_lists_pending_records_only(monkeypatch, tmp_pa
     assert payload["records"][0]["dataset_id"] == "blantyre-wards-test"
     assert payload["records"][0]["intake_status"] == "uploaded_pending_review"
     assert payload["records"][0]["catalogue_promoted"] is False
+
+
+def test_unified_data_quality_api_requires_all_seven_reviewed_categories() -> None:
+    import hashlib
+
+    from heatadapt.data_quality import REQUIRED_REPORT_CATEGORIES
+
+    checks = [
+        {
+            "check_id": f"api-{category}",
+            "category": category,
+            "status": "passed",
+            "source_sha256": hashlib.sha256(category.encode()).hexdigest(),
+            "summary": f"Reviewed {category} report.",
+            "limitations": ["Underlying source needs independent scrutiny."],
+            "reviewed_by": "independent reviewer",
+            "reviewed_at": "2026-11-23",
+        }
+        for category in REQUIRED_REPORT_CATEGORIES
+    ]
+
+    response = client.post("/api/v1/data-quality/compile", json={"checks": checks})
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["overall_status"] == "ready_for_analysis"
+    assert result["check_count"] == 7
+    assert result["missing_categories"] == []
+
+
+def test_unified_data_quality_api_blocks_missing_and_held_checks() -> None:
+    import hashlib
+
+    checks = [
+        {
+            "check_id": "boundary-review",
+            "category": "boundary",
+            "status": "hold",
+            "source_sha256": hashlib.sha256(b"boundary").hexdigest(),
+            "summary": "Boundary authority is unresolved.",
+            "limitations": ["Legal status not established."],
+        }
+    ]
+
+    response = client.post("/api/v1/data-quality/compile", json={"checks": checks})
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["overall_status"] == "hold"
+    assert "coverage" in result["missing_categories"]
+
+
+def test_unified_data_quality_api_rejects_duplicate_categories() -> None:
+    import hashlib
+
+    checks = [
+        {
+            "check_id": f"duplicate-{index}",
+            "category": "boundary",
+            "status": "review_required",
+            "source_sha256": hashlib.sha256(str(index).encode()).hexdigest(),
+            "summary": "Review remains pending.",
+            "limitations": [],
+        }
+        for index in range(2)
+    ]
+
+    response = client.post("/api/v1/data-quality/compile", json={"checks": checks})
+
+    assert response.status_code == 422
+
+
+
+
+def test_database_connection_classifies_operational_error_without_sqlstate() -> None:
+    import psycopg
+
+    from heatadapt.postgres_store import _database_error_reason
+
+    error = psycopg.OperationalError("connection failed")
+    assert error.sqlstate is None
+    assert _database_error_reason(error) == "connection_failed"
+
+
+def test_database_connection_classifies_libpq_operational_messages_safely() -> None:
+    import psycopg
+
+    from heatadapt.postgres_store import _database_error_reason
+
+    cases = {
+        "password authentication failed for user": "authentication_failed",
+        "could not translate host name to address": "dns_resolution_failed",
+        "connection timeout expired": "connection_timeout",
+        "connection refused": "connection_refused",
+        "SSL certificate verify failed": "ssl_error",
+    }
+    for message, expected in cases.items():
+        error = psycopg.OperationalError(message)
+        assert _database_error_reason(error) == expected
+
+
+
+def test_database_connection_classifies_programming_errors_safely() -> None:
+    import psycopg
+
+    from heatadapt.postgres_store import _database_error_reason
+
+    cases = {
+        "permission denied for schema uhi": "permission_denied",
+        'relation "uhi.application_records" does not exist': "required_table_missing",
+        'column "payloadx" does not exist': "database_column_missing",
+        "syntax error at or near SELECT": "sql_syntax_error",
+        "invalid connection option sslmode": "invalid_connection_option",
+        "invalid dsn missing parameter": "invalid_connection_string",
+        "unclassified driver issue": "database_programming_error",
+    }
+    for message, expected in cases.items():
+        error = psycopg.ProgrammingError(message)
+        assert error.sqlstate is None
+        assert _database_error_reason(error) == expected
+
+
+def test_database_connection_classifies_postgres_sqlstates() -> None:
+    import psycopg
+
+    from heatadapt.postgres_store import _database_error_reason
+
+    cases = [
+        (psycopg.errors.UndefinedTable, "required_table_missing"),
+        (psycopg.errors.UndefinedColumn, "database_column_missing"),
+        (psycopg.errors.SyntaxError, "sql_syntax_error"),
+        (psycopg.errors.InsufficientPrivilege, "permission_denied"),
+    ]
+    for error_class, expected in cases:
+        error = error_class("database operation failed")
+        assert _database_error_reason(error) == expected

@@ -111,3 +111,284 @@ The default SQLite path is development-only. Set `HEATADAPT_DECISION_DB` to a pe
 Scenario sensitivity outputs are attachable from the web workbench to proposed or active decision records. The exact request and response are stored under `method.parameters.scenario_sensitivity` as a new versioned audit event. The attached assumption is labelled `scenario_only` and `unvalidated`; no dataset provenance is inferred. Approved, rejected and superseded records cannot be edited in place.
 
 The equity workbench can append provisional, blocked or non-calculable metric assessments to an eligible decision record under `method.parameters.equity_assessments`. The full request and response are preserved. The attached assumption is labelled `user_supplied` and `unvalidated`; caller-declared review gates are not independently verified by the API.
+
+
+### Unified data-quality compilation
+
+`POST /api/v1/data-quality/compile` accepts a `checks` array containing reviewed attestations for boundary, raster compatibility, provenance, temporal consistency, units, coverage and analytical fitness. Each check includes a unique ID, status, supporting report SHA-256, summary and limitations. A passed check also requires a reviewer and ISO date.
+
+The endpoint returns independent check statuses, missing categories, status counts and an overall gate. Duplicate IDs or categories and malformed checks are rejected. Missing categories require review; any explicit hold takes precedence. The endpoint does not inspect source files, recompute supporting-report hashes or promote catalogue status.
+
+
+## Intervention portfolio optimisation
+
+`POST /api/v1/interventions/portfolio-optimise` accepts `{ "manifest": { ... } }` using the request structure in `schemas/intervention-portfolio-request.schema.json`. The endpoint returns eligible-candidate exclusions, the number of budget- and equity-constrained portfolios, and the Pareto frontier. Invalid assumptions return HTTP 422. Benefit values are analyst-supplied screening assumptions and the endpoint does not approve or select a project.
+
+
+## Intervention portfolio stress testing
+
+`POST /api/v1/interventions/portfolio-stress-test` accepts `{ "manifest": { ... } }` using `schemas/intervention-portfolio-stress.schema.json`. It returns each scenario's portfolio frontier, excluded candidates and exact-portfolio recurrence across declared scenarios. Invalid scenario assumptions return HTTP 422. Scenario recurrence is not a probability.
+
+
+
+## Intervention monitoring and evaluation
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/interventions/monitoring-assess` | Validate a monitoring plan and summarise dated observations |
+
+The request accepts `{ "manifest": { ... } }` using
+`schemas/intervention-monitoring-manifest.schema.json`. Each plan identifies
+the intervention, site, feasibility assessment, geography and boundary
+version. It may link to a decision record and evidence references.
+
+Indicators are classified as outputs or outcomes. Each declares a baseline,
+dated target, measurement method, source, collection frequency and responsible
+party. Missing baselines remain null. Observations preserve their dates,
+values, source references and verification state. A verified observation
+requires a named reviewer, but the API does not inspect source evidence.
+
+The endpoint does not calculate target attainment, infer intervention
+effectiveness, estimate cooling or health effects, or update decision and
+feasibility records. Invalid manifests return HTTP 422. See
+`docs/INTERVENTION_MONITORING.md`.
+
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/review` | Accept, reject or correct one observation with optimistic version control |
+
+The review body requires `action` (`accept`, `reject` or `correct`),
+`reviewer`, `notes` and `expected_version`. Corrections also require
+`corrected_value`, `corrected_source_reference` and `corrected_method`.
+Acceptance and rejection apply only to observations in
+`recorded_unverified` state. Corrections preserve the prior value and source
+details in correction history and reset the current observation to
+`recorded_unverified`. Each successful review appends a monitoring-plan
+version. The API rejects stale versions and blocks review when the existing
+hash chain fails verification.
+
+Acceptance and correction also require a `review_checklist` object with five
+boolean fields: `source_material_examined`, `site_and_date_match`,
+`indicator_and_unit_match`, `method_matches_indicator` and
+`transcription_reconciled`. All five must be true. The checklist is stored
+with the observation as a reviewer attestation; it does not mean the API
+inspected or authenticated the referenced source.
+
+The optional `reviewed_attachment_ids` array accepts up to 10 attachment IDs.
+Every selected file must belong to the exact plan, indicator and observation.
+The API re-reads each file and verifies its SHA-256 before recording the
+decision. The immutable observation version stores the attachment ID, filename,
+media type, checksum and checksum-verification timestamp. Missing, tampered,
+duplicate or unrelated attachment IDs block the review with HTTP 422.
+Correction history retains the attachment snapshots from the prior measurement.
+
+## Persistent intervention monitoring records
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/monitoring-plans` | Validate and create a plan as version 1 |
+| GET | `/api/v1/monitoring-plans` | List latest saved plan versions |
+| GET | `/api/v1/monitoring-plans/{plan_id}` | Retrieve one saved plan |
+| PUT | `/api/v1/monitoring-plans/{plan_id}` | Append a version using `expected_version` |
+| GET | `/api/v1/monitoring-plans/{plan_id}/history` | Retrieve immutable events and verify the hash chain |
+
+Create and update requests wrap the complete manifest in a `manifest` field.
+Updates also require `expected_version`. Stale writes and duplicate plan IDs
+return HTTP 409. Missing records return HTTP 404. Invalid manifests return
+HTTP 422.
+
+The SQLite database defaults to `data/intervention_monitoring.sqlite3`.
+Set `HEATADAPT_MONITORING_DB` to a persistent writable path in deployments.
+The application must back up this database and protect the API with
+authentication, role-based permissions, network controls and operational
+monitoring before production use. The current API does not implement user
+identity, per-site access control or record-level authorisation.
+
+Monitoring manifests support 1 to 50 indicators per plan and up to 500
+observations per indicator. Indicator IDs must be unique within a plan.
+Each indicator retains an independent output/outcome classification,
+measurement unit, baseline, target, and observation history. The assessment
+summary reports output and outcome counts separately. These are record-size
+limits, not recommendations for how many indicators a programme should use.
+
+## Monitoring alerts and reviewer dispositions
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/monitoring-alerts` | Generate follow-up and review prompts from latest saved plans |
+| GET | `/api/v1/monitoring-alert-reviews` | Return the latest saved disposition for each alert |
+| POST | `/api/v1/monitoring-alert-reviews` | Append a reviewer disposition for an active alert |
+
+The alert endpoint accepts an optional ISO date query parameter named
+`as_of` for reproducible screening. Alert types include missing measurement,
+overdue measurement, unverified observation and directional change review.
+Supported collection frequencies are explicit. Event-based and unknown
+frequencies are not assigned inferred due dates. Monthly and longer
+frequencies use approximate day intervals and require confirmation against
+the programme calendar.
+
+Directional change alerts compare consecutive observations against the
+indicator's declared preferred direction. They are review prompts, not
+statistical trend tests or evidence of intervention failure. Alerts do not
+calculate target attainment, cooling, exposure or health effects.
+
+Reviewer submissions require an active alert ID, plan and indicator IDs,
+disposition (`reviewed`, `action_required` or `not_applicable`), reviewer
+name and notes. Each submission is appended to SQLite. The read endpoint
+returns the latest disposition per alert. The alert itself remains active
+while its underlying condition persists.
+
+The current API does not authenticate reviewers or enforce permissions.
+These records are traceable operator entries, not independently authenticated
+approvals. Protect the endpoints before operational deployment.
+
+## Monitoring CSV import and reconciliation
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/monitoring-imports/preview` | Upload and validate a CSV without changing a monitoring plan |
+| GET | `/api/v1/monitoring-imports/{batch_id}` | Retrieve the persisted preview and batch status |
+| POST | `/api/v1/monitoring-imports/{batch_id}/commit` | Append selected valid rows after named reviewer approval |
+
+The preview endpoint accepts a multipart `.csv` upload. Files must use UTF-8
+and must not exceed 5 MiB or 1,000 observation rows. Required columns are
+`plan_id`, `indicator_id`, `date`, `value`, `source_reference` and
+`verification_method`. The optional column is `notes`. One batch is limited
+to one existing plan.
+
+Each row is matched to the saved plan and indicator. The preview reports
+unknown plan or indicator IDs, invalid dates and numeric values, duplicate
+plan/indicator/date keys within the file, and dates already present in the
+saved indicator history. Extra cells are rejected. The preview stores the
+CSV SHA-256, row-level findings and plan version in the monitoring database.
+Preview does not modify monitoring observations.
+
+The commit request supplies selected CSV row numbers, the plan version
+captured by preview, a reviewer name and an approval note. The API rejects
+invalid selections, reused batches and plan versions changed since preview.
+A successful commit appends a new monitoring plan version and marks the
+import batch as consumed. The batch stores the reviewer name, approval note
+and commit timestamp.
+
+Imported observations always enter as `recorded_unverified`. Import approval
+is not measurement verification. A reviewer must separately inspect the
+source evidence and use the monitoring record workflow to mark an observation
+verified. The CSV does not accept a verification-status field, preventing an
+upload from self-certifying observations.
+
+Reviewer names are operator-entered. The current API does not authenticate
+the person or enforce permissions. Protect these endpoints before operational
+deployment.
+The observation append and batch-consumption update execute in one SQLite
+transaction. The imported observation's verification method retains the batch
+ID and CSV SHA-256, while its notes retain the operator-entered approval
+identity and note inside the hash-chained monitoring version. These entries
+are still operator-supplied and are not authenticated signatures. Do not
+upload personal or sensitive information.
+When the file offers more rows than the indicator's remaining 500-observation
+capacity, the preview includes a capacity warning and leaves otherwise valid
+rows selectable. Commit rechecks the selected row count and rejects an
+over-capacity selection without changing the plan.
+### Observation review
+
+`POST /api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/review`
+
+Request fields: `action` (`accept`, `reject`, or `correct`), `reviewer`,
+`notes`, and `expected_version`. Corrections also require
+`corrected_value`, `corrected_source_reference`, and `corrected_method`.
+The route checks the current plan version and existing hash-chain integrity
+before applying a review. Every successful review appends a new monitoring
+version. Corrections preserve the prior value, source, method and verification
+state, then reset the corrected observation to unverified. Rejected values are
+retained and excluded from verified counts. Reviewer names are operator
+supplied and are not authenticated identities.
+ 
+
+
+Acceptance and correction requests must include a `review_checklist` object
+with five boolean attestations: `source_material_examined`,
+`site_and_date_match`, `indicator_and_unit_match`,
+`method_matches_indicator`, and `transcription_reconciled`. All five must
+be true. Rejection requires a reviewer and reason but does not require a
+passing checklist. Ordinary plan creation and updates accept only new
+recorded-unverified observations and cannot alter or remove existing
+observations; use the dedicated review route for verification and correction.
+The evidence integrity report also verifies the attachment metadata event
+chain. Each registration appends a metadata snapshot and SHA-256 event hash.
+The report distinguishes missing events, invalid chains, metadata mismatches
+and orphan events from file-content checksum failures. Metadata and event
+records share one SQLite database, so this is tamper-evident history rather
+than protection against database replacement.
+ 
+
+
+
+## Monitoring audit package export
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/monitoring-plans/{plan_id}/audit-export` | Download a ZIP audit package for one saved monitoring plan |
+
+The version 1.2 ZIP contains the current manifest and assessment, append-only plan history, observation reviewer decisions and checklists, correction history, reviewed attachment references, latest alert-review dispositions, plan-scoped CSV import batches and previews, attachment metadata, a plan-level integrity report and checksum-verified source files. Import batches are captured from the same SQLite snapshot as the plan record and alert reviews. The original CSV bytes are not retained, so the export preserves the saved preview and checksum but cannot recompute the checksum against the original file. Attachments with missing or mismatched stored bytes are recorded with an omission reason and are not included as intact source material.
+
+The export manifest records the plan version, record hash, hash-chain verification result, included attachment count and SHA-256 hashes for package entries. `SHA256SUMS.txt` includes the export manifest checksum. The attachment payload limit is 100 MiB per plan. A larger export returns HTTP 409.
+
+The package is a point-in-time snapshot, not an atomic database lock or independent audit opinion. The export preserves reviewer-entered names but does not authenticate identities. Attachment inclusion does not change observation verification status. Checksums establish byte integrity, not authenticity, authorship, measurement accuracy or intervention effectiveness.
+
+
+## Monitoring PDF report
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/monitoring-plans/{plan_id}/report.pdf` | Download a generated PDF report for one saved plan |
+
+The report is built from the latest saved manifest and assessment, full append-only version history, plan-scoped attachment integrity results and alert-review dispositions. It distinguishes verified, recorded-unverified and rejected observations; retains original units, source references, baselines and targets; and lists reviewer decisions and corrections.
+
+Target attainment is explicitly not assessed. The report does not infer intervention effectiveness, cooling, heat-exposure reduction or health impact. The evidence integrity summary is point-in-time and does not establish source authenticity or measurement accuracy. The endpoint returns `application/pdf` with `Cache-Control: no-store`.
+The downloaded ZIP can be checked offline with
+`heatadapt-verify-monitoring-export package.zip`. The verifier checks ZIP
+entry safety, SHA-256 coverage, attachment manifest references and recomputes
+the plan history hash chain. Exit code 0 means checksums and history verified;
+exit code 2 means package checksums passed but plan history requires review;
+exit code 1 means package verification failed. The checksum list is inside the
+package and is not a digital signature or proof of package authorship.
+
+
+### Monitoring report consistency
+
+`GET /api/v1/monitoring-plans/{plan_id}/report-consistency` returns a frozen plan snapshot identity, record version/hash, version-history verification, observation verification counts, and attachment checksum/content/metadata integrity states. It flags attachment references no longer linked to an observation.
+
+Both `GET /api/v1/monitoring-plans/{plan_id}/report.pdf` and `GET /api/v1/monitoring-plans/{plan_id}/audit-export` return `X-Monitoring-Snapshot-ID`, `X-Monitoring-Record-Version` and `X-Monitoring-Record-Hash`. The PDF includes snapshot identity in its metadata table. The ZIP export manifest includes snapshot identity and capture time. Matching IDs identify the same plan revision and event history.
+
+The plan record and history are read in one SQLite transaction. Attachment evidence is stored separately and checked in a separate read, so the endpoint does not promise a cross-database atomic snapshot. No CSV report endpoint is included. Snapshot identifiers and checksums are not digital signatures.
+
+
+### Independent report and export verification
+
+The audit ZIP verifier independently recomputes the snapshot ID from the current record identity, ordered version-event hashes, latest alert-review dispositions and plan-scoped import batches. It validates alert-review plan and indicator references, dispositions and timestamps. It checks import-batch identity, preview checksum linkage and pending/committed metadata. It also checks verified and rejected observation totals against the exported assessment summary. A checksum-correct archive with an inconsistent snapshot, cross-plan record or observation count is rejected.
+
+PDF document metadata includes the plan ID, snapshot ID, record version and record hash. The API consistency response includes assessment-count mismatches. These checks provide internal consistency evidence only, not a digital signature or source-authenticity proof.
+
+The snapshot ID also includes the captured latest alert-review dispositions. The ZIP verifier recomputes this component from `audit/reviewer-decisions.json`, so a modified reviewer-disposition inventory invalidates the snapshot identity even if plan version and history hashes remain unchanged.
+
+Monitoring report endpoints expose three identity headers: `X-Monitoring-Snapshot-ID`, `X-Monitoring-Evidence-Snapshot-ID` and `X-Monitoring-Report-Snapshot-ID`. The PDF metadata and ZIP export manifest carry the same identifiers. Evidence metadata and event rows are captured in one evidence-database read transaction. File bytes are read and hashed once; ZIP assembly uses the captured bytes. The ZIP verifier recomputes the evidence inventory digest and combined report identity. The plan and evidence databases remain separate transactional stores, so this contract does not claim a globally atomic snapshot.
+
+
+### Evidence attachment upload concurrency
+
+`POST /api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/evidence`
+
+The multipart form requires `expected_version` alongside the file, source description and uploader name. The client must submit the plan version displayed when the attachment form was loaded. A stale version returns HTTP 409 and creates no attachment metadata record. Reload the plan before retrying. The server also rechecks the plan fingerprint during registration to detect a revision that races with the upload. These checks do not create a transaction spanning the monitoring database, evidence database and filesystem.
+
+
+A committed CSV import stores a receipt in its saved preview within the same transaction as the plan version event and batch status update. The receipt records the resulting plan version, event hash, selected row numbers and imported observation count. Audit export verification reconciles each selected row against the observation content in the matching immutable plan-history event. Imported observations must remain `recorded_unverified`. The verifier checks the batch marker, CSV checksum reference, date, value and source reference. This establishes record linkage, not source authenticity or measurement validity.
+
+
+Staged CSV import previews expire 30 days after creation. The preview response and `GET /api/v1/monitoring-imports/{batch_id}` include `expires_at`; the detail endpoint reports an overdue pending batch as `expired`. The commit endpoint checks expiry again inside the database write transaction and returns HTTP 409 for an expired batch. Create a fresh preview against the current plan version instead. Expired previews are retained for audit and are not automatically deleted.
+
+
+Cancel a pending CSV preview with `POST /api/v1/monitoring-imports/{batch_id}/cancel` and JSON fields `reviewer` and `reason`. Both fields are required. The response includes `cancelled_at`, `cancelled_by` and `cancellation_reason`. The endpoint returns HTTP 409 for a previously cancelled, committed or expired batch. Cancellation preserves the preview and does not modify the monitoring plan version or observations. Reviewer identity is entered by the caller and is not authenticated by the current API.
+
+
+A pending import preview is returned with status `superseded` when its captured `preview.plan_version` no longer matches the current monitoring plan version. This state is derived at read time and retained in frozen audit snapshots. Committing a superseded preview returns HTTP 409; upload a new preview against the current plan version.

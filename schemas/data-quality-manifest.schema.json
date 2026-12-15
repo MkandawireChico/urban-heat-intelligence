@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://urban-heat-intelligence.local/schemas/data-quality-manifest.schema.json",
+  "title": "Unified data quality assessment manifest",
+  "description": "Operator-supplied, independently reviewed check attestations. This schema does not validate the underlying data.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["checks"],
+  "properties": {
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["check_id", "category", "status", "source_sha256", "summary", "limitations"],
+        "properties": {
+          "check_id": {"type": "string", "minLength": 1},
+          "category": {
+            "type": "string",
+            "enum": ["boundary", "raster_compatibility", "provenance", "temporal", "units", "coverage", "analytical_fitness"]
+          },
+          "status": {"type": "string", "enum": ["passed", "review_required", "hold", "not_assessed"]},
+          "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "summary": {"type": "string", "minLength": 1},
+          "limitations": {"type": "array", "items": {"type": "string", "minLength": 1}},
+          "reviewed_by": {"type": "string", "minLength": 1},
+          "reviewed_at": {"type": "string", "format": "date"}
+        }
+      }
+    }
+  }
+}

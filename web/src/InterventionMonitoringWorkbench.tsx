@@ -1,0 +1,642 @@
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import { Activity, AlertCircle, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import MonitoringImportWorkbench from "./MonitoringImportWorkbench";
+import ObservationReviewWorkbench from "./ObservationReviewWorkbench";
+
+type Observation = {
+  date: string;
+  value: number;
+  verification_status: "recorded_unverified" | "verified" | "rejected";
+  source_reference: string;
+  verification_method: string;
+  verified_by: string | null;
+  notes: string | null;
+};
+type Assessment = {
+  status: string;
+  plan_id: string;
+  intervention_id: string;
+  site_id: string;
+  indicators: Array<{
+    indicator_id: string;
+    indicator_type: "output" | "outcome";
+    name: string;
+    unit: string;
+    baseline: { date: string | null; value: number | null; status: string };
+    target: { date: string; value: number; rationale: string };
+    observations: Observation[];
+    latest_observation: Observation | null;
+    progress_status: string;
+    observation_count: number;
+    verified_observation_count: number;
+    target_attainment: string;
+  }>;
+  summary: {
+    indicator_count: number;
+    output_indicator_count: number;
+    outcome_indicator_count: number;
+    indicators_with_observations: number;
+    verified_observation_count: number;
+  };
+  limitations: string[];
+};
+type ExtraIndicator = {
+  indicator_id: string; indicator_type: "output" | "outcome"; name: string; unit: string;
+  measurement_method: string; data_source: string; collection_frequency: string;
+  responsible_party: string; target_direction: "higher" | "lower" | "monitor_only";
+  baseline_status: "measured" | "unavailable" | "not_applicable";
+  baseline_date: string; baseline_value: string; baseline_source: string;
+  target_date: string; target_value: string; target_rationale: string;
+  observations: Observation[];
+  draft_date: string; draft_value: string; draft_source: string;
+  draft_method: string; draft_status: "recorded_unverified";
+};
+
+function emptyExtraIndicator(index: number): ExtraIndicator {
+  return {
+    indicator_id: `IND-${Date.now()}-${index}`, indicator_type: "output",
+    name: "", unit: "", measurement_method: "", data_source: "",
+    collection_frequency: "Monthly", responsible_party: "", target_direction: "higher",
+    baseline_status: "unavailable", baseline_date: "", baseline_value: "",
+    baseline_source: "", target_date: "", target_value: "", target_rationale: "",
+    observations: [], draft_date: today, draft_value: "", draft_source: "",
+    draft_method: "", draft_status: "recorded_unverified",
+  };
+}
+
+type MonitoringRecord = { plan_id: string; version: number; record_hash: string; manifest: Record<string, unknown>; assessment: Assessment };
+type HistoryEvent = { version: number; action: string; recorded_at: string; event_hash: string; assessment: Assessment };
+type HistoryItem = { id: number; savedAt: string; assessment: Assessment };
+type MonitoringAlert = {
+  alert_id: string; alert_type: string; severity: "follow_up" | "review";
+  plan_id: string; site_id: string; indicator_id: string; indicator_name: string;
+  observed_date: string | null; message: string; recommended_action: string;
+  is_effectiveness_finding: false;
+};
+type AlertReview = {
+  alert_id: string; disposition: "reviewed" | "action_required" | "not_applicable";
+  reviewer: string; notes: string; reviewed_at: string;
+};
+type AlertDraft = {
+  disposition: "reviewed" | "action_required" | "not_applicable";
+  reviewer: string; notes: string;
+};
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+
+const today = new Date().toISOString().slice(0, 10);
+
+export default function InterventionMonitoringWorkbench() {
+  const [planId, setPlanId] = useState(() => `monitoring-${Date.now()}`);
+  const [interventionId, setInterventionId] = useState("");
+  const [siteId, setSiteId] = useState("");
+  const [decisionId, setDecisionId] = useState("");
+  const [feasibilityId, setFeasibilityId] = useState("");
+  const [geography, setGeography] = useState("Blantyre, Malawi");
+  const [boundaryVersion, setBoundaryVersion] = useState("");
+  const [evidenceRefs, setEvidenceRefs] = useState("");
+  const [indicatorId, setIndicatorId] = useState("OUT-01");
+  const [indicatorType, setIndicatorType] = useState<"output" | "outcome">("output");
+  const [name, setName] = useState("");
+  const [unit, setUnit] = useState("");
+  const [method, setMethod] = useState("");
+  const [source, setSource] = useState("");
+  const [frequency, setFrequency] = useState("Monthly");
+  const [responsible, setResponsible] = useState("");
+  const [direction, setDirection] = useState("higher");
+  const [baselineStatus, setBaselineStatus] = useState<"measured" | "unavailable" | "not_applicable">("unavailable");
+  const [baselineDate, setBaselineDate] = useState("");
+  const [baselineValue, setBaselineValue] = useState("");
+  const [baselineSource, setBaselineSource] = useState("");
+  const [targetDate, setTargetDate] = useState("");
+  const [targetValue, setTargetValue] = useState("");
+  const [targetRationale, setTargetRationale] = useState("");
+  const [observationDate, setObservationDate] = useState(today);
+  const [observationValue, setObservationValue] = useState("");
+  const [observationSource, setObservationSource] = useState("");
+  const [verificationMethod, setVerificationMethod] = useState("");
+  const [observationNotes, setObservationNotes] = useState("");
+  const [observations, setObservations] = useState<Observation[]>([]);
+  const [extraIndicators, setExtraIndicators] = useState<ExtraIndicator[]>([]);
+  const [assessment, setAssessment] = useState<Assessment | null>(null);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [records, setRecords] = useState<MonitoringRecord[]>([]);
+  const [selectedTrend, setSelectedTrend] = useState("");
+  const [monitoringAlerts, setMonitoringAlerts] = useState<MonitoringAlert[]>([]);
+  const [alertReviews, setAlertReviews] = useState<AlertReview[]>([]);
+  const [alertDrafts, setAlertDrafts] = useState<Record<string, AlertDraft>>({});
+  const [reviewBusy, setReviewBusy] = useState("");
+
+  const [currentVersion, setCurrentVersion] = useState<number | null>(null);
+  const [currentHash, setCurrentHash] = useState("");
+  const [auditHistory, setAuditHistory] = useState<HistoryEvent[]>([]);
+  const [storageError, setStorageError] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/v1/monitoring-plans`)
+      .then(response => {
+        if (!response.ok) throw new Error("Persistent monitoring records are unavailable.");
+        return response.json() as Promise<MonitoringRecord[]>;
+      })
+      .then(data => { if (active) setRecords(data); })
+      .catch(reason => { if (active) setStorageError(reason instanceof Error ? reason.message : "Monitoring storage unavailable."); });
+    return () => { active = false; };
+  }, []);
+
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch(`${API_BASE}/api/v1/monitoring-alerts`),
+      fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+    ]).then(async ([alertsResponse, reviewsResponse]) => {
+      if (!alertsResponse.ok || !reviewsResponse.ok) throw new Error("Monitoring alert register is unavailable.");
+      const alertPayload = await alertsResponse.json() as {alerts: MonitoringAlert[]};
+      const reviewPayload = await reviewsResponse.json() as AlertReview[];
+      if (active) { setMonitoringAlerts(alertPayload.alerts); setAlertReviews(reviewPayload); }
+    }).catch(reason => {
+      if (active) setStorageError(reason instanceof Error ? reason.message : "Monitoring alerts unavailable.");
+    });
+    return () => { active = false; };
+  }, []);
+
+
+  async function submitAlertReview(alert: MonitoringAlert) {
+    const draft = alertDrafts[alert.alert_id] ?? {disposition:"reviewed" as const, reviewer:"", notes:""};
+    if (!draft.reviewer.trim() || !draft.notes.trim()) {
+      setError("Enter the reviewer and a review note before saving an alert disposition.");
+      return;
+    }
+    setReviewBusy(alert.alert_id); setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`, {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({
+          alert_id: alert.alert_id, plan_id: alert.plan_id,
+          indicator_id: alert.indicator_id, disposition: draft.disposition,
+          reviewer: draft.reviewer.trim(), notes: draft.notes.trim(),
+        }),
+      });
+      const payload = await response.json() as AlertReview | {detail?: string};
+      if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Unable to save alert review.");
+      const [reviewsResponse, alertsResponse] = await Promise.all([
+        fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+        fetch(`${API_BASE}/api/v1/monitoring-alerts`),
+      ]);
+      if (reviewsResponse.ok) setAlertReviews(await reviewsResponse.json() as AlertReview[]);
+      if (alertsResponse.ok) setMonitoringAlerts((await alertsResponse.json() as {alerts: MonitoringAlert[]}).alerts);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to save alert review.");
+    } finally {
+      setReviewBusy("");
+    }
+  }
+
+  function startNewPlan() {
+    setPlanId(`monitoring-${Date.now()}`);
+    setInterventionId(""); setSiteId(""); setDecisionId(""); setFeasibilityId("");
+    setGeography("Blantyre, Malawi"); setBoundaryVersion(""); setEvidenceRefs("");
+    setIndicatorId("OUT-01"); setIndicatorType("output"); setName(""); setUnit("");
+    setMethod(""); setSource(""); setFrequency("Monthly"); setResponsible("");
+    setDirection("higher"); setBaselineStatus("unavailable"); setBaselineDate("");
+    setBaselineValue(""); setBaselineSource(""); setTargetDate(""); setTargetValue("");
+    setTargetRationale(""); setObservations([]); setExtraIndicators([]); setAssessment(null);
+    setCurrentVersion(null); setCurrentHash(""); setAuditHistory([]); setError(""); setStorageError("");
+  }
+
+  async function loadSavedPlan(planIdToLoad: string) {
+    setError("");
+    setStorageError("");
+    try {
+      const [recordResponse, historyResponse] = await Promise.all([
+        fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}`),
+        fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}/history`),
+      ]);
+      if (!recordResponse.ok || !historyResponse.ok) throw new Error("Unable to retrieve the selected monitoring plan.");
+      const record = await recordResponse.json() as MonitoringRecord;
+      const audit = await historyResponse.json() as { verified: boolean; events: HistoryEvent[] };
+      const manifest = record.manifest as {
+        intervention_id: string; site_id: string; decision_id: string | null;
+        feasibility_assessment_id: string; geography: string; boundary_version: string;
+        evidence_references: string[];
+        indicators: Array<{
+          indicator_id: string; indicator_type: "output" | "outcome"; name: string;
+          unit: string; measurement_method: string; data_source: string;
+          collection_frequency: string; responsible_party: string;
+          target_direction: string;
+          baseline: { status: "measured" | "unavailable" | "not_applicable"; date: string | null; value: number | null; source_reference: string | null };
+          target: { date: string; value: number; rationale: string };
+          observations: Observation[];
+        }>;
+      };
+      const indicator = manifest.indicators[0];
+      if (!indicator) throw new Error("The saved plan contains no indicator.");
+      setPlanId(record.plan_id); setInterventionId(manifest.intervention_id);
+      setSiteId(manifest.site_id); setDecisionId(manifest.decision_id ?? "");
+      setFeasibilityId(manifest.feasibility_assessment_id); setGeography(manifest.geography);
+      setBoundaryVersion(manifest.boundary_version); setEvidenceRefs(manifest.evidence_references.join("\n"));
+      setIndicatorId(indicator.indicator_id); setIndicatorType(indicator.indicator_type);
+      setName(indicator.name); setUnit(indicator.unit); setMethod(indicator.measurement_method);
+      setSource(indicator.data_source); setFrequency(indicator.collection_frequency);
+      setResponsible(indicator.responsible_party); setDirection(indicator.target_direction);
+      setBaselineStatus(indicator.baseline.status); setBaselineDate(indicator.baseline.date ?? "");
+      setBaselineValue(indicator.baseline.value === null ? "" : String(indicator.baseline.value));
+      setBaselineSource(indicator.baseline.source_reference ?? "");
+      setTargetDate(indicator.target.date); setTargetValue(String(indicator.target.value));
+      setTargetRationale(indicator.target.rationale); setObservations(indicator.observations);
+      setExtraIndicators(manifest.indicators.slice(1).map((item, index) => ({
+        ...emptyExtraIndicator(index + 2),
+        indicator_id: item.indicator_id, indicator_type: item.indicator_type,
+        name: item.name, unit: item.unit, measurement_method: item.measurement_method,
+        data_source: item.data_source, collection_frequency: item.collection_frequency,
+        responsible_party: item.responsible_party,
+        target_direction: item.target_direction as ExtraIndicator["target_direction"],
+        baseline_status: item.baseline.status, baseline_date: item.baseline.date ?? "",
+        baseline_value: item.baseline.value === null ? "" : String(item.baseline.value),
+        baseline_source: item.baseline.source_reference ?? "",
+        target_date: item.target.date, target_value: String(item.target.value),
+        target_rationale: item.target.rationale, observations: item.observations,
+      })));
+      setAssessment(record.assessment); setCurrentVersion(record.version); setCurrentHash(record.record_hash);
+      setAuditHistory(audit.events); setHistory([]);
+      if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load monitoring plan.");
+    }
+  }
+
+  const analytics = useMemo(() => {
+    const indicators = records.flatMap(record => record.assessment.indicators.map(indicator => ({
+      ...indicator, plan_id: record.plan_id, site_id: record.assessment.site_id,
+      intervention_id: record.assessment.intervention_id, version: record.version,
+    })));
+    const observations = indicators.flatMap(indicator => indicator.observations.map(row => ({
+      ...row, plan_id: indicator.plan_id, indicator_id: indicator.indicator_id,
+      indicator_name: indicator.name, unit: indicator.unit,
+    })));
+    const verified = observations.filter(row => row.verification_status === "verified").length;
+    const sites = new Set(indicators.map(row => `${row.intervention_id}::${row.site_id}`)).size;
+    const missingBaselines = indicators.filter(row => row.baseline.value === null).length;
+    const withoutObservations = indicators.filter(row => row.observations.length === 0).length;
+    const keys = indicators.map(row => `${row.plan_id}::${row.indicator_id}`);
+    const selectedKey = keys.includes(selectedTrend) ? selectedTrend : keys[0] ?? "";
+    const selected = indicators.find(row => `${row.plan_id}::${row.indicator_id}` === selectedKey) ?? null;
+    const series = selected ? [
+      ...(selected.baseline.value === null ? [] : [{date: selected.baseline.date ?? "Baseline", value: selected.baseline.value, label: "Baseline"}]),
+      ...selected.observations.map(row => ({date: row.date, value: row.value, label: row.verification_status})),
+    ].sort((left, right) => left.date === "Baseline" ? -1 : right.date === "Baseline" ? 1 : left.date.localeCompare(right.date)) : [];
+    const values = [...series.map(row => row.value), ...(selected ? [selected.target.value] : [])];
+    const min = values.length ? Math.min(...values) : 0;
+    const max = values.length ? Math.max(...values) : 1;
+    const pad = max === min ? Math.max(Math.abs(max) * 0.1, 1) : (max - min) * 0.12;
+    const low = min - pad, high = max + pad;
+    const points = series.map((row, index) => ({
+      ...row, x: series.length < 2 ? 50 : 50 + index * 500 / (series.length - 1),
+      y: 180 - ((row.value - low) / (high - low)) * 145,
+    }));
+    const targetY = selected ? 180 - ((selected.target.value - low) / (high - low)) * 145 : 0;
+    return {
+      indicators, observations, verified, sites, missingBaselines, withoutObservations,
+      selectedKey, selected, points, targetY,
+      verificationRate: observations.length ? verified / observations.length * 100 : null,
+    };
+  }, [records, selectedTrend]);
+  function exportMonitoringCsv() {
+    const rows: Array<Array<string | number>> = [["plan_id","site_id","intervention_id","indicator_id","indicator_name","indicator_type","unit","baseline_status","baseline_date","baseline_value","target_date","target_value","observation_date","observation_value","verification_status","source_reference","verification_method","verified_by","record_version"]];
+    for (const record of records) {
+      for (const indicator of record.assessment.indicators) {
+        if (!indicator.observations.length) {
+          rows.push([record.plan_id,record.assessment.site_id,record.assessment.intervention_id,indicator.indicator_id,indicator.name,indicator.indicator_type,indicator.unit,indicator.baseline.status,indicator.baseline.date ?? "",indicator.baseline.value ?? "",indicator.target.date,indicator.target.value,"","","","","","",record.version]);
+        } else {
+          for (const observation of indicator.observations) rows.push([record.plan_id,record.assessment.site_id,record.assessment.intervention_id,indicator.indicator_id,indicator.name,indicator.indicator_type,indicator.unit,indicator.baseline.status,indicator.baseline.date ?? "",indicator.baseline.value ?? "",indicator.target.date,indicator.target.value,observation.date,observation.value,observation.verification_status,observation.source_reference,observation.verification_method,observation.verified_by ?? "",record.version]);
+        }
+      }
+    }
+    const csv = rows.map(row => row.map(value => {
+      const raw = typeof value === "string" && /^[\s]*[=+\-@]/.test(value) ? `\'${value}` : String(value ?? "");
+      return `"${raw.replaceAll('"', '""')}"`;
+    }).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = "urban-heat-monitoring-report.csv";
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function refreshAfterObservationReview() {
+    const recordsResponse = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
+    if (recordsResponse.ok) {
+      setRecords(await recordsResponse.json() as MonitoringRecord[]);
+    }
+    if (currentVersion === null) return;
+    const [recordResponse, historyResponse] = await Promise.all([
+      fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}`),
+      fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/history`),
+    ]);
+    if (!recordResponse.ok || !historyResponse.ok) return;
+    const record = await recordResponse.json() as MonitoringRecord;
+    const audit = await historyResponse.json() as { verified: boolean; events: HistoryEvent[] };
+    setAssessment(record.assessment);
+    setCurrentVersion(record.version);
+    setCurrentHash(record.record_hash);
+    setAuditHistory(audit.events);
+    if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
+  }
+
+  const progressLabel = useMemo(() => {
+    if (!observations.length) return "No observations recorded";
+    const verified = observations.filter(row => row.verification_status === "verified").length;
+    return `${observations.length} observations · ${verified} verified`;
+  }, [observations]);
+
+
+  async function compileAssessment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setStorageError("");
+    setAssessment(null);
+    setBusy(true);
+    const baseline = baselineStatus === "measured"
+      ? { status: baselineStatus, date: baselineDate, value: Number(baselineValue), source_reference: baselineSource.trim() }
+      : { status: baselineStatus, date: null, value: null, source_reference: null };
+    const indicators = [{
+      indicator_id: indicatorId.trim(),
+      indicator_type: indicatorType,
+      name: name.trim(),
+      unit: unit.trim(),
+      measurement_method: method.trim(),
+      data_source: source.trim(),
+      collection_frequency: frequency.trim(),
+      responsible_party: responsible.trim(),
+      target_direction: direction,
+      baseline,
+      target: { date: targetDate, value: Number(targetValue), rationale: targetRationale.trim() },
+      observations,
+    }, ...extraIndicators.map(item => ({
+      indicator_id: item.indicator_id.trim(),
+      indicator_type: item.indicator_type,
+      name: item.name.trim(),
+      unit: item.unit.trim(),
+      measurement_method: item.measurement_method.trim(),
+      data_source: item.data_source.trim(),
+      collection_frequency: item.collection_frequency.trim(),
+      responsible_party: item.responsible_party.trim(),
+      target_direction: item.target_direction,
+      baseline: item.baseline_status === "measured"
+        ? { status: item.baseline_status, date: item.baseline_date, value: Number(item.baseline_value), source_reference: item.baseline_source.trim() }
+        : { status: item.baseline_status, date: null, value: null, source_reference: null },
+      target: { date: item.target_date, value: Number(item.target_value), rationale: item.target_rationale.trim() },
+      observations: item.observations,
+    }))];
+    const manifest = {
+      schema_version: "1.0",
+      plan_id: planId.trim(),
+      intervention_id: interventionId.trim(),
+      site_id: siteId.trim(),
+      decision_id: decisionId.trim() || null,
+      feasibility_assessment_id: feasibilityId.trim(),
+      geography: geography.trim(),
+      boundary_version: boundaryVersion.trim(),
+      evidence_references: evidenceRefs.split("\n").map(value => value.trim()).filter(Boolean),
+      indicators,
+    };
+    try {
+      const response = await fetch(
+        currentVersion === null
+          ? `${API_BASE}/api/v1/monitoring-plans`
+          : `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId.trim())}`,
+        {
+          method: currentVersion === null ? "POST" : "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(currentVersion === null
+            ? { manifest }
+            : { manifest, expected_version: currentVersion }),
+        },
+      );
+      const payload = await response.json() as MonitoringRecord | { detail?: string };
+      if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Monitoring record save failed.");
+      const saved = payload as MonitoringRecord;
+      setAssessment(saved.assessment);
+      setCurrentVersion(saved.version); setCurrentHash(saved.record_hash);
+      setRecords(items => [saved, ...items.filter(item => item.plan_id !== saved.plan_id)]);
+      const [alertsResponse, reviewsResponse] = await Promise.all([
+        fetch(`${API_BASE}/api/v1/monitoring-alerts`),
+        fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+      ]);
+      if (alertsResponse.ok) setMonitoringAlerts((await alertsResponse.json() as {alerts: MonitoringAlert[]}).alerts);
+      if (reviewsResponse.ok) setAlertReviews(await reviewsResponse.json() as AlertReview[]);
+
+      const historyResponse = await fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(saved.plan_id)}/history`);
+      if (historyResponse.ok) {
+        const audit = await historyResponse.json() as { events: HistoryEvent[]; verified: boolean };
+        setAuditHistory(audit.events);
+        if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
+      }
+      setHistory(items => [{ id: Date.now(), savedAt: new Date().toLocaleString(), assessment: saved.assessment }, ...items]);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Monitoring service unavailable.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="panel monitoring-workbench">
+    <div className="quality-heading">
+      <div><span className="quality-eyebrow">IMPLEMENTATION ACCOUNTABILITY</span><h2>Intervention monitoring</h2><p>Define indicators, record baselines and targets, then track dated observations for a specific site.</p></div>
+      <div className="quality-heading-icon"><Activity size={19}/></div>
+    </div>
+    <div className="quality-caveat"><ShieldAlert size={17}/><span>Plans and observations are operator supplied. A monitoring record does not prove delivery or effectiveness. Verified status records a named reviewer, not an independent audit of source evidence. Records are now stored in the configured server database with version history.</span></div>
+    {storageError && <div className="quality-error" role="status"><AlertCircle size={16}/>{storageError}</div>}
+    <section className="monitoring-alerts" aria-label="Monitoring alerts and review workflow">
+      <div className="monitoring-section-title"><div><h3>Monitoring alerts</h3><p>Follow-up prompts from saved records. Alerts do not establish intervention failure.</p></div><span className="monitoring-count">{monitoringAlerts.length} active</span></div>
+      {monitoringAlerts.length ? <div className="monitoring-alert-list">{monitoringAlerts.map(alert => {
+        const review = alertReviews.find(item => item.alert_id === alert.alert_id);
+        const draft = alertDrafts[alert.alert_id] ?? {disposition:"reviewed" as const, reviewer:"", notes:""};
+        return <article className="monitoring-alert-card" key={alert.alert_id}>
+          <div className="monitoring-alert-heading"><span className={alert.severity === "follow_up" ? "monitoring-alert-severity follow-up" : "monitoring-alert-severity"}>{alert.severity.replace("_"," ")}</span><strong>{alert.alert_type.replaceAll("_"," ")}</strong><small>{alert.plan_id} · {alert.site_id} · {alert.indicator_id}</small></div>
+          <p>{alert.message}</p><p className="monitoring-alert-action"><strong>Suggested follow-up:</strong> {alert.recommended_action}</p>
+          {review && <div className="monitoring-alert-review-status">Latest disposition: <strong>{review.disposition.replaceAll("_"," ")}</strong> by {review.reviewer} · {review.reviewed_at}<p>{review.notes}</p></div>}
+          <div className="monitoring-alert-review-form">
+            <label>Disposition<select value={draft.disposition} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,disposition:event.target.value as AlertDraft["disposition"]}}))}><option value="reviewed">Reviewed</option><option value="action_required">Action required</option><option value="not_applicable">Not applicable</option></select></label>
+            <label>Reviewer<input value={draft.reviewer} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,reviewer:event.target.value}}))} placeholder="Reviewer name"/></label>
+            <label className="alert-review-notes">Review note<input value={draft.notes} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,notes:event.target.value}}))} placeholder="Record evidence checked and next step"/></label>
+            <button type="button" className="button button--secondary" disabled={reviewBusy === alert.alert_id} onClick={() => void submitAlertReview(alert)}>{reviewBusy === alert.alert_id ? "Saving…" : "Save review"}</button>
+          </div>
+        </article>;
+      })}</div> : <p className="monitoring-empty">No active monitoring alerts. Unsupported collection schedules are not assigned inferred due dates.</p>}
+      <p className="monitoring-analytics-note">Review dispositions are appended to the monitoring database. An alert remains active until its underlying data changes or the condition no longer applies. The API currently has no user authentication or reviewer permissions.</p>
+    </section>
+    <MonitoringImportWorkbench onImported={async planIdToRefresh => {
+      await loadSavedPlan(planIdToRefresh);
+      const [recordsResponse, alertsResponse, reviewsResponse] = await Promise.all([
+        fetch(`${API_BASE}/api/v1/monitoring-plans`),
+        fetch(`${API_BASE}/api/v1/monitoring-alerts`),
+        fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+      ]);
+      if (recordsResponse.ok) setRecords(await recordsResponse.json() as MonitoringRecord[]);
+      if (alertsResponse.ok) setMonitoringAlerts((await alertsResponse.json() as {alerts: MonitoringAlert[]}).alerts);
+      if (reviewsResponse.ok) setAlertReviews(await reviewsResponse.json() as AlertReview[]);
+    }} />
+    <section className="monitoring-analytics" aria-label="Monitoring analytics">
+      <div className="monitoring-section-title"><div><h3>Monitoring analytics</h3><p>Summaries from saved records only. No unrecorded results are estimated.</p></div><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringCsv}>Export CSV report</button></div>
+      <div className="monitoring-kpi-grid">
+        <article><span>Saved plans</span><strong>{records.length}</strong></article>
+        <article><span>Implementation sites</span><strong>{analytics.sites}</strong></article>
+        <article><span>Indicators</span><strong>{analytics.indicators.length}</strong></article>
+        <article><span>Observations</span><strong>{analytics.observations.length}</strong></article>
+        <article><span>Verified observations</span><strong>{analytics.verified}</strong></article>
+      </div>
+      <div className="monitoring-analytics-grid">
+        <article className="monitoring-analytics-card">
+          <div className="monitoring-section-title"><div><h4>Observation timeline</h4><p>One indicator at a time. Values retain their original unit.</p></div></div>
+          <label className="monitoring-trend-select">Indicator<select value={analytics.selectedKey} onChange={event => setSelectedTrend(event.target.value)} disabled={!analytics.indicators.length}>{analytics.indicators.map(item => <option key={`${item.plan_id}::${item.indicator_id}`} value={`${item.plan_id}::${item.indicator_id}`}>{item.name} · {item.plan_id}</option>)}</select></label>
+          {analytics.selected ? <>
+            <div className="monitoring-chart-meta"><strong>{analytics.selected.name}</strong><span>{analytics.selected.unit} · {analytics.selected.observations.length} observations</span></div>
+            {analytics.points.length ? <svg className="monitoring-trend-chart" viewBox="0 0 600 220" role="img" aria-label={`Recorded values for ${analytics.selected.name}; target shown as a reference line`}>
+              {[35,80,125,180].map(y => <line key={y} x1="42" y1={y} x2="565" y2={y} className="monitoring-chart-grid"/> )}
+              <line x1="42" y1={analytics.targetY} x2="565" y2={analytics.targetY} className="monitoring-chart-target"/>
+              <text x="565" y={Math.max(12,analytics.targetY-6)} textAnchor="end" className="monitoring-chart-label">Target {analytics.selected.target.value}</text>
+              {analytics.points.length > 1 && <polyline points={analytics.points.map(point => `${point.x+20},${point.y}`).join(" ")} className="monitoring-chart-line"/>}
+              {analytics.points.map((point,index) => <g key={`${point.date}-${index}`}><circle cx={point.x+20} cy={point.y} r="4.5" className={point.label === "verified" ? "monitoring-chart-dot-verified" : "monitoring-chart-dot"}/><text x={point.x+20} y="202" textAnchor="middle" className="monitoring-chart-label">{point.date.length > 10 ? point.date.slice(0,10) : point.date}</text></g>)}
+            </svg> : <p className="monitoring-empty">No baseline or observations recorded for this indicator.</p>}
+            <div className="monitoring-chart-legend"><span><i/> Recorded values</span><span><i className="target"/> Declared target, not achieved result</span></div>
+          </> : <p className="monitoring-empty">Save a plan to populate the timeline.</p>}
+        </article>
+        <article className="monitoring-analytics-card">
+          <h4>Data completeness and verification</h4>
+          <div className="monitoring-quality-stat"><span>Observations verified</span><strong>{analytics.verificationRate === null ? "Not available" : `${analytics.verificationRate.toFixed(1)}%`}</strong></div>
+          <div className="monitoring-quality-track"><span style={{width:`${analytics.verificationRate ?? 0}%`}}/></div>
+          <div className="monitoring-quality-stat"><span>Indicators without measured baselines</span><strong>{analytics.missingBaselines}</strong></div>
+          <div className="monitoring-quality-stat"><span>Indicators without observations</span><strong>{analytics.withoutObservations}</strong></div>
+          <p className="monitoring-analytics-note">Unavailable baselines and absent observations are reported as missing, not zero. Verification percentages describe recorded status labels, not independent evidence audits.</p>
+        </article>
+      </div>
+      <div className="monitoring-table-wrap"><h4>Indicator register</h4><table className="monitoring-analytics-table"><thead><tr><th>Plan / site</th><th>Indicator</th><th>Type</th><th>Baseline</th><th>Target</th><th>Observations</th><th>Verified</th></tr></thead><tbody>
+        {analytics.indicators.map(item => <tr key={`${item.plan_id}::${item.indicator_id}`}><td>{item.plan_id}<small>{item.site_id}</small></td><td>{item.name}<small>{item.indicator_id} · {item.unit}</small></td><td>{item.indicator_type}</td><td>{item.baseline.value === null ? "Unavailable" : item.baseline.value.toLocaleString()}</td><td>{item.target.value.toLocaleString()}<small>{item.target.date}</small></td><td>{item.observation_count}</td><td>{item.verified_observation_count}</td></tr>)}
+      </tbody></table>{!analytics.indicators.length && <p className="monitoring-empty">No monitoring records have been saved.</p>}</div>
+    </section>
+    <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Saved monitoring plans</h3><p>Select a record to retrieve its latest version and audit history.</p></div><div className="monitoring-header-actions"><span className="monitoring-count">{records.length} saved</span><button type="button" className="button button--secondary" onClick={startNewPlan}>New plan</button></div></div>{records.length ? records.map(record => <article key={record.plan_id}><div><strong>{record.plan_id}</strong><span>{record.assessment.site_id} · Version {record.version} · {record.assessment.status.replaceAll("_", " ")}</span></div><div className="monitoring-record-actions"><a className="button button--secondary" href={`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(record.plan_id)}/report.pdf`}>Download PDF report</a><button type="button" className="button button--secondary" onClick={() => void loadSavedPlan(record.plan_id)}>Load record</button></div></article>) : <p className="monitoring-empty">No saved monitoring plans yet.</p>}</div>
+    <form className="quality-form" onSubmit={compileAssessment}>
+      <div className="quality-form-section"><h3>Intervention and site</h3><div className="quality-fields">
+        <label>Monitoring plan ID<input required disabled={currentVersion !== null} value={planId} onChange={event => setPlanId(event.target.value)}/></label>
+        <label>Intervention ID<input required value={interventionId} onChange={event => setInterventionId(event.target.value)} placeholder="Link to intervention option"/></label>
+        <label>Site ID<input required value={siteId} onChange={event => setSiteId(event.target.value)} placeholder="Unique implementation site"/></label>
+        <label>Feasibility assessment ID<input required value={feasibilityId} onChange={event => setFeasibilityId(event.target.value)}/></label>
+        <label>Decision ID <span className="field-optional">Optional</span><input value={decisionId} onChange={event => setDecisionId(event.target.value)}/></label>
+        <label>Geography<input required value={geography} onChange={event => setGeography(event.target.value)}/></label>
+        <label>Boundary version<input required value={boundaryVersion} onChange={event => setBoundaryVersion(event.target.value)} placeholder="Exact boundary release/version"/></label>
+        <label className="quality-field-wide">Evidence references <span className="field-optional">One reference per line</span><textarea rows={2} value={evidenceRefs} onChange={event => setEvidenceRefs(event.target.value)} placeholder="Evidence register IDs or source references"/></label>
+      </div></div>
+      <div className="quality-form-section"><h3>Primary indicator</h3><div className="quality-fields">
+        <label>Indicator ID<input required value={indicatorId} onChange={event => setIndicatorId(event.target.value)}/></label>
+        <label>Indicator type<select value={indicatorType} onChange={event => setIndicatorType(event.target.value as "output" | "outcome")}><option value="output">Output · delivery</option><option value="outcome">Outcome · subsequent change</option></select></label>
+        <label>Indicator name<input required value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Trees surviving after 12 months"/></label>
+        <label>Unit<input required value={unit} onChange={event => setUnit(event.target.value)} placeholder="e.g. trees, percentage, °C"/></label>
+        <label>Measurement method<input required value={method} onChange={event => setMethod(event.target.value)}/></label>
+        <label>Data source<input required value={source} onChange={event => setSource(event.target.value)}/></label>
+        <label>Collection frequency<input required value={frequency} onChange={event => setFrequency(event.target.value)}/></label>
+        <label>Responsible organisation/person<input required value={responsible} onChange={event => setResponsible(event.target.value)}/></label>
+        <label>Target direction<select value={direction} onChange={event => setDirection(event.target.value)}><option value="higher">Higher is preferred</option><option value="lower">Lower is preferred</option><option value="monitor_only">Monitor without direction</option></select></label>
+      </div></div>
+      <div className="quality-form-section">
+        <div className="monitoring-section-title"><div><h3>Additional indicators</h3><p>Each indicator has its own definition, baseline, target and observation log.</p></div><button type="button" className="button button--secondary" disabled={extraIndicators.length >= 49} onClick={() => setExtraIndicators(items => [...items, emptyExtraIndicator(items.length + 2)])}><Plus size={15}/> Add indicator</button></div>
+        {extraIndicators.map((item, index) => <div className="monitoring-extra-indicator" key={item.indicator_id + "-" + index}>
+          <div className="monitoring-section-title"><div><strong>Indicator {index + 2}</strong><span>{item.indicator_id || "New indicator"}</span></div><button type="button" className="button button--secondary" onClick={() => setExtraIndicators(items => items.filter((_, row) => row !== index))}>Remove</button></div>
+          <div className="quality-fields">
+            <label>Indicator ID<input required value={item.indicator_id} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, indicator_id: event.target.value} : row))}/></label>
+            <label>Type<select value={item.indicator_type} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, indicator_type: event.target.value as "output" | "outcome"} : row))}><option value="output">Output</option><option value="outcome">Outcome</option></select></label>
+            <label>Name<input required value={item.name} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, name: event.target.value} : row))}/></label>
+            <label>Unit<input required value={item.unit} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, unit: event.target.value} : row))}/></label>
+            <label>Measurement method<input required value={item.measurement_method} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, measurement_method: event.target.value} : row))}/></label>
+            <label>Data source<input required value={item.data_source} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, data_source: event.target.value} : row))}/></label>
+            <label>Frequency<input required value={item.collection_frequency} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, collection_frequency: event.target.value} : row))}/></label>
+            <label>Responsible party<input required value={item.responsible_party} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, responsible_party: event.target.value} : row))}/></label>
+            <label>Target direction<select value={item.target_direction} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, target_direction: event.target.value as ExtraIndicator["target_direction"]} : row))}><option value="higher">Higher preferred</option><option value="lower">Lower preferred</option><option value="monitor_only">Monitor only</option></select></label>
+            <label>Baseline status<select value={item.baseline_status} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, baseline_status: event.target.value as ExtraIndicator["baseline_status"]} : row))}><option value="unavailable">Unavailable</option><option value="measured">Measured</option><option value="not_applicable">Not applicable</option></select></label>
+            {item.baseline_status === "measured" && <>
+              <label>Baseline date<input type="date" required value={item.baseline_date} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, baseline_date: event.target.value} : row))}/></label>
+              <label>Baseline value<input type="number" step="any" required value={item.baseline_value} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, baseline_value: event.target.value} : row))}/></label>
+              <label>Baseline source<input required value={item.baseline_source} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, baseline_source: event.target.value} : row))}/></label>
+            </>}
+            <label>Target date<input type="date" required value={item.target_date} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, target_date: event.target.value} : row))}/></label>
+            <label>Target value<input type="number" step="any" required value={item.target_value} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, target_value: event.target.value} : row))}/></label>
+            <label className="quality-field-wide">Target rationale<input required value={item.target_rationale} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, target_rationale: event.target.value} : row))}/></label>
+          </div>
+          <div className="quality-fields monitoring-extra-observation">
+            <label>Observation date<input type="date" value={item.draft_date} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_date: event.target.value} : row))}/></label>
+            <label>Value<input type="number" step="any" value={item.draft_value} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_value: event.target.value} : row))}/></label>
+            <label>Source reference<input value={item.draft_source} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_source: event.target.value} : row))}/></label>
+            <label>Verification method<input value={item.draft_method} onChange={event => setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, draft_method: event.target.value} : row))}/></label>
+            <div className="quality-field-wide monitoring-observation-actions"><button type="button" className="button button--secondary" onClick={() => {
+              const value = Number(item.draft_value);
+              if (!item.draft_date || !item.draft_value.trim() || !Number.isFinite(value) || !item.draft_source.trim() || !item.draft_method.trim()) {
+                setError(`Complete the observation fields for ${item.indicator_id} before adding it.`); return;
+              }
+              if (item.observations.some(row => row.date === item.draft_date)) {
+                setError(`Indicator ${item.indicator_id} already has an observation on this date.`); return;
+              }
+              const observation: Observation = {date: item.draft_date, value, source_reference: item.draft_source.trim(), verification_method: item.draft_method.trim(), verification_status: "recorded_unverified", verified_by: null, notes: null};
+              setExtraIndicators(rows => rows.map((row, i) => i === index ? {...row, observations: [...row.observations, observation].sort((a,b) => a.date.localeCompare(b.date)), draft_value: "", draft_source: "", draft_method: ""} : row));
+              setError("");
+            }}><Plus size={14}/> Add observation for {item.indicator_id}</button><span>{item.observations.length} observations</span></div>
+          </div>
+          {item.observations.map(row => <div className="monitoring-observation" key={row.date}><div><strong>{row.date}</strong><span>{row.source_reference}</span></div><b>{row.value.toLocaleString()} {item.unit}</b><em>{row.verification_status.replace("_", " ")}</em><button type="button" disabled={currentVersion !== null} title={currentVersion !== null ? "Saved observations are immutable; use the review workspace to correct a record." : "Remove unsaved observation"} onClick={() => setExtraIndicators(rows => rows.map((entry, i) => i === index ? {...entry, observations: entry.observations.filter(observation => observation.date !== row.date)} : entry))} aria-label={`Remove ${item.indicator_id} observation from ${row.date}`}><Trash2 size={14}/></button></div>)}
+        </div>)}
+      </div>
+      <div className="quality-form-section"><h3>Baseline and target</h3><div className="quality-fields">
+        <label>Baseline status<select value={baselineStatus} onChange={event => setBaselineStatus(event.target.value as typeof baselineStatus)}><option value="unavailable">Unavailable</option><option value="measured">Measured</option><option value="not_applicable">Not applicable</option></select></label>
+        {baselineStatus === "measured" && <>
+          <label>Baseline date<input type="date" required value={baselineDate} onChange={event => setBaselineDate(event.target.value)}/></label>
+          <label>Baseline value<input type="number" step="any" required value={baselineValue} onChange={event => setBaselineValue(event.target.value)}/></label>
+          <label>Baseline source reference<input required value={baselineSource} onChange={event => setBaselineSource(event.target.value)}/></label>
+        </>}
+        <label>Target date<input type="date" required value={targetDate} onChange={event => setTargetDate(event.target.value)}/></label>
+        <label>Target value<input type="number" step="any" required value={targetValue} onChange={event => setTargetValue(event.target.value)}/></label>
+        <label className="quality-field-wide">Target rationale<input required value={targetRationale} onChange={event => setTargetRationale(event.target.value)}/></label>
+      </div></div>
+      <div className="quality-form-section"><div className="monitoring-section-title"><div><h3>Observation log</h3><p>{progressLabel}</p></div><span className="monitoring-count">{observations.length} records</span></div>
+        <div className="quality-fields">
+          <label>Observation date<input type="date" required value={observationDate} onChange={event => setObservationDate(event.target.value)}/></label>
+          <label>Observed value<input type="number" step="any" required value={observationValue} onChange={event => setObservationValue(event.target.value)}/></label>
+          <label>Source reference<input required value={observationSource} onChange={event => setObservationSource(event.target.value)}/></label>
+          <label>Verification method<input required value={verificationMethod} onChange={event => setVerificationMethod(event.target.value)}/></label>
+          <label className="quality-field-wide">Notes<textarea rows={2} value={observationNotes} onChange={event => setObservationNotes(event.target.value)}/></label>
+        </div>
+      </div>
+      <div className="monitoring-observation-actions"><button type="button" className="button button--secondary" onClick={() => {
+        const value = Number(observationValue);
+        if (!observationDate || !Number.isFinite(value) || !observationSource.trim() || !verificationMethod.trim()) {
+          setError("Enter a valid value, date, source reference and verification method.");
+          return;
+        }
+        if (observations.some(row => row.date === observationDate)) {
+          setError("An observation already exists for this date.");
+          return;
+        }
+        const newObservation: Observation = {
+          date: observationDate, value, verification_status: "recorded_unverified",
+          source_reference: observationSource.trim(), verification_method: verificationMethod.trim(),
+          verified_by: null,
+          notes: observationNotes.trim() || null,
+        };
+        setObservations(rows => [...rows, newObservation].sort((a, b) => a.date.localeCompare(b.date)));
+        setObservationValue(""); setObservationSource(""); setVerificationMethod(""); setObservationNotes("");
+      }}><Plus size={15}/> Add observation</button><span>Observations stay in this unsaved plan until you submit the assessment.</span></div>
+      {observations.length > 0 && <div className="monitoring-observation-list">{observations.map(row => <div className="monitoring-observation" key={row.date}><div><strong>{row.date}</strong><span>{row.source_reference} · {row.verification_method}</span></div><b>{row.value.toLocaleString()} {unit}</b><em className={row.verification_status === "verified" ? "monitoring-verified" : ""}>{row.verification_status.replace("_", " ")}</em><button type="button" disabled={currentVersion !== null} title={currentVersion !== null ? "Saved observations are immutable; use the review workspace to correct a record." : "Remove unsaved observation"} aria-label={`Remove observation from ${row.date}`} onClick={() => setObservations(items => items.filter(item => item.date !== row.date))}><Trash2 size={14}/></button></div>)}</div>}
+      <div className="quality-submit-row"><span>{currentVersion === null ? "Save a new plan as version 1." : `Saving appends version ${currentVersion + 1}. Current hash: ${currentHash.slice(0, 12)}…`}</span><button type="submit" disabled={busy}>{busy ? "Saving…" : currentVersion === null ? "Save monitoring plan" : "Save new version"}</button></div>
+    </form>
+    {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+    {assessment && <div className="quality-report" aria-live="polite">
+      <div className="quality-report-title"><div><span className="quality-eyebrow">MONITORING ASSESSMENT</span><h3>{assessment.plan_id}</h3><p>{assessment.summary.indicator_count} indicators · {assessment.summary.output_indicator_count} outputs · {assessment.summary.outcome_indicator_count} outcomes · {assessment.summary.indicators_with_observations} with observations</p></div><span className="quality-gate">{assessment.status.replaceAll("_", " ")}</span></div>
+      {assessment.indicators.map(item => <div className="monitoring-result" key={item.indicator_id}><div><strong>{item.name}</strong><span>{item.indicator_id} · {item.unit} · {item.progress_status.replaceAll("_", " ")}</span></div><div><small>Baseline</small><b>{item.baseline.value === null ? "Unavailable" : item.baseline.value.toLocaleString()}</b></div><div><small>Target</small><b>{item.target.value.toLocaleString()} by {item.target.date}</b></div><div><small>Latest observation</small><b>{item.latest_observation ? item.latest_observation.value.toLocaleString() : "None"}</b></div><span className="monitoring-not-assessed">Target attainment not assessed</span></div>)}
+      <div className="quality-limitations"><strong>Interpretation limits</strong><ul>{assessment.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
+    </div>}
+    {auditHistory.length > 0 && <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Immutable version history</h3><p>Append-only records with a verifiable hash chain.</p></div><span className="monitoring-count">{auditHistory.length} versions</span></div>{auditHistory.map(item => <article key={item.version}><div><strong>Version {item.version} · {item.action}</strong><span>{item.recorded_at} · {item.assessment.status.replaceAll("_", " ")}</span></div><span>{item.event_hash.slice(0, 12)}…</span></article>)}</div>}
+    <ObservationReviewWorkbench onUpdated={refreshAfterObservationReview} />
+    {history.length > 0 && <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Session activity</h3><p>Recent successful saves in this browser session.</p></div><span className="monitoring-count">{history.length}</span></div>{history.map(item => <article key={item.id}><div><strong>{item.assessment.plan_id}</strong><span>{item.savedAt}</span></div><span>{item.assessment.summary.verified_observation_count} verified observations</span></article>)}</div>}
+  </section>;
+}

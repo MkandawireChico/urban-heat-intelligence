@@ -4,11 +4,13 @@ import BoundaryMap from "./BoundaryMap";
 import DatasetRegister from "./DatasetRegister";
 import WardProfiles from "./WardProfiles";
 import InterventionLibrary from "./InterventionLibrary";
+import FeasibilityWorkbench from "./FeasibilityWorkbench";
 import ScenarioWorkbench from "./ScenarioWorkbench";
 import EvidenceLibrary from "./EvidenceLibrary";
 import DataQualityWorkbench from "./DataQualityWorkbench";
 import EquityAssessmentWorkbench from "./EquityAssessmentWorkbench";
 import DecisionLogWorkbench from "./DecisionLogWorkbench";
+import InterventionMonitoringWorkbench from "./InterventionMonitoringWorkbench";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Activity, BarChart3, BookOpen, Check,
@@ -29,6 +31,7 @@ const navItems: NavItem[] = [
   { label: "Equity assessment", path: "/equity", icon: BarChart3, group: "PLANNING" },
   { label: "Evidence library", path: "/evidence", icon: BookOpen, group: "GOVERNANCE" },
   { label: "Decision register", path: "/decisions", icon: FileCheck2, group: "GOVERNANCE" },
+  { label: "Monitoring", path: "/monitoring", icon: Activity, group: "GOVERNANCE" },
   { label: "Data sources", path: "/data", icon: Database, group: "GOVERNANCE" },
   { label: "Methodology", path: "/methodology", icon: ClipboardList, group: "GOVERNANCE" },
 ];
@@ -41,6 +44,7 @@ const pageCopy: Record<string, { eyebrow: string; title: string; description: st
   "/equity": { eyebrow: "DISTRIBUTIONAL IMPACT", title: "Equity assessment", description: "Examine how potential benefits, costs and implementation burdens are distributed.", icon: BarChart3 },
   "/evidence": { eyebrow: "RESEARCH GOVERNANCE", title: "Evidence library", description: "Keep source material, analytical decisions and evidence limitations traceable.", icon: BookOpen },
   "/decisions": { eyebrow: "DECISION GOVERNANCE", title: "Decision register", description: "Record planning questions, assumptions, review conditions and decision history.", icon: FileCheck2 },
+  "/monitoring": { eyebrow: "IMPLEMENTATION ACCOUNTABILITY", title: "Intervention monitoring", description: "Track site-level indicators, baselines, targets and verified observations without overstating impact.", icon: Activity },
   "/data": { eyebrow: "DATA GOVERNANCE", title: "Data sources", description: "Track source coverage, provenance, quality checks and processing status.", icon: Database },
   "/methodology": { eyebrow: "TRANSPARENCY", title: "Methodology", description: "Understand indicator definitions, scoring rules, assumptions and validation requirements.", icon: ClipboardList },
 };
@@ -147,14 +151,16 @@ function WorkspacePage({ path }: { path: string }) {
   const isScenario = path === "/scenarios";
   const isEquity = path === "/equity";
   const isDecisions = path === "/decisions";
+  const isMonitoring = path === "/monitoring";
   return <div className="workspace-page">
     <div className="eyebrow">{meta.eyebrow} <span className="eyebrow-line"/></div>
     <div className="workspace-title-row"><div><h1>{meta.title}</h1><p className="page-subtitle">{meta.description}</p></div><span className="page-icon"><Icon size={21}/></span></div>
-    <div className="notice notice--info"><Info size={17}/><div><strong>{isData ? "Source register is being established" : isEvidence ? "Evidence tracking is being established" : isMethod ? "Methodology is version-controlled" : isAdaptation ? "Reference catalogue, not local recommendations" : isScenario ? "Scenario analysis uses user-entered assumptions" : isEquity ? "Equity calculations require reviewed source inputs" : isDecisions ? "Decision records are versioned and auditable" : "Analysis module awaiting validated inputs"}</strong><span>{isData ? "The register will show source version, spatial coverage, licensing, retrieval time and quality checks." : isAdaptation ? "Use these generic intervention checklists to identify planning, lifecycle, equity and evidence requirements. Local feasibility still needs assessment." : isScenario ? "Enter sourced indicators and explicit assumptions. Outputs are relative screening ranks, not measured cooling or health effects." : isEquity ? "Calculate seven candidate indicators with explicit provenance and quality gates. No local values are preloaded." : isDecisions ? "Create proposed records, preserve versions and inspect the audit hash chain. Production access controls are not yet implemented." : "This module will activate once the relevant datasets and documented methods are available."}</span></div></div>
-    {path === "/adaptation" ? <InterventionLibrary/> : path === "/scenarios" ? <ScenarioWorkbench/> : isData ? <><DatasetRegister/><DataQualityWorkbench/></>
+    <div className="notice notice--info"><Info size={17}/><div><strong>{isData ? "Source register is being established" : isEvidence ? "Evidence tracking is being established" : isMethod ? "Methodology is version-controlled" : isAdaptation ? "Reference catalogue, not local recommendations" : isScenario ? "Scenario analysis uses user-entered assumptions" : isEquity ? "Equity calculations require reviewed source inputs"  : isDecisions ? "Decision records are versioned and auditable" : isMonitoring ? "Monitoring records distinguish plans from observed results" : "Analysis module awaiting validated inputs"}</strong><span>{isData ? "The register will show source version, spatial coverage, licensing, retrieval time and quality checks." : isAdaptation ? "Use these generic intervention checklists to identify planning, lifecycle, equity and evidence requirements. Local feasibility still needs assessment." : isScenario ? "Enter sourced indicators and explicit assumptions. Outputs are relative screening ranks, not measured cooling or health effects." : isEquity ? "Calculate seven candidate indicators with explicit provenance and quality gates. No local values are preloaded."  : isDecisions ? "Create proposed records, preserve versions and inspect the audit hash chain. Production access controls are not yet implemented." : isMonitoring ? "Register output and outcome indicators, save plans in the server database, append versioned updates and inspect the audit history." : "This module will activate once the relevant datasets and documented methods are available."}</span></div></div>
+    {path === "/adaptation" ? <><InterventionLibrary/><FeasibilityWorkbench/></> : path === "/scenarios" ? <ScenarioWorkbench/> : isData ? <><DatasetRegister/><DataQualityWorkbench/></>
       : isEvidence ? <EvidenceLibrary/>
       : isEquity ? <EquityAssessmentWorkbench/>
       : isDecisions ? <DecisionLogWorkbench/>
+      : isMonitoring ? <InterventionMonitoringWorkbench/>
       : isMethod ? <><div className="method-grid"><article className="panel method-card"><span className="method-number">01</span><h3>Indicator construction</h3><p>Document input data, spatial resolution, transformations, masking and aggregation.</p><StatusPill status="pending">Specification in progress</StatusPill></article><article className="panel method-card"><span className="method-number">02</span><h3>Feasibility screening</h3><p>Assess land control, water, maintenance, infrastructure and delivery responsibility.</p><StatusPill status="pending">Specification in progress</StatusPill></article><article className="panel method-card"><span className="method-number">03</span><h3>Equity and uncertainty</h3><p>Test distributional outcomes and ranking sensitivity under explicit assumptions.</p><StatusPill status="pending">Specification in progress</StatusPill></article></div><section className="panel method-formula-panel"><h2>Current scenario screening method</h2><p>For each intervention option, the engine combines declared indicator components using the weights entered by the user.</p><div className="method-formula">S = Σ (weight × component score) ÷ Σ weights</div><div className="method-formula-grid"><div><strong>Exposure components</strong><span>Heat exposure × assumed benefit potential</span><span>Population exposure × assumed benefit potential</span><span>Social vulnerability × assumed benefit potential</span></div><div><strong>Delivery components</strong><span>Feasibility score</span><span>Co-benefit score</span><span>Evidence confidence is reported separately</span></div></div><div className="method-formula-grid"><div><strong>Lifecycle cost</strong><span>Capital cost + annual maintenance × selected years</span></div><div><strong>Sensitivity summary</strong><span>Best, worst and mean rank across named scenarios</span><span>Top-rank count, not a probability</span></div></div><p className="method-caveat">The index is a screening aid. It is not a measured cooling effect, health benefit, causal estimate or budget recommendation. Current lifecycle cost is undiscounted and excludes unentered cost categories.</p><a className="method-doc-link" href="https://github.com/MkandawireChico/urban-heat-intelligence/blob/feat/web-application-foundation/docs/SCENARIO_SENSITIVITY.md" target="_blank" rel="noreferrer">Read the full scenario method</a></section></>
       : path === "/wards" ? <WardProfiles/> : <section className="panel empty-state-panel"><div className="large-empty-icon"><Icon size={25}/></div><h2>Analysis will be available after data validation</h2><p>We will not populate this workspace with invented measurements or simulated results presented as observations.</p><div className="empty-state-checks"><span><Check size={14}/> Source provenance</span><span><Check size={14}/> Quality checks</span><span><Check size={14}/> Reproducible processing</span></div></section>}
   </div>;

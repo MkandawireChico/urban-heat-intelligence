@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://urban-heat-intelligence.local/schemas/indicator-review-manifest.schema.json",
+  "title": "Indicator appraisal manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "profile_sha256", "reviews"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "profile_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "reviews": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["indicator_id", "criteria"],
+        "properties": {
+          "indicator_id": {"type": "string", "minLength": 1},
+          "reviewer": {"type": "string", "minLength": 1},
+          "review_date": {"type": "string", "format": "date"},
+          "rationale": {"type": "string"},
+          "criteria": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["verdict"],
+              "properties": {
+                "verdict": {"enum": ["pass", "concern", "fail", "not_assessed"]},
+                "evidence_reference": {"type": "string"},
+                "notes": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

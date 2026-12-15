@@ -13,16 +13,32 @@ authors = [{ name = "Urban Heat Intelligence contributors" }]
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.10", "fastapi>=0.115,<1", "httpx>=0.27,<1", "uvicorn>=0.30,<1", "jsonschema>=4.22,<5", "types-jsonschema>=4.22", "python-multipart>=0.0.20,<1"]
+dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.10", "fastapi>=0.115,<1", "httpx>=0.27,<1", "uvicorn>=0.30,<1", "jsonschema>=4.22,<5", "types-jsonschema>=4.22", "python-multipart>=0.0.20,<1", "reportlab>=4.2,<5", "psycopg[binary]>=3.2,<4"]
 geo = ["geopandas>=1.1,<1.3", "numpy>=2.0,<3", "planetary-computer>=1.0,<2", "pystac-client>=0.8,<0.10", "rasterio>=1.4.4,<1.5"]
-api = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "jsonschema>=4.22,<5", "python-multipart>=0.0.20,<1"]
+api = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "jsonschema>=4.22,<5", "python-multipart>=0.0.20,<1", "reportlab>=4.2,<5", "psycopg[binary]>=3.2,<4"]
 
 [project.scripts]
 heatadapt-validate = "heatadapt.validation:main"
 heatadapt-prepare-boundary = "heatadapt.boundary:main"
 heatadapt-data-intake = "heatadapt.data_intake:main"
 heatadapt-download-landsat = "heatadapt.landsat_download:main"
+heatadapt-create-analysis-grid = "heatadapt.analysis_grid:main"
+heatadapt-assess-analysis-readiness = "heatadapt.analysis_readiness:main"
+heatadapt-compile-ward-dataset = "heatadapt.ward_dataset:main"
+heatadapt-compare-lst-periods = "heatadapt.temporal:main"
+heatadapt-trend-lst = "heatadapt.trend:main"
+heatadapt-summarise-lst-trends = "heatadapt.trend_zonal:main"
+heatadapt-compile-indicator-profile = "heatadapt.indicator_profile:main"
+heatadapt-review-indicators = "heatadapt.indicator_review:main"
+heatadapt-compare-indicator-profiles = "heatadapt.indicator_comparison:main"
+heatadapt-assess-intervention-feasibility = "heatadapt.feasibility:main"
+heatadapt-optimise-portfolios = "heatadapt.portfolio:main"
+heatadapt-stress-test-portfolios = "heatadapt.portfolio_stress:main"
+heatadapt-assess-intervention-monitoring = "heatadapt.monitoring:main"
 heatadapt-api = "heatadapt.api:main"
+heatadapt-verify-monitoring-export = "heatadapt.monitoring_export:main"
+heatadapt-cleanup-monitoring-evidence = "heatadapt.monitoring_evidence:main"
+heatadapt-backup-monitoring = "heatadapt.monitoring_recovery:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -46,3 +62,7 @@ known-first-party = ["heatadapt"]
 python_version = "3.11"
 strict = true
 files = ["src/heatadapt"]
+
+[[tool.mypy.overrides]]
+module = ["reportlab.*"]
+ignore_missing_imports = true

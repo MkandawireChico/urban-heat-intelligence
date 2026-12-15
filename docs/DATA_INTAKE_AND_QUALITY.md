@@ -211,3 +211,48 @@ Each polygon record includes its identifier, valid pixel count, NoData count, va
 When a sidecar is supplied, its raster checksum must match the actual raster bytes and it must identify the population layer. If a boundary file is supplied, its checksum must match the boundary hash recorded in the sidecar. This prevents silently pairing a raster with a different boundary file. The sidecar is optional for exploratory aggregation, but production analysis should retain and validate acquisition provenance.
 
 The operation does not prove that polygons are authoritative, current or mutually exclusive. Overlapping polygons can count the same cells more than once. Coverage is a cell-centre count, not fractional area coverage. A low valid fraction needs investigation and no universal acceptance threshold is assumed. Results are provisional until source release, reference year, boundary lineage, CRS, resolution, NoData handling and analytical fitness are reviewed. Population estimates are not census counts, household registers or real-time population.
+
+
+## Unified data-quality assessment
+
+The quality compiler combines independently produced and reviewed check reports.
+It does not rerun raster, vector, temporal or provenance inspections. Create a
+JSON manifest with one entry per required category:
+
+```json
+{
+  "checks": [
+    {
+      "check_id": "boundary-qa-v1",
+      "category": "boundary",
+      "status": "passed",
+      "source_sha256": "REPLACE_WITH_64_CHARACTER_LOWERCASE_SHA256",
+      "summary": "Boundary structural and partition report reviewed.",
+      "limitations": ["Boundary authority is not established."],
+      "reviewed_by": "Reviewer name",
+      "reviewed_at": "2026-11-23"
+    }
+  ]
+}
+```
+
+Required categories are boundary, raster compatibility, provenance, temporal
+consistency, units, coverage and analytical fitness. Each category appears once.
+Each supporting report requires a SHA-256 digest. A passed check also requires
+a named reviewer and ISO date. Missing categories, incomplete review or a
+not-assessed check produce review_required. Any explicit hold produces hold.
+The CLI returns a non-zero exit code for either status.
+
+```bash
+heatadapt-validate compile-data-quality \
+  reports/quality-manifest.json \
+  --output reports/unified-data-quality.json
+```
+
+The compiler hashes the exact manifest bytes and records the digest in the
+output. Supporting report hashes are supplied by the operator and are not
+recomputed by this command. A ready_for_analysis result means only that all
+seven required attestations were supplied as passed and reviewed. It does not
+certify scientific validity, legal boundary authority, data licence compliance,
+or catalogue promotion. Preserve each original diagnostic report alongside
+the manifest and compiled report.

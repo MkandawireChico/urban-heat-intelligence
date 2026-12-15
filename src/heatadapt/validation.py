@@ -43,6 +43,15 @@ def _parser() -> argparse.ArgumentParser:
     )
     partition_parser.add_argument("--output", help="Optional JSON report path")
 
+    alignment_parser = subparsers.add_parser(
+        "inspect-raster-boundary",
+        help="Assess raster grid and planning-area spatial compatibility",
+    )
+    alignment_parser.add_argument("raster", help="Input raster path")
+    alignment_parser.add_argument("boundary", help="Planning-area polygon dataset")
+    alignment_parser.add_argument("--id-field", default="source_id")
+    alignment_parser.add_argument("--output", help="Optional JSON report path")
+
     worldpop_parser = subparsers.add_parser(
         "inspect-worldpop-raster",
         help="Inspect WorldPop GeoTIFF bytes, grid, NoData and population values",
@@ -95,6 +104,41 @@ def _parser() -> argparse.ArgumentParser:
         help="Optional operator-selected coverage threshold between 0 and 1",
     )
     lst_zonal_parser.add_argument("--output", help="Optional JSON report path")
+    weighted_lst_parser = subparsers.add_parser(
+        "summarise-population-weighted-lst",
+        help="Calculate population-weighted satellite LST on an exactly matched grid",
+    )
+    weighted_lst_parser.add_argument("population_raster", help="WorldPop people-per-cell GeoTIFF")
+    weighted_lst_parser.add_argument("lst_raster", help="Processed Celsius Landsat LST GeoTIFF")
+    weighted_lst_parser.add_argument("boundary", help="Planning-area polygon dataset")
+    weighted_lst_parser.add_argument("--id-field", default="source_id")
+    weighted_lst_parser.add_argument("--population-metadata-sidecar", required=True)
+    weighted_lst_parser.add_argument("--output", help="Optional JSON report path")
+    population_align_parser = subparsers.add_parser(
+        "align-population-raster",
+        help="Align WorldPop people-per-cell values to a projected target grid",
+    )
+    population_align_parser.add_argument("population_raster")
+    population_align_parser.add_argument("target_grid", help="Raster providing the target grid")
+    population_align_parser.add_argument("output", help="Aligned population GeoTIFF output")
+    population_align_parser.add_argument("--population-metadata-sidecar", required=True)
+    population_align_parser.add_argument(
+        "--boundary", help="Optional source boundary file for checksum verification"
+    )
+    population_align_parser.add_argument("--force", action="store_true")
+    lst_aggregate_parser = subparsers.add_parser(
+        "aggregate-lst-to-grid",
+        help="Aggregate quality-masked Landsat LST to a same-or-coarser analysis grid",
+    )
+    lst_aggregate_parser.add_argument("lst_raster", help="Processed Celsius Landsat LST GeoTIFF")
+    lst_aggregate_parser.add_argument("target_grid", help="Projected analysis-grid GeoTIFF")
+    lst_aggregate_parser.add_argument("output", help="Aggregated Celsius LST GeoTIFF")
+    lst_aggregate_parser.add_argument(
+        "--minimum-valid-fraction",
+        type=float,
+        help="Optional operator-selected minimum source-pixel support fraction",
+    )
+    lst_aggregate_parser.add_argument("--force", action="store_true")
     csv_parser = subparsers.add_parser(
         "inspect-csv", help="Inspect CSV structure, missingness and optional duplicate keys"
     )
@@ -102,6 +146,12 @@ def _parser() -> argparse.ArgumentParser:
     csv_parser.add_argument("--required-column", action="append", default=[])
     csv_parser.add_argument("--key-column", action="append", default=[])
     csv_parser.add_argument("--delimiter", choices=[",", ";", "tab", "|"])
+    quality_parser = subparsers.add_parser(
+        "compile-data-quality",
+        help="Compile reviewed quality checks into one conservative assessment",
+    )
+    quality_parser.add_argument("manifest", help="JSON manifest containing reviewed checks")
+    quality_parser.add_argument("--output", help="Optional JSON report path")
     return parser
 
 
@@ -111,11 +161,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     result: dict[str, object]
     exit_code = 0
     try:
-        if args.command == "catalogue":
+        if args.command == "compile-data-quality":
+            from heatadapt.data_quality import compile_assessment_file
+
+            result = compile_assessment_file(args.manifest)
+            if args.output:
+                output_path = Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8",
+                )
+            if result["overall_status"] in {"hold", "review_required"}:
+                exit_code = 1
+        elif args.command == "catalogue":
             records = load_catalogue(args.path)
             result = {"valid": True, "dataset_count": len(records)}
         elif args.command == "inspect-boundary-partition":
-            import geopandas as gpd
+            import geopandas as gpd  # type: ignore[import-untyped]
 
             from heatadapt.boundary import inspect_polygon_partition
 
@@ -130,7 +193,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 output_path = Path(args.output)
                 output_path.parent.mkdir(parents=True, exist_ok=True)
                 output_path.write_text(
-                    json.dumps(result, indent=2, sort_keys=True) + "\\n",
+                    json.dumps(result, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8",
                 )
         elif args.command == "inspect-csv":
@@ -196,6 +259,91 @@ def main(argv: Sequence[str] | None = None) -> int:
                     json.dumps(result, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8",
                 )
+        elif args.command == "aggregate-lst-to-grid":
+            from heatadapt.lst_alignment import aggregate_landsat_lst_to_grid
+
+            result = aggregate_landsat_lst_to_grid(
+                args.lst_raster,
+                args.target_grid,
+                args.output,
+                minimum_valid_fraction=args.minimum_valid_fraction,
+                force=args.force,
+            )
+            if result["target_valid_pixels"] == 0:
+                exit_code = 1
+        elif args.command == "align-population-raster":
+            from heatadapt.population_alignment import align_population_raster_to_grid
+
+            result = align_population_raster_to_grid(
+                args.population_raster,
+                args.target_grid,
+                args.output,
+                population_metadata_path=args.population_metadata_sidecar,
+                boundary_file=args.boundary,
+                force=args.force,
+            )
+        elif args.command == "summarise-population-weighted-lst":
+            import geopandas as gpd
+
+            from heatadapt.population_weighted_lst import (
+                summarise_population_weighted_lst_by_area,
+            )
+
+            areas = gpd.read_file(args.boundary)
+            summaries = summarise_population_weighted_lst_by_area(
+                args.population_raster,
+                args.lst_raster,
+                areas,
+                args.id_field,
+                population_metadata_path=args.population_metadata_sidecar,
+                boundary_file=args.boundary,
+            )
+            result = {
+                "record_type": "population_weighted_satellite_lst_screening",
+                "weighting_method": (
+                    "Sum of people-per-cell multiplied by Celsius LST divided by "
+                    "the sum of represented people-per-cell values, over jointly valid "
+                    "cell centres inside each polygon."
+                ),
+                "area_count": len(summaries),
+                "areas": summaries,
+                "limitations": [
+                    "This is a population-weighted satellite surface-temperature indicator, "
+                    "not personal exposure.",
+                    "Satellite land-surface temperature is not air temperature or indoor "
+                    "temperature.",
+                    "The indicator is not a health-risk estimate or clinical outcome.",
+                    "Population values are modelled people-per-cell estimates, not census counts.",
+                    "Both rasters must have exactly matching CRS, dimensions and affine "
+                    "transform.",
+                    "NoData and non-finite cells are excluded; valid zero-population "
+                    "cells are retained.",
+                    "Population support fraction is based on modelled population in valid "
+                    "raster cells, not measured population coverage.",
+                    "No reprojection, resampling, interpolation, imputation or partial-cell "
+                    "allocation is performed.",
+                    "Cloud and QA masks can create spatially uneven missingness.",
+                    "Source authority, temporal comparability, boundary fitness and "
+                    "analytical suitability require review.",
+                ],
+            }
+            if args.output:
+                output_path = Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8",
+                )
+            if any(
+                area["status"] in {
+                    "no_raster_pixels",
+                    "no_valid_population",
+                    "no_joint_valid_pixels",
+                    "zero_population_support",
+                }
+                for area in summaries
+            ):
+                exit_code = 1
         elif args.command == "summarise-lst-by-area":
             import geopandas as gpd
 
@@ -263,6 +411,29 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "A median composite does not estimate intervention cooling effects.",
                 ],
             }
+        elif args.command == "inspect-raster-boundary":
+            import geopandas as gpd  # type: ignore[import-untyped]
+
+            from heatadapt.alignment import assess_raster_boundary_compatibility
+
+            areas = gpd.read_file(args.boundary)
+            result = assess_raster_boundary_compatibility(
+                args.raster,
+                areas,
+                args.id_field,
+            )
+            if args.output:
+                output_path = Path(args.output)
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                output_path.write_text(
+                    json.dumps(result, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8",
+                )
+            if (
+                result["alignment_status"] == "hold"
+                or result["valid_data_assessment"] == "hold"
+            ):
+                exit_code = 1
         elif args.command == "inspect-worldpop-raster":
             from heatadapt.raster import inspect_worldpop_population_raster
 
@@ -276,17 +447,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if args.expected_bounds is not None
                 else None
             )
-            inspection = inspect_worldpop_population_raster(
+            raster_inspection = inspect_worldpop_population_raster(
                 args.path,
                 expected_total_population=args.expected_total_population,
                 expected_bounds=expected_bounds,
             )
             result = {
-                "valid_raster_structure": inspection["valid_pixel_count"] > 0,
+                "valid_raster_structure": raster_inspection["valid_pixel_count"] > 0,
                 "decision_gate": (
-                    "review_required" if inspection["valid_pixel_count"] > 0 else "hold"
+                    "review_required" if raster_inspection["valid_pixel_count"] > 0 else "hold"
                 ),
-                **inspection,
+                **raster_inspection,
                 "limitations": [
                     "The checksum identifies file bytes; it does not authenticate the publisher.",
                     "EPSG:4326 metadata and coordinate bounds do not prove positional accuracy.",

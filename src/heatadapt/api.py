@@ -1,7 +1,7 @@
-"""Read-only API for project metadata and data readiness.
+"""Project API for metadata, data quality and transparent planning assessments.
 
-The API exposes catalogue metadata and validated spatial inputs. It does not
-invent analytical measurements or infer that downloaded data is verified.
+The API exposes catalogue metadata and validated spatial inputs. Planning
+assessments use explicit analyst-supplied evidence and do not invent measurements.
 """
 
 from __future__ import annotations
@@ -10,18 +10,23 @@ import json
 import os
 import re
 import tempfile
+import uuid
 from dataclasses import asdict
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from heatadapt.catalogue import load_catalogue
-from heatadapt.data_quality import assess_metadata
+from heatadapt.data_quality import (
+    UnifiedAssessmentError,
+    assess_metadata,
+    compile_unified_assessment,
+)
 from heatadapt.decision_log import (
     DecisionConflictError,
     DecisionRecordError,
@@ -33,8 +38,49 @@ from heatadapt.decision_log import (
     verify_decision_history,
 )
 from heatadapt.equity import EquityObservation, calculate_equity_metric
+from heatadapt.feasibility import FeasibilityAssessmentError, assess_intervention_feasibility
 from heatadapt.geojson import inspect_boundary_geojson, validate_boundary_geojson
 from heatadapt.models import InterventionOption, PlanningArea, ScoringWeights
+from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
+from heatadapt.monitoring_alerts import build_monitoring_alerts
+from heatadapt.monitoring_import import (
+    MonitoringImportError, preview_monitoring_csv, select_import_rows,
+)
+from heatadapt.monitoring_evidence import (
+    MAX_ATTACHMENT_BYTES,
+    MonitoringEvidenceConflict,
+    MonitoringEvidenceError,
+    build_evidence_integrity_report,
+    capture_plan_evidence_snapshot,
+    list_observation_attachments,
+    read_observation_attachment,
+    register_observation_attachment,
+)
+from heatadapt.monitoring_export import MonitoringExportError, build_monitoring_audit_export
+from heatadapt.monitoring_import import (
+    MonitoringImportError, preview_monitoring_csv, select_import_rows,
+)
+from heatadapt.monitoring_report import build_monitoring_pdf_report
+from heatadapt.monitoring_store import (
+    MonitoringRecordConflict,
+    cancel_monitoring_import,
+    commit_monitoring_import_record,
+    create_monitoring_record,
+    get_monitoring_history,
+    get_monitoring_import,
+    get_monitoring_record,
+    get_monitoring_snapshot,
+    list_monitoring_alert_reviews,
+    list_monitoring_records,
+    record_monitoring_alert_review,
+    stage_monitoring_import,
+    update_monitoring_record,
+    verify_monitoring_history,
+)
+from heatadapt.monitoring_verification import apply_observation_review
+from heatadapt.postgres_store import DatabaseConnectionError, check_database_connection
+from heatadapt.portfolio import PortfolioError, optimise_portfolios
+from heatadapt.portfolio_stress import PortfolioStressError, stress_test_portfolios
 from heatadapt.scoring import compare_weight_scenarios
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -187,6 +233,88 @@ class RankSensitivityResponse(BaseModel):
     results: list[RankSensitivityItem]
 
 
+class FeasibilityAssessmentRequest(BaseModel):
+    """One site-specific assessment with explicit evidence and cost assumptions."""
+
+    manifest: dict[str, Any]
+
+
+class PortfolioOptimisationRequest(BaseModel):
+    """Budget, constraints and reviewed candidate assumptions for portfolio screening."""
+
+    manifest: dict[str, Any]
+
+
+class PortfolioStressTestRequest(BaseModel):
+    """Base portfolio request and declared stress scenarios."""
+
+    manifest: dict[str, Any]
+
+
+class InterventionMonitoringRequest(BaseModel):
+    """Monitoring plan and observations supplied for validation and summary."""
+
+    manifest: dict[str, Any]
+
+
+class MonitoringImportCancellationRequest(BaseModel):
+    reviewer: str = Field(min_length=1, max_length=200)
+    reason: str = Field(min_length=1, max_length=4000)
+
+
+class MonitoringImportCommitRequest(BaseModel):
+    """Selected CSV rows and optimistic version precondition."""
+
+    selected_row_numbers: list[int] = Field(min_length=1, max_length=1000)
+    expected_version: int = Field(ge=1)
+    reviewer: str = Field(min_length=1, max_length=200)
+    approval_note: str = Field(min_length=1, max_length=2000)
+
+
+class MonitoringAlertReviewRequest(BaseModel):
+    """Reviewer disposition for a currently active monitoring alert."""
+
+    alert_id: str = Field(min_length=1, max_length=500)
+    plan_id: str = Field(min_length=1, max_length=200)
+    indicator_id: str = Field(min_length=1, max_length=200)
+    disposition: Literal["reviewed", "action_required", "not_applicable"]
+    reviewer: str = Field(min_length=1, max_length=200)
+    notes: str = Field(min_length=1, max_length=4000)
+
+
+class MonitoringRecordUpdateRequest(BaseModel):
+    """Monitoring manifest replacement with optimistic concurrency control."""
+
+    manifest: dict[str, Any]
+    expected_version: int = Field(ge=1)
+
+
+class ObservationEvidenceChecklist(BaseModel):
+    """Reviewer attestations about the source material inspected."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_material_examined: StrictBool
+    site_and_date_match: StrictBool
+    indicator_and_unit_match: StrictBool
+    method_matches_indicator: StrictBool
+    transcription_reconciled: StrictBool
+
+
+class MonitoringObservationReviewRequest(BaseModel):
+    """Reviewer decision for one saved observation."""
+
+    action: Literal["accept", "reject", "correct"]
+    review_checklist: ObservationEvidenceChecklist | None = None
+    reviewer: str = Field(min_length=1, max_length=200)
+    notes: str = Field(min_length=1, max_length=4000)
+    expected_version: int = Field(ge=1)
+    corrected_value: float | None = None
+    corrected_source_reference: str | None = Field(default=None, max_length=1000)
+    corrected_method: str | None = Field(default=None, max_length=2000)
+    reviewed_attachment_ids: list[str] = Field(default_factory=list, max_length=10)
+
+
 class InterventionResponse(BaseModel):
     """Reference description of an intervention, not a local recommendation."""
 
@@ -295,6 +423,33 @@ class DecisionHistoryResponse(BaseModel):
     decision_id: str
     verified: bool
     events: list[DecisionHistoryEvent]
+
+
+class UnifiedQualityCheckInput(BaseModel):
+    """One reviewed, operator-supplied quality attestation."""
+
+    check_id: str = Field(min_length=1, max_length=120)
+    category: Literal[
+        "boundary",
+        "raster_compatibility",
+        "provenance",
+        "temporal",
+        "units",
+        "coverage",
+        "analytical_fitness",
+    ]
+    status: Literal["passed", "review_required", "hold", "not_assessed"]
+    source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    summary: str = Field(min_length=1, max_length=2000)
+    limitations: list[str] = Field(default_factory=list, max_length=50)
+    reviewed_by: str | None = Field(default=None, max_length=200)
+    reviewed_at: str | None = Field(default=None, max_length=10)
+
+
+class UnifiedQualityAssessmentRequest(BaseModel):
+    """Seven-category assessment manifest submitted for conservative compilation."""
+
+    checks: list[UnifiedQualityCheckInput] = Field(max_length=7)
 
 
 class DataQualityAssessmentRequest(BaseModel):
@@ -674,6 +829,29 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "urban-heat-intelligence-api"}
 
 
+@app.get("/health/database", tags=["operations"])
+def database_health() -> dict[str, Any]:
+    """Verify Supabase connectivity and return a safe diagnostic on failure."""
+    try:
+        check_database_connection()
+    except DatabaseConnectionError as error:
+        detail: dict[str, str] = {
+            "message": "Database connection unavailable",
+            "reason": error.reason,
+        }
+        if error.sqlstate:
+            detail["sqlstate"] = error.sqlstate
+        if error.__cause__ is not None:
+            detail["error_type"] = type(error.__cause__).__name__
+        raise HTTPException(status_code=503, detail=detail) from error
+    except (RuntimeError, OSError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail={"message": "Database connection unavailable", "reason": "configuration_error"},
+        ) from error
+    return {"status": "ok", "database": "connected", "schema": "uhi"}
+
+
 @app.get("/api/v1/project", response_model=ProjectResponse, tags=["project"])
 def project() -> ProjectResponse:
     """Return stable project identity and scientific interpretation notice."""
@@ -866,6 +1044,22 @@ def data_quality_assess(
     return DataQualityAssessmentResponse.model_validate(report.to_dict())
 
 
+@app.post(
+    "/api/v1/data-quality/compile",
+    tags=["data"],
+)
+def compile_unified_data_quality(
+    request: UnifiedQualityAssessmentRequest,
+) -> dict[str, object]:
+    """Compile seven-category review attestations without inspecting source files."""
+    try:
+        return compile_unified_assessment(
+            [check.model_dump() for check in request.checks]
+        )
+    except UnifiedAssessmentError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
 
 
 @app.get(
@@ -1046,6 +1240,801 @@ async def intake_geojson(
 def rank_sensitivity(request: RankSensitivityRequest) -> RankSensitivityResponse:
     """Return ranking variation across user-declared alternative weight sets."""
     return run_rank_sensitivity(request)
+
+
+@app.post(
+    "/api/v1/interventions/feasibility-assess",
+    response_model=dict[str, Any],
+    tags=["planning"],
+)
+def assess_feasibility(request: FeasibilityAssessmentRequest) -> dict[str, Any]:
+    """Assess a proposed site without asserting approval or measured benefits."""
+    try:
+        return assess_intervention_feasibility(request.manifest)
+    except FeasibilityAssessmentError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post(
+    "/api/v1/interventions/portfolio-optimise",
+    response_model=dict[str, Any],
+    tags=["planning"],
+)
+def optimise_intervention_portfolios(
+    request: PortfolioOptimisationRequest,
+) -> dict[str, Any]:
+    """Enumerate reviewed portfolio alternatives under explicit constraints."""
+    try:
+        return optimise_portfolios(request.manifest)
+    except PortfolioError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post(
+    "/api/v1/interventions/portfolio-stress-test",
+    response_model=dict[str, Any],
+    tags=["planning"],
+)
+def stress_test_intervention_portfolios(
+    request: PortfolioStressTestRequest,
+) -> dict[str, Any]:
+    """Compare portfolio frontiers under analyst-declared stress scenarios."""
+    try:
+        return stress_test_portfolios(request.manifest)
+    except PortfolioStressError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post(
+    "/api/v1/monitoring-plans",
+    response_model=dict[str, Any],
+    status_code=201,
+    tags=["monitoring"],
+)
+def create_monitoring_plan(request: InterventionMonitoringRequest) -> dict[str, Any]:
+    """Persist a validated monitoring plan and immutable version-one event."""
+    try:
+        return create_monitoring_record(request.manifest)
+    except MonitoringRecordConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/monitoring-plans",
+    response_model=list[dict[str, Any]],
+    tags=["monitoring"],
+)
+def list_monitoring_plans() -> list[dict[str, Any]]:
+    """List current monitoring plan versions."""
+    return list_monitoring_records()
+
+
+@app.post(
+    "/api/v1/monitoring-imports/preview",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+async def preview_monitoring_import(file: UploadFile = File(...)) -> dict[str, Any]:
+    """Preview and persist a CSV import batch without changing observations."""
+    if not file.filename or Path(file.filename).suffix.lower() != ".csv":
+        raise HTTPException(status_code=422, detail="Upload a .csv file")
+    content = await file.read(5 * 1024 * 1024 + 1)
+    try:
+        preview = preview_monitoring_csv(content, list_monitoring_records())
+    except MonitoringImportError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    batch_id = str(uuid.uuid4())
+    if preview["plan_id"] and preview["valid_row_count"]:
+        try:
+            staged = stage_monitoring_import(
+                batch_id, preview["plan_id"], preview["csv_sha256"], preview,
+            )
+        except MonitoringError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+        preview["batch_id"] = batch_id
+        preview["expires_at"] = staged["expires_at"]
+    else:
+        preview["batch_id"] = None
+    return preview
+
+
+@app.get(
+    "/api/v1/monitoring-imports/{batch_id}",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def read_monitoring_import(batch_id: str) -> dict[str, Any]:
+    """Retrieve a staged CSV preview and its consumption status."""
+    batch = get_monitoring_import(batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="Monitoring import batch not found")
+    return batch
+
+
+@app.post(
+    "/api/v1/monitoring-imports/{batch_id}/cancel",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def cancel_monitoring_import_batch(
+    batch_id: str, request: MonitoringImportCancellationRequest,
+) -> dict[str, Any]:
+    """Cancel a pending CSV preview with reviewer-attributed reason."""
+    try:
+        return cancel_monitoring_import(batch_id, request.reviewer, request.reason)
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail="Monitoring import batch not found") from error
+    except MonitoringRecordConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post(
+    "/api/v1/monitoring-imports/{batch_id}/commit",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def commit_monitoring_import(
+    batch_id: str, request: MonitoringImportCommitRequest,
+) -> dict[str, Any]:
+    """Append selected previewed rows as unverified observations."""
+    batch = get_monitoring_import(batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="Monitoring import batch not found")
+    if batch["status"] == "cancelled":
+        raise HTTPException(status_code=409, detail="Import batch has been cancelled")
+    if batch["status"] == "expired":
+        raise HTTPException(status_code=409, detail="Import batch has expired; create a fresh preview")
+    if batch["status"] == "superseded":
+        raise HTTPException(status_code=409, detail="Monitoring plan changed after preview; create a fresh preview")
+    if batch["status"] != "ready_for_review":
+        raise HTTPException(status_code=409, detail="Import batch has already been committed")
+    record = get_monitoring_record(batch["plan_id"])
+    if record is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan no longer exists")
+    if not request.reviewer.strip() or not request.approval_note.strip():
+        raise HTTPException(
+            status_code=422, detail="Reviewer and approval note must be non-empty",
+        )
+    if request.expected_version != batch["preview"]["plan_version"]:
+        raise HTTPException(
+            status_code=409,
+            detail="Expected version must match the version captured by the CSV preview",
+        )
+    if record["version"] != request.expected_version:
+        raise HTTPException(
+            status_code=409,
+            detail="Monitoring plan changed after preview; create a fresh preview",
+        )
+    if not verify_monitoring_history(batch["plan_id"]):
+        raise HTTPException(
+            status_code=409,
+            detail="Monitoring plan history failed integrity verification; import is blocked",
+        )
+    try:
+        selected = select_import_rows(batch["preview"], request.selected_row_numbers)
+        manifest = record["manifest"]
+        indicators = {item["indicator_id"]: item for item in manifest["indicators"]}
+        for row in selected:
+            indicator = indicators.get(row["indicator_id"])
+            if indicator is None:
+                raise MonitoringImportError(
+                    f"Indicator {row['indicator_id']} no longer exists in the plan"
+                )
+            if any(item["date"] == row["date"] for item in indicator["observations"]):
+                raise MonitoringImportError(
+                    f"Observation date {row['date']} already exists for {row['indicator_id']}"
+                )
+        selected_counts: dict[str, int] = {}
+        for row in selected:
+            indicator_id = row["indicator_id"]
+            selected_counts[indicator_id] = selected_counts.get(indicator_id, 0) + 1
+        for indicator_id, count in selected_counts.items():
+            if len(indicators[indicator_id]["observations"]) + count > 500:
+                raise MonitoringImportError(
+                    f"Selected rows exceed the 500-observation limit for {indicator_id}"
+                )
+        for row in selected:
+            indicator = indicators[row["indicator_id"]]
+            indicator["observations"].append({
+                "date": row["date"], "value": row["value"],
+                "verification_status": "recorded_unverified",
+                "source_reference": row["source_reference"],
+                "verification_method": (
+                    f"CSV import {batch_id} (SHA-256 {batch['csv_sha256']}); "
+                    f"{row['verification_method']}"
+                ),
+                "verified_by": None,
+                "notes": (
+                    f"CSV row {row['row_number']} approved by {request.reviewer}: "
+                    f"{request.approval_note}. {row['notes'] or ''}"
+                ).strip(),
+            })
+            indicator["observations"].sort(key=lambda item: item["date"])
+        saved = commit_monitoring_import_record(
+            batch["plan_id"], manifest, request.expected_version, batch_id,
+            request.reviewer, request.approval_note, request.selected_row_numbers,
+        )
+    except MonitoringImportError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except MonitoringRecordConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "status": "committed", "batch_id": batch_id, "plan_id": saved["plan_id"],
+        "version": saved["version"], "record_hash": saved["record_hash"],
+        "imported_observation_count": len(selected),
+        "verification_status": "recorded_unverified",
+        "approved_by": request.reviewer,
+        "approval_note": request.approval_note,
+        "message": (
+            "Imported rows were appended as unverified observations. "
+            "Reviewer verification is still required."
+        ),
+    }
+
+
+@app.get(
+    "/api/v1/monitoring-alerts",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def monitoring_alerts(as_of: date | None = None) -> dict[str, Any]:
+    """Return administrative follow-up flags from latest saved monitoring plans."""
+    return build_monitoring_alerts(list_monitoring_records(), as_of=as_of)
+
+
+@app.get(
+    "/api/v1/monitoring-alert-reviews",
+    response_model=list[dict[str, Any]],
+    tags=["monitoring"],
+)
+def monitoring_alert_reviews() -> list[dict[str, Any]]:
+    """Return the latest append-only reviewer disposition for each alert."""
+    return list_monitoring_alert_reviews()
+
+
+@app.post(
+    "/api/v1/monitoring-alert-reviews",
+    response_model=dict[str, Any],
+    status_code=201,
+    tags=["monitoring"],
+)
+def review_monitoring_alert(request: MonitoringAlertReviewRequest) -> dict[str, Any]:
+    """Append a reviewer disposition for an alert which is still active."""
+    active = build_monitoring_alerts(list_monitoring_records())
+    match = next((item for item in active["alerts"] if item["alert_id"] == request.alert_id), None)
+    if match is None:
+        raise HTTPException(status_code=404, detail="Active monitoring alert not found")
+    if match["plan_id"] != request.plan_id or match["indicator_id"] != request.indicator_id:
+        raise HTTPException(
+            status_code=422, detail="Alert identity does not match the active alert"
+        )
+    try:
+        return record_monitoring_alert_review(
+            request.alert_id, request.plan_id, request.indicator_id,
+            request.disposition, request.reviewer, request.notes,
+        )
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def read_monitoring_plan(plan_id: str) -> dict[str, Any]:
+    """Read the latest persisted monitoring plan."""
+    record = get_monitoring_record(plan_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found")
+    return record
+
+
+@app.put(
+    "/api/v1/monitoring-plans/{plan_id}",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def revise_monitoring_plan(
+    plan_id: str, request: MonitoringRecordUpdateRequest,
+) -> dict[str, Any]:
+    """Append a new monitoring version using optimistic concurrency."""
+    try:
+        return update_monitoring_record(plan_id, request.manifest, request.expected_version)
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found") from error
+    except MonitoringRecordConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/monitoring-evidence/integrity",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def get_monitoring_evidence_integrity() -> dict[str, Any]:
+    """Summarise attachment integrity and observation evidence coverage."""
+    try:
+        return build_evidence_integrity_report()
+    except (OSError, ValueError) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+
+@app.post(
+    "/api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/evidence",
+    response_model=dict[str, Any],
+    status_code=201,
+    tags=["monitoring"],
+)
+async def upload_observation_evidence(
+    plan_id: str,
+    indicator_id: str,
+    observation_date: str,
+    file: UploadFile = File(...),
+    source_description: str = Form(..., min_length=1, max_length=1000),
+    uploaded_by: str = Form(..., min_length=1, max_length=200),
+    expected_version: int = Form(..., ge=1),
+) -> dict[str, Any]:
+    """Attach bounded source material to the exact plan version shown to the uploader."""
+    content = await file.read(MAX_ATTACHMENT_BYTES + 1)
+    if len(content) > MAX_ATTACHMENT_BYTES:
+        raise HTTPException(status_code=413, detail="Attachment exceeds 10 MiB")
+    try:
+        return register_observation_attachment(
+            plan_id, indicator_id, observation_date, file.filename or "",
+            file.content_type or "", content, source_description, uploaded_by,
+            expected_version,
+        )
+    except MonitoringEvidenceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except MonitoringEvidenceError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/evidence",
+    response_model=list[dict[str, Any]],
+    tags=["monitoring"],
+)
+def get_observation_evidence(
+    plan_id: str, indicator_id: str, observation_date: str,
+) -> list[dict[str, Any]]:
+    """List provenance metadata for attachments linked to one observation."""
+    return list_observation_attachments(plan_id, indicator_id, observation_date)
+
+
+@app.get(
+    "/api/v1/monitoring-evidence/{attachment_id}/content",
+    tags=["monitoring"],
+)
+def download_observation_evidence(attachment_id: str) -> Response:
+    """Return a checksum-verified attachment as a non-inline download."""
+    try:
+        result = read_observation_attachment(attachment_id)
+    except MonitoringEvidenceError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if result is None:
+        raise HTTPException(status_code=404, detail="Evidence attachment not found")
+    metadata, content = result
+    return Response(
+        content=content,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f'attachment; filename="{metadata["filename"]}"',
+            "X-Content-SHA256": metadata["sha256"],
+            "X-Evidence-Status": metadata["evidence_status"],
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@app.post(
+    "/api/v1/monitoring-plans/{plan_id}/observations/{indicator_id}/{observation_date}/review",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def review_monitoring_observation(
+    plan_id: str, indicator_id: str, observation_date: str,
+    request: MonitoringObservationReviewRequest,
+) -> dict[str, Any]:
+    """Review one observation and append an immutable monitoring version."""
+    record = get_monitoring_record(plan_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found")
+    if not verify_monitoring_history(plan_id):
+        raise HTTPException(
+            status_code=409,
+            detail="Monitoring plan history failed integrity verification; review is blocked",
+        )
+    if record["version"] != request.expected_version:
+        raise HTTPException(
+            status_code=409,
+            detail="Monitoring plan changed; reload before reviewing this observation",
+        )
+    try:
+        if len(set(request.reviewed_attachment_ids)) != len(request.reviewed_attachment_ids):
+            raise MonitoringError("reviewed_attachment_ids must be unique")
+        available = {
+            item["attachment_id"]: item
+            for item in list_observation_attachments(plan_id, indicator_id, observation_date)
+        }
+        reviewed_attachments: list[dict[str, Any]] = []
+        for attachment_id in request.reviewed_attachment_ids:
+            if attachment_id not in available:
+                raise MonitoringError(
+                    f"Attachment {attachment_id} is not linked to this observation"
+                )
+            verified_attachment = read_observation_attachment(attachment_id)
+            if verified_attachment is None:
+                raise MonitoringEvidenceError("Selected attachment no longer exists")
+            metadata, _content = verified_attachment
+            reviewed_attachments.append({
+                "attachment_id": metadata["attachment_id"],
+                "filename": metadata["filename"],
+                "media_type": metadata["media_type"],
+                "sha256": metadata["sha256"],
+                "checksum_verified_at": datetime.now(UTC).isoformat(),
+            })
+        revised = apply_observation_review(
+            record["manifest"], indicator_id, observation_date, request.action,
+            request.reviewer, request.notes, request.corrected_value,
+            request.corrected_source_reference, request.corrected_method,
+            request.review_checklist.model_dump() if request.review_checklist is not None else None,
+            reviewed_attachments,
+        )
+        saved = update_monitoring_record(
+            plan_id, revised, request.expected_version, allow_observation_review=True,
+        )
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail="Indicator or observation not found") from error
+    except MonitoringEvidenceError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except MonitoringRecordConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        **saved,
+        "review_action": request.action,
+        "reviewer": request.reviewer.strip(),
+        "review_note": request.notes.strip(),
+        "reviewed_attachment_count": len(reviewed_attachments),
+    }
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}/report.pdf",
+    tags=["monitoring"],
+)
+def download_monitoring_report(plan_id: str) -> Response:
+    """Download a point-in-time PDF report with separately identified plan/evidence snapshots."""
+    snapshot = get_monitoring_snapshot(plan_id)
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found")
+    manifest = snapshot["record"]["manifest"]
+    observation_refs = {
+        (indicator["indicator_id"], observation["date"])
+        for indicator in manifest["indicators"]
+        for observation in indicator["observations"]
+    }
+    try:
+        evidence_snapshot = capture_plan_evidence_snapshot(
+            plan_id, snapshot["snapshot_id"], observation_refs,
+        )
+    except (MonitoringEvidenceError, OSError, ValueError) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    record = {
+        **snapshot["record"],
+        "snapshot_id": snapshot["snapshot_id"],
+        "snapshot_captured_at": snapshot["captured_at"],
+        "evidence_snapshot_id": evidence_snapshot["evidence_snapshot_id"],
+        "evidence_snapshot_captured_at": evidence_snapshot["captured_at"],
+        "report_snapshot_id": evidence_snapshot["report_snapshot_id"],
+    }
+    history = snapshot["history"]
+    history_verified = snapshot["history_verified"]
+    attachments = evidence_snapshot["attachments"]
+    attachment_refs = {
+        (item["indicator_id"], item["observation_date"])
+        for item in attachments if item["observation_reference_exists"]
+    }
+    observations = [
+        (indicator, observation)
+        for indicator in manifest["indicators"]
+        for observation in indicator["observations"]
+    ]
+    verified = sum(
+        observation["verification_status"] == "verified"
+        for _indicator, observation in observations
+    )
+    rejected = sum(
+        observation["verification_status"] == "rejected"
+        for _indicator, observation in observations
+    )
+    unverified = sum(
+        observation["verification_status"] == "recorded_unverified"
+        for _indicator, observation in observations
+    )
+    evidence_counts = evidence_snapshot["counts"]
+    scoped_integrity = {
+        "status": "review_required",
+        "generated_at": evidence_snapshot["captured_at"],
+        "snapshot_id": evidence_snapshot["evidence_snapshot_id"],
+        "report_snapshot_id": evidence_snapshot["report_snapshot_id"],
+        "attachment_integrity": {
+            "attachments": evidence_counts["attachments"],
+            "intact": evidence_counts["intact"],
+            "missing_objects": evidence_counts["missing_objects"],
+            "checksum_failures": evidence_counts["checksum_failures"],
+            "duplicate_files": evidence_counts["duplicate_files"],
+            "unsupported_types": evidence_counts["unsupported_types"],
+            "missing_metadata_events": sum(
+                item["metadata_integrity_status"] == "missing_event" for item in attachments
+            ),
+            "metadata_chain_failures": sum(
+                item["metadata_integrity_status"] == "invalid_event" for item in attachments
+            ),
+            "metadata_mismatches": sum(
+                item["metadata_integrity_status"] == "metadata_mismatch" for item in attachments
+            ),
+            "unreadable_objects": evidence_counts["unreadable_objects"],
+            "oversized_objects": evidence_counts["oversized_objects"],
+            "capture_limit_exceeded": evidence_counts["capture_limit_exceeded"],
+            "orphan_attachments": evidence_counts["orphan_attachments"],
+        },
+        "attachment_inventory": [
+            {key: value for key, value in item.items() if key != "content_bytes"}
+            for item in attachments
+        ],
+        "plan_snapshot_id": evidence_snapshot["plan_snapshot_id"],
+        "evidence_snapshot_id": evidence_snapshot["evidence_snapshot_id"],
+        "report_snapshot_id": evidence_snapshot["report_snapshot_id"],
+        "observation_coverage": {
+            "observations": len(observations),
+            "observations_with_attachments": sum(
+                (indicator["indicator_id"], observation["date"]) in attachment_refs
+                for indicator, observation in observations
+            ),
+            "observations_without_attachments": sum(
+                (indicator["indicator_id"], observation["date"]) not in attachment_refs
+                for indicator, observation in observations
+            ),
+            "observations_awaiting_measurement_review": unverified,
+            "verified_observations": verified,
+            "rejected_observations": rejected,
+        },
+        "limitations": evidence_snapshot["limitations"],
+    }
+    alert_reviews = snapshot["alert_reviews"]
+    try:
+        pdf = build_monitoring_pdf_report(
+            record, history, history_verified, alert_reviews, scoped_integrity,
+            import_batches=snapshot["import_batches"],
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise HTTPException(
+            status_code=409, detail=f"Monitoring report could not be generated: {error}",
+        ) from error
+    safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", plan_id)[:100] or "plan"
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="monitoring-report-{safe_id}.pdf"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+            "X-Monitoring-Snapshot-ID": snapshot["snapshot_id"],
+            "X-Monitoring-Record-Version": str(record["version"]),
+            "X-Monitoring-Record-Hash": record["record_hash"],
+            "X-Monitoring-Evidence-Snapshot-ID": evidence_snapshot["evidence_snapshot_id"],
+            "X-Monitoring-Report-Snapshot-ID": evidence_snapshot["report_snapshot_id"],
+        },
+    )
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}/report-consistency",
+    tags=["monitoring"],
+)
+def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
+    """Compare one frozen plan snapshot with a separately captured evidence snapshot."""
+    snapshot = get_monitoring_snapshot(plan_id)
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found")
+    manifest = snapshot["record"]["manifest"]
+    observations = [
+        {
+            "indicator_id": indicator["indicator_id"],
+            "date": observation["date"],
+            "verification_status": observation["verification_status"],
+        }
+        for indicator in manifest["indicators"]
+        for observation in indicator["observations"]
+    ]
+    observation_refs = {(item["indicator_id"], item["date"]) for item in observations}
+    try:
+        evidence_snapshot = capture_plan_evidence_snapshot(
+            plan_id, snapshot["snapshot_id"], observation_refs,
+        )
+    except (MonitoringEvidenceError, OSError, ValueError) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    attachments = evidence_snapshot["attachments"]
+    assessment_summary = snapshot["record"]["assessment"].get("summary", {})
+    observed_verified = sum(
+        item["verification_status"] == "verified" for item in observations
+    )
+    observed_rejected = sum(
+        item["verification_status"] == "rejected" for item in observations
+    )
+    assessment_count_mismatches = []
+    for field, observed in (
+        ("verified_observation_count", observed_verified),
+        ("rejected_observation_count", observed_rejected),
+    ):
+        if assessment_summary.get(field) != observed:
+            assessment_count_mismatches.append({
+                "field": field,
+                "assessment_value": assessment_summary.get(field),
+                "observation_inventory_value": observed,
+            })
+    discrepancies = [
+        {
+            "attachment_id": item["attachment_id"],
+            "type": "orphan_attachment_reference",
+            "indicator_id": item["indicator_id"],
+            "observation_date": item["observation_date"],
+        }
+        for item in attachments if not item["observation_reference_exists"]
+    ]
+    discrepancies.extend(
+        {"type": "assessment_observation_count_mismatch", **item}
+        for item in assessment_count_mismatches
+    )
+    discrepancies.extend(
+        {
+            "attachment_id": item["attachment_id"],
+            "type": "attachment_integrity_issue",
+            "integrity_status": item["integrity_status"],
+            "metadata_integrity_status": item["metadata_integrity_status"],
+        }
+        for item in attachments
+        if item["integrity_status"] != "intact"
+        or item["metadata_integrity_status"] != "intact"
+        or item["duplicate_checksum"]
+    )
+    counts = {
+        "observations": len(observations),
+        "verified": observed_verified,
+        "unverified": sum(
+            item["verification_status"] == "recorded_unverified" for item in observations
+        ),
+        "rejected": observed_rejected,
+        **evidence_snapshot["counts"],
+        "attachments_intact": evidence_snapshot["counts"]["intact"],
+        "attachments_missing": evidence_snapshot["counts"]["missing_objects"],
+        "attachment_checksum_failures": evidence_snapshot["counts"]["checksum_failures"],
+        "attachment_metadata_issues": evidence_snapshot["counts"]["metadata_issues"],
+        "alert_review_dispositions": len(snapshot["alert_reviews"]),
+    }
+    return {
+        "report_type": "monitoring_report_consistency_snapshot",
+        "status": (
+            "consistent_snapshot"
+            if snapshot["history_verified"] and not discrepancies
+            else "review_required"
+        ),
+        "snapshot_id": snapshot["snapshot_id"],
+        "captured_at": snapshot["captured_at"],
+        "evidence_snapshot_id": evidence_snapshot["evidence_snapshot_id"],
+        "evidence_captured_at": evidence_snapshot["captured_at"],
+        "report_snapshot_id": evidence_snapshot["report_snapshot_id"],
+        "plan_id": plan_id,
+        "record_version": snapshot["record"]["version"],
+        "record_hash": snapshot["record"]["record_hash"],
+        "history_chain_verified": snapshot["history_verified"],
+        "assessment_count_mismatches": assessment_count_mismatches,
+        "counts": counts,
+        "alert_reviews": snapshot["alert_reviews"],
+        "observations": observations,
+        "attachments": [
+            {
+                key: value for key, value in item.items() if key != "content_bytes"
+            }
+            for item in attachments
+        ],
+        "discrepancies": discrepancies,
+        "limitations": [
+            "The plan record, event history and alert reviews share one SQLite read transaction.",
+            "Evidence metadata and metadata events share a separate evidence-database read transaction.",
+            "Attachment bytes are read once and hashed; file-system changes during or after capture are not locked.",
+            "The combined report snapshot ID binds the plan snapshot ID to the captured evidence inventory digest.",
+            "The plan and evidence databases do not share an atomic transaction.",
+            "A checksum does not prove source authenticity, authorship or measurement accuracy.",
+            "No CSV report export is currently included in this consistency contract.",
+        ],
+    }
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}/audit-export",
+    tags=["monitoring"],
+)
+def export_monitoring_plan_audit(plan_id: str) -> Response:
+    """Download a portable ZIP audit package for one monitoring plan."""
+    try:
+        snapshot = get_monitoring_snapshot(plan_id)
+        if snapshot is None:
+            raise KeyError(plan_id)
+        manifest = snapshot["record"]["manifest"]
+        observation_refs = {
+            (indicator["indicator_id"], observation["date"])
+            for indicator in manifest["indicators"]
+            for observation in indicator["observations"]
+        }
+        evidence_snapshot = capture_plan_evidence_snapshot(
+            plan_id, snapshot["snapshot_id"], observation_refs,
+        )
+        filename, package = build_monitoring_audit_export(
+            plan_id, snapshot=snapshot, evidence_snapshot=evidence_snapshot,
+        )
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found") from error
+    except (MonitoringExportError, MonitoringEvidenceError, OSError, ValueError) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    return Response(
+        content=package,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+            "X-Monitoring-Snapshot-ID": snapshot["snapshot_id"],
+            "X-Monitoring-Record-Version": str(snapshot["record"]["version"]),
+            "X-Monitoring-Record-Hash": snapshot["record"]["record_hash"],
+            "X-Monitoring-Evidence-Snapshot-ID": evidence_snapshot["evidence_snapshot_id"],
+            "X-Monitoring-Report-Snapshot-ID": evidence_snapshot["report_snapshot_id"],
+        },
+    )
+
+
+@app.get(
+    "/api/v1/monitoring-plans/{plan_id}/history",
+    response_model=dict[str, Any],
+    tags=["monitoring"],
+)
+def read_monitoring_plan_history(plan_id: str) -> dict[str, Any]:
+    """Return immutable plan versions and hash-chain verification status."""
+    events = get_monitoring_history(plan_id)
+    if events is None:
+        raise HTTPException(status_code=404, detail="Monitoring plan not found")
+    return {
+        "plan_id": plan_id,
+        "verified": verify_monitoring_history(plan_id),
+        "events": events,
+    }
+
+
+@app.post(
+    "/api/v1/interventions/monitoring-assess",
+    response_model=dict[str, Any],
+    tags=["planning"],
+)
+def assess_intervention_monitoring(
+    request: InterventionMonitoringRequest,
+) -> dict[str, Any]:
+    """Validate a monitoring plan without asserting delivery or intervention impact."""
+    try:
+        return assess_monitoring_plan(request.manifest)
+    except MonitoringError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @app.get(

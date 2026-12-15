@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.0",
+  "assessment_id": "FA-001",
+  "intervention_id": "urban-tree-canopy",
+  "site_id": "SITE-001",
+  "geography": "Blantyre, Malawi",
+  "boundary_version": "boundary-version-under-review",
+  "lifecycle_years": 10,
+  "cost_unit": "MWK",
+  "criteria": [
+    {
+      "criterion_id": "land_access",
+      "verdict": "unverified",
+      "rationale": "Assessment pending"
+    },
+    {
+      "criterion_id": "water_supply",
+      "verdict": "unverified",
+      "rationale": "Assessment pending"
+    },
+    {
+      "criterion_id": "maintenance_capacity",
+      "verdict": "unverified",
+      "rationale": "Assessment pending"
+    },
+    {
+      "criterion_id": "delivery_responsibility",
+      "verdict": "unverified",
+      "rationale": "Assessment pending"
+    },
+    {
+      "criterion_id": "infrastructure_safety",
+      "verdict": "unverified",
+      "rationale": "Assessment pending"
+    },
+    {
+      "criterion_id": "community_acceptance",
+      "verdict": "unverified",
+      "rationale": "Assessment pending"
+    },
+    {
+      "criterion_id": "environmental_suitability",
+      "verdict": "unverified",
+      "rationale": "Assessment pending"
+    },
+    {
+      "criterion_id": "equity_safeguards",
+      "verdict": "unverified",
+      "rationale": "Assessment pending"
+    }
+  ],
+  "lifecycle_costs": {
+    "installation": null,
+    "annual_maintenance": null,
+    "water_and_operations": null,
+    "staffing": null,
+    "replacement": null,
+    "land_and_access": null,
+    "monitoring": null
+  }
+}

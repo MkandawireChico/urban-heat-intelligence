@@ -609,3 +609,122 @@ heatadapt-validate inspect-boundary-partition \
 The report measures gaps inside the supplied extent, coverage fraction and polygon area outside the extent. Without an extent, the command does not infer gaps from the ward layer itself. Shared edges are not overlaps. Small positive-area slivers are reported rather than silently removed.
 
 This is a geometric diagnostic, not proof of legal authority, positional accuracy, completeness or administrative correctness. The extent must be independently sourced and documented. The EPSG:6933 planar area calculation is suitable for comparative diagnostics, not cadastral surveying.
+
+
+## Raster and boundary compatibility assessment
+
+Use the compatibility command before zonal summaries:
+
+```bash
+heatadapt-validate inspect-raster-boundary \
+  data/processed/landsat_lst_celsius.tif \
+  data/boundaries/approved_wards.geojson \
+  --id-field ward_code \
+  --output reports/raster-boundary-compatibility.json
+```
+
+The report records raster dimensions, CRS, bounds, affine transform, pixel
+size, NoData declaration and north-up status. It compares each planning-area
+polygon with the raster footprint and reports an equal-area coverage fraction.
+The vector layer is reprojected in memory for comparison when CRSs differ.
+Neither source file is modified.
+
+For each polygon, the report also inspects band 1 inside a bounded raster
+window. It records the number of cell centres inside the polygon, valid pixels,
+NoData or non-finite pixels, valid-pixel fraction and a separate valid-data
+status. The pixel inclusion rule is cell-centre inclusion
+(`all_touched=False`). A polygon can therefore be fully inside the raster
+footprint while having incomplete or no valid pixel data.
+
+The alignment status is `aligned` only when CRSs match, all polygons fall
+within the raster footprint and the raster grid is north-up. Partial footprint
+coverage, a CRS mismatch or a rotated grid requires review. If no planning
+area overlaps the raster, the command returns `hold` and a non-zero exit code.
+Valid-data status is reported independently and does not silently change the
+geometric alignment status.
+
+Valid-pixel coverage is a support diagnostic, not a measure of accuracy,
+representativeness, population coverage or equity. Cloud and QA masks can
+create spatially patterned missingness. The top-level
+`valid_data_assessment` is `complete` only when every area has valid pixels
+for every selected cell centre, `review_required` when some valid data exists
+but at least one area has incomplete or absent support, and `hold` when no
+area has valid pixels. The command exits non-zero for a geometric hold or a
+valid-data hold. The report inspects band 1 only and does not verify positional
+accuracy, establish boundary authority or approve a dataset for analysis. A
+fully aligned result is not a data-quality certification.
+
+## Population-weighted satellite surface-temperature screening
+
+The `summarise-population-weighted-lst` command calculates a per-area indicator by weighting each valid Landsat surface-temperature pixel by the modelled WorldPop people-per-cell value at the same pixel:
+
+`sum(population_cell × LST_cell) / sum(population_cell)`
+
+Both input rasters must already share exactly the same CRS, dimensions and affine transform. The population raster must be a single-band floating-point WorldPop-derived people-per-cell layer with declared NoData. Its JSON provenance sidecar is required and must match the prepared raster checksum and identify the population layer. The prepared population raster may use a projected CRS, but any prior reprojection or resampling must be documented separately. The LST raster must be a single-band floating-point Celsius raster produced by the project pipeline and tagged as satellite land-surface temperature. The command does not reproject, resample, interpolate or repair either raster. Prepare and document any alignment as a separate, reviewed processing step before running the indicator.
+
+Example:
+
+```bash
+heatadapt-validate summarise-population-weighted-lst \
+  data/processed/worldpop-aligned.tif \
+  data/processed/landsat-lst-aligned.tif \
+  data/boundaries/approved-wards.geojson \
+  --id-field ward_code \
+  --population-metadata-sidecar data/processed/worldpop-aligned.tif.json \
+  --output reports/population-weighted-lst.json
+```
+
+The report distinguishes valid population support from jointly valid population-and-temperature support. It records valid population pixels, jointly valid pixels, valid modelled population, represented modelled population, the population support fraction, valid zero-population pixels and the population-weighted Celsius indicator. NoData and non-finite values are excluded. Valid zero-population cells remain valid but contribute zero weight. A zero denominator produces a null indicator, never zero degrees.
+
+This is a population-weighted satellite surface-temperature screening indicator. It is not a measure of personal exposure, indoor temperature, air temperature, health risk or clinical outcome. WorldPop values are modelled estimates, not census counts. The population support fraction describes the share of valid modelled population represented by jointly valid raster cells; it does not establish measured population coverage. Cloud and QA masks can create spatially uneven missingness. Review acquisition dates, population reference year, boundary authority, alignment provenance and analytical fitness before comparing areas. Overlapping polygons can count the same raster cells more than once.
+
+## Population raster alignment and conservation
+
+The `align-population-raster` command prepares a WorldPop people-per-cell raster on an explicit projected analysis grid. Use a grid at the same or coarser spatial resolution than the WorldPop source, not the native 30 m Landsat grid. The target raster contributes its CRS, affine transform, width and height only. Its pixel values are not read as analytical inputs. Aggregate the Landsat LST raster separately to this same grid before calculating the population-weighted indicator.
+
+Example:
+
+```bash
+heatadapt-validate align-population-raster \
+  data/raw/worldpop_blantyre.tif \
+  data/processed/analysis_grid_100m.tif \
+  data/processed/worldpop_on_analysis_grid.tif \
+  --population-metadata-sidecar data/raw/worldpop_blantyre.tif.json \
+  --boundary data/boundaries/approved_study_area.geojson
+```
+
+The source must be a single-band floating-point EPSG:4326 WorldPop raster with a declared finite NoData value. The operation uses GDAL sum resampling for people-per-cell values. Sum resampling allocates source cell totals to destination cells according to spatial overlap. It is appropriate for an extensive per-cell count, unlike bilinear interpolation of cell totals. The command refuses to proceed unless the transformed source raster footprint fits fully inside the target grid. Expand the target grid first if it would clip any part of the population raster.
+
+The output is float64 and carries a new JSON sidecar. The sidecar retains the original WorldPop request and boundary provenance, updates the output raster checksum, and records the source and target checksums, CRS, dimensions, resampling method and population-sum comparison. A relative sum difference above 0.00001 causes a hold and no final output is published. Existing outputs are not overwritten unless `--force` is explicitly supplied.
+
+The target grid should be a documented projected CRS appropriate for the study area. The command calculates conservative maximum geodesic source-cell width and height and rejects a target grid that is finer in either dimension. This prevents sum resampling from duplicating source-cell totals during upsampling, including anisotropic grids. Select the target resolution and extent deliberately, then aggregate Landsat LST separately using an appropriate mean or other documented statistic. A finer target grid does not add demographic detail. Sum resampling does not validate the WorldPop model, source boundary authority, population reference year or temporal match to the satellite observations. Valid zero-population cells remain distinct from NoData.
+
+After alignment, use the aligned raster and its generated sidecar with `summarise-population-weighted-lst`. The population-weighted result is a spatial screening indicator based on modelled people-per-cell values and satellite land-surface temperature. It is not personal exposure, air temperature, indoor temperature or a health-risk estimate. Review population and satellite dates, QA coverage, boundary provenance and grid choices before comparing areas.
+
+## Landsat LST aggregation to the population analysis grid
+
+Use `aggregate-lst-to-grid` after Landsat scenes have been converted to Celsius and quality-masked. The command aggregates the fine-resolution satellite surface-temperature raster onto the same projected analysis grid used for aligned population estimates.
+
+Example:
+
+```bash
+heatadapt-validate aggregate-lst-to-grid \
+  data/processed/landsat_lst_median.tif \
+  data/processed/analysis_grid_100m.tif \
+  data/processed/landsat_lst_analysis_grid.tif \
+  --minimum-valid-fraction 0.8
+```
+
+The command requires the source LST and target grid to use the same projected CRS. Both grids must be north-up and unrotated. The target grid must be the same resolution or coarser than the Landsat source, and its full extent must fit within the source raster footprint. This operation does not reproject or extrapolate. Prepare a separate, documented reprojection step if the CRSs differ.
+
+Temperature values use GDAL average resampling. A companion `*_valid_fraction.tif` records the fraction of source pixel support with valid LST in each target cell. The optional `--minimum-valid-fraction` threshold is selected by the analyst. Cells below the threshold are masked in the aggregated LST output, while their measured support fraction remains in the companion raster. With no threshold supplied, any target cell with valid source support is retained. If no target cell has valid support, the command holds. If an operator threshold excludes every target cell, the CLI returns a non-zero status and the report records zero accepted cells. This is not a universal cloud-coverage standard.
+
+The JSON sidecar records source and target checksums, grid dimensions, pixel areas, source valid/invalid pixel counts, target support counts, selected threshold, output checksums and interpretation limits. Existing outputs are protected unless `--force` is explicitly supplied.
+
+Average aggregation produces an area-support mean of satellite land-surface temperature. It is not population weighting. Use the aligned WorldPop raster and this aggregated LST raster together in `summarise-population-weighted-lst` only after reviewing the population alignment report, LST support fractions, temporal compatibility and boundary provenance. The weighted result is a modelled-population-weighted satellite surface-temperature screening indicator, not personal exposure, air temperature, indoor temperature or health risk.
+
+
+
+## Temporal comparison
+
+For two independently prepared season-matched period composites, use the dedicated `heatadapt-compare-lst-periods` command described in [the temporal comparison specification](TEMPORAL_COMPARISON.md). It requires the same calendar months, non-overlapping date windows, identical grids, Celsius satellite-LST measurement tags and observation-count rasters. The comparison-minus-baseline output includes only pixels meeting the analyst-selected minimum observation count in both periods. Same-month matching reduces seasonal mismatch but does not remove interannual weather variability or establish a trend or causal intervention effect.
