@@ -17,7 +17,7 @@ type ScreeningRecord = {
   [key: string]: unknown;
 };
 type ScreeningPayload = {
-  record_type: "ward_level_analytical_screening_dataset";
+  record_type: "planning_area_analytical_screening_dataset";
   overall_status: "ready_for_review" | "review_required" | "hold";
   area_count: number;
   area_id_field: string;
