@@ -296,24 +296,91 @@ export default function DecisionLogWorkbench() {
     return matchesQuery && (statusFilter === "all" || item.record.status === statusFilter);
   });
 
-  function exportRegister() {
-    const columns = ["decision_id", "version", "record_hash", "title", "question", "status", "analysis_unit", "boundary_dataset_id", "boundary_version"];
+  function exportRegister(format: "csv" | "json") {
+    const exportedAt = new Date().toISOString();
+    const linkedRows = records.flatMap(item => {
+      const links = monitoringLinks.filter(link => link.manifest.decision_id === item.decision_id);
+      return (links.length ? links : [null]).map(link => ({item, link}));
+    });
+    const limitations = [
+      "Monitoring links are current cross-register lookups, not reciprocal immutable audit events.",
+      "A monitoring plan's pinned decision version and hash identify the version recorded when the plan was saved; a mismatch does not rewrite the historical plan.",
+      "Feasibility assessment IDs are operator-supplied references. They do not prove a versioned or approved feasibility assessment exists.",
+      "Evidence references and version matches do not establish source authenticity, scientific validity or intervention effectiveness.",
+      "The export does not authenticate users or establish decision authority."
+    ];
+    if (format === "json") {
+      const payload = {
+        export_type: "decision_register_with_monitoring_links",
+        exported_at: exportedAt,
+        monitoring_register_status: monitoringLinksError ? "unavailable" : "loaded",
+        decisions: records.map(item => ({
+          ...item,
+          monitoring_plans: monitoringLinks.filter(link => link.manifest.decision_id === item.decision_id).map(link => ({
+            plan_id: link.plan_id,
+            version: link.version,
+            record_hash: link.record_hash,
+            site_id: link.manifest.site_id ?? null,
+            feasibility_assessment_id: link.manifest.feasibility_assessment_id ?? null,
+            boundary_version: link.manifest.boundary_version ?? null,
+            boundary_matches_decision: link.manifest.boundary_version === item.record.geography.boundary_version,
+            evidence_references: link.manifest.evidence_references ?? [],
+            evidence_version_conflict_count: link.manifest.evidence_reference_snapshot?.filter(snapshot => snapshot.source_version !== snapshot.decision_source_version).length ?? 0,
+            decision_pin: link.manifest.decision_record_version ? {
+              version: link.manifest.decision_record_version,
+              record_hash: link.manifest.decision_record_hash ?? null,
+              matches_current: link.manifest.decision_record_version === item.version && link.manifest.decision_record_hash === item.record_hash
+            } : null
+          }))
+        })),
+        limitations
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {type: "application/json"});
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "urban-heat-decision-register-with-monitoring-links.json";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      return;
+    }
+
+    const columns = [
+      "decision_id", "decision_version", "decision_record_hash", "title", "question", "status",
+      "analysis_unit", "boundary_dataset_id", "decision_boundary_version", "monitoring_link_status",
+      "monitoring_plan_id", "monitoring_plan_version", "monitoring_record_hash", "site_id",
+      "monitoring_boundary_version", "boundary_matches_decision", "feasibility_assessment_id",
+      "evidence_references", "evidence_version_conflict_count", "pinned_decision_version",
+      "pinned_decision_hash", "pinned_decision_matches_current"
+    ];
     const quote = (value: unknown) => {
       let text = value === null || value === undefined ? "" : String(value);
-      if (typeof value === "string" && /^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
+      if (typeof value === "string" && /^[\\s]*[=+\\-@]/.test(text)) text = "'" + text;
       return '"' + text.replace(/"/g, '""') + '"';
     };
-    const rows = records.map(item => [
-      item.decision_id, item.version, item.record_hash, item.record.title,
-      item.record.question, item.record.status, item.record.geography.analysis_unit,
-      item.record.geography.boundary_dataset_id, item.record.geography.boundary_version,
+    const rows = linkedRows.map(({item, link}) => [
+      item.decision_id, item.version, item.record_hash, item.record.title, item.record.question,
+      item.record.status, item.record.geography.analysis_unit, item.record.geography.boundary_dataset_id,
+      item.record.geography.boundary_version, monitoringLinksError ? "unavailable" : "loaded",
+      link?.plan_id ?? "", link?.version ?? "", link?.record_hash ?? "", link?.manifest.site_id ?? "",
+      link?.manifest.boundary_version ?? "",
+      link ? link.manifest.boundary_version === item.record.geography.boundary_version : "",
+      link?.manifest.feasibility_assessment_id ?? "",
+      link?.manifest.evidence_references?.join(" | ") ?? "",
+      link?.manifest.evidence_reference_snapshot?.filter(snapshot => snapshot.source_version !== snapshot.decision_source_version).length ?? "",
+      link?.manifest.decision_record_version ?? "", link?.manifest.decision_record_hash ?? "",
+      link ? Boolean(link.manifest.decision_record_version &&
+        link.manifest.decision_record_version === item.version &&
+        link.manifest.decision_record_hash === item.record_hash) : ""
     ]);
-    const content = [columns, ...rows].map(row => row.map(quote).join(",")).join("\r\n");
-    const blob = new Blob(["\uFEFF", content], { type: "text/csv;charset=utf-8" });
+    const csv = [columns, ...rows].map(row => row.map(quote).join(",")).join("\\r\\n");
+    const blob = new Blob(["\\uFEFF", csv], {type: "text/csv;charset=utf-8"});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = "urban-heat-decision-register.csv";
+    anchor.download = "urban-heat-decision-register-with-monitoring-links.csv";
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -436,7 +503,7 @@ export default function DecisionLogWorkbench() {
     </form>
     {error && <div className="decision-error" role="alert"><AlertCircle size={15}/>{error}</div>}
     <section className="decision-list-section">
-      <div className="decision-list-heading"><div><h3>Recorded decisions</h3><p>{error ? "Register data unavailable. Refresh after the API recovers." : `${filteredRecords.length} of ${records.length} records shown`}</p></div><div className="decision-history-actions"><button type="button" className="decision-refresh" onClick={() => void loadMonitoringLinks()} disabled={monitoringLinksLoading}>{monitoringLinksLoading ? "Refreshing links…" : "Refresh links"}</button>{!error && records.length > 0 && <button type="button" className="decision-refresh" onClick={exportRegister}>Export register CSV</button>}<span className="decision-count">{records.length}</span></div></div>
+      <div className="decision-list-heading"><div><h3>Recorded decisions</h3><p>{error ? "Register data unavailable. Refresh after the API recovers." : `${filteredRecords.length} of ${records.length} records shown`}</p></div><div className="decision-history-actions"><button type="button" className="decision-refresh" onClick={() => void loadMonitoringLinks()} disabled={monitoringLinksLoading}>{monitoringLinksLoading ? "Refreshing links…" : "Refresh links"}</button>{!error && records.length > 0 && <><button type="button" className="decision-refresh" onClick={() => exportRegister("csv")}>Export linked CSV</button><button type="button" className="decision-refresh" onClick={() => exportRegister("json")}>Export linked JSON</button></>}<span className="decision-count">{records.length}</span></div></div>
       {!error && records.length > 0 && <div className="decision-fields">
         <label className="decision-field"><span>Search records</span><input type="search" value={recordSearch} onChange={event => setRecordSearch(event.target.value)} placeholder="Search title, ID, geography or question"/></label>
         <label className="decision-field"><span>Filter by status</span><select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{Array.from(new Set(records.map(item => item.record.status))).sort().map(status => <option key={status} value={status}>{status.replace(/_/g, " ")}</option>)}</select></label>
