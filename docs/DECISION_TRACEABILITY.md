@@ -92,6 +92,11 @@ Updates require an expected version. A stale version returns a conflict instead 
 The database location is configured with `HEATADAPT_DECISION_DB`. The default path is inside the repository data directory and is suitable only for local development. Production deployment must mount persistent storage, restrict database access, back up the ledger, and protect write endpoints with authenticated role-based permissions. The hash chain is tamper-evident, not a substitute for access control, digital signatures, external audit anchoring or backups. The current API does not yet implement user authentication or role permissions.
 
 
+
+## Browser-side audit history reconciliation
+
+The decision workbench validates the audit event sequence before display or export. Event versions must be contiguous from version 1, each event's previous hash must match the preceding event hash, event hashes must be unique and well-formed, timestamps must be chronological, and every event must belong to the selected decision. When the current decision register envelope is available, the final history version and event hash must also match the current snapshot version and record hash. The API remains responsible for cryptographic chain verification; browser-side structural checks do not recompute the canonical event hash and do not establish author identity or factual accuracy.
+
 ### Scenario-analysis linkage
 
 The scenario workbench can append a completed ranking sensitivity comparison to an eligible decision record. The appended version preserves:
