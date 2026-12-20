@@ -917,10 +917,32 @@ def get_vegetation_indicators() -> dict[str, Any]:
             raise HTTPException(status_code=422, detail="Vegetation report contains a missing planning-area ID")
         if row.get("status") not in {"review_required", "no_valid_ndvi_pixels"}:
             raise HTTPException(status_code=422, detail="Vegetation record has an unsupported review state")
+        valid_count, polygon_count = row.get("valid_pixel_count"), row.get("polygon_pixel_count")
+        if type(valid_count) is not int or type(polygon_count) is not int or valid_count < 0 or polygon_count < 0 or valid_count > polygon_count:
+            raise HTTPException(status_code=422, detail="Vegetation pixel support counts are invalid")
+        support = row.get("valid_pixel_fraction")
+        expected_support = valid_count / polygon_count if polygon_count else None
+        if support is not None and (not isinstance(support, (int, float)) or not math.isfinite(support) or not 0 <= support <= 1):
+            raise HTTPException(status_code=422, detail="Vegetation valid-pixel fraction is invalid")
+        if (support is None and expected_support is not None) or (
+            support is not None and (expected_support is None or not math.isclose(support, expected_support, rel_tol=1e-6, abs_tol=1e-6))
+        ):
+            raise HTTPException(status_code=422, detail="Vegetation valid-pixel fraction does not reconcile")
+        statistics: dict[str, float | None] = {}
         for key in ("ndvi_mean", "ndvi_median", "ndvi_p10", "ndvi_p90"):
             value = row.get(key)
             if value is not None and (not isinstance(value, (int, float)) or not math.isfinite(value) or not -1 <= value <= 1):
                 raise HTTPException(status_code=422, detail="Vegetation report contains an invalid NDVI statistic")
+            statistics[key] = float(value) if value is not None else None
+        if valid_count == 0:
+            if row.get("status") != "no_valid_ndvi_pixels" or any(value is not None for value in statistics.values()):
+                raise HTTPException(status_code=422, detail="Empty vegetation records need a consistent no-data state")
+        elif (
+            row.get("status") != "review_required"
+            or any(value is None for value in statistics.values())
+            or not statistics["ndvi_p10"] <= statistics["ndvi_median"] <= statistics["ndvi_p90"]
+        ):
+            raise HTTPException(status_code=422, detail="Vegetation statistics or pixel support do not reconcile")
         identifiers.append(identifier)
     if len(identifiers) != len(set(identifiers)):
         raise HTTPException(status_code=422, detail="Vegetation report contains duplicate planning-area IDs")
