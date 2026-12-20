@@ -1,6 +1,6 @@
 # Blantyre provisional data acquisition
 
-This workflow prepares the previously inspected World Bank 2018 Blantyre extent, downloads a WorldPop population raster and discovers Landsat Collection 2 Level-2 scenes. It is intended for reproducible pipeline development and provisional city-wide screening only.
+This workflow prepares the previously inspected World Bank 2018 Blantyre extent, acquires district-wide residential-location data, downloads a WorldPop population raster, and discovers Landsat and Sentinel-2 scenes. It supports reproducible pipeline development and provisional city-wide screening only.
 
 ## Scientific and geographic limits
 
@@ -31,7 +31,7 @@ Default parameters:
 - Maximum scene cloud cover: 20%
 - Scene discovery limit: 100
 
-The script downloads the World Bank archive from the source URL recorded in the catalogue, checks its SHA-256 against the repository's inspected archive checksum, validates the expected layer, dissolves the 26 polygons and converts the city geometry to EPSG:4326. It then acquires the published district-wide residential-location dataset and classifies each point against the provisional city outline. The original district-wide source remains unchanged. WorldPop acquisition and Landsat scene discovery follow.
+The script downloads the World Bank archive from the source URL recorded in the catalogue, checks its SHA-256 against the inspected archive checksum, validates the expected layer, dissolves the 26 polygons and converts the city geometry to EPSG:4326. It then acquires the published district-wide residential-location dataset, classifies points against the provisional city outline, downloads WorldPop and discovers Landsat and Sentinel-2 scenes. The original district-wide residential source remains unchanged.
 
 Use a supplied archive instead of downloading:
 
