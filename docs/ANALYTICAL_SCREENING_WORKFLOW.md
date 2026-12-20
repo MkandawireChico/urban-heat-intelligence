@@ -1,0 +1,97 @@
+# Analytical screening workflow
+
+This guide describes the controlled path from acquired raster inputs to published planning-area indicators. The API serves a compiled report. It does not process satellite or population rasters during a request.
+
+## Required inputs
+
+The compiler accepts seven files:
+
+1. Analysis grid GeoJSON or vector file.
+2. Planning-area boundary file.
+3. WorldPop population GeoTIFF.
+4. WorldPop provenance sidecar JSON.
+5. Reviewed Landsat surface-temperature GeoTIFF.
+6. Landsat processing provenance sidecar JSON.
+7. Landsat valid-pixel coverage raster.
+
+All inputs must refer to the same study geography and compatible analysis grid. The compiler runs the existing analysis-readiness assessment before creating summaries. A readiness state of `hold` stops compilation.
+
+## Compile the dataset
+
+Install the project geospatial and API dependencies:
+
+```bash
+python -m pip install -e ".[geo,api]"
+```
+
+Run the compiler from the repository root. Replace each example path with the exact reviewed output path:
+
+```bash
+heatadapt-compile-planning-area-dataset \
+  data/processed/blantyre_analysis_grid.geojson \
+  data/boundaries/processed/blantyre_city_2018.geojson \
+  data/processed/worldpop_blantyre_2025_100m.tif \
+  data/processed/worldpop_blantyre_2025_100m.tif.json \
+  data/processed/blantyre_lst_reviewed.tif \
+  data/processed/blantyre_lst_reviewed.tif.json \
+  data/processed/blantyre_lst_valid_coverage.tif \
+  --id-field AREA_ID \
+  --json-output data/processed/ward_analytical_screening.json \
+  --csv-output data/processed/ward_analytical_screening.csv
+```
+
+The identifier field must exist in the boundary file and match unique area identifiers in every zonal and readiness output. The compiler refuses incomplete or inconsistent identifier sets. Existing outputs are protected. Use `--force` only when deliberately replacing a prior output after preserving the old version.
+
+## Report contents
+
+The JSON report includes:
+
+- One record per supplied planning-area polygon.
+- Modelled population estimate and population support fields.
+- Mean, median and percentile Landsat surface-temperature summaries.
+- Population-weighted surface temperature and represented population support.
+- Per-indicator missingness and readiness status.
+- SHA-256 hashes for the grid, boundary, population raster and sidecar, Landsat raster and sidecar, and valid-pixel coverage raster.
+- The full readiness assessment and scientific limitations.
+
+The report labels the geographic unit as `planning_area`. The 2018 source polygons are not treated as confirmed NSO census wards. Do not rename or reinterpret areas as wards until the boundary crosswalk is independently reconciled and approved.
+
+## Publish to the API
+
+Configure the API with the path to the compiled JSON report:
+
+```bash
+HEATADAPT_ANALYTICAL_SCREENING_PATH=/srv/uhi/data/ward_analytical_screening.json
+HEATADAPT_BOUNDARY_GEOJSON=/srv/uhi/data/blantyre_city_2018.geojson
+```
+
+The report and matching boundary must be mounted on persistent storage. Keep the exact boundary file used for compilation. A new boundary file requires a new report compilation.
+
+The API checks report structure, record count, unique identifiers, required SHA-256 fields and the active boundary checksum. It returns:
+
+| Response | Meaning |
+| --- | --- |
+| 200 | Report passed API checks and matches the configured boundary. |
+| 409 | Report boundary checksum differs from the active boundary. |
+| 422 | Report structure or required provenance metadata is invalid. |
+| 503 | Report or configured boundary file is unavailable. |
+
+The JSON endpoint is `GET /api/v1/analytical-screening`. The CSV download is `GET /api/v1/analytical-screening.csv`. CSV empty cells represent missing values; use JSON when explicit null values are required.
+
+## Interpretation gates
+
+A successful API response is a technical publication check, not scientific approval.
+
+Before using the indicators in planning:
+
+- Confirm the source product, acquisition period, processing version and licensing.
+- Inspect raster CRS, transform, resolution, bounds, NoData, valid-cell coverage and checksum.
+- Review scene-level cloud, shadow, saturation and surface-temperature uncertainty.
+- Check population raster units and distinguish valid zero-population cells from NoData.
+- Review per-area valid coverage and population support.
+- Reconcile planning-area boundaries with authoritative administrative records.
+- Record analyst review and limitations before any policy-facing interpretation.
+
+Population values are modelled estimates, not census counts. Landsat values are satellite land-surface temperature, not air temperature, indoor temperature, personal exposure or clinical heat risk. Population-weighted LST is a spatial screening indicator, not an individual exposure estimate. Map colours are relative to the values in the current report and are not risk classes or priority rankings.
+
+Missing values remain missing. Do not convert NoData to zero or infer values for unsupported areas.
