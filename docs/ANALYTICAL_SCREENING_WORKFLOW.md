@@ -155,3 +155,16 @@ The zonal calculation iterates only rows containing valid pixels. This avoids re
 The CSV export includes the separate NoData and unsupported-class counts. The map now has a refresh control for boundary, satellite, land-cover and analytical layers, so an unavailable source can be retried even when another source is already loaded.
 
 These additions improve support transparency. They do not establish local WorldCover accuracy or convert the 2021 classification into current land-cover evidence.
+
+
+## Sentinel-2 reflectance scaling and NDVI provenance
+
+The Sentinel-2 NDVI processor reads the per-band GDAL scale and offset metadata from the downloaded B04 and B08 rasters. It applies each band's metadata before calculating:
+
+`NDVI = (B08_reflectance - B04_reflectance) / (B08_reflectance + B04_reflectance)`
+
+The processor rejects non-finite metadata and non-positive scale factors. The NDVI processing report records the B04 and B08 scale/offset values and states the scaling method. This avoids assuming a fixed reflectance quantification value and preserves band-specific additive offsets when present in the source COG metadata.
+
+SCL classes 0, 1, 2, 3, 7, 8, 9, 10 and 11 are excluded. The processor retains classes 4, 5 and 6. SCL is aligned to the B04/B08 grid with nearest-neighbour resampling. The output remains a single-scene vegetation-greenness index, not canopy cover, shade, cooling, land-cover classification or heat risk.
+
+The reflectance metadata change has a contract test for non-zero per-band offsets. Tests have not been executed in this development phase.
