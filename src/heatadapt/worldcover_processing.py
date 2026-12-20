@@ -224,6 +224,7 @@ def clip_worldcover_mosaic(
             "Global validation accuracy does not establish local Blantyre accuracy.",
             "The product is not a current land-cover survey or a building-condition inventory.",
             "No local reference sample or confusion matrix has been supplied.",
+            "Planning polygons are summarised independently; overlapping polygons may double-count shared ground area.",
         ],
     }
     _atomic_json(report_path, report)
@@ -317,7 +318,9 @@ def compile_worldcover_area_summary(
                 "class_area_km2": {code: area / 1_000_000 for code, area in class_areas.items()},
                 "class_fraction": fractions,
                 "valid_pixel_count": int(valid.sum()),
-                "unclassified_pixel_count": int((~valid).sum()),
+                "unclassified_pixel_count": int((inside & ~valid).sum()),
+                "polygon_pixel_count": int(inside.sum()),
+                "valid_pixel_fraction": int(valid.sum()) / int(inside.sum()) if inside.any() else None,
                 "status": "review_required" if valid.any() else "no_valid_land_cover_pixels",
             })
     ids = [row[area_id_field] for row in output_records]
