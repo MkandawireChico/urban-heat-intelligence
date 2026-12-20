@@ -266,6 +266,10 @@ export default function ScenarioWorkbench() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expected_version: selectedDecision.version, record: updatedRecord }),
       });
+      if (response.status === 409) {
+        await loadDecisionRecords();
+        throw new Error("This decision record changed after you loaded it. The register has been refreshed. Review the latest version, then attach the analysis again.");
+      }
       const body = await response.json() as DecisionEnvelope | { detail?: string };
       if (!response.ok) {
         const detail = "detail" in body && body.detail ? body.detail : "Unable to append the scenario to the decision record.";
