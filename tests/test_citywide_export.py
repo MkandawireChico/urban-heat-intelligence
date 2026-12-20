@@ -107,7 +107,6 @@ def test_export_requires_distinct_paths(tmp_path):
 
 def test_export_preserves_hold_status_when_no_citywide_result_exists(tmp_path):
     source = tmp_path / "held.json"
-    document = json.loads((_report_source := (tmp_path / "template.json")).read_text()) if False else None
     _report(source)
     value = json.loads(source.read_text())
     value["status"] = "hold_insufficient_population_support"
