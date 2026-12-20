@@ -39,6 +39,16 @@ type OSMPayload = {
   limitations: string[];
 };
 type OSMKind = "none" | "building" | "road" | "amenity";
+type VegetationRecord = { [key: string]: unknown; ndvi_mean: number | null; status: "review_required" | "no_valid_ndvi_pixels" };
+type VegetationPayload = {
+  record_type: "sentinel2_planning_area_ndvi_summary";
+  status: "review_required";
+  area_id_field: string;
+  area_count: number;
+  records: VegetationRecord[];
+  provenance: { scene_id?: string; acquired_at?: string; boundary_sha256: string };
+  limitations: string[];
+};
 const OSM_LAYERS: { value: OSMKind; label: string }[] = [
   { value: "none", label: "No OSM overlay" },
   { value: "building", label: "Mapped building footprints" },
@@ -121,13 +131,15 @@ type MetricKey =
   | "boundary"
   | "lst_mean_celsius"
   | "population_estimate_people"
-  | "population_weighted_lst_celsius";
+  | "population_weighted_lst_celsius"
+  | "ndvi_mean";
 
 const METRICS: { value: MetricKey; label: string }[] = [
   { value: "boundary", label: "Boundary only" },
   { value: "lst_mean_celsius", label: "Mean surface temperature" },
   { value: "population_estimate_people", label: "Modelled population" },
   { value: "population_weighted_lst_celsius", label: "Population-weighted LST" },
+  { value: "ndvi_mean", label: "Sentinel-2 vegetation greenness (NDVI)" },
 ];
 const COLORS = ["#dbeafe", "#bfdbfe", "#93c5fd", "#60a5fa", "#2563eb"];
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -264,6 +276,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
   const [boundary, setBoundary] = useState<BoundaryPayload | null>(null);
   const [screening, setScreening] = useState<ScreeningPayload | null>(null);
   const [osm, setOsm] = useState<OSMPayload | null>(null);
+  const [vegetation, setVegetation] = useState<VegetationPayload | null>(null);
+  const [vegetationMessage, setVegetationMessage] = useState("Sentinel-2 vegetation summary is not published.");
   const [osmLayer, setOsmLayer] = useState<OSMKind>("none");
   const [osmMessage, setOsmMessage] = useState("OSM geometry is not published.");
   const [metric, setMetric] = useState<MetricKey>(initialMetric);
@@ -284,6 +298,46 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       })
       .then(payload => { if (active) setBoundary(validateBoundaryPayload(payload)); })
       .catch(() => { if (active) setFailed(true); });
+    fetch(`${API_BASE}/api/v1/vegetation-indicators`)
+      .then(async response => {
+        if (response.status === 503) {
+          if (active) setVegetationMessage("No Sentinel-2 vegetation summary is published.");
+          return null;
+        }
+        if (response.status === 409) {
+          if (active) setVegetationMessage("Vegetation summary withheld because its boundary version is stale.");
+          return null;
+        }
+        if (!response.ok) throw new Error("Sentinel-2 vegetation summary failed validation.");
+        return response.json() as Promise<unknown>;
+      })
+      .then(value => {
+        if (!active || !value) return;
+        if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Vegetation response is invalid.");
+        const payload = value as Record<string, unknown>;
+        if (
+          payload.record_type !== "sentinel2_planning_area_ndvi_summary" ||
+          payload.status !== "review_required" ||
+          typeof payload.area_id_field !== "string" ||
+          !Array.isArray(payload.records) ||
+          payload.area_count !== payload.records.length ||
+          typeof payload.provenance !== "object" || payload.provenance === null
+        ) throw new Error("Vegetation summary metadata failed validation.");
+        const ids = payload.records.map((row, index) => {
+          if (typeof row !== "object" || row === null || Array.isArray(row)) throw new Error(`Vegetation record ${index + 1} is invalid.`);
+          const record = row as Record<string, unknown>;
+          const id = record[payload.area_id_field as string];
+          if (typeof id !== "string" || !id.trim() ||
+            !["review_required", "no_valid_ndvi_pixels"].includes(String(record.status)) ||
+            (record.ndvi_mean !== null && (typeof record.ndvi_mean !== "number" || !Number.isFinite(record.ndvi_mean) || record.ndvi_mean < -1 || record.ndvi_mean > 1))) {
+            throw new Error(`Vegetation record ${index + 1} failed validation.`);
+          }
+          return id;
+        });
+        if (new Set(ids).size !== ids.length) throw new Error("Vegetation report contains duplicate planning-area identifiers.");
+        setVegetation(payload as unknown as VegetationPayload);
+      })
+      .catch(error => { if (active) setVegetationMessage(error instanceof Error ? error.message : "Vegetation summary unavailable."); });
     fetch(`${API_BASE}/api/v1/osm-context-geometry`)
       .then(async response => {
         if (response.status === 503) {
@@ -347,7 +401,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         screening?.area_id_field ?? "ID_",
       );
       const record = areaId ? recordsByArea.get(areaId) : undefined;
-      const rawValue = metric === "boundary" ? null : record?.[metric];
+      const vegetationRecord = vegetation?.records.find(row => row[vegetation.area_id_field] === areaId);
+      const rawValue = metric === "boundary" ? null : metric === "ndvi_mean" ? vegetationRecord?.ndvi_mean : record?.[metric];
       const value = typeof rawValue === "number" && Number.isFinite(rawValue)
         ? rawValue
         : null;
@@ -358,13 +413,13 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         name: sourceValue(feature.properties, "TA_NAME") ?? sourceValue(feature.properties, "NAME1_"),
       };
     });
-  }, [boundary, metric, recordsByArea, screening]);
+  }, [boundary, metric, recordsByArea, screening, vegetation]);
 
   const validValues = features.flatMap(feature => feature.value === null ? [] : [feature.value]);
   const minimum = validValues.length ? Math.min(...validValues) : null;
   const maximum = validValues.length ? Math.max(...validValues) : null;
   const available = boundary?.status === "available" && features.length > 0;
-  const metricSelected = metric !== "boundary" && screening !== null;
+  const metricSelected = metric !== "boundary" && (metric === "ndvi_mean" ? vegetation !== null : screening !== null);
   const metricActive = metricSelected && validValues.length > 0;
 
   function fillFor(value: number | null): string {
@@ -385,10 +440,10 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       <label className="map-layer-select"><Layers3 size={14}/><select value={osmLayer} onChange={event => setOsmLayer(event.target.value as OSMKind)} aria-label="Select OpenStreetMap overlay layer">
         {OSM_LAYERS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>
-      {screening && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
+      {(screening || vegetation) && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
         {METRICS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>}
-      {!screening && <button type="button" className="map-layer-pending" title={screeningMessage} onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Retry indicators</button>}
+      {!screening && !vegetation && <button type="button" className="map-layer-pending" title={screeningMessage} onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Retry indicators</button>}
     </div>
     {available ? <div className="boundary-map-canvas" role="img" aria-label={metricActive ? `Provisional Blantyre polygon map showing ${METRICS.find(item => item.value === metric)?.label}` : "Provisional Blantyre study-area polygon boundaries"}>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid meet">
@@ -441,6 +496,9 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     </div>
     {osmLayer !== "none" && <p className="map-indicator-caveat">
       {osm ? `Showing ${osm.features.filter(feature => osmMatches(feature, osmLayer)).length} mapped ${osmLayer} features. OSM completeness is unknown; absence on this map does not mean absence on the ground. © OpenStreetMap contributors · ODbL.` : osmMessage}
+    </p>}
+    {metric === "ndvi_mean" && <p className="map-indicator-caveat">
+      {vegetation ? `Sentinel-2 NDVI · scene ${vegetation.provenance.scene_id ?? "not identified"} · ${vegetation.provenance.acquired_at ?? "acquisition date unavailable"}. NDVI describes spectral vegetation greenness, not canopy cover, shade or cooling.` : vegetationMessage}
     </p>}
     {metricSelected && <p className="map-indicator-caveat">Relative colour scale only. Values are descriptive screening indicators, not heat-risk classes or priority rankings.</p>}
   </div>;
