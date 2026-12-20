@@ -52,6 +52,22 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
             },
             {
                 "type": "Feature",
+                "id": "way/105",
+                "properties": {
+                    "osm_reference": "way/105",
+                    "tags": {"building": "no"},
+                },
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[
+                        [35.02, -15.75], [35.04, -15.75],
+                        [35.04, -15.73], [35.02, -15.73],
+                        [35.02, -15.75],
+                    ]],
+                },
+            },
+            {
+                "type": "Feature",
                 "id": "node/103",
                 "properties": {
                     "osm_reference": "node/103",
@@ -169,6 +185,8 @@ def test_osm_area_indicators_calculate_building_road_and_amenity_metrics(
     assert report["record_type"] == "planning_area_osm_context_indicators"
     assert report["overall_status"] == "review_required"
     assert report["method"]["area_measurement_crs"] == "EPSG:6933"
+    assert report["planning_area_coverage_status"] == "complete_within_osm_study_boundary"
+    assert report["planning_area_coverage_fraction"] == pytest.approx(1.0)
     assert records["A"]["mapped_building_count"] == 1
     assert records["A"]["mapped_amenity_counts_by_type"] == {"school": 1}
     assert records["B"]["mapped_building_count"] == 0
@@ -283,6 +301,25 @@ def test_osm_area_indicators_reject_area_outside_study_boundary(
     area_meta.write_text(json.dumps(metadata), encoding="utf-8")
 
     with pytest.raises(ValueError, match="extends beyond"):
+        osm_area_indicators.compile_osm_area_indicators(
+            osm, osm_meta, areas, area_meta, study_boundary, id_field="AREA_ID"
+        )
+
+
+def test_osm_area_indicators_reject_overlapping_planning_areas(
+    tmp_path: Path,
+) -> None:
+    osm, osm_meta, areas, area_meta, study_boundary = _fixture(tmp_path)
+    document = json.loads(areas.read_text(encoding="utf-8"))
+    ring = document["features"][1]["geometry"]["coordinates"][0]
+    ring[0][0] = 34.99
+    ring[3][0] = 34.99
+    _write_json(areas, document)
+    metadata = json.loads(area_meta.read_text(encoding="utf-8"))
+    metadata["processing"]["output_sha256"] = hashlib.sha256(areas.read_bytes()).hexdigest()
+    area_meta.write_text(json.dumps(metadata), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="overlap"):
         osm_area_indicators.compile_osm_area_indicators(
             osm, osm_meta, areas, area_meta, study_boundary, id_field="AREA_ID"
         )
