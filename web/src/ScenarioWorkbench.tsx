@@ -19,6 +19,33 @@ type DecisionRecord = {
 type DecisionEnvelope = { decision_id: string; version: number; record_hash: string; record: DecisionRecord };
 
 
+function validateDecisionEnvelope(value: unknown, expectedId?: string, minimumVersion?: number): DecisionEnvelope {
+  if (typeof value !== "object" || value === null) throw new Error("The decision register returned an invalid record.");
+  const envelope = value as Record<string, unknown>;
+  const record = envelope.record;
+  if (
+    typeof envelope.decision_id !== "string" || !envelope.decision_id.trim() ||
+    (expectedId !== undefined && envelope.decision_id !== expectedId) ||
+    !Number.isInteger(envelope.version) || (envelope.version as number) < 1 ||
+    (minimumVersion !== undefined && (envelope.version as number) < minimumVersion) ||
+    typeof envelope.record_hash !== "string" || !/^[a-f0-9]{64}$/i.test(envelope.record_hash) ||
+    typeof record !== "object" || record === null ||
+    (record as Record<string, unknown>).decision_id !== envelope.decision_id ||
+    typeof (record as Record<string, unknown>).title !== "string" ||
+    typeof (record as Record<string, unknown>).status !== "string"
+  ) throw new Error("A decision record response failed identity, version or integrity-field validation.");
+  return envelope as unknown as DecisionEnvelope;
+}
+
+function validateDecisionRegister(value: unknown): DecisionEnvelope[] {
+  if (!Array.isArray(value)) throw new Error("The decision register response must be a list.");
+  const records = value.map(item => validateDecisionEnvelope(item));
+  if (new Set(records.map(item => item.decision_id)).size !== records.length) {
+    throw new Error("The decision register returned duplicate decision IDs.");
+  }
+  return records;
+}
+
 function validateScenarioResult(
   value: unknown,
   expected: {
@@ -228,6 +255,7 @@ export default function ScenarioWorkbench() {
   const [decisionRegisterError, setDecisionRegisterError] = useState("");
   const [decisionRegisterLoading, setDecisionRegisterLoading] = useState(false);
   const decisionRegisterRequestId = useRef(0);
+  const scenarioRequestId = useRef(0);
   const [selectedDecisionId, setSelectedDecisionId] = useState("");
   const [attaching, setAttaching] = useState(false);
   const [attachMessage, setAttachMessage] = useState("");
@@ -239,7 +267,8 @@ export default function ScenarioWorkbench() {
     try {
       const response = await fetch(`${API_BASE}/api/v1/decisions`);
       if (!response.ok) throw new Error("Decision register unavailable. Retry after the API recovers.");
-      const loadedRecords = await response.json() as DecisionEnvelope[];
+      const body = await response.json() as unknown;
+      const loadedRecords = validateDecisionRegister(body);
       if (requestId === decisionRegisterRequestId.current) setDecisionRecords(loadedRecords);
     } catch (caught) {
       if (requestId === decisionRegisterRequestId.current) {
@@ -262,7 +291,8 @@ export default function ScenarioWorkbench() {
 
   async function runScenario(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setLoading(true); setError(""); setResult(null);
+    const requestId = ++scenarioRequestId.current;
+    setLoading(true); setError(""); setResult(null); setRequestSnapshot(null);
     try {
       const areaIds = areas.map(area => area.area_id.trim());
       if (areaIds.some(id => !id)) throw new Error("Enter an ID for every planning area.");
@@ -343,12 +373,19 @@ export default function ScenarioWorkbench() {
         maintenanceYears: years,
         costUnit: payload.cost_unit,
       };
-      setResult(validateScenarioResult(body, expected));
-      setRequestSnapshot(payload);
-      setAttachMessage("");
+      const validatedResult = validateScenarioResult(body, expected);
+      if (requestId === scenarioRequestId.current) {
+        setResult(validatedResult);
+        setRequestSnapshot(payload);
+        setAttachMessage("");
+      }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to run this scenario.");
-    } finally { setLoading(false); }
+      if (requestId === scenarioRequestId.current) {
+        setError(caught instanceof Error ? caught.message : "Unable to run this scenario.");
+      }
+    } finally {
+      if (requestId === scenarioRequestId.current) setLoading(false);
+    }
   }
 
 
@@ -464,12 +501,12 @@ export default function ScenarioWorkbench() {
         await loadDecisionRecords();
         throw new Error("This decision record changed after you loaded it. The register has been refreshed. Review the latest version, then attach the analysis again.");
       }
-      const body = await response.json() as DecisionEnvelope | { detail?: string };
+      const body = await response.json() as unknown;
       if (!response.ok) {
-        const detail = "detail" in body && body.detail ? body.detail : "Unable to append the scenario to the decision record.";
-        throw new Error(detail);
+        const detail = typeof body === "object" && body !== null ? (body as { detail?: string }).detail : undefined;
+        throw new Error(typeof detail === "string" ? detail : "Unable to append the scenario to the decision record.");
       }
-      const saved = body as DecisionEnvelope;
+      const saved = validateDecisionEnvelope(body, selectedDecisionId, selectedDecision.version + 1);
       setDecisionRecords(current => current.map(item => item.decision_id === saved.decision_id ? saved : item));
       setAttachMessage(`Scenario analysis saved as version ${saved.version} of ${saved.decision_id}. The previous versions remain in the audit history.`);
     } catch (caught) {
@@ -494,7 +531,7 @@ export default function ScenarioWorkbench() {
 
       <div className="scenario-settings"><NumberField label="Maintenance period (years)" value={maintenanceYears} onChange={setMaintenanceYears} min={0} max={50} step="1"/><label className="scenario-field"><span>Cost unit</span><input value={costUnit} onChange={event => setCostUnit(event.target.value)} placeholder="MWK, USD or user-defined units"/></label></div>
       {error && <div className="scenario-error" role="alert"><AlertCircle size={15}/>{error}</div>}
-      <div className="scenario-submit-row"><button className="button button--primary" type="submit" disabled={loading}><Play size={14}/>{loading ? "Running comparison…" : "Run sensitivity comparison"}</button><button className="scenario-reset" type="button" onClick={() => {setAreas([emptyArea()]);setOptions([emptyOption(),emptyOption()]);setScenarios([emptyScenario("baseline"),emptyScenario("alternative")]);setResult(null);setRequestSnapshot(null);setAttachMessage("");setError("");}}><RotateCcw size={13}/> Reset inputs</button></div>
+      <div className="scenario-submit-row"><button className="button button--primary" type="submit" disabled={loading}><Play size={14}/>{loading ? "Running comparison…" : "Run sensitivity comparison"}</button><button className="scenario-reset" type="button" onClick={() => {scenarioRequestId.current += 1;setLoading(false);setAreas([emptyArea()]);setOptions([emptyOption(),emptyOption()]);setScenarios([emptyScenario("baseline"),emptyScenario("alternative")]);setResult(null);setRequestSnapshot(null);setAttachMessage("");setError("");}}><RotateCcw size={13}/> Reset inputs</button></div>
     </form>
     {result && <div className="scenario-results" aria-live="polite"><div className="scenario-results-heading"><div><h3>Ranking sensitivity results</h3><p>{result.scenario_count} user-defined scenarios · {result.maintenance_years} maintenance years</p></div><div className="scenario-result-actions"><span className="scenario-result-state">Calculated</span><button type="button" className="button button--secondary" onClick={downloadScenarioCsv}><Download size={14}/> Export CSV</button><button type="button" className="button button--secondary" onClick={downloadScenarioJson}><FileJson size={14}/> Export full report</button></div></div><div className="scenario-result-notice">{result.method_notice}</div>
     <div className="scenario-attach-panel">
