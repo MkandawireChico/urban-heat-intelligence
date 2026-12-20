@@ -57,7 +57,11 @@ def _items(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], str | None, i
     next_value = links.get("next") if isinstance(links, dict) else payload.get("next")
     next_url = str(next_value) if next_value else None
     count_value = payload.get("total") or payload.get("count")
-    total = count_value if isinstance(count_value, int) and not isinstance(count_value, bool) else None
+    total = (
+        count_value
+        if isinstance(count_value, int) and not isinstance(count_value, bool)
+        else None
+    )
     return records, next_url, total
 
 
@@ -79,7 +83,11 @@ def _normalise_record(record: dict[str, Any], index: int) -> dict[str, Any]:
         owner = owner.get("username") or owner.get("name")
     category = record.get("category")
     if isinstance(category, dict):
-        category = category.get("gn_description") or category.get("description") or category.get("name")
+        category = (
+            category.get("gn_description")
+            or category.get("description")
+            or category.get("name")
+        )
     license_value = record.get("license")
     if isinstance(license_value, dict):
         license_value = license_value.get("name") or license_value.get("identifier")
@@ -96,7 +104,12 @@ def _normalise_record(record: dict[str, Any], index: int) -> dict[str, Any]:
     for link in links:
         if isinstance(link, dict) and isinstance(link.get("url") or link.get("href"), str):
             resource_links.append({
-                "name": str(link.get("name") or link.get("title") or link.get("link_type") or "resource"),
+                "name": str(
+                    link.get("name")
+                    or link.get("title")
+                    or link.get("link_type")
+                    or "resource"
+                ),
                 "url": str(link.get("url") or link.get("href")),
                 "type": str(link.get("link_type") or link.get("type") or ""),
             })
@@ -109,7 +122,11 @@ def _normalise_record(record: dict[str, Any], index: int) -> dict[str, Any]:
         "category": str(category) if category is not None else None,
         "owner": str(owner) if owner is not None else None,
         "license": str(license_value) if license_value is not None else None,
-        "date": first_text(record.get("date"), record.get("date_created"), record.get("date_updated")),
+        "date": first_text(
+            record.get("date"),
+            record.get("date_created"),
+            record.get("date_updated"),
+        ),
         "bbox": bbox,
         "keywords": [str(value) for value in keywords if isinstance(value, (str, int, float))],
         "detail_url": first_text(record.get("detail_url"), record.get("detail"), record.get("url")),
@@ -183,9 +200,15 @@ def discover_masdap_datasets(
         "status": "candidate_catalogue_metadata",
         "datasets": records,
         "limitations": [
-            "Catalogue metadata is not evidence of dataset availability, completeness or source authority.",
+            (
+                "Catalogue metadata is not evidence of dataset availability, completeness " 
+                "or source authority."
+            ),
             "Resource links are recorded as supplied and are not fetched or checked.",
-            "CRS, spatial coverage, temporal coverage, licensing terms and data quality require per-layer review.",
+            (
+                "CRS, spatial coverage, temporal coverage, licensing terms and data quality " 
+                "require per-layer review."
+            ),
             "A Blantyre keyword match does not prove that a layer covers Blantyre City.",
             "No catalogue status is promoted to downloaded, assessed or verified.",
         ],
@@ -204,7 +227,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--query", default="Blantyre")
     parser.add_argument("--endpoint", default=DEFAULT_ENDPOINT)
-    parser.add_argument("--output", type=Path, default=Path("data/raw/masdap_blantyre_catalogue.json"))
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/raw/masdap_blantyre_catalogue.json"),
+    )
     parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument("--maximum-pages", type=int, default=10)
     parser.add_argument("--page-size", type=int, default=100)
