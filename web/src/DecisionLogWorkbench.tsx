@@ -168,7 +168,9 @@ export default function DecisionLogWorkbench() {
     } else {
       const columns = ["decision_id", "version", "action", "recorded_at", "status", "title", "event_hash", "hash_chain_verified"];
       const quote = (value: unknown) => {
-        const text = value === null || value === undefined ? "" : String(value);
+        let text = value === null || value === undefined ? "" : String(value);
+        // Prevent spreadsheet applications from evaluating user-controlled text as formulas.
+        if (typeof value === "string" && /^[\\s]*[=+\\-@]/.test(text)) text = `'${text}`;
         return '"' + text.replace(/"/g, '""') + '"';
       };
       const rows = history.events.map(event => [
