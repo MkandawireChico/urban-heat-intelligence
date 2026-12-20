@@ -13,6 +13,11 @@
 
 Monitoring plans now resolve an optional decision ID against the current decision-register record. Save-time checks include identity, record version/hash, boundary-version consistency and evidence-link IDs. Decision-register cards display monitoring plans referencing each decision. Monitoring JSON snapshots preserve the resolved decision version/hash and distinguish matched from unmatched evidence references. Feasibility assessment IDs remain operator-supplied references and are explicitly marked unverified because no persistent feasibility lookup or audit endpoint exists yet. Runtime checks remain pending.
 
+
+### Decision, monitoring and evidence cross-register integration
+
+Monitoring plans resolve linked decision records and compare boundary versions before save. Evidence references are checked against both the decision evidence links and the evidence register source versions, with missing references, version conflicts, absent reciprocal links and unappraised sources reported separately. Decision Register cards display the linked plan version, site, boundary comparison, feasibility reference, evidence-reference count and record-hash prefix. A resolved cross-reference does not establish evidence validity or intervention impact. Runtime verification remains pending.
+
 ## Delivery update: 20 December 2026
 ### Monitoring report and audit validation
 
