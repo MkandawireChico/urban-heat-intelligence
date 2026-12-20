@@ -59,6 +59,9 @@ The Scenario Workbench now validates decision-register records and attachment re
 The spatial map now validates boundary FeatureCollections, feature counts, WGS84 bounds, polygon rings and coordinate ranges before rendering. Indicator joins use only the report-declared area identifier; duplicate or missing identifiers block map-layer joins. The analytical screening workspace validates report metadata, area counts, unique IDs, readiness structure and SHA-256 provenance before display. Map and indicator workspaces now expose retry actions for transient service failures. These browser-side safeguards are committed but await the deferred integrated test and deployment cycle.
 
 ### OpenStreetMap planning-area indicators
+The boundary-preparation command now writes the 26 original World Bank polygons as a separate WGS84 planning-area GeoJSON with preserved source attributes and its own checksum sidecar. The acquisition workflow reports this companion output. An operator must inspect the preserved fields and select a unique identifier; no ward crosswalk is inferred.
+
+
 
 Added a standalone compiler for descriptive OSM building, road and amenity indicators. It verifies the OSM extract checksum, ODbL attribution/licence, planning-area sidecar checksum, and the exact study-boundary checksum recorded during OSM acquisition. It requires planning areas to lie within that source boundary, rejects material overlaps, and reports geographic coverage of the supplied planning areas.
 
