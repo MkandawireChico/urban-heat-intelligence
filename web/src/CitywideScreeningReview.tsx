@@ -1,8 +1,10 @@
 import { useState } from "react";
 import {
   AlertCircle,
+  Download,
   FileJson,
   FileUp,
+  Printer,
   Info,
   MapPinned,
   ShieldAlert,
@@ -102,6 +104,48 @@ export default function CitywideScreeningReview() {
   const isReviewRequired = report?.status === "review_required";
   const boundaryIsProvisional = report?.boundary?.status?.startsWith("provisional") ?? false;
 
+  function downloadCsv() {
+    if (!report) return;
+    const row: Record<string, unknown> = {
+      report_status: report.status,
+      study_area: report.study_area,
+      boundary_status: report.boundary?.status,
+      boundary_source: report.boundary?.source?.provider,
+      population_source: report.population?.data_source,
+      population_year: report.population?.year,
+      population_weighted_lst_celsius: result?.population_weighted_lst_celsius,
+      represented_population_people: result?.represented_population_people,
+      valid_population_people: result?.valid_population_people,
+      population_support_fraction: result?.population_support_fraction,
+      minimum_population_support_fraction: report.minimum_population_support_fraction,
+      target_lst_valid_fraction: report.temperature_alignment?.target_valid_fraction,
+      minimum_lst_valid_fraction: report.minimum_lst_valid_fraction,
+      analysis_grid_crs: report.grid?.crs,
+      analysis_grid_resolution_m: report.grid?.resolution_m,
+      boundary_sha256: report.boundary?.status,
+      population_sha256: report.population?.data_source,
+      composite_sha256: report.temperature?.sha256,
+    };
+    const columns = Object.keys(row);
+    const escapeCsv = (value: unknown) => {
+      const raw = value === null || value === undefined ? "" : String(value);
+      return `"${raw.replaceAll('"', '""')}"`;
+    };
+    const csv = [
+      columns.map(escapeCsv).join(","),
+      columns.map(key => escapeCsv(row[key])).join(","),
+    ].join("\\r\\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "blantyre_citywide_lst_screening.csv";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <section className="panel citywide-review-panel">
       <div className="section-heading">
@@ -139,9 +183,13 @@ export default function CitywideScreeningReview() {
         <div className="citywide-review-results" aria-live="polite">
           <div className="citywide-report-heading">
             <div><strong>{filename}</strong><span>{report.study_area ?? "Blantyre city-wide study area"}</span></div>
-            <span className={isReviewRequired ? "citywide-status is-review" : "citywide-status is-hold"}>
-              {isReviewRequired ? "Review required" : report.status.replaceAll("_", " ")}
-            </span>
+            <div className="citywide-export-actions">
+              <button type="button" onClick={downloadCsv}><Download size={13}/>Download CSV</button>
+              <button type="button" onClick={() => window.print()}><Printer size={13}/>Print / Save PDF</button>
+              <span className={isReviewRequired ? "citywide-status is-review" : "citywide-status is-hold"}>
+                {isReviewRequired ? "Review required" : report.status.replaceAll("_", " ")}
+              </span>
+            </div>
           </div>
 
           {result ? <div className="citywide-metrics">
