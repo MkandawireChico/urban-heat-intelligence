@@ -192,7 +192,7 @@ def test_osm_area_indicators_reject_osm_checksum_mismatch(tmp_path: Path) -> Non
 
 
 def test_osm_area_indicators_reject_duplicate_area_identifiers(tmp_path: Path) -> None:
-    osm, osm_meta, areas, area_meta = _fixture(tmp_path)
+    osm, osm_meta, areas, area_meta, study_boundary = _fixture(tmp_path)
     document = json.loads(areas.read_text(encoding="utf-8"))
     document["features"][1]["properties"]["AREA_ID"] = "A"
     _write_json(areas, document)
@@ -202,7 +202,7 @@ def test_osm_area_indicators_reject_duplicate_area_identifiers(tmp_path: Path) -
 
     with pytest.raises(ValueError, match="unique"):
         osm_area_indicators.compile_osm_area_indicators(
-            osm, osm_meta, areas, area_meta, id_field="AREA_ID"
+            osm, osm_meta, areas, area_meta, study_boundary, id_field="AREA_ID"
         )
 
 
