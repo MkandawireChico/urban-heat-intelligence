@@ -254,6 +254,7 @@ def compile_osm_area_indicators(
         landuse_area_by_type: dict[str, float] = {}
         natural_area_by_type: dict[str, float] = {}
         amenity_total = 0
+        mapped_feature_refs: set[str] = set()
         building_refs: set[str] = set()
         road_refs: set[str] = set()
         amenity_refs: set[str] = set()
@@ -261,6 +262,7 @@ def compile_osm_area_indicators(
         for reference, tags, geometry in zip(osm_refs, osm_tags, osm_geometries, strict=True):
             if not geometry.intersects(polygon):
                 continue
+            mapped_feature_refs.add(str(reference))
             if (
                 tags.get("building") not in {None, "no", "false", "0"}
                 and geometry.geom_type in {"Polygon", "MultiPolygon"}
@@ -303,6 +305,10 @@ def compile_osm_area_indicators(
             id_field: str(identifiers.iloc[position]),
             "record_status": "review_required",
             "planning_area_km2": area_km2,
+            "mapped_osm_feature_count": len(mapped_feature_refs),
+            "mapped_osm_feature_count_per_km2": _safe_ratio(
+                len(mapped_feature_refs), area_km2
+            ),
             "mapped_building_count": building_count,
             "mapped_building_count_per_km2": _safe_ratio(building_count, area_km2),
             "mapped_building_footprint_m2": building_footprint_m2,
@@ -381,6 +387,10 @@ def compile_osm_area_indicators(
                 "union of planning-area polygons divided by the OSM study-boundary area"
             ),
             "density_denominator": "projected planning-area polygon area in square kilometres",
+            "mapped_osm_feature_count": (
+                "unique OSM objects intersecting the planning area, counted once "
+                "even when an object carries multiple queried tags"
+            ),
             "overlapping_boundary_features": (
                 "building and road segments are clipped and may contribute to "
                 "multiple adjacent areas"
