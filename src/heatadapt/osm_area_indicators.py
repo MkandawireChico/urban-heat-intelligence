@@ -325,7 +325,10 @@ def compile_osm_area_indicators(
             "area_measurement_crs": "EPSG:32736",
             "building_assignment": "intersecting building footprints clipped to each planning area",
             "road_measurement": "mapped highway line length intersected with each planning area",
-            "amenity_assignment": "feature representative point must be strictly inside planning area; boundary points are excluded",
+            "amenity_assignment": (
+                "feature representative point must be strictly inside planning area; "
+                "boundary points are excluded"
+            ),
             "planning_area_coverage": (
                 "union of planning-area polygons divided by the OSM study-boundary area"
             ),
