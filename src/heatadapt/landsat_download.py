@@ -15,7 +15,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
-REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat", "st_qa")
+REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat", "qa")\n\nASSET_FILENAMES = {"qa": "st_qa.tif"}
 
 
 def _unsigned_href(href: str) -> str:
@@ -93,7 +93,7 @@ def download_landsat_scene_assets(
         if not _is_tiff(payload):
             raise ValueError(f"Asset {key!r} did not return a valid TIFF signature")
 
-        filename = f"{key}.tif"
+        filename = ASSET_FILENAMES.get(key, f"{key}.tif")
         target = destination / filename
         if target.exists() and not force:
             raise FileExistsError(f"Asset already exists: {target}")
@@ -171,7 +171,7 @@ def main() -> int:
         "--assets",
         nargs="+",
         default=list(REQUIRED_ASSETS),
-        help="STAC asset keys to download (default: lwir11 qa_pixel qa_radsat st_qa)",
+        help="STAC asset keys to download (default: lwir11 qa_pixel qa_radsat qa; qa is saved as st_qa.tif)",
     )
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument("--force", action="store_true")
