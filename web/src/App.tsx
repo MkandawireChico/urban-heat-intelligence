@@ -82,21 +82,73 @@ type ReadinessPayload = {
   items: ReadinessRecord[];
 };
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+
+function validateReadinessPayload(value: unknown): ReadinessPayload {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("Data readiness API returned an invalid response.");
+  }
+  const payload = value as Record<string, unknown>;
+  const countFields = ["total_sources", "verified_sources", "downloaded_sources", "assessed_sources", "planned_sources"] as const;
+  if (
+    countFields.some(key => !Number.isInteger(payload[key]) || (payload[key] as number) < 0) ||
+    !Array.isArray(payload.items) ||
+    payload.total_sources !== payload.items.length
+  ) throw new Error("Data readiness totals or source list failed validation.");
+  const statuses = new Set(["planned", "assessed", "downloaded", "verified", "rejected"]);
+  const items = payload.items.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Readiness source ${index + 1} is invalid.`);
+    }
+    const item = entry as Record<string, unknown>;
+    if (
+      typeof item.dataset_id !== "string" || !item.dataset_id.trim() ||
+      typeof item.title !== "string" || !item.title.trim() ||
+      typeof item.status !== "string" || !statuses.has(item.status) ||
+      typeof item.readiness_label !== "string" ||
+      typeof item.note !== "string"
+    ) throw new Error(`Readiness source ${index + 1} has incomplete metadata.`);
+    return item as unknown as ReadinessRecord;
+  });
+  if (new Set(items.map(item => item.dataset_id)).size !== items.length) {
+    throw new Error("Data readiness contains duplicate dataset IDs.");
+  }
+  const actual = {
+    verified_sources: items.filter(item => item.status === "verified").length,
+    downloaded_sources: items.filter(item => item.status === "downloaded").length,
+    assessed_sources: items.filter(item => item.status === "assessed").length,
+    planned_sources: items.filter(item => item.status === "planned").length,
+  };
+  if (Object.entries(actual).some(([key, count]) => payload[key] !== count)) {
+    throw new Error("Data readiness summary counts do not match the listed source records.");
+  }
+  return payload as unknown as ReadinessPayload;
+}
+
 function DataReadiness({ showAll = false }: { showAll?: boolean }) {
   const [payload, setPayload] = useState<ReadinessPayload | null>(null);
   const [failed, setFailed] = useState(false);
+  const [error, setError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
   useEffect(() => {
     let active = true;
+    setFailed(false);
+    setError("");
+    setPayload(null);
     fetch(`${API_BASE}/api/v1/data-readiness`)
       .then(response => {
         if (!response.ok) throw new Error("Readiness request failed");
-        return response.json() as Promise<ReadinessPayload>;
+        return response.json() as Promise<unknown>;
       })
-      .then(data => { if (active) setPayload(data); })
-      .catch(() => { if (active) setFailed(true); });
+      .then(data => { if (active) setPayload(validateReadinessPayload(data)); })
+      .catch(reason => {
+        if (active) {
+          setFailed(true);
+          setError(reason instanceof Error ? reason.message : "Unable to validate source readiness.");
+        }
+      });
     return () => { active = false; };
-  }, []);
-  if (failed) return <div className="api-empty"><AlertCircle size={16}/><div><strong>Data service unavailable</strong><span>Start the local API to load the source register. No readiness values are inferred in the browser.</span></div></div>;
+  }, [retryKey]);
+  if (failed) return <div className="api-empty"><AlertCircle size={16}/><div><strong>Data service unavailable</strong><span>{error || "No readiness values are inferred in the browser."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Retry</button></div></div>;
   if (!payload) return <div className="api-loading"><span className="loading-dot"/> Loading source register…</div>;
   const priority = ["world-bank-malawi-city-extents", "worldpop-population", "landsat-collection-2-level-2", "malawi-administrative-boundaries"];
   const ordered = [...payload.items].sort((a, b) => {
@@ -157,20 +209,72 @@ type DashboardScreening = {
   records: DashboardScreeningRecord[];
   limitations: string[];
 };
+function validateDashboardScreening(value: unknown): DashboardScreening {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("Analytical screening API returned an invalid response.");
+  }
+  const payload = value as Record<string, unknown>;
+  if (
+    payload.record_type !== "planning_area_analytical_screening_dataset" ||
+    payload.geographic_unit !== "planning_area" ||
+    payload.ward_equivalence_confirmed !== false ||
+    typeof payload.schema_version !== "string" ||
+    !["ready_for_review", "review_required", "hold"].includes(String(payload.overall_status)) ||
+    !Number.isInteger(payload.area_count) || (payload.area_count as number) < 1 ||
+    typeof payload.area_id_field !== "string" || !payload.area_id_field.trim() ||
+    !Array.isArray(payload.records) || payload.records.length !== payload.area_count ||
+    typeof payload.grid !== "object" || payload.grid === null || Array.isArray(payload.grid) ||
+    typeof payload.provenance !== "object" || payload.provenance === null || Array.isArray(payload.provenance) ||
+    !Array.isArray(payload.limitations) || !payload.limitations.every(item => typeof item === "string")
+  ) throw new Error("Dashboard screening report failed metadata or record-count validation.");
+  const ids = payload.records.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Dashboard screening record ${index + 1} is invalid.`);
+    }
+    const record = entry as Record<string, unknown>;
+    const id = record[payload.area_id_field as string];
+    for (const key of ["population_estimate_people", "lst_mean_celsius", "population_weighted_lst_celsius"]) {
+      const metric = record[key];
+      if (metric !== null && metric !== undefined && (typeof metric !== "number" || !Number.isFinite(metric))) {
+        throw new Error(`Dashboard screening record ${index + 1} contains an invalid ${key} value.`);
+      }
+    }
+    if (typeof id !== "string" || !id.trim()) {
+      throw new Error(`Dashboard screening record ${index + 1} has no area identifier.`);
+    }
+    return id;
+  });
+  if (new Set(ids).size !== ids.length) throw new Error("Dashboard screening report contains duplicate area identifiers.");
+  const hashes = Object.values(payload.provenance as Record<string, unknown>);
+  if (!hashes.length || hashes.some(hash => typeof hash !== "string" || !/^[a-f0-9]{64}$/i.test(hash))) {
+    throw new Error("Dashboard screening provenance is missing or invalid.");
+  }
+  return payload as unknown as DashboardScreening;
+}
+
 function Dashboard() {
   const [showNotice, setShowNotice] = useState(true);
   const [screening, setScreening] = useState<DashboardScreening | null>(null);
+  const [screeningError, setScreeningError] = useState("");
+  const [screeningLoading, setScreeningLoading] = useState(true);
+  const [retryKey, setRetryKey] = useState(0);
   useEffect(() => {
     let active = true;
+    setScreeningLoading(true);
+    setScreeningError("");
+    setScreening(null);
     fetch(`${API_BASE}/api/v1/analytical-screening`)
       .then(response => {
         if (!response.ok) throw new Error("Analytical screening is unavailable");
-        return response.json() as Promise<DashboardScreening>;
+        return response.json() as Promise<unknown>;
       })
-      .then(data => { if (active) setScreening(data); })
-      .catch(() => { if (active) setScreening(null); });
+      .then(data => { if (active) setScreening(validateDashboardScreening(data)); })
+      .catch(reason => {
+        if (active) setScreeningError(reason instanceof Error ? reason.message : "Unable to validate analytical screening.");
+      })
+      .finally(() => { if (active) setScreeningLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [retryKey]);
   const areasWithLST = screening?.records.filter(record =>
     typeof record.lst_mean_celsius === "number" && Number.isFinite(record.lst_mean_celsius)
   ).length ?? null;
@@ -207,8 +311,8 @@ function Dashboard() {
   }
   return <>
     <div className="welcome-row"><div><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">A grounded view of urban heat adaptation priorities and evidence readiness.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report with provenance and limitations" : "A validated analytical report is not published"}><Download size={15}/> Export report</button></div>
-    {showNotice && <div className="notice notice--info"><Info size={17}/><div><strong>{screening ? "Compiled analytical screening report available" : "Research workspace in setup"}</strong><span>{screening ? "Overview counts reflect published area records. Review the source provenance, support and scientific limitations before use." : "Core geospatial workflows are being connected. Summary indicators will appear after source data passes validation."}</span></div><button aria-label="Dismiss notice" className="notice-close" onClick={() => setShowNotice(false)}><X size={15}/></button></div>}
-    <div className="metric-grid">
+    {showNotice && <div className="notice notice--info"><Info size={17}/><div><strong>{screening ? "Compiled analytical screening report available" : screeningLoading ? "Loading analytical publication" : screeningError ? "Analytical report unavailable" : "Research workspace in setup"}</strong><span>{screening ? "Overview counts reflect validated published area records. Review source provenance, support and scientific limitations before use." : screeningLoading ? "Checking the compiled report and its provenance." : screeningError ? screeningError : "Summary indicators appear only after source data passes validation."}</span></div><button aria-label="Dismiss notice" className="notice-close" onClick={() => setShowNotice(false)}><X size={15}/></button></div>}
+    {!screening && !screeningLoading && <div className="api-empty"><AlertCircle size={16}/><div><strong>Screening summary unavailable</strong><span>{screeningError || "No validated report is published."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Retry analytical report</button></div></div>}\n    <div className="metric-grid">
       <MetricCard label="Areas with LST" value={areasWithLST === null ? "Not available" : String(areasWithLST)} unit="Valid area summaries" note="Satellite surface temperature" icon={ThermometerSun}/>
       <MetricCard label="Areas with population" value={areasWithPopulation === null ? "Not available" : String(areasWithPopulation)} unit="Modelled estimates" note="Not census counts" icon={Users}/>
       <MetricCard label="Areas with weighted LST" value={areasWithWeightedLST === null ? "Not available" : String(areasWithWeightedLST)} unit="Screening indicators" note="No priority ranking" icon={Map}/>
