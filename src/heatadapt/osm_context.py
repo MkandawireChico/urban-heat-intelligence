@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 from collections import Counter
 from datetime import UTC, datetime
@@ -110,13 +111,26 @@ def _request_overpass(
     return payload
 
 
+def _valid_coordinate(longitude: Any, latitude: Any) -> bool:
+    return (
+        isinstance(longitude, (int, float))
+        and not isinstance(longitude, bool)
+        and isinstance(latitude, (int, float))
+        and not isinstance(latitude, bool)
+        and math.isfinite(longitude)
+        and math.isfinite(latitude)
+        and -180 <= longitude <= 180
+        and -90 <= latitude <= 90
+    )
+
+
 def _element_geometry(element: dict[str, Any]) -> dict[str, Any] | None:
     from shapely.geometry import LineString, Point, Polygon, mapping
 
     element_type = element.get("type")
     if element_type == "node":
         lon, lat = element.get("lon"), element.get("lat")
-        if not isinstance(lon, (int, float)) or not isinstance(lat, (int, float)):
+        if not _valid_coordinate(lon, lat):
             return None
         return mapping(Point(float(lon), float(lat)))
 
@@ -128,7 +142,7 @@ def _element_geometry(element: dict[str, Any]) -> dict[str, Any] | None:
         if not isinstance(coordinate, dict):
             return None
         lon, lat = coordinate.get("lon"), coordinate.get("lat")
-        if not isinstance(lon, (int, float)) or not isinstance(lat, (int, float)):
+        if not _valid_coordinate(lon, lat):
             return None
         points.append((float(lon), float(lat)))
 
@@ -305,16 +319,46 @@ def acquire_osm_context(
                 "output_sha256": output_hash,
             },
             "limitations": [
-                "OpenStreetMap is volunteered geographic information, not an authoritative asset register.",
-                "Coverage, positional accuracy, completeness and update frequency vary by location and feature type.",
-                "The Overpass bounding-box query is clipped locally to the provisional study boundary.",
-                "Only tagged nodes and ways are included; relations and relation-only geometries are not queried.",
-                "The query uses a 0.01-degree padded bounding box before exact local clipping; long ways with no vertices in the query box might still be absent.",
-                "Category counts overlap when a feature carries more than one queried tag category.",
-                "Absence of a mapped building, road, amenity or land-use feature does not establish absence on the ground.",
-                "Building footprints and road geometry do not measure population, heat exposure or service quality.",
-                "The study boundary is provisional and is not an authoritative current city boundary.",
-                "Review ODbL attribution and share-alike obligations before redistributing derived databases.",
+                (
+                    "OpenStreetMap is volunteered geographic information, not an authoritative " 
+                    "asset register."
+                ),
+                (
+                    "Coverage, positional accuracy, completeness and update frequency vary by " 
+                    "location and feature type."
+                ),
+                (
+                    "The Overpass bounding-box query is clipped locally to the provisional " 
+                    "study boundary."
+                ),
+                (
+                    "Only tagged nodes and ways are included; relations and relation-only " 
+                    "geometries are not queried."
+                ),
+                (
+                    "The query uses a 0.01-degree padded bounding box before exact local " 
+                    "clipping; long ways with no vertices in the query box might still be absent."
+                ),
+                (
+                    "Category counts overlap when a feature carries more than one queried " 
+                    "tag category."
+                ),
+                (
+                    "Absence of a mapped building, road, amenity or land-use feature does not " 
+                    "establish absence on the ground."
+                ),
+                (
+                    "Building footprints and road geometry do not measure population, heat " 
+                    "exposure or service quality."
+                ),
+                (
+                    "The study boundary is provisional and is not an authoritative current " 
+                    "city boundary."
+                ),
+                (
+                    "Review ODbL attribution and share-alike obligations before redistributing " 
+                    "derived databases."
+                ),
             ],
         }
         metadata_temporary.write_text(
