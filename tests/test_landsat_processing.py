@@ -163,3 +163,16 @@ def test_processing_requires_scene_metadata(tmp_path):
 
     with pytest.raises(FileNotFoundError, match="scene_metadata.json is required"):
         process_landsat_surface_temperature(scene, tmp_path / "lst.tif")
+
+
+def test_landsat_8_9_qa_radsat_bit_9_is_not_treated_as_a_flag(tmp_path):
+    scene = _scene(tmp_path)
+    _write_asset(scene / "qa_radsat.tif", [[1 << 9, 0], [0, 0]])
+    _write_scene_metadata(scene)
+    output = tmp_path / "lst.tif"
+
+    process_landsat_surface_temperature(scene, output)
+
+    with rasterio.open(output) as dataset:
+        values = dataset.read(1, masked=True)
+        assert not np.ma.getmaskarray(values)[0, 0]
