@@ -128,7 +128,7 @@ async function resolveDecisionLink(
   const envelope = value as Record<string, unknown>;
   const record = envelope.record as Record<string, unknown> | null;
   const geography = record?.geography as Record<string, unknown> | null;
-  if (envelope.decision_id !== decisionId || !Number.isInteger(envelope.version) ||
+  if (envelope.decision_id !== decisionId || !Number.isInteger(envelope.version) || (envelope.version as number) < 1 ||
     typeof envelope.record_hash !== "string" || !/^[a-f0-9]{64}$/i.test(envelope.record_hash) ||
     !record || record.decision_id !== decisionId ||
     typeof record.title !== "string" || !record.title.trim() ||
@@ -149,6 +149,7 @@ async function resolveDecisionLink(
     }
     return {evidence_id: link.evidence_id, source_version: link.source_version};
   });
+  if (new Set(decisionEvidence.map(item => item.evidence_id)).size !== decisionEvidence.length) throw new Error("Decision record contains duplicate evidence IDs.");
   const decisionById = new Map(decisionEvidence.map(item => [item.evidence_id, item]));
   let evidenceById = new Map<string, {source_version: string; review_status: string; relevance_to_blantyre: string; linked_decisions: string[]}>();
   if (evidenceReferences.length) {
@@ -163,7 +164,8 @@ async function resolveDecisionLink(
       const item = entry as Record<string, unknown>;
       if (typeof item.evidence_id !== "string" || !item.evidence_id.trim() ||
         typeof item.source_version !== "string" || !item.source_version.trim() ||
-        typeof item.review_status !== "string" || typeof item.relevance_to_blantyre !== "string" ||
+        !["unreviewed", "screened", "appraised", "excluded"].includes(String(item.review_status)) ||
+        !["direct", "contextual", "uncertain", "not_assessed"].includes(String(item.relevance_to_blantyre)) ||
         !Array.isArray(item.linked_decisions) || !item.linked_decisions.every(link => typeof link === "string")) {
         throw new Error(`Evidence record ${index + 1} has invalid linkage metadata.`);
       }
