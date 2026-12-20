@@ -336,7 +336,6 @@ def compile_worldcover_area_summary(
     if (
         boundary_meta.get("planning_areas", {}).get("output_sha256") != areas_hash
         or area_meta.get("processing", {}).get("output_sha256") != areas_hash
-        or raster_report.get("provenance", {}).get("clipped_report_sha256") is not None
     ):
         raise ValueError("Planning-area file is not registered in the active boundary lineage")
     area_doc = json.loads(areas_path.read_text(encoding="utf-8"))
