@@ -691,3 +691,47 @@
   .boundary-map-legend { flex-wrap: wrap; }
   .boundary-map-missing { width: 100%; }
 }
+
+.dataset-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.dataset-export-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle, #dbe3ed);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  color: var(--text-primary, #1e40af);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.dataset-export-button:disabled { opacity: .45; cursor: not-allowed; }
+.dataset-status-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dataset-status-summary span {
+  padding: 7px 10px;
+  border: 1px solid var(--border-subtle, #dbe3ed);
+  border-radius: 8px;
+  color: var(--text-muted, #64748b);
+  background: var(--surface-muted, #f8fafc);
+  font-size: 10px;
+}
+.dataset-status-summary strong {
+  margin-right: 4px;
+  color: var(--text-primary, #0f172a);
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .dataset-heading-actions { justify-content: flex-start; }
+}
