@@ -184,3 +184,50 @@ Attribution must be retained: © OpenStreetMap contributors. OpenStreetMap data 
 
 The output status is `downloaded_spatially_clipped_pending_source_and_completeness_review`. It is not promoted to verified. No live Overpass request or data download has been run during implementation.
 
+
+
+## Compile OpenStreetMap indicators by planning area
+
+After acquiring the OSM extract, compile descriptive building, road and amenity summaries. This is a separate step from acquisition and requires the exact provisional city boundary used to clip the OSM extract.
+
+Install the geospatial dependencies:
+
+```powershell
+python -m pip install -e ".[geo,dev]"
+```
+
+Run from the repository root. Replace the example paths with the files created during the acquisition and boundary-review steps:
+
+```powershell
+heatadapt-compile-osm-area-indicators `
+  --osm-geojson data/raw/blantyre_osm_context.geojson `
+  --osm-metadata data/raw/blantyre_osm_context.geojson.json `
+  --planning-areas data/processed/blantyre_planning_areas.geojson `
+  --planning-areas-metadata data/processed/blantyre_planning_areas.geojson.json `
+  --osm-study-boundary data/processed/blantyre_city_2018_provisional.geojson `
+  --id-field AREA_ID `
+  --json-output data/processed/blantyre_osm_area_indicators.json `
+  --csv-output data/processed/blantyre_osm_area_indicators.csv
+```
+
+Equivalent script:
+
+```powershell
+python scripts/compile_blantyre_osm_area_indicators.py --help
+```
+
+The compiler verifies the OSM extract checksum, ODbL licence and attribution, planning-area sidecar checksum, and the SHA-256 of the exact city boundary used for OSM acquisition. It rejects planning-area polygons extending outside that boundary. OSM tags are parsed from the source GeoJSON directly so nested tag objects are preserved.
+
+The report contains:
+- Planning-area polygon area in square kilometres, calculated in EPSG:6933.
+- Mapped building count, count per square kilometre, clipped footprint area and footprint share.
+- Mapped road-way count, clipped road length and road length per square kilometre.
+- Mapped amenity count, count per square kilometre and counts by amenity type.
+- Input checksums, OSM base timestamp, retrieval time, source attribution, licence and method descriptions.
+
+Building footprints and road segments are clipped to each planning area before measurement. A feature crossing a planning-area boundary can contribute to more than one area. Amenity features are assigned by representative-point containment. The CSV includes nested amenity counts as JSON text and protects text fields against spreadsheet formula injection.
+
+Every record and the overall report are labelled `review_required`. A zero mapped count does not prove physical absence. Building counts do not measure occupancy or population. Road length does not measure road quality or accessibility. Amenity counts do not measure service capacity, opening status, quality or travel time. The indicators are not heat-risk, health, equity, priority or intervention-effect estimates. Do not publish rankings from these values.
+
+The output is a research context layer only. Review source completeness, positional accuracy, category definitions, polygon topology and boundary suitability before use. No live OSM download, indicator compilation, tests or deployment have been run during implementation.
+
