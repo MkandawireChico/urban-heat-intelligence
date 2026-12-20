@@ -892,3 +892,6 @@ Not yet complete or verified:
 - Local classification accuracy and ground validation remain outstanding.
 
 The WorldCover layer is a historical 2021 classification. It must not be represented as current 2026 land cover or as a direct measurement of shade, cooling or heat exposure.
+
+
+Additional delivery update: added a long-form, attributed `/api/v1/worldcover-indicators.csv` export with formula-safe area identifiers and a map download link. The export preserves class codes, class labels, areas, fractions, and pixel-support counts.
