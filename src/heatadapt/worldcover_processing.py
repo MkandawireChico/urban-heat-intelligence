@@ -85,6 +85,8 @@ def download_worldcover_tiles(
             with urllib.request.urlopen(request, timeout=timeout_seconds) as response, temporary.open("wb") as stream:
                 if response.status != 200:
                     raise ValueError(f"WorldCover server returned HTTP {response.status}")
+                if not response.geturl().startswith("https://"):
+                    raise ValueError("WorldCover download redirected to a non-HTTPS URL")
                 declared = response.headers.get("Content-Length")
                 if declared and int(declared) > max_tile_bytes:
                     raise ValueError(f"WorldCover tile exceeds {max_tile_bytes} byte limit")
