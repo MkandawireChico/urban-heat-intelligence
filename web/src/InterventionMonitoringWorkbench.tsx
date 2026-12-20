@@ -145,18 +145,22 @@ function validateMonitoringHistory(value: unknown, planId: string, version: numb
     throw new Error("Monitoring audit history is missing required identity or integrity fields.");
   }
   let previousHash = "";
+  let previousTimestamp = Number.NEGATIVE_INFINITY;
+  const seenHashes = new Set<string>();
   const events = payload.events.map((entry, index) => {
     if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error(`Monitoring audit event ${index + 1} is invalid.`);
     const event = entry as Record<string, unknown>;
     const timestamp = typeof event.recorded_at === "string" ? Date.parse(event.recorded_at) : Number.NaN;
     if (event.version !== index + 1 || !["created", "updated"].includes(String(event.action)) ||
       event.previous_hash !== previousHash || typeof event.event_hash !== "string" ||
-      !/^[a-f0-9]{64}$/i.test(event.event_hash) || !Number.isFinite(timestamp) ||
+      !/^[a-f0-9]{64}$/i.test(event.event_hash) || seenHashes.has(event.event_hash) || !Number.isFinite(timestamp) || timestamp < previousTimestamp ||
       typeof event.assessment !== "object" || event.assessment === null ||
       (event.assessment as Record<string, unknown>).plan_id !== planId) {
       throw new Error(`Monitoring audit event ${index + 1} failed sequence or hash-link checks.`);
     }
     previousHash = event.event_hash;
+    previousTimestamp = timestamp;
+    seenHashes.add(event.event_hash);
     return event as unknown as HistoryEvent;
   });
   if (events.length !== version || previousHash !== recordHash) throw new Error("Monitoring audit history does not match the current record version and hash.");
