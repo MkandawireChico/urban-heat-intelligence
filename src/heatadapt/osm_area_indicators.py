@@ -1,0 +1,341 @@
+"""Compile descriptive OpenStreetMap indicators by reviewed planning area.
+
+Outputs are contextual mapping-density summaries. They are not population,
+accessibility, service-quality, heat-exposure or intervention-priority estimates.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _read_feature_collection(path: Path, label: str) -> dict[str, Any]:
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"{label} is not readable GeoJSON: {error}") from error
+    if not isinstance(document, dict) or document.get("type") != "FeatureCollection":
+        raise ValueError(f"{label} must be a GeoJSON FeatureCollection")
+    features = document.get("features")
+    if not isinstance(features, list):
+        raise ValueError(f"{label} must contain a features array")
+    return document
+
+
+def _validate_osm_provenance(osm_path: Path, sidecar_path: Path) -> dict[str, Any]:
+    if not sidecar_path.is_file():
+        raise FileNotFoundError(f"OSM metadata sidecar is missing: {sidecar_path}")
+    metadata = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(metadata, dict)
+        or metadata.get("record_type") != "openstreetmap_context_extract"
+        or metadata.get("status")
+        != "downloaded_spatially_clipped_pending_source_and_completeness_review"
+    ):
+        raise ValueError("OSM sidecar does not identify the expected unverified context extract")
+    source = metadata.get("source")
+    results = metadata.get("results")
+    if not isinstance(source, dict) or not isinstance(results, dict):
+        raise ValueError("OSM sidecar is missing source or result metadata")
+    if source.get("licence") != "Open Database License (ODbL)":
+        raise ValueError("OSM sidecar does not declare the expected ODbL licence")
+    if source.get("attribution") != "© OpenStreetMap contributors":
+        raise ValueError("OSM sidecar is missing required OSM attribution")
+    if results.get("output_sha256") != _sha256(osm_path):
+        raise ValueError("OSM GeoJSON checksum does not match its metadata sidecar")
+    return metadata
+
+
+def _validate_area_metadata(boundary_path: Path, metadata_path: Path) -> dict[str, Any]:
+    if not metadata_path.is_file():
+        raise FileNotFoundError(f"Planning-area metadata sidecar is missing: {metadata_path}")
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if not isinstance(metadata, dict):
+        raise ValueError("Planning-area metadata sidecar must be a JSON object")
+    processing = metadata.get("processing")
+    if not isinstance(processing, dict):
+        raise ValueError("Planning-area metadata must contain processing metadata")
+    expected_hash = processing.get("output_sha256")
+    if expected_hash and expected_hash != _sha256(boundary_path):
+        raise ValueError("Planning-area boundary checksum does not match its metadata sidecar")
+    return metadata
+
+
+def _safe_ratio(numerator: float, denominator: float) -> float | None:
+    if not math.isfinite(numerator) or not math.isfinite(denominator) or denominator <= 0:
+        return None
+    return numerator / denominator
+
+
+def compile_osm_area_indicators(
+    osm_geojson_path: str | Path,
+    osm_metadata_path: str | Path,
+    planning_areas_path: str | Path,
+    planning_areas_metadata_path: str | Path,
+    *,
+    id_field: str,
+) -> dict[str, Any]:
+    """Summarise mapped buildings, roads and amenities by supplied polygon."""
+    try:
+        import geopandas as gpd  # type: ignore[import-untyped]
+        import pandas as pd
+    except ImportError as error:
+        raise RuntimeError("Install the project geo extra to compile OSM area indicators") from error
+
+    osm_file = Path(osm_geojson_path)
+    osm_sidecar = Path(osm_metadata_path)
+    areas_file = Path(planning_areas_path)
+    areas_sidecar = Path(planning_areas_metadata_path)
+    for path in (osm_file, areas_file):
+        if not path.is_file():
+            raise FileNotFoundError(path)
+
+    osm_metadata = _validate_osm_provenance(osm_file, osm_sidecar)
+    area_metadata = _validate_area_metadata(areas_file, areas_sidecar)
+    osm_document = _read_feature_collection(osm_file, "OSM extract")
+    area_document = _read_feature_collection(areas_file, "Planning-area boundary")
+    if osm_document.get("crs") not in (None, {"type": "name", "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}}):
+        raise ValueError("OSM GeoJSON must use WGS84 longitude/latitude coordinates")
+    if area_document.get("crs") not in (None, {"type": "name", "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}}):
+        raise ValueError("Planning-area GeoJSON must use WGS84 longitude/latitude coordinates")
+
+    areas = gpd.read_file(areas_file)
+    osm = gpd.read_file(osm_file)
+    if areas.empty:
+        raise ValueError("Planning-area boundary contains no features")
+    if id_field not in areas.columns:
+        raise ValueError(f"Planning-area identifier field is missing: {id_field}")
+    if areas.crs is None or osm.crs is None:
+        raise ValueError("Both planning areas and OSM features must declare a CRS")
+    if areas.crs.to_epsg() != 4326 or osm.crs.to_epsg() != 4326:
+        raise ValueError("Both planning areas and OSM features must use EPSG:4326")
+    if areas[id_field].isna().any():
+        raise ValueError("Planning-area identifiers must not be missing")
+    identifiers = areas[id_field].astype(str)
+    if identifiers.str.strip().eq("").any() or identifiers.duplicated().any():
+        raise ValueError("Planning-area identifiers must be non-empty and unique")
+    if areas.geometry.isna().any() or areas.geometry.is_empty.any() or (~areas.geometry.is_valid).any():
+        raise ValueError("Planning-area geometries must be valid and non-empty")
+    if not areas.geometry.geom_type.isin(["Polygon", "MultiPolygon"]).all():
+        raise ValueError("Planning-area geometries must be Polygon or MultiPolygon")
+    if osm.geometry.isna().any() or osm.geometry.is_empty.any() or (~osm.geometry.is_valid).any():
+        raise ValueError("OSM geometries must be valid and non-empty")
+    if osm.empty:
+        osm = gpd.GeoDataFrame(
+            {"osm_reference": pd.Series(dtype="object"), "tags": pd.Series(dtype="object")},
+            geometry=gpd.GeoSeries([], crs="EPSG:4326"),
+            crs="EPSG:4326",
+        )
+    if "osm_reference" not in osm.columns or "tags" not in osm.columns:
+        raise ValueError("OSM extract must contain osm_reference and tags properties")
+    if osm["osm_reference"].isna().any() or osm["osm_reference"].duplicated().any():
+        raise ValueError("OSM references must be present and unique")
+    if not osm["tags"].map(lambda value: isinstance(value, dict)).all():
+        raise ValueError("Every OSM feature must contain a tags object")
+
+    area_projected = areas.to_crs("EPSG:6933")
+    osm_projected = osm.to_crs("EPSG:6933")
+    area_geometries = list(area_projected.geometry)
+    osm_tags = list(osm_projected["tags"])
+    osm_geometries = list(osm_projected.geometry)
+    osm_refs = list(osm_projected["osm_reference"])
+    records: list[dict[str, Any]] = []
+
+    for position, (_, area_row) in enumerate(area_projected.iterrows()):
+        polygon = area_row.geometry
+        area_km2 = float(polygon.area / 1_000_000)
+        if not math.isfinite(area_km2) or area_km2 <= 0:
+            raise ValueError(f"Planning area {identifiers.iloc[position]} has invalid area")
+
+        building_count = 0
+        building_footprint_m2 = 0.0
+        road_count = 0
+        road_length_m = 0.0
+        amenity_counts: dict[str, int] = {}
+        amenity_total = 0
+        building_refs: set[str] = set()
+        road_refs: set[str] = set()
+        amenity_refs: set[str] = set()
+
+        for reference, tags, geometry in zip(osm_refs, osm_tags, osm_geometries, strict=True):
+            if not geometry.intersects(polygon):
+                continue
+            if "building" in tags and geometry.geom_type in {"Polygon", "MultiPolygon"}:
+                clipped = geometry.intersection(polygon)
+                if not clipped.is_empty and clipped.area > 0:
+                    building_refs.add(str(reference))
+                    building_footprint_m2 += float(clipped.area)
+            if "highway" in tags and geometry.geom_type in {"LineString", "MultiLineString"}:
+                clipped = geometry.intersection(polygon)
+                if not clipped.is_empty and clipped.length > 0:
+                    road_refs.add(str(reference))
+                    road_length_m += float(clipped.length)
+            if "amenity" in tags:
+                representative = geometry.representative_point()
+                if polygon.covers(representative):
+                    value = str(tags["amenity"])
+                    amenity_refs.add(str(reference))
+                    amenity_counts[value] = amenity_counts.get(value, 0) + 1
+
+        building_count = len(building_refs)
+        road_count = len(road_refs)
+        amenity_total = len(amenity_refs)
+        building_coverage = _safe_ratio(building_footprint_m2, area_km2 * 1_000_000)
+        records.append({
+            id_field: str(identifiers.iloc[position]),
+            "record_status": "review_required",
+            "planning_area_km2": area_km2,
+            "mapped_building_count": building_count,
+            "mapped_building_count_per_km2": _safe_ratio(building_count, area_km2),
+            "mapped_building_footprint_m2": building_footprint_m2,
+            "mapped_building_footprint_fraction": building_coverage,
+            "mapped_building_footprint_percent": (
+                building_coverage * 100 if building_coverage is not None else None
+            ),
+            "mapped_road_way_count": road_count,
+            "mapped_road_length_km": road_length_m / 1000,
+            "mapped_road_length_km_per_km2": _safe_ratio(
+                road_length_m / 1000, area_km2
+            ),
+            "mapped_amenity_count": amenity_total,
+            "mapped_amenity_count_per_km2": _safe_ratio(amenity_total, area_km2),
+            "mapped_amenity_counts_by_type": dict(sorted(amenity_counts.items())),
+            "osm_source_status": osm_metadata["status"],
+        })
+
+    return {
+        "record_type": "planning_area_osm_context_indicators",
+        "schema_version": "1.0",
+        "geographic_unit": "planning_area",
+        "area_id_field": id_field,
+        "area_count": len(records),
+        "overall_status": "review_required",
+        "provenance": {
+            "osm_geojson_sha256": _sha256(osm_file),
+            "osm_metadata_sha256": _sha256(osm_sidecar),
+            "planning_areas_sha256": _sha256(areas_file),
+            "planning_areas_metadata_sha256": _sha256(areas_sidecar),
+            "osm_base_timestamp": osm_metadata["source"].get("osm_base_timestamp"),
+            "osm_attribution": "© OpenStreetMap contributors",
+            "osm_licence": "Open Database License (ODbL)",
+            "osm_retrieved_at_utc": osm_metadata.get("retrieved_at_utc"),
+            "planning_area_source_status": area_metadata.get("status", "not_declared"),
+        },
+        "records": records,
+        "method": {
+            "area_measurement_crs": "EPSG:6933",
+            "building_assignment": "intersecting building footprints clipped to each planning area",
+            "road_measurement": "mapped highway line length intersected with each planning area",
+            "amenity_assignment": "feature representative point must fall inside planning area",
+            "density_denominator": "projected planning-area polygon area in square kilometres",
+            "overlapping_boundary_features": "building and road segments are clipped and may contribute to multiple adjacent areas",
+        },
+        "limitations": [
+            "OSM is volunteered geographic information; mapped coverage and completeness vary by place and feature type.",
+            "Zero mapped features do not establish absence of a building, road or amenity on the ground.",
+            "Building footprints describe mapped structures, not occupancy, floor area, population or building condition.",
+            "Mapped road length describes mapped line geometry, not road quality, walkability, traffic or access.",
+            "Amenity counts describe mapped points or feature representative points, not service capacity, opening status, quality or travel-time accessibility.",
+            "Features crossing planning-area boundaries can contribute clipped building area and road length to more than one area.",
+            "Amenity points are assigned to one area by representative-point containment; boundary points may be assigned to more than one area only where polygons overlap.",
+            "The source extract and planning-area boundaries require independent completeness and geographic review.",
+            "These indicators do not measure land-surface temperature, air temperature, personal heat exposure, health risk or causal intervention effects.",
+            "No ranking, priority score, equity conclusion or intervention recommendation is produced.",
+        ],
+    }
+
+
+def write_osm_area_indicators(
+    report: dict[str, Any],
+    json_output: str | Path,
+    csv_output: str | Path,
+    *,
+    force: bool = False,
+) -> None:
+    json_path, csv_path = Path(json_output), Path(csv_output)
+    if json_path.resolve() == csv_path.resolve():
+        raise ValueError("JSON and CSV outputs must be different files")
+    existing = [path for path in (json_path, csv_path) if path.exists()]
+    if existing and not force:
+        raise FileExistsError(f"Refusing to overwrite existing outputs: {existing}")
+    if not report.get("records"):
+        raise ValueError("Cannot write an OSM indicator report with no planning-area records")
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    json_temp = json_path.with_name(f".{json_path.name}.tmp")
+    csv_temp = csv_path.with_name(f".{csv_path.name}.tmp")
+    try:
+        json_temp.write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        fields = [
+            key for key, value in report["records"][0].items()
+            if not isinstance(value, (dict, list))
+        ]
+        with csv_temp.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(
+                {key: value for key, value in record.items() if key in fields}
+                for record in report["records"]
+            )
+        json_temp.replace(json_path)
+        csv_temp.replace(csv_path)
+    finally:
+        json_temp.unlink(missing_ok=True)
+        csv_temp.unlink(missing_ok=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--osm-geojson", required=True, type=Path)
+    parser.add_argument("--osm-metadata", required=True, type=Path)
+    parser.add_argument("--planning-areas", required=True, type=Path)
+    parser.add_argument("--planning-areas-metadata", required=True, type=Path)
+    parser.add_argument("--id-field", required=True)
+    parser.add_argument("--json-output", required=True, type=Path)
+    parser.add_argument("--csv-output", required=True, type=Path)
+    parser.add_argument("--force", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        report = compile_osm_area_indicators(
+            args.osm_geojson,
+            args.osm_metadata,
+            args.planning_areas,
+            args.planning_areas_metadata,
+            id_field=args.id_field,
+        )
+        write_osm_area_indicators(
+            report, args.json_output, args.csv_output, force=args.force
+        )
+    except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
+        print(f"OSM area indicator compilation failed: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps({
+        "success": True,
+        "report": str(args.json_output),
+        "csv": str(args.csv_output),
+        "area_count": report["area_count"],
+        "overall_status": report["overall_status"],
+    }, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
