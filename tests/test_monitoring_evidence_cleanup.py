@@ -11,9 +11,13 @@ def test_evidence_storage_cleanup_is_dry_run_by_default(tmp_path, monkeypatch):
     orphan = root / "objects" / "ab" / ("ab" * 32)
     orphan.parent.mkdir(parents=True)
     orphan.write_bytes(b"orphaned-content")
-    stale_temp = root / "objects" / "cd" / ".upload.tmp"
+    stale_temp = root / "objects" / "cd" / (
+        "." + ("cd" * 32) + "." + ("ab" * 16) + ".tmp"
+    )
     stale_temp.parent.mkdir(parents=True)
     stale_temp.write_bytes(b"partial")
+    unrelated_temp = root / "objects" / "cd" / ".operator-notes.tmp"
+    unrelated_temp.write_bytes(b"keep this file")
     old = (datetime.now(UTC) - timedelta(hours=30)).timestamp()
     import os
     os.utime(orphan, (old, old))
@@ -24,6 +28,11 @@ def test_evidence_storage_cleanup_is_dry_run_by_default(tmp_path, monkeypatch):
     assert report["candidate_count"] == 2
     assert report["removed_count"] == 0
     assert orphan.exists() and stale_temp.exists()
+    assert unrelated_temp.exists()
+    assert all(
+        item["storage_path"] != "objects/cd/.operator-notes.tmp"
+        for item in report["candidates"]
+    )
 
 
 def test_evidence_storage_cleanup_apply_removes_only_old_orphans(tmp_path, monkeypatch):
