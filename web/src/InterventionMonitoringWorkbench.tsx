@@ -232,6 +232,34 @@ function validateMonitoringRecord(value: unknown, index = 0): MonitoringRecord {
     return indicator.indicator_id;
   });
   if (new Set(ids).size !== ids.length) throw new Error("Monitoring record contains duplicate indicator IDs.");
+
+  const evidenceReferences = manifest.evidence_references;
+  if (!Array.isArray(evidenceReferences) || !evidenceReferences.every(reference => typeof reference === "string" && reference.trim()) ||
+    new Set(evidenceReferences).size !== evidenceReferences.length) throw new Error("Monitoring manifest evidence references are invalid.");
+  const decisionVersion = manifest.decision_record_version;
+  const decisionHash = manifest.decision_record_hash;
+  if ((decisionVersion !== undefined || decisionHash !== undefined) &&
+    (!Number.isInteger(decisionVersion) || (decisionVersion as number) < 1 ||
+      typeof decisionHash !== "string" || !/^[a-f0-9]{64}$/i.test(decisionHash) ||
+      typeof manifest.decision_id !== "string" || !manifest.decision_id.trim())) {
+    throw new Error("Monitoring manifest decision snapshot is incomplete.");
+  }
+  if (manifest.evidence_reference_snapshot !== undefined) {
+    if (!Array.isArray(manifest.evidence_reference_snapshot)) throw new Error("Monitoring evidence reference snapshot is invalid.");
+    const snapshotIds = manifest.evidence_reference_snapshot.map((entry, index) => {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error(`Evidence snapshot ${index + 1} is invalid.`);
+      const snapshot = entry as Record<string, unknown>;
+      if (typeof snapshot.evidence_id !== "string" || !evidenceReferences.includes(snapshot.evidence_id) ||
+        typeof snapshot.source_version !== "string" || !snapshot.source_version.trim() ||
+        !["unreviewed", "screened", "appraised", "excluded"].includes(String(snapshot.review_status)) ||
+        !["direct", "contextual", "uncertain", "not_assessed"].includes(String(snapshot.relevance_to_blantyre)) ||
+        typeof snapshot.linked_to_decision !== "boolean") throw new Error(`Evidence snapshot ${index + 1} has invalid cross-reference metadata.`);
+      return snapshot.evidence_id;
+    });
+    if (new Set(snapshotIds).size !== snapshotIds.length || (snapshotIds.length > 0 && decisionVersion === undefined)) {
+      throw new Error("Monitoring evidence snapshots must be unique and tied to a versioned decision.");
+    }
+  }
   const count = (key: string) => Number.isInteger(summary[key]) && (summary[key] as number) >= 0;
   const observedIndicators = indicators.filter(entry => (entry as Record<string, unknown>).observations instanceof Array && ((entry as Record<string, unknown>).observations as unknown[]).length > 0).length;
   const verifiedObservations = indicators.reduce((total, entry) => total + (((entry as Record<string, unknown>).observations as unknown[]).filter(observation =>
@@ -518,9 +546,9 @@ export default function InterventionMonitoringWorkbench() {
   }, [records, selectedTrend]);
   function exportMonitoringCsv() {
     const columns = [
-      "plan_id", "record_version", "record_hash", "intervention_id", "site_id",
+      "plan_id", "record_version", "record_hash", "decision_id", "decision_record_version", "decision_record_hash", "intervention_id", "site_id",
       "geography", "decision_id", "feasibility_assessment_id", "feasibility_reference_status", "boundary_version",
-      "evidence_references", "indicator_id", "indicator_name", "indicator_type",
+      "evidence_references", "evidence_reference_snapshot", "indicator_id", "indicator_name", "indicator_type",
       "unit", "baseline_status", "baseline_date", "baseline_value", "baseline_source",
       "target_date", "target_value", "target_rationale", "observation_date",
       "observation_value", "verification_status", "source_reference",
@@ -541,10 +569,12 @@ export default function InterventionMonitoringWorkbench() {
         for (const observation of observations) {
           rows.push([
             record.plan_id, record.version, record.record_hash,
+            String(manifest.decision_id ?? ""), manifest.decision_record_version ?? "", String(manifest.decision_record_hash ?? ""),
             record.assessment.intervention_id, record.assessment.site_id,
             String(manifest.geography ?? ""), String(manifest.decision_id ?? ""),
             String(manifest.feasibility_assessment_id ?? ""), "operator_supplied_unverified", String(manifest.boundary_version ?? ""),
             Array.isArray(manifest.evidence_references) ? manifest.evidence_references.join(" | ") : "",
+            JSON.stringify(manifest.evidence_reference_snapshot ?? []),
             indicator.indicator_id, indicator.name, indicator.indicator_type, indicator.unit,
             indicator.baseline.status, indicator.baseline.date ?? "",
             indicator.baseline.value ?? "", String(sourceBaseline.source_reference ?? ""),
