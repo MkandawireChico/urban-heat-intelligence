@@ -846,3 +846,26 @@ The observation-review integrity panel now exposes expandable attachment excepti
 - Evidence backup creation now holds an SQLite immediate writer reservation across database snapshotting and object-store copying.
 - A separate read connection performs the online backup while the reservation blocks competing metadata writes and cleanup.
 - Added regression coverage proving a concurrent writer is blocked during object copying. Tests remain deferred.
+
+
+## Satellite vegetation and land-cover integration (20 December 2026)
+
+Implemented on the analytical-screening delivery branch:
+
+- Sentinel-2 B04/B08/SCL asset downloader with signed URL handling, bounded TIFF downloads, checksums and unsigned source references.
+- Windowed Sentinel-2 NDVI processing using the 10,000 reflectance scale, nearest-neighbour SCL alignment, explicit excluded SCL classes, NoData preservation and valid-pixel reporting.
+- Planning-area NDVI summary compiler with mean, median, p10, p90, valid pixel count/fraction, boundary and planning-area lineage checks.
+- Read-only `GET /api/v1/vegetation-indicators` endpoint with checksum, boundary, record and NDVI-range validation.
+- Optional NDVI layer in the spatial map, independent of LST and population layers.
+- ESA WorldCover 2021 STAC tile discovery with the 11-class legend, CC BY 4.0 attribution and product-version limitations.
+- Integrated WorldCover metadata discovery into the Blantyre acquisition orchestration.
+
+Not yet complete or verified:
+
+- No Sentinel-2 assets have been downloaded; no NDVI raster or planning-area NDVI summaries exist as verified project outputs.
+- No ESA WorldCover tile has been downloaded or clipped; no land-cover class-area summary or map layer is published.
+- WorldCover 2021 is a historical reference product, not a current 2026 observation. Its global validation metrics do not establish local Blantyre accuracy.
+- No tests, live provider calls, processing commands, builds or deployments were run during this implementation batch.
+- Satellite outputs require visual review, source review and geographic approval before policy-facing use.
+
+The NDVI and WorldCover products are separate evidence layers. Neither is a substitute for Landsat LST, near-surface air temperature, personal heat exposure or health-risk observations.
