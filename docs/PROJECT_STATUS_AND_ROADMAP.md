@@ -58,6 +58,12 @@ The Scenario Workbench now validates decision-register records and attachment re
 
 The spatial map now validates boundary FeatureCollections, feature counts, WGS84 bounds, polygon rings and coordinate ranges before rendering. Indicator joins use only the report-declared area identifier; duplicate or missing identifiers block map-layer joins. The analytical screening workspace validates report metadata, area counts, unique IDs, readiness structure and SHA-256 provenance before display. Map and indicator workspaces now expose retry actions for transient service failures. These browser-side safeguards are committed but await the deferred integrated test and deployment cycle.
 
+### OpenStreetMap contextual geography integration
+
+Added a separate Overpass acquisition command for tagged building footprints, roads, amenities, land-use and natural features. It requires the provisional boundary sidecar, validates the expected World Bank source layer and boundary checksum, queries a padded bounding box, then clips returned node and way geometries to the exact study boundary. A provenance sidecar records the OSM base timestamp, retrieval time, boundary hash, feature/category counts, attribution and ODbL licence. The output remains pending source and completeness review.
+
+The acquisition is intentionally separate from the core Blantyre data workflow so Overpass availability and rate limits do not block population or satellite discovery. OSM coverage is volunteered and incomplete by nature. The query excludes relations and may miss long ways with no vertices in its padded query box. No live Overpass request, download, test execution or deployment has been performed. The integration is implemented but operationally unverified.
+
 ### MASDAP and Sentinel-2 discovery integrations
 
 Added a metadata-only MASDAP GeoNode catalogue discovery command with same-host pagination, record normalisation, duplicate suppression, bounded page retrieval and explicit unverified catalogue status. Resource links are recorded but not downloaded or trusted. The API schema is guarded: unknown response structures fail visibly.
