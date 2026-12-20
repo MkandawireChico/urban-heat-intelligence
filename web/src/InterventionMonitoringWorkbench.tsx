@@ -113,13 +113,20 @@ function validateMonitoringRecord(value: unknown, index = 0): MonitoringRecord {
   });
   if (new Set(ids).size !== ids.length) throw new Error("Monitoring record contains duplicate indicator IDs.");
   const count = (key: string) => Number.isInteger(summary[key]) && (summary[key] as number) >= 0;
+  const observedIndicators = indicators.filter(entry => (entry as Record<string, unknown>).observations instanceof Array && ((entry as Record<string, unknown>).observations as unknown[]).length > 0).length;
+  const verifiedObservations = indicators.reduce((total, entry) => total + (((entry as Record<string, unknown>).observations as unknown[]).filter(observation =>
+    typeof observation === "object" && observation !== null &&
+    (observation as Record<string, unknown>).verification_status === "verified"
+  ).length), 0);
   if (!count("indicator_count") || summary.indicator_count !== indicators.length ||
     !count("output_indicator_count") || !count("outcome_indicator_count") ||
-    (summary.output_indicator_count as number) + (summary.outcome_indicator_count as number) !== indicators.length ||
-    !count("indicators_with_observations") || !count("verified_observation_count") ||
+    (summary.output_indicator_count as number) !== indicators.filter(entry => (entry as Record<string, unknown>).indicator_type === "output").length ||
+    (summary.outcome_indicator_count as number) !== indicators.filter(entry => (entry as Record<string, unknown>).indicator_type === "outcome").length ||
+    !count("indicators_with_observations") || summary.indicators_with_observations !== observedIndicators ||
+    !count("verified_observation_count") || summary.verified_observation_count !== verifiedObservations ||
     typeof assessment.status !== "string" || !Array.isArray(assessment.limitations) ||
     !assessment.limitations.every(item => typeof item === "string")) {
-    throw new Error("Monitoring assessment summary does not reconcile with its indicators.");
+    throw new Error("Monitoring assessment summary does not reconcile with its indicators and observations.");
   }
   return item as unknown as MonitoringRecord;
 }
