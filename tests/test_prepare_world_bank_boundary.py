@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import geopandas as gpd
+import pytest
+from shapely.geometry import Polygon
+
+from scripts.prepare_world_bank_boundary import prepare_boundary_archive
+
+
+def _frame() -> gpd.GeoDataFrame:
+    return gpd.GeoDataFrame(
+        {"TA_NAME": ["A", "B"]},
+        geometry=[
+            Polygon([(34.9, -15.8), (35.0, -15.8), (35.0, -15.7), (34.9, -15.7)]),
+            Polygon([(35.0, -15.8), (35.1, -15.8), (35.1, -15.7), (35.0, -15.7)]),
+        ],
+        crs="EPSG:32736",
+    )
+
+
+def test_boundary_preparation_checks_hash_feature_count_and_dissolves(tmp_path, monkeypatch):
+    archive = tmp_path / "source.zip"
+    archive.write_bytes(b"test archive bytes")
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    monkeypatch.setattr(gpd, "read_file", lambda *_args, **_kwargs: _frame())
+    output = tmp_path / "boundary.geojson"
+
+    result = prepare_boundary_archive(
+        archive,
+        output,
+        expected_sha256=digest,
+    )
+
+    boundary = gpd.read_file(output)
+    metadata = json.loads(output.with_suffix(".geojson.json").read_text())
+    assert len(boundary) == 1
+    assert boundary.crs.to_epsg() == 4326
+    assert result["source"]["feature_count"] == 26
+    assert metadata["status"].startswith("provisional")
+    assert len(metadata["processing"]["output_sha256"]) == 64
+
+
+def test_boundary_preparation_rejects_checksum_mismatch(tmp_path, monkeypatch):
+    archive = tmp_path / "source.zip"
+    archive.write_bytes(b"not the expected archive")
+    monkeypatch.setattr(gpd, "read_file", lambda *_args, **_kwargs: _frame())
+
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        prepare_boundary_archive(
+            archive,
+            tmp_path / "boundary.geojson",
+            expected_sha256="0" * 64,
+        )
+
+
+def test_boundary_preparation_refuses_to_overwrite(tmp_path):
+    archive = tmp_path / "source.zip"
+    archive.write_bytes(b"source")
+    output = tmp_path / "boundary.geojson"
+    output.write_text("{}")
+
+    with pytest.raises(FileExistsError, match="already exists"):
+        prepare_boundary_archive(archive, output, expected_sha256="")
