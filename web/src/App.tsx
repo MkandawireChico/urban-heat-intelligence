@@ -53,10 +53,10 @@ const pageCopy: Record<string, { eyebrow: string; title: string; description: st
 function StatusPill({ status, children }: { status: "pending" | "provisional" | "available" | "warning"; children: ReactNode }) {
   return <span className={`status status--${status}`}><span className="status-dot" />{children}</span>;
 }
-function MetricCard({ label, unit, note, icon: Icon }: { label: string; unit: string; note: string; icon: typeof Activity }) {
+function MetricCard({ label, value, unit, note, icon: Icon }: { label: string; value: string; unit: string; note: string; icon: typeof Activity }) {
   return <article className="metric-card">
     <div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon size={17} /></span></div>
-    <div className="metric-value metric-value--empty">Not available</div>
+    <div className={value === "Not available" ? "metric-value metric-value--empty" : "metric-value"}>{value}</div>
     <div className="metric-bottom"><span>{unit}</span><span className="muted">{note}</span></div>
   </article>;
 }
@@ -120,16 +120,48 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
     <div className="readiness-foot"><span className="readiness-count">{payload.verified_sources} verified · {payload.total_sources} registered sources</span><div className="progress-track"><span style={{width:`${payload.total_sources ? (payload.verified_sources / payload.total_sources) * 100 : 0}%`}}/></div></div>
   </>;
 }
+type DashboardScreeningRecord = {
+  population_estimate_people?: number | null;
+  lst_mean_celsius?: number | null;
+  population_weighted_lst_celsius?: number | null;
+};
+type DashboardScreening = {
+  overall_status: string;
+  area_count: number;
+  records: DashboardScreeningRecord[];
+};
 function Dashboard() {
   const [showNotice, setShowNotice] = useState(true);
+  const [screening, setScreening] = useState<DashboardScreening | null>(null);
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/v1/analytical-screening`)
+      .then(response => {
+        if (!response.ok) throw new Error("Analytical screening is unavailable");
+        return response.json() as Promise<DashboardScreening>;
+      })
+      .then(data => { if (active) setScreening(data); })
+      .catch(() => { if (active) setScreening(null); });
+    return () => { active = false; };
+  }, []);
+  const areasWithLST = screening?.records.filter(record =>
+    typeof record.lst_mean_celsius === "number" && Number.isFinite(record.lst_mean_celsius)
+  ).length ?? null;
+  const areasWithPopulation = screening?.records.filter(record =>
+    typeof record.population_estimate_people === "number" && Number.isFinite(record.population_estimate_people)
+  ).length ?? null;
+  const areasWithWeightedLST = screening?.records.filter(record =>
+    typeof record.population_weighted_lst_celsius === "number" && Number.isFinite(record.population_weighted_lst_celsius)
+  ).length ?? null;
+  const reportStatus = screening?.overall_status.replaceAll("_", " ") ?? "Not available";
   return <>
     <div className="welcome-row"><div><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">A grounded view of urban heat adaptation priorities and evidence readiness.</p></div><button className="button button--secondary" disabled><Download size={15}/> Export report <span className="coming-soon">Soon</span></button></div>
     {showNotice && <div className="notice notice--info"><Info size={17}/><div><strong>Research workspace in setup</strong><span>Core geospatial workflows are being connected. Summary indicators will appear after source data passes validation.</span></div><button aria-label="Dismiss notice" className="notice-close" onClick={() => setShowNotice(false)}><X size={15}/></button></div>}
     <div className="metric-grid">
-      <MetricCard label="Heat exposure" unit="Surface temperature indicator" note="Landsat data pending" icon={ThermometerSun}/>
-      <MetricCard label="Population" unit="People within study boundary" note="WorldPop data pending" icon={Users}/>
-      <MetricCard label="Priority wards" unit="Evidence-based screening" note="Scoring not yet run" icon={Map}/>
-      <MetricCard label="Data confidence" unit="Source and validation quality" note="Assessment in progress" icon={ShieldCheck}/>
+      <MetricCard label="Areas with LST" value={areasWithLST === null ? "Not available" : String(areasWithLST)} unit="Valid area summaries" note="Satellite surface temperature" icon={ThermometerSun}/>
+      <MetricCard label="Areas with population" value={areasWithPopulation === null ? "Not available" : String(areasWithPopulation)} unit="Modelled estimates" note="Not census counts" icon={Users}/>
+      <MetricCard label="Areas with weighted LST" value={areasWithWeightedLST === null ? "Not available" : String(areasWithWeightedLST)} unit="Screening indicators" note="No priority ranking" icon={Map}/>
+      <MetricCard label="Analytical status" value={reportStatus} unit={screening ? `${screening.area_count} source areas` : "No compiled report"} note="Not scientific approval" icon={ShieldCheck}/>
     </div>
     <div className="dashboard-grid">
       <section className="panel map-section"><SectionHeading title="Spatial overview" detail="Explore the geography and layers behind the analysis." action={<button className="text-button" disabled>Open map <ChevronRight size={14}/></button>}/><EmptyMap/></section>
