@@ -9,6 +9,11 @@
 > This document is the project-level source of truth for delivery status and remaining work. It distinguishes implemented code, deployed infrastructure, verified behaviour, pending data acquisition and future deliverables. A feature appearing in the repository does not mean its outputs have been validated for Blantyre.
 
 ## Delivery update: 20 December 2026
+The dashboard now validates analytical report metadata, area identifiers, metric values, provenance hashes and record counts before calculating overview metrics. Source readiness checks reconcile each summary count against the listed catalogue records and reject duplicate IDs. Both services expose retry controls after API or validation failures. Decision-register CSV export now uses a UTF-8 BOM, CRLF rows and a working spreadsheet-formula guard.
+
+The unified data-quality workspace validates compiled attestations, unique check IDs, status totals, source digests and manifest digest before display. It exports the validated assessment with interpretation limits. Monitoring CSV import now validates preview row totals, unique row numbers, capacity warnings and the commit response against the selected batch, plan version and unverified-observation state.
+
+
 
 The active delivery branch contains an open draft pull request: [PR #21](https://github.com/MkandawireChico/urban-heat-intelligence/pull/21). The branch adds a provenance-checked planning-area screening API and connects published indicators to the frontend workspaces. It also adds JSON and CSV exports, per-area readiness evidence, source-register exports, scenario provenance capture and an analytical publication runbook.
 
