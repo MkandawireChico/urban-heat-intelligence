@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -27,6 +28,19 @@ def _boundary(path: Path) -> Path:
                     ]],
                 },
             }],
+        }),
+        encoding="utf-8",
+    )
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    path.with_suffix(path.suffix + ".json").write_text(
+        json.dumps({
+            "status": "provisional_for_pipeline_development_and_initial_city_wide_screening",
+            "source": {"layer": "MWI_BlantyreCity", "feature_count": 26},
+            "processing": {
+                "output_crs": "EPSG:4326",
+                "feature_count": 1,
+                "output_sha256": digest,
+            },
         }),
         encoding="utf-8",
     )
