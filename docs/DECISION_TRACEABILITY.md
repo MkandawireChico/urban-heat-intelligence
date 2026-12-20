@@ -58,6 +58,14 @@ Monitoring snapshots preserve plan IDs, versions, record hashes, observations, a
 
 ## Monitoring cross-register links
 
+### Immutable monitoring-to-decision pins
+
+New monitoring records preserve the linked decision's version and record hash in the monitoring manifest. Matched evidence references also preserve the source version, appraisal state, Blantyre relevance state and reciprocal decision-link state observed when the monitoring record was saved. The monitoring API validates these optional snapshot fields and includes them in the record's canonical hash and audit history.
+
+Decision Register cards compare the pinned decision version and hash with the current decision envelope. A monitoring plan linked to an older decision version stays linked to that historical version; the record is not silently rewritten when the decision changes. Older monitoring records without version pins remain visible and are labelled as unpinned.
+
+
+
 Decision Register cards now display linked monitoring plan IDs, plan versions, site IDs, indicator counts, boundary-version comparison, feasibility assessment references, evidence-reference counts and record-hash prefixes. The workspace validates monitoring envelope identity, manifest identity, site and geography metadata, boundary version, feasibility reference and unique evidence references before showing these links.
 
 Monitoring evidence links should be interpreted as cross-register references, not proof that an intervention was implemented or effective. A boundary-version mismatch is displayed for review. Monitoring record hashes identify a saved version; they do not independently establish the truth of the record contents.
