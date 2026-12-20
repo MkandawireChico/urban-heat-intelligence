@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -60,8 +61,10 @@ def run_selected_landsat_pipeline(
         raise FileNotFoundError(selection_file)
     if not 0 <= minimum_valid_pixel_fraction <= 1:
         raise ValueError("minimum_valid_pixel_fraction must be between 0 and 1")
-    if maximum_uncertainty_kelvin <= 0:
-        raise ValueError("maximum_uncertainty_kelvin must be positive")
+    if not math.isfinite(maximum_uncertainty_kelvin) or maximum_uncertainty_kelvin <= 0:
+        raise ValueError("maximum_uncertainty_kelvin must be finite and positive")
+    if len({quality_file.resolve(), run_file.resolve(), selection_file.resolve()}) != 3:
+        raise ValueError("Selection, quality and run report paths must be different")
     if minimum_scenes < 2:
         raise ValueError("minimum_scenes must be at least 2")
     if not force and (quality_file.exists() or run_file.exists()):
