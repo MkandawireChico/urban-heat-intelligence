@@ -21,7 +21,7 @@ OUTPUT_NODATA = -9999.0
 REFLECTANCE_SCALE = 10000.0
 # Exclude no-data, saturated/defective, cloud shadow, unclassified, clouds,
 # cirrus and snow/ice. Retain dark-area, vegetation, bare-soil and water classes.
-EXCLUDED_SCL_CLASSES = (0, 1, 3, 7, 8, 9, 10, 11)
+EXCLUDED_SCL_CLASSES = (0, 1, 2, 3, 7, 8, 9, 10, 11)
 
 
 def _sha256(path: Path) -> str:
