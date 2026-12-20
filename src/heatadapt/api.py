@@ -942,6 +942,9 @@ def get_worldcover_indicators() -> dict[str, Any]:
         raise HTTPException(status_code=503, detail="No ESA WorldCover planning-area summary is published")
     if not boundary_path.is_file():
         raise HTTPException(status_code=503, detail="Active boundary is unavailable for WorldCover provenance")
+    boundary_metadata_path = boundary_path.with_suffix(boundary_path.suffix + ".json")
+    if not boundary_metadata_path.is_file():
+        raise HTTPException(status_code=503, detail="Active boundary metadata is unavailable for WorldCover provenance")
     try:
         report = json.loads(report_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -969,8 +972,13 @@ def get_worldcover_indicators() -> dict[str, Any]:
             raise HTTPException(status_code=422, detail="WorldCover summary provenance hashes are invalid")
     if provenance["boundary_sha256"] != _file_sha256(boundary_path):
         raise HTTPException(status_code=409, detail="WorldCover summary uses a different active boundary version")
+    if provenance["boundary_metadata_sha256"] != _file_sha256(boundary_metadata_path):
+        raise HTTPException(status_code=409, detail="WorldCover summary uses different boundary metadata")
     legend = {str(code) for code in (10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100)}
-    if set(report["class_legend"]) != legend:
+    if set(report["class_legend"]) != legend or any(
+        not isinstance(label, str) or not label.strip()
+        for label in report["class_legend"].values()
+    ):
         raise HTTPException(status_code=422, detail="WorldCover class legend is incomplete or unsupported")
     identifiers: list[str] = []
     for row in report["records"]:
@@ -2498,6 +2506,33 @@ def download_worldcover_indicators_csv() -> Response:
             "X-Screening-Boundary-SHA256": report["provenance"]["boundary_sha256"],
             "X-Data-Attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
             "X-Data-Licence": "CC BY 4.0",
+        },
+    )
+
+
+@app.get("/api/v1/worldcover-indicators.csv", tags=["spatial"])
+def download_worldcover_indicators_csv() -> Response:
+    """Export the same provenance-checked class-area summary as CSV."""
+    report = get_worldcover_indicators()
+    fields = list(report["records"][0]) if report["records"] else [report["area_id_field"]]
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for row in report["records"]:
+        writer.writerow({
+            key: json.dumps(value, sort_keys=True) if isinstance(value, (dict, list)) else value
+            for key, value in row.items()
+        })
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="blantyre_worldcover_planning_area_summary.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Screening-Boundary-SHA256": report["provenance"]["boundary_sha256"],
+            "X-WorldCover-Reference-Year": "2021",
+            "X-WorldCover-Attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
         },
     )
 
