@@ -908,6 +908,25 @@ def get_vegetation_indicators() -> dict[str, Any]:
             raise HTTPException(status_code=422, detail="Vegetation report provenance hashes are invalid")
     if provenance["boundary_sha256"] != _file_sha256(boundary_path):
         raise HTTPException(status_code=409, detail="Vegetation indicators use a different active boundary version")
+    boundary_sidecar = boundary_path.with_suffix(boundary_path.suffix + ".json")
+    if not boundary_sidecar.is_file():
+        raise HTTPException(status_code=503, detail="Active boundary metadata is unavailable for vegetation provenance")
+    try:
+        boundary_metadata = json.loads(boundary_sidecar.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Active boundary metadata is unreadable") from error
+    if not isinstance(boundary_metadata, dict):
+        raise HTTPException(status_code=422, detail="Active boundary metadata must be a JSON object")
+    planning_area_metadata = boundary_metadata.get("planning_areas")
+    if not isinstance(planning_area_metadata, dict):
+        raise HTTPException(status_code=503, detail="Active boundary metadata does not register planning areas")
+    registered_areas_hash = planning_area_metadata.get("output_sha256")
+    if not isinstance(registered_areas_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", registered_areas_hash):
+        raise HTTPException(status_code=503, detail="Active boundary metadata does not register a valid planning-area checksum")
+    if provenance["planning_areas_sha256"] != registered_areas_hash:
+        raise HTTPException(status_code=409, detail="Vegetation indicators use a different planning-area geometry version")
+    if provenance["boundary_metadata_sha256"] != _file_sha256(boundary_sidecar):
+        raise HTTPException(status_code=409, detail="Vegetation indicators use stale boundary metadata")
     identifiers: list[str] = []
     for row in report["records"]:
         if not isinstance(row, dict):
