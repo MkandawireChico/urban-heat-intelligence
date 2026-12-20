@@ -21,7 +21,7 @@ The local service listens on `http://127.0.0.1:8000`. Interactive API documentat
 | GET | `/api/v1/project` | Project identity and scientific notice |
 | GET | `/api/v1/datasets` | Full dataset provenance register |
 | GET | `/api/v1/data-readiness` | Acquisition-status summary and source-level readiness notes |
-| GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON |
+| GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON |\n| GET | `/api/v1/analytical-screening` | Published analytical screening records after report and active-boundary provenance checks |
 | GET | `/api/v1/interventions` | Generic intervention reference catalogue with planning, lifecycle, equity and evidence considerations |
 | POST | `/api/v1/scenarios/rank-sensitivity` | Compare rankings across at least two user-defined weight scenarios |
 
@@ -36,6 +36,18 @@ The endpoint returns one of three explicit states:
 - `available`: Polygon or MultiPolygon features pass the current structural checks and the GeoJSON is returned with feature count, geometry types and WGS84 bounds.
 
 A successful structural check does not certify administrative authority, positional accuracy, topology or completeness. The World Bank city extent is a provisional study boundary derived from a 2016 source dataset published in 2018. It is not a legally authoritative or current administrative boundary. Compare it with current Blantyre City Council and National Statistical Office records before policy-facing use.
+
+## Analytical screening publication
+
+The read-only endpoint `GET /api/v1/analytical-screening` serves a compiled `ward_level_analytical_screening_dataset` JSON report. It does not run geospatial processing during an HTTP request.
+
+The default report path is `data/processed/ward_analytical_screening.json`. Set `HEATADAPT_ANALYTICAL_SCREENING_PATH` to the deployed report path. The report must include its area identifier field, records, limitations, and SHA-256 provenance for the grid, boundary, population raster, population sidecar, LST raster, LST sidecar and LST coverage raster.
+
+Before returning the report, the API validates the report structure, area count, unique area identifiers and required checksum formats. It also compares the report's boundary SHA-256 with the currently configured `HEATADAPT_BOUNDARY_GEOJSON` file. A stale boundary version returns HTTP 409. A missing report or boundary returns HTTP 503. A malformed report returns HTTP 422.
+
+For deployment, store the report and matching boundary on a persistent mounted volume. Do not rely on an ephemeral application filesystem. The endpoint remains unavailable until a compiled report exists and matches the active boundary. The frontend Ward Profiles workspace displays population and LST fields only when the endpoint returns a validated record. Missing values remain labelled as unavailable.
+
+The endpoint does not certify source authority, validate the original raster bytes at request time, or approve the indicators for policy use. The report's `ready_for_review` state is not scientific approval. Population values are modelled estimates and Landsat values are satellite land-surface temperature.
 
 ## Data semantics
 
