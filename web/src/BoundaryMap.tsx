@@ -488,6 +488,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         path: geometryPath(feature.geometry, boundary.bounds_wgs84!),
         areaId,
         value,
+        supportFraction: typeof landCoverRecord?.valid_pixel_fraction === "number" ? landCoverRecord.valid_pixel_fraction : null,
         name: sourceValue(feature.properties, "TA_NAME") ?? sourceValue(feature.properties, "NAME1_"),
       };
     });
@@ -522,14 +523,14 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       {(screening || vegetation || landCover) && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
         {METRICS.filter(option => option.value === "boundary" || (option.value === "ndvi_mean" ? vegetation !== null : option.value.startsWith("landcover_") ? landCover !== null : screening !== null)).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>}
-      {!screening && !vegetation && !landCover && <button type="button" className="map-layer-pending" title={screeningMessage} onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Retry indicators</button>}
+      <button type="button" className="map-layer-pending" title="Reload boundary, satellite, land-cover and analytical indicators" onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Refresh layers</button>
     </div>
     {available ? <div className="boundary-map-canvas" role="img" aria-label={metricActive ? `Provisional Blantyre polygon map showing ${METRICS.find(item => item.value === metric)?.label}` : "Provisional Blantyre study-area polygon boundaries"}>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid meet">
         <defs><pattern id="boundary-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M 36 0 L 0 0 0 36" fill="none" stroke="#e9eef5" strokeWidth="1"/></pattern></defs>
         <rect width={WIDTH} height={HEIGHT} fill="url(#boundary-grid)"/>
         {features.map((feature, index) => <path key={feature.areaId ?? index} d={feature.path} fill={fillFor(feature.value)} fillOpacity=".88" stroke="#3977b9" strokeWidth="1.35" vectorEffect="non-scaling-stroke" fillRule="evenodd">
-          <title>{feature.name ?? feature.areaId ?? `Source feature ${index + 1}`}: {feature.value === null ? "No valid indicator value" : displayValue(feature.value, metric)}</title>
+          <title>{feature.name ?? feature.areaId ?? `Source feature ${index + 1}`}: {feature.value === null ? "No valid indicator value" : displayValue(feature.value, metric)}{isLandCoverMetric ? ` · classified pixel support ${feature.supportFraction === null ? "unavailable" : `${(feature.supportFraction * 100).toFixed(1)}%`}` : ""}</title>
         </path>)}
         {osmLayer !== "none" && osm?.features.filter(feature => osmMatches(feature, osmLayer)).map((feature, index) => {
           const tags = feature.properties.tags as Record<string, unknown>;
@@ -580,7 +581,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       {vegetation ? `Sentinel-2 NDVI · scene ${vegetation.provenance.scene_id ?? "not identified"} · ${vegetation.provenance.acquired_at ?? "acquisition date unavailable"}. NDVI describes spectral vegetation greenness, not canopy cover, shade or cooling.` : vegetationMessage}
     </p>}
     {isLandCoverMetric && <p className="map-indicator-caveat">
-      {landCover ? `ESA WorldCover ${landCover.reference_year} ${landCover.product_version}. Map values show class share of valid classified area, not current field conditions. Global validation does not establish local Blantyre accuracy.` : landCoverMessage}
+      {landCover ? `ESA WorldCover ${landCover.reference_year} ${landCover.product_version}. Map values show class share of valid classified area, not current field conditions. Polygon tooltips also show the share of polygon pixels with a valid class. Global validation does not establish local Blantyre accuracy.` : landCoverMessage}
     </p>}
     {landCover && <p className="map-indicator-caveat"><a href={`${API_BASE}/api/v1/worldcover-indicators.csv`}>Download all planning-area class proportions (CSV)</a></p>}
     {metricSelected && <p className="map-indicator-caveat">Relative colour scale only. Values are descriptive screening indicators, not heat-risk classes or priority rankings.</p>}
