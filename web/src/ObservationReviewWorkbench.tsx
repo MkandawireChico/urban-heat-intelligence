@@ -164,9 +164,11 @@ function validateObservationRecords(value: unknown): MonitoringRecord[] {
             !isTimezoneDateTime(reviewedAt) || !isNonEmptyText(reviewNotes))) {
           throw new Error(`${observationLabel} is verified but lacks reviewer metadata.`);
         }
-        if ((status === "verified" || (status === "recorded_unverified" && reviewedAt != null)) &&
-          checklist != null) validateReviewChecklist(checklist, true);
-        else if (checklist !== undefined && checklist !== null) validateReviewChecklist(checklist);
+        if (status === "verified" || (status === "recorded_unverified" && reviewedAt != null)) {
+          validateReviewChecklist(checklist, true);
+        } else if (checklist !== undefined && checklist !== null) {
+          validateReviewChecklist(checklist);
+        }
         if (status === "rejected" &&
           (!isNonEmptyText(reviewedBy) || !isTimezoneDateTime(reviewedAt) || !isNonEmptyText(reviewNotes))) {
           throw new Error(`${observationLabel} is rejected but lacks reviewer metadata.`);
