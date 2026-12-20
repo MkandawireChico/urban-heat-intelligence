@@ -187,6 +187,33 @@ def test_coordinated_backup_holds_when_import_batch_schema_is_missing(
     assert checks["monitoring_history_and_reviews"] == "hold"
 
 
+def test_coordinated_backup_is_not_published_when_preflight_verification_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import heatadapt.monitoring_recovery as recovery
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    destination = tmp_path / "coordinated-backup"
+    monkeypatch.setattr(
+        recovery, "verify_coordinated_backup",
+        lambda _path: {
+            "status": "hold",
+            "recovery_report": {"status": "hold", "failure_details": {"test": True}},
+        },
+    )
+
+    with pytest.raises(CoordinatedBackupError, match="pre-publication verification"):
+        recovery.create_coordinated_backup(
+            destination, writes_paused=True, monitoring_database=monitoring,
+        )
+
+    assert not destination.exists()
+    assert not list(tmp_path.glob(".coordinated-backup.*.tmp"))
+
+
 def test_coordinated_backup_reports_hold_when_evidence_store_is_missing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
