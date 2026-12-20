@@ -1,0 +1,36 @@
+name: Landsat scene-selection safeguards
+
+on:
+  pull_request:
+    branches: [main, 'fix/**', 'delivery/**']
+    paths:
+      - 'src/heatadapt/scene_selection.py'
+      - 'src/heatadapt/stac.py'
+      - 'tests/test_scene_selection.py'
+      - 'pyproject.toml'
+      - '.github/workflows/landsat-scene-selection.yml'
+  push:
+    branches: ['delivery/**']
+    paths:
+      - 'src/heatadapt/scene_selection.py'
+      - 'src/heatadapt/stac.py'
+      - 'tests/test_scene_selection.py'
+      - 'pyproject.toml'
+      - '.github/workflows/landsat-scene-selection.yml'
+
+jobs:
+  scene-selection:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install focused dependencies
+        run: python -m pip install "pystac-client>=0.8,<0.10" "pytest>=8"
+      - name: Compile scene-selection modules
+        run: python -m compileall -q src/heatadapt/scene_selection.py src/heatadapt/stac.py tests/test_scene_selection.py
+      - name: Run scene-selection tests
+        run: PYTHONPATH=src python -m pytest tests/test_scene_selection.py tests/test_stac.py -q
