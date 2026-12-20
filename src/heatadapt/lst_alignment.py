@@ -266,6 +266,11 @@ def aggregate_landsat_lst_to_grid(
                         "source_valid_pixels": valid_source_pixels,
                         "source_invalid_pixels": invalid_source_pixels,
                         "target_valid_pixels": int(accepted.sum()),
+                        "target_valid_fraction": (
+                            float(accepted.sum()) / (target.width * target.height)
+                            if target.width * target.height
+                            else 0.0
+                        ),
                         "target_cells_with_any_valid_support": int(
                             (coverage_valid & (coverage_values > 0)).sum()
                         ),
