@@ -47,7 +47,7 @@ def _download_verified(file_record: dict[str, Any], destination: Path, timeout: 
         not isinstance(key, str)
         or Path(key).name != key
         or "/" in key
-        or "\\\\" in key
+        or chr(92) in key
         or not isinstance(url, str)
     ):
         raise ValueError("Zenodo file metadata contains an unsafe filename or missing download URL")
