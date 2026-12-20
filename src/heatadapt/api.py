@@ -653,6 +653,7 @@ class AnalyticalScreeningResponse(BaseModel):
     grid: dict[str, Any]
     provenance: dict[str, str]
     records: list[dict[str, Any]]
+    readiness_assessment: dict[str, Any] | None = None
     limitations: list[str] = Field(min_length=1)
 
     @model_validator(mode="after")
