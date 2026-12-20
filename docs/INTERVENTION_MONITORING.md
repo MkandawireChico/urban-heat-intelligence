@@ -16,6 +16,14 @@ Before a source attachment is downloaded, the browser compares the response chec
 
 ## Cross-register decision and evidence references
 
+### Immutable cross-register reference snapshots
+
+When a monitoring plan is saved with a resolved decision ID, its manifest now pins the decision record version and record hash. The manifest also stores matched evidence reference IDs, source versions, appraisal states, Blantyre relevance states and reciprocal decision-link status observed at save time. These fields form part of the monitoring record's immutable version and hash chain.
+
+The monitoring validator checks the paired decision version/hash, digest format, unique evidence IDs, membership in the manifest evidence-reference list, allowed appraisal/relevance states and reciprocal-link boolean. Existing records without these optional snapshot fields remain readable. CSV and JSON exports preserve the pinned snapshot. Later decision or evidence-register updates do not silently rewrite historical monitoring records.
+
+
+
 Monitoring plans with a decision ID now resolve the latest decision-register envelope before save and when a saved plan is reopened. The workspace checks decision ID, version, record-hash format, record identity and boundary-version consistency. A boundary mismatch blocks saving a new or revised monitoring record against the selected decision.
 
 When monitoring evidence references are supplied, the workspace also reads the evidence register. It compares each reference against the decision's evidence links and the evidence register's current source version. The cross-reference summary identifies references absent from the decision, references absent from the evidence register, version mismatches, and missing reciprocal links in the evidence record's linked_decisions field. It also identifies matched evidence records not yet appraised.
