@@ -191,6 +191,20 @@ def compile_osm_area_indicators(
     area_projected = areas.to_crs("EPSG:6933")
     osm_projected = osm.to_crs("EPSG:6933")
     study_boundary = osm_boundary.to_crs("EPSG:6933").geometry.iloc[0]
+    area_shapes = list(area_projected.geometry)
+    for left_index, left in enumerate(area_shapes):
+        for right in area_shapes[left_index + 1:]:
+            if left.intersection(right).area > 1.0:
+                raise ValueError(
+                    "Planning-area polygons overlap by more than one square metre"
+                )
+    from shapely.ops import unary_union
+
+    combined_areas = unary_union(area_shapes)
+    coverage_fraction = _safe_ratio(
+        combined_areas.intersection(study_boundary).area,
+        study_boundary.area,
+    )
     osm_tags = list(osm_projected["tags"])
     osm_geometries = list(osm_projected.geometry)
     osm_refs = list(osm_projected["osm_reference"])
@@ -271,6 +285,12 @@ def compile_osm_area_indicators(
         "geographic_unit": "planning_area",
         "area_id_field": id_field,
         "area_count": len(records),
+        "planning_area_coverage_fraction": coverage_fraction,
+        "planning_area_coverage_status": (
+            "complete_within_osm_study_boundary"
+            if coverage_fraction is not None and coverage_fraction >= 0.999999
+            else "partial_or_gapped_within_osm_study_boundary"
+        ),
         "overall_status": "review_required",
         "provenance": {
             "osm_geojson_sha256": _sha256(osm_file),
@@ -290,6 +310,7 @@ def compile_osm_area_indicators(
             "building_assignment": "intersecting building footprints clipped to each planning area",
             "road_measurement": "mapped highway line length intersected with each planning area",
             "amenity_assignment": "feature representative point must fall inside planning area",
+            "planning_area_coverage": "union of planning-area polygons divided by the OSM study-boundary area",
             "density_denominator": "projected planning-area polygon area in square kilometres",
             "overlapping_boundary_features": "building and road segments are clipped and may contribute to multiple adjacent areas",
         },
