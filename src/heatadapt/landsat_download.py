@@ -15,7 +15,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
-REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat", "qa")\n\nASSET_FILENAMES = {"qa": "st_qa.tif"}
+REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat", "qa")
+
+ASSET_FILENAMES = {"qa": "st_qa.tif"}
 
 
 def _unsigned_href(href: str) -> str:
