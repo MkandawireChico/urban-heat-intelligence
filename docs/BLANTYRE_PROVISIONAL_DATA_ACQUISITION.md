@@ -54,7 +54,8 @@ Existing outputs are protected from accidental overwrite. Use `-Force` only afte
 - `data/processed/blantyre_city_2018_provisional.geojson.json`: source, processing, boundary status and checksum metadata.
 - `data/raw/worldpop_blantyre_2025_100m.tif`: clipped modelled population raster.
 - `data/raw/worldpop_blantyre_2025_100m.tif.json`: request details, returned population/area summary and checksum.
-- `data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json`: Landsat scene discovery metadata and asset links with query strings removed.\n- `data/raw/sentinel2_scene_discovery_2025-09-01_2025-11-30.json`: Sentinel-2 Level-2A scene metadata and candidate B04/B08 asset references.
+- `data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json`: Landsat scene discovery metadata and asset links with query strings removed.
+- `data/raw/sentinel2_scene_discovery_2025-09-01_2025-11-30.json`: Sentinel-2 Level-2A scene metadata and candidate B04/B08 asset references.
 - `data/raw/blantyre_residential_locations/`: original Zenodo CSV, GeoJSON and checksum/provenance manifest.
 - `data/processed/residential_locations_boundary_review/`: all-point classification, provisional city-only point extract and geographic review report.
 - `data/processed/landsat_scene_selection_2025-09-01_2025-11-30.json`: selected and rejected scene candidates, selection criteria and source discovery checksum.
