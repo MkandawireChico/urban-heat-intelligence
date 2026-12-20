@@ -111,6 +111,40 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     ) or len(set(evidence_refs)) != len(evidence_refs):
         raise MonitoringError("evidence_references must be unique non-empty text values")
 
+    decision_version = manifest.get("decision_record_version")
+    decision_hash = manifest.get("decision_record_hash")
+    if decision_version is not None or decision_hash is not None:
+        if decision_id is None:
+            raise MonitoringError("decision record version and hash require a decision_id")
+        if isinstance(decision_version, bool) or not isinstance(decision_version, int) or decision_version < 1:
+            raise MonitoringError("decision_record_version must be a positive integer")
+        if not isinstance(decision_hash, str) or len(decision_hash) != 64 or any(
+            character not in "0123456789abcdef" for character in decision_hash.lower()
+        ):
+            raise MonitoringError("decision_record_hash must be a 64-character hexadecimal digest")
+
+    evidence_snapshot = manifest.get("evidence_reference_snapshot", [])
+    if not isinstance(evidence_snapshot, list):
+        raise MonitoringError("evidence_reference_snapshot must be an array")
+    snapshot_ids: set[str] = set()
+    for index, item in enumerate(evidence_snapshot):
+        field = f"evidence_reference_snapshot[{index}]"
+        if not isinstance(item, dict):
+            raise MonitoringError(f"{field} must be an object")
+        evidence_id = _text(item.get("evidence_id"), f"{field}.evidence_id")
+        if evidence_id in snapshot_ids or evidence_id not in evidence_refs:
+            raise MonitoringError(f"{field}.evidence_id must be unique and present in evidence_references")
+        snapshot_ids.add(evidence_id)
+        _text(item.get("source_version"), f"{field}.source_version")
+        if item.get("review_status") not in {"unreviewed", "screened", "appraised", "excluded"}:
+            raise MonitoringError(f"{field}.review_status is invalid")
+        if item.get("relevance_to_blantyre") not in {"direct", "contextual", "uncertain", "not_assessed"}:
+            raise MonitoringError(f"{field}.relevance_to_blantyre is invalid")
+        if not isinstance(item.get("linked_to_decision"), bool):
+            raise MonitoringError(f"{field}.linked_to_decision must be boolean")
+    if evidence_snapshot and decision_version is None:
+        raise MonitoringError("evidence_reference_snapshot requires a versioned decision reference")
+
     indicators = manifest.get("indicators")
     if not isinstance(indicators, list) or not indicators:
         raise MonitoringError("indicators must be a non-empty array")
