@@ -31,8 +31,8 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
                     "type": "Polygon",
                     "coordinates": [[
                         [34.92, -15.75],
-                        [35.02, -15.75],
-                        [35.02, -15.70],
+                        [34.99, -15.75],
+                        [34.99, -15.70],
                         [34.92, -15.70],
                         [34.92, -15.75],
                     ]],
