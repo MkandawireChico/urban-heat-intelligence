@@ -86,6 +86,18 @@ function validateScenarioResult(value: unknown): ResultPayload {
     if (!Number.isInteger(bestRank) || !Number.isInteger(worstRank) || bestRank < 1 || worstRank < bestRank) {
       throw new Error(`Scenario result row ${index + 1} has an invalid rank range.`);
     }
+    const meanRank = finite("mean_rank");
+    const topRankCount = finite("top_rank_count");
+    const lifecycleCost = finite("lifecycle_cost");
+    if (meanRank < bestRank || meanRank > worstRank) {
+      throw new Error(`Scenario result row ${index + 1} has a mean rank outside its rank range.`);
+    }
+    if (!Number.isInteger(topRankCount) || topRankCount < 0 || topRankCount > candidate.scenario_count) {
+      throw new Error(`Scenario result row ${index + 1} has an invalid top-rank count.`);
+    }
+    if (lifecycleCost < 0) {
+      throw new Error(`Scenario result row ${index + 1} has a negative lifecycle cost.`);
+    }
     return {
       option_id: item.option_id,
       area_id: item.area_id,
@@ -95,11 +107,14 @@ function validateScenarioResult(value: unknown): ResultPayload {
       scenario_scores: scoreMap as Record<string, number>,
       best_rank: bestRank,
       worst_rank: worstRank,
-      mean_rank: finite("mean_rank"),
-      top_rank_count: finite("top_rank_count"),
-      lifecycle_cost: finite("lifecycle_cost"),
+      mean_rank: meanRank,
+      top_rank_count: topRankCount,
+      lifecycle_cost: lifecycleCost,
     };
   });
+  if (new Set(results.map(item => item.option_id)).size !== results.length) {
+    throw new Error("The scenario API returned duplicate intervention option IDs.");
+  }
   return {
     status: "scenario_estimate",
     method_notice: candidate.method_notice,
