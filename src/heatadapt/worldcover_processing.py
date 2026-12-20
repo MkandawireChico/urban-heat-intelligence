@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import re
 import sys
 import tempfile
@@ -20,7 +19,6 @@ import rasterio  # type: ignore[import-untyped]
 from pyproj import Geod, Transformer
 from rasterio.mask import mask as raster_mask  # type: ignore[import-untyped]
 from rasterio.merge import merge  # type: ignore[import-untyped]
-from rasterio.warp import Resampling, calculate_default_transform, reproject  # type: ignore[import-untyped]
 from shapely.geometry import shape, mapping
 from shapely.ops import transform as transform_geometry
 
@@ -282,7 +280,6 @@ def compile_worldcover_area_summary(
             valid = ~np.ma.getmaskarray(values[0]) & np.isin(data, list(CLASS_LEGEND))
             class_areas: dict[str, float] = {str(code): 0.0 for code in CLASS_LEGEND}
             valid_area = 0.0
-            total_area = 0.0
             rows, cols = np.where(valid)
             for row in np.unique(rows):
                 y_top = window_transform.f + row * window_transform.e
@@ -296,7 +293,6 @@ def compile_worldcover_area_summary(
                 cell_area = abs(pixel_area)
                 row_mask = rows == row
                 row_values = data[row, cols[row_mask]]
-                total_area += cell_area * int(np.count_nonzero(~np.ma.getmaskarray(values[0][row, :])))
                 for code in CLASS_LEGEND:
                     class_areas[str(code)] += cell_area * int(np.count_nonzero(row_values == code))
                 valid_area += cell_area * len(row_values)
