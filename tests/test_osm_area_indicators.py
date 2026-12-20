@@ -40,6 +40,38 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
             },
             {
                 "type": "Feature",
+                "id": "way/106",
+                "properties": {
+                    "osm_reference": "way/106",
+                    "tags": {"landuse": "grass"},
+                },
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[
+                        [34.91, -15.78], [34.95, -15.78],
+                        [34.95, -15.76], [34.91, -15.76],
+                        [34.91, -15.78],
+                    ]],
+                },
+            },
+            {
+                "type": "Feature",
+                "id": "way/107",
+                "properties": {
+                    "osm_reference": "way/107",
+                    "tags": {"natural": "wood"},
+                },
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[
+                        [35.02, -15.78], [35.06, -15.78],
+                        [35.06, -15.76], [35.02, -15.76],
+                        [35.02, -15.78],
+                    ]],
+                },
+            },
+            {
+                "type": "Feature",
                 "id": "way/102",
                 "properties": {
                     "osm_reference": "way/102",
@@ -188,6 +220,9 @@ def test_osm_area_indicators_calculate_building_road_and_amenity_metrics(
     assert report["planning_area_coverage_status"] == "complete_within_osm_study_boundary"
     assert report["planning_area_coverage_fraction"] == pytest.approx(1.0)
     assert records["A"]["mapped_building_count"] == 1
+    assert records["A"]["mapped_landuse_polygon_area_m2_by_type"]["grass"] > 0
+    assert records["B"]["mapped_natural_polygon_area_m2_by_type"]["wood"] > 0
+    assert records["A"]["osm_completeness_status"] == "unknown_volunteered_geographic_information"
     assert records["A"]["mapped_amenity_counts_by_type"] == {"school": 1}
     assert records["B"]["mapped_building_count"] == 0
     assert records["B"]["mapped_amenity_counts_by_type"] == {"clinic": 1}
