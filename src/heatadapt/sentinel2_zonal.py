@@ -13,7 +13,7 @@ from typing import Any
 
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
-from rasterio.features import geometry_mask  # type: ignore[import-untyped]
+from rasterio.mask import mask as raster_mask  # type: ignore[import-untyped]
 from pyproj import Transformer
 from shapely.geometry import shape
 from shapely.ops import transform as transform_geometry
@@ -68,8 +68,8 @@ def compile_sentinel2_planning_area_ndvi(
         raise ValueError("Boundary checksum does not match its sidecar")
     if area_meta.get("processing", {}).get("output_sha256") != areas_hash:
         raise ValueError("Planning-area checksum does not match its sidecar")
-    if area_meta.get("source", {}).get("boundary_sha256") != boundary_hash:
-        raise ValueError("Planning areas were prepared against a different boundary version")
+    if boundary_meta.get("planning_areas", {}).get("output_sha256") != areas_hash:
+        raise ValueError("Planning-area output checksum is not registered in the boundary metadata")
     if boundary_meta.get("status") != "provisional_for_pipeline_development_and_initial_city_wide_screening":
         raise ValueError("Boundary is not the declared provisional boundary")
     area_doc = json.loads(areas_path.read_text(encoding="utf-8"))
@@ -101,13 +101,16 @@ def compile_sentinel2_planning_area_ndvi(
                 raise ValueError("Planning-area sidecar must declare output CRS")
             transformer = Transformer.from_crs(source_crs, raster.crs, always_xy=True)
             projected = transform_geometry(transformer.transform, geometry)
-            inside = geometry_mask(
-                [projected.__geo_interface__], out_shape=(raster.height, raster.width),
-                transform=raster.transform, invert=True, all_touched=False,
-            )
-            values = raster.read(1, masked=True)
-            data = np.asarray(values.data, dtype=np.float64)
-            valid = inside & ~np.ma.getmaskarray(values) & np.isfinite(data) & (data != raster.nodata)
+            try:
+                values, _ = raster_mask(
+                    raster, [projected.__geo_interface__], crop=True,
+                    all_touched=False, filled=False,
+                )
+            except ValueError:
+                values = np.ma.masked_all((1, 0, 0), dtype=np.float32)
+            data = np.asarray(values[0].data, dtype=np.float64)
+            inside = ~np.ma.getmaskarray(values[0])
+            valid = inside & np.isfinite(data) & (data != raster.nodata)
             total = int(inside.sum())
             sample = data[valid]
             count = int(sample.size)
