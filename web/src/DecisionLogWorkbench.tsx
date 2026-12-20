@@ -167,6 +167,8 @@ export default function DecisionLogWorkbench() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [recordSearch, setRecordSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const loadRecords = useCallback(async () => {
     const requestId = ++recordsRequestId.current;
@@ -188,6 +190,40 @@ export default function DecisionLogWorkbench() {
   }, []);
 
   useEffect(() => { void loadRecords(); }, [loadRecords]);
+
+  const filteredRecords = records.filter(item => {
+    const query = recordSearch.trim().toLowerCase();
+    const matchesQuery = !query || [
+      item.decision_id, item.record.title, item.record.question,
+      item.record.geography.analysis_unit, item.record.geography.boundary_dataset_id,
+      item.record.status,
+    ].some(value => value.toLowerCase().includes(query));
+    return matchesQuery && (statusFilter === "all" || item.record.status === statusFilter);
+  });
+
+  function exportRegister() {
+    const columns = ["decision_id", "version", "record_hash", "title", "question", "status", "analysis_unit", "boundary_dataset_id", "boundary_version"];
+    const quote = (value: unknown) => {
+      let text = value === null || value === undefined ? "" : String(value);
+      if (typeof value === "string" && /^[\\s]*[=+\\-@]/.test(text)) text = `'${text}`;
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
+    const rows = records.map(item => [
+      item.decision_id, item.version, item.record_hash, item.record.title,
+      item.record.question, item.record.status, item.record.geography.analysis_unit,
+      item.record.geography.boundary_dataset_id, item.record.geography.boundary_version,
+    ]);
+    const content = [columns, ...rows].map(row => row.map(quote).join(",")).join("\\r\\n");
+    const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "urban-heat-decision-register.csv";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
 
   async function createRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -304,10 +340,15 @@ export default function DecisionLogWorkbench() {
     </form>
     {error && <div className="decision-error" role="alert"><AlertCircle size={15}/>{error}</div>}
     <section className="decision-list-section">
-      <div className="decision-list-heading"><div><h3>Recorded decisions</h3><p>{error ? "Register data unavailable. Refresh after the API recovers." : `${records.length} records in the current ledger`}</p></div>{!error && <span className="decision-count">{records.length}</span>}</div>
+      <div className="decision-list-heading"><div><h3>Recorded decisions</h3><p>{error ? "Register data unavailable. Refresh after the API recovers." : `${filteredRecords.length} of ${records.length} records shown`}</p></div><div className="decision-history-actions">{!error && records.length > 0 && <button type="button" className="decision-refresh" onClick={exportRegister}>Export register CSV</button>}<span className="decision-count">{records.length}</span></div></div>
+      {!error && records.length > 0 && <div className="decision-fields">
+        <label className="decision-field"><span>Search records</span><input type="search" value={recordSearch} onChange={event => setRecordSearch(event.target.value)} placeholder="Search title, ID, geography or question"/></label>
+        <label className="decision-field"><span>Filter by status</span><select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{Array.from(new Set(records.map(item => item.record.status))).sort().map(status => <option key={status} value={status}>{status.replace(/_/g, " ")}</option>)}</select></label>
+      </div>}
       {loading && <p className="decision-empty">Loading decision register…</p>}
       {!loading && !error && records.length === 0 && <div className="decision-empty"><Clock3 size={20}/><strong>No decision records yet</strong><span>Create a proposed record to start an auditable review trail.</span></div>}
-      <div className="decision-record-list">{records.map(item => <article className={selected === item.decision_id ? "decision-record decision-record--active" : "decision-record"} key={item.decision_id}>
+      {!loading && !error && records.length > 0 && filteredRecords.length === 0 && <div className="decision-empty">No records match the current search and status filter.</div>}
+      <div className="decision-record-list">{filteredRecords.map(item => <article className={selected === item.decision_id ? "decision-record decision-record--active" : "decision-record"} key={item.decision_id}>
         <div className="decision-record-main"><span>{item.decision_id} · VERSION {item.version}</span><strong>{item.record.title}</strong><p>{item.record.question}</p><small>{item.record.geography.analysis_unit} · {item.record.status.replace(/_/g, " ")}</small></div>
         <button type="button" onClick={() => void viewHistory(item.decision_id)}><History size={14}/> Audit history</button>
       </article>)}</div>
