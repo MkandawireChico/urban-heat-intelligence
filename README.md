@@ -136,7 +136,7 @@ npm run dev
 
 The web application runs at `http://localhost:5173`. The API runs at `http://127.0.0.1:8000`.
 
-The current frontend is an application foundation. It includes the main navigation and module workspaces, and reads data-readiness information from the API. It does not yet display spatial measurements or intervention results. See [the API contract](docs/API.md).
+The frontend includes data-readiness, planning-area screening, heat and exposure, population, scenario, equity, decision and monitoring workspaces. Published spatial indicators appear only after a compiled report passes API provenance checks. Intervention scenario outputs remain user-assumption-based and are not measured cooling or health effects. See [the API contract](docs/API.md) and [the analytical screening workflow](docs/ANALYTICAL_SCREENING_WORKFLOW.md).
 
 
 ## Planning and scenario workspaces
