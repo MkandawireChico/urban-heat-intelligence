@@ -7,7 +7,7 @@ import InterventionLibrary from "./InterventionLibrary";
 import FeasibilityWorkbench from "./FeasibilityWorkbench";
 import ScenarioWorkbench from "./ScenarioWorkbench";
 import EvidenceLibrary from "./EvidenceLibrary";
-import DataQualityWorkbench from "./DataQualityWorkbench";
+import DataQualityWorkbench from "./DataQualityWorkbench";\nimport LandsatSceneReview from "./LandsatSceneReview";
 import EquityAssessmentWorkbench from "./EquityAssessmentWorkbench";
 import DecisionLogWorkbench from "./DecisionLogWorkbench";
 import InterventionMonitoringWorkbench from "./InterventionMonitoringWorkbench";
