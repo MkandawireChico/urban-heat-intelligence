@@ -83,15 +83,6 @@ function validateOSMPayload(value: unknown): OSMPayload {
   return payload as unknown as OSMPayload;
 }
 
-function coordinatesPath(value: unknown, bounds: [number, number, number, number]): string {
-  if (validCoordinate(value)) {
-    const [x, y] = project(value, bounds);
-    return `L${x.toFixed(2)},${y.toFixed(2)}`;
-  }
-  if (!Array.isArray(value)) return "";
-  const parts = value.map(child => coordinatesPath(child, bounds)).filter(Boolean);
-  return parts.join(" ");
-}
 
 function osmPath(feature: OSMFeature, bounds: [number, number, number, number]): string {
   const geometry = feature.geometry;
