@@ -6,6 +6,13 @@ Every planning recommendation, shortlist, exclusion or scenario selection should
 
 The decision log is an auditable record. It does not turn an unverified assumption into evidence or replace statutory, engineering, environmental or community approval.
 
+
+## Monitoring cross-link controls
+
+A monitoring plan linked to a decision record resolves the current decision envelope and records its version and record hash in the monitoring JSON snapshot. The workspace checks boundary-version consistency and compares entered evidence references with the decision's evidence-link IDs. The decision register displays current monitoring plans that point back to the decision, including plan version, site, indicator count and record-hash prefix. These are live cross-references, not reciprocal immutable audit events.
+
+Feasibility IDs are explicitly marked operator-supplied and unverified because feasibility results are not yet stored in a versioned assessment register. Do not treat an ID alone as evidence of a completed or approved assessment.
+
 ## Decision lifecycle
 
 1. Proposed: a question or option is entered with an owner and intended decision date.
