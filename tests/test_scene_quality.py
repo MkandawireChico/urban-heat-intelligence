@@ -138,3 +138,17 @@ def test_scene_quality_gate_rejects_invalid_threshold_and_duplicate_inputs(tmp_p
             tmp_path / "quality.json",
             minimum_valid_pixel_fraction=1.5,
         )
+
+
+def test_scene_quality_gate_rejects_duplicate_scene_ids(tmp_path):
+    first, _ = _scene_sidecar(tmp_path, "scene-a")
+
+    result = assess_landsat_scene_quality(
+        [first, first],
+        tmp_path / "quality.json",
+        minimum_valid_pixel_fraction=0.5,
+    )
+
+    assert result["eligible_scene_count"] == 1
+    duplicate = result["scenes"][1]
+    assert "duplicate_scene_id" in duplicate["rejection_reasons"]
