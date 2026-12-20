@@ -303,11 +303,11 @@ heatadapt-compile-planning-area-dataset \
   data/processed/lst_aggregated.tif.json \
   data/processed/lst_aggregated_valid_fraction.tif \
   --id-field ward_code \
-  --json-output reports/ward-screening.json \
-  --csv-output reports/ward-screening.csv
+  --json-output reports/planning-area-screening.json \
+  --csv-output reports/planning-area-screening.csv
 ```
 
-The compiler joins modelled population, satellite LST and population-weighted LST summaries by the declared unique planning-area identifier. Polygon labels and feature counts do not establish census-ward equivalence. It preserves missingness, valid-cell support, source year, units and checksums. A spatial hold stops compilation. Review-required datasets are retained but the command exits non-zero. See [the ward dataset specification](docs/WARD_ANALYTICAL_DATASET.md).
+The compiler joins modelled population, satellite LST and population-weighted LST summaries by the declared unique planning-area identifier. Polygon labels and feature counts do not establish census-ward equivalence. It preserves missingness, valid-cell support, source year, units and checksums. A spatial hold stops compilation. Review-required datasets are retained but the command exits non-zero. See [the planning-area dataset specification](docs/WARD_ANALYTICAL_DATASET.md).
 
 
 ### Season-matched temporal comparison
