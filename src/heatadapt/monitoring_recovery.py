@@ -778,8 +778,8 @@ def create_coordinated_backup(
         "HEATADAPT_EVIDENCE_DIR",
         str(PROJECT_ROOT / "data" / "monitoring_evidence"),
     )).expanduser().resolve()
-    if target.exists():
-        raise CoordinatedBackupError("Backup destination already exists")
+    if target.exists() or target.is_symlink():
+        raise CoordinatedBackupError("Backup destination already exists or is a symbolic link")
     if target == source_db or source_db in target.parents or target in source_db.parents:
         raise CoordinatedBackupError("Backup destination must not overlap the monitoring database")
     if target == evidence_root or evidence_root in target.parents or target in evidence_root.parents:
@@ -790,6 +790,12 @@ def create_coordinated_backup(
     try:
         evidence_backup_path = staging / "evidence-store"
         evidence_result = create_evidence_backup(evidence_backup_path)
+        evidence_verification = verify_evidence_backup(evidence_backup_path)
+        if evidence_verification.get("status") != "verified":
+            raise CoordinatedBackupError(
+                "Evidence-store backup failed immediate verification: "
+                + json.dumps(evidence_verification, ensure_ascii=False)
+            )
         monitoring_backup_path = staging / "monitoring.sqlite3"
         source = sqlite3.connect(f"file:{source_db}?mode=ro", uri=True, timeout=10)
         try:
@@ -848,6 +854,12 @@ def create_coordinated_backup(
             json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
+        package_verification = verify_coordinated_backup(staging)
+        if package_verification.get("status") != "verified":
+            raise CoordinatedBackupError(
+                "Coordinated backup failed pre-publication verification: "
+                + json.dumps(package_verification.get("recovery_report", {}), ensure_ascii=False)
+            )
         os.replace(staging, target)
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
