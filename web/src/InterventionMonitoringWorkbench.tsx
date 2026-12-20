@@ -67,14 +67,23 @@ function emptyExtraIndicator(index: number): ExtraIndicator {
 
 type MonitoringRecord = { plan_id: string; version: number; record_hash: string; manifest: Record<string, unknown>; assessment: Assessment };
 type DecisionLinkSnapshot = {
-  status: "verified" | "unavailable";
+  status: "resolved" | "unavailable";
   decision_id: string;
   decision_version?: number;
   decision_record_hash?: string;
   decision_title?: string;
   boundary_version?: string;
-  matched_evidence_references?: Array<{evidence_id: string; source_version: string}>;
+  matched_evidence_references?: Array<{
+    evidence_id: string;
+    source_version: string;
+    review_status: string;
+    relevance_to_blantyre: string;
+    linked_to_decision: boolean;
+  }>;
   unmatched_evidence_references?: string[];
+  version_mismatches?: string[];
+  missing_from_evidence_register?: string[];
+  missing_decision_backlinks?: string[];
   reason?: string;
 };
 
@@ -124,7 +133,7 @@ async function resolveDecisionLink(
   if (decisionBoundary && boundaryVersion.trim() && decisionBoundary !== boundaryVersion.trim()) {
     throw new Error(`Boundary version mismatch: monitoring uses "${boundaryVersion.trim()}" but decision ${decisionId} uses "${decisionBoundary}".`);
   }
-  const evidenceLinks = record.evidence_links.map((item, index) => {
+  const decisionEvidence = record.evidence_links.map((item, index) => {
     if (typeof item !== "object" || item === null || Array.isArray(item)) throw new Error(`Decision evidence link ${index + 1} is invalid.`);
     const link = item as Record<string, unknown>;
     if (typeof link.evidence_id !== "string" || !link.evidence_id.trim() ||
@@ -133,20 +142,68 @@ async function resolveDecisionLink(
     }
     return {evidence_id: link.evidence_id, source_version: link.source_version};
   });
-  const byId = new Map(evidenceLinks.map(item => [item.evidence_id, item]));
+  const decisionById = new Map(decisionEvidence.map(item => [item.evidence_id, item]));
+  let evidenceById = new Map<string, {source_version: string; review_status: string; relevance_to_blantyre: string; linked_decisions: string[]}>();
+  if (evidenceReferences.length) {
+    const evidenceResponse = await fetch(`${API_BASE}/api/v1/evidence`);
+    if (!evidenceResponse.ok) throw new Error(`Evidence register could not be loaded (HTTP ${evidenceResponse.status}).`);
+    const evidenceValue = await evidenceResponse.json() as unknown;
+    if (typeof evidenceValue !== "object" || evidenceValue === null || Array.isArray(evidenceValue)) throw new Error("Evidence register returned an invalid response.");
+    const evidencePayload = evidenceValue as Record<string, unknown>;
+    if (evidencePayload.status !== "evidence_register" || !Array.isArray(evidencePayload.records)) throw new Error("Evidence register metadata is incomplete.");
+    const evidenceRecords = evidencePayload.records.map((entry, index) => {
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error(`Evidence record ${index + 1} is invalid.`);
+      const item = entry as Record<string, unknown>;
+      if (typeof item.evidence_id !== "string" || !item.evidence_id.trim() ||
+        typeof item.source_version !== "string" || !item.source_version.trim() ||
+        typeof item.review_status !== "string" || typeof item.relevance_to_blantyre !== "string" ||
+        !Array.isArray(item.linked_decisions) || !item.linked_decisions.every(link => typeof link === "string")) {
+        throw new Error(`Evidence record ${index + 1} has invalid linkage metadata.`);
+      }
+      return {
+        evidence_id: item.evidence_id,
+        source_version: item.source_version,
+        review_status: item.review_status,
+        relevance_to_blantyre: item.relevance_to_blantyre,
+        linked_decisions: item.linked_decisions as string[],
+      };
+    });
+    if (new Set(evidenceRecords.map(item => item.evidence_id)).size !== evidenceRecords.length) {
+      throw new Error("Evidence register contains duplicate IDs.");
+    }
+    evidenceById = new Map(evidenceRecords.map(item => [item.evidence_id, item]));
+  }
   const matched = evidenceReferences.flatMap(reference => {
-    const linked = byId.get(reference);
-    return linked ? [linked] : [];
+    const decisionItem = decisionById.get(reference);
+    const evidenceItem = evidenceById.get(reference);
+    if (!decisionItem || !evidenceItem || decisionItem.source_version !== evidenceItem.source_version) return [];
+    return [{
+      evidence_id: reference,
+      source_version: evidenceItem.source_version,
+      review_status: evidenceItem.review_status,
+      relevance_to_blantyre: evidenceItem.relevance_to_blantyre,
+      linked_to_decision: evidenceItem.linked_decisions.includes(decisionId),
+    }];
   });
+  const versionMismatches = evidenceReferences.filter(reference => {
+    const linked = decisionById.get(reference);
+    const evidence = evidenceById.get(reference);
+    return Boolean(linked && evidence && linked.source_version !== evidence.source_version);
+  });
+  const missingFromRegister = evidenceReferences.filter(reference => decisionById.has(reference) && !evidenceById.has(reference));
+  const missingBacklinks = matched.filter(item => !item.linked_to_decision).map(item => item.evidence_id);
   return {
-    status: "verified",
+    status: "resolved",
     decision_id: decisionId,
     decision_version: envelope.version as number,
     decision_record_hash: envelope.record_hash,
     decision_title: record.title,
     boundary_version: decisionBoundary,
     matched_evidence_references: matched,
-    unmatched_evidence_references: evidenceReferences.filter(reference => !byId.has(reference)),
+    unmatched_evidence_references: evidenceReferences.filter(reference => !decisionById.has(reference)),
+    version_mismatches: versionMismatches,
+    missing_from_evidence_register: missingFromRegister,
+    missing_decision_backlinks: missingBacklinks,
   };
 }
 
@@ -761,8 +818,8 @@ export default function InterventionMonitoringWorkbench() {
         <label>Boundary version<input required value={boundaryVersion} onChange={event => { setBoundaryVersion(event.target.value); setDecisionLinkSnapshot(null); }} placeholder="Exact boundary release/version"/></label>
         <label className="quality-field-wide">Evidence references <span className="field-optional">One reference per line</span><textarea rows={2} value={evidenceRefs} onChange={event => { setEvidenceRefs(event.target.value); setDecisionLinkSnapshot(null); }} placeholder="Evidence register IDs or source references"/></label>
       </div></div>
-      {decisionLinkSnapshot && <div className="quality-caveat" role="status"><ShieldAlert size={16}/><span>{decisionLinkSnapshot.status === "verified"
-        ? `Decision ${decisionLinkSnapshot.decision_id} resolved at version ${decisionLinkSnapshot.decision_version}. ${decisionLinkSnapshot.matched_evidence_references?.length ?? 0} evidence reference(s) matched; ${decisionLinkSnapshot.unmatched_evidence_references?.length ?? 0} remain unmatched.`
+      {decisionLinkSnapshot && <div className="quality-caveat" role="status"><ShieldAlert size={16}/><span>{decisionLinkSnapshot.status === "resolved"
+        ? `Decision ${decisionLinkSnapshot.decision_id} resolved at version ${decisionLinkSnapshot.decision_version}. ${decisionLinkSnapshot.matched_evidence_references?.length ?? 0} evidence reference(s) matched; ${decisionLinkSnapshot.unmatched_evidence_references?.length ?? 0} are absent from the decision record; ${decisionLinkSnapshot.version_mismatches?.length ?? 0} have version conflicts; ${decisionLinkSnapshot.missing_from_evidence_register?.length ?? 0} are absent from the evidence register; ${decisionLinkSnapshot.missing_decision_backlinks?.length ?? 0} lack a reciprocal decision link. Matched records are cross-referenced, not independently appraised.`
         : `Decision link unavailable: ${decisionLinkSnapshot.reason ?? "No verification details."}`}</span></div>}
       <div className="quality-form-section"><h3>Primary indicator</h3><div className="quality-fields">
         <label>Indicator ID<input required value={indicatorId} onChange={event => setIndicatorId(event.target.value)}/></label>
