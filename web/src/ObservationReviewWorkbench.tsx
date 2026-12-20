@@ -102,6 +102,33 @@ function validateCorrectionHistory(value: unknown, field: string): CorrectionHis
     return entry as unknown as CorrectionHistoryEntry;
   });
 }
+function validateCorrectionChain(
+  history: CorrectionHistoryEntry[],
+  observation: Record<string, unknown>,
+  field: string,
+): void {
+  if (history.length === 0) return;
+  for (let index = 1; index < history.length; index += 1) {
+    const previous = history[index - 1];
+    const current = history[index];
+    if (current.previous_value !== previous.corrected_value ||
+      current.previous_source_reference !== previous.corrected_source_reference ||
+      current.previous_verification_method !== previous.corrected_method ||
+      current.previous_verification_status !== "recorded_unverified" ||
+      Date.parse(current.corrected_at) <= Date.parse(previous.corrected_at)) {
+      throw new Error(`${field} has a broken or out-of-order correction chain at entry ${index + 1}.`);
+    }
+  }
+  const last = history[history.length - 1];
+  if (observation.value !== last.corrected_value ||
+    observation.source_reference !== last.corrected_source_reference ||
+    observation.verification_method !== last.corrected_method ||
+    observation.verification_status !== "recorded_unverified" ||
+    !isTimezoneDateTime(observation.reviewed_at) ||
+    Date.parse(observation.reviewed_at) < Date.parse(last.corrected_at)) {
+    throw new Error(`${field} does not reconcile with the current observation snapshot.`);
+  }
+}
 function validateObservationRecords(value: unknown): MonitoringRecord[] {
   if (!Array.isArray(value)) throw new Error("Monitoring plans response must be a list.");
   const planIds = new Set<string>();
@@ -174,7 +201,10 @@ function validateObservationRecords(value: unknown): MonitoringRecord[] {
           throw new Error(`${observationLabel} is rejected but lacks reviewer metadata.`);
         }
         validateReviewedAttachments(rawObservation.reviewed_attachments, `${observationLabel}.reviewed_attachments`);
-        validateCorrectionHistory(rawObservation.correction_history, `${observationLabel}.correction_history`);
+        const correctionHistory = validateCorrectionHistory(
+          rawObservation.correction_history, `${observationLabel}.correction_history`,
+        );
+        validateCorrectionChain(correctionHistory, rawObservation, observationLabel);
       }
     }
     return entry as unknown as MonitoringRecord;
