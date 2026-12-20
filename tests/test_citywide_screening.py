@@ -69,7 +69,7 @@ def _patch_steps(monkeypatch, boundary):
 
     def fake_lst(source, target, output, **kwargs):
         output.write_bytes(b"aligned lst")
-        return {"valid_fraction": 0.75, "method": "average"}
+        return {"target_valid_fraction": 0.75, "method": "average"}
 
     monkeypatch.setattr(citywide_screening, "create_analysis_grid", fake_grid)
     monkeypatch.setattr(citywide_screening, "align_population_raster_to_grid", fake_population)
