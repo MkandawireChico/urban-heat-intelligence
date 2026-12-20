@@ -220,6 +220,7 @@ def review_residential_geography(
 
     classified_document = {**source_document, "features": classified_features}
     city_document = {**source_document, "features": city_features}
+    city_document.pop("bbox", None)
     temporary_outputs: list[tuple[Path, Path]] = []
     try:
         for target, document in (
