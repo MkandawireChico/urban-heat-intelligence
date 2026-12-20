@@ -20,6 +20,8 @@ The Decision Register now validates record envelopes and audit-history structure
 
 The Scenario Workbench now validates decision-register records and attachment responses, ignores superseded analysis responses, and invalidates displayed results whenever submitted assumptions change. Resetting the form also invalidates in-flight analysis. The source register now validates dataset metadata and unique IDs before display, and its filtered CSV export applies spreadsheet-formula protection and standard CRLF row endings. These are frontend integrity controls awaiting integrated tests.
 
+The spatial map now validates boundary FeatureCollections, feature counts, WGS84 bounds, polygon rings and coordinate ranges before rendering. Indicator joins use only the report-declared area identifier; duplicate or missing identifiers block map-layer joins. The analytical screening workspace validates report metadata, area counts, unique IDs, readiness structure and SHA-256 provenance before display. Map and indicator workspaces now expose retry actions for transient service failures. These browser-side safeguards are committed but await the deferred integrated test and deployment cycle.
+
 ## 1. Executive status
 
 Urban Heat Intelligence (UHI) is a research and decision-support platform for equitable, locally feasible urban heat adaptation planning. The first study area is Blantyre, Malawi.
