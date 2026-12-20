@@ -36,8 +36,8 @@ heatadapt-compile-planning-area-dataset \
   data/processed/blantyre_lst_reviewed.tif.json \
   data/processed/blantyre_lst_valid_coverage.tif \
   --id-field AREA_ID \
-  --json-output data/processed/ward_analytical_screening.json \
-  --csv-output data/processed/ward_analytical_screening.csv
+  --json-output data/processed/planning_area_analytical_screening.json \
+  --csv-output data/processed/planning_area_analytical_screening.csv
 ```
 
 The identifier field must exist in the boundary file and match unique area identifiers in every zonal and readiness output. The compiler refuses incomplete or inconsistent identifier sets. Existing outputs are protected. Use `--force` only when deliberately replacing a prior output after preserving the old version.
@@ -61,7 +61,7 @@ The report labels the geographic unit as `planning_area`. The 2018 source polygo
 Configure the API with the path to the compiled JSON report:
 
 ```bash
-HEATADAPT_ANALYTICAL_SCREENING_PATH=/srv/uhi/data/ward_analytical_screening.json
+HEATADAPT_ANALYTICAL_SCREENING_PATH=/srv/uhi/data/planning_area_analytical_screening.json
 HEATADAPT_BOUNDARY_GEOJSON=/srv/uhi/data/blantyre_city_2018.geojson
 ```
 
