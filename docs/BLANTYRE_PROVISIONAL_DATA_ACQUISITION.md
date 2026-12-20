@@ -237,3 +237,42 @@ Every record and the overall report are labelled `review_required`. A zero mappe
 
 The output is a research context layer only. Review source completeness, positional accuracy, category definitions, polygon topology and boundary suitability before use. No live OSM download, indicator compilation, tests or deployment have been run during implementation.
 
+
+
+## Sentinel-2 vegetation greenness processing
+
+Sentinel-2 Level-2A discovery is followed by a separate, explicit asset download and NDVI processing step. The acquisition command records scene metadata only; it does not download imagery.
+
+1. Review `data/raw/sentinel2_scene_discovery_2025-09-01_2025-11-30.json` and select a scene with B04 and B08 assets.
+2. Download the exact scene:
+   ```powershell
+   heatadapt-download-sentinel2 --scenes data/raw/sentinel2_scene_discovery_2025-09-01_2025-11-30.json --scene-id "EXACT_STAC_ITEM_ID" --output-dir data/raw/sentinel2
+   ```
+3. Process red, near-infrared and scene-classification assets:
+   ```powershell
+   heatadapt-process-sentinel2-ndvi --scene-dir "data/raw/sentinel2/EXACT_STAC_ITEM_ID" --output data/processed/ndvi_EXACT_STAC_ITEM_ID.tif --minimum-valid-pixel-fraction 0.50
+   ```
+4. Compile planning-area summaries after reviewing the scene and its output:
+   ```powershell
+   heatadapt-compile-sentinel2-ndvi --ndvi data/processed/ndvi_EXACT_STAC_ITEM_ID.tif --ndvi-report data/processed/ndvi_EXACT_STAC_ITEM_ID.tif.json --planning-areas data/processed/blantyre_city_2018_provisional_planning_areas.geojson --boundary data/processed/blantyre_city_2018_provisional.geojson --area-id-field "ID_" --output data/processed/sentinel2_planning_area_ndvi_summary.json
+   ```
+
+The downloader saves B04 (red), B08 (near infrared) and SCL (Scene Classification Layer) with checksums. The processor scales surface-reflectance digital numbers by 10,000, resamples SCL to the B04/B08 grid using nearest-neighbour, excludes SCL classes 0, 1, 2, 3, 7, 8, 9, 10 and 11, and calculates `(B08 - B04) / (B08 + B04)`. Missing and masked pixels remain NoData. The output records valid-pixel support, range, asset hashes and scene metadata.
+
+The planning-area compiler calculates mean, median, 10th percentile and 90th percentile NDVI using pixel-centre inclusion. It reports valid-pixel count and support fraction. It verifies raster and report hashes, boundary metadata and the planning-area lineage. Planning areas remain provisional, not confirmed NSO wards. Use the actual validated identifier field from the source metadata; do not assume `ID_` is correct without inspection.
+
+NDVI is a spectral greenness indicator. It is not tree-canopy cover, species, biomass, shade, cooling, land-surface temperature, air temperature or personal heat exposure. A single scene is not a seasonal vegetation baseline. Scene-level cloud percentage is not a substitute for pixel-level visual review. Every output remains review-required.
+
+## ESA WorldCover land-cover source
+
+The integrated acquisition workflow also discovers ESA WorldCover tiles for reference year 2021 through the Microsoft Planetary Computer STAC collection `esa-worldcover`. The command writes tile metadata only:
+
+```powershell
+heatadapt-discover-worldcover --boundary data/processed/blantyre_city_2018_provisional.geojson --year 2021 --output data/raw/esa_worldcover_2021_tile_discovery.json
+```
+
+ESA WorldCover 2021 v200 provides an 11-class global land-cover map at 10 m nominal resolution. The classes include tree cover, shrubland, grassland, cropland, built-up, bare or sparse vegetation, snow and ice, permanent water, herbaceous wetland, mangroves, and moss and lichen. The product combines Sentinel-1 and Sentinel-2 inputs. Licence: CC BY 4.0. Attribution required: `© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium`. DOI: [10.5281/zenodo.7254221](https://doi.org/10.5281/zenodo.7254221).
+
+WorldCover is a 2021 reference product, not a 2026 land-cover observation. Its reported global validation accuracy does not establish local Blantyre accuracy. The 2020 v100 and 2021 v200 maps use different algorithm versions, so direct change detection between them needs explicit version-effect treatment. The current command discovers intersecting tile metadata; local tile acquisition, clipping, class-area summaries, map publication and local accuracy review are still pending. Class 50 built-up is not a building inventory, occupancy measure or informal-settlement label.
+
+Source documentation: [ESA WorldCover data access](https://esa-worldcover.org/en/data-access). The source describes 10 m COG delivery, CC BY 4.0 licensing, class definitions and product limitations.
