@@ -151,7 +151,6 @@ def compile_osm_area_indicators(
 
     area_projected = areas.to_crs("EPSG:6933")
     osm_projected = osm.to_crs("EPSG:6933")
-    area_geometries = list(area_projected.geometry)
     osm_tags = list(osm_projected["tags"])
     osm_geometries = list(osm_projected.geometry)
     osm_refs = list(osm_projected["osm_reference"])
@@ -163,7 +162,7 @@ def compile_osm_area_indicators(
         if not math.isfinite(area_km2) or area_km2 <= 0:
             raise ValueError(f"Planning area {identifiers.iloc[position]} has invalid area")
 
-            building_footprint_m2 = 0.0
+        building_footprint_m2 = 0.0
         road_count = 0
         road_length_m = 0.0
         amenity_counts: dict[str, int] = {}
