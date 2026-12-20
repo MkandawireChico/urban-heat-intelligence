@@ -61,8 +61,10 @@ def discover_worldcover_tiles(
     ):
         raise ValueError("Boundary sidecar or checksum is not the expected provisional WGS84 version")
     document = json.loads(boundary_file.read_text(encoding="utf-8"))
-    features = document.get("features") if isinstance(document, dict) else None
-    if document.get("type") != "FeatureCollection" or not isinstance(features, list) or len(features) != 1:
+    if not isinstance(document, dict) or document.get("type") != "FeatureCollection":
+        raise ValueError("Boundary must be a GeoJSON FeatureCollection")
+    features = document.get("features")
+    if not isinstance(features, list) or len(features) != 1 or not isinstance(features[0], dict):
         raise ValueError("WorldCover discovery requires one dissolved boundary feature")
     geometry = features[0].get("geometry")
     if not isinstance(geometry, dict) or geometry.get("type") not in {"Polygon", "MultiPolygon"}:
