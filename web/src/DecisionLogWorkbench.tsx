@@ -234,6 +234,7 @@ export default function DecisionLogWorkbench() {
   const [monitoringLinksError, setMonitoringLinksError] = useState("");
   const [monitoringLinksLoading, setMonitoringLinksLoading] = useState(false);
   const recordsRequestId = useRef(0);
+  const monitoringLinksRequestId = useRef(0);
   const [title, setTitle] = useState("");
   const [question, setQuestion] = useState("");
   const [unit, setUnit] = useState("Blantyre planning area");
@@ -269,16 +270,22 @@ export default function DecisionLogWorkbench() {
   }, []);
 
   const loadMonitoringLinks = useCallback(async () => {
+    const requestId = ++monitoringLinksRequestId.current;
     setMonitoringLinksLoading(true);
     setMonitoringLinksError("");
+    setMonitoringLinks([]);
     try {
       const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
       if (!response.ok) throw new Error(`Monitoring register unavailable (HTTP ${response.status}).`);
-      setMonitoringLinks(validateMonitoringLinks(await response.json() as unknown));
+      const loadedLinks = validateMonitoringLinks(await response.json() as unknown);
+      if (requestId === monitoringLinksRequestId.current) setMonitoringLinks(loadedLinks);
     } catch (reason) {
-      setMonitoringLinksError(reason instanceof Error ? reason.message : "Monitoring links unavailable.");
+      if (requestId === monitoringLinksRequestId.current) {
+        setMonitoringLinks([]);
+        setMonitoringLinksError(reason instanceof Error ? reason.message : "Monitoring links unavailable.");
+      }
     } finally {
-      setMonitoringLinksLoading(false);
+      if (requestId === monitoringLinksRequestId.current) setMonitoringLinksLoading(false);
     }
   }, []);
 
