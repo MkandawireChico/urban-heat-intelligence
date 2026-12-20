@@ -107,4 +107,16 @@
     "limitations": "The 2018 archive contains 26 valid ward polygons and no separate city-outline feature; the city outline is derived by dissolving the wards. The source TOTAL field is zero for all features and is not population data. Structural validity does not establish completeness, absence of gaps, positional accuracy or legal authority. Confirm current status against Blantyre City Council and the National Spatial Data Centre before policy-facing use.",
     "status": "downloaded"
   }
+  {
+    "dataset_id": "esa-worldcover-2021",
+    "title": "ESA WorldCover 2021 v200 global land-cover map",
+    "provider": "European Space Agency WorldCover consortium; distributed through Microsoft Planetary Computer STAC",
+    "source_url": "https://esa-worldcover.org/en/data-access",
+    "licence": "Creative Commons Attribution 4.0",
+    "spatial_resolution": "10 m nominal; 3 by 3 degree EPSG:4326 Cloud Optimized GeoTIFF tiles",
+    "temporal_coverage": "Reference year 2021; product edition v200",
+    "intended_use": "Historical land-cover context and planning-area class-area proportions after local clipping and provenance checks",
+    "limitations": "Global validation accuracy does not establish local Blantyre accuracy. The product is not a current land-cover survey, canopy inventory, building-condition dataset or cooling measurement. Class proportions depend on the provisional 2018 Blantyre boundary and planning polygons, which are not confirmed NSO wards.",
+    "status": "assessed"
+  }
 ]
