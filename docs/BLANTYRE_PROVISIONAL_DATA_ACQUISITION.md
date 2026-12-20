@@ -105,7 +105,7 @@ The integrated PowerShell workflow runs `heatadapt-review-residential-geography`
 The review requires:
 - The acquisition manifest and original source GeoJSON.
 - The source GeoJSON SHA-256 to match the acquisition manifest.
-- The boundary metadata status to remain the documented provisional status.
+- The boundary metadata status to remain the documented provisional status.\n- The source layer to remain `MWI_BlantyreCity` with 26 input polygons and one dissolved output feature.
 - The boundary GeoJSON SHA-256 to match its metadata sidecar.
 - Both datasets to use the declared WGS84 coordinate reference system.
 
