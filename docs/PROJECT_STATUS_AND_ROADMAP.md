@@ -869,3 +869,26 @@ Not yet complete or verified:
 - Satellite outputs require visual review, source review and geographic approval before policy-facing use.
 
 The NDVI and WorldCover products are separate evidence layers. Neither is a substitute for Landsat LST, near-surface air temperature, personal heat exposure or health-risk observations.
+
+
+## ESA WorldCover land-cover processing and map integration (20 December 2026)
+
+Added after the initial tile-discovery work:
+
+- HTTPS map-tile downloader with bounded per-tile size, safe item IDs, redirect checks, raster structure checks, class-code validation in raster windows and SHA-256 receipts.
+- Disk-backed, bounded-memory tile mosaic and clipping to the provisional Blantyre boundary.
+- Geodesic pixel-area-weighted planning-area summaries for all 11 ESA WorldCover classes, with class area in km², valid classified area and class fractions.
+- Read-only `GET /api/v1/worldcover-indicators` endpoint. It validates product edition, class legend, fractions, identifiers, hashes and active boundary version.
+- Interactive map options for tree cover, shrubland, grassland, cropland, built-up, bare/sparse vegetation, snow/ice, permanent water, herbaceous wetland, mangroves, and moss/lichen.
+- Acquisition orchestration now includes tile discovery, download, clipping and planning-area summary compilation.
+- Documentation and API contract tests updated.
+
+Not yet complete or verified:
+
+- No WorldCover tile has been downloaded in this development session.
+- No clipped raster or planning-area class-area summary has been generated from live Blantyre data.
+- The default planning-area identifier field `ID_` must be checked against the downloaded source attributes before acquisition.
+- No tests, provider calls, raster processing, frontend build or deployment were run.
+- Local classification accuracy and ground validation remain outstanding.
+
+The WorldCover layer is a historical 2021 classification. It must not be represented as current 2026 land cover or as a direct measurement of shade, cooling or heat exposure.
