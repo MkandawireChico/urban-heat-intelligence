@@ -43,6 +43,11 @@ A decision may remain on hold. A missing approval is not approval.
 | monitoring | Indicator, owner, cadence and review trigger |
 | supersedes | Prior decision record, if applicable |
 
+
+### Monitoring evidence in decision traceability
+
+Monitoring snapshots preserve plan IDs, versions, record hashes, observations, alert records and reviewer dispositions. The monitoring JSON export includes the selected plan's audit events and API-reported hash-chain verification state when loaded. These records provide operational traceability, but a monitoring record or reviewer disposition is not evidence of causal intervention impact. Decision records should cite the exact monitoring plan version and record hash used, rather than relying on an unversioned summary.
+
 ## Evidence and source linkage
 
 Link to source IDs rather than copying claims without provenance. Preserve source version, retrieval date, checksum where relevant, licence, processing history and exact field or result used.
