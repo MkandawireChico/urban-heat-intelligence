@@ -105,7 +105,7 @@ export default function DatasetRegister() {
     ];
     const quote = (value: unknown) => {
       let text = String(value ?? "");
-      if (/^[\\s]*[=+\\-@]/.test(text)) text = `'${text}`;
+      if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
       return `"${text.replaceAll('"', '""')}"`;
     };
     const csv = [
