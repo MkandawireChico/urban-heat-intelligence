@@ -198,3 +198,36 @@ def test_registration_rechecks_plan_before_commit(
             "SELECT COUNT(*) FROM observation_evidence"
         ).fetchone()[0]
     assert count == 0
+
+
+def test_evidence_backup_holds_metadata_writer_lock_across_object_copy(
+    tmp_path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evidence_root, _database = evidence_module._paths()
+    (evidence_root / "objects").mkdir(exist_ok=True)
+    (evidence_root / "objects" / "ab").mkdir(exist_ok=True)
+    destination = tmp_path / "evidence-backup"
+    original_copytree = evidence_module.shutil.copytree
+    lock_observations: list[bool] = []
+
+    def inspect_writer_lock(source, target, **kwargs):
+        writer = sqlite3.connect(evidence_root / "evidence.sqlite3", timeout=0.0)
+        try:
+            try:
+                writer.execute("DELETE FROM observation_evidence")
+                writer.commit()
+                lock_observations.append(False)
+            except sqlite3.OperationalError as error:
+                if "locked" not in str(error).lower():
+                    raise
+                lock_observations.append(True)
+        finally:
+            writer.close()
+        return original_copytree(source, target, **kwargs)
+
+    monkeypatch.setattr(evidence_module.shutil, "copytree", inspect_writer_lock)
+    created = evidence_module.create_evidence_backup(destination)
+
+    assert created["status"] == "backup_created"
+    assert lock_observations == [True]
+    assert evidence_module.verify_evidence_backup(destination)["status"] == "verified"
