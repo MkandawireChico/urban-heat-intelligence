@@ -207,14 +207,14 @@ def test_osm_area_indicators_reject_duplicate_area_identifiers(tmp_path: Path) -
 
 
 def test_osm_area_indicators_require_area_boundary_checksum(tmp_path: Path) -> None:
-    osm, osm_meta, areas, area_meta = _fixture(tmp_path)
+    osm, osm_meta, areas, area_meta, study_boundary = _fixture(tmp_path)
     metadata = json.loads(area_meta.read_text(encoding="utf-8"))
     metadata["processing"].pop("output_sha256")
     area_meta.write_text(json.dumps(metadata), encoding="utf-8")
 
     with pytest.raises(ValueError, match="checksum"):
         osm_area_indicators.compile_osm_area_indicators(
-            osm, osm_meta, areas, area_meta, id_field="AREA_ID"
+            osm, osm_meta, areas, area_meta, study_boundary, id_field="AREA_ID"
         )
 
 
@@ -252,3 +252,37 @@ def test_osm_area_indicator_writer_protects_existing_outputs(tmp_path: Path) -> 
             report, json_output, csv_output
         )
     assert json_output.read_text(encoding="utf-8") == "keep"
+
+
+def test_osm_area_indicators_reject_different_osm_study_boundary(
+    tmp_path: Path,
+) -> None:
+    osm, osm_meta, areas, area_meta, study_boundary = _fixture(tmp_path)
+    changed_boundary = tmp_path / "changed_boundary.geojson"
+    changed_boundary.write_text(
+        study_boundary.read_text(encoding="utf-8") + " ",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="study boundary checksum"):
+        osm_area_indicators.compile_osm_area_indicators(
+            osm, osm_meta, areas, area_meta, changed_boundary, id_field="AREA_ID"
+        )
+
+
+def test_osm_area_indicators_reject_area_outside_study_boundary(
+    tmp_path: Path,
+) -> None:
+    osm, osm_meta, areas, area_meta, study_boundary = _fixture(tmp_path)
+    document = json.loads(areas.read_text(encoding="utf-8"))
+    document["features"][1]["geometry"]["coordinates"][0][1][0] = 35.2
+    document["features"][1]["geometry"]["coordinates"][0][2][0] = 35.2
+    _write_json(areas, document)
+    metadata = json.loads(area_meta.read_text(encoding="utf-8"))
+    metadata["processing"]["output_sha256"] = hashlib.sha256(areas.read_bytes()).hexdigest()
+    area_meta.write_text(json.dumps(metadata), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="extends beyond"):
+        osm_area_indicators.compile_osm_area_indicators(
+            osm, osm_meta, areas, area_meta, study_boundary, id_field="AREA_ID"
+        )
