@@ -754,3 +754,7 @@ The browser now validates correction history as a connected sequence rather than
 
 The observation-review workspace now guards monitoring-plan, evidence-integrity and per-observation attachment refreshes against stale asynchronous responses. Successful current responses clear their corresponding error state; failed current responses surface a visible error. Observation attachment lists include a manual refresh control. This is frontend request-order protection, not database transaction isolation or user authentication. Automated tests, browser verification and deployment remain deferred until the feature-development phase is complete.
 
+### 20 December 2026 delivery note: actionable evidence findings
+
+The observation-review integrity panel now exposes expandable attachment exceptions and observations without registered attachments. Attachment rows are validated for identity, date, file metadata, checksum format, content and metadata integrity states, duplicate IDs and observation linkage. Metadata-chain and orphan counts are reconciled against detail rows before display. These findings support operational triage; they do not establish source authenticity, misconduct or measurement validity. Automated tests, browser verification and deployment remain deferred.
+
