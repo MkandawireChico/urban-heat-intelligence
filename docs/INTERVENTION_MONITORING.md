@@ -900,3 +900,5 @@ For cross-origin deployments, the API exposes the `X-Content-SHA256` and `X-Evid
 ### Evidence-integrity summary-to-detail reconciliation
 
 The browser now recomputes the four mutually exclusive content-integrity totals from attachment detail rows and checks them against the report summary. It also recomputes repeated-checksum counts using the backend rule of counting each occurrence after the first, and verifies every row's duplicate-checksum flag against the checksum frequencies. Metadata-chain issue counts and orphan-attachment counts continue to be reconciled against the same rows. These checks detect disagreement between a report summary and its detail inventory. They do not independently verify server-side storage or evidence authenticity. Runtime validation remains deferred.
+
+The browser also requires the report capture timestamp to include an explicit UTC marker or numeric timezone offset. This matches the API's timezone-aware UTC timestamp and avoids treating a timezone-less date-time as an unambiguous capture time.
