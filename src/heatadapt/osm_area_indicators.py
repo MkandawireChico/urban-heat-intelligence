@@ -261,7 +261,7 @@ def compile_osm_area_indicators(
                     road_length_m += float(clipped.length)
             if "amenity" in tags:
                 representative = geometry.representative_point()
-                if polygon.covers(representative):
+                if polygon.contains(representative):
                     value = str(tags["amenity"])
                     amenity_refs.add(str(reference))
                     amenity_counts[value] = amenity_counts.get(value, 0) + 1
@@ -325,7 +325,7 @@ def compile_osm_area_indicators(
             "area_measurement_crs": "EPSG:32736",
             "building_assignment": "intersecting building footprints clipped to each planning area",
             "road_measurement": "mapped highway line length intersected with each planning area",
-            "amenity_assignment": "feature representative point must fall inside planning area",
+            "amenity_assignment": "feature representative point must be strictly inside planning area; boundary points are excluded",
             "planning_area_coverage": (
                 "union of planning-area polygons divided by the OSM study-boundary area"
             ),
@@ -362,8 +362,8 @@ def compile_osm_area_indicators(
             ),
             (
                 "Amenity points are assigned to one area by representative-point "
-                "containment; boundary points may be assigned to more than one area "
-                "only where polygons overlap."
+                "containment; features whose representative point falls exactly on "
+                "a planning-area boundary are excluded from amenity counts."
             ),
             (
                 "The source extract and planning-area boundaries require independent "
