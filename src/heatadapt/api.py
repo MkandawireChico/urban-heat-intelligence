@@ -1000,6 +1000,17 @@ def get_worldcover_indicators() -> dict[str, Any]:
         raise HTTPException(status_code=409, detail="WorldCover summary uses a different active boundary version")
     if provenance["boundary_metadata_sha256"] != _file_sha256(boundary_metadata_path):
         raise HTTPException(status_code=409, detail="WorldCover summary uses different boundary metadata")
+    try:
+        boundary_metadata = json.loads(boundary_metadata_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Active boundary metadata is unreadable") from error
+    registered_areas_hash = boundary_metadata.get("planning_areas", {}).get("output_sha256")
+    if not isinstance(registered_areas_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", registered_areas_hash):
+        raise HTTPException(status_code=503, detail="Active boundary metadata does not register a planning-area dataset")
+    if provenance["planning_areas_sha256"] != registered_areas_hash:
+        raise HTTPException(status_code=409, detail="WorldCover summary uses a different planning-area geometry version")
+    if report["area_count"] < 1 or not report["area_id_field"].strip():
+        raise HTTPException(status_code=422, detail="WorldCover summary must contain identified planning areas")
     legend = {str(code) for code in (10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100)}
     if set(report["class_legend"]) != legend or any(
         not isinstance(label, str) or not label.strip()
