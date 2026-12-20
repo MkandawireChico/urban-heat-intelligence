@@ -78,7 +78,10 @@ def discover_worldcover_tiles(
     )
     tiles: list[dict[str, Any]] = []
     for scene in scenes:
-        tile_match = re.search(r"([NS]\d{2}[EW]\d{3})", scene.item_id)
+        tile_match = re.fullmatch(
+            r"ESA_WorldCover_10m_2021_v200_([NS]\d{2}[EW]\d{3})",
+            scene.item_id,
+        )
         if tile_match is None:
             continue
         tile_code = tile_match.group(1)
