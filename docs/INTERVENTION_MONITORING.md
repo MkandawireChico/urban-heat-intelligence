@@ -20,6 +20,8 @@ Before a source attachment is downloaded, the browser compares the response chec
 
 When a monitoring plan is saved with a resolved decision ID, its manifest now pins the decision record version and record hash. The manifest also stores matched evidence reference IDs, source versions, appraisal states, Blantyre relevance states and reciprocal decision-link status observed at save time. These fields form part of the monitoring record's immutable version and hash chain.
 
+Each matched evidence snapshot preserves both the decision-record source version and the evidence-register source version. A mismatch is retained as a mismatch rather than being treated as a match. When a saved monitoring plan is reopened, the workspace compares its pinned decision version/hash with the current decision record and reports later changes without rewriting the historical plan.
+
 The monitoring validator checks the paired decision version/hash, digest format, unique evidence IDs, membership in the manifest evidence-reference list, allowed appraisal/relevance states and reciprocal-link boolean. Existing records without these optional snapshot fields remain readable. CSV and JSON exports preserve the pinned snapshot. Later decision or evidence-register updates do not silently rewrite historical monitoring records.
 
 
