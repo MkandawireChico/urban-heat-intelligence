@@ -24,6 +24,13 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _is_wgs84_geojson_crs(crs: Any) -> bool:
+    return crs is None or crs == {
+        "type": "name",
+        "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"},
+    }
+
+
 def _read_feature_collection(path: Path, label: str) -> dict[str, Any]:
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
@@ -127,7 +134,9 @@ def compile_osm_area_indicators(
     try:
         import geopandas as gpd  # type: ignore[import-untyped]
     except ImportError as error:
-        raise RuntimeError("Install the project geo extra to compile OSM area indicators") from error
+        raise RuntimeError(
+            "Install the project geo extra to compile OSM area indicators"
+        ) from error
 
     osm_file = Path(osm_geojson_path)
     osm_sidecar = Path(osm_metadata_path)
@@ -144,9 +153,9 @@ def compile_osm_area_indicators(
         raise ValueError("OSM study boundary checksum does not match the acquisition sidecar")
     osm_document = _read_feature_collection(osm_file, "OSM extract")
     area_document = _read_feature_collection(areas_file, "Planning-area boundary")
-    if osm_document.get("crs") not in (None, {"type": "name", "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}}):
+    if not _is_wgs84_geojson_crs(osm_document.get("crs")):
         raise ValueError("OSM GeoJSON must use WGS84 longitude/latitude coordinates")
-    if area_document.get("crs") not in (None, {"type": "name", "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}}):
+    if not _is_wgs84_geojson_crs(area_document.get("crs")):
         raise ValueError("Planning-area GeoJSON must use WGS84 longitude/latitude coordinates")
 
     areas = gpd.read_file(areas_file)
@@ -175,7 +184,11 @@ def compile_osm_area_indicators(
     identifiers = areas[id_field].astype(str)
     if identifiers.str.strip().eq("").any() or identifiers.duplicated().any():
         raise ValueError("Planning-area identifiers must be non-empty and unique")
-    if areas.geometry.isna().any() or areas.geometry.is_empty.any() or (~areas.geometry.is_valid).any():
+    if (
+        areas.geometry.isna().any()
+        or areas.geometry.is_empty.any()
+        or (~areas.geometry.is_valid).any()
+    ):
         raise ValueError("Planning-area geometries must be valid and non-empty")
     if not areas.geometry.geom_type.isin(["Polygon", "MultiPolygon"]).all():
         raise ValueError("Planning-area geometries must be Polygon or MultiPolygon")
@@ -310,21 +323,57 @@ def compile_osm_area_indicators(
             "building_assignment": "intersecting building footprints clipped to each planning area",
             "road_measurement": "mapped highway line length intersected with each planning area",
             "amenity_assignment": "feature representative point must fall inside planning area",
-            "planning_area_coverage": "union of planning-area polygons divided by the OSM study-boundary area",
+            "planning_area_coverage": (
+                "union of planning-area polygons divided by the OSM study-boundary area"
+            ),
             "density_denominator": "projected planning-area polygon area in square kilometres",
-            "overlapping_boundary_features": "building and road segments are clipped and may contribute to multiple adjacent areas",
+            "overlapping_boundary_features": (
+                "building and road segments are clipped and may contribute to "
+                "multiple adjacent areas"
+            ),
         },
         "limitations": [
-            "OSM is volunteered geographic information; mapped coverage and completeness vary by place and feature type.",
-            "Zero mapped features do not establish absence of a building, road or amenity on the ground.",
-            "Building footprints describe mapped structures, not occupancy, floor area, population or building condition.",
-            "Mapped road length describes mapped line geometry, not road quality, walkability, traffic or access.",
-            "Amenity counts describe mapped points or feature representative points, not service capacity, opening status, quality or travel-time accessibility.",
-            "Features crossing planning-area boundaries can contribute clipped building area and road length to more than one area.",
-            "Amenity points are assigned to one area by representative-point containment; boundary points may be assigned to more than one area only where polygons overlap.",
-            "The source extract and planning-area boundaries require independent completeness and geographic review.",
-            "These indicators do not measure land-surface temperature, air temperature, personal heat exposure, health risk or causal intervention effects.",
-            "No ranking, priority score, equity conclusion or intervention recommendation is produced.",
+            (
+                "OSM is volunteered geographic information; mapped coverage and "
+                "completeness vary by place and feature type."
+            ),
+            (
+                "Zero mapped features do not establish absence of a building, road "
+                "or amenity on the ground."
+            ),
+            (
+                "Building footprints describe mapped structures, not occupancy, "
+                "floor area, population or building condition."
+            ),
+            (
+                "Mapped road length describes mapped line geometry, not road quality, "
+                "walkability, traffic or access."
+            ),
+            (
+                "Amenity counts describe mapped points or feature representative points, "
+                "not service capacity, opening status, quality or travel-time accessibility."
+            ),
+            (
+                "Features crossing planning-area boundaries can contribute clipped "
+                "building area and road length to more than one area."
+            ),
+            (
+                "Amenity points are assigned to one area by representative-point "
+                "containment; boundary points may be assigned to more than one area "
+                "only where polygons overlap."
+            ),
+            (
+                "The source extract and planning-area boundaries require independent "
+                "completeness and geographic review."
+            ),
+            (
+                "These indicators do not measure land-surface temperature, air temperature, "
+                "personal heat exposure, health risk or causal intervention effects."
+            ),
+            (
+                "No ranking, priority score, equity conclusion or intervention "
+                "recommendation is produced."
+            ),
         ],
     }
 
