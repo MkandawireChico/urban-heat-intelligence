@@ -18,6 +18,98 @@ type DecisionRecord = {
 };
 type DecisionEnvelope = { decision_id: string; version: number; record_hash: string; record: DecisionRecord };
 
+
+function validateScenarioResult(value: unknown): ResultPayload {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("The scenario API returned an invalid response.");
+  }
+  const candidate = value as Record<string, unknown>;
+  if (
+    candidate.status !== "scenario_estimate" ||
+    typeof candidate.method_notice !== "string" ||
+    !Number.isInteger(candidate.scenario_count) ||
+    (candidate.scenario_count as number) < 1 ||
+    !Number.isInteger(candidate.maintenance_years) ||
+    typeof candidate.cost_unit !== "string" ||
+    !Array.isArray(candidate.results)
+  ) {
+    throw new Error("The scenario API response is missing required summary fields.");
+  }
+  const results = candidate.results.map((entry, index): ResultItem => {
+    if (typeof entry !== "object" || entry === null) {
+      throw new Error(`Scenario result row ${index + 1} is invalid.`);
+    }
+    const item = entry as Record<string, unknown>;
+    const finite = (key: string): number => {
+      const number = item[key];
+      if (typeof number !== "number" || !Number.isFinite(number)) {
+        throw new Error(`Scenario result row ${index + 1} has an invalid ${key}.`);
+      }
+      return number;
+    };
+    const ranks = item.scenario_ranks;
+    const scores = item.scenario_scores;
+    if (
+      typeof item.option_id !== "string" || !item.option_id.trim() ||
+      typeof item.area_id !== "string" || !item.area_id.trim() ||
+      typeof item.intervention_type !== "string" ||
+      typeof ranks !== "object" || ranks === null || Array.isArray(ranks) ||
+      typeof scores !== "object" || scores === null || Array.isArray(scores)
+    ) {
+      throw new Error(`Scenario result row ${index + 1} has invalid identifiers or scenario maps.`);
+    }
+    const rankMap = ranks as Record<string, unknown>;
+    const scoreMap = scores as Record<string, unknown>;
+    for (const [name, rank] of Object.entries(rankMap)) {
+      if (!name || typeof rank !== "number" || !Number.isInteger(rank) || rank < 1) {
+        throw new Error(`Scenario result row ${index + 1} contains an invalid rank.`);
+      }
+    }
+    for (const [name, score] of Object.entries(scoreMap)) {
+      if (!name || typeof score !== "number" || !Number.isFinite(score)) {
+        throw new Error(`Scenario result row ${index + 1} contains an invalid score.`);
+      }
+    }
+    if (
+      Object.keys(rankMap).length !== candidate.scenario_count ||
+      Object.keys(scoreMap).length !== candidate.scenario_count ||
+      Object.keys(rankMap).some(name => !(name in scoreMap))
+    ) {
+      throw new Error(`Scenario result row ${index + 1} does not match the declared scenario count.`);
+    }
+    const evidenceConfidence = finite("evidence_confidence");
+    if (evidenceConfidence < 0 || evidenceConfidence > 1) {
+      throw new Error(`Scenario result row ${index + 1} has evidence confidence outside 0–1.`);
+    }
+    const bestRank = finite("best_rank");
+    const worstRank = finite("worst_rank");
+    if (!Number.isInteger(bestRank) || !Number.isInteger(worstRank) || bestRank < 1 || worstRank < bestRank) {
+      throw new Error(`Scenario result row ${index + 1} has an invalid rank range.`);
+    }
+    return {
+      option_id: item.option_id,
+      area_id: item.area_id,
+      intervention_type: item.intervention_type,
+      evidence_confidence: evidenceConfidence,
+      scenario_ranks: rankMap as Record<string, number>,
+      scenario_scores: scoreMap as Record<string, number>,
+      best_rank: bestRank,
+      worst_rank: worstRank,
+      mean_rank: finite("mean_rank"),
+      top_rank_count: finite("top_rank_count"),
+      lifecycle_cost: finite("lifecycle_cost"),
+    };
+  });
+  return {
+    status: "scenario_estimate",
+    method_notice: candidate.method_notice,
+    scenario_count: candidate.scenario_count as number,
+    maintenance_years: candidate.maintenance_years as number,
+    cost_unit: candidate.cost_unit,
+    results,
+  };
+}
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const emptyArea = (): DraftArea => ({ area_id: "", name: "", heat_exposure: "", population_exposure: "", social_vulnerability: "", data_confidence: "", source_reference: "", source_date: "", transformation_note: "" });
 const emptyOption = (): DraftOption => ({ option_id: "", area_id: "", intervention_type: "", capital_cost: "", annual_maintenance_cost: "", benefit_potential: "", feasibility: "", co_benefit: "", cost_source: "", assumption_rationale: "" });
@@ -151,12 +243,17 @@ export default function ScenarioWorkbench() {
       const response = await fetch(`${API_BASE}/api/v1/scenarios/rank-sensitivity`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
-      const body = await response.json() as ResultPayload & { detail?: string | Array<{ msg?: string }> };
+      const body = await response.json() as unknown;
       if (!response.ok) {
-        const detail = Array.isArray(body.detail) ? body.detail.map(item => item.msg ?? "Invalid input").join(" ") : body.detail;
-        throw new Error(detail ?? "Scenario analysis request failed.");
+        const detail = typeof body === "object" && body !== null
+          ? (body as { detail?: string | Array<{ msg?: string }> }).detail
+          : undefined;
+        const message = Array.isArray(detail)
+          ? detail.map(item => item.msg ?? "Invalid input").join(" ")
+          : detail;
+        throw new Error(message ?? "Scenario analysis request failed.");
       }
-      setResult(body);
+      setResult(validateScenarioResult(body));
       setRequestSnapshot(payload);
       setAttachMessage("");
     } catch (caught) {
