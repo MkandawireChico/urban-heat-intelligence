@@ -82,11 +82,13 @@ def _review_fixture(root: Path) -> tuple[Path, Path, Path, Path]:
         "status": residential_geography.EXPECTED_BOUNDARY_STATUS,
         "source": {
             "dataset": "World Bank Malawi City Extents",
+            "layer": "MWI_BlantyreCity",
             "archive_sha256": "a" * 64,
             "feature_count": 26,
         },
         "processing": {
             "output_crs": "EPSG:4326",
+            "feature_count": 1,
             "output_sha256": _sha256(boundary_path),
             "area_km2_equal_area_epsg6933": 12.3,
         },
