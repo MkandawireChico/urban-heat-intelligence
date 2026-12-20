@@ -1055,7 +1055,7 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
             mismatches.append(relative)
     try:
         evidence_result = verify_evidence_backup(root / "evidence-store")
-    except MonitoringEvidenceError as error:
+    except (MonitoringEvidenceError, OSError, sqlite3.Error, ValueError) as error:
         evidence_result = {
             "status": "hold",
             "failures": [{"type": "evidence_backup_verification", "detail": str(error)}],
@@ -1083,8 +1083,9 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
     }
     schema_errors: list[str] = []
     if monitoring_path.is_file():
-        connection = sqlite3.connect(f"file:{monitoring_path}?mode=ro", uri=True)
+        connection = None
         try:
+            connection = sqlite3.connect(f"file:{monitoring_path}?mode=ro", uri=True)
             row = connection.execute("PRAGMA integrity_check").fetchone()
             monitoring_integrity = str(row[0]) if row else "no_result"
             monitoring_tables = sorted(
@@ -1104,8 +1105,12 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
                     schema_errors.append(
                         f"missing_columns:{table}:{','.join(missing_columns)}"
                     )
+        except sqlite3.Error as error:
+            monitoring_integrity = "unreadable"
+            schema_errors.append(f"database_unreadable:{error}")
         finally:
-            connection.close()
+            if connection is not None:
+                connection.close()
     else:
         schema_errors.append("missing_database:monitoring.sqlite3")
     schema_valid = not schema_errors
