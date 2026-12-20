@@ -29,6 +29,16 @@ const numberValue = (value: string, label: string): number => {
   if (!Number.isFinite(parsed)) throw new Error(`${label} must be a finite number.`);
   return parsed;
 };
+const boundedValue = (value: string, label: string): number => {
+  const parsed = numberValue(value, label);
+  if (parsed < 0 || parsed > 1) throw new Error(`${label} must be between 0 and 1.`);
+  return parsed;
+};
+const nonNegativeValue = (value: string, label: string): number => {
+  const parsed = numberValue(value, label);
+  if (parsed < 0) throw new Error(`${label} must be zero or greater.`);
+  return parsed;
+};
 
 function NumberField({ label, value, onChange, min, max, step = "any" }: { label: string; value: string; onChange: (value: string) => void; min?: number; max?: number; step?: string }) {
   return <label className="scenario-field"><span>{label}</span><input type="number" min={min} max={max} step={step} value={value} onChange={event => onChange(event.target.value)} required/></label>;
@@ -73,16 +83,36 @@ export default function ScenarioWorkbench() {
     event.preventDefault();
     setLoading(true); setError(""); setResult(null);
     try {
+      const areaIds = areas.map(area => area.area_id.trim());
+      if (areaIds.some(id => !id)) throw new Error("Enter an ID for every planning area.");
+      if (new Set(areaIds).size !== areaIds.length) throw new Error("Planning area IDs must be unique.");
+
+      const optionIds = options.map(option => option.option_id.trim());
+      if (optionIds.some(id => !id)) throw new Error("Enter an ID for every intervention option.");
+      if (new Set(optionIds).size !== optionIds.length) throw new Error("Intervention option IDs must be unique.");
+      if (options.some(option => !areaIds.includes(option.area_id.trim()))) {
+        throw new Error("Every intervention option must reference a planning area that is still in the form.");
+      }
+
       const scenarioIds = scenarios.map(scenario => scenario.scenario_id.trim());
       if (scenarioIds.some(id => !id)) throw new Error("Enter a name for every weighting scenario.");
       if (new Set(scenarioIds).size !== scenarioIds.length) throw new Error("Weighting scenario names must be unique.");
+      for (const scenario of scenarios) {
+        const weights = Object.entries(scenario.weights).map(([key, value]) => numberValue(value, `${scenario.scenario_id} ${key} weight`));
+        if (weights.some(weight => weight < 0)) throw new Error(`Weights in ${scenario.scenario_id} must be zero or greater.`);
+        if (weights.every(weight => weight === 0)) throw new Error(`At least one weight in ${scenario.scenario_id} must be greater than zero.`);
+      }
+      const years = numberValue(maintenanceYears, "maintenance years");
+      if (!Number.isInteger(years) || years < 0 || years > 50) {
+        throw new Error("Maintenance years must be a whole number from 0 to 50.");
+      }
       const payload = {
         planning_areas: areas.map(area => ({
           area_id: area.area_id.trim(), name: area.name.trim(),
-          heat_exposure: numberValue(area.heat_exposure, "heat exposure (0 to 1)"),
-          population_exposure: numberValue(area.population_exposure, "population exposure (0 to 1)"),
-          social_vulnerability: numberValue(area.social_vulnerability, "social vulnerability (0 to 1)"),
-          data_confidence: numberValue(area.data_confidence, "data confidence (0 to 1)"),
+          heat_exposure: boundedValue(area.heat_exposure, "heat exposure"),
+          population_exposure: boundedValue(area.population_exposure, "population exposure"),
+          social_vulnerability: boundedValue(area.social_vulnerability, "social vulnerability"),
+          data_confidence: boundedValue(area.data_confidence, "data confidence"),
         })),
         input_provenance: {
           planning_areas: areas.map(area => ({ area_id: area.area_id.trim(), source_reference: area.source_reference.trim(), source_date: area.source_date.trim(), transformation_note: area.transformation_note.trim() })),
@@ -91,11 +121,11 @@ export default function ScenarioWorkbench() {
         },
         options: options.map(option => ({
           option_id: option.option_id.trim(), area_id: option.area_id.trim(), intervention_type: option.intervention_type.trim(),
-          capital_cost: numberValue(option.capital_cost, "capital cost"),
-          annual_maintenance_cost: numberValue(option.annual_maintenance_cost, "annual maintenance cost"),
-          benefit_potential: numberValue(option.benefit_potential, "assumed benefit potential (0 to 1)"),
-          feasibility: numberValue(option.feasibility, "feasibility (0 to 1)"),
-          co_benefit: numberValue(option.co_benefit, "co-benefit (0 to 1)"),
+          capital_cost: nonNegativeValue(option.capital_cost, "capital cost"),
+          annual_maintenance_cost: nonNegativeValue(option.annual_maintenance_cost, "annual maintenance cost"),
+          benefit_potential: boundedValue(option.benefit_potential, "assumed benefit potential"),
+          feasibility: boundedValue(option.feasibility, "feasibility"),
+          co_benefit: boundedValue(option.co_benefit, "co-benefit"),
         })),
         scenarios: Object.fromEntries(scenarios.map(scenario => [scenario.scenario_id.trim(), {
           heat: numberValue(scenario.weights.heat, "heat weight"),
@@ -104,7 +134,7 @@ export default function ScenarioWorkbench() {
           feasibility: numberValue(scenario.weights.feasibility, "feasibility weight"),
           co_benefit: numberValue(scenario.weights.co_benefit, "co-benefit weight"),
         }])),
-        maintenance_years: numberValue(maintenanceYears, "maintenance years"),
+        maintenance_years: years,
         cost_unit: costUnit.trim() || "user-defined units",
       };
       const response = await fetch(`${API_BASE}/api/v1/scenarios/rank-sensitivity`, {
