@@ -3,6 +3,7 @@ import { AlertCircle, Download, Search, ShieldCheck } from "lucide-react";
 import BoundaryMap from "./BoundaryMap";
 import OSMContextIndicators from "./OSMContextIndicators";
 import WorldCoverIndicatorsWorkbench from "./WorldCoverIndicatorsWorkbench";
+import VegetationIndicatorsWorkbench from "./VegetationIndicatorsWorkbench";
 
 type ScreeningRecord = {
   record_status?: string;
@@ -211,6 +212,7 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
     <div className="spatial-screening-status"><ShieldCheck size={15}/><span>{payload.area_count} areas · {payload.overall_status.replaceAll("_", " ")} · values are screening indicators</span></div>
     <BoundaryMap initialMetric={mode === "heat" ? "lst_mean_celsius" : "population_estimate_people"}/>
     <WorldCoverIndicatorsWorkbench/>
+    <VegetationIndicatorsWorkbench/>
     <div className="spatial-screening-summary">
       <div><small>Areas in report</small><strong>{numberText(payload.area_count)}</strong></div>
       <div><small>Areas with valid LST</small><strong>{numberText(withTemperature)}</strong></div>
