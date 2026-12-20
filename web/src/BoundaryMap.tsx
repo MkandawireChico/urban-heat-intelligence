@@ -580,6 +580,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     {metric === "ndvi_mean" && <p className="map-indicator-caveat">
       {vegetation ? `Sentinel-2 NDVI · scene ${vegetation.provenance.scene_id ?? "not identified"} · ${vegetation.provenance.acquired_at ?? "acquisition date unavailable"}. NDVI describes spectral vegetation greenness, not canopy cover, shade or cooling.` : vegetationMessage}
     </p>}
+    {vegetation && <p className="map-indicator-caveat"><a href={`${API_BASE}/api/v1/vegetation-indicators.csv`}>Download Sentinel-2 NDVI planning-area statistics (CSV)</a></p>}
     {isLandCoverMetric && <p className="map-indicator-caveat">
       {landCover ? `ESA WorldCover ${landCover.reference_year} ${landCover.product_version}. Map values show class share of valid classified area, not current field conditions. Polygon tooltips also show the share of polygon pixels with a valid class. Global validation does not establish local Blantyre accuracy.` : landCoverMessage}
     </p>}
