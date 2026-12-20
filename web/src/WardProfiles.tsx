@@ -133,7 +133,7 @@ export default function WardProfiles() {
   if (boundary.status !== "available" || !boundary.geojson) return <section className="panel ward-state"><Map size={22}/><h2>Ward geometry is not ready</h2><p>{boundary.validation_note}</p><span className="ward-authority-note">{boundary.authority_note}</span></section>;
 
   return <section className="panel ward-workspace">
-    <div className="ward-workspace-heading"><div><h2>Ward inventory</h2><p>Source attributes and validated analytical screening records. Unavailable indicators remain blank.</p></div><span className="ward-count"><Map size={14}/>{wards.length} source features</span></div>
+    <div className="ward-workspace-heading"><div><h2>Source-area inventory</h2><p>Source attributes and validated analytical screening records. Unavailable indicators remain blank.</p></div><span className="ward-count"><Map size={14}/>{wards.length} source features</span></div>
     <div className={screening ? "ward-analytics-note ward-analytics-note--available" : "ward-analytics-note"}>
       <ShieldCheck size={15}/>
       <span>{screening
@@ -141,7 +141,7 @@ export default function WardProfiles() {
         : screeningMessage}
       </span>
     </div>
-    <div className="ward-toolbar"><label className="ward-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search ward name or source ID" aria-label="Search wards"/></label><span>{filtered.length} shown</span></div>
+    <div className="ward-toolbar"><label className="ward-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search source-area name or ID" aria-label="Search source areas"/></label><span>{filtered.length} shown</span></div>
     <div className="ward-grid">{filtered.map(ward => {
       const record = ward.areaId ? recordsByArea.get(ward.areaId) : undefined;
       return <article className="ward-card" key={ward.sourceId ?? ward.index}>
