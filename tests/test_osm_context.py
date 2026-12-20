@@ -163,3 +163,21 @@ def test_osm_context_rejects_non_https_endpoint(tmp_path: Path) -> None:
             tmp_path / "osm.geojson",
             endpoint="http://overpass-api.de/api/interpreter",
         )
+
+
+def test_osm_geometry_rejects_invalid_coordinate_values() -> None:
+    assert osm_context._element_geometry({
+        "type": "node",
+        "id": 99,
+        "lon": 500,
+        "lat": -15.6,
+    }) is None
+    assert osm_context._element_geometry({
+        "type": "way",
+        "id": 100,
+        "tags": {"highway": "residential"},
+        "geometry": [
+            {"lon": 35.0, "lat": -15.6},
+            {"lon": float("nan"), "lat": -15.7},
+        ],
+    }) is None
