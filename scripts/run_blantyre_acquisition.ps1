@@ -10,6 +10,7 @@ param(
     [string[]]$AllowedPlatforms = @("landsat-8", "landsat-9"),
     [int[]]$TargetMonths = @(9, 10, 11),
     [int]$MinimumSceneCount = 2,
+    [string]$WorldCoverAreaIdField = "ID_",
     [switch]$Force
 )
 
@@ -28,6 +29,10 @@ $scenePath = Join-Path $rawDir "landsat_scene_discovery_$($LandsatStart)_$($Land
 $selectionPath = Join-Path $processedDir "landsat_scene_selection_$($LandsatStart)_$($LandsatEnd).json"
 $sentinel2Path = Join-Path $rawDir "sentinel2_scene_discovery_$($LandsatStart)_$($LandsatEnd).json"
 $worldcoverPath = Join-Path $rawDir "esa_worldcover_2021_tile_discovery.json"
+$worldcoverDir = Join-Path $rawDir "esa_worldcover_2021_tiles"
+$worldcoverManifest = Join-Path $worldcoverDir "worldcover_download_manifest.json"
+$worldcoverClipped = Join-Path $processedDir "esa_worldcover_2021_blantyre_clip.tif"
+$worldcoverSummary = Join-Path $processedDir "worldcover_planning_area_summary.json"
 $residentialLocationsDir = Join-Path $rawDir "blantyre_residential_locations"
 $residentialReviewDir = Join-Path $processedDir "residential_locations_boundary_review"
 
@@ -38,6 +43,9 @@ $residentialAcquirer = Get-Command "heatadapt-acquire-residential-locations" -Er
 $residentialReviewer = Get-Command "heatadapt-review-residential-geography" -ErrorAction SilentlyContinue
 $sentinel2Discoverer = Get-Command "heatadapt-discover-sentinel2" -ErrorAction SilentlyContinue
 $worldcoverDiscoverer = Get-Command "heatadapt-discover-worldcover" -ErrorAction SilentlyContinue
+$worldcoverDownloader = Get-Command "heatadapt-download-worldcover" -ErrorAction SilentlyContinue
+$worldcoverClipper = Get-Command "heatadapt-clip-worldcover" -ErrorAction SilentlyContinue
+$worldcoverCompiler = Get-Command "heatadapt-compile-worldcover" -ErrorAction SilentlyContinue
 if (-not $python) { throw "Python was not found. Activate the project virtual environment first." }
 if (-not $intake) { throw "heatadapt-data-intake was not found. Install the project geo extra first." }
 if (-not $selector) { throw "heatadapt-select-landsat-scenes was not found. Install the project scene-selection command first." }
@@ -45,6 +53,9 @@ if (-not $residentialAcquirer) { throw "heatadapt-acquire-residential-locations 
 if (-not $residentialReviewer) { throw "heatadapt-review-residential-geography was not found. Install the project package first." }
 if (-not $sentinel2Discoverer) { throw "heatadapt-discover-sentinel2 was not found. Install the project package first." }
 if (-not $worldcoverDiscoverer) { throw "heatadapt-discover-worldcover was not found. Install the project package first." }
+if (-not $worldcoverDownloader) { throw "heatadapt-download-worldcover was not found. Install the project geo extra first." }
+if (-not $worldcoverClipper) { throw "heatadapt-clip-worldcover was not found. Install the project geo extra first." }
+if (-not $worldcoverCompiler) { throw "heatadapt-compile-worldcover was not found. Install the project geo extra first." }
 if ($MinimumSceneCount -lt 2) { throw "MinimumSceneCount must be at least 2." }
 if (-not $AllowedPlatforms -or $AllowedPlatforms.Count -eq 0) { throw "At least one Landsat platform is required." }
 if (-not $TargetMonths -or $TargetMonths.Count -eq 0 -or ($TargetMonths | Where-Object { $_ -lt 1 -or $_ -gt 12 })) { throw "TargetMonths must contain calendar months from 1 to 12." }
@@ -154,6 +165,28 @@ try {
     ) + $overwriteArgs
     & $worldcoverDiscoverer.Source @worldcoverArgs
     if ($LASTEXITCODE -ne 0) { throw "ESA WorldCover discovery failed with exit code $LASTEXITCODE." }
+
+    Write-Host "Downloading discovered ESA WorldCover map tiles with SHA-256 receipts..."
+    $worldcoverDownloadArgs = @("--discovery", $worldcoverPath, "--output-dir", $worldcoverDir) + $overwriteArgs
+    & $worldcoverDownloader.Source @worldcoverDownloadArgs
+    if ($LASTEXITCODE -ne 0) { throw "ESA WorldCover tile download failed with exit code $LASTEXITCODE." }
+
+    Write-Host "Mosaicking and clipping WorldCover to the provisional Blantyre boundary..."
+    $worldcoverClipArgs = @("--manifest", $worldcoverManifest, "--boundary", $boundaryPath, "--output", $worldcoverClipped) + $overwriteArgs
+    & $worldcoverClipper.Source @worldcoverClipArgs
+    if ($LASTEXITCODE -ne 0) { throw "ESA WorldCover clipping failed with exit code $LASTEXITCODE." }
+
+    Write-Host "Calculating geodesic class-area summaries for provisional planning areas..."
+    $worldcoverSummaryArgs = @(
+        "--raster", $worldcoverClipped,
+        "--raster-report", "$($worldcoverClipped).json",
+        "--planning-areas", $planningAreasPath,
+        "--boundary", $boundaryPath,
+        "--output", $worldcoverSummary,
+        "--area-id-field", $WorldCoverAreaIdField
+    ) + $overwriteArgs
+    & $worldcoverCompiler.Source @worldcoverSummaryArgs
+    if ($LASTEXITCODE -ne 0) { throw "ESA WorldCover planning-area summary failed with exit code $LASTEXITCODE." }
 } finally {
     Pop-Location
 }
@@ -167,6 +200,9 @@ Write-Host "Landsat discovery: $scenePath"
 Write-Host "Landsat selection: $selectionPath"
 Write-Host "Sentinel-2 discovery: $sentinel2Path"
 Write-Host "ESA WorldCover tile discovery: $worldcoverPath"
+Write-Host "ESA WorldCover downloaded tiles: $worldcoverDir"
+Write-Host "ESA WorldCover clipped raster: $worldcoverClipped"
+Write-Host "ESA WorldCover planning-area summary: $worldcoverSummary"
 Write-Host "Residential locations: $residentialLocationsDir"
 Write-Host "Residential geography review: $residentialReviewDir"
 Write-Host "All data outputs remain local and are not committed to Git."
