@@ -94,7 +94,7 @@ function validateReadinessPayload(value: unknown): ReadinessPayload {
     !Array.isArray(payload.items) ||
     payload.total_sources !== payload.items.length
   ) throw new Error("Data readiness totals or source list failed validation.");
-  const statuses = new Set(["planned", "assessed", "downloaded", "verified", "rejected"]);
+  const statuses = new Set(["planned", "assessed", "downloaded", "verified"]);
   const items = payload.items.map((entry, index) => {
     if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
       throw new Error(`Readiness source ${index + 1} is invalid.`);
