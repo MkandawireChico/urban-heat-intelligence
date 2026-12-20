@@ -157,6 +157,36 @@ def test_coordinated_manifest_requires_monitoring_database_inventory_entry(
     assert "monitoring.sqlite3" in result["outer_inventory"]["unexpected_files"]
 
 
+def test_coordinated_backup_holds_when_import_batch_schema_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from heatadapt.monitoring_recovery import _inventory
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    connection = sqlite3.connect(backup / "monitoring.sqlite3")
+    connection.execute("DROP TABLE monitoring_import_batches")
+    connection.commit()
+    connection.close()
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"] = _inventory(backup)
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    checks = {item["check"]: item["status"] for item in result["recovery_report"]["checks"]}
+    assert checks["monitoring_schema"] == "hold"
+    assert checks["monitoring_history_and_reviews"] == "hold"
+
+
 def test_coordinated_backup_detects_monitoring_database_tampering(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
