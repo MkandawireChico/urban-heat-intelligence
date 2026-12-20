@@ -143,3 +143,18 @@ def test_worldcover_endpoint_holds_without_registered_planning_areas(monkeypatch
     summary.write_text(json.dumps(report), encoding="utf-8")
 
     assert client.get("/api/v1/worldcover-indicators").status_code == 503
+
+
+def test_worldcover_endpoint_rejects_non_object_boundary_metadata(monkeypatch, tmp_path):
+    report = _report("0" * 64)
+    client, digest, summary = _client(monkeypatch, tmp_path, report)
+    boundary = api.get_boundary_path()
+    metadata_path = boundary.with_suffix(boundary.suffix + ".json")
+    metadata_path.write_text("[]", encoding="utf-8")
+    report["provenance"]["boundary_sha256"] = digest
+    report["provenance"]["boundary_metadata_sha256"] = hashlib.sha256(
+        metadata_path.read_bytes()
+    ).hexdigest()
+    summary.write_text(json.dumps(report), encoding="utf-8")
+
+    assert client.get("/api/v1/worldcover-indicators").status_code == 422
