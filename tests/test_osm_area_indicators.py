@@ -314,6 +314,7 @@ def test_osm_area_indicators_reject_overlapping_planning_areas(
     ring = document["features"][1]["geometry"]["coordinates"][0]
     ring[0][0] = 34.99
     ring[3][0] = 34.99
+    ring[4] = list(ring[0])
     _write_json(areas, document)
     metadata = json.loads(area_meta.read_text(encoding="utf-8"))
     metadata["processing"]["output_sha256"] = hashlib.sha256(areas.read_bytes()).hexdigest()
