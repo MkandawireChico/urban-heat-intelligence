@@ -768,3 +768,11 @@ The observation-review integrity panel now exposes expandable attachment excepti
 - The observation workspace now recomputes content-integrity category totals and repeated-checksum counts from attachment rows before rendering the global report.
 - Per-row duplicate-checksum flags are checked against the full checksum frequency inventory. Summary/detail mismatches stop report acceptance.
 - Backend and frontend contracts were inspected together. Automated tests, browser verification and deployment remain deferred until the feature-development phase is complete.
+
+
+### 20 December 2026: Evidence recovery object inventory
+
+- The evidence-backup recovery assessment now lists unreferenced content-addressed object files and their combined byte size.
+- Recovery summaries include the unreferenced-object count and bytes. These files are reported separately and do not count as attachment records or block staging by themselves.
+- Added regression coverage for a backup containing an object without a metadata row. The test has not been run.
+- Review the inventory before any cleanup. Cleanup remains explicit and age-gated. Backup verification and staged restore still do not establish production recovery or durable deployment storage.
