@@ -110,6 +110,15 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
             },
             {
                 "type": "Feature",
+                "id": "node/108",
+                "properties": {
+                    "osm_reference": "node/108",
+                    "tags": {"amenity": "library"},
+                },
+                "geometry": {"type": "Point", "coordinates": [35.0, -15.72]},
+            },
+            {
+                "type": "Feature",
                 "id": "node/104",
                 "properties": {
                     "osm_reference": "node/104",
@@ -221,6 +230,8 @@ def test_osm_area_indicators_calculate_building_road_and_amenity_metrics(
     assert report["planning_area_coverage_status"] == "complete_within_osm_study_boundary"
     assert report["planning_area_coverage_fraction"] == pytest.approx(1.0)
     assert records["A"]["mapped_building_count"] == 1
+    assert records["A"]["mapped_amenity_counts_by_type"] == {"school": 1}
+    assert records["B"]["mapped_amenity_counts_by_type"] == {"clinic": 1}
     assert records["A"]["osm_completeness_status"] == "unknown_volunteered_geographic_information"
     assert records["A"]["mapped_landuse_polygon_area_m2_by_type"]["grass"] > 0
     assert records["B"]["mapped_natural_polygon_area_m2_by_type"]["wood"] > 0
