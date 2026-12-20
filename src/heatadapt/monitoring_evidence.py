@@ -1493,7 +1493,9 @@ def inspect_and_cleanup_evidence_storage(
             if path.is_symlink() or not path.is_file():
                 continue
             relative = path.relative_to(objects_root).as_posix()
-            is_temporary = path.name.endswith(".tmp") and path.name.startswith(".")
+            is_temporary = re.fullmatch(
+                r"\\.[0-9a-f]{64}\\.[0-9a-f]{32}\\.tmp", path.name
+            ) is not None
             is_unreferenced_object = relative not in referenced and re.fullmatch(
                 r"[0-9a-f]{2}/[0-9a-f]{64}", relative
             ) is not None
