@@ -199,7 +199,8 @@ export default function InterventionMonitoringWorkbench() {
 
   const [currentVersion, setCurrentVersion] = useState<number | null>(null);
   const [currentHash, setCurrentHash] = useState("");
-  const [auditHistory, setAuditHistory] = useState<HistoryEvent[]>([]);\n  const [auditVerified, setAuditVerified] = useState<boolean | null>(null);
+  const [auditHistory, setAuditHistory] = useState<HistoryEvent[]>([]);
+  const [auditVerified, setAuditVerified] = useState<boolean | null>(null);
   const [storageError, setStorageError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -439,12 +440,13 @@ export default function InterventionMonitoringWorkbench() {
       fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/history`),
     ]);
     if (!recordResponse.ok || !historyResponse.ok) return;
-    const record = await recordResponse.json() as MonitoringRecord;
-    const audit = await historyResponse.json() as { verified: boolean; events: HistoryEvent[] };
+    const record = validateMonitoringRecord(await recordResponse.json() as unknown);
+    const audit = validateMonitoringHistory(await historyResponse.json() as unknown, record.plan_id, record.version, record.record_hash);
     setAssessment(record.assessment);
     setCurrentVersion(record.version);
     setCurrentHash(record.record_hash);
     setAuditHistory(audit.events);
+    setAuditVerified(audit.verified);
     if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
   }
 
