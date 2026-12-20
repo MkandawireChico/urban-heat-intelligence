@@ -118,7 +118,7 @@ def assess_landsat_scene_quality(
                 reasons.append("invalid_output_filename")
                 raster_path = sidecar_path.parent / "__invalid_output__"
             else:
-                raster_path = sidecar_path.parent / output_file
+                raster_path = (sidecar_path.parent / output_file).resolve()
                 if not raster_path.is_file():
                     reasons.append("processed_raster_missing")
                 elif not isinstance(output_hash, str) or _sha256(raster_path) != output_hash:
