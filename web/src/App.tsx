@@ -104,6 +104,24 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
     return rank(a.dataset_id) - rank(b.dataset_id);
   });
   const visible = showAll ? ordered : ordered.slice(0, 4);
+  function exportReadinessSnapshot() {
+    const snapshot = {
+      exported_at: new Date().toISOString(),
+      export_type: "source_readiness_snapshot",
+      source: "/api/v1/data-readiness",
+      readiness: payload,
+      interpretation: "Acquisition and metadata-review states do not certify source authority, completeness or analytical suitability.",
+    };
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "urban-heat-data-readiness.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
   const statusMap = {
     planned: "pending",
     assessed: "pending",
@@ -117,7 +135,7 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
       <div className="readiness-copy"><strong>{item.title}</strong><span>{item.note}</span></div>
       <StatusPill status={statusMap[item.status]}>{item.readiness_label}</StatusPill>
     </div>)}</div>
-    <div className="readiness-foot"><span className="readiness-count">{payload.verified_sources} verified · {payload.total_sources} registered sources</span><div className="progress-track"><span style={{width:`${payload.total_sources ? (payload.verified_sources / payload.total_sources) * 100 : 0}%`}}/></div></div>
+    <div className="readiness-foot"><span className="readiness-count">{payload.verified_sources} verified · {payload.total_sources} registered sources</span><div className="progress-track"><span style={{width:`${payload.total_sources ? (payload.verified_sources / payload.total_sources) * 100 : 0}%`}}/></div><button className="readiness-export" onClick={exportReadinessSnapshot}><Download size={13}/> Export readiness JSON</button></div>
   </>;
 }
 type DashboardScreeningRecord = {
