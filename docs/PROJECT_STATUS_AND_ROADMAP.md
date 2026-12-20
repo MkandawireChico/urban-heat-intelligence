@@ -762,3 +762,9 @@ The observation-review integrity panel now exposes expandable attachment excepti
 - Exposed the evidence download SHA-256 and evidence-state response headers through the API CORS middleware so browser clients can read them across configured origins.
 - Extended the monitoring API download contract test to request the file with an allowed browser Origin and assert both headers are exposed.
 - Documented the CORS requirement. The test has been added but not run; integrated validation remains deferred.
+
+
+### 20 December 2026: Evidence-integrity detail reconciliation
+- The observation workspace now recomputes content-integrity category totals and repeated-checksum counts from attachment rows before rendering the global report.
+- Per-row duplicate-checksum flags are checked against the full checksum frequency inventory. Summary/detail mismatches stop report acceptance.
+- Backend and frontend contracts were inspected together. Automated tests, browser verification and deployment remain deferred until the feature-development phase is complete.
