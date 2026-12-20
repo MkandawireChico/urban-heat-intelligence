@@ -428,3 +428,6 @@ Class fractions describe the valid classified pixel area in a provisional planni
 
 
 The matching long-form CSV export is available at `GET /api/v1/worldcover-indicators.csv`. It emits one row per planning area and class, includes product edition, area, fraction, valid-pixel support and status, and returns ESA attribution and CC BY 4.0 headers. Formula-like planning-area identifiers are escaped for spreadsheet use.
+
+
+The matching NDVI CSV export is available at `GET /api/v1/vegetation-indicators.csv`. It includes mean, median, p10 and p90 NDVI, valid-pixel counts and fractions, scene ID, acquisition time and boundary checksum. Formula-like planning-area identifiers are escaped for spreadsheet use. Response headers identify Sentinel-2 Level-2A and state the index interpretation limit.
