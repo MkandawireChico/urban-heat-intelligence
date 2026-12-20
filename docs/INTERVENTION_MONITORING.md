@@ -21,6 +21,15 @@ Audit history is checked for contiguous versions, supported actions, chronologic
 
 The CSV report now uses spreadsheet-safe cell escaping, UTF-8 BOM and CRLF line endings. The JSON snapshot includes currently loaded monitoring plans, alert records and alert reviews, plus the selected plan's loaded audit events, current version and record hash, and API-reported chain verification status. Its scope statement identifies the loaded data included. The export does not infer impact, target attainment or health benefits.
 
+
+## Decision, evidence and feasibility cross-links
+
+When a monitoring plan includes a decision ID, the monitoring workspace resolves the current decision-register envelope before saving. It checks decision identity, version, SHA-256 record hash, geography boundary version and evidence-link structure. A boundary-version mismatch blocks the save. Evidence references are compared with the decision's evidence IDs; matched source versions and unmatched references are preserved in the monitoring JSON snapshot. Unmatched references are reported rather than silently treated as linked.
+
+The decision register also lists monitoring plans whose manifest carries its decision ID. The list shows plan ID, current version, site, indicator count and record-hash prefix. The link is a live lookup of the current monitoring register, not a new decision audit event.
+
+Feasibility assessment IDs are retained as operator-supplied references. The current feasibility assessment API returns a calculated result but does not expose a persistent lookup or versioned audit endpoint. The JSON export therefore labels the feasibility reference as operator_supplied_unverified; it must not be interpreted as a verified assessment record.
+
 ## Indicator design
 
 Each indicator is classified as an output or an outcome. An output records
