@@ -894,3 +894,4 @@ Before displaying these details, the browser validates required identifiers, cal
 
 The lists are diagnostic aids for triage. An attachment without a linked observation is an orphan reference, not proof of misconduct. Repeated checksums mean identical file bytes, not necessarily duplicate evidence. The report remains a point-in-time screening result with status `review_required`.
 
+For cross-origin deployments, the API exposes the `X-Content-SHA256` and `X-Evidence-Status` response headers through CORS. Browser clients need this explicit exposure to read the checksum and evidence state before accepting a downloaded file. The checksum comparison remains a byte-integrity check, not source authentication.
