@@ -10,6 +10,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -79,6 +80,8 @@ def download_worldcover_tiles(
             raise ValueError("WorldCover tile item ID is unsafe")
         if not isinstance(href, str) or not href.startswith("https://"):
             raise ValueError(f"WorldCover tile {item_id} lacks a trusted HTTPS asset URL")
+        if urlsplit(href).hostname != "ai4edataeuwest.blob.core.windows.net":
+            raise ValueError(f"WorldCover tile {item_id} is not hosted by the expected Planetary Computer storage account")
         target = destination / f"{item_id}.tif"
         if target.exists() and not force:
             raise FileExistsError(f"Tile exists: {target}; pass --force to replace")
@@ -91,8 +94,11 @@ def download_worldcover_tiles(
             with urllib.request.urlopen(request, timeout=timeout_seconds) as response, temporary.open("wb") as stream:
                 if response.status != 200:
                     raise ValueError(f"WorldCover server returned HTTP {response.status}")
-                if not response.geturl().startswith("https://"):
-                    raise ValueError("WorldCover download redirected to a non-HTTPS URL")
+                if (
+                    not response.geturl().startswith("https://")
+                    or urlsplit(response.geturl()).hostname != "ai4edataeuwest.blob.core.windows.net"
+                ):
+                    raise ValueError("WorldCover download redirected outside the expected HTTPS storage host")
                 declared = response.headers.get("Content-Length")
                 if declared and int(declared) > max_tile_bytes:
                     raise ValueError(f"WorldCover tile exceeds {max_tile_bytes} byte limit")
@@ -169,6 +175,8 @@ def clip_worldcover_mosaic(
         raise ValueError("Boundary geometry is invalid")
     paths: list[Path] = []
     for tile in manifest.get("tiles", []):
+        if not isinstance(tile, dict) or not isinstance(tile.get("file"), str) or Path(tile["file"]).name != tile["file"]:
+            raise ValueError("WorldCover manifest contains an unsafe tile filename")
         path = manifest_file.parent / tile["file"]
         if not path.is_file() or _sha256(path) != tile.get("sha256"):
             raise ValueError(f"WorldCover tile is missing or checksum-mismatched: {path.name}")
@@ -198,6 +206,9 @@ def clip_worldcover_mosaic(
                     reference_year=str(manifest["source"]["reference_year"]),
                     product_version=str(manifest["source"]["product_version"]),
                 )
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
     finally:
         for dataset in datasets:
             dataset.close()
