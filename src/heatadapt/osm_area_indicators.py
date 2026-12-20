@@ -87,6 +87,7 @@ def compile_osm_area_indicators(
     osm_metadata_path: str | Path,
     planning_areas_path: str | Path,
     planning_areas_metadata_path: str | Path,
+    osm_study_boundary_path: str | Path,
     *,
     id_field: str,
 ) -> dict[str, Any]:
@@ -100,12 +101,15 @@ def compile_osm_area_indicators(
     osm_sidecar = Path(osm_metadata_path)
     areas_file = Path(planning_areas_path)
     areas_sidecar = Path(planning_areas_metadata_path)
-    for path in (osm_file, areas_file):
+    osm_boundary_file = Path(osm_study_boundary_path)
+    for path in (osm_file, areas_file, osm_boundary_file):
         if not path.is_file():
             raise FileNotFoundError(path)
 
     osm_metadata = _validate_osm_provenance(osm_file, osm_sidecar)
     area_metadata = _validate_area_metadata(areas_file, areas_sidecar)
+    if osm_metadata["source"].get("boundary_sha256") != _sha256(osm_boundary_file):
+        raise ValueError("OSM study boundary checksum does not match the acquisition sidecar")
     osm_document = _read_feature_collection(osm_file, "OSM extract")
     area_document = _read_feature_collection(areas_file, "Planning-area boundary")
     if osm_document.get("crs") not in (None, {"type": "name", "properties": {"name": "urn:ogc:def:crs:OGC:1.3:CRS84"}}):
@@ -115,12 +119,21 @@ def compile_osm_area_indicators(
 
     areas = gpd.read_file(areas_file)
     osm = gpd.read_file(osm_file)
+    osm_boundary = gpd.read_file(osm_boundary_file)
     if areas.empty:
         raise ValueError("Planning-area boundary contains no features")
     if id_field not in areas.columns:
         raise ValueError(f"Planning-area identifier field is missing: {id_field}")
-    if areas.crs is None:
-        raise ValueError("Planning areas must declare a CRS")
+    if areas.crs is None or osm_boundary.crs is None:
+        raise ValueError("Planning areas and OSM study boundary must declare a CRS")
+    if osm_boundary.crs.to_epsg() != 4326 or len(osm_boundary) != 1:
+        raise ValueError("OSM study boundary must be one dissolved EPSG:4326 feature")
+    if (
+        osm_boundary.geometry.isna().any()
+        or osm_boundary.geometry.is_empty.any()
+        or (~osm_boundary.geometry.is_valid).any()
+    ):
+        raise ValueError("OSM study boundary geometry must be valid and non-empty")
     if areas.crs.to_epsg() != 4326:
         raise ValueError("Planning areas must use EPSG:4326")
     if osm.empty:
@@ -151,6 +164,7 @@ def compile_osm_area_indicators(
 
     area_projected = areas.to_crs("EPSG:6933")
     osm_projected = osm.to_crs("EPSG:6933")
+    study_boundary = osm_boundary.to_crs("EPSG:6933").geometry.iloc[0]
     osm_tags = list(osm_projected["tags"])
     osm_geometries = list(osm_projected.geometry)
     osm_refs = list(osm_projected["osm_reference"])
@@ -161,6 +175,11 @@ def compile_osm_area_indicators(
         area_km2 = float(polygon.area / 1_000_000)
         if not math.isfinite(area_km2) or area_km2 <= 0:
             raise ValueError(f"Planning area {identifiers.iloc[position]} has invalid area")
+        outside_area = polygon.difference(study_boundary).area
+        if outside_area / polygon.area > 0.000001:
+            raise ValueError(
+                f"Planning area {identifiers.iloc[position]} extends beyond the OSM study boundary"
+            )
 
         building_footprint_m2 = 0.0
         road_count = 0
@@ -229,6 +248,7 @@ def compile_osm_area_indicators(
             "osm_metadata_sha256": _sha256(osm_sidecar),
             "planning_areas_sha256": _sha256(areas_file),
             "planning_areas_metadata_sha256": _sha256(areas_sidecar),
+            "osm_study_boundary_sha256": _sha256(osm_boundary_file),
             "osm_base_timestamp": osm_metadata["source"].get("osm_base_timestamp"),
             "osm_attribution": "© OpenStreetMap contributors",
             "osm_licence": "Open Database License (ODbL)",
@@ -310,6 +330,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--osm-metadata", required=True, type=Path)
     parser.add_argument("--planning-areas", required=True, type=Path)
     parser.add_argument("--planning-areas-metadata", required=True, type=Path)
+    parser.add_argument("--osm-study-boundary", required=True, type=Path)
     parser.add_argument("--id-field", required=True)
     parser.add_argument("--json-output", required=True, type=Path)
     parser.add_argument("--csv-output", required=True, type=Path)
@@ -321,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
             args.osm_metadata,
             args.planning_areas,
             args.planning_areas_metadata,
+            args.osm_study_boundary,
             id_field=args.id_field,
         )
         write_osm_area_indicators(
