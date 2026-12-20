@@ -281,6 +281,9 @@ def compile_osm_area_indicators(
             "mapped_building_footprint_percent": (
                 building_coverage * 100 if building_coverage is not None else None
             ),
+            "building_footprint_overlap_flag": (
+                building_coverage is not None and building_coverage > 1.000001
+            ),
             "mapped_road_way_count": road_count,
             "mapped_road_length_km": road_length_m / 1000,
             "mapped_road_length_km_per_km2": _safe_ratio(
@@ -355,7 +358,7 @@ def compile_osm_area_indicators(
             ),
             (
                 "Features crossing planning-area boundaries can contribute clipped "
-                "building area and road length to more than one area."
+                "building area, mapped feature counts and road length to more than one area."
             ),
             (
                 "Amenity points are assigned to one area by representative-point "
