@@ -401,6 +401,12 @@ export default function InterventionMonitoringWorkbench() {
     for (const record of records) {
       const manifest = record.manifest;
       for (const indicator of record.assessment.indicators) {
+        const sourceIndicator = Array.isArray(manifest.indicators)
+          ? (manifest.indicators as Array<Record<string, unknown>>).find(item => item.indicator_id === indicator.indicator_id)
+          : undefined;
+        const sourceBaseline = sourceIndicator?.baseline && typeof sourceIndicator.baseline === "object"
+          ? sourceIndicator.baseline as Record<string, unknown>
+          : {};
         const observations = indicator.observations.length ? indicator.observations : [null];
         for (const observation of observations) {
           rows.push([
@@ -411,7 +417,7 @@ export default function InterventionMonitoringWorkbench() {
             Array.isArray(manifest.evidence_references) ? manifest.evidence_references.join(" | ") : "",
             indicator.indicator_id, indicator.name, indicator.indicator_type, indicator.unit,
             indicator.baseline.status, indicator.baseline.date ?? "",
-            indicator.baseline.value ?? "", String(indicator.baseline.source_reference ?? ""),
+            indicator.baseline.value ?? "", String(sourceBaseline.source_reference ?? ""),
             indicator.target.date, indicator.target.value, indicator.target.rationale,
             observation?.date ?? "", observation?.value ?? "",
             observation?.verification_status ?? "", observation?.source_reference ?? "",
