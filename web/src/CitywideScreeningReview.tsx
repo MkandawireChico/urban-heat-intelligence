@@ -40,9 +40,11 @@ type CitywideReport = {
     buffer_m?: number;
   };
   temperature_alignment?: {
-    valid_fraction?: number;
+    target_valid_fraction?: number;
     method?: string;
   };
+  minimum_lst_valid_fraction?: number;
+  minimum_population_support_fraction?: number;
   citywide_result?: CitywideResult | null;
   limitations?: string[];
 };
@@ -168,6 +170,7 @@ export default function CitywideScreeningReview() {
             <div><span>Population year</span><strong>{report.population?.year ?? "Not recorded"}</strong></div>
             <div><span>Analysis grid</span><strong>{report.grid?.resolution_m ?? "Not recorded"} m</strong></div>
             <div><span>Projected CRS</span><strong>{report.grid?.crs ?? "Not recorded"}</strong></div>
+            <div><span>Minimum population support</span><strong>{formatPercent(report.minimum_population_support_fraction)}</strong></div>
           </div>
 
           <div className="citywide-review-warning">
