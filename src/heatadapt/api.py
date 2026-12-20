@@ -1004,9 +1004,14 @@ def get_worldcover_indicators() -> dict[str, Any]:
         boundary_metadata = json.loads(boundary_metadata_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise HTTPException(status_code=422, detail="Active boundary metadata is unreadable") from error
-    registered_areas_hash = boundary_metadata.get("planning_areas", {}).get("output_sha256")
-    if not isinstance(registered_areas_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", registered_areas_hash):
+    if not isinstance(boundary_metadata, dict):
+        raise HTTPException(status_code=422, detail="Active boundary metadata must be a JSON object")
+    planning_area_metadata = boundary_metadata.get("planning_areas")
+    if not isinstance(planning_area_metadata, dict):
         raise HTTPException(status_code=503, detail="Active boundary metadata does not register a planning-area dataset")
+    registered_areas_hash = planning_area_metadata.get("output_sha256")
+    if not isinstance(registered_areas_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", registered_areas_hash):
+        raise HTTPException(status_code=503, detail="Active boundary metadata does not register a valid planning-area checksum")
     if provenance["planning_areas_sha256"] != registered_areas_hash:
         raise HTTPException(status_code=409, detail="WorldCover summary uses a different planning-area geometry version")
     if report["area_count"] < 1 or not report["area_id_field"].strip():
