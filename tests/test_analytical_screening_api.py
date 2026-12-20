@@ -119,3 +119,29 @@ def test_analytical_screening_api_rejects_duplicate_area_ids(
     response = TestClient(api.app).get("/api/v1/analytical-screening")
 
     assert response.status_code == 422
+
+
+def test_analytical_screening_csv_export_preserves_headers_and_null_cells(
+    monkeypatch, tmp_path
+) -> None:
+    from fastapi.testclient import TestClient
+
+    from heatadapt import api
+
+    boundary = tmp_path / "boundary.geojson"
+    boundary.write_text("boundary", encoding="utf-8")
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+    payload = _screening_payload(boundary_hash)
+    report = tmp_path / "screening.json"
+    report.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_analytical_screening_path", lambda: report)
+
+    response = TestClient(api.app).get("/api/v1/analytical-screening.csv")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert response.headers["x-screening-boundary-sha256"] == boundary_hash
+    assert "population_weighted_lst_celsius" in response.text
+    assert "A1,review_required,,," in response.text
+    assert "attachment;" in response.headers["content-disposition"]
