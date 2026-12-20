@@ -182,12 +182,12 @@ def prepare_boundary_archive(
             ],
             "attribution": metadata["attribution"],
         }
-    metadata["planning_areas"] = {
-        "output_path": str(planning_areas_output),
-        "metadata_path": str(planning_areas_metadata_path),
-        "feature_count": len(prepared_areas),
-        "output_sha256": planning_areas_hash,
-    }
+        metadata["planning_areas"] = {
+            "output_path": str(planning_areas_output),
+            "metadata_path": str(planning_areas_metadata_path),
+            "feature_count": len(prepared_areas),
+            "output_sha256": planning_areas_hash,
+        }
         temporary_metadata.write_text(
             json.dumps(metadata, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
