@@ -402,7 +402,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         screening?.area_id_field ?? vegetation?.area_id_field ?? "ID_",
       );
       const record = areaId ? recordsByArea.get(areaId) : undefined;
-      const vegetationRecord = vegetation?.records.find(row => row[vegetation.area_id_field] === areaId);
+      const vegetationAreaIdField = vegetation?.area_id_field;
+      const vegetationRecord = vegetationAreaIdField ? vegetation?.records.find(row => row[vegetationAreaIdField] === areaId) : undefined;
       const rawValue = metric === "boundary" ? null : metric === "ndvi_mean" ? vegetationRecord?.ndvi_mean : record?.[metric];
       const value = typeof rawValue === "number" && Number.isFinite(rawValue)
         ? rawValue
