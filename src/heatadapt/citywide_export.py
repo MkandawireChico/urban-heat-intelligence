@@ -75,9 +75,10 @@ def export_citywide_screening_report(
         or report.get("record_type") != "provisional_citywide_population_weighted_lst_screen"
     ):
         raise ValueError("Input is not a provisional city-wide screening report")
-    result = report.get("citywide_result")
-    if not isinstance(result, dict):
-        raise ValueError("Screening report has no city-wide result object")
+    result_value = report.get("citywide_result")
+    if result_value is not None and not isinstance(result_value, dict):
+        raise ValueError("Screening report city-wide result must be an object or null")
+    result = result_value or {}
 
     pdf_output.parent.mkdir(parents=True, exist_ok=True)
     csv_output.parent.mkdir(parents=True, exist_ok=True)
