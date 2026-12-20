@@ -128,3 +128,12 @@ The CSV export serialises dictionary-valued tag summaries as JSON text in their 
 Publication does not establish OSM completeness, source authority, local service quality, building occupancy, road condition, accessibility, heat exposure or health risk. Zero mapped features must not be interpreted as zero real-world features. OSM context indicators are not included in the analytical screening report's boundary or population/LST readiness status. They remain a separate contextual evidence layer pending independent source and geographic review.
 
 Automated API contract tests have been added for report availability, boundary mismatch, completeness-state enforcement and CSV attribution. Execution remains deferred until the integrated verification phase.
+
+
+### OpenStreetMap geometry overlays
+
+The spatial map also exposes an optional OSM overlay selector for mapped building footprints, roads and amenity points/ways. The map requests `GET /api/v1/osm-context-geometry`; the API reads the default `data/raw/blantyre_osm_context.geojson` and its adjacent `.geojson.json` acquisition sidecar. Set `HEATADAPT_OSM_CONTEXT_EXTRACT_PATH` to use a different extract location.
+
+The API withholds the geometry when the extract or sidecar is missing (503), malformed or checksum-inconsistent (422), or associated with a different active boundary checksum (409). The frontend validates GeoJSON geometry types, finite WGS84 coordinates, OSM attribution and licence before drawing an overlay. Building polygons, road lines and amenity points/ways are drawn above the planning boundary. Overlay counts refer only to returned mapped features.
+
+The map does not infer unmapped objects, service access, road quality, occupancy or heat risk. OSM feature absence is not evidence of real-world absence. The provisional 2018 World Bank boundary remains non-authoritative. The overlay is hidden until a locally acquired extract and matching sidecar exist. OSM geometry is not part of the Landsat/WorldPop analytical screening report.
