@@ -140,7 +140,8 @@ function percentageText(value: unknown): string {
 export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "population" }) {
   const [payload, setPayload] = useState<ScreeningPayload | null>(null);
   const [message, setMessage] = useState("Loading validated analytical screening records…");
-  const [query, setQuery] = useState("");\n  const [retryKey, setRetryKey] = useState(0);
+  const [query, setQuery] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
