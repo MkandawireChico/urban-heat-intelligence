@@ -940,7 +940,11 @@ def get_vegetation_indicators() -> dict[str, Any]:
         elif (
             row.get("status") != "review_required"
             or any(value is None for value in statistics.values())
-            or not statistics["ndvi_p10"] <= statistics["ndvi_median"] <= statistics["ndvi_p90"]
+            or not (
+                float(statistics["ndvi_p10"])
+                <= float(statistics["ndvi_median"])
+                <= float(statistics["ndvi_p90"])
+            )
         ):
             raise HTTPException(status_code=422, detail="Vegetation statistics or pixel support do not reconcile")
         identifiers.append(identifier)
