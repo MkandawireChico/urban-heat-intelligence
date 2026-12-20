@@ -27,7 +27,7 @@ type MonitoringLink = {
   plan_id: string;
   version: number;
   record_hash: string;
-  manifest: { decision_id?: string | null; site_id?: string; feasibility_assessment_id?: string; evidence_references?: string[] };
+  manifest: { decision_id?: string | null; site_id?: string; feasibility_assessment_id?: string; boundary_version?: string; evidence_references?: string[] };
   assessment: { site_id?: string; indicators?: unknown[]; status?: string };
 };
 
@@ -46,9 +46,20 @@ function validateMonitoringLinks(value: unknown): MonitoringLink[] {
     if (typeof item.plan_id !== "string" || !item.plan_id.trim() ||
       !Number.isInteger(item.version) || (item.version as number) < 1 ||
       typeof item.record_hash !== "string" || !/^[a-f0-9]{64}$/i.test(item.record_hash) ||
-      !manifest || !assessment || !Array.isArray(assessment.indicators) ||
+      !manifest || manifest.plan_id !== item.plan_id || !assessment ||
+      assessment.plan_id !== item.plan_id || !Array.isArray(assessment.indicators) ||
+      typeof manifest.intervention_id !== "string" || !manifest.intervention_id.trim() ||
+      typeof manifest.site_id !== "string" || !manifest.site_id.trim() ||
+      typeof manifest.geography !== "string" || !manifest.geography.trim() ||
+      typeof manifest.boundary_version !== "string" || !manifest.boundary_version.trim() ||
+      typeof manifest.feasibility_assessment_id !== "string" || !manifest.feasibility_assessment_id.trim() ||
+      !Array.isArray(manifest.evidence_references) ||
+      !manifest.evidence_references.every(reference => typeof reference === "string" && reference.trim()) ||
       (manifest.decision_id !== null && manifest.decision_id !== undefined && typeof manifest.decision_id !== "string")) {
-      throw new Error(`Monitoring record ${index + 1} has invalid link metadata.`);
+      throw new Error(`Monitoring record ${index + 1} has invalid identity or cross-reference metadata.`);
+    }
+    if (new Set(manifest.evidence_references as string[]).size !== (manifest.evidence_references as string[]).length) {
+      throw new Error(`Monitoring record ${index + 1} contains duplicate evidence references.`);
     }
     return item as unknown as MonitoringLink;
   });
@@ -411,7 +422,8 @@ export default function DecisionLogWorkbench() {
           {monitoringLinks.filter(link => link.manifest.decision_id === item.decision_id).length > 0 && <div className="decision-monitoring-links">
             <b>Linked monitoring plans</b>
             {monitoringLinks.filter(link => link.manifest.decision_id === item.decision_id).map(link => <span key={link.plan_id}>
-              {link.plan_id} · v{link.version} · {link.assessment.site_id ?? link.manifest.site_id ?? "site unavailable"} · {link.assessment.indicators?.length ?? 0} indicators · {link.record_hash.slice(0, 12)}…
+              {link.plan_id} · v{link.version} · {link.manifest.site_id} · {link.assessment.indicators?.length ?? 0} indicators
+              <small>Boundary {link.manifest.boundary_version === item.record.geography.boundary_version ? "matches decision" : `differs from decision (${link.manifest.boundary_version})`} · feasibility ref {link.manifest.feasibility_assessment_id} · {link.manifest.evidence_references?.length ?? 0} evidence refs · SHA-256 {link.record_hash.slice(0, 12)}…</small>
             </span>)}
           </div>}
         </div>
