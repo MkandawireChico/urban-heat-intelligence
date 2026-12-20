@@ -91,7 +91,7 @@ def download_worldcover_tiles(
             raise ValueError("WorldCover tile item ID is unsafe")
         parsed_href = urlsplit(href) if isinstance(href, str) else None
         expected_asset = re.fullmatch(
-            r"/v200/2021/map/ESA_WorldCover_10m_2021_v200_[NS]\d{2}[EW]\d{3}_Map\.tif",
+            r"/v200/2021/map/ESA_WorldCover_10m_2021_v200_([NS]\d{2}[EW]\d{3})_Map\.tif",
             parsed_href.path if parsed_href else "",
         )
         tile_code = expected_asset.group(1) if expected_asset else None
