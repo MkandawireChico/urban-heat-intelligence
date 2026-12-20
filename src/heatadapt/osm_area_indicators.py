@@ -283,10 +283,7 @@ def write_osm_area_indicators(
             json.dumps(report, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
-        fields = [
-            key for key, value in report["records"][0].items()
-            if not isinstance(value, (dict, list))
-        ]
+        fields = list(report["records"][0].keys())
         with csv_temp.open("w", newline="", encoding="utf-8") as stream:
             writer = csv.DictWriter(stream, fieldnames=fields)
             writer.writeheader()
