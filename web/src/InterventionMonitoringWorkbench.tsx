@@ -688,6 +688,7 @@ export default function InterventionMonitoringWorkbench() {
     };
     try {
       setDecisionLinkSnapshot(null);
+      if (new Set(evidenceReferences).size !== evidenceReferences.length) throw new Error("Evidence references must be unique. Remove duplicate IDs or source references.");
       const decisionLink = decisionId.trim()
         ? await resolveDecisionLink(decisionId.trim(), boundaryVersion.trim(), evidenceReferences)
         : null;
@@ -819,7 +820,7 @@ export default function InterventionMonitoringWorkbench() {
         <label className="quality-field-wide">Evidence references <span className="field-optional">One reference per line</span><textarea rows={2} value={evidenceRefs} onChange={event => { setEvidenceRefs(event.target.value); setDecisionLinkSnapshot(null); }} placeholder="Evidence register IDs or source references"/></label>
       </div></div>
       {decisionLinkSnapshot && <div className="quality-caveat" role="status"><ShieldAlert size={16}/><span>{decisionLinkSnapshot.status === "resolved"
-        ? `Decision ${decisionLinkSnapshot.decision_id} resolved at version ${decisionLinkSnapshot.decision_version}. ${decisionLinkSnapshot.matched_evidence_references?.length ?? 0} evidence reference(s) matched; ${decisionLinkSnapshot.unmatched_evidence_references?.length ?? 0} are absent from the decision record; ${decisionLinkSnapshot.version_mismatches?.length ?? 0} have version conflicts; ${decisionLinkSnapshot.missing_from_evidence_register?.length ?? 0} are absent from the evidence register; ${decisionLinkSnapshot.missing_decision_backlinks?.length ?? 0} lack a reciprocal decision link. Matched records are cross-referenced, not independently appraised.`
+        ? <><strong>Decision cross-reference resolved</strong> · {decisionLinkSnapshot.decision_id} v{decisionLinkSnapshot.decision_version} · {decisionLinkSnapshot.decision_title}. {decisionLinkSnapshot.matched_evidence_references?.length ?? 0} evidence refs match both registers; {decisionLinkSnapshot.unmatched_evidence_references?.length ?? 0} are absent from the decision record; {decisionLinkSnapshot.version_mismatches?.length ?? 0} have version conflicts; {decisionLinkSnapshot.missing_from_evidence_register?.length ?? 0} are absent from the evidence register; {decisionLinkSnapshot.missing_decision_backlinks?.length ?? 0} lack a reciprocal decision link. {decisionLinkSnapshot.matched_evidence_references?.filter(item => item.review_status !== "appraised").length ?? 0} matched sources are not appraised. This checks references and versions, not source validity or decision approval.</>
         : `Decision link unavailable: ${decisionLinkSnapshot.reason ?? "No verification details."}`}</span></div>}
       <div className="quality-form-section"><h3>Primary indicator</h3><div className="quality-fields">
         <label>Indicator ID<input required value={indicatorId} onChange={event => setIndicatorId(event.target.value)}/></label>
