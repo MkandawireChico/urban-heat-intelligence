@@ -1373,6 +1373,18 @@ def restore_evidence_backup_to_staging(
             ).fetchall()
         finally:
             connection.close()
+        referenced_storage_keys = {row["storage_key"] for row in rows}
+        unreferenced_object_files: list[str] = []
+        unreferenced_object_bytes = 0
+        objects_root = temporary / "objects"
+        if objects_root.is_dir():
+            for object_path in sorted(objects_root.rglob("*")):
+                if object_path.is_symlink() or not object_path.is_file():
+                    continue
+                storage_key = object_path.relative_to(objects_root).as_posix()
+                if storage_key not in referenced_storage_keys:
+                    unreferenced_object_files.append(storage_key)
+                    unreferenced_object_bytes += object_path.stat().st_size
         events_by_attachment: dict[str, list[Any]] = {}
         for event in events:
             events_by_attachment.setdefault(event["attachment_id"], []).append(event)
@@ -1428,12 +1440,16 @@ def restore_evidence_backup_to_staging(
         "attachment_objects_checked": checked_objects,
         "attachment_metadata_chains_verified": checked_objects,
         "orphan_metadata_event_attachments": orphan_event_ids,
+        "unreferenced_object_files": unreferenced_object_files,
+        "unreferenced_object_bytes": unreferenced_object_bytes,
         "observation_link_assessment": observation_link_assessment,
         "recovery_summary": {
             "overall_status": "staged_restore_verified",
             "evidence_backup_status": staged_verification["status"],
             "attachment_objects_checked": checked_objects,
             "attachment_metadata_chains_verified": checked_objects,
+            "unreferenced_object_count": len(unreferenced_object_files),
+            "unreferenced_object_bytes": unreferenced_object_bytes,
             "monitoring_link_status": observation_link_assessment["status"],
             "monitoring_plans_checked": observation_link_assessment["monitoring_plans_checked"],
             "monitoring_events_checked": observation_link_assessment["monitoring_events_checked"],
