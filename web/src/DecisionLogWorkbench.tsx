@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, Clock3, FilePlus2, History, RefreshCw, ShieldCheck } from "lucide-react";
 
@@ -73,6 +73,8 @@ export default function DecisionLogWorkbench() {
   const [boundaryVersion, setBoundaryVersion] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [history, setHistory] = useState<History | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const historyRequestId = useRef(0);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -117,15 +119,22 @@ export default function DecisionLogWorkbench() {
   }
 
   async function viewHistory(decisionId: string) {
+    const requestId = ++historyRequestId.current;
     setSelected(decisionId);
     setHistory(null);
+    setHistoryLoading(true);
     setError("");
     try {
       const response = await fetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}/history`);
       if (!response.ok) throw new Error("Decision history is unavailable.");
-      setHistory(await response.json() as History);
+      const loadedHistory = await response.json() as History;
+      if (requestId === historyRequestId.current) setHistory(loadedHistory);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to load decision history.");
+      if (requestId === historyRequestId.current) {
+        setError(caught instanceof Error ? caught.message : "Unable to load decision history.");
+      }
+    } finally {
+      if (requestId === historyRequestId.current) setHistoryLoading(false);
     }
   }
 
@@ -200,6 +209,7 @@ export default function DecisionLogWorkbench() {
         <button type="button" onClick={() => void viewHistory(item.decision_id)}><History size={14}/> Audit history</button>
       </article>)}</div>
     </section>
+    {historyLoading && <p className="decision-empty" role="status">Loading audit history…</p>}
     {history && <section className="decision-history">
       <div className="decision-list-heading"><div><h3>Audit history · {history.decision_id}</h3><p>Append-only version events and integrity check.</p></div><div className="decision-history-actions"><button type="button" className="decision-refresh" onClick={() => downloadHistory("csv")}>Export CSV</button><button type="button" className="decision-refresh" onClick={() => downloadHistory("json")}>Export JSON</button><span className={history.verified ? "decision-verified" : "decision-unverified"}>{history.verified ? "Chain verified" : "Verification failed"}</span></div></div>
       {history.events.map(event => {
