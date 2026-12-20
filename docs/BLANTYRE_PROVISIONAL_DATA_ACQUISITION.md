@@ -223,6 +223,7 @@ The compiler verifies the OSM extract checksum, ODbL licence and attribution, pl
 The report contains:
 - Planning-area polygon area in square kilometres, calculated in local UTM zone 36S (EPSG:32736).
 - Unique mapped OSM object count and count per square kilometre, counting each object once even when multiple tags are present.
+- Unique mapped OSM object count and count per square kilometre, counting each object once even when multiple tags are present.
 - Mapped building count, count per square kilometre, clipped footprint area and footprint share.
 - Mapped road-way count, clipped road length and road length per square kilometre.
 - Mapped amenity count, count per square kilometre and counts by amenity type.
