@@ -373,11 +373,17 @@ def compile_worldcover_area_summary(
                 window_transform = raster.transform
                 inside = np.zeros((0, 0), dtype=bool)
             data = np.asarray(values[0].data)
+            nodata_mask = inside & np.ma.getmaskarray(values[0])
+            unsupported_mask = inside & ~np.ma.getmaskarray(values[0]) & ~np.isin(data, list(CLASS_LEGEND))
             valid = inside & ~np.ma.getmaskarray(values[0]) & np.isin(data, list(CLASS_LEGEND))
             class_areas: dict[str, float] = {str(code): 0.0 for code in CLASS_LEGEND}
             valid_area = 0.0
-            rows, cols = np.where(valid)
-            for row in np.unique(rows):
+            valid_pixel_count = 0
+            # Iterate once over rows with support. Avoid repeatedly scanning a
+            # full-length np.where index array for every raster row.
+            for row in np.flatnonzero(valid.any(axis=1)):
+                row_valid = valid[row]
+                row_values = data[row, row_valid]
                 y_top = window_transform.f + row * window_transform.e
                 y_bottom = y_top + window_transform.e
                 x_left = window_transform.c
@@ -387,22 +393,25 @@ def compile_worldcover_area_summary(
                     [y_top, y_top, y_bottom, y_bottom],
                 )
                 cell_area = abs(pixel_area)
-                row_mask = rows == row
-                row_values = data[row, cols[row_mask]]
                 for code in CLASS_LEGEND:
                     class_areas[str(code)] += cell_area * int(np.count_nonzero(row_values == code))
                 valid_area += cell_area * len(row_values)
+                valid_pixel_count += len(row_values)
             fractions = {code: (area / valid_area if valid_area else None) for code, area in class_areas.items()}
+            polygon_pixel_count = int(inside.sum())
+            nodata_pixel_count = int(nodata_mask.sum())
+            unsupported_pixel_count = int(unsupported_mask.sum())
             output_records.append({
                 area_id_field: area_id,
                 "valid_classified_area_km2": valid_area / 1_000_000,
                 "class_area_km2": {code: area / 1_000_000 for code, area in class_areas.items()},
                 "class_fraction": fractions,
-                "valid_pixel_count": int(valid.sum()),
-                "unclassified_pixel_count": int((inside & ~valid).sum()),
-                "polygon_pixel_count": int(inside.sum()),
-                "valid_pixel_fraction": int(valid.sum()) / int(inside.sum()) if inside.any() else None,
-                "status": "review_required" if valid.any() else "no_valid_land_cover_pixels",
+                "valid_pixel_count": valid_pixel_count,
+                "nodata_pixel_count": nodata_pixel_count,
+                "unsupported_class_pixel_count": unsupported_pixel_count,
+                "polygon_pixel_count": polygon_pixel_count,
+                "valid_pixel_fraction": valid_pixel_count / polygon_pixel_count if polygon_pixel_count else None,
+                "status": "review_required" if valid_pixel_count else "no_valid_land_cover_pixels",
             })
     ids = [row[area_id_field] for row in output_records]
     if len(ids) != len(set(ids)):
