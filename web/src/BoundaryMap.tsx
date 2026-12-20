@@ -582,6 +582,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     {isLandCoverMetric && <p className="map-indicator-caveat">
       {landCover ? `ESA WorldCover ${landCover.reference_year} ${landCover.product_version}. Map values show class share of valid classified area, not current field conditions. Global validation does not establish local Blantyre accuracy.` : landCoverMessage}
     </p>}
+    {landCover && <p className="map-indicator-caveat"><a href={`${API_BASE}/api/v1/worldcover-indicators.csv`}>Download all planning-area class proportions (CSV)</a></p>}
     {metricSelected && <p className="map-indicator-caveat">Relative colour scale only. Values are descriptive screening indicators, not heat-risk classes or priority rankings.</p>}
   </div>;
 }
