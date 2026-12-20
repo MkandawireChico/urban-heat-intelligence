@@ -1,0 +1,157 @@
+import { useEffect, useMemo, useState } from "react";
+import { AlertCircle, Download, Search, ShieldCheck } from "lucide-react";
+
+type ScreeningRecord = {
+  record_status?: string;
+  population_estimate_people?: number | null;
+  population_valid_fraction?: number | null;
+  population_weighted_lst_celsius?: number | null;
+  represented_population_people?: number | null;
+  population_support_fraction?: number | null;
+  lst_mean_celsius?: number | null;
+  lst_median_celsius?: number | null;
+  lst_p10_celsius?: number | null;
+  lst_p90_celsius?: number | null;
+  lst_valid_fraction?: number | null;
+  [key: string]: unknown;
+};
+type ScreeningPayload = {
+  record_type: "ward_level_analytical_screening_dataset";
+  overall_status: "ready_for_review" | "review_required" | "hold";
+  area_count: number;
+  area_id_field: string;
+  records: ScreeningRecord[];
+  limitations: string[];
+};
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+
+function numberText(value: unknown, digits = 0): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "Not available";
+  return new Intl.NumberFormat("en", {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits,
+  }).format(value);
+}
+
+function temperatureText(value: unknown): string {
+  return typeof value === "number" && Number.isFinite(value)
+    ? `${numberText(value, 1)} °C`
+    : "Not available";
+}
+
+function percentageText(value: unknown): string {
+  return typeof value === "number" && Number.isFinite(value)
+    ? `${numberText(value * 100, 1)}%`
+    : "Not available";
+}
+
+export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "population" }) {
+  const [payload, setPayload] = useState<ScreeningPayload | null>(null);
+  const [message, setMessage] = useState("Loading validated analytical screening records…");
+  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/v1/analytical-screening`)
+      .then(async response => {
+        if (!response.ok) {
+          const detail = response.status === 503
+            ? "No compiled analytical screening report is published."
+            : response.status === 409
+              ? "The report uses a different boundary version and has been withheld."
+              : response.status === 422
+                ? "The published report failed validation and has been withheld."
+                : "The analytical screening service is unavailable.";
+          throw new Error(detail);
+        }
+        return response.json() as Promise<ScreeningPayload>;
+      })
+      .then(data => { if (active) setPayload(data); })
+      .catch(error => {
+        if (active) setMessage(error instanceof Error ? error.message : "The analytical screening service is unavailable.");
+      });
+    return () => { active = false; };
+  }, []);
+
+  const records = useMemo(() => {
+    if (!payload) return [];
+    return payload.records
+      .map(record => ({ ...record, areaId: record[payload.area_id_field] }))
+      .filter(record => typeof record.areaId === "string")
+      .sort((a, b) => String(a.areaId).localeCompare(String(b.areaId)));
+  }, [payload]);
+
+  const filtered = records.filter(record =>
+    String(record.areaId).toLowerCase().includes(query.trim().toLowerCase())
+  );
+  const withTemperature = records.filter(record =>
+    typeof record.lst_mean_celsius === "number" && Number.isFinite(record.lst_mean_celsius)
+  ).length;
+  const withPopulation = records.filter(record =>
+    typeof record.population_estimate_people === "number" && Number.isFinite(record.population_estimate_people)
+  ).length;
+  const withWeighted = records.filter(record =>
+    typeof record.population_weighted_lst_celsius === "number" && Number.isFinite(record.population_weighted_lst_celsius)
+  ).length;
+
+  if (!payload) {
+    return <section className="panel spatial-screening-state">
+      <AlertCircle size={20}/>
+      <h2>Analytical records unavailable</h2>
+      <p>{message}</p>
+      <p>Source readiness does not imply processed measurements. No values are estimated in the browser.</p>
+    </section>;
+  }
+
+  return <section className="panel spatial-screening-workbench">
+    <div className="spatial-screening-heading">
+      <div>
+        <h2>{mode === "heat" ? "Surface temperature indicators" : "Population and exposure indicators"}</h2>
+        <p>{mode === "heat"
+          ? "Descriptive Landsat surface-temperature statistics by supplied planning area."
+          : "Modelled population estimates and population-weighted satellite surface temperature by supplied planning area."}</p>
+      </div>
+      <a className="spatial-screening-export" href={`${API_BASE}/api/v1/analytical-screening.csv`}><Download size={14}/> Export CSV</a>
+    </div>
+    <div className="spatial-screening-status"><ShieldCheck size={15}/><span>{payload.area_count} areas · {payload.overall_status.replaceAll("_", " ")} · values are screening indicators</span></div>
+    <div className="spatial-screening-summary">
+      <div><small>Areas in report</small><strong>{numberText(payload.area_count)}</strong></div>
+      <div><small>Areas with valid LST</small><strong>{numberText(withTemperature)}</strong></div>
+      <div><small>{mode === "heat" ? "Areas with population-weighted LST" : "Areas with modelled population"}</small><strong>{numberText(mode === "heat" ? withWeighted : withPopulation)}</strong></div>
+    </div>
+    <label className="spatial-screening-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Filter by area ID" aria-label="Filter areas by identifier"/></label>
+    <div className="spatial-screening-table-wrap">
+      <table className="spatial-screening-table">
+        <thead><tr>
+          <th>Area ID</th>
+          {mode === "heat" ? <>
+            <th>Mean LST</th><th>Median LST</th><th>P10–P90</th><th>Valid coverage</th>
+          </> : <>
+            <th>Population estimate</th><th>Population-weighted LST</th><th>Represented population</th><th>Population support</th>
+          </>}
+          <th>Status</th>
+        </tr></thead>
+        <tbody>{filtered.map(record => <tr key={String(record.areaId)}>
+          <td>{String(record.areaId)}</td>
+          {mode === "heat" ? <>
+            <td>{temperatureText(record.lst_mean_celsius)}</td>
+            <td>{temperatureText(record.lst_median_celsius)}</td>
+            <td>{record.lst_p10_celsius == null || record.lst_p90_celsius == null
+              ? "Not available"
+              : `${numberText(record.lst_p10_celsius, 1)}–${numberText(record.lst_p90_celsius, 1)} °C`}</td>
+            <td>{percentageText(record.lst_valid_fraction)}</td>
+          </> : <>
+            <td>{numberText(record.population_estimate_people)}</td>
+            <td>{temperatureText(record.population_weighted_lst_celsius)}</td>
+            <td>{numberText(record.represented_population_people)}</td>
+            <td>{percentageText(record.population_support_fraction)}</td>
+          </>}
+          <td><span className={`spatial-record-status spatial-record-status--${String(record.record_status ?? "unknown")}`}>{String(record.record_status ?? "Not supplied").replaceAll("_", " ")}</span></td>
+        </tr>)}</tbody>
+      </table>
+      {filtered.length === 0 && <p className="spatial-screening-empty">No area identifiers match your filter.</p>}
+    </div>
+    <div className="spatial-screening-limitations">{payload.limitations.join(" ")}</div>
+  </section>;
+}
