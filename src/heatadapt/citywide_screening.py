@@ -48,6 +48,7 @@ def run_citywide_population_weighted_lst(
     minimum_lst_valid_fraction: float,
     target_crs: str = "EPSG:32736",
     resolution_m: float = 100.0,
+    buffer_m: float = 200.0,
     force: bool = False,
 ) -> dict[str, Any]:
     """Align WorldPop and reviewed LST to a 100 m grid and compute one city result.
@@ -68,6 +69,8 @@ def run_citywide_population_weighted_lst(
         raise ValueError("minimum_lst_valid_fraction must be greater than 0 and at most 1")
     if not math.isfinite(resolution_m) or resolution_m <= 0:
         raise ValueError("resolution_m must be finite and positive")
+    if not math.isfinite(buffer_m) or buffer_m < 0:
+        raise ValueError("buffer_m must be finite and non-negative")
     paths = [
         boundary,
         population,
@@ -125,9 +128,10 @@ def run_citywide_population_weighted_lst(
         raise ValueError("Composite report checksum does not match median LST raster")
 
     output_root.mkdir(parents=True, exist_ok=True)
-    grid_path = output_root / f"blantyre_analysis_grid_{int(resolution_m)}m.tif"
-    aligned_population_path = output_root / f"worldpop_aligned_{int(resolution_m)}m.tif"
-    aligned_lst_path = output_root / f"landsat_lst_aligned_{int(resolution_m)}m.tif"
+    resolution_label = f"{resolution_m:g}".replace(".", "p")
+    grid_path = output_root / f"blantyre_analysis_grid_{resolution_label}m.tif"
+    aligned_population_path = output_root / f"worldpop_aligned_{resolution_label}m.tif"
+    aligned_lst_path = output_root / f"landsat_lst_aligned_{resolution_label}m.tif"
     generated_paths = {
         grid_path.resolve(),
         grid_path.with_suffix(grid_path.suffix + ".json").resolve(),
@@ -145,6 +149,7 @@ def run_citywide_population_weighted_lst(
         grid_path,
         target_crs=target_crs,
         resolution_m=resolution_m,
+        buffer_m=buffer_m,
         force=force,
     )
     population_alignment = align_population_raster_to_grid(
@@ -220,6 +225,7 @@ def run_citywide_population_weighted_lst(
             "sha256": _sha256(grid_path),
             "crs": target_crs,
             "resolution_m": resolution_m,
+            "buffer_m": buffer_m,
             "report": grid_report,
         },
         "population_alignment": population_alignment,
@@ -260,6 +266,7 @@ def main() -> int:
     parser.add_argument("--minimum-lst-valid-fraction", type=float, required=True)
     parser.add_argument("--target-crs", default="EPSG:32736")
     parser.add_argument("--resolution-m", type=float, default=100.0)
+    parser.add_argument("--buffer-m", type=float, default=200.0)
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
     try:
@@ -274,6 +281,7 @@ def main() -> int:
             minimum_lst_valid_fraction=args.minimum_lst_valid_fraction,
             target_crs=args.target_crs,
             resolution_m=args.resolution_m,
+            buffer_m=args.buffer_m,
             force=args.force,
         )
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
