@@ -6,7 +6,9 @@ assessments use explicit analyst-supplied evidence and do not invent measurement
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -2153,6 +2155,32 @@ def boundary() -> BoundaryResponse:
 def analytical_screening() -> AnalyticalScreeningResponse:
     """Return the published ward screening dataset when provenance checks pass."""
     return get_analytical_screening()
+
+
+@app.get("/api/v1/analytical-screening.csv", tags=["spatial"])
+def download_analytical_screening_csv() -> Response:
+    """Export the same provenance-checked screening records as a CSV download."""
+    report = get_analytical_screening()
+    fields = (
+        list(report.records[0])
+        if report.records
+        else [report.area_id_field]
+    )
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    writer.writerows(report.records)
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="blantyre_analytical_screening.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Screening-Boundary-SHA256": report.provenance["boundary_sha256"],
+            "X-Null-Value-Semantics": "empty CSV cells; use JSON for explicit null values",
+        },
+    )
 
 
 def main() -> None:
