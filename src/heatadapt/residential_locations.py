@@ -19,6 +19,7 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 RECORD_ID = "15487740"
@@ -42,8 +43,17 @@ def _download_verified(file_record: dict[str, Any], destination: Path, timeout: 
     checksum = file_record.get("checksum")
     links = file_record.get("links")
     url = links.get("self") if isinstance(links, dict) else None
-    if not isinstance(key, str) or Path(key).name != key or not isinstance(url, str):
+    if (
+        not isinstance(key, str)
+        or Path(key).name != key
+        or "/" in key
+        or "\\\\" in key
+        or not isinstance(url, str)
+    ):
         raise ValueError("Zenodo file metadata contains an unsafe filename or missing download URL")
+    parsed_url = urlsplit(url)
+    if parsed_url.scheme != "https" or parsed_url.hostname != "zenodo.org":
+        raise ValueError("Zenodo file download URL must use HTTPS on zenodo.org")
     if not isinstance(expected_size, int) or expected_size <= 0:
         raise ValueError(f"Zenodo returned an invalid file size for {key}")
     if not isinstance(checksum, str) or ":" not in checksum:
