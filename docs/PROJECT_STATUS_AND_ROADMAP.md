@@ -58,6 +58,14 @@ The Scenario Workbench now validates decision-register records and attachment re
 
 The spatial map now validates boundary FeatureCollections, feature counts, WGS84 bounds, polygon rings and coordinate ranges before rendering. Indicator joins use only the report-declared area identifier; duplicate or missing identifiers block map-layer joins. The analytical screening workspace validates report metadata, area counts, unique IDs, readiness structure and SHA-256 provenance before display. Map and indicator workspaces now expose retry actions for transient service failures. These browser-side safeguards are committed but await the deferred integrated test and deployment cycle.
 
+### Residential-location data integration
+
+The Blantyre acquisition workflow now includes the published Zenodo residential-location CSV and GeoJSON. Acquisition checks the record DOI, publisher file checksums, byte sizes, WGS84 coordinate ranges, GeoJSON Point structure and CSV/GeoJSON feature-count agreement. A provenance manifest records source identifiers, retrieval time, publisher checksums and locally calculated SHA-256 digests.
+
+A separate geographic review classifies source points against the dissolved 2018 World Bank Blantyre extent only after verifying the source manifest, boundary sidecar, boundary checksum, expected source layer, 26 source polygons and one dissolved WGS84 feature. The review preserves the original district-wide files and writes all-point and provisional city-only extracts with a reconciliation report. Boundary-edge points are included.
+
+This does not establish an authoritative current city boundary, official settlement status, settlement completeness, ward membership, population totals or heat exposure. No dataset download, spatial processing, tests or deployment has been run as part of this code change. The new acquisition and geographic-review code remains pending integrated execution and validation.
+
 ## 1. Executive status
 
 Urban Heat Intelligence (UHI) is a research and decision-support platform for equitable, locally feasible urban heat adaptation planning. The first study area is Blantyre, Malawi.
