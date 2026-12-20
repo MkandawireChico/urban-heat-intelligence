@@ -784,3 +784,5 @@ The observation-review integrity panel now exposes expandable attachment excepti
 - Evidence backup verification now enforces a timezone-aware creation timestamp, exact manifest file count, canonical object-store paths and an explicit evidence database entry. Regression cases cover an unexpected manifest path and omission of the database from the manifest. Tests remain deferred.
 
 - Coordinated recovery verification now validates timezone-aware capture metadata, declared inventory counts, unique and well-formed per-plan snapshot identities, canonical package paths and all required database/manifest entries. The monitoring schema gate explicitly includes import batches. Regression coverage includes unsafe paths, timezone-naive timestamps, omitted database inventory and missing import-batch schema. Tests remain deferred.
+
+- Coordinated staged restore now recomputes the complete staged file inventory after copying both stores and compares paths, sizes and SHA-256 hashes with the verified backup manifest before publishing the restore directory. Added regression coverage for a post-copy database change and staging cleanup. Tests remain deferred.
