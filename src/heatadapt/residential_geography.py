@@ -58,7 +58,10 @@ def review_residential_geography(
         raise FileNotFoundError("Boundary GeoJSON and its metadata sidecar are required")
 
     source_manifest = _read_json(source_manifest_path)
-    source_file_metadata = source_manifest.get("files", {}).get(".geojson")
+    source_files = source_manifest.get("files")
+    if not isinstance(source_files, dict):
+        raise ValueError("Residential source manifest has no valid files inventory")
+    source_file_metadata = source_files.get(".geojson")
     if (
         not isinstance(source_file_metadata, dict)
         or not isinstance(source_file_metadata.get("filename"), str)
@@ -74,6 +77,10 @@ def review_residential_geography(
     boundary_metadata = _read_json(boundary_metadata_file)
     if source_manifest.get("status") != EXPECTED_SOURCE_STATUS:
         raise ValueError("Residential source manifest is not structurally validated for geographic review")
+    source_validation = source_manifest.get("validation")
+    source_geojson_validation = source_validation.get("geojson") if isinstance(source_validation, dict) else None
+    if not isinstance(source_geojson_validation, dict) or source_geojson_validation.get("coordinate_reference_system") != "EPSG:4326 (as described by the publication)":
+        raise ValueError("Residential source manifest does not declare the expected WGS84 coordinate reference system")
     if source_file_metadata.get("sha256") != _sha256(source_path):
         raise ValueError("Residential source GeoJSON checksum does not match its acquisition manifest")
     if boundary_metadata.get("status") != EXPECTED_BOUNDARY_STATUS:
@@ -208,6 +215,10 @@ def review_residential_geography(
             ],
             "status": "geographic_review_completed_using_provisional_boundary",
         }
+        classified_temporary = next(temp for temp, target in temporary_outputs if target == classified_path)
+        city_temporary = next(temp for temp, target in temporary_outputs if target == city_only_path)
+        report["outputs"]["all_points_sha256"] = _sha256(classified_temporary)
+        report["outputs"]["inside_points_sha256"] = _sha256(city_temporary)
         temporary_report = report_path.with_suffix(report_path.suffix + ".tmp")
         temporary_report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         temporary_outputs.append((temporary_report, report_path))
