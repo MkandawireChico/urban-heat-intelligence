@@ -18,6 +18,13 @@ frequency, responsible party and target direction. The target is a dated,
 documented planning value. The compiler does not determine whether a target
 is appropriate.
 
+## CSV import response integrity
+
+The browser validates the monitoring CSV preview before presenting selectable rows. It reconciles total, valid and rejected row counts; checks unique row numbers; validates source references and row statuses; and checks capacity-warning fields. A preview with inconsistent metadata is rejected.
+
+After commit, the browser checks the returned batch ID, plan ID, version increment, imported row count, record hash and `recorded_unverified` state against the selected preview. A successful import appends observations as unverified. Import approval does not establish observation verification or measurement accuracy.
+
+
 ## Baselines and observations
 
 A baseline is measured, unavailable or not applicable. Unavailable baselines
