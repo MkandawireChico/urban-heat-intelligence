@@ -1,12 +1,20 @@
 # Urban Heat Intelligence: Project Status, Roadmap and Deliverables
 
-**Status date:** 12 December 2026  
+**Status date:** 20 December 2026  
 **Project version:** 0.1.0  
 **Study area:** Blantyre, Malawi  
-**Current development branch:** `fix/mypy-and-spatial-compatibility`  
+**Current development branch:** `delivery/analytical-screening-api-ui`  
 **Repository:** https://github.com/MkandawireChico/urban-heat-intelligence
 
 > This document is the project-level source of truth for delivery status and remaining work. It distinguishes implemented code, deployed infrastructure, verified behaviour, pending data acquisition and future deliverables. A feature appearing in the repository does not mean its outputs have been validated for Blantyre.
+
+## Delivery update: 20 December 2026
+
+The active delivery branch contains an open draft pull request: [PR #21](https://github.com/MkandawireChico/urban-heat-intelligence/pull/21). The branch adds a provenance-checked planning-area screening API and connects published indicators to the frontend workspaces. It also adds JSON and CSV exports, per-area readiness evidence, source-register exports, scenario provenance capture and an analytical publication runbook.
+
+The screening API serves a compiled report. It does not process raw satellite or population rasters during an HTTP request. Publication requires a compiled report and the exact matching boundary on persistent storage. The provisional 2018 geography is labelled as planning areas, not confirmed NSO census wards.
+
+Documentation and frontend changes are still under integrated validation. The pull request remains draft and has not been merged. Data acquisition, raster processing, boundary reconciliation, report compilation, persistent-storage verification, end-to-end testing and production acceptance remain delivery gates. No validated Blantyre heat or population result is claimed by this update.
 
 ## 1. Executive status
 
