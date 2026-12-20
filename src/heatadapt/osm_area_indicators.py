@@ -353,8 +353,12 @@ def compile_osm_area_indicators(
                 "walkability, traffic or access."
             ),
             (
-                "Amenity counts describe mapped points or feature representative points, "
-                "not service capacity, opening status, quality or travel-time accessibility."
+                "Amenity counts describe mapped OSM features, not deduplicated facilities, "
+                "service capacity, opening status, quality or travel-time accessibility."
+            ),
+            (
+                "A single real-world place may be represented by multiple OSM nodes or ways; "
+                "feature counts may therefore include duplicate representations."
             ),
             (
                 "Features crossing planning-area boundaries can contribute clipped "
