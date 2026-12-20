@@ -156,3 +156,31 @@ The command requires the matching boundary sidecar, checks the sidecar status an
 
 Sentinel-2 surface reflectance supports vegetation and land-cover context. It does not provide land-surface temperature. Scene cloud metadata is not pixel QA. Before deriving vegetation indicators, inspect SCL cloud/shadow classes, nodata, reflectance scaling, valid-pixel coverage, resampling and spatial alignment. Do not combine Sentinel-2 indicators with Landsat LST until their grids, periods and aggregation methods are documented.
 
+
+
+## OpenStreetMap contextual geography
+
+OpenStreetMap is available as a separate acquisition step. Keeping this command separate prevents a temporary Overpass outage or rate limit from blocking boundary, population or satellite-data acquisition.
+
+Install the project geo extra, then run:
+
+```powershell
+heatadapt-acquire-osm-context --boundary data/processed/blantyre_city_2018_provisional.geojson --output data/raw/blantyre_osm_context.geojson
+```
+
+Equivalent script:
+
+```powershell
+python scripts/acquire_blantyre_osm_context.py --boundary data/processed/blantyre_city_2018_provisional.geojson
+```
+
+The command queries tagged building footprints, roads, amenities, land use and natural features through the Overpass API. The request uses the provisional boundary's bounding box to limit the server query. Returned node and way geometries are then intersected with the exact boundary locally. The output contains the clipped GeoJSON and a JSON provenance sidecar with the OSM base timestamp, boundary checksum, feature counts, retrieval time and source attribution.
+
+The command requires the matching boundary metadata sidecar. It checks the documented provisional status, the inspected World Bank source layer, the 26 source polygons, the single dissolved EPSG:4326 output and the boundary SHA-256 before querying Overpass.
+
+OpenStreetMap is volunteered geographic information. The extract is not a complete or authoritative inventory of buildings, roads, public services or land cover. The query does not include relation-only geometries. Missing features do not prove absence on the ground. Do not interpret mapped amenities as evidence of service quality, capacity or accessibility. Building and road density are contextual indicators, not population counts or heat exposure measurements.
+
+Attribution must be retained: © OpenStreetMap contributors. OpenStreetMap data is distributed under the Open Database License (ODbL). Review attribution and share-alike obligations before redistributing derived databases. The snapshot is time-specific; record its OSM base timestamp when comparing future extracts.
+
+The output status is `downloaded_spatially_clipped_pending_source_and_completeness_review`. It is not promoted to verified. No live Overpass request or data download has been run during implementation.
+
