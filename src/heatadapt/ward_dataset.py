@@ -18,7 +18,7 @@ def _sha256(path: str | Path) -> str:
     return digest.hexdigest()
 
 
-def compile_ward_dataset(
+def compile_planning_area_dataset(
     grid_path: str | Path,
     boundary_path: str | Path,
     population_path: str | Path,
@@ -50,7 +50,7 @@ def compile_ward_dataset(
         lst_path, lst_sidecar_path, lst_coverage_path, id_field=id_field,
     )
     if readiness["overall_status"] == "hold":
-        raise ValueError("Spatial readiness returned hold; ward dataset compilation stopped")
+        raise ValueError("Spatial readiness returned hold; planning-area dataset compilation stopped")
 
     areas = gpd.read_file(boundary_path)
     population = summarise_worldpop_population_by_area(
@@ -159,7 +159,7 @@ def compile_ward_dataset(
             "Population values are modelled estimates, not census counts.",
             "Landsat values are satellite land-surface temperature, not air temperature, indoor temperature or personal exposure.",
             "Population-weighted LST is a spatial screening indicator, not an individual exposure or health-risk estimate.",
-            "Ward summaries use cell-centre inclusion and do not allocate partial cells.",
+            "Planning-area summaries use cell-centre inclusion and do not allocate partial cells.",
             "NoData remains distinct from valid zero population; unavailable values remain null.",
             "Missingness and raster support can be spatially uneven and require review.",
             "Supplied polygons are treated as planning areas; ward status is not inferred from labels or feature count.",
@@ -217,13 +217,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     try:
-        dataset = compile_ward_dataset(
+        dataset = compile_planning_area_dataset(
             args.grid, args.boundary, args.population, args.population_sidecar,
             args.lst, args.lst_sidecar, args.lst_coverage, id_field=args.id_field,
         )
         write_dataset(dataset, args.json_output, args.csv_output, force=args.force)
     except (OSError, ValueError, json.JSONDecodeError) as error:
-        parser.exit(1, f"Ward dataset compilation failed: {error}\n")
+        parser.exit(1, f"Planning-area dataset compilation failed: {error}\n")
     print(json.dumps({
         "record_type": dataset["record_type"],
         "overall_status": dataset["overall_status"],
