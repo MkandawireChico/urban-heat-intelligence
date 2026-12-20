@@ -87,6 +87,75 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ""
 
 const today = new Date().toISOString().slice(0, 10);
 
+function validateMonitoringRecord(value: unknown, index = 0): MonitoringRecord {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`Monitoring record ${index + 1} is invalid.`);
+  const item = value as Record<string, unknown>;
+  const manifest = item.manifest as Record<string, unknown> | null;
+  const assessment = item.assessment as Record<string, unknown> | null;
+  const summary = assessment?.summary as Record<string, unknown> | null;
+  const indicators = assessment?.indicators;
+  if (typeof item.plan_id !== "string" || !item.plan_id.trim() ||
+    !Number.isInteger(item.version) || (item.version as number) < 1 ||
+    typeof item.record_hash !== "string" || !/^[a-f0-9]{64}$/i.test(item.record_hash) ||
+    !manifest || manifest.plan_id !== item.plan_id || !assessment ||
+    assessment.plan_id !== item.plan_id || !Array.isArray(indicators) || !indicators.length || !summary) {
+    throw new Error(`Monitoring record ${index + 1} has invalid identity, hash or assessment data.`);
+  }
+  const ids = indicators.map((entry, i) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error(`Monitoring indicator ${i + 1} is invalid.`);
+    const indicator = entry as Record<string, unknown>;
+    if (typeof indicator.indicator_id !== "string" || !indicator.indicator_id.trim() ||
+      typeof indicator.name !== "string" || !indicator.name.trim() ||
+      typeof indicator.unit !== "string" || !["output", "outcome"].includes(String(indicator.indicator_type)) ||
+      !Array.isArray(indicator.observations) || typeof indicator.baseline !== "object" || indicator.baseline === null ||
+      typeof indicator.target !== "object" || indicator.target === null) throw new Error(`Monitoring indicator ${i + 1} has invalid fields.`);
+    return indicator.indicator_id;
+  });
+  if (new Set(ids).size !== ids.length) throw new Error("Monitoring record contains duplicate indicator IDs.");
+  const count = (key: string) => Number.isInteger(summary[key]) && (summary[key] as number) >= 0;
+  if (!count("indicator_count") || summary.indicator_count !== indicators.length ||
+    !count("output_indicator_count") || !count("outcome_indicator_count") ||
+    (summary.output_indicator_count as number) + (summary.outcome_indicator_count as number) !== indicators.length ||
+    !count("indicators_with_observations") || !count("verified_observation_count") ||
+    typeof assessment.status !== "string" || !Array.isArray(assessment.limitations) ||
+    !assessment.limitations.every(item => typeof item === "string")) {
+    throw new Error("Monitoring assessment summary does not reconcile with its indicators.");
+  }
+  return item as unknown as MonitoringRecord;
+}
+
+function validateMonitoringRecords(value: unknown): MonitoringRecord[] {
+  if (!Array.isArray(value)) throw new Error("Monitoring register must be a list.");
+  const records = value.map((item, index) => validateMonitoringRecord(item, index));
+  if (new Set(records.map(item => item.plan_id)).size !== records.length) throw new Error("Monitoring register contains duplicate plan IDs.");
+  return records;
+}
+
+function validateMonitoringHistory(value: unknown, planId: string, version: number, recordHash: string): {verified: boolean; events: HistoryEvent[]} {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Monitoring audit history is invalid.");
+  const payload = value as Record<string, unknown>;
+  if (payload.plan_id !== planId || typeof payload.verified !== "boolean" || !Array.isArray(payload.events) || !payload.events.length) {
+    throw new Error("Monitoring audit history is missing required identity or integrity fields.");
+  }
+  let previousHash = "";
+  const events = payload.events.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error(`Monitoring audit event ${index + 1} is invalid.`);
+    const event = entry as Record<string, unknown>;
+    const timestamp = typeof event.recorded_at === "string" ? Date.parse(event.recorded_at) : Number.NaN;
+    if (event.version !== index + 1 || !["created", "updated"].includes(String(event.action)) ||
+      event.previous_hash !== previousHash || typeof event.event_hash !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(event.event_hash) || !Number.isFinite(timestamp) ||
+      typeof event.assessment !== "object" || event.assessment === null ||
+      (event.assessment as Record<string, unknown>).plan_id !== planId) {
+      throw new Error(`Monitoring audit event ${index + 1} failed sequence or hash-link checks.`);
+    }
+    previousHash = event.event_hash;
+    return event as unknown as HistoryEvent;
+  });
+  if (events.length !== version || previousHash !== recordHash) throw new Error("Monitoring audit history does not match the current record version and hash.");
+  return {verified: payload.verified, events};
+}
+
 export default function InterventionMonitoringWorkbench() {
   const [planId, setPlanId] = useState(() => `monitoring-${Date.now()}`);
   const [interventionId, setInterventionId] = useState("");
@@ -142,7 +211,7 @@ export default function InterventionMonitoringWorkbench() {
         if (!response.ok) throw new Error("Persistent monitoring records are unavailable.");
         return response.json() as Promise<MonitoringRecord[]>;
       })
-      .then(data => { if (active) setRecords(data); })
+      .then(data => { if (active) setRecords(validateMonitoringRecords(data)); })
       .catch(reason => { if (active) setStorageError(reason instanceof Error ? reason.message : "Monitoring storage unavailable."); });
     return () => { active = false; };
   }, []);
@@ -217,8 +286,8 @@ export default function InterventionMonitoringWorkbench() {
         fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}/history`),
       ]);
       if (!recordResponse.ok || !historyResponse.ok) throw new Error("Unable to retrieve the selected monitoring plan.");
-      const record = await recordResponse.json() as MonitoringRecord;
-      const audit = await historyResponse.json() as { verified: boolean; events: HistoryEvent[] };
+      const record = validateMonitoringRecord(await recordResponse.json() as unknown);
+      const audit = validateMonitoringHistory(await historyResponse.json() as unknown, record.plan_id, record.version, record.record_hash);
       const manifest = record.manifest as {
         intervention_id: string; site_id: string; decision_id: string | null;
         feasibility_assessment_id: string; geography: string; boundary_version: string;
@@ -330,7 +399,7 @@ export default function InterventionMonitoringWorkbench() {
   async function refreshAfterObservationReview() {
     const recordsResponse = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
     if (recordsResponse.ok) {
-      setRecords(await recordsResponse.json() as MonitoringRecord[]);
+      setRecords(validateMonitoringRecords(await recordsResponse.json() as unknown));
     }
     if (currentVersion === null) return;
     const [recordResponse, historyResponse] = await Promise.all([
@@ -419,7 +488,7 @@ export default function InterventionMonitoringWorkbench() {
       );
       const payload = await response.json() as MonitoringRecord | { detail?: string };
       if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Monitoring record save failed.");
-      const saved = payload as MonitoringRecord;
+      const saved = validateMonitoringRecord(payload);
       setAssessment(saved.assessment);
       setCurrentVersion(saved.version); setCurrentHash(saved.record_hash);
       setRecords(items => [saved, ...items.filter(item => item.plan_id !== saved.plan_id)]);
@@ -432,7 +501,7 @@ export default function InterventionMonitoringWorkbench() {
 
       const historyResponse = await fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(saved.plan_id)}/history`);
       if (historyResponse.ok) {
-        const audit = await historyResponse.json() as { events: HistoryEvent[]; verified: boolean };
+        const audit = validateMonitoringHistory(await historyResponse.json() as unknown, saved.plan_id, saved.version, saved.record_hash);
         setAuditHistory(audit.events);
         if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
       }
