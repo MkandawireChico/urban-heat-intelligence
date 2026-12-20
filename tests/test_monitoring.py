@@ -346,3 +346,57 @@ def test_rejection_preserves_measurement_without_claiming_evidence_pass() -> Non
     assert observation["value"] == 12
     assert observation["verification_status"] == "rejected"
     assert observation["review_checklist"] is None
+
+
+def test_monitoring_plan_preserves_versioned_decision_and_evidence_snapshot() -> None:
+    data = manifest()
+    data["decision_record_version"] = 3
+    data["decision_record_hash"] = "a" * 64
+    data["evidence_reference_snapshot"] = [{
+        "evidence_id": "evidence:source-1",
+        "source_version": "2026-12",
+        "review_status": "appraised",
+        "relevance_to_blantyre": "direct",
+        "linked_to_decision": True,
+    }]
+    result = assess_monitoring_plan(data)
+    assert result["plan_id"] == "monitor-001"
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("decision_record_version", 0, "decision_record_version"),
+        ("decision_record_hash", "not-a-hash", "decision_record_hash"),
+        ("evidence_reference_snapshot", "invalid", "evidence_reference_snapshot"),
+        ("evidence_reference_snapshot", [{
+            "evidence_id": "not-in-manifest",
+            "source_version": "v1",
+            "review_status": "appraised",
+            "relevance_to_blantyre": "direct",
+            "linked_to_decision": True,
+        }], "evidence_id"),
+    ],
+)
+def test_invalid_monitoring_cross_register_snapshot_is_rejected(
+    field: str, value: object, message: str,
+) -> None:
+    data = manifest()
+    data["decision_record_version"] = 1
+    data["decision_record_hash"] = "b" * 64
+    data[field] = value
+    with pytest.raises(MonitoringError, match=message):
+        assess_monitoring_plan(data)
+
+
+def test_monitoring_evidence_snapshot_requires_decision_version() -> None:
+    data = manifest()
+    data["evidence_reference_snapshot"] = [{
+        "evidence_id": "evidence:source-1",
+        "source_version": "2026-12",
+        "review_status": "appraised",
+        "relevance_to_blantyre": "direct",
+        "linked_to_decision": True,
+    }]
+    with pytest.raises(MonitoringError, match="requires a versioned decision reference"):
+        assess_monitoring_plan(data)
