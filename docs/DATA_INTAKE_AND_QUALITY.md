@@ -4,6 +4,13 @@
 
 The intake pipeline separates source discovery, file acquisition, structural validation, quality screening and analytical approval. These are different states. A file being downloaded or having a well-formed checksum string does not establish that the file is authentic, authoritative, complete or suitable for a specific analysis.
 
+## Frontend response validation and assessment export
+
+The source-readiness dashboard validates the API response before showing counts. The listed source count must match the total, dataset identifiers must be unique, and the verified, downloaded, assessed and planned counts must reconcile with the corresponding records. These states describe acquisition and review progress; they do not independently establish source authority or analytical fitness.
+
+The unified quality workbench validates the compiled assessment envelope, check count, unique check identifiers, check status values, per-status totals, source-report SHA-256 digests and optional manifest digest. The JSON export includes the compiled report, export timestamp and a statement of its limits. The compiler aggregates reviewer-supplied attestations and does not inspect source files.
+
+
 ## Acquisition states
 
 | State | Meaning |
