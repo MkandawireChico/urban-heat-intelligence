@@ -15,7 +15,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
-REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat", "st_qa")
+REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat", "qa")
+
+ASSET_FILENAMES = {"qa": "st_qa.tif"}
 
 
 def _unsigned_href(href: str) -> str:
@@ -93,7 +95,7 @@ def download_landsat_scene_assets(
         if not _is_tiff(payload):
             raise ValueError(f"Asset {key!r} did not return a valid TIFF signature")
 
-        filename = f"{key}.tif"
+        filename = ASSET_FILENAMES.get(key, f"{key}.tif")
         target = destination / filename
         if target.exists() and not force:
             raise FileExistsError(f"Asset already exists: {target}")
@@ -141,8 +143,8 @@ def download_landsat_scene_assets(
             "lwir11 is the Landsat Collection 2 Level-2 surface-temperature band.",
             "qa_pixel and qa_radsat support quality masking before analysis.",
             (
-                "st_qa stores surface-temperature uncertainty and needs an "
-                "explicit threshold to mask pixels."
+                "The STAC asset key qa contains ST_QA surface-temperature uncertainty; "
+                "the downloader saves it locally as st_qa.tif."
             ),
             "Surface temperature is land-surface temperature, not near-surface air temperature.",
             "SAS signatures are intentionally excluded from this metadata file.",
@@ -171,7 +173,7 @@ def main() -> int:
         "--assets",
         nargs="+",
         default=list(REQUIRED_ASSETS),
-        help="STAC asset keys to download (default: lwir11 qa_pixel qa_radsat st_qa)",
+        help="STAC asset keys to download (default: lwir11 qa_pixel qa_radsat qa; qa is saved as st_qa.tif)",
     )
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument("--force", action="store_true")
