@@ -276,3 +276,29 @@ ESA WorldCover 2021 v200 provides an 11-class global land-cover map at 10 m nomi
 WorldCover is a 2021 reference product, not a 2026 land-cover observation. Its reported global validation accuracy does not establish local Blantyre accuracy. The 2020 v100 and 2021 v200 maps use different algorithm versions, so direct change detection between them needs explicit version-effect treatment. The current command discovers intersecting tile metadata; local tile acquisition, clipping, class-area summaries, map publication and local accuracy review are still pending. Class 50 built-up is not a building inventory, occupancy measure or informal-settlement label.
 
 Source documentation: [ESA WorldCover data access](https://esa-worldcover.org/en/data-access). The source describes 10 m COG delivery, CC BY 4.0 licensing, class definitions and product limitations.
+
+
+## ESA WorldCover tile download, clipping and planning-area summaries
+
+The acquisition workflow now continues beyond STAC discovery:
+
+1. `heatadapt-discover-worldcover` writes the intersecting 2021 v200 map asset records.
+2. `heatadapt-download-worldcover` downloads each original map COG over HTTPS, enforces a per-tile byte limit, checks the raster structure and class codes in bounded windows, and writes SHA-256 receipts.
+3. `heatadapt-clip-worldcover` verifies every downloaded tile hash and the discovery boundary version, mosaics tiles with bounded disk-backed processing, and clips the categorical raster to the provisional city boundary.
+4. `heatadapt-compile-worldcover` intersects the clipped raster with each planning polygon and calculates class area in km² and class fractions. It uses geodesic pixel-area weighting for the native WGS84 grid. Fractions use valid classified area as the denominator. Missing and unclassified pixels are not assigned to a class.
+
+Example commands:
+
+```powershell
+heatadapt-download-worldcover --discovery data/raw/esa_worldcover_2021_tile_discovery.json --output-dir data/raw/esa_worldcover_2021_tiles
+
+heatadapt-clip-worldcover --manifest data/raw/esa_worldcover_2021_tiles/worldcover_download_manifest.json --boundary data/processed/blantyre_city_2018_provisional.geojson --output data/processed/esa_worldcover_2021_blantyre_clip.tif
+
+heatadapt-compile-worldcover --raster data/processed/esa_worldcover_2021_blantyre_clip.tif --raster-report data/processed/esa_worldcover_2021_blantyre_clip.tif.json --planning-areas data/processed/blantyre_city_2018_provisional_planning_areas.geojson --boundary data/processed/blantyre_city_2018_provisional.geojson --area-id-field ID_ --output data/processed/worldcover_planning_area_summary.json
+```
+
+The acquisition PowerShell workflow runs the same steps. Set `-WorldCoverAreaIdField` to the actual stable identifier field in the source planning-area GeoJSON. The default is `ID_`; confirm this field against the source before running the full workflow.
+
+The API endpoint `GET /api/v1/worldcover-indicators` serves the class-area summary only after validating the product edition, all 11 legend codes, unique area identifiers, class-area values, class fractions, source hashes and active boundary checksum. Set `HEATADAPT_WORLDCOVER_INDICATORS_PATH` to override the default report path `data/processed/worldcover_planning_area_summary.json`. Missing reports return 503, stale boundary versions return 409 and malformed reports return 422.
+
+The map exposes separate layers for all 11 WorldCover classes. Values are class shares of valid classified area. They are not current land-cover observations, tree-canopy measurements, building inventories, shade, temperature or cooling estimates. WorldCover 2021 v200 local accuracy has not been assessed in Blantyre. Do not describe the provisional planning polygons as NSO wards.
