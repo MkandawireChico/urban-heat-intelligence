@@ -867,6 +867,65 @@ class OSMAreaIndicatorsResponse(BaseModel):
         return self
 
 
+def get_vegetation_indicators_path() -> Path:
+    configured = os.getenv("HEATADAPT_VEGETATION_INDICATORS_PATH")
+    return Path(configured).expanduser() if configured else (
+        PROJECT_ROOT / "data" / "processed" / "sentinel2_planning_area_ndvi_summary.json"
+    )
+
+
+def get_vegetation_indicators() -> dict[str, Any]:
+    """Serve reviewed NDVI summaries only when their source boundary is current."""
+    report_path = get_vegetation_indicators_path()
+    boundary_path = get_boundary_path()
+    if not report_path.is_file():
+        raise HTTPException(status_code=503, detail="No Sentinel-2 vegetation indicator report is published")
+    if not boundary_path.is_file():
+        raise HTTPException(status_code=503, detail="Active boundary is unavailable for vegetation provenance")
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Vegetation indicator report is unreadable") from error
+    if (
+        not isinstance(report, dict)
+        or report.get("record_type") != "sentinel2_planning_area_ndvi_summary"
+        or report.get("schema_version") != "1.0"
+        or report.get("status") != "review_required"
+        or report.get("geographic_unit") != "planning_area"
+        or not isinstance(report.get("records"), list)
+        or report.get("area_count") != len(report.get("records", []))
+        or not isinstance(report.get("area_id_field"), str)
+        or not isinstance(report.get("provenance"), dict)
+    ):
+        raise HTTPException(status_code=422, detail="Vegetation report structure failed validation")
+    provenance = report["provenance"]
+    for key in ("ndvi_raster_sha256", "ndvi_processing_report_sha256",
+                "planning_areas_sha256", "planning_areas_metadata_sha256",
+                "boundary_sha256", "boundary_metadata_sha256"):
+        value = provenance.get(key)
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise HTTPException(status_code=422, detail="Vegetation report provenance hashes are invalid")
+    if provenance["boundary_sha256"] != _file_sha256(boundary_path):
+        raise HTTPException(status_code=409, detail="Vegetation indicators use a different active boundary version")
+    identifiers: list[str] = []
+    for row in report["records"]:
+        if not isinstance(row, dict):
+            raise HTTPException(status_code=422, detail="Vegetation report contains an invalid record")
+        identifier = row.get(report["area_id_field"])
+        if not isinstance(identifier, str) or not identifier.strip():
+            raise HTTPException(status_code=422, detail="Vegetation report contains a missing planning-area ID")
+        if row.get("status") not in {"review_required", "no_valid_ndvi_pixels"}:
+            raise HTTPException(status_code=422, detail="Vegetation record has an unsupported review state")
+        for key in ("ndvi_mean", "ndvi_median", "ndvi_p10", "ndvi_p90"):
+            value = row.get(key)
+            if value is not None and (not isinstance(value, (int, float)) or not math.isfinite(value) or not -1 <= value <= 1):
+                raise HTTPException(status_code=422, detail="Vegetation report contains an invalid NDVI statistic")
+        identifiers.append(identifier)
+    if len(identifiers) != len(set(identifiers)):
+        raise HTTPException(status_code=422, detail="Vegetation report contains duplicate planning-area IDs")
+    return report
+
+
 def get_osm_context_extract_path() -> Path:
     """Resolve the separately acquired, clipped OSM GeoJSON extract."""
     configured = os.getenv("HEATADAPT_OSM_CONTEXT_EXTRACT_PATH")
@@ -2285,6 +2344,12 @@ def boundary() -> BoundaryResponse:
 def analytical_screening() -> AnalyticalScreeningResponse:
     """Return the published ward screening dataset when provenance checks pass."""
     return get_analytical_screening()
+
+
+@app.get("/api/v1/vegetation-indicators", tags=["spatial"])
+def vegetation_indicators() -> dict[str, Any]:
+    """Return boundary-checked Sentinel-2 NDVI planning-area summaries."""
+    return get_vegetation_indicators()
 
 
 @app.get("/api/v1/osm-context-geometry", tags=["spatial"])
