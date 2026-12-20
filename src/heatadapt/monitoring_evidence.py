@@ -890,6 +890,21 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
         or not isinstance(manifest.get("files"), list)
     ):
         raise MonitoringEvidenceError("Backup manifest schema or backup type is invalid")
+    created_at = manifest.get("created_at")
+    if (
+        not isinstance(created_at, str)
+        or not created_at
+        or not isinstance(manifest.get("file_count"), int)
+        or isinstance(manifest.get("file_count"), bool)
+        or manifest.get("file_count") != len(manifest["files"])
+    ):
+        raise MonitoringEvidenceError("Backup manifest metadata is invalid")
+    try:
+        created_timestamp = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise MonitoringEvidenceError("Backup manifest creation time is invalid") from error
+    if created_timestamp.tzinfo is None or created_timestamp.utcoffset() is None:
+        raise MonitoringEvidenceError("Backup manifest creation time must include a timezone")
     expected: dict[str, dict[str, Any]] = {}
     for entry in manifest["files"]:
         if not isinstance(entry, dict):
@@ -900,6 +915,10 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
             or relative.startswith("/") or "\\\\" in relative
             or any(part in {"", ".", ".."} for part in relative.split("/"))
             or relative in expected
+            or not (
+                relative == "evidence.sqlite3"
+                or re.fullmatch(r"objects/[0-9a-f]{2}/[0-9a-f]{64}", relative)
+            )
             or not isinstance(entry.get("sha256"), str)
             or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
             or not isinstance(entry.get("byte_size"), int)
@@ -917,6 +936,8 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
         if path.is_file() and path.name != "BACKUP-MANIFEST.json" and not path.is_symlink()
     }
     missing = sorted(set(expected) - actual)
+    if "evidence.sqlite3" not in expected:
+        missing.append("evidence.sqlite3")
     unexpected = sorted((actual - set(expected)) | set(symlinks))
     mismatches: list[dict[str, Any]] = []
     for relative in sorted(set(expected) & actual):
