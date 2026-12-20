@@ -226,7 +226,34 @@ def acquire_osm_context(
     if timeout_seconds < 30 or timeout_seconds > 300:
         raise ValueError("timeout_seconds must be between 30 and 300")
 
+    sidecar_path = boundary_file.with_suffix(boundary_file.suffix + ".json")
+    if not sidecar_path.is_file():
+        raise FileNotFoundError(f"Boundary metadata sidecar is missing: {sidecar_path}")
     _, boundary, bounds = _load_boundary(boundary_file)
+    sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(sidecar, dict)
+        or sidecar.get("status")
+        != "provisional_for_pipeline_development_and_initial_city_wide_screening"
+    ):
+        raise ValueError("Boundary sidecar does not declare the expected provisional status")
+    source = sidecar.get("source")
+    processing = sidecar.get("processing")
+    if (
+        not isinstance(source, dict)
+        or source.get("layer") != "MWI_BlantyreCity"
+        or source.get("feature_count") != 26
+    ):
+        raise ValueError("Boundary sidecar does not match the inspected 26-polygon source")
+    if (
+        not isinstance(processing, dict)
+        or processing.get("output_crs") != "EPSG:4326"
+        or processing.get("feature_count") != 1
+    ):
+        raise ValueError("Boundary sidecar must declare one dissolved EPSG:4326 feature")
+    boundary_hash = _sha256(boundary_file)
+    if processing.get("output_sha256") != boundary_hash:
+        raise ValueError("Boundary GeoJSON checksum does not match its metadata sidecar")
     query = _build_query(bounds, timeout_seconds=timeout_seconds)
     response = _request_overpass(endpoint, query, timeout_seconds=timeout_seconds)
     features, category_counts, skipped = _normalise_elements(
@@ -261,7 +288,8 @@ def acquire_osm_context(
                 "osm_base_timestamp": osm_timestamp,
                 "query_categories": ["building", "highway", "amenity", "landuse", "natural"],
                 "boundary_file": boundary_file.name,
-                "boundary_sha256": _sha256(boundary_file),
+                "boundary_sha256": boundary_hash,
+                "boundary_status": "provisional_not_authoritative",
                 "bbox_south_west_north_east": list(bounds),
             },
             "results": {
