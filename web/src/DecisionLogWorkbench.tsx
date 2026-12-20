@@ -161,7 +161,7 @@ export default function DecisionLogWorkbench() {
         history.decision_id, event.version, event.action, event.recorded_at,
         event.record.status, event.record.title, event.event_hash, history.verified
       ]);
-      content = [columns, ...rows].map(row => row.map(quote).join(",")).join("\\r\\n");
+      content = [columns, ...rows].map(row => row.map(quote).join(",")).join("\r\n");
       mime = "text/csv;charset=utf-8";
       extension = "csv";
     }
