@@ -30,6 +30,7 @@ def _review_fixture(root: Path) -> tuple[Path, Path, Path, Path]:
         "status": residential_geography.EXPECTED_SOURCE_STATUS,
         "source": {"doi": "10.5281/zenodo.15487740"},
         "files": {".geojson": {"filename": source_path.name, "sha256": _sha256(source_path)}},
+        "validation": {"geojson": {"coordinate_reference_system": "EPSG:4326 (as described by the publication)"}},
     }
     (source_dir / "blantyre_residential_locations_zenodo_15487740.manifest.json").write_text(
         json.dumps(manifest), encoding="utf-8"
