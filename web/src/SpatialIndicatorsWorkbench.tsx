@@ -20,9 +20,12 @@ type ScreeningPayload = {
   record_type: "planning_area_analytical_screening_dataset";
   geographic_unit: "planning_area";
   ward_equivalence_confirmed: false;
+  schema_version: string;
   overall_status: "ready_for_review" | "review_required" | "hold";
   area_count: number;
   area_id_field: string;
+  grid: Record<string, unknown>;
+  provenance: Record<string, string>;
   records: ScreeningRecord[];
   limitations: string[];
 };
@@ -156,6 +159,22 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       </table>
       {filtered.length === 0 && <p className="spatial-screening-empty">No area identifiers match your filter.</p>}
     </div>
-    <div className="spatial-screening-limitations">{payload.limitations.join(" ")}</div>
+    <div className="spatial-screening-limitations"><strong>Interpretation limits</strong><p>{payload.limitations.join(" ")}</p></div>
+    <details className="spatial-screening-provenance">
+      <summary>Report provenance and source checksums</summary>
+      <div className="spatial-provenance-meta">
+        <span>Schema version: {payload.schema_version}</span>
+        <span>Geographic unit: planning area</span>
+        <span>Area identifier: {payload.area_id_field}</span>
+        <span>Ward equivalence confirmed: No</span>
+      </div>
+      <div className="spatial-provenance-hashes">
+        {Object.entries(payload.provenance).map(([key, value]) => <div key={key}>
+          <span>{key.replaceAll("_", " ")}</span>
+          <code>{value}</code>
+        </div>)}
+      </div>
+      <p>SHA-256 values identify the exact input files used during compilation. The API also compares the report boundary checksum with the active boundary file before returning the report.</p>
+    </details>
   </section>;
 }
