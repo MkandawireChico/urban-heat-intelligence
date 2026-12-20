@@ -18,6 +18,8 @@ Monitoring plans now resolve an optional decision ID against the current decisio
 
 ### Immutable decision and evidence snapshots
 
+The saved monitoring manifest stores both source-version values for each matched evidence ID. Reopening a plan compares its pinned decision version/hash with the current decision record and surfaces subsequent changes without mutating the saved monitoring version.
+
 Monitoring manifests now preserve the linked decision version and record hash plus matched evidence source versions, appraisal states, Blantyre relevance and reciprocal-link state. Backend validation checks snapshot structure and reference membership. Decision Register cards compare the pinned decision version/hash against the current record and identify unpinned legacy plans. Focused unit tests were added for valid snapshots and invalid version, hash and evidence-reference cases. Tests have not been run, per the deferred verification plan.
 
 
