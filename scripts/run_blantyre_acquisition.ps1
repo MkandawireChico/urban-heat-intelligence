@@ -1,0 +1,87 @@
+#requires -Version 5.1
+[CmdletBinding()]
+param(
+    [string]$RepositoryRoot = (Get-Location).Path,
+    [string]$BoundaryArchive,
+    [int]$PopulationYear = 2025,
+    [string]$LandsatStart = "2025-09-01",
+    [string]$LandsatEnd = "2025-11-30",
+    [double]$MaximumSceneCloudCover = 20,
+    [switch]$Force
+)
+
+$ErrorActionPreference = "Stop"
+$repo = (Resolve-Path -LiteralPath $RepositoryRoot).Path
+$archiveUrl = "https://datacatalogfiles.worldbank.org/ddh-published/0042046/1/DR0052566/mwi_blantyrecity.zip"
+$expectedArchiveSha256 = "8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7"
+$rawDir = Join-Path $repo "data/raw"
+$processedDir = Join-Path $repo "data/processed"
+$archivePath = if ($BoundaryArchive) { (Resolve-Path -LiteralPath $BoundaryArchive).Path } else { Join-Path $rawDir "mwi_blantyrecity.zip" }
+$boundaryPath = Join-Path $processedDir "blantyre_city_2018_provisional.geojson"
+$populationPath = Join-Path $rawDir "worldpop_blantyre_$($PopulationYear)_100m.tif"
+$scenePath = Join-Path $rawDir "landsat_scene_discovery_$($LandsatStart)_$($LandsatEnd).json"
+
+$python = Get-Command "python" -ErrorAction SilentlyContinue
+$intake = Get-Command "heatadapt-data-intake" -ErrorAction SilentlyContinue
+if (-not $python) { throw "Python was not found. Activate the project virtual environment first." }
+if (-not $intake) { throw "heatadapt-data-intake was not found. Install the project geo extra first." }
+if ($MaximumSceneCloudCover -lt 0 -or $MaximumSceneCloudCover -gt 100) { throw "MaximumSceneCloudCover must be between 0 and 100." }
+if ([datetime]::Parse($LandsatEnd) -lt [datetime]::Parse($LandsatStart)) { throw "LandsatEnd must not precede LandsatStart." }
+
+New-Item -ItemType Directory -Path $rawDir -Force | Out-Null
+New-Item -ItemType Directory -Path $processedDir -Force | Out-Null
+
+if (-not (Test-Path -LiteralPath $archivePath -PathType Leaf)) {
+    if ($BoundaryArchive) { throw "Boundary archive not found: $archivePath" }
+    Write-Host "Downloading the World Bank 2018 Blantyre boundary archive..."
+    Invoke-WebRequest -Uri $archiveUrl -OutFile $archivePath
+}
+$actualHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($actualHash -ne $expectedArchiveSha256) {
+    throw "Boundary archive checksum mismatch. Expected $expectedArchiveSha256; received $actualHash."
+}
+
+$prepareArgs = @(
+    (Join-Path $repo "scripts/prepare_world_bank_boundary.py"),
+    "--archive", $archivePath,
+    "--output", $boundaryPath
+)
+if ($Force) { $prepareArgs += "--force" }
+Push-Location $repo
+try {
+    Write-Host "Preparing and validating the provisional city outline..."
+    & $python.Source @prepareArgs
+    if ($LASTEXITCODE -ne 0) { throw "Boundary preparation failed with exit code $LASTEXITCODE." }
+
+    $overwriteArgs = @()
+    if ($Force) { $overwriteArgs = @("--force") }
+
+    Write-Host "Downloading WorldPop Global2 R2025A population raster ($PopulationYear, 100m)..."
+    $populationArgs = @(
+        "worldpop-raster", "--boundary", $boundaryPath,
+        "--year", "$PopulationYear", "--resolution", "100m",
+        "--output", $populationPath
+    ) + $overwriteArgs
+    & $intake.Source @populationArgs
+    if ($LASTEXITCODE -ne 0) { throw "WorldPop acquisition failed with exit code $LASTEXITCODE." }
+
+    Write-Host "Discovering Landsat Collection 2 Level-2 scenes..."
+    $landsatArgs = @(
+        "landsat", "--boundary", $boundaryPath,
+        "--start", $LandsatStart, "--end", $LandsatEnd,
+        "--max-cloud", "$MaximumSceneCloudCover", "--limit", "100",
+        "--output", $scenePath
+    ) + $overwriteArgs
+    & $intake.Source @landsatArgs
+    if ($LASTEXITCODE -ne 0) { throw "Landsat discovery failed with exit code $LASTEXITCODE." }
+
+} finally {
+    Pop-Location
+}
+
+Write-Host ""
+Write-Host "Acquisition workflow completed. Review metadata and scene candidates before selecting imagery."
+Write-Host "Boundary: $boundaryPath"
+Write-Host "Population raster: $populationPath"
+Write-Host "Landsat discovery: $scenePath"
+Write-Host "All data outputs remain local and are not committed to Git."
