@@ -17,6 +17,22 @@ type BoundaryPayload = {
   feature_count: number | null;
   geojson: { type: "FeatureCollection"; features: WardFeature[] } | null;
 };
+type ScreeningRecord = {
+  record_status?: string;
+  population_estimate_people?: number | null;
+  lst_mean_celsius?: number | null;
+  population_weighted_lst_celsius?: number | null;
+  population_support_fraction?: number | null;
+  [key: string]: unknown;
+};
+type ScreeningPayload = {
+  record_type: "ward_level_analytical_screening_dataset";
+  overall_status: "ready_for_review" | "review_required" | "hold";
+  area_count: number;
+  area_id_field: string;
+  records: ScreeningRecord[];
+  limitations: string[];
+};
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
@@ -25,8 +41,24 @@ function sourceValue(properties: Record<string, unknown> | null, key: string): s
   return typeof value === "string" || typeof value === "number" ? String(value) : null;
 }
 
+function formatNumber(value: unknown, fractionDigits = 0): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "Not available";
+  return new Intl.NumberFormat("en", {
+    maximumFractionDigits: fractionDigits,
+    minimumFractionDigits: fractionDigits,
+  }).format(value);
+}
+
+function formatTemperature(value: unknown): string {
+  return typeof value === "number" && Number.isFinite(value)
+    ? `${formatNumber(value, 1)} °C`
+    : "Not available";
+}
+
 export default function WardProfiles() {
   const [boundary, setBoundary] = useState<BoundaryPayload | null>(null);
+  const [screening, setScreening] = useState<ScreeningPayload | null>(null);
+  const [screeningUnavailable, setScreeningUnavailable] = useState(false);
   const [query, setQuery] = useState("");
   const [failed, setFailed] = useState(false);
 
@@ -39,19 +71,49 @@ export default function WardProfiles() {
       })
       .then(payload => { if (active) setBoundary(payload); })
       .catch(() => { if (active) setFailed(true); });
+    fetch(`${API_BASE}/api/v1/analytical-screening`)
+      .then(response => {
+        if (response.status === 503 || response.status === 404) {
+          if (active) setScreeningUnavailable(true);
+          return null;
+        }
+        if (!response.ok) throw new Error("Analytical screening request failed");
+        return response.json() as Promise<ScreeningPayload>;
+      })
+      .then(payload => {
+        if (active && payload) setScreening(payload);
+      })
+      .catch(() => { if (active) setScreeningUnavailable(true); });
     return () => { active = false; };
   }, []);
 
   const wards = useMemo(() => {
     if (!boundary?.geojson) return [];
-    return boundary.geojson.features.map((feature, index) => ({
-      index,
-      name: sourceValue(feature.properties, "TA_NAME") ?? sourceValue(feature.properties, "NAME1_"),
-      sourceId: sourceValue(feature.properties, "ID_"),
-      area: sourceValue(feature.properties, "AREA"),
-      geometryType: feature.geometry.type,
-    }));
-  }, [boundary]);
+    return boundary.geojson.features.map((feature, index) => {
+      const sourceId = sourceValue(feature.properties, "ID_");
+      const areaId = sourceValue(
+        feature.properties,
+        screening?.area_id_field ?? "ID_",
+      ) ?? sourceId;
+      return {
+        index,
+        name: sourceValue(feature.properties, "TA_NAME") ?? sourceValue(feature.properties, "NAME1_"),
+        sourceId,
+        areaId,
+        area: sourceValue(feature.properties, "AREA"),
+        geometryType: feature.geometry.type,
+      };
+    });
+  }, [boundary, screening]);
+
+  const recordsByArea = useMemo(() => {
+    const records = new Map<string, ScreeningRecord>();
+    for (const record of screening?.records ?? []) {
+      const identifier = record[screening?.area_id_field ?? ""];
+      if (typeof identifier === "string") records.set(identifier, record);
+    }
+    return records;
+  }, [screening]);
 
   const filtered = wards.filter(ward => {
     const text = `${ward.name ?? ""} ${ward.sourceId ?? ""}`.toLowerCase();
@@ -63,15 +125,35 @@ export default function WardProfiles() {
   if (boundary.status !== "available" || !boundary.geojson) return <section className="panel ward-state"><Map size={22}/><h2>Ward geometry is not ready</h2><p>{boundary.validation_note}</p><span className="ward-authority-note">{boundary.authority_note}</span></section>;
 
   return <section className="panel ward-workspace">
-    <div className="ward-workspace-heading"><div><h2>Ward inventory</h2><p>Source attributes from the provisional boundary. No population or heat indicators are attached yet.</p></div><span className="ward-count"><Map size={14}/>{wards.length} source features</span></div>
+    <div className="ward-workspace-heading"><div><h2>Ward inventory</h2><p>Source attributes and validated analytical screening records. Unavailable indicators remain blank.</p></div><span className="ward-count"><Map size={14}/>{wards.length} source features</span></div>
+    <div className={screening ? "ward-analytics-note ward-analytics-note--available" : "ward-analytics-note"}>
+      <ShieldCheck size={15}/>
+      <span>{screening
+        ? `Analytical screening report loaded · ${screening.area_count} areas · ${screening.overall_status.replaceAll("_", " ")}`
+        : screeningUnavailable
+          ? "No compiled analytical screening report is published. Source boundary records remain available."
+          : "Checking for a compiled analytical screening report…"}
+      </span>
+    </div>
     <div className="ward-toolbar"><label className="ward-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search ward name or source ID" aria-label="Search wards"/></label><span>{filtered.length} shown</span></div>
-    <div className="ward-grid">{filtered.map(ward => <article className="ward-card" key={ward.sourceId ?? ward.index}>
-      <div className="ward-card-top"><span className="ward-number">{String(ward.index + 1).padStart(2, "0")}</span><span className="ward-source-id">{ward.sourceId ? `Source ID ${ward.sourceId}` : "Source ID unavailable"}</span></div>
-      <h3>{ward.name ?? `Unnamed source feature ${ward.index + 1}`}</h3>
-      <div className="ward-attributes"><span><small>Source area field</small><strong>{ward.area ?? "Not supplied"}</strong></span><span><small>Geometry</small><strong>{ward.geometryType}</strong></span></div>
-      <div className="ward-no-indicators"><ShieldCheck size={13}/> Heat and population indicators not yet connected</div>
-    </article>)}</div>
+    <div className="ward-grid">{filtered.map(ward => {
+      const record = ward.areaId ? recordsByArea.get(ward.areaId) : undefined;
+      return <article className="ward-card" key={ward.sourceId ?? ward.index}>
+        <div className="ward-card-top"><span className="ward-number">{String(ward.index + 1).padStart(2, "0")}</span><span className="ward-source-id">{ward.sourceId ? `Source ID ${ward.sourceId}` : "Source ID unavailable"}</span></div>
+        <h3>{ward.name ?? `Unnamed source feature ${ward.index + 1}`}</h3>
+        <div className="ward-attributes"><span><small>Source area field</small><strong>{ward.area ?? "Not supplied"}</strong></span><span><small>Geometry</small><strong>{ward.geometryType}</strong></span></div>
+        {record ? <>
+          <div className="ward-indicator-grid">
+            <div><small>Modelled population</small><strong>{formatNumber(record.population_estimate_people)}</strong></div>
+            <div><small>Mean surface temperature</small><strong>{formatTemperature(record.lst_mean_celsius)}</strong></div>
+            <div><small>Population-weighted LST</small><strong>{formatTemperature(record.population_weighted_lst_celsius)}</strong></div>
+            <div><small>Population support</small><strong>{typeof record.population_support_fraction === "number" ? `${formatNumber(record.population_support_fraction * 100, 1)}%` : "Not available"}</strong></div>
+          </div>
+          <div className="ward-record-status">Record status: {record.record_status?.replaceAll("_", " ") ?? "Not supplied"}</div>
+        </> : <div className="ward-no-indicators"><ShieldCheck size={13}/> {screening ? "No matching analytical record for this source ID" : "Heat and population indicators not yet connected"}</div>}
+      </article>;
+    })}</div>
     {filtered.length === 0 && <div className="ward-empty">No ward names match your search.</div>}
-    <div className="ward-authority-note">{boundary.authority_note} {boundary.validation_note}</div>
+    <div className="ward-authority-note">{boundary.authority_note} {boundary.validation_note} {screening?.limitations.join(" ")}</div>
   </section>;
 }
