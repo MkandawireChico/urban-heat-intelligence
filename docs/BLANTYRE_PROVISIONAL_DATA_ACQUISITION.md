@@ -52,6 +52,8 @@ Existing outputs are protected from accidental overwrite. Use `-Force` only afte
 - `data/raw/mwi_blantyrecity.zip`: source archive.
 - `data/processed/blantyre_city_2018_provisional.geojson`: dissolved provisional city outline.
 - `data/processed/blantyre_city_2018_provisional.geojson.json`: source, processing, boundary status and checksum metadata.
+- `data/processed/blantyre_city_2018_provisional_planning_areas.geojson`: all 26 original source polygons reprojected to WGS84, with source attributes preserved.
+- `data/processed/blantyre_city_2018_provisional_planning_areas.geojson.json`: planning-area provenance, attribute-field inventory and output checksum.
 - `data/raw/worldpop_blantyre_2025_100m.tif`: clipped modelled population raster.
 - `data/raw/worldpop_blantyre_2025_100m.tif.json`: request details, returned population/area summary and checksum.
 - `data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json`: Landsat scene discovery metadata and asset links with query strings removed.
@@ -202,10 +204,10 @@ Run from the repository root. Replace the example paths with the files created d
 heatadapt-compile-osm-area-indicators `
   --osm-geojson data/raw/blantyre_osm_context.geojson `
   --osm-metadata data/raw/blantyre_osm_context.geojson.json `
-  --planning-areas data/processed/blantyre_planning_areas.geojson `
-  --planning-areas-metadata data/processed/blantyre_planning_areas.geojson.json `
+  --planning-areas data/processed/blantyre_city_2018_provisional_planning_areas.geojson `
+  --planning-areas-metadata data/processed/blantyre_city_2018_provisional_planning_areas.geojson.json `
   --osm-study-boundary data/processed/blantyre_city_2018_provisional.geojson `
-  --id-field AREA_ID `
+  --id-field REPLACE_WITH_VALIDATED_UNIQUE_FIELD `
   --json-output data/processed/blantyre_osm_area_indicators.json `
   --csv-output data/processed/blantyre_osm_area_indicators.csv
 ```
@@ -216,7 +218,7 @@ Equivalent script:
 python scripts/compile_blantyre_osm_area_indicators.py --help
 ```
 
-The compiler verifies the OSM extract checksum, ODbL licence and attribution, planning-area sidecar checksum, and the SHA-256 of the exact city boundary used for OSM acquisition. It rejects planning-area polygons extending outside that boundary and rejects material overlaps between planning-area polygons. The report records the fraction of the study boundary covered by the supplied planning areas. OSM tags are parsed from the source GeoJSON directly so nested tag objects are preserved.
+The compiler verifies the OSM extract checksum, ODbL licence and attribution, planning-area sidecar checksum, and the SHA-256 of the exact city boundary used for OSM acquisition. The acquisition workflow now preserves the 26 source polygons as `blantyre_city_2018_provisional_planning_areas.geojson`; use this file as the planning-area input after inspecting its preserved attributes and selecting a non-empty, unique identifier field. Do not assume a field is a confirmed NSO ward code. It rejects planning-area polygons extending outside that boundary and rejects material overlaps between planning-area polygons. The report records the fraction of the study boundary covered by the supplied planning areas. OSM tags are parsed from the source GeoJSON directly so nested tag objects are preserved.
 
 The report contains:
 - Planning-area polygon area in square kilometres, calculated in EPSG:6933.
