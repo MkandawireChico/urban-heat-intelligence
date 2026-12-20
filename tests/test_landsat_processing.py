@@ -56,7 +56,7 @@ def test_processing_converts_temperature_and_masks_pixel_qa(tmp_path):
     assert metadata["output"]["valid_pixel_fraction"] == pytest.approx(0.25)
     assert metadata["output"]["minimum_celsius"] == pytest.approx(29.4797, abs=0.001)
     assert metadata["output"]["maximum_celsius"] == pytest.approx(29.4797, abs=0.001)
-    assert metadata["quality_control"]["qa_radsat_terrain_occlusion_bit"] == 9
+    assert metadata["quality_control"]["qa_radsat_terrain_occlusion_bit"] == 11
     assert len(metadata["output"]["sha256"]) == 64
 
 
