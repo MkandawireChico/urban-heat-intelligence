@@ -156,7 +156,7 @@ export default function CitywideScreeningReview() {
             </article>
             <article>
               <span className="citywide-metric-icon coverage"><MapPinned size={16}/></span>
-              <strong>{formatPercent(report.temperature_alignment?.valid_fraction)}</strong>
+              <strong>{formatPercent(report.temperature_alignment?.target_valid_fraction)}</strong>
               <span>Valid LST support in target grid</span>
             </article>
           </div>
