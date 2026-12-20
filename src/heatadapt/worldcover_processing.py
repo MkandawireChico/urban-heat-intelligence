@@ -65,10 +65,10 @@ def download_worldcover_tiles(
     tiles = payload.get("tiles")
     if not isinstance(tiles, list) or not tiles:
         raise ValueError("WorldCover discovery contains no tile records")
-    try:
-        import planetary_computer  # type: ignore[import-untyped]
-    except ImportError as error:
-        raise RuntimeError("Install the project geo dependencies before downloading WorldCover") from error
+    if timeout_seconds < 1 or timeout_seconds > 600:
+        raise ValueError("timeout_seconds must be between 1 and 600")
+    if max_tile_bytes < 1:
+        raise ValueError("max_tile_bytes must be positive")
     destination.mkdir(parents=True, exist_ok=True)
     receipts: list[dict[str, Any]] = []
     for tile in tiles:
@@ -78,15 +78,24 @@ def download_worldcover_tiles(
         href = tile.get("map_asset")
         if not isinstance(item_id, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,180}", item_id):
             raise ValueError("WorldCover tile item ID is unsafe")
-        if not isinstance(href, str) or not href.startswith("https://"):
-            raise ValueError(f"WorldCover tile {item_id} lacks a trusted HTTPS asset URL")
-        if urlsplit(href).hostname != "ai4edataeuwest.blob.core.windows.net":
-            raise ValueError(f"WorldCover tile {item_id} is not hosted by the expected Planetary Computer storage account")
+        parsed_href = urlsplit(href) if isinstance(href, str) else None
+        expected_asset = re.fullmatch(
+            r"/v200/2021/map/ESA_WorldCover_10m_2021_v200_[NS]\d{2}[EW]\d{3}_Map\.tif",
+            parsed_href.path if parsed_href else "",
+        )
+        if (
+            parsed_href is None
+            or parsed_href.scheme != "https"
+            or parsed_href.hostname != "esa-worldcover.s3.eu-central-1.amazonaws.com"
+            or parsed_href.query
+            or parsed_href.fragment
+            or expected_asset is None
+        ):
+            raise ValueError(f"WorldCover tile {item_id} does not reference an official unsigned ESA 2021 v200 COG")
         target = destination / f"{item_id}.tif"
         if target.exists() and not force:
             raise FileExistsError(f"Tile exists: {target}; pass --force to replace")
-        signed_href = planetary_computer.sign(href)
-        request = urllib.request.Request(signed_href, headers={"User-Agent": "UrbanHeatIntelligence/1.0"})
+        request = urllib.request.Request(href, headers={"User-Agent": "UrbanHeatIntelligence/1.0"})
         temporary = target.with_suffix(".tif.part")
         digest = hashlib.sha256()
         total = 0
@@ -94,11 +103,9 @@ def download_worldcover_tiles(
             with urllib.request.urlopen(request, timeout=timeout_seconds) as response, temporary.open("wb") as stream:
                 if response.status != 200:
                     raise ValueError(f"WorldCover server returned HTTP {response.status}")
-                if (
-                    not response.geturl().startswith("https://")
-                    or urlsplit(response.geturl()).hostname != "ai4edataeuwest.blob.core.windows.net"
-                ):
-                    raise ValueError("WorldCover download redirected outside the expected HTTPS storage host")
+                final_url = urlsplit(response.geturl())
+                if final_url.scheme != "https" or final_url.hostname != "esa-worldcover.s3.eu-central-1.amazonaws.com":
+                    raise ValueError("WorldCover download redirected outside the official ESA HTTPS host")
                 declared = response.headers.get("Content-Length")
                 if declared and int(declared) > max_tile_bytes:
                     raise ValueError(f"WorldCover tile exceeds {max_tile_bytes} byte limit")
