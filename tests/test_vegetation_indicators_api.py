@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+import hashlib
+import json
+
+from fastapi.testclient import TestClient
+
+from heatadapt import api
+
+
+def _payload(boundary_hash: str) -> dict:
+    digest = "a" * 64
+    return {
+        "record_type": "sentinel2_planning_area_ndvi_summary",
+        "schema_version": "1.0",
+        "status": "review_required",
+        "geographic_unit": "planning_area",
+        "area_id_field": "area_id",
+        "area_count": 1,
+        "provenance": {
+            "ndvi_raster_sha256": digest,
+            "ndvi_processing_report_sha256": digest,
+            "planning_areas_sha256": digest,
+            "planning_areas_metadata_sha256": digest,
+            "boundary_sha256": boundary_hash,
+            "boundary_metadata_sha256": digest,
+        },
+        "records": [{
+            "area_id": "A1",
+            "ndvi_mean": 0.42,
+            "ndvi_median": 0.4,
+            "ndvi_p10": 0.2,
+            "ndvi_p90": 0.7,
+            "status": "review_required",
+        }],
+        "limitations": ["NDVI is not canopy cover or cooling."],
+    }
+
+
+def _client(monkeypatch, tmp_path, payload):
+    boundary = tmp_path / "boundary.geojson"
+    boundary.write_text("active boundary", encoding="utf-8")
+    report = tmp_path / "vegetation.json"
+    report.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_vegetation_indicators_path", lambda: report)
+    return TestClient(api.app), hashlib.sha256(boundary.read_bytes()).hexdigest(), report
+
+
+def test_vegetation_endpoint_returns_boundary_checked_ndvi(monkeypatch, tmp_path):
+    client, boundary_hash, report_path = _client(monkeypatch, tmp_path, _payload("0" * 64))
+    payload = _payload(boundary_hash)
+    report_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    response = client.get("/api/v1/vegetation-indicators")
+
+    assert response.status_code == 200
+    assert response.json()["records"][0]["ndvi_mean"] == 0.42
+
+
+def test_vegetation_endpoint_rejects_stale_boundary(monkeypatch, tmp_path):
+    client, _, _ = _client(monkeypatch, tmp_path, _payload("b" * 64))
+
+    response = client.get("/api/v1/vegetation-indicators")
+
+    assert response.status_code == 409
+
+
+def test_vegetation_endpoint_rejects_invalid_ndvi_range(monkeypatch, tmp_path):
+    payload = _payload("0" * 64)
+    payload["records"][0]["ndvi_mean"] = 1.4
+    client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
+    payload["provenance"]["boundary_sha256"] = boundary_hash
+    report_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    response = client.get("/api/v1/vegetation-indicators")
+
+    assert response.status_code == 422
+
+
+def test_vegetation_endpoint_holds_when_report_missing(monkeypatch, tmp_path):
+    boundary = tmp_path / "boundary.geojson"
+    boundary.write_text("active boundary", encoding="utf-8")
+    monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_vegetation_indicators_path", lambda: tmp_path / "missing.json")
+
+    assert TestClient(api.app).get("/api/v1/vegetation-indicators").status_code == 503
