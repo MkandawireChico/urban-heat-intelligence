@@ -39,13 +39,13 @@ A successful structural check does not certify administrative authority, positio
 
 ## Analytical screening publication
 
-The read-only endpoint `GET /api/v1/analytical-screening` serves a compiled `ward_level_analytical_screening_dataset` JSON report. It does not run geospatial processing during an HTTP request.
+The read-only endpoint `GET /api/v1/analytical-screening` serves a compiled `planning_area_analytical_screening_dataset` JSON report. It does not run geospatial processing during an HTTP request.
 
-The default report path is `data/processed/ward_analytical_screening.json`. Set `HEATADAPT_ANALYTICAL_SCREENING_PATH` to the deployed report path. The report must include its area identifier field, records, limitations, and SHA-256 provenance for the grid, boundary, population raster, population sidecar, LST raster, LST sidecar and LST coverage raster.
+The default report path is `data/processed/planning_area_analytical_screening.json`. Set `HEATADAPT_ANALYTICAL_SCREENING_PATH` to the deployed report path. The report must include its area identifier field, records, limitations, and SHA-256 provenance for the grid, boundary, population raster, population sidecar, LST raster, LST sidecar and LST coverage raster.
 
 Before returning the report, the API validates the report structure, area count, unique area identifiers and required checksum formats. It also compares the report's boundary SHA-256 with the currently configured `HEATADAPT_BOUNDARY_GEOJSON` file. A stale boundary version returns HTTP 409. A missing report or boundary returns HTTP 503. A malformed report returns HTTP 422.
 
-For deployment, store the report and matching boundary on a persistent mounted volume. Do not rely on an ephemeral application filesystem. The endpoint remains unavailable until a compiled report exists and matches the active boundary. The frontend Ward Profiles workspace displays population and LST fields only when the endpoint returns a validated record. Missing values remain labelled as unavailable.
+For deployment, store the report and matching boundary on a persistent mounted volume. Do not rely on an ephemeral application filesystem. The endpoint remains unavailable until a compiled report exists and matches the active boundary. The frontend planning-area profiles workspace displays population and LST fields only when the endpoint returns a validated record. Missing values remain labelled as unavailable.
 
 The CSV endpoint applies the same report and boundary checks. Null values appear as empty CSV cells; use the JSON endpoint when explicit null values are required. The endpoint does not certify source authority, validate the original raster bytes at request time, or approve the indicators for policy use. The report's `ready_for_review` state is not scientific approval. Population values are modelled estimates and Landsat values are satellite land-surface temperature.
 
@@ -53,7 +53,7 @@ The CSV endpoint applies the same report and boundary checks. Null values appear
 
 Catalogue status describes source acquisition and review state. A downloaded dataset is not automatically verified, authoritative, complete, or suitable for a specific analysis. The readiness endpoint preserves that distinction.
 
-The service does not return heat measurements, population totals, ward rankings, cooling benefits, or health outcomes. Those endpoints will be added only after reproducible processing and validation workflows produce the required outputs.
+When a compiled screening report is published, the API returns descriptive area-level raster summaries and their provenance. It does not calculate city-wide population totals, census-ward rankings, cooling benefits or health outcomes.
 
 ## CORS
 
