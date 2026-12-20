@@ -327,7 +327,17 @@ def compile_worldcover_area_summary(
         raise ValueError("WorldCover clipped raster checksum does not match report")
     if raster_report.get("provenance", {}).get("boundary_sha256") != boundary_hash:
         raise ValueError("WorldCover raster uses a different boundary version")
-    if boundary_meta.get("planning_areas", {}).get("output_sha256") != areas_hash or area_meta.get("processing", {}).get("output_sha256") != areas_hash:
+    if (
+        boundary_meta.get("status") != "provisional_for_pipeline_development_and_initial_city_wide_screening"
+        or boundary_meta.get("processing", {}).get("output_sha256") != boundary_hash
+        or raster_report.get("provenance", {}).get("boundary_metadata_sha256") != _sha256(boundary_sidecar)
+    ):
+        raise ValueError("Boundary metadata or checksum does not match the WorldCover processing lineage")
+    if (
+        boundary_meta.get("planning_areas", {}).get("output_sha256") != areas_hash
+        or area_meta.get("processing", {}).get("output_sha256") != areas_hash
+        or raster_report.get("provenance", {}).get("clipped_report_sha256") is not None
+    ):
         raise ValueError("Planning-area file is not registered in the active boundary lineage")
     area_doc = json.loads(areas_path.read_text(encoding="utf-8"))
     if area_doc.get("type") != "FeatureCollection" or not isinstance(area_doc.get("features"), list):
@@ -337,8 +347,8 @@ def compile_worldcover_area_summary(
         raise ValueError("Planning-area sidecar must declare output CRS")
     output_records: list[dict[str, Any]] = []
     with rasterio.open(raster_path) as raster:
-        if raster.count != 1 or raster.crs is None:
-            raise ValueError("WorldCover clipped raster must have one band and a CRS")
+        if raster.count != 1 or raster.crs is None or raster.crs.to_epsg() != 4326:
+            raise ValueError("WorldCover clipped raster must have one band in EPSG:4326")
         if abs(raster.transform.b) > 1e-12 or abs(raster.transform.d) > 1e-12 or raster.transform.a <= 0 or raster.transform.e >= 0:
             raise ValueError("WorldCover area summaries require an unrotated north-up raster grid")
         for index, feature in enumerate(area_doc["features"]):
