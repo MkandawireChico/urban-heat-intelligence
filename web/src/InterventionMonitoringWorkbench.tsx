@@ -616,6 +616,7 @@ export default function InterventionMonitoringWorkbench() {
       target: { date: item.target_date, value: Number(item.target_value), rationale: item.target_rationale.trim() },
       observations: item.observations,
     }))];
+    const evidenceReferences = evidenceRefs.split("\n").map(value => value.trim()).filter(Boolean);
     const manifest = {
       schema_version: "1.0",
       plan_id: planId.trim(),
@@ -629,7 +630,6 @@ export default function InterventionMonitoringWorkbench() {
       indicators,
     };
     try {
-      const evidenceReferences = evidenceRefs.split("\n").map(value => value.trim()).filter(Boolean);
       const decisionLink = decisionId.trim()
         ? await resolveDecisionLink(decisionId.trim(), boundaryVersion.trim(), evidenceReferences)
         : null;
