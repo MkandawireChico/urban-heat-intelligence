@@ -1,0 +1,32 @@
+name: Production smoke-test checks
+
+on:
+  pull_request:
+    branches: [main, 'fix/**']
+    paths:
+      - 'scripts/production_smoke_test.py'
+      - 'tests/test_production_smoke_test.py'
+      - '.github/workflows/smoke-test.yml'
+  push:
+    branches: ['delivery/**']
+    paths:
+      - 'scripts/production_smoke_test.py'
+      - 'tests/test_production_smoke_test.py'
+      - '.github/workflows/smoke-test.yml'
+
+jobs:
+  smoke-test-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test runner
+        run: python -m pip install pytest
+      - name: Compile smoke-test modules
+        run: python -m compileall -q scripts/production_smoke_test.py tests/test_production_smoke_test.py
+      - name: Test response contracts
+        run: python -m pytest tests/test_production_smoke_test.py -q
