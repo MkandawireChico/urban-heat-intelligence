@@ -693,6 +693,11 @@ export default function InterventionMonitoringWorkbench() {
         ? await resolveDecisionLink(decisionId.trim(), boundaryVersion.trim(), evidenceReferences)
         : null;
       setDecisionLinkSnapshot(decisionLink);
+      if (decisionLink) {
+        manifest.decision_record_version = decisionLink.decision_version;
+        manifest.decision_record_hash = decisionLink.decision_record_hash;
+        manifest.evidence_reference_snapshot = decisionLink.matched_evidence_references ?? [];
+      }
       const response = await fetch(
         currentVersion === null
           ? `${API_BASE}/api/v1/monitoring-plans`
