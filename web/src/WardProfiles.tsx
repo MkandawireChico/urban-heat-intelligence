@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Map, Search, ShieldCheck } from "lucide-react";
+import { AlertCircle, Download, Map, Search, ShieldCheck } from "lucide-react";
 
 type Position = [number, number];
 type PolygonGeometry = { type: "Polygon"; coordinates: Position[][] };
