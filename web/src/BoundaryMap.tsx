@@ -470,15 +470,14 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
   const features = useMemo(() => {
     if (!boundary?.geojson || !boundary.bounds_wgs84) return [];
     return boundary.geojson.features.map(feature => {
-      const areaId = sourceValue(
-        feature.properties,
-        screening?.area_id_field ?? vegetation?.area_id_field ?? landCover?.area_id_field ?? "ID_",
-      );
+      const areaId = sourceValue(feature.properties, screening?.area_id_field ?? "ID_");
       const record = areaId ? recordsByArea.get(areaId) : undefined;
       const vegetationAreaIdField = vegetation?.area_id_field;
-      const vegetationRecord = vegetationAreaIdField ? vegetation?.records.find(row => row[vegetationAreaIdField] === areaId) : undefined;
+      const vegetationAreaId = vegetationAreaIdField ? sourceValue(feature.properties, vegetationAreaIdField) : null;
+      const vegetationRecord = vegetationAreaId ? vegetation?.records.find(row => row[vegetationAreaIdField!] === vegetationAreaId) : undefined;
       const landCoverAreaIdField = landCover?.area_id_field;
-      const landCoverRecord = landCoverAreaIdField ? landCover?.records.find(row => row[landCoverAreaIdField] === areaId) : undefined;
+      const landCoverAreaId = landCoverAreaIdField ? sourceValue(feature.properties, landCoverAreaIdField) : null;
+      const landCoverRecord = landCoverAreaId ? landCover?.records.find(row => row[landCoverAreaIdField!] === landCoverAreaId) : undefined;
       const classCode = metric.startsWith("landcover_") ? metric.slice("landcover_".length) : null;
       const fraction = classCode ? landCoverRecord?.class_fraction?.[classCode] : null;
       const rawValue = metric === "boundary" ? null : metric === "ndvi_mean" ? vegetationRecord?.ndvi_mean : classCode ? (typeof fraction === "number" ? fraction * 100 : null) : record?.[metric];
