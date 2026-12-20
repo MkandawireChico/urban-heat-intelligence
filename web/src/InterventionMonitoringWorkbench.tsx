@@ -462,7 +462,7 @@ export default function InterventionMonitoringWorkbench() {
   function exportMonitoringCsv() {
     const columns = [
       "plan_id", "record_version", "record_hash", "intervention_id", "site_id",
-      "geography", "decision_id", "feasibility_assessment_id", "boundary_version",
+      "geography", "decision_id", "feasibility_assessment_id", "feasibility_reference_status", "boundary_version",
       "evidence_references", "indicator_id", "indicator_name", "indicator_type",
       "unit", "baseline_status", "baseline_date", "baseline_value", "baseline_source",
       "target_date", "target_value", "target_rationale", "observation_date",
@@ -486,7 +486,7 @@ export default function InterventionMonitoringWorkbench() {
             record.plan_id, record.version, record.record_hash,
             record.assessment.intervention_id, record.assessment.site_id,
             String(manifest.geography ?? ""), String(manifest.decision_id ?? ""),
-            String(manifest.feasibility_assessment_id ?? ""), String(manifest.boundary_version ?? ""),
+            String(manifest.feasibility_assessment_id ?? ""), "operator_supplied_unverified", String(manifest.boundary_version ?? ""),
             Array.isArray(manifest.evidence_references) ? manifest.evidence_references.join(" | ") : "",
             indicator.indicator_id, indicator.name, indicator.indicator_type, indicator.unit,
             indicator.baseline.status, indicator.baseline.date ?? "",
@@ -630,6 +630,7 @@ export default function InterventionMonitoringWorkbench() {
       indicators,
     };
     try {
+      setDecisionLinkSnapshot(null);
       const decisionLink = decisionId.trim()
         ? await resolveDecisionLink(decisionId.trim(), boundaryVersion.trim(), evidenceReferences)
         : null;
@@ -755,10 +756,10 @@ export default function InterventionMonitoringWorkbench() {
         <label>Intervention ID<input required value={interventionId} onChange={event => setInterventionId(event.target.value)} placeholder="Link to intervention option"/></label>
         <label>Site ID<input required value={siteId} onChange={event => setSiteId(event.target.value)} placeholder="Unique implementation site"/></label>
         <label>Feasibility assessment ID <span className="field-optional">Operator-supplied reference, not independently verified</span><input required value={feasibilityId} onChange={event => setFeasibilityId(event.target.value)}/></label>
-        <label>Decision ID <span className="field-optional">Optional</span><input value={decisionId} onChange={event => setDecisionId(event.target.value)}/></label>
+        <label>Decision ID <span className="field-optional">Optional</span><input value={decisionId} onChange={event => { setDecisionId(event.target.value); setDecisionLinkSnapshot(null); }}/></label>
         <label>Geography<input required value={geography} onChange={event => setGeography(event.target.value)}/></label>
-        <label>Boundary version<input required value={boundaryVersion} onChange={event => setBoundaryVersion(event.target.value)} placeholder="Exact boundary release/version"/></label>
-        <label className="quality-field-wide">Evidence references <span className="field-optional">One reference per line</span><textarea rows={2} value={evidenceRefs} onChange={event => setEvidenceRefs(event.target.value)} placeholder="Evidence register IDs or source references"/></label>
+        <label>Boundary version<input required value={boundaryVersion} onChange={event => { setBoundaryVersion(event.target.value); setDecisionLinkSnapshot(null); }} placeholder="Exact boundary release/version"/></label>
+        <label className="quality-field-wide">Evidence references <span className="field-optional">One reference per line</span><textarea rows={2} value={evidenceRefs} onChange={event => { setEvidenceRefs(event.target.value); setDecisionLinkSnapshot(null); }} placeholder="Evidence register IDs or source references"/></label>
       </div></div>
       {decisionLinkSnapshot && <div className="quality-caveat" role="status"><ShieldAlert size={16}/><span>{decisionLinkSnapshot.status === "verified"
         ? `Decision ${decisionLinkSnapshot.decision_id} resolved at version ${decisionLinkSnapshot.decision_version}. ${decisionLinkSnapshot.matched_evidence_references?.length ?? 0} evidence reference(s) matched; ${decisionLinkSnapshot.unmatched_evidence_references?.length ?? 0} remain unmatched.`
