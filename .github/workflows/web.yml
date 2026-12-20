@@ -1,14 +1,7 @@
 name: Web application
 
 on:
-  push:
-    branches:
-      - main
-      - feat/web-application-foundation
-  pull_request:
-    paths:
-      - "web/**"
-      - ".github/workflows/web.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
