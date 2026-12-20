@@ -1,5 +1,10 @@
 # Evidence governance framework
 
+## Browser-side register validation and export
+
+The evidence library validates the register envelope and each record before rendering. It checks unique evidence IDs, required citation metadata, HTTPS source links, controlled appraisal states, review-date shape, the documented-review requirement for appraised records and the geography requirement for direct Blantyre relevance. Invalid records fail closed and the page provides a retry control. A JSON snapshot export preserves the complete register and records the export time and interpretation limits. The export does not authenticate publishers or certify study quality.
+
+
 ## Purpose
 
 The evidence register links claims used in heat-exposure analysis and adaptation planning to their original sources. The register is a traceability tool. It is not a systematic review and does not certify that a source is correct.
