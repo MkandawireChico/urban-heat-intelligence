@@ -829,6 +829,13 @@ def create_coordinated_backup(
         snapshot_inventory = _monitoring_snapshot_inventory(
             monitoring_backup_path, snapshot_captured_at,
         )
+        live_snapshot_inventory = _monitoring_snapshot_inventory(
+            source_db, snapshot_captured_at,
+        )
+        if live_snapshot_inventory != snapshot_inventory:
+            raise CoordinatedBackupError(
+                "Live monitoring database changed while the coordinated backup was being created"
+            )
         manifest = {
             "schema_version": "1.0",
             "backup_type": "urban_heat_intelligence_coordinated_monitoring_recovery",
