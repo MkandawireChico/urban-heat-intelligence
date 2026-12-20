@@ -546,7 +546,7 @@ The registration service retains its server-side fingerprint checks before and d
 
 ## Increment 51: evidence storage recovery and cleanup
 
-The evidence store now has a conservative cleanup utility for content-addressed objects left behind when an upload writes a file but its metadata transaction later rolls back, plus stale temporary upload files left by interrupted writes. The utility inventories only unreferenced objects under the managed `objects` directory and temporary files matching the internal upload naming convention. It never removes an object referenced by an attachment metadata row.
+The evidence store now has a conservative cleanup utility for content-addressed objects left behind when an upload writes a file but its metadata transaction later rolls back, plus stale temporary upload files left by interrupted writes. The utility inventories only unreferenced objects under the managed `objects` directory and temporary files matching the exact internal upload pattern (`.<sha256>.<random-hex>.tmp`). Other hidden or temporary-looking files are left untouched. It never removes an object referenced by an attachment metadata row.
 
 Run `heatadapt-cleanup-monitoring-evidence` for a dry-run inventory. The default minimum age is 24 hours, and the utility refuses a lower threshold. Review the candidate paths and byte counts, then add `--apply` to delete them. The evidence database is held under an immediate write transaction during inventory and deletion so concurrent metadata registration cannot commit against an object being removed. The age threshold protects ordinary uploads that have written an object but have not yet registered metadata.
 
