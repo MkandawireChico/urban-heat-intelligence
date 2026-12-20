@@ -31,6 +31,35 @@ const statusClass: Record<DatasetStatus, string> = {
   rejected: "warning",
 };
 
+function validateDatasetRegister(value: unknown): DatasetRecord[] {
+  if (!Array.isArray(value)) throw new Error("Dataset register response must be a list.");
+  const allowedStatuses = new Set<DatasetStatus>(["planned", "assessed", "downloaded", "verified", "rejected"]);
+  const records = value.map((entry, index): DatasetRecord => {
+    if (typeof entry !== "object" || entry === null) {
+      throw new Error(`Dataset record ${index + 1} is invalid.`);
+    }
+    const record = entry as Record<string, unknown>;
+    const requiredText: (keyof Omit<DatasetRecord, "status">)[] = [
+      "dataset_id", "title", "provider", "source_url", "licence",
+      "spatial_resolution", "temporal_coverage", "intended_use", "limitations",
+    ];
+    if (
+      requiredText.some(key => typeof record[key] !== "string") ||
+      typeof record.status !== "string" ||
+      !allowedStatuses.has(record.status as DatasetStatus) ||
+      !(record.dataset_id as string).trim() ||
+      !(record.title as string).trim()
+    ) {
+      throw new Error(`Dataset record ${index + 1} is missing required metadata or has an unknown status.`);
+    }
+    return record as unknown as DatasetRecord;
+  });
+  if (new Set(records.map(record => record.dataset_id)).size !== records.length) {
+    throw new Error("Dataset register contains duplicate dataset IDs.");
+  }
+  return records;
+}
+
 export default function DatasetRegister() {
   const [records, setRecords] = useState<DatasetRecord[]>([]);
   const [query, setQuery] = useState("");
@@ -43,9 +72,9 @@ export default function DatasetRegister() {
     fetch(`${API_BASE}/api/v1/datasets`)
       .then(response => {
         if (!response.ok) throw new Error("Dataset request failed");
-        return response.json() as Promise<DatasetRecord[]>;
+        return response.json() as Promise<unknown>;
       })
-      .then(data => { if (active) setRecords(data); })
+      .then(data => { if (active) setRecords(validateDatasetRegister(data)); })
       .catch(() => { if (active) setFailed(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -75,19 +104,22 @@ export default function DatasetRegister() {
       "spatial_resolution", "temporal_coverage", "intended_use", "limitations", "status",
     ];
     const quote = (value: unknown) => {
-      const text = String(value ?? "");
-      return /[",\\r\\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+      let text = String(value ?? "");
+      if (/^[\\s]*[=+\\-@]/.test(text)) text = `'${text}`;
+      return `"${text.replaceAll('"', '""')}"`;
     };
     const csv = [
       columns.join(","),
       ...filtered.map(record => columns.map(column => quote(record[column])).join(",")),
-    ].join("\\r\\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    ].join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
     link.download = "urban-heat-intelligence-data-register.csv";
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     URL.revokeObjectURL(url);
   }
 
