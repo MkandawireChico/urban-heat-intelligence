@@ -376,6 +376,21 @@ function validateIntegrityReport(value: unknown): EvidenceIntegrityReport {
     coverage.observations_without_attachments_refs.length !== coverage.observations_without_attachments
   ) throw new Error("Observation coverage totals do not reconcile with the report scope.");
   const attachments = validateAttachmentIntegrityRows(report.attachments);
+  const integrityCounts = {
+    intact: attachments.filter(item => item.integrity_status === "intact").length,
+    missing_objects: attachments.filter(item => item.integrity_status === "missing_object").length,
+    checksum_failures: attachments.filter(item => item.integrity_status === "checksum_mismatch").length,
+    unsupported_types: attachments.filter(item => item.integrity_status === "unsupported_type").length,
+  };
+  const checksumFrequencies = new Map<string, number>();
+  for (const item of attachments) {
+    checksumFrequencies.set(item.sha256.toLowerCase(), (checksumFrequencies.get(item.sha256.toLowerCase()) ?? 0) + 1);
+  }
+  const duplicateFiles = Array.from(checksumFrequencies.values())
+    .reduce((total, count) => total + Math.max(0, count - 1), 0);
+  const duplicateFlagsMatch = attachments.every(
+    item => item.duplicate_checksum === ((checksumFrequencies.get(item.sha256.toLowerCase()) ?? 0) > 1),
+  );
   const metadataCounts = {
     missing_event: attachments.filter(item => item.metadata_integrity_status === "missing_event").length,
     invalid_event: attachments.filter(item => item.metadata_integrity_status === "invalid_event").length,
@@ -383,11 +398,17 @@ function validateIntegrityReport(value: unknown): EvidenceIntegrityReport {
   };
   const orphanCount = attachments.filter(item => !item.observation_reference_exists).length;
   if (
+    integrityCounts.intact !== attachment.intact ||
+    integrityCounts.missing_objects !== attachment.missing_objects ||
+    integrityCounts.checksum_failures !== attachment.checksum_failures ||
+    integrityCounts.unsupported_types !== attachment.unsupported_types ||
+    duplicateFiles !== attachment.duplicate_files ||
+    !duplicateFlagsMatch ||
     metadataCounts.missing_event !== attachment.missing_metadata_events ||
     metadataCounts.invalid_event !== attachment.metadata_chain_failures ||
     metadataCounts.metadata_mismatch !== attachment.metadata_mismatches ||
     orphanCount !== attachment.orphan_attachments
-  ) throw new Error("Attachment metadata and orphan counts do not reconcile with detail rows.");
+  ) throw new Error("Attachment summary counts do not reconcile with detail rows.");
   const missingRefs = validateMissingAttachmentReferences(coverage.observations_without_attachments_refs);
   if (missingRefs.length !== coverage.observations_without_attachments) {
     throw new Error("Missing-attachment references do not match the coverage count.");
