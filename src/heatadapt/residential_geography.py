@@ -47,7 +47,6 @@ def review_residential_geography(
     from shapely.ops import unary_union
 
     source_root = Path(source_dir)
-    source_path = source_root / "locations.geojson"
     source_manifest_path = source_root / "blantyre_residential_locations_zenodo_15487740.manifest.json"
     boundary = Path(boundary_path)
     boundary_metadata_file = Path(boundary_metadata_path)
@@ -59,11 +58,16 @@ def review_residential_geography(
         raise FileNotFoundError("Boundary GeoJSON and its metadata sidecar are required")
 
     source_manifest = _read_json(source_manifest_path)
+    source_file_metadata = source_manifest.get("files", {}).get(".geojson")
+    if not isinstance(source_file_metadata, dict) or not isinstance(source_file_metadata.get("filename"), str):
+        raise ValueError("Residential source manifest does not identify its GeoJSON filename")
+    source_path = source_root / source_file_metadata["filename"]
+    if source_path.parent != source_root:
+        raise ValueError("Residential source filename must not contain a directory path")
     boundary_metadata = _read_json(boundary_metadata_file)
     if source_manifest.get("status") != EXPECTED_SOURCE_STATUS:
         raise ValueError("Residential source manifest is not structurally validated for geographic review")
-    source_file_metadata = source_manifest.get("files", {}).get(".geojson")
-    if not isinstance(source_file_metadata, dict) or source_file_metadata.get("sha256") != _sha256(source_path):
+    if source_file_metadata.get("sha256") != _sha256(source_path):
         raise ValueError("Residential source GeoJSON checksum does not match its acquisition manifest")
     if boundary_metadata.get("status") != EXPECTED_BOUNDARY_STATUS:
         raise ValueError("Boundary metadata does not identify the expected provisional boundary status")
