@@ -178,7 +178,7 @@ def process_landsat_surface_temperature(
                         np.ma.getmaskarray(pixel_qa)
                         | ((pixel_values & QA_PIXEL_EXCLUDED_BITS) != 0)
                     )
-                    saturated = (
+                    terrain_occluded = (
                         np.ma.getmaskarray(saturation_qa)
                         | ((saturation_values & QA_RADSAT_TERRAIN_OCCLUSION_BIT) != 0)
                     )
@@ -190,7 +190,7 @@ def process_landsat_surface_temperature(
                     invalid = (
                         fill
                         | contaminated
-                        | saturated
+                        | terrain_occluded
                         | uncertainty
                         | ~np.isfinite(raw_values)
                     )
@@ -220,7 +220,7 @@ def process_landsat_surface_temperature(
                     valid_pixels += int((~invalid).sum())
                     masked_fill += int(fill.sum())
                     masked_cloud_or_shadow += int((contaminated & ~fill).sum())
-                    masked_terrain_occlusion += int((saturated & ~fill & ~contaminated).sum())
+                    masked_terrain_occlusion += int((terrain_occluded & ~fill & ~contaminated).sum())
                     masked_uncertainty += int(
                         (uncertainty & ~fill & ~contaminated & ~saturated).sum()
                     )
