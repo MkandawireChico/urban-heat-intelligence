@@ -1852,7 +1852,7 @@ def restore_coordinated_backup_to_staging(
             )
         staged_package_inventory = _inventory(staging)
         expected_staged_inventory = sorted(
-            backup_check["outer_inventory"]["expected_files"],
+            backup_manifest["files"],
             key=lambda item: item["path"],
         )
         if staged_package_inventory != expected_staged_inventory:
