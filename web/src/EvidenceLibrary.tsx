@@ -31,27 +31,89 @@ type EvidencePayload = {
 };
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+function validateEvidencePayload(value: unknown): EvidencePayload {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Evidence register returned an invalid response.");
+  }
+  const payload = value as Record<string, unknown>;
+  if (
+    typeof payload.schema_version !== "string" || !payload.schema_version.trim() ||
+    payload.status !== "evidence_register" ||
+    typeof payload.notice !== "string" ||
+    !Array.isArray(payload.records)
+  ) throw new Error("Evidence register metadata is incomplete.");
+
+  const records = payload.records.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Evidence record ${index + 1} is invalid.`);
+    }
+    const record = entry as Record<string, unknown>;
+    const listFields = ["authors", "limitations", "linked_decisions"] as const;
+    const textFields = [
+      "evidence_id", "title", "publisher", "source_url", "evidence_type",
+      "geography", "climate_context", "spatial_temporal_scope", "method_summary",
+      "population_or_setting", "findings_summary", "source_version", "reviewer_notes",
+    ] as const;
+    if (
+      textFields.some(key => typeof record[key] !== "string") ||
+      listFields.some(key => !Array.isArray(record[key]) || !(record[key] as unknown[]).every(item => typeof item === "string")) ||
+      (record.publication_year !== null && (!Number.isInteger(record.publication_year) || (record.publication_year as number) < 1800 || (record.publication_year as number) > 2100)) ||
+      (record.last_reviewed !== null && (typeof record.last_reviewed !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(record.last_reviewed))) ||
+      !["direct", "contextual", "uncertain", "not_assessed"].includes(String(record.relevance_to_blantyre)) ||
+      !["unreviewed", "screened", "appraised", "excluded"].includes(String(record.review_status))
+    ) throw new Error(`Evidence record ${index + 1} has invalid fields.`);
+    let source: URL;
+    try { source = new URL(record.source_url as string); }
+    catch { throw new Error(`Evidence record ${index + 1} has an invalid source URL.`); }
+    if (source.protocol !== "https:" || !source.hostname) {
+      throw new Error(`Evidence record ${index + 1} source URL must use HTTPS.`);
+    }
+    if (
+      !(record.evidence_id as string).trim() ||
+      !(record.title as string).trim() ||
+      (record.review_status === "appraised" && (
+        typeof record.last_reviewed !== "string" ||
+        typeof record.reviewer_notes !== "string" || !record.reviewer_notes.trim()
+      )) ||
+      (record.relevance_to_blantyre === "direct" && !String(record.geography).toLowerCase().includes("blantyre"))
+    ) throw new Error(`Evidence record ${index + 1} failed its appraisal or local-relevance requirements.`);
+    return record as unknown as EvidenceRecord;
+  });
+  if (new Set(records.map(record => record.evidence_id)).size !== records.length) {
+    throw new Error("Evidence register contains duplicate evidence IDs.");
+  }
+  return { ...payload, records } as unknown as EvidencePayload;
+}
+
 export default function EvidenceLibrary() {
   const [payload, setPayload] = useState<EvidencePayload | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(false);\n  const [error, setError] = useState("");\n  const [retryKey, setRetryKey] = useState(0);
   const [query, setQuery] = useState("");
   const [type, setType] = useState("all");
   const [relevance, setRelevance] = useState("all");
   useEffect(() => {
     let active = true;
+    setFailed(false);
+    setError("");
+    setPayload(null);
     fetch(`${API_BASE}/api/v1/evidence`)
-      .then(response => { if (!response.ok) throw new Error("Evidence register request failed"); return response.json() as Promise<EvidencePayload>; })
-      .then(data => { if (active) setPayload(data); })
-      .catch(() => { if (active) setFailed(true); });
+      .then(response => { if (!response.ok) throw new Error("Evidence register request failed"); return response.json() as Promise<unknown>; })
+      .then(data => { if (active) setPayload(validateEvidencePayload(data)); })
+      .catch(reason => {
+        if (active) {
+          setFailed(true);
+          setError(reason instanceof Error ? reason.message : "Evidence register validation failed.");
+        }
+      });
     return () => { active = false; };
-  }, []);
+  }, [retryKey]);
   const records = payload?.records ?? [];
   const types = useMemo(() => [...new Set(records.map(record => record.evidence_type))].sort(), [records]);
   const visible = useMemo(() => records.filter(record => {
     const haystack = [record.title, record.publisher, record.findings_summary, ...record.authors, ...record.linked_decisions].join(" ").toLowerCase();
     return (!query || haystack.includes(query.toLowerCase())) && (type === "all" || record.evidence_type === type) && (relevance === "all" || record.relevance_to_blantyre === relevance);
   }), [records, query, type, relevance]);
-  if (failed) return <div className="evidence-state"><AlertCircle size={20}/><strong>Evidence service unavailable</strong><span>Start the API to load the evidence register. No source records are inferred in the browser.</span></div>;
+  if (failed) return <div className="evidence-state"><AlertCircle size={20}/><strong>Evidence service unavailable</strong><span>{error || "No source records are inferred in the browser."}</span><button type="button" onClick={() => setRetryKey(value => value + 1)}>Retry evidence register</button></div>;
   if (!payload) return <div className="api-loading">Loading evidence register…</div>;
   return <section className="evidence-library">
     <div className="evidence-summary">
@@ -59,7 +121,7 @@ export default function EvidenceLibrary() {
       <div><span className="evidence-kicker">APPRAISED</span><strong>{records.filter(record => record.review_status === "appraised").length}</strong><small>Completed critical appraisals</small></div>
       <div><span className="evidence-kicker">LOCAL RELEVANCE</span><strong>{records.filter(record => record.relevance_to_blantyre === "direct").length}</strong><small>Direct Blantyre evidence only</small></div>
     </div>
-    <div className="evidence-notice"><ShieldCheck size={17}/><span>{payload.notice}</span></div>
+    <div className="evidence-toolbar"><button type="button" onClick={() => { const snapshot = { exported_at: new Date().toISOString(), export_type: "evidence_register_snapshot", schema_version: payload.schema_version, status: payload.status, notice: payload.notice, record_count: records.length, records, interpretation: "Register metadata and reviewer declarations are not independent source authentication or a quality certification." }; const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = "urban-heat-evidence-register.json"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); }}>Export evidence register JSON</button></div>\n    <div className="evidence-notice"><ShieldCheck size={17}/><span>{payload.notice}</span></div>
     <div className="evidence-toolbar">
       <label className="evidence-search"><Search size={15}/><input aria-label="Search evidence" placeholder="Search titles, authors, findings…" value={query} onChange={event => setQuery(event.target.value)}/></label>
       <label className="evidence-filter"><Filter size={14}/><select aria-label="Filter by evidence type" value={type} onChange={event => setType(event.target.value)}><option value="all">All evidence types</option>{types.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
