@@ -68,7 +68,41 @@ def process_landsat_surface_temperature(
     if missing:
         raise FileNotFoundError(f"Scene is missing required assets: {', '.join(missing)}")
 
+    scene_metadata_path = source_dir / "scene_metadata.json"
+    if not scene_metadata_path.is_file():
+        raise FileNotFoundError(
+            "scene_metadata.json is required to verify downloaded asset provenance"
+        )
+    scene_metadata = json.loads(scene_metadata_path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(scene_metadata, dict)
+        or scene_metadata.get("record_type") != "landsat_scene_asset_download"
+        or not isinstance(scene_metadata.get("scene"), dict)
+        or not isinstance(scene_metadata.get("assets"), dict)
+    ):
+        raise ValueError("scene_metadata.json is not a valid Landsat asset-download record")
+    scene_record = scene_metadata["scene"]
+    scene_id = scene_record.get("item_id")
+    if not isinstance(scene_id, str) or not scene_id.strip():
+        raise ValueError("scene metadata must contain a non-empty item_id")
+    stac_asset_keys = {
+        "surface_temperature": "lwir11",
+        "qa_pixel": "qa_pixel",
+        "qa_radsat": "qa_radsat",
+        "st_qa": "qa",
+    }
     source_hashes = {name: _sha256(path) for name, path in assets.items()}
+    for name, asset_key in stac_asset_keys.items():
+        record = scene_metadata["assets"].get(asset_key)
+        if (
+            not isinstance(record, dict)
+            or record.get("file") != assets[name].name
+            or record.get("sha256") != source_hashes[name]
+        ):
+            raise ValueError(
+                f"scene metadata does not verify downloaded asset {assets[name].name}"
+            )
+    scene_metadata_hash = _sha256(scene_metadata_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{output.stem}.", suffix=".tmp.tif", dir=output.parent
@@ -202,6 +236,14 @@ def process_landsat_surface_temperature(
                     st_qa_scale_kelvin=str(ST_QA_SCALE_K),
                     maximum_st_qa_uncertainty_kelvin=str(maximum_uncertainty_kelvin),
                     nodata_value=str(OUTPUT_NODATA),
+                    acquired_at=str(scene_record.get("acquired_at") or "not_recorded"),
+                    source_scene_id=scene_id,
+                    source_platform=str(scene_record.get("platform") or "not_recorded"),
+                    source_cloud_cover_percent=str(
+                        scene_record.get("cloud_cover_percent")
+                        if scene_record.get("cloud_cover_percent") is not None
+                        else "not_recorded"
+                    ),
                 )
                 destination.update_tags(
                     processing="Landsat C2 L2 ST_B10 conversion with pixel-level QA",
@@ -213,6 +255,15 @@ def process_landsat_surface_temperature(
         metadata: dict[str, Any] = {
             "record_type": "landsat_surface_temperature_processing",
             "processed_at_utc": datetime.now(UTC).isoformat(),
+            "scene": {
+                "item_id": scene_id,
+                "acquired_at": scene_record.get("acquired_at"),
+                "platform": scene_record.get("platform"),
+                "cloud_cover_percent": scene_record.get("cloud_cover_percent"),
+                "processing_level": scene_record.get("processing_level"),
+                "scene_metadata_file": scene_metadata_path.name,
+                "scene_metadata_sha256": scene_metadata_hash,
+            },
             "output": {
                 "file": output.name,
                 "sha256": output_hash,
