@@ -140,6 +140,7 @@ def compile_ward_dataset(
         "schema_version": "1.0",
         "overall_status": readiness["overall_status"],
         "area_count": len(records),
+        "area_id_field": id_field,
         "grid": readiness["grid"],
         "provenance": {
             "grid_sha256": _sha256(grid_path),
