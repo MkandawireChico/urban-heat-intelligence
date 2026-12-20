@@ -65,7 +65,7 @@ The boundary-preparation command now writes the 26 original World Bank polygons 
 
 Added a standalone compiler for descriptive OSM building, road and amenity indicators. It verifies the OSM extract checksum, ODbL attribution/licence, planning-area sidecar checksum, and the exact study-boundary checksum recorded during OSM acquisition. It requires planning areas to lie within that source boundary, rejects material overlaps, and reports geographic coverage of the supplied planning areas.
 
-Metrics include mapped building counts and footprint area/coverage, road-way counts and clipped road length, amenity counts by type, and density measures per square kilometre. Area calculations use EPSG:6933. Nested OSM tags are parsed directly from GeoJSON. JSON and CSV outputs retain provenance; CSV export serialises amenity-type counts and guards against spreadsheet formula injection.
+Metrics include mapped building counts and footprint area/coverage, road-way counts and clipped road length, amenity counts by type, and density measures per square kilometre. Area and road-length calculations use local UTM zone 36S (EPSG:32736) for metric measurements in Blantyre. Nested OSM tags are parsed directly from GeoJSON. JSON and CSV outputs retain provenance; CSV export serialises amenity-type counts and guards against spreadsheet formula injection.
 
 All records remain `review_required`. Mapped counts do not establish completeness, absence, population, occupancy, service capacity, accessibility, heat exposure, health risk or intervention benefit. No rankings are calculated. The compiler, CLI, tests and documentation are committed but tests and real-data compilation have not been run.
 
