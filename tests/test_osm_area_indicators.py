@@ -206,8 +206,10 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
     areas_sidecar = _write_json(
         root / "areas.geojson.json",
         {
+            "record_type": "provisional_planning_area_boundary_preparation",
             "status": "provisional_for_pipeline_development_and_initial_city_wide_screening",
             "processing": {
+                "feature_count": 2,
                 "output_sha256": hashlib.sha256(areas_path.read_bytes()).hexdigest(),
             },
         },
@@ -370,6 +372,34 @@ def test_osm_area_indicators_reject_overlapping_planning_areas(
     area_meta.write_text(json.dumps(metadata), encoding="utf-8")
 
     with pytest.raises(ValueError, match="overlap"):
+        osm_area_indicators.compile_osm_area_indicators(
+            osm, osm_meta, areas, area_meta, study_boundary, id_field="AREA_ID"
+        )
+
+
+def test_osm_area_indicators_reject_wrong_planning_area_source_status(
+    tmp_path: Path,
+) -> None:
+    osm, osm_meta, areas, area_meta, study_boundary = _fixture(tmp_path)
+    metadata = json.loads(area_meta.read_text(encoding="utf-8"))
+    metadata["status"] = "verified"
+    area_meta.write_text(json.dumps(metadata), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="expected provisional source geography"):
+        osm_area_indicators.compile_osm_area_indicators(
+            osm, osm_meta, areas, area_meta, study_boundary, id_field="AREA_ID"
+        )
+
+
+def test_osm_area_indicators_reject_sidecar_feature_count_mismatch(
+    tmp_path: Path,
+) -> None:
+    osm, osm_meta, areas, area_meta, study_boundary = _fixture(tmp_path)
+    metadata = json.loads(area_meta.read_text(encoding="utf-8"))
+    metadata["processing"]["feature_count"] = 26
+    area_meta.write_text(json.dumps(metadata), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="feature count"):
         osm_area_indicators.compile_osm_area_indicators(
             osm, osm_meta, areas, area_meta, study_boundary, id_field="AREA_ID"
         )
