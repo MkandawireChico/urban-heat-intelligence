@@ -66,6 +66,7 @@ function makeRecord(title: string, question: string, unit: string, boundaryId: s
 
 export default function DecisionLogWorkbench() {
   const [records, setRecords] = useState<Envelope[]>([]);
+  const recordsRequestId = useRef(0);
   const [title, setTitle] = useState("");
   const [question, setQuestion] = useState("");
   const [unit, setUnit] = useState("Blantyre planning area");
@@ -80,16 +81,20 @@ export default function DecisionLogWorkbench() {
   const [saving, setSaving] = useState(false);
 
   const loadRecords = useCallback(async () => {
+    const requestId = ++recordsRequestId.current;
     setLoading(true);
     setError("");
     try {
       const response = await fetch(`${API_BASE}/api/v1/decisions`);
       if (!response.ok) throw new Error("Decision register is unavailable.");
-      setRecords(await response.json() as Envelope[]);
+      const loadedRecords = await response.json() as Envelope[];
+      if (requestId === recordsRequestId.current) setRecords(loadedRecords);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to load decision records.");
+      if (requestId === recordsRequestId.current) {
+        setError(caught instanceof Error ? caught.message : "Unable to load decision records.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === recordsRequestId.current) setLoading(false);
     }
   }, []);
 
