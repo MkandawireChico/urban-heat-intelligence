@@ -184,7 +184,7 @@ def test_osm_area_indicators_calculate_building_road_and_amenity_metrics(
 
     assert report["record_type"] == "planning_area_osm_context_indicators"
     assert report["overall_status"] == "review_required"
-    assert report["method"]["area_measurement_crs"] == "EPSG:6933"
+    assert report["method"]["area_measurement_crs"] == "EPSG:32736"
     assert report["planning_area_coverage_status"] == "complete_within_osm_study_boundary"
     assert report["planning_area_coverage_fraction"] == pytest.approx(1.0)
     assert records["A"]["mapped_building_count"] == 1
