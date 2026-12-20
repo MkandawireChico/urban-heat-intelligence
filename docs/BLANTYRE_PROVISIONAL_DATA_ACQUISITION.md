@@ -31,7 +31,7 @@ Default parameters:
 - Maximum scene cloud cover: 20%
 - Scene discovery limit: 100
 
-The script downloads the World Bank archive from the source URL recorded in the catalogue, checks its SHA-256 against the repository's inspected archive checksum, validates the expected layer, dissolves the 26 polygons and converts the city geometry to EPSG:4326. It then acquires the published district-wide residential-location dataset, downloads the WorldPop raster and discovers Landsat scenes. The residential source remains a district-wide point dataset and is not automatically filtered to the provisional city outline.
+The script downloads the World Bank archive from the source URL recorded in the catalogue, checks its SHA-256 against the repository's inspected archive checksum, validates the expected layer, dissolves the 26 polygons and converts the city geometry to EPSG:4326. It then acquires the published district-wide residential-location dataset and classifies each point against the provisional city outline. The original district-wide source remains unchanged. WorldPop acquisition and Landsat scene discovery follow.
 
 Use a supplied archive instead of downloading:
 
@@ -55,7 +55,7 @@ Existing outputs are protected from accidental overwrite. Use `-Force` only afte
 - `data/raw/worldpop_blantyre_2025_100m.tif`: clipped modelled population raster.
 - `data/raw/worldpop_blantyre_2025_100m.tif.json`: request details, returned population/area summary and checksum.
 - `data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json`: scene discovery metadata and asset links with query strings removed.
-- `data/raw/blantyre_residential_locations/`: original Zenodo CSV, GeoJSON and checksum/provenance manifest.
+- `data/raw/blantyre_residential_locations/`: original Zenodo CSV, GeoJSON and checksum/provenance manifest.\n- `data/processed/residential_locations_boundary_review/`: all-point classification, provisional city-only point extract and geographic review report.
 - `data/processed/landsat_scene_selection_2025-09-01_2025-11-30.json`: selected and rejected scene candidates, selection criteria and source discovery checksum.
 
 The script does not download Landsat imagery. Scene candidates must be reviewed for acquisition date, footprint, platform, processing level, pixel QA, valid-pixel coverage and seasonal comparability before downloading.
@@ -96,3 +96,22 @@ The source describes 764 geolocated residential areas across Blantyre District, 
 Source: [Zenodo record 15487740](https://zenodo.org/records/15487740), DOI 10.5281/zenodo.15487740, CC BY 4.0. Cite the associated publication when reusing the dataset: [Scientific Data (2025)](https://www.nature.com/articles/s41597-025-05605-5).
 
 Do not publish city-only settlement counts until a reviewed city boundary is available and the spatial filter has been independently checked. Preserve the full district dataset as the untouched source.
+
+
+## Residential-location geographic review
+
+The integrated PowerShell workflow runs `heatadapt-review-residential-geography` after the residential dataset and provisional boundary have both been prepared.
+
+The review requires:
+- The acquisition manifest and original source GeoJSON.
+- The source GeoJSON SHA-256 to match the acquisition manifest.
+- The boundary metadata status to remain the documented provisional status.
+- The boundary GeoJSON SHA-256 to match its metadata sidecar.
+- Both datasets to use the declared WGS84 coordinate reference system.
+
+Each point is classified using polygon coverage. Points on the boundary edge count as inside. The workflow writes:
+- `blantyre_residential_locations_boundary_review.geojson`: all source points with an added inside/outside classification.
+- `blantyre_residential_locations_inside_provisional_city.geojson`: points inside the provisional outline.
+- `blantyre_residential_locations_boundary_review.json`: source and boundary hashes, counts, method and interpretation limits.
+
+The inside-only file is a provisional spatial extract, not an authoritative city settlement register. No ward assignment, population allocation, heat-risk classification or policy ranking is performed. The 2018 boundary has not been confirmed as the current legal or planning boundary. Preserve the original district-wide files unchanged. Use `-Force` only when intentionally replacing previous outputs.
