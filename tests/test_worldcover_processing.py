@@ -62,6 +62,7 @@ def test_worldcover_summary_calculates_class_fractions_and_provenance(tmp_path):
         "provenance": {
             "clipped_raster_sha256": _hash(raster),
             "boundary_sha256": boundary_hash,
+            "boundary_metadata_sha256": _hash(boundary.with_suffix(".geojson.json")),
         },
         "limitations": ["Local accuracy is unassessed."],
     }), encoding="utf-8")
