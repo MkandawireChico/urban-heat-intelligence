@@ -80,8 +80,12 @@ export default function CitywideScreeningReview() {
       if (value.record_type !== "provisional_citywide_population_weighted_lst_screen") {
         throw new Error("Choose a provisional city-wide population-weighted LST report.");
       }
-      if (!value.citywide_result || typeof value.citywide_result !== "object") {
-        throw new Error("The report does not contain a city-wide screening result.");
+      if (
+        value.citywide_result !== null
+        && value.citywide_result !== undefined
+        && typeof value.citywide_result !== "object"
+      ) {
+        throw new Error("The city-wide result field is invalid.");
       }
       setReport(value);
       setFilename(file.name);
@@ -131,7 +135,7 @@ export default function CitywideScreeningReview() {
         <div className="citywide-review-empty"><Info size={15}/><span>Report files are read locally in this browser. No upload takes place.</span></div>
       )}
 
-      {report && result && (
+      {report && (
         <div className="citywide-review-results" aria-live="polite">
           <div className="citywide-report-heading">
             <div><strong>{filename}</strong><span>{report.study_area ?? "Blantyre city-wide study area"}</span></div>
@@ -140,7 +144,7 @@ export default function CitywideScreeningReview() {
             </span>
           </div>
 
-          <div className="citywide-metrics">
+          {result ? <div className="citywide-metrics">
             <article>
               <span className="citywide-metric-icon heat"><ThermometerSun size={16}/></span>
               <strong>{formatNumber(result.population_weighted_lst_celsius)}{typeof result.population_weighted_lst_celsius === "number" ? " °C" : ""}</strong>
@@ -161,7 +165,7 @@ export default function CitywideScreeningReview() {
               <strong>{formatPercent(report.temperature_alignment?.target_valid_fraction)}</strong>
               <span>Valid LST support in target grid</span>
             </article>
-          </div>
+          </div> : <div className="citywide-no-result"><AlertCircle size={16}/><span>No valid city-wide weighted result was produced. The report status and source checks explain why the workflow remains on hold.</span></div>}
 
           <div className="citywide-provenance-grid">
             <div><span>Boundary</span><strong>{boundaryIsProvisional ? "Provisional 2018 extent" : "Status not verified"}</strong></div>
