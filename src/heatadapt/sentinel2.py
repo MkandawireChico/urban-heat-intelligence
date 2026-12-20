@@ -62,13 +62,29 @@ def discover_sentinel2_scenes(
     raw_boundary = boundary_file.read_bytes()
     boundary_hash = hashlib.sha256(raw_boundary).hexdigest()
     metadata = json.loads(boundary_metadata_file.read_text(encoding="utf-8"))
-    if not isinstance(metadata, dict) or metadata.get("status") != "provisional_for_pipeline_development_and_initial_city_wide_screening":
-        raise ValueError("Boundary sidecar does not declare the expected provisional boundary status")
+    if (
+        not isinstance(metadata, dict)
+        or metadata.get("status")
+        != "provisional_for_pipeline_development_and_initial_city_wide_screening"
+    ):
+        raise ValueError(
+            "Boundary sidecar does not declare the expected provisional boundary status"
+        )
     source = metadata.get("source")
     processing = metadata.get("processing")
-    if not isinstance(source, dict) or source.get("layer") != "MWI_BlantyreCity" or source.get("feature_count") != 26:
-        raise ValueError("Boundary sidecar does not match the inspected World Bank 26-polygon layer")
-    if not isinstance(processing, dict) or processing.get("output_crs") != "EPSG:4326" or processing.get("feature_count") != 1:
+    if (
+        not isinstance(source, dict)
+        or source.get("layer") != "MWI_BlantyreCity"
+        or source.get("feature_count") != 26
+    ):
+        raise ValueError(
+            "Boundary sidecar does not match the inspected World Bank 26-polygon layer"
+        )
+    if (
+        not isinstance(processing, dict)
+        or processing.get("output_crs") != "EPSG:4326"
+        or processing.get("feature_count") != 1
+    ):
         raise ValueError("Boundary sidecar must declare one dissolved EPSG:4326 feature")
     if processing.get("output_sha256") != boundary_hash:
         raise ValueError("Boundary GeoJSON checksum does not match its metadata sidecar")
@@ -126,18 +142,34 @@ def discover_sentinel2_scenes(
         "status": "scene_metadata_discovered_pending_asset_and_pixel_qa",
         "scenes": output_scenes,
         "limitations": [
-            "Scene-level cloud cover is not a substitute for pixel-level cloud, shadow and cirrus masking.",
-            "B04 and B08 availability indicates candidate NDVI inputs only; no index has been calculated.",
+            (
+                "Scene-level cloud cover is not a substitute for pixel-level cloud, " 
+                "shadow and cirrus masking."
+            ),
+            (
+                "B04 and B08 availability indicates candidate NDVI inputs only; " 
+                "no index has been calculated."
+            ),
             "Sentinel-2 surface reflectance does not provide land-surface temperature.",
-            "Asset URLs are recorded without query strings; re-resolve or sign assets when downloading.",
-            "Scene discovery does not validate seasonal comparability, geometric alignment or valid-pixel coverage.",
+            (
+                "Asset URLs are recorded without query strings; re-resolve or sign " 
+                "assets when downloading."
+            ),
+            (
+                "Scene discovery does not validate seasonal comparability, geometric " 
+                "alignment or valid-pixel coverage."
+            ),
             "No Sentinel-2 imagery is downloaded by this command.",
         ],
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_suffix(output.suffix + ".tmp")
     try:
-        temporary.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        temporary.write_text(
+            json.dumps(result, indent=2, sort_keys=True) + "
+",
+            encoding="utf-8",
+        )
         temporary.replace(output)
     finally:
         temporary.unlink(missing_ok=True)
