@@ -61,6 +61,42 @@ def test_analytical_screening_api_returns_report_with_matching_boundary(
     assert payload["records"][0]["population_weighted_lst_celsius"] is None
 
 
+def test_analytical_screening_api_preserves_spatial_readiness_assessment(
+    monkeypatch, tmp_path
+) -> None:
+    from fastapi.testclient import TestClient
+
+    from heatadapt import api
+
+    boundary = tmp_path / "boundary.geojson"
+    boundary.write_text("boundary", encoding="utf-8")
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+    payload = _screening_payload(boundary_hash)
+    payload["readiness_assessment"] = {
+        "overall_status": "review_required",
+        "exact_grid_compatibility": {
+            "population": True,
+            "landsat_lst": True,
+            "landsat_valid_fraction": True,
+        },
+        "boundary_crs": "EPSG:4326",
+        "area_count": 1,
+        "areas": [{"area_id": "A1", "status": "review_required", "grid_cells": 12}],
+        "limitations": ["Technical screening only."],
+    }
+    report = tmp_path / "screening.json"
+    report.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_analytical_screening_path", lambda: report)
+
+    response = TestClient(api.app).get("/api/v1/analytical-screening")
+
+    assert response.status_code == 200
+    readiness = response.json()["readiness_assessment"]
+    assert readiness["exact_grid_compatibility"]["population"] is True
+    assert readiness["areas"][0]["area_id"] == "A1"
+
+
 def test_analytical_screening_api_returns_503_when_report_is_missing(
     monkeypatch, tmp_path
 ) -> None:
