@@ -643,7 +643,7 @@ class BoundaryResponse(BaseModel):
 class AnalyticalScreeningResponse(BaseModel):
     """Published descriptive spatial indicators with traceable source hashes."""
 
-    record_type: Literal["ward_level_analytical_screening_dataset"]
+    record_type: Literal["planning_area_analytical_screening_dataset"]
     schema_version: str
     overall_status: Literal["ready_for_review", "review_required", "hold"]
     area_count: int = Field(ge=0)
