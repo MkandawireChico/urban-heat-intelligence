@@ -5,6 +5,13 @@ assessment, optional decision record, evidence references and multiple
 indicators. Each indicator has its own baseline, target, collection method,
 responsible party and dated observation log.
 
+## Evidence integrity report and attachment verification
+
+The observation review workspace validates the integrity report type, generated timestamp, scope counts, attachment categories and observation coverage totals before showing summary figures. The attachment detail count must match the declared attachment scope, and attachment IDs and SHA-256 digests must be unique and well-formed. The report distinguishes file-byte integrity from metadata-event integrity and observation review state.
+
+Before a source attachment is downloaded, the browser compares the response checksum header with the registered digest and computes SHA-256 over the downloaded bytes. A mismatch blocks the download. This establishes byte equality with the registered digest, not publisher authenticity, measurement validity or reviewer identity. Retry controls allow operators to reload the report and saved monitoring records after a service failure.
+
+
 ## Indicator design
 
 Each indicator is classified as an output or an outcome. An output records
