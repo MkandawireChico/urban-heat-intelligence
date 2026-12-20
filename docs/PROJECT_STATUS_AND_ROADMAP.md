@@ -895,3 +895,11 @@ The WorldCover layer is a historical 2021 classification. It must not be represe
 
 
 Additional delivery update: added a long-form, attributed `/api/v1/worldcover-indicators.csv` export with formula-safe area identifiers and a map download link. The export preserves class codes, class labels, areas, fractions, and pixel-support counts.
+
+
+WorldCover hardening update:
+- Optimised row-wise class-area accumulation to avoid repeated full-index scans.
+- Separated NoData pixels from unsupported class-code pixels. The API reconciles valid, NoData and unsupported counts against all polygon pixels.
+- Added valid-pixel support to map polygon tooltips.
+- Added a refresh control which remains available when some, but not all, indicator services load.
+- Expanded API and processing contract tests for the new count fields. Tests remain unexecuted by request.
