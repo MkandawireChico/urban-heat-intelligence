@@ -137,3 +137,21 @@ The spatial map also exposes an optional OSM overlay selector for mapped buildin
 The API withholds the geometry when the extract or sidecar is missing (503), malformed or checksum-inconsistent (422), or associated with a different active boundary checksum (409). The frontend validates GeoJSON geometry types, finite WGS84 coordinates, OSM attribution and licence before drawing an overlay. Building polygons, road lines and amenity points/ways are drawn above the planning boundary. Overlay counts refer only to returned mapped features.
 
 The map does not infer unmapped objects, service access, road quality, occupancy or heat risk. OSM feature absence is not evidence of real-world absence. The provisional 2018 World Bank boundary remains non-authoritative. The overlay is hidden until a locally acquired extract and matching sidecar exist. OSM geometry is not part of the Landsat/WorldPop analytical screening report.
+
+
+## WorldCover pixel support and map interpretation
+
+The WorldCover zonal compiler calculates each class share using geodesic pixel area, and now reports three separate support categories per planning polygon:
+
+- `valid_pixel_count`: pixels assigned to a class in the ESA legend.
+- `nodata_pixel_count`: masked or NoData pixels inside the polygon.
+- `unsupported_class_pixel_count`: unmasked values not present in the published class legend.
+- `polygon_pixel_count`: all pixel centres falling inside the polygon.
+
+The API requires these counts to reconcile exactly. The valid-pixel fraction is calculated as valid pixels divided by all polygon pixels. Class fractions use valid classified area as their denominator, so missing pixels do not enter any class. The map's polygon tooltip displays valid classified pixel support alongside the selected class proportion.
+
+The zonal calculation iterates only rows containing valid pixels. This avoids repeatedly scanning a full flattened pixel-index array for every raster row. This implementation change has not yet been benchmarked on a Blantyre-sized raster.
+
+The CSV export includes the separate NoData and unsupported-class counts. The map now has a refresh control for boundary, satellite, land-cover and analytical layers, so an unavailable source can be retried even when another source is already loaded.
+
+These additions improve support transparency. They do not establish local WorldCover accuracy or convert the 2021 classification into current land-cover evidence.
