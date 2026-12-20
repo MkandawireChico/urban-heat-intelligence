@@ -903,3 +903,13 @@ WorldCover hardening update:
 - Added valid-pixel support to map polygon tooltips.
 - Added a refresh control which remains available when some, but not all, indicator services load.
 - Expanded API and processing contract tests for the new count fields. Tests remain unexecuted by request.
+
+
+Sentinel-2 quality and export update:
+- NDVI now applies each B04/B08 raster's declared GDAL scale and offset before computing the index. The report records both values.
+- Added a contract test using non-zero reflectance offsets.
+- The vegetation API now validates pixel support counts, valid-pixel fraction, no-data states and percentile ordering.
+- Added a formula-safe NDVI CSV export with scene and boundary provenance headers.
+- Added the NDVI CSV link to the spatial map.
+- Updated the SCL mask documentation.
+- Tests and data processing remain deferred. No Blantyre Sentinel-2 scene has been acquired or reviewed in this phase.
