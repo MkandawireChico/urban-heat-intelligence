@@ -22,6 +22,7 @@ $processedDir = Join-Path $repo "data/processed"
 $archivePath = if ($BoundaryArchive) { (Resolve-Path -LiteralPath $BoundaryArchive).Path } else { Join-Path $rawDir "mwi_blantyrecity.zip" }
 $boundaryPath = Join-Path $processedDir "blantyre_city_2018_provisional.geojson"
 $boundaryMetadataPath = "$($boundaryPath).json"
+$planningAreasPath = Join-Path $processedDir "blantyre_city_2018_provisional_planning_areas.geojson"
 $populationPath = Join-Path $rawDir "worldpop_blantyre_$($PopulationYear)_100m.tif"
 $scenePath = Join-Path $rawDir "landsat_scene_discovery_$($LandsatStart)_$($LandsatEnd).json"
 $selectionPath = Join-Path $processedDir "landsat_scene_selection_$($LandsatStart)_$($LandsatEnd).json"
@@ -63,7 +64,8 @@ if ($actualHash -ne $expectedArchiveSha256) {
 $prepareArgs = @(
     (Join-Path $repo "scripts/prepare_world_bank_boundary.py"),
     "--archive", $archivePath,
-    "--output", $boundaryPath
+    "--output", $boundaryPath,
+    "--planning-areas-output", $planningAreasPath
 )
 if ($Force) { $prepareArgs += "--force" }
 Push-Location $repo
@@ -146,6 +148,7 @@ try {
 Write-Host ""
 Write-Host "Acquisition workflow completed. Review metadata and scene candidates before selecting imagery."
 Write-Host "Boundary: $boundaryPath"
+Write-Host "Planning-area polygons: $planningAreasPath"
 Write-Host "Population raster: $populationPath"
 Write-Host "Landsat discovery: $scenePath"
 Write-Host "Landsat selection: $selectionPath"
