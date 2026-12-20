@@ -16,6 +16,7 @@ def _write_json(path: Path, document: dict[str, object]) -> Path:
 
 
 def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
+    pytest.importorskip("geopandas")
     osm_path = root / "osm.geojson"
     osm_document = {
         "type": "FeatureCollection",
@@ -220,6 +221,7 @@ def test_osm_area_indicators_calculate_building_road_and_amenity_metrics(
     assert report["planning_area_coverage_status"] == "complete_within_osm_study_boundary"
     assert report["planning_area_coverage_fraction"] == pytest.approx(1.0)
     assert records["A"]["mapped_building_count"] == 1
+    assert records["A"]["osm_completeness_status"] == "unknown_volunteered_geographic_information"
     assert records["A"]["mapped_landuse_polygon_area_m2_by_type"]["grass"] > 0
     assert records["B"]["mapped_natural_polygon_area_m2_by_type"]["wood"] > 0
     assert records["A"]["osm_completeness_status"] == "unknown_volunteered_geographic_information"
