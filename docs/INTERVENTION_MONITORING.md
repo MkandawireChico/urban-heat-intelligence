@@ -909,3 +909,8 @@ The browser also requires the report capture timestamp to include an explicit UT
 The evidence-backup recovery assessment now inventories files under the content-addressed object store that have no matching attachment metadata row. The report lists each unreferenced relative storage path and its total byte size, and carries the count into the recovery summary. The staged-restore result repeats the same inventory after copying and verifying the staged directory. These files are not treated as required attachment objects, so their presence does not by itself block a staged restore. Review them before cleanup. The cleanup command remains dry-run by default and only considers eligible unreferenced hash paths or stale temporary uploads after the configured minimum age.
 
 This inventory helps distinguish recoverable attachment content from leftover files created by interrupted or concurrent storage operations. A clean attachment inventory does not establish application-level recovery or production durability.
+
+
+### Strict evidence-backup manifest validation
+
+Backup verification now validates the manifest creation timestamp as timezone-aware, checks the declared file count against the manifest entries, and restricts entries to the evidence SQLite database and canonical content-addressed object paths. The manifest must explicitly include the evidence database. Unexpected files, missing objects, unsafe paths, symbolic links, checksum mismatches and SQLite integrity failures keep the backup on hold. These checks validate the backup inventory and structure; they do not authenticate the manifest or establish off-site durability.
