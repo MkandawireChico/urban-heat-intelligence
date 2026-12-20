@@ -265,7 +265,7 @@ NDVI is a spectral greenness indicator. It is not tree-canopy cover, species, bi
 
 ## ESA WorldCover land-cover source
 
-The integrated acquisition workflow also discovers ESA WorldCover tiles for reference year 2021 through the Microsoft Planetary Computer STAC collection `esa-worldcover`. The command writes tile metadata only:
+The integrated acquisition workflow discovers ESA WorldCover tiles for reference year 2021 through the Microsoft Planetary Computer STAC collection `esa-worldcover`. It resolves each STAC tile identifier to the corresponding official, unsigned ESA public AWS COG URL. Raster bytes are downloaded from `esa-worldcover.s3.eu-central-1.amazonaws.com`, not from a third-party mirror. The command writes tile metadata only:
 
 ```powershell
 heatadapt-discover-worldcover --boundary data/processed/blantyre_city_2018_provisional.geojson --year 2021 --output data/raw/esa_worldcover_2021_tile_discovery.json
@@ -298,6 +298,10 @@ heatadapt-compile-worldcover --raster data/processed/esa_worldcover_2021_blantyr
 ```
 
 The acquisition PowerShell workflow runs the same steps. Set `-WorldCoverAreaIdField` to the actual stable identifier field in the source planning-area GeoJSON. The default is `ID_`; confirm this field against the source before running the full workflow.
+
+Tile files use the official ESA naming convention `ESA_WorldCover_10m_2021_v200_<TILE>_Map.tif`. The tile code is reconciled between the STAC item identifier and the URL before any request. Downloads require HTTPS and the official ESA S3 hostname, reject query-string credentials and off-host redirects, enforce a configurable byte ceiling and bounded timeout, validate the one-band EPSG:4326 categorical grid and all observed class codes, and record a local SHA-256 receipt. The downloader does not require Planetary Computer signing because the ESA AWS bucket is public. Source: [ESA WorldCover Product User Manual, tile naming and AWS access](https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/docs/WorldCover_PUM_V2.0.pdf).
+
+The mosaic step validates the manifest edition, provisional boundary checksum, safe tile filenames, tile checksums, CRS, band count, data type and compatible north-up grid before disk-backed mosaicking. The compiler records pixel counts, unclassified support and valid-pixel fractions alongside class areas. It verifies that class areas reconcile to valid classified area and that fractions reconcile to one. The API repeats these integrity checks and compares both the boundary GeoJSON and its metadata sidecar to the published report. The CSV export expands each planning area into one row per class, retains attribution and licence headers, and escapes spreadsheet formula-like area identifiers.
 
 The API endpoint `GET /api/v1/worldcover-indicators` serves the class-area summary only after validating the product edition, all 11 legend codes, unique area identifiers, class-area values, class fractions, source hashes and active boundary checksum. Set `HEATADAPT_WORLDCOVER_INDICATORS_PATH` to override the default report path `data/processed/worldcover_planning_area_summary.json`. Missing reports return 503, stale boundary versions return 409 and malformed reports return 422.
 
