@@ -199,7 +199,7 @@ export default function InterventionMonitoringWorkbench() {
 
   const [currentVersion, setCurrentVersion] = useState<number | null>(null);
   const [currentHash, setCurrentHash] = useState("");
-  const [auditHistory, setAuditHistory] = useState<HistoryEvent[]>([]);
+  const [auditHistory, setAuditHistory] = useState<HistoryEvent[]>([]);\n  const [auditVerified, setAuditVerified] = useState<boolean | null>(null);
   const [storageError, setStorageError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -274,7 +274,7 @@ export default function InterventionMonitoringWorkbench() {
     setDirection("higher"); setBaselineStatus("unavailable"); setBaselineDate("");
     setBaselineValue(""); setBaselineSource(""); setTargetDate(""); setTargetValue("");
     setTargetRationale(""); setObservations([]); setExtraIndicators([]); setAssessment(null);
-    setCurrentVersion(null); setCurrentHash(""); setAuditHistory([]); setError(""); setStorageError("");
+    setCurrentVersion(null); setCurrentHash(""); setAuditHistory([]); setAuditVerified(null); setError(""); setStorageError("");
   }
 
   async function loadSavedPlan(planIdToLoad: string) {
@@ -331,7 +331,7 @@ export default function InterventionMonitoringWorkbench() {
         target_rationale: item.target.rationale, observations: item.observations,
       })));
       setAssessment(record.assessment); setCurrentVersion(record.version); setCurrentHash(record.record_hash);
-      setAuditHistory(audit.events); setHistory([]);
+      setAuditHistory(audit.events); setAuditVerified(audit.verified); setHistory([]);
       if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to load monitoring plan.");
@@ -408,7 +408,7 @@ export default function InterventionMonitoringWorkbench() {
         current_version: currentVersion,
         current_record_hash: currentHash || null,
         events: auditHistory,
-        api_hash_chain_verified: auditHistory.length ? "See API verification state in the selected plan history response." : "Not loaded",
+        api_hash_chain_verified: auditVerified,
       },
       alerts: monitoringAlerts,
       alert_reviews: alertReviews,
@@ -736,7 +736,7 @@ export default function InterventionMonitoringWorkbench() {
       {assessment.indicators.map(item => <div className="monitoring-result" key={item.indicator_id}><div><strong>{item.name}</strong><span>{item.indicator_id} · {item.unit} · {item.progress_status.replaceAll("_", " ")}</span></div><div><small>Baseline</small><b>{item.baseline.value === null ? "Unavailable" : item.baseline.value.toLocaleString()}</b></div><div><small>Target</small><b>{item.target.value.toLocaleString()} by {item.target.date}</b></div><div><small>Latest observation</small><b>{item.latest_observation ? item.latest_observation.value.toLocaleString() : "None"}</b></div><span className="monitoring-not-assessed">Target attainment not assessed</span></div>)}
       <div className="quality-limitations"><strong>Interpretation limits</strong><ul>{assessment.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
     </div>}
-    {auditHistory.length > 0 && <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Immutable version history</h3><p>Append-only records with a verifiable hash chain.</p></div><span className="monitoring-count">{auditHistory.length} versions</span></div>{auditHistory.map(item => <article key={item.version}><div><strong>Version {item.version} · {item.action}</strong><span>{item.recorded_at} · {item.assessment.status.replaceAll("_", " ")}</span></div><span>{item.event_hash.slice(0, 12)}…</span></article>)}</div>}
+    {auditHistory.length > 0 && <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Immutable version history</h3><p>Append-only records with a verifiable hash chain.</p></div><span className="monitoring-count">{auditHistory.length} versions · {auditVerified === true ? "verified" : auditVerified === false ? "verification failed" : "not verified"}</span></div>{auditHistory.map(item => <article key={item.version}><div><strong>Version {item.version} · {item.action}</strong><span>{item.recorded_at} · {item.assessment.status.replaceAll("_", " ")}</span></div><span>{item.event_hash.slice(0, 12)}…</span></article>)}</div>}
     <ObservationReviewWorkbench onUpdated={refreshAfterObservationReview} />
     {history.length > 0 && <div className="monitoring-history"><div className="monitoring-section-title"><div><h3>Session activity</h3><p>Recent successful saves in this browser session.</p></div><span className="monitoring-count">{history.length}</span></div>{history.map(item => <article key={item.id}><div><strong>{item.assessment.plan_id}</strong><span>{item.savedAt}</span></div><span>{item.assessment.summary.verified_observation_count} verified observations</span></article>)}</div>}
   </section>;
