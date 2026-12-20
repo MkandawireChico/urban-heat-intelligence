@@ -103,9 +103,12 @@ def download_worldcover_tiles(
                     raise ValueError("WorldCover source tile is not in EPSG:4326")
                 if raster.width < 1 or raster.height < 1:
                     raise ValueError("WorldCover raster has an empty grid")
-                valid_codes = set(np.unique(raster.read(1, masked=True)).compressed().tolist())
-                if not valid_codes.issubset(set(CLASS_LEGEND)):
-                    raise ValueError("WorldCover tile contains class codes outside the published legend")
+                observed_codes: set[int] = set()
+                for _, window in raster.block_windows(1):
+                    block = raster.read(1, window=window, masked=True)
+                    observed_codes.update(int(value) for value in np.unique(block.compressed()))
+                    if not observed_codes.issubset(set(CLASS_LEGEND)):
+                        raise ValueError("WorldCover tile contains class codes outside the published legend")
             temporary.replace(target)
         except Exception:
             temporary.unlink(missing_ok=True)
@@ -148,6 +151,8 @@ def clip_worldcover_mosaic(
         raise ValueError("WorldCover download manifest is not ready for clipping")
     if boundary_meta.get("processing", {}).get("output_sha256") != boundary_hash:
         raise ValueError("Boundary checksum does not match its sidecar")
+    if manifest.get("source", {}).get("boundary_sha256") != boundary_hash:
+        raise ValueError("WorldCover discovery used a different boundary version")
     if boundary_meta.get("status") != "provisional_for_pipeline_development_and_initial_city_wide_screening":
         raise ValueError("Boundary is not the declared provisional boundary")
     document = json.loads(boundary_file.read_text(encoding="utf-8"))
@@ -167,13 +172,9 @@ def clip_worldcover_mosaic(
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_suffix(output.suffix + ".tmp")
     with rasterio.open(paths[0]) as first:
-        crs = first.crs
-        nodata = first.nodata if first.nodata is not None else 0
-    with rasterio.open(paths[0]) as first:
         if first.crs is None or first.crs.to_epsg() != 4326:
             raise ValueError("WorldCover tiles must use EPSG:4326")
-    with rasterio.open(paths[0]) as first:
-        pass
+        nodata = first.nodata if first.nodata is not None else 0
     datasets = [rasterio.open(path) for path in paths]
     try:
         mosaic, transform = merge(datasets, nodata=nodata)
