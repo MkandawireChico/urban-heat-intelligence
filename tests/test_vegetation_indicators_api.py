@@ -31,6 +31,9 @@ def _payload(boundary_hash: str) -> dict:
             "ndvi_median": 0.4,
             "ndvi_p10": 0.2,
             "ndvi_p90": 0.7,
+            "valid_pixel_count": 80,
+            "polygon_pixel_count": 100,
+            "valid_pixel_fraction": 0.8,
             "status": "review_required",
         }],
         "limitations": ["NDVI is not canopy cover or cooling."],
@@ -85,3 +88,23 @@ def test_vegetation_endpoint_holds_when_report_missing(monkeypatch, tmp_path):
     monkeypatch.setattr(api, "get_vegetation_indicators_path", lambda: tmp_path / "missing.json")
 
     assert TestClient(api.app).get("/api/v1/vegetation-indicators").status_code == 503
+
+
+def test_vegetation_endpoint_rejects_pixel_support_mismatch(monkeypatch, tmp_path):
+    payload = _payload("0" * 64)
+    payload["records"][0]["valid_pixel_fraction"] = 0.9
+    client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
+    payload["provenance"]["boundary_sha256"] = boundary_hash
+    report_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert client.get("/api/v1/vegetation-indicators").status_code == 422
+
+
+def test_vegetation_endpoint_rejects_inconsistent_percentiles(monkeypatch, tmp_path):
+    payload = _payload("0" * 64)
+    payload["records"][0]["ndvi_p10"] = 0.6
+    client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
+    payload["provenance"]["boundary_sha256"] = boundary_hash
+    report_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert client.get("/api/v1/vegetation-indicators").status_code == 422
