@@ -856,3 +856,10 @@ Staged restoration repeats the snapshot comparison against the copied monitoring
 `heatadapt-backup-monitoring --verify` returns a machine-readable `recovery_report` alongside the detailed component assessments. The report provides an overall `verified` or `hold` decision, a pass/hold count, individual checks for the package inventory, evidence store, monitoring SQLite integrity and schema, event/reviewer/import history, and per-plan snapshot identity. Failure details retain missing, unexpected and checksum-mismatched files plus evidence, history and snapshot errors.
 
 A verified backup is eligible for a separate staged-restore drill. It is not proof of production recoverability. Staged restore produces its own consolidated report, adds cross-store observation and reviewed-attachment checks, and refuses publication if any check is held. Service startup, application/API integration, permissions and production cutover are not performed.
+
+
+## Observation workspace response and audit-package checks
+
+The browser observation workspace validates the monitoring-plan list before using it. It rejects duplicate plan and indicator IDs, invalid plan versions, missing site/indicator metadata, malformed calendar dates, non-finite observation values, missing source/method text and unsupported verification states. Duplicate observation dates within an indicator are rejected rather than silently rendered as separate measurements. These checks validate response structure and internal consistency; they do not authenticate the source or measurement.
+
+Before offering an audit package as a ZIP download, the browser checks that the response is non-empty and begins with a recognised ZIP local-file, empty-archive or spanning signature. This is a format sanity check only. The package's manifest and integrity report still require the documented independent verifier; a ZIP signature does not establish archive integrity or evidence authenticity.
