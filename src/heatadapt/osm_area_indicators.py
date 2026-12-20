@@ -238,6 +238,8 @@ def compile_osm_area_indicators(
         road_count = 0
         road_length_m = 0.0
         amenity_counts: dict[str, int] = {}
+        landuse_area_by_type: dict[str, float] = {}
+        natural_area_by_type: dict[str, float] = {}
         amenity_total = 0
         building_refs: set[str] = set()
         road_refs: set[str] = set()
@@ -259,6 +261,20 @@ def compile_osm_area_indicators(
                 if not clipped.is_empty and clipped.length > 0:
                     road_refs.add(str(reference))
                     road_length_m += float(clipped.length)
+            if tags.get("landuse") and geometry.geom_type in {"Polygon", "MultiPolygon"}:
+                clipped = geometry.intersection(polygon)
+                if not clipped.is_empty and clipped.area > 0:
+                    value = str(tags["landuse"])
+                    landuse_area_by_type[value] = (
+                        landuse_area_by_type.get(value, 0.0) + float(clipped.area)
+                    )
+            if tags.get("natural") and geometry.geom_type in {"Polygon", "MultiPolygon"}:
+                clipped = geometry.intersection(polygon)
+                if not clipped.is_empty and clipped.area > 0:
+                    value = str(tags["natural"])
+                    natural_area_by_type[value] = (
+                        natural_area_by_type.get(value, 0.0) + float(clipped.area)
+                    )
             if "amenity" in tags:
                 representative = geometry.representative_point()
                 if polygon.contains(representative):
@@ -292,6 +308,21 @@ def compile_osm_area_indicators(
             "mapped_amenity_count": amenity_total,
             "mapped_amenity_count_per_km2": _safe_ratio(amenity_total, area_km2),
             "mapped_amenity_counts_by_type": dict(sorted(amenity_counts.items())),
+            "mapped_landuse_polygon_area_m2_by_type": dict(
+                sorted(landuse_area_by_type.items())
+            ),
+            "mapped_natural_polygon_area_m2_by_type": dict(
+                sorted(natural_area_by_type.items())
+            ),
+            "mapped_landuse_polygon_area_percent_by_type": {
+                key: value / (area_km2 * 10_000)
+                for key, value in sorted(landuse_area_by_type.items())
+            },
+            "mapped_natural_polygon_area_percent_by_type": {
+                key: value / (area_km2 * 10_000)
+                for key, value in sorted(natural_area_by_type.items())
+            },
+            "osm_completeness_status": "unknown_volunteered_geographic_information",
             "osm_source_status": osm_metadata["status"],
         })
 
@@ -329,6 +360,10 @@ def compile_osm_area_indicators(
                 "feature representative point must be strictly inside planning area; "
                 "boundary points are excluded"
             ),
+            "landuse_natural_measurement": (
+                "tagged polygon area clipped to planning area, grouped by OSM tag value; "
+                "overlapping mapped polygons are not dissolved"
+            ),
             "planning_area_coverage": (
                 "union of planning-area polygons divided by the OSM study-boundary area"
             ),
@@ -358,6 +393,14 @@ def compile_osm_area_indicators(
             (
                 "Amenity counts describe mapped OSM features, not deduplicated facilities, "
                 "service capacity, opening status, quality or travel-time accessibility."
+            ),
+            (
+                "Land-use and natural polygon areas describe tagged OSM geometries, not "
+                "vegetation canopy, tree shade, ecological condition or ground cover."
+            ),
+            (
+                "Land-use and natural polygon area totals can overlap where source polygons "
+                "overlap and must not be summed as mutually exclusive land cover."
             ),
             (
                 "A single real-world place may be represented by multiple OSM nodes or ways; "
