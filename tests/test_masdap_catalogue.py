@@ -82,3 +82,25 @@ def test_masdap_discovery_protects_existing_output(tmp_path: Path) -> None:
     with pytest.raises(FileExistsError):
         masdap_catalogue.discover_masdap_datasets(output=output)
     assert output.read_text(encoding="utf-8") == "keep"
+
+
+def test_masdap_normalises_geonode_object_links() -> None:
+    record = masdap_catalogue._normalise_record(
+        {
+            "uuid": "geonode-layer",
+            "title": "Blantyre elevation",
+            "links": {
+                "alternate": {"href": "https://www.masdap.mw/api/datasets/1", "type": "application/json"},
+                "download": {"url": "https://www.masdap.mw/download/1", "link_type": "download"},
+                "wms": "https://www.masdap.mw/geoserver/wms",
+                "unsafe": {"href": "http://example.org/not-secure"},
+            },
+        },
+        0,
+    )
+    assert [item["name"] for item in record["resource_links"]] == [
+        "alternate",
+        "download",
+        "wms",
+    ]
+    assert record["resource_links"][2]["url"].startswith("https://")
