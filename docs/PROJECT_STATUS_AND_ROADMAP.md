@@ -792,3 +792,5 @@ The observation-review integrity panel now exposes expandable attachment excepti
 - Coordinated backup verification now checks required monitoring columns, not only table names, and reports missing or unreadable evidence-store backups as explicit hold conditions. Regression cases cover a missing evidence store and a missing monitoring import-batch column. Tests remain deferred.
 
 - Coordinated backup verification now converts unreadable monitoring SQLite files and evidence backup verification errors into explicit hold reports. Added regression coverage for a non-SQLite monitoring database. No repair is attempted and tests remain deferred.
+
+- Coordinated backup creation now verifies the evidence store immediately and verifies the complete coordinated package before publishing the destination. A failed pre-publication check removes the temporary package. Existing or symbolic-link destinations are rejected. Regression coverage confirms a held preflight prevents publication. Tests remain deferred.
