@@ -46,6 +46,8 @@ def test_worldcover_discovery_records_tiles_and_licence(monkeypatch, tmp_path):
     assert result["source"]["tile_count"] == 1
     assert result["source"]["product_version"] == "v200"
     assert result["source"]["licence"] == "CC BY 4.0"
+    assert result["tiles"][0]["map_asset"].startswith("https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/")
+    assert result["tiles"][0]["tile_code"] == "S15E033"
     assert "secret" not in output.read_text(encoding="utf-8")
     assert result["class_legend"]["50"] == "built_up"
 
