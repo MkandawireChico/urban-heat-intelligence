@@ -55,7 +55,7 @@ def test_worldcover_discovery_records_tiles_and_licence(monkeypatch, tmp_path):
 def test_worldcover_discovery_rejects_unsupported_year(tmp_path):
     boundary = _boundary(tmp_path)
 
-    with pytest.raises(ValueError, match="reference years"):
+    with pytest.raises(ValueError, match="2021 v200 only"):
         worldcover.discover_worldcover_tiles(boundary, tmp_path / "worldcover.json", year=2019)
 
 
