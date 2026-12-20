@@ -109,8 +109,13 @@ def review_residential_geography(
     boundary_source = boundary_metadata.get("source")
     if not isinstance(boundary_source, dict):
         raise ValueError("Boundary metadata has no valid source details")
-    if boundary_source.get("layer") != "MWI_BlantyreCity" or boundary_source.get("feature_count") != 26:
-        raise ValueError("Boundary metadata does not match the inspected 26-polygon World Bank layer")
+    if (
+        boundary_source.get("layer") != "MWI_BlantyreCity"
+        or boundary_source.get("feature_count") != 26
+    ):
+        raise ValueError(
+            "Boundary metadata does not match the inspected 26-polygon World Bank layer"
+        )
     processing = boundary_metadata.get("processing")
     if (
         not isinstance(processing, dict)
