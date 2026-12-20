@@ -96,7 +96,7 @@ def review_residential_geography(
         != "EPSG:4326 (as described by the publication)"
     ):
         raise ValueError(
-            "Residential source manifest does not declare the expected WGS84 coordinate reference system"
+            "Residential source manifest does not declare the expected WGS84 CRS"
         )
     if source_file_metadata.get("sha256") != _sha256(source_path):
         raise ValueError(
@@ -216,7 +216,10 @@ def review_residential_geography(
             (city_only_path, city_document),
         ):
             temporary = target.with_suffix(target.suffix + ".tmp")
-            temporary.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            temporary.write_text(
+                json.dumps(document, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
             temporary_outputs.append((temporary, target))
         report: dict[str, Any] = {
             "record_type": "residential_locations_provisional_boundary_review",
@@ -237,7 +240,7 @@ def review_residential_geography(
             },
             "classification": {
                 "method": (
-                    "Point-in-polygon using polygon covers; boundary-edge points are classified inside"
+                    "Point-in-polygon using polygon covers; boundary-edge points count as inside"
                 ),
                 "crs": "EPSG:4326",
                 "source_point_count": len(source_features),
@@ -283,7 +286,10 @@ def review_residential_geography(
         report["outputs"]["all_points_sha256"] = _sha256(classified_temporary)
         report["outputs"]["inside_points_sha256"] = _sha256(city_temporary)
         temporary_report = report_path.with_suffix(report_path.suffix + ".tmp")
-        temporary_report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        temporary_report.write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
         temporary_outputs.append((temporary_report, report_path))
         for temporary, target in temporary_outputs:
             temporary.replace(target)
@@ -291,9 +297,6 @@ def review_residential_geography(
         for temporary, _target in temporary_outputs:
             temporary.unlink(missing_ok=True)
 
-    report["outputs"]["all_points_sha256"] = _sha256(classified_path)
-    report["outputs"]["inside_points_sha256"] = _sha256(city_only_path)
-    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report
 
 
@@ -303,7 +306,9 @@ def main(argv: list[str] | None = None) -> int:
         "--source-dir", type=Path, default=Path("data/raw/blantyre_residential_locations")
     )
     parser.add_argument(
-        "--boundary", type=Path, default=Path("data/processed/blantyre_city_2018_provisional.geojson")
+        "--boundary",
+        type=Path,
+        default=Path("data/processed/blantyre_city_2018_provisional.geojson"),
     )
     parser.add_argument(
         "--boundary-metadata",
