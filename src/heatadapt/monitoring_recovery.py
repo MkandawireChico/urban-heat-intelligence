@@ -1851,6 +1851,14 @@ def restore_coordinated_backup_to_staging(
                 + json.dumps(reviewed_attachment_assessment["failures"], ensure_ascii=False)
             )
         staged_package_inventory = _inventory(staging)
+        expected_staged_inventory = sorted(
+            backup_check["outer_inventory"]["expected_files"],
+            key=lambda item: item["path"],
+        )
+        if staged_package_inventory != expected_staged_inventory:
+            raise CoordinatedBackupError(
+                "Staged restore file inventory differs from the verified backup manifest"
+            )
         staged_recovery_report = _build_recovery_verification_report(
             outer_inventory_valid=backup_check["outer_inventory"]["valid"],
             outer_inventory_failures={
