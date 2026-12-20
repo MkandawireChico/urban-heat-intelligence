@@ -788,3 +788,5 @@ The observation-review integrity panel now exposes expandable attachment excepti
 - Coordinated staged restore now recomputes the complete staged file inventory after copying both stores and compares paths, sizes and SHA-256 hashes with the verified backup manifest before publishing the restore directory. Added regression coverage for a post-copy database change and staging cleanup. Tests remain deferred.
 
 - Added a legacy SQLite import-batch migration regression case covering expiry backfill, retention of an existing preview record, additive commit/cancellation columns and repeated initializer execution. Also added a staged-restore regression case for post-copy file alteration. Both remain unexecuted pending the project's deferred validation phase.
+
+- Coordinated backup verification now checks required monitoring columns, not only table names, and reports missing or unreadable evidence-store backups as explicit hold conditions. Regression cases cover a missing evidence store and a missing monitoring import-batch column. Tests remain deferred.
