@@ -776,3 +776,5 @@ The observation-review integrity panel now exposes expandable attachment excepti
 - Recovery summaries include the unreferenced-object count and bytes. These files are reported separately and do not count as attachment records or block staging by themselves.
 - Added regression coverage for a backup containing an object without a metadata row. The test has not been run.
 - Review the inventory before any cleanup. Cleanup remains explicit and age-gated. Backup verification and staged restore still do not establish production recovery or durable deployment storage.
+
+- The isolated staged-restore result now repeats the unreferenced-object paths, byte total and summary count after the staged copy passes its inventory checks. Regression coverage checks both the pre-restore assessment and staged result. The test remains unrun by agreement.
