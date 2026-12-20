@@ -52,16 +52,23 @@ def review_residential_geography(
     boundary_metadata_file = Path(boundary_metadata_path)
     output_root = Path(output_dir)
 
-    if not source_path.is_file() or not source_manifest_path.is_file():
-        raise FileNotFoundError("Expected source GeoJSON and acquisition manifest in source directory")
+    if not source_manifest_path.is_file():
+        raise FileNotFoundError("Residential acquisition manifest is missing")
     if not boundary.is_file() or not boundary_metadata_file.is_file():
         raise FileNotFoundError("Boundary GeoJSON and its metadata sidecar are required")
 
     source_manifest = _read_json(source_manifest_path)
     source_file_metadata = source_manifest.get("files", {}).get(".geojson")
-    if not isinstance(source_file_metadata, dict) or not isinstance(source_file_metadata.get("filename"), str):
-        raise ValueError("Residential source manifest does not identify its GeoJSON filename")
+    if (
+        not isinstance(source_file_metadata, dict)
+        or not isinstance(source_file_metadata.get("filename"), str)
+        or Path(source_file_metadata["filename"]).name != source_file_metadata["filename"]
+        or chr(92) in source_file_metadata["filename"]
+    ):
+        raise ValueError("Residential source manifest does not identify a safe GeoJSON filename")
     source_path = source_root / source_file_metadata["filename"]
+    if not source_path.is_file():
+        raise FileNotFoundError(f"Residential GeoJSON is missing: {source_path}")
     if source_path.parent != source_root:
         raise ValueError("Residential source filename must not contain a directory path")
     boundary_metadata = _read_json(boundary_metadata_file)
