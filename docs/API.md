@@ -416,3 +416,12 @@ A pending import preview is returned with status `superseded` when its captured 
 The API validates report type, schema version, record count, unique planning-area IDs, NDVI statistic ranges, source checksum formats and the active boundary checksum. Missing reports return 503, stale boundary versions return 409, and malformed reports return 422. The map uses `ndvi_mean` as an optional relative-colour layer and shows the source scene identifier and acquisition date where available.
 
 NDVI remains a spectral greenness indicator, not canopy, shade, biomass or cooling. It is not merged into the LST or population screening report. Outputs remain review-required.
+
+
+## ESA WorldCover planning-area indicators
+
+`GET /api/v1/worldcover-indicators` returns the ESA WorldCover 2021 v200 class-area summary. The default report path is `data/processed/worldcover_planning_area_summary.json`; override it with `HEATADAPT_WORLDCOVER_INDICATORS_PATH`.
+
+The API checks the 2021 v200 product declaration, all 11 class codes, unique planning-area identifiers, class area and fraction ranges, fraction totals, provenance hash formats and the active boundary checksum. Missing report returns 503, stale boundary returns 409 and malformed report returns 422. The map offers a separate layer for each class.
+
+Class fractions describe the valid classified pixel area in a provisional planning polygon. They do not represent verified current ground conditions or local classification accuracy.
