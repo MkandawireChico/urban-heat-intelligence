@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Download, FileJson, Plus, Play, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
 
 type DraftArea = { area_id: string; name: string; heat_exposure: string; population_exposure: string; social_vulnerability: string; data_confidence: string; source_reference: string; source_date: string; transformation_note: string };
@@ -57,21 +57,26 @@ export default function ScenarioWorkbench() {
   const [decisionRecords, setDecisionRecords] = useState<DecisionEnvelope[]>([]);
   const [decisionRegisterError, setDecisionRegisterError] = useState("");
   const [decisionRegisterLoading, setDecisionRegisterLoading] = useState(false);
+  const decisionRegisterRequestId = useRef(0);
   const [selectedDecisionId, setSelectedDecisionId] = useState("");
   const [attaching, setAttaching] = useState(false);
   const [attachMessage, setAttachMessage] = useState("");
 
   async function loadDecisionRecords() {
+    const requestId = ++decisionRegisterRequestId.current;
     setDecisionRegisterLoading(true);
     setDecisionRegisterError("");
     try {
       const response = await fetch(`${API_BASE}/api/v1/decisions`);
       if (!response.ok) throw new Error("Decision register unavailable. Retry after the API recovers.");
-      setDecisionRecords(await response.json() as DecisionEnvelope[]);
+      const loadedRecords = await response.json() as DecisionEnvelope[];
+      if (requestId === decisionRegisterRequestId.current) setDecisionRecords(loadedRecords);
     } catch (caught) {
-      setDecisionRegisterError(caught instanceof Error ? caught.message : "Unable to load decision records.");
+      if (requestId === decisionRegisterRequestId.current) {
+        setDecisionRegisterError(caught instanceof Error ? caught.message : "Unable to load decision records.");
+      }
     } finally {
-      setDecisionRegisterLoading(false);
+      if (requestId === decisionRegisterRequestId.current) setDecisionRegisterLoading(false);
     }
   }
 
