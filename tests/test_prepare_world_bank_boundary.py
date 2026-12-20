@@ -35,7 +35,12 @@ def test_boundary_preparation_checks_hash_feature_count_and_dissolves(tmp_path, 
     archive = tmp_path / "source.zip"
     archive.write_bytes(b"test archive bytes")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    monkeypatch.setattr(gpd, "read_file", lambda *_args, **_kwargs: _frame())
+    original_read_file = gpd.read_file
+    monkeypatch.setattr(
+        gpd,
+        "read_file",
+        lambda path, **kwargs: _frame() if Path(path) == archive else original_read_file(path, **kwargs),
+    )
     output = tmp_path / "boundary.geojson"
 
     result = prepare_boundary_archive(
