@@ -113,6 +113,7 @@ def test_citywide_screening_runs_alignment_and_reports_provisional_result(tmp_pa
         output_dir,
         report_path,
         minimum_lst_valid_fraction=0.5,
+        minimum_population_support_fraction=0.8,
     )
 
     assert result["status"] == "review_required"
@@ -140,6 +141,7 @@ def test_citywide_screening_refuses_non_provisional_boundary(tmp_path, monkeypat
             tmp_path / "outputs",
             tmp_path / "screen.json",
             minimum_lst_valid_fraction=0.5,
+        minimum_population_support_fraction=0.8,
         )
 
 
@@ -159,6 +161,7 @@ def test_citywide_screening_checks_population_boundary_checksum(tmp_path, monkey
             tmp_path / "outputs",
             tmp_path / "screen.json",
             minimum_lst_valid_fraction=0.5,
+        minimum_population_support_fraction=0.8,
         )
 
 
@@ -178,6 +181,7 @@ def test_citywide_screening_rejects_unreviewed_composite(tmp_path):
             tmp_path / "outputs",
             tmp_path / "screen.json",
             minimum_lst_valid_fraction=0.5,
+        minimum_population_support_fraction=0.8,
         )
 
 
@@ -193,4 +197,52 @@ def test_citywide_screening_requires_explicit_valid_fraction(tmp_path):
             tmp_path / "outputs",
             tmp_path / "screen.json",
             minimum_lst_valid_fraction=0,
+        )
+
+
+
+def test_citywide_screening_holds_when_population_support_is_below_threshold(tmp_path, monkeypatch):
+    boundary, population, population_metadata, composite_report, composite = _inputs(tmp_path)
+    _patch_steps(monkeypatch, boundary)
+    monkeypatch.setattr(
+        citywide_screening,
+        "summarise_population_weighted_lst_by_area",
+        lambda *_args, **_kwargs: [{
+            "study_area_id": "blantyre_city_2018_provisional",
+            "status": "review_required",
+            "population_weighted_lst_celsius": 31.2,
+            "represented_population_people": 120000.0,
+            "population_support_fraction": 0.48,
+        }],
+    )
+
+    result = citywide_screening.run_citywide_population_weighted_lst(
+        boundary,
+        population,
+        population_metadata,
+        composite_report,
+        composite,
+        tmp_path / "outputs",
+        tmp_path / "screen.json",
+        minimum_lst_valid_fraction=0.5,
+        minimum_population_support_fraction=0.8,
+    )
+
+    assert result["status"] == "hold_insufficient_population_support"
+    assert result["minimum_population_support_fraction"] == 0.8
+
+
+def test_citywide_screening_rejects_invalid_population_support_threshold(tmp_path):
+    boundary, population, population_metadata, composite_report, composite = _inputs(tmp_path)
+    with pytest.raises(ValueError, match="minimum_population_support_fraction"):
+        citywide_screening.run_citywide_population_weighted_lst(
+            boundary,
+            population,
+            population_metadata,
+            composite_report,
+            composite,
+            tmp_path / "outputs",
+            tmp_path / "screen.json",
+            minimum_lst_valid_fraction=0.5,
+            minimum_population_support_fraction=0,
         )
