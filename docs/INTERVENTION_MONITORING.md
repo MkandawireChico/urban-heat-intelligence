@@ -959,3 +959,8 @@ Backup and staged-restore destination paths are checked for existing files, dire
 ### Live-store drift gate for coordinated backups
 
 Coordinated backup creation now recomputes the monitoring snapshot identity from the live source database after the database copy. The snapshot is compared with the copied database at the same declared capture time. If the live monitoring state changes during the backup window, creation aborts and removes the unpublished staging package. This detects monitoring-store drift; it does not independently enforce the operator's write-pause attestation or provide a cross-database transaction. Regression coverage is added and remains unexecuted under the deferred validation plan.
+
+
+### Evidence database and object-store snapshot lock
+
+Evidence backup creation now finalizes schema setup, acquires an SQLite immediate writer reservation, and holds the reservation while it takes the database snapshot and copies content-addressed objects. A separate read connection performs the SQLite online backup while the lock connection blocks metadata writers and cleanup. This closes the gap where metadata could change after the database snapshot but before the object inventory was copied. The lock is released only after the backup manifest is written and the staged backup is ready for publication. A regression test attempts a competing metadata write during object copying and expects SQLite to reject the write. Tests remain deferred.
