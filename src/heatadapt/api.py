@@ -825,6 +825,74 @@ def get_analytical_screening() -> AnalyticalScreeningResponse:
     return report
 
 
+class OSMAreaIndicatorsResponse(BaseModel):
+    """Mapped OSM context indicators, always held for independent review."""
+
+    record_type: Literal["planning_area_osm_context_indicators"]
+    schema_version: Literal["1.0"]
+    geographic_unit: Literal["planning_area"]
+    area_id_field: str = Field(min_length=1, max_length=100)
+    area_count: int = Field(gt=0)
+    planning_area_coverage_fraction: float | None = Field(default=None, ge=0, le=1)
+    planning_area_coverage_status: Literal[
+        "complete_within_osm_study_boundary", "partial_or_gapped_within_osm_study_boundary"
+    ]
+    overall_status: Literal["review_required"]
+    provenance: dict[str, Any]
+    records: list[dict[str, Any]]
+    method: dict[str, Any]
+    limitations: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_osm_indicator_records(self) -> OSMAreaIndicatorsResponse:
+        if len(self.records) != self.area_count:
+            raise ValueError("OSM area count does not match record count")
+        identifiers = [row.get(self.area_id_field) for row in self.records]
+        if any(not isinstance(value, str) or not value.strip() for value in identifiers):
+            raise ValueError("Every OSM indicator record needs a planning-area identifier")
+        if len(identifiers) != len(set(identifiers)):
+            raise ValueError("OSM indicator area identifiers must be unique")
+        for key in ("osm_geojson_sha256", "osm_metadata_sha256", "planning_areas_sha256",
+                    "planning_areas_metadata_sha256", "osm_study_boundary_sha256"):
+            value = self.provenance.get(key)
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                raise ValueError(f"OSM indicator provenance is missing valid {key}")
+        if self.provenance.get("osm_attribution") != "© OpenStreetMap contributors":
+            raise ValueError("OSM attribution is missing")
+        if self.provenance.get("osm_licence") != "Open Database License (ODbL)":
+            raise ValueError("OSM licence declaration is missing")
+        if any(row.get("osm_completeness_status") != "unknown_volunteered_geographic_information"
+               for row in self.records):
+            raise ValueError("OSM completeness must remain explicitly unknown")
+        return self
+
+
+def get_osm_area_indicators_path() -> Path:
+    """Resolve the separately published OSM context indicator report."""
+    configured = os.getenv("HEATADAPT_OSM_AREA_INDICATORS_PATH")
+    return Path(configured).expanduser() if configured else (
+        PROJECT_ROOT / "data" / "processed" / "planning_area_osm_context_indicators.json"
+    )
+
+
+def get_osm_area_indicators() -> OSMAreaIndicatorsResponse:
+    """Read OSM indicators only when their acquisition boundary matches the active boundary."""
+    report_path = get_osm_area_indicators_path()
+    boundary_path = get_boundary_path()
+    if not report_path.is_file():
+        raise HTTPException(status_code=503, detail="No OSM context indicator report is published")
+    if not boundary_path.is_file():
+        raise HTTPException(status_code=503, detail="The active boundary required for OSM provenance is unavailable")
+    try:
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+        report = OSMAreaIndicatorsResponse.model_validate(payload)
+    except (OSError, json.JSONDecodeError, ValueError) as error:
+        raise HTTPException(status_code=422, detail="The OSM context indicator report failed validation") from error
+    if report.provenance["osm_study_boundary_sha256"] != _file_sha256(boundary_path):
+        raise HTTPException(status_code=409, detail="OSM indicators use a different study-boundary version")
+    return report
+
+
 def get_boundary() -> BoundaryResponse:
     """Return validated ward geometry when present, otherwise an honest empty state."""
     path = get_boundary_path()
@@ -2159,6 +2227,38 @@ def boundary() -> BoundaryResponse:
 def analytical_screening() -> AnalyticalScreeningResponse:
     """Return the published ward screening dataset when provenance checks pass."""
     return get_analytical_screening()
+
+
+@app.get("/api/v1/osm-area-indicators", response_model=OSMAreaIndicatorsResponse, tags=["spatial"])
+def osm_area_indicators() -> OSMAreaIndicatorsResponse:
+    """Return mapped OSM context indicators with boundary and provenance checks."""
+    return get_osm_area_indicators()
+
+
+@app.get("/api/v1/osm-area-indicators.csv", tags=["spatial"])
+def download_osm_area_indicators_csv() -> Response:
+    """Export the same boundary-checked OSM indicator records as CSV."""
+    report = get_osm_area_indicators()
+    fields = list(report.records[0]) if report.records else [report.area_id_field]
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for row in report.records:
+        writer.writerow({
+            key: json.dumps(value, sort_keys=True) if isinstance(value, (dict, list)) else value
+            for key, value in row.items()
+        })
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="blantyre_osm_context_indicators.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Screening-Boundary-SHA256": report.provenance["osm_study_boundary_sha256"],
+            "X-OSM-Attribution": "© OpenStreetMap contributors",
+        },
+    )
 
 
 @app.get("/api/v1/analytical-screening.csv", tags=["spatial"])
