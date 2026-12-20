@@ -10,10 +10,10 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
-from urllib.parse import urlsplit
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
@@ -59,6 +59,18 @@ def download_worldcover_tiles(
     payload = json.loads(discovery.read_text(encoding="utf-8"))
     if payload.get("record_type") != "esa_worldcover_stac_tile_discovery":
         raise ValueError("Input is not an ESA WorldCover tile discovery record")
+    source = payload.get("source")
+    if (
+        not isinstance(source, dict)
+        or source.get("provider") != "European Space Agency WorldCover"
+        or source.get("reference_year") != 2021
+        or source.get("product_version") != "v200"
+        or source.get("licence") != "CC BY 4.0"
+        or source.get("boundary_status") != "provisional_not_authoritative"
+        or not isinstance(source.get("boundary_sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", source["boundary_sha256"])
+    ):
+        raise ValueError("Discovery source is not the supported ESA WorldCover 2021 v200 product")
     if payload.get("status") != "tile_metadata_discovered_pending_download_and_pixel_review":
         raise ValueError("WorldCover discovery is not in a downloadable state")
     tiles = payload.get("tiles")
