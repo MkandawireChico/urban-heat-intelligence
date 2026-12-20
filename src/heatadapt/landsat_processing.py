@@ -163,6 +163,20 @@ def process_landsat_surface_temperature(
                     kelvin = raw_values * ST_SCALE + ST_OFFSET_K
                     celsius = kelvin - KELVIN_TO_CELSIUS
                     invalid |= ~np.isfinite(celsius)
+                    valid_celsius = celsius[~invalid]
+                    if valid_celsius.size:
+                        current_minimum = float(valid_celsius.min())
+                        current_maximum = float(valid_celsius.max())
+                        minimum_celsius = (
+                            current_minimum
+                            if minimum_celsius is None
+                            else min(minimum_celsius, current_minimum)
+                        )
+                        maximum_celsius = (
+                            current_maximum
+                            if maximum_celsius is None
+                            else max(maximum_celsius, current_maximum)
+                        )
                     output_values = np.where(invalid, OUTPUT_NODATA, celsius).astype(
                         np.float32
                     )
