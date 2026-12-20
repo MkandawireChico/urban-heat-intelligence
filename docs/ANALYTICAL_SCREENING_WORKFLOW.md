@@ -177,3 +177,16 @@ The NDVI API validates the valid-pixel count against polygon support, checks the
 The Heat and Population workspaces include a separate land-cover composition table beneath the spatial map. It displays the 11 ESA WorldCover 2021 v200 classes as percentage shares of valid classified area, plus valid-pixel coverage, classified area, valid/total pixel support and review status. The table filters by planning-area identifier and links to the attributed long-form CSV export.
 
 The frontend checks the report edition, complete class legend, unique planning-area identifiers, per-class value types and pixel-support reconciliation before rendering. The API additionally verifies the planning-area checksum against the checksum registered in the active boundary sidecar. A stale planning-area dataset is withheld with HTTP 409. The table is separate from Landsat LST and WorldPop indicators; WorldCover classes are not used as measured shade, cooling, building condition or heat-risk values.
+
+
+## Sentinel-2 vegetation indicator workbench
+
+The Heat and Population workspaces include a separate vegetation greenness table sourced from `GET /api/v1/vegetation-indicators`. The companion CSV endpoint is `GET /api/v1/vegetation-indicators.csv`.
+
+The workbench displays mean, median, p10 and p90 NDVI, valid-pixel fraction, valid/total pixel counts, review status, scene identifier and acquisition timestamp. Users can filter planning-area identifiers and export the attributed NDVI summary. The browser validates the NDVI range, percentile order, pixel support reconciliation, unique area IDs, scene metadata and source checksums before display.
+
+The API checks the NDVI report's boundary checksum, boundary metadata checksum and planning-area checksum against the active boundary sidecar. Reports tied to a different boundary or planning-area version are withheld with HTTP 409. A missing planning-area registration returns HTTP 503. Malformed boundary metadata returns HTTP 422.
+
+NDVI is calculated from Sentinel-2 B08 and B04 reflectance after applying the source rasters' per-band GDAL scale and offset metadata. SCL classes 0, 1, 2, 3, 7, 8, 9, 10 and 11 are excluded. SCL is aligned to the reflectance grid with nearest-neighbour resampling. The zonal compiler uses pixel-centre inclusion and preserves missing values.
+
+NDVI is spectral vegetation greenness. It is not canopy cover, species, biomass, shade, cooling, land-cover classification, surface temperature or personal heat exposure. A single scene is not a seasonal baseline. Local acquisition, raster inspection, scene review and integrated validation are still pending.
