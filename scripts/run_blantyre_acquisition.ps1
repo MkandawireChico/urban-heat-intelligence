@@ -21,6 +21,7 @@ $rawDir = Join-Path $repo "data/raw"
 $processedDir = Join-Path $repo "data/processed"
 $archivePath = if ($BoundaryArchive) { (Resolve-Path -LiteralPath $BoundaryArchive).Path } else { Join-Path $rawDir "mwi_blantyrecity.zip" }
 $boundaryPath = Join-Path $processedDir "blantyre_city_2018_provisional.geojson"
+$boundaryMetadataPath = "$($boundaryPath).json"
 $populationPath = Join-Path $rawDir "worldpop_blantyre_$($PopulationYear)_100m.tif"
 $scenePath = Join-Path $rawDir "landsat_scene_discovery_$($LandsatStart)_$($LandsatEnd).json"
 $selectionPath = Join-Path $processedDir "landsat_scene_selection_$($LandsatStart)_$($LandsatEnd).json"
@@ -77,7 +78,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Residential-location acquisition failed with exit code $LASTEXITCODE." }
 
     Write-Host "Classifying residential points against the provisional city outline..."
-    $reviewArgs = @("--source-dir", $residentialLocationsDir, "--boundary", $boundaryPath, "--boundary-metadata", "$boundaryPath.json", "--output-dir", $residentialReviewDir) + $overwriteArgs
+    $reviewArgs = @("--source-dir", $residentialLocationsDir, "--boundary", $boundaryPath, "--boundary-metadata", $boundaryMetadataPath, "--output-dir", $residentialReviewDir) + $overwriteArgs
     & $residentialReviewer.Source @reviewArgs
     if ($LASTEXITCODE -ne 0) { throw "Residential geographic review failed with exit code $LASTEXITCODE." }
 
