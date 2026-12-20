@@ -249,8 +249,14 @@ function ObservationEvidencePanel({
     setBusy(true); setError(""); setNotice("");
     try {
       const response = await fetch(endpoint, {method: "POST", body});
-      const payload = await response.json() as Attachment | {detail?: string};
-      if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Attachment upload failed.");
+      const payload = await response.json() as unknown;
+      if (!response.ok) {
+        const detail = typeof payload === "object" && payload !== null
+          ? (payload as {detail?: string}).detail
+          : undefined;
+        throw new Error(typeof detail === "string" ? detail : "Attachment upload failed.");
+      }
+      validateAttachment(payload);
       setNotice("Source attachment registered. Independent verification is still required.");
       setFile(null); setDescription("");
       const input = document.getElementById(`evidence-file-${planId}-${indicatorId}-${observationDate}`) as HTMLInputElement | null;
@@ -270,6 +276,7 @@ function ObservationEvidencePanel({
       const response = await fetch(`${API_BASE}/api/v1/monitoring-evidence/${encodeURIComponent(attachment.attachment_id)}/content`);
       if (!response.ok) throw new Error("Attachment download or checksum verification failed.");
       const blob = await response.blob();
+      await verifyDownloadedAttachment(blob, attachment.sha256, response.headers.get("X-Content-SHA256"));
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url; anchor.download = attachment.filename;
