@@ -737,3 +737,10 @@ Next execution order:
 5. Enable PostgreSQL application persistence only after the security and persistence acceptance criteria pass.
 
 Do not enable `UHI_ENABLE_PERSISTENCE` before authentication and authorisation are in place. Do not store real operational records or irreplaceable uploads in the current deployment until durable storage is verified.
+
+
+### Observation review response integrity
+
+The observation workspace now validates review metadata before rendering monitoring records. The validation covers reviewer identity fields as entered by operators, timezone-aware timestamps, complete evidence checklists for verified observations and post-correction unverified observations, reviewed attachment references, checksum syntax, duplicate attachment IDs, and correction-history structure. Verified and rejected states without their required review metadata are rejected at the presentation boundary.
+
+This is a client-side structure and consistency gate. It does not replace server-side event-chain verification or authenticate reviewers and source material. Integrated runtime validation remains deferred to the planned project verification run.
