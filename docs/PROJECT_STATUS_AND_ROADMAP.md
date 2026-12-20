@@ -744,3 +744,8 @@ Do not enable `UHI_ENABLE_PERSISTENCE` before authentication and authorisation a
 The observation workspace now validates review metadata before rendering monitoring records. The validation covers reviewer identity fields as entered by operators, timezone-aware timestamps, complete evidence checklists for verified observations and post-correction unverified observations, reviewed attachment references, checksum syntax, duplicate attachment IDs, and correction-history structure. Verified and rejected states without their required review metadata are rejected at the presentation boundary.
 
 This is a client-side structure and consistency gate. It does not replace server-side event-chain verification or authenticate reviewers and source material. Integrated runtime validation remains deferred to the planned project verification run.
+
+
+### Correction-history continuity update (20 December 2026)
+
+The browser now validates correction history as a connected sequence rather than a set of independent entries. Previous values, source references and methods must reconcile with the preceding correction. Subsequent corrections must identify the prior state as unverified. The last correction must match the current observation snapshot and its review timestamp. This improves detection of inconsistent correction records but does not replace server-side cryptographic audit verification. Runtime checks remain scheduled for the integrated verification stage.
