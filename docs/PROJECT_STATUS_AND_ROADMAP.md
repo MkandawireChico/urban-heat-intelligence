@@ -16,6 +16,12 @@ Monitoring plans now resolve an optional decision ID against the current decisio
 
 ### Decision, monitoring and evidence cross-register integration
 
+### Immutable decision and evidence snapshots
+
+Monitoring manifests now preserve the linked decision version and record hash plus matched evidence source versions, appraisal states, Blantyre relevance and reciprocal-link state. Backend validation checks snapshot structure and reference membership. Decision Register cards compare the pinned decision version/hash against the current record and identify unpinned legacy plans. Focused unit tests were added for valid snapshots and invalid version, hash and evidence-reference cases. Tests have not been run, per the deferred verification plan.
+
+
+
 Monitoring plans resolve linked decision records and compare boundary versions before save. Evidence references are checked against both the decision evidence links and the evidence register source versions, with missing references, version conflicts, absent reciprocal links and unappraised sources reported separately. Decision Register cards display the linked plan version, site, boundary comparison, feasibility reference, evidence-reference count and record-hash prefix. A resolved cross-reference does not establish evidence validity or intervention impact. Runtime verification remains pending.
 
 ## Delivery update: 20 December 2026
