@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import sys
 import tempfile
 from datetime import UTC, datetime
@@ -68,7 +69,11 @@ def process_sentinel2_ndvi(
             raise ValueError(f"Sentinel-2 metadata does not verify {path.name}")
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    temporary = output.with_name(f".{output.stem}.{next(tempfile._get_candidate_names())}.tmp.tif")
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{output.stem}.", suffix=".tmp.tif", dir=output.parent
+    )
+    os.close(descriptor)
+    temporary = Path(temporary_name)
     total = valid = masked = 0
     ndvi_min: float | None = None
     ndvi_max: float | None = None
