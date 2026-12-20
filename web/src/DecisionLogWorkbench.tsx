@@ -194,6 +194,7 @@ export default function DecisionLogWorkbench() {
   const [records, setRecords] = useState<Envelope[]>([]);
   const [monitoringLinks, setMonitoringLinks] = useState<MonitoringLink[]>([]);
   const [monitoringLinksError, setMonitoringLinksError] = useState("");
+  const [monitoringLinksLoading, setMonitoringLinksLoading] = useState(false);
   const recordsRequestId = useRef(0);
   const [title, setTitle] = useState("");
   const [question, setQuestion] = useState("");
@@ -229,17 +230,21 @@ export default function DecisionLogWorkbench() {
     }
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    fetch(`${API_BASE}/api/v1/monitoring-plans`)
-      .then(async response => {
-        if (!response.ok) throw new Error(`Monitoring register unavailable (HTTP ${response.status}).`);
-        return validateMonitoringLinks(await response.json() as unknown);
-      })
-      .then(items => { if (active) { setMonitoringLinks(items); setMonitoringLinksError(""); } })
-      .catch(reason => { if (active) setMonitoringLinksError(reason instanceof Error ? reason.message : "Monitoring links unavailable."); });
-    return () => { active = false; };
+  const loadMonitoringLinks = useCallback(async () => {
+    setMonitoringLinksLoading(true);
+    setMonitoringLinksError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
+      if (!response.ok) throw new Error(`Monitoring register unavailable (HTTP ${response.status}).`);
+      setMonitoringLinks(validateMonitoringLinks(await response.json() as unknown));
+    } catch (reason) {
+      setMonitoringLinksError(reason instanceof Error ? reason.message : "Monitoring links unavailable.");
+    } finally {
+      setMonitoringLinksLoading(false);
+    }
   }, []);
+
+  useEffect(() => { void loadMonitoringLinks(); }, [loadMonitoringLinks]);
 
   useEffect(() => { void loadRecords(); }, [loadRecords]);
 
@@ -393,7 +398,7 @@ export default function DecisionLogWorkbench() {
     </form>
     {error && <div className="decision-error" role="alert"><AlertCircle size={15}/>{error}</div>}
     <section className="decision-list-section">
-      <div className="decision-list-heading"><div><h3>Recorded decisions</h3><p>{error ? "Register data unavailable. Refresh after the API recovers." : `${filteredRecords.length} of ${records.length} records shown`}</p></div><div className="decision-history-actions">{!error && records.length > 0 && <button type="button" className="decision-refresh" onClick={exportRegister}>Export register CSV</button>}<span className="decision-count">{records.length}</span></div></div>
+      <div className="decision-list-heading"><div><h3>Recorded decisions</h3><p>{error ? "Register data unavailable. Refresh after the API recovers." : `${filteredRecords.length} of ${records.length} records shown`}</p></div><div className="decision-history-actions"><button type="button" className="decision-refresh" onClick={() => void loadMonitoringLinks()} disabled={monitoringLinksLoading}>{monitoringLinksLoading ? "Refreshing links…" : "Refresh links"}</button>{!error && records.length > 0 && <button type="button" className="decision-refresh" onClick={exportRegister}>Export register CSV</button>}<span className="decision-count">{records.length}</span></div></div>
       {!error && records.length > 0 && <div className="decision-fields">
         <label className="decision-field"><span>Search records</span><input type="search" value={recordSearch} onChange={event => setRecordSearch(event.target.value)} placeholder="Search title, ID, geography or question"/></label>
         <label className="decision-field"><span>Filter by status</span><select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{Array.from(new Set(records.map(item => item.record.status))).sort().map(status => <option key={status} value={status}>{status.replace(/_/g, " ")}</option>)}</select></label>
