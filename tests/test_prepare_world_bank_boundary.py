@@ -70,7 +70,10 @@ def test_boundary_preparation_checks_hash_feature_count_and_dissolves(tmp_path, 
         planning_areas_path.read_bytes()
     ).hexdigest()
     assert result["planning_areas"]["feature_count"] == 26
-    assert metadata["planning_areas"]["output_sha256"] == planning_metadata["processing"]["output_sha256"]
+    assert (
+        metadata["planning_areas"]["output_sha256"]
+        == planning_metadata["processing"]["output_sha256"]
+    )
 
 
 def test_boundary_preparation_rejects_checksum_mismatch(tmp_path, monkeypatch):
