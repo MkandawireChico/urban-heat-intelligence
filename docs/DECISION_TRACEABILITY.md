@@ -55,6 +55,13 @@ A decision may remain on hold. A missing approval is not approval.
 
 Monitoring snapshots preserve plan IDs, versions, record hashes, observations, alert records and reviewer dispositions. The monitoring JSON export includes the selected plan's audit events and API-reported hash-chain verification state when loaded. These records provide operational traceability, but a monitoring record or reviewer disposition is not evidence of causal intervention impact. Decision records should cite the exact monitoring plan version and record hash used, rather than relying on an unversioned summary.
 
+
+## Monitoring cross-register links
+
+Decision Register cards now display linked monitoring plan IDs, plan versions, site IDs, indicator counts, boundary-version comparison, feasibility assessment references, evidence-reference counts and record-hash prefixes. The workspace validates monitoring envelope identity, manifest identity, site and geography metadata, boundary version, feasibility reference and unique evidence references before showing these links.
+
+Monitoring evidence links should be interpreted as cross-register references, not proof that an intervention was implemented or effective. A boundary-version mismatch is displayed for review. Monitoring record hashes identify a saved version; they do not independently establish the truth of the record contents.
+
 ## Evidence and source linkage
 
 Link to source IDs rather than copying claims without provenance. Preserve source version, retrieval date, checksum where relevant, licence, processing history and exact field or result used.
