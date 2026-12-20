@@ -186,6 +186,7 @@ def test_worldcover_downloader_uses_official_public_esa_url(tmp_path, monkeypatc
             "provider": "European Space Agency WorldCover",
             "reference_year": 2021, "product_version": "v200",
             "licence": "CC BY 4.0", "boundary_status": "provisional_not_authoritative",
+            "boundary_sha256": "a" * 64,
         },
         "tiles": [{
             "item_id": "ESA_WorldCover_10m_2021_v200_S15E033",
