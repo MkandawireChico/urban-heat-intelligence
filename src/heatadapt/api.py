@@ -782,7 +782,7 @@ def get_analytical_screening_path() -> Path:
     return (
         Path(configured).expanduser()
         if configured
-        else PROJECT_ROOT / "data" / "processed" / "ward_analytical_screening.json"
+        else PROJECT_ROOT / "data" / "processed" / "planning_area_analytical_screening.json"
     )
 
 
