@@ -487,3 +487,24 @@
   .ward-indicator-grid > div { padding: 8px; }
   .ward-indicator-grid strong { font-size: 12px; }
 }
+
+.ward-export-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #fff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.ward-export-link:hover { background: #eff6ff; }
+@media (max-width: 640px) {
+  .ward-analytics-note { flex-wrap: wrap; }
+  .ward-export-link { margin-left: 24px; }
+}
