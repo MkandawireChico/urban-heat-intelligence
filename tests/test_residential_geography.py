@@ -175,3 +175,16 @@ def test_geographic_review_protects_existing_outputs(tmp_path: Path) -> None:
             source_dir, boundary, metadata, output_dir
         )
     assert existing.read_text(encoding="utf-8") == "preserve"
+
+
+def test_geographic_review_rejects_wrong_boundary_layer_metadata(
+    tmp_path: Path,
+) -> None:
+    source_dir, boundary, metadata, _source_path = _review_fixture(tmp_path)
+    payload = json.loads(metadata.read_text(encoding="utf-8"))
+    payload["source"]["layer"] = "another_layer"
+    metadata.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="26-polygon World Bank layer"):
+        residential_geography.review_residential_geography(
+            source_dir, boundary, metadata, tmp_path / "review"
+        )
