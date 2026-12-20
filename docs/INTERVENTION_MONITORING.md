@@ -954,3 +954,8 @@ The coordinated backup verifier now reconciles reviewed attachment references in
 ### Restore destination and recovery failure detail safeguards
 
 Backup and staged-restore destination paths are checked for existing files, directories and symbolic links before path resolution. This preserves the original path identity during the safety check and prevents a symlink destination from being mistaken for a new resolved path. The coordinated recovery report also retains detailed cross-store reviewed-attachment failures under its failure details, rather than exposing only a held check count. These controls do not eliminate filesystem races from an attacker with concurrent write access to the destination parent; run recovery in a controlled directory with restricted permissions.
+
+
+### Live-store drift gate for coordinated backups
+
+Coordinated backup creation now recomputes the monitoring snapshot identity from the live source database after the database copy. The snapshot is compared with the copied database at the same declared capture time. If the live monitoring state changes during the backup window, creation aborts and removes the unpublished staging package. This detects monitoring-store drift; it does not independently enforce the operator's write-pause attestation or provide a cross-database transaction. Regression coverage is added and remains unexecuted under the deferred validation plan.
