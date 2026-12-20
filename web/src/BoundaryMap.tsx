@@ -176,9 +176,14 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
   const [metric, setMetric] = useState<MetricKey>(initialMetric);
   const [failed, setFailed] = useState(false);
   const [screeningMessage, setScreeningMessage] = useState("Analytical indicator layers are not published.");
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setFailed(false);
+    setBoundary(null);
+    setScreening(null);
+    setScreeningMessage("Loading analytical indicator layers…");
     fetch(`${API_BASE}/api/v1/boundary`)
       .then(response => {
         if (!response.ok) throw new Error("Boundary request failed");
@@ -215,7 +220,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         if (active) setScreeningMessage(error instanceof Error ? error.message : "Indicator report unavailable.");
       });
     return () => { active = false; };
-  }, []);
+  }, [retryKey]);
 
   const recordsByArea = useMemo(() => {
     const records = new Map<string, ScreeningRecord>();
@@ -299,6 +304,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         <p>{failed ? "The API did not return boundary metadata. No geometry is displayed." : boundary?.validation_note ?? "Checking for a locally configured and validated boundary file."}</p>
         {boundary && <p className="boundary-source-note">Source: {boundary.source_name} · {boundary.licence}</p>}
         {boundary?.status === "invalid" && <div className="boundary-warning"><AlertCircle size={14}/> The boundary file must pass structural validation before rendering.</div>}
+        <button type="button" className="button button--secondary" onClick={() => setRetryKey(current => current + 1)}>Retry spatial services</button>
       </div>
     </div>}
     <div className="map-footer">
