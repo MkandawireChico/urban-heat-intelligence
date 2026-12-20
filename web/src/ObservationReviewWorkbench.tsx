@@ -501,6 +501,7 @@ function ObservationEvidencePanel({
   return <section className="observation-evidence-panel" aria-label="Observation source attachments">
     <div className="observation-evidence-heading">
       <div><strong>Source attachments</strong><span>{attachments.length} file{attachments.length === 1 ? "" : "s"} linked to this observation</span></div>
+      <button type="button" disabled={busy} onClick={() => void refresh().catch(() => undefined)}><RefreshCw size={13}/> Refresh list</button>
       <span className="observation-evidence-unverified">Not independently verified</span>
     </div>
     {error && <div className="quality-error" role="alert"><AlertCircle size={14}/>{error}</div>}
