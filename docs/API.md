@@ -21,7 +21,7 @@ The local service listens on `http://127.0.0.1:8000`. Interactive API documentat
 | GET | `/api/v1/project` | Project identity and scientific notice |
 | GET | `/api/v1/datasets` | Full dataset provenance register |
 | GET | `/api/v1/data-readiness` | Acquisition-status summary and source-level readiness notes |
-| GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON |\n| GET | `/api/v1/analytical-screening` | Published analytical screening records after report and active-boundary provenance checks |
+| GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON |\n| GET | `/api/v1/analytical-screening` | Published analytical screening records after report and active-boundary provenance checks |\n| GET | `/api/v1/analytical-screening.csv` | Download the same validated records as a CSV file |
 | GET | `/api/v1/interventions` | Generic intervention reference catalogue with planning, lifecycle, equity and evidence considerations |
 | POST | `/api/v1/scenarios/rank-sensitivity` | Compare rankings across at least two user-defined weight scenarios |
 
@@ -47,7 +47,7 @@ Before returning the report, the API validates the report structure, area count,
 
 For deployment, store the report and matching boundary on a persistent mounted volume. Do not rely on an ephemeral application filesystem. The endpoint remains unavailable until a compiled report exists and matches the active boundary. The frontend Ward Profiles workspace displays population and LST fields only when the endpoint returns a validated record. Missing values remain labelled as unavailable.
 
-The endpoint does not certify source authority, validate the original raster bytes at request time, or approve the indicators for policy use. The report's `ready_for_review` state is not scientific approval. Population values are modelled estimates and Landsat values are satellite land-surface temperature.
+The CSV endpoint applies the same report and boundary checks. Null values appear as empty CSV cells; use the JSON endpoint when explicit null values are required. The endpoint does not certify source authority, validate the original raster bytes at request time, or approve the indicators for policy use. The report's `ready_for_review` state is not scientific approval. Population values are modelled estimates and Landsat values are satellite land-surface temperature.
 
 ## Data semantics
 
