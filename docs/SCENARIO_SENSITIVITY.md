@@ -22,7 +22,7 @@ Each intervention option receives:
 - Feasibility from 0 to 1
 - Co-benefit from 0 to 1
 
-The workbench does not source or verify these inputs. Users must record the source, date, transformation and rationale before interpreting any result.
+The workbench does not source or verify these inputs. Its form captures a source reference, source date or version, and normalisation note for each planning area. It also captures a cost source and rationale for each intervention option. These are analyst-entered declarations, not verified source records. The ranking API ignores provenance metadata when calculating scores. The metadata is preserved with the exact request snapshot when the analysis is attached to a decision record.
 
 ## Weighted screening index
 
@@ -79,7 +79,7 @@ Scenarios are equally counted in the descriptive summary. The top-rank count is 
 
 1. Use at least two substantively different, documented weighting scenarios.
 2. Do not present user-entered values as observed measurements.
-3. Record the source and date for every indicator and assumption outside the current workbench.
+3. Complete the source, date or version, transformation and rationale fields in the workbench. Retain original source files separately and verify them before decision use.
 4. Treat low evidence confidence as a reason for further investigation, not as proof that a place has low priority.
 5. Check distributional effects and implementation burdens separately. A high score does not establish equitable outcomes.
 6. Confirm land access, water, maintenance, replacement, delivery responsibility and community acceptability before advancing an option.
@@ -88,3 +88,14 @@ Scenarios are equally counted in the descriptive summary. The top-rank count is 
 ## Known limitations
 
 The current engine does not yet model uncertainty intervals for input indicators, spatial spillovers, intervention interactions, discounting, budget-constrained portfolio selection or distributional outcomes. Those require additional evidence and separately validated methods.
+
+
+## Scenario provenance capture
+
+The scenario form records the following contextual metadata alongside the submitted inputs:
+
+- Planning area: source reference or URL, source date or version, and normalisation or transformation note.
+- Intervention option: cost source or reference, plus the rationale and limitations for benefit, feasibility and co-benefit assumptions.
+- Analysis attachment: the full input payload, provenance declarations, calculated results, analysis run ID and interpretation notice are appended to the selected decision record as a new version.
+
+The provenance fields do not change the scoring formula and do not authenticate a source. A blank or weak reference is not repaired by the application. Decision reviewers must inspect source material, confirm units and transformations, and record unresolved assumptions before treating the scenario as decision evidence.
