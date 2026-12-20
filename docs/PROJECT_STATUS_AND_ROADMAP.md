@@ -701,6 +701,12 @@ Urban Heat Intelligence is ready for its first substantive Blantyre decision-sup
 **Current overall assessment:** the software foundation and deployment milestone have been achieved. The project is now in the transition from platform construction to data acquisition, validated analysis and end-to-end operational integration. The first substantive research release is not complete.
 
 
+
+
+## Decision and monitoring export update (20 December 2026)
+
+The Decision Register now provides linked CSV and JSON exports. Exports preserve decision versions and hashes alongside current linked monitoring-plan versions, record hashes, boundary comparisons, feasibility references, evidence IDs and pinned-decision comparisons. The export records monitoring-register availability and carries explicit limits on what cross-register references and hashes establish. This is an interface/export improvement only. It does not add immutable reciprocal events, feasibility assessment persistence, authentication or approval controls. Changes were committed on the analytical-screening delivery branch; integrated validation remains deferred.
+
 ## 13. Persistence and security audit update (12 December 2026)
 
 A source-code and deployed-service configuration audit has now been completed. The detailed findings, storage inventory, target architecture, implementation sequence and acceptance criteria are documented in [PERSISTENCE_AND_SECURITY_AUDIT.md](PERSISTENCE_AND_SECURITY_AUDIT.md).
