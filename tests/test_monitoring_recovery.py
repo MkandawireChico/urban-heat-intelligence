@@ -214,6 +214,40 @@ def test_coordinated_backup_is_not_published_when_preflight_verification_holds(
     assert not list(tmp_path.glob(".coordinated-backup.*.tmp"))
 
 
+def test_coordinated_verification_holds_on_cross_store_attachment_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import heatadapt.monitoring_recovery as recovery
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    recovery.create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    monkeypatch.setattr(
+        recovery, "_verify_reviewed_attachment_objects",
+        lambda *_args: {
+            "status": "hold",
+            "reviewed_attachment_references_checked": 0,
+            "correction_attachment_references_checked": 1,
+            "history_snapshots_checked": 1,
+            "failures": [{
+                "type": "correction_attachment_missing_from_evidence_store",
+                "detail": "plan-1:v2:attachment-1",
+            }],
+        },
+    )
+
+    result = recovery.verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    assert result["cross_store_reviewed_attachment_assessment"]["status"] == "hold"
+    checks = {item["check"]: item["status"] for item in result["recovery_report"]["checks"]}
+    assert checks["cross_store_reviewed_attachment_references"] == "hold"
+
+
 def test_coordinated_backup_reports_hold_when_evidence_store_is_missing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
