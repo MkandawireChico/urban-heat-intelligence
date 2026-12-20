@@ -373,10 +373,14 @@ def _clip_main() -> int:
     return 0
 
 
-def _summary_main() -> int:
+def summary_main() -> int:
     parser = argparse.ArgumentParser(description="Compile geodesic WorldCover class-area summaries.")
-    for name in ("raster", "raster-report", "planning-areas", "boundary", "output", "area-id-field"):
-        parser.add_argument(f"--{name}", required=True, type=Path if name != "area-id-field" else str)
+    parser.add_argument("--raster", required=True, type=Path)
+    parser.add_argument("--raster-report", required=True, type=Path)
+    parser.add_argument("--planning-areas", required=True, type=Path)
+    parser.add_argument("--boundary", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--area-id-field", required=True)
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
     try:
@@ -391,5 +395,13 @@ def _summary_main() -> int:
     return 0
 
 
+def download_main() -> int:
+    return _download_main()
+
+
+def clip_main() -> int:
+    return _clip_main()
+
+
 if __name__ == "__main__":
-    raise SystemExit(_download_main())
+    raise SystemExit(download_main())
