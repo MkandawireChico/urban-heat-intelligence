@@ -54,7 +54,9 @@ Existing outputs are protected from accidental overwrite. Use `-Force` only afte
 - `data/processed/blantyre_city_2018_provisional.geojson.json`: source, processing, boundary status and checksum metadata.
 - `data/raw/worldpop_blantyre_2025_100m.tif`: clipped modelled population raster.
 - `data/raw/worldpop_blantyre_2025_100m.tif.json`: request details, returned population/area summary and checksum.
-- `data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json`: scene discovery metadata and asset links with query strings removed.\n- `data/processed/landsat_scene_selection_2025-09-01_2025-11-30.json`: selected and rejected scene candidates, selection criteria and source discovery checksum.
+- `data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json`: scene discovery metadata and asset links with query strings removed.
+- `data/raw/blantyre_residential_locations/`: original Zenodo CSV, GeoJSON and checksum/provenance manifest.
+- `data/processed/landsat_scene_selection_2025-09-01_2025-11-30.json`: selected and rejected scene candidates, selection criteria and source discovery checksum.
 
 The script does not download Landsat imagery. Scene candidates must be reviewed for acquisition date, footprint, platform, processing level, pixel QA, valid-pixel coverage and seasonal comparability before downloading.
 
