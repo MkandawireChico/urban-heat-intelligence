@@ -171,3 +171,9 @@ The reflectance metadata change has a contract test for non-zero per-band offset
 
 
 The NDVI API validates the valid-pixel count against polygon support, checks the valid-pixel fraction, requires empty statistics for zero-valid-pixel records, and enforces ordered p10, median and p90 values. The CSV export at `GET /api/v1/vegetation-indicators.csv` preserves NDVI summary statistics, pixel support, scene ID, acquisition time and boundary checksum. The spatial map links to this export whenever a vegetation summary is published.
+
+## WorldCover planning-area composition workbench
+
+The Heat and Population workspaces include a separate land-cover composition table beneath the spatial map. It displays the 11 ESA WorldCover 2021 v200 classes as percentage shares of valid classified area, plus valid-pixel coverage, classified area, valid/total pixel support and review status. The table filters by planning-area identifier and links to the attributed long-form CSV export.
+
+The frontend checks the report edition, complete class legend, unique planning-area identifiers, per-class value types and pixel-support reconciliation before rendering. The API additionally verifies the planning-area checksum against the checksum registered in the active boundary sidecar. A stale planning-area dataset is withheld with HTTP 409. The table is separate from Landsat LST and WorldPop indicators; WorldCover classes are not used as measured shade, cooling, building condition or heat-risk values.
