@@ -78,6 +78,16 @@ The API checks report structure, record count, unique identifiers, required SHA-
 
 The JSON endpoint is `GET /api/v1/analytical-screening`. The CSV download is `GET /api/v1/analytical-screening.csv`. CSV empty cells represent missing values; use JSON when explicit null values are required.
 
+## Frontend spatial integrity checks
+
+The spatial map validates boundary metadata before drawing any geometry. An available boundary must contain a non-empty GeoJSON FeatureCollection, a feature count matching the collection, valid WGS84 bounds and Polygon or MultiPolygon rings with finite longitude/latitude coordinates. Rings must contain at least four positions and close on their starting coordinate. Invalid or incomplete geometry is withheld from the map.
+
+The map joins analytical records to boundary features using the report's declared `area_id_field`. It does not fall back to a different property when the declared identifier is absent. Duplicate or missing report identifiers block indicator-layer publication in the browser rather than silently overwriting a map join.
+
+The analytical workbench checks the report type, planning-area declaration, ward-equivalence safeguard, area count, unique identifiers, readiness structure and SHA-256 provenance fields before displaying the report. Both the map and indicator workspace provide a retry action for transient API or network failures.
+
+These browser checks are defensive presentation controls. They do not replace the API's report validation, compiler checks, raster inspection, boundary reconciliation or analyst review. A structurally valid map is not evidence of authoritative geography or scientific approval.
+
 ## Interpretation gates
 
 A successful API response is a technical publication check, not scientific approval.
