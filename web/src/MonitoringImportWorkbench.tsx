@@ -18,6 +18,7 @@ type PreviewRow = {
   errors: string[];
 };
 type Preview = {
+  record_type: "monitoring_csv_import_preview";
   batch_id: string | null;
   status: string;
   csv_sha256: string;
@@ -40,6 +41,7 @@ function validatePreview(value: unknown): Preview {
   }
   const preview = value as Record<string, unknown>;
   if (
+    preview.record_type !== "monitoring_csv_import_preview" ||
     (preview.batch_id !== null && typeof preview.batch_id !== "string") ||
     !["ready_for_review", "hold"].includes(String(preview.status)) ||
     typeof preview.csv_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(preview.csv_sha256) ||
@@ -51,7 +53,8 @@ function validatePreview(value: unknown): Preview {
     (preview.valid_row_count as number) + (preview.rejected_row_count as number) !== preview.row_count ||
     !Array.isArray(preview.rows) || preview.rows.length !== preview.row_count ||
     !Array.isArray(preview.capacity_warnings) || !Array.isArray(preview.limitations) ||
-    !preview.limitations.every(item => typeof item === "string")
+    !preview.limitations.every(item => typeof item === "string") ||
+    (preview.status === "ready_for_review" && (typeof preview.batch_id !== "string" || typeof preview.plan_id !== "string" || !Number.isInteger(preview.plan_version)))
   ) throw new Error("Monitoring import preview metadata or row totals failed validation.");
 
   const rows = preview.rows.map((entry, index) => {
