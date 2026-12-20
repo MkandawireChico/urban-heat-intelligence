@@ -29,11 +29,13 @@ type CitywideReport = {
   boundary?: {
     file?: string;
     status?: string;
+    sha256?: string;
     source?: { provider?: string };
   };
   population?: {
     data_source?: string;
     year?: number;
+    sha256?: string;
     interpretation?: string;
   };
   grid?: {
@@ -41,6 +43,7 @@ type CitywideReport = {
     resolution_m?: number;
     buffer_m?: number;
   };
+  temperature?: { sha256?: string; file?: string };
   temperature_alignment?: {
     target_valid_fraction?: number;
     method?: string;
@@ -122,8 +125,8 @@ export default function CitywideScreeningReview() {
       minimum_lst_valid_fraction: report.minimum_lst_valid_fraction,
       analysis_grid_crs: report.grid?.crs,
       analysis_grid_resolution_m: report.grid?.resolution_m,
-      boundary_sha256: report.boundary?.status,
-      population_sha256: report.population?.data_source,
+      boundary_sha256: report.boundary?.sha256,
+      population_sha256: report.population?.sha256,
       composite_sha256: report.temperature?.sha256,
     };
     const columns = Object.keys(row);
