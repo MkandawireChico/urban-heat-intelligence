@@ -773,13 +773,14 @@ def create_coordinated_backup(
     source_db = _monitoring_path(monitoring_database)
     if not source_db.is_file():
         raise CoordinatedBackupError(f"Monitoring database does not exist: {source_db}")
-    target = Path(destination).expanduser().resolve()
+    requested_target = Path(destination).expanduser()
+    if requested_target.exists() or requested_target.is_symlink():
+        raise CoordinatedBackupError("Backup destination already exists or is a symbolic link")
+    target = requested_target.resolve()
     evidence_root = Path(os.getenv(
         "HEATADAPT_EVIDENCE_DIR",
         str(PROJECT_ROOT / "data" / "monitoring_evidence"),
     )).expanduser().resolve()
-    if target.exists() or target.is_symlink():
-        raise CoordinatedBackupError("Backup destination already exists or is a symbolic link")
     if target == source_db or source_db in target.parents or target in source_db.parents:
         raise CoordinatedBackupError("Backup destination must not overlap the monitoring database")
     if target == evidence_root or evidence_root in target.parents or target in evidence_root.parents:
@@ -1886,9 +1887,10 @@ def restore_coordinated_backup_to_staging(
             "Coordinated restore requires explicit confirmation that application writes are paused"
         )
     source = Path(backup_path).expanduser().resolve()
-    target = Path(destination).expanduser().resolve()
-    if target.exists() or target.is_symlink():
+    requested_target = Path(destination).expanduser()
+    if requested_target.exists() or requested_target.is_symlink():
         raise CoordinatedBackupError("Restore destination already exists or is a symbolic link")
+    target = requested_target.resolve()
     if target == source or source in target.parents or target in source.parents:
         raise CoordinatedBackupError("Restore source and destination must be separate")
     backup_check = verify_coordinated_backup(source)
