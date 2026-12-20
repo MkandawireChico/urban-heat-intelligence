@@ -16,6 +16,26 @@ type ScreeningRecord = {
   lst_valid_fraction?: number | null;
   [key: string]: unknown;
 };
+type ReadinessArea = {
+  area_id: string;
+  status: string;
+  grid_cells: number;
+  population_valid_cells: number;
+  population_valid_cell_fraction?: number | null;
+  lst_valid_cells: number;
+  lst_valid_cell_fraction?: number | null;
+  lst_cells_with_valid_source_support?: number;
+  mean_lst_source_valid_fraction?: number | null;
+  reason?: string;
+};
+type ReadinessAssessment = {
+  overall_status: string;
+  exact_grid_compatibility: Record<string, boolean>;
+  boundary_crs: string;
+  area_count: number;
+  areas: ReadinessArea[];
+  limitations: string[];
+};
 type ScreeningPayload = {
   record_type: "planning_area_analytical_screening_dataset";
   geographic_unit: "planning_area";
@@ -26,6 +46,7 @@ type ScreeningPayload = {
   area_id_field: string;
   grid: Record<string, unknown>;
   provenance: Record<string, string>;
+  readiness_assessment?: ReadinessAssessment | null;
   records: ScreeningRecord[];
   limitations: string[];
 };
@@ -160,6 +181,27 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       {filtered.length === 0 && <p className="spatial-screening-empty">No area identifiers match your filter.</p>}
     </div>
     <div className="spatial-screening-limitations"><strong>Interpretation limits</strong><p>{payload.limitations.join(" ")}</p></div>
+    {payload.readiness_assessment && <details className="spatial-screening-provenance">
+      <summary>Spatial readiness assessment · {payload.readiness_assessment.overall_status.replaceAll("_", " ")}</summary>
+      <div className="spatial-provenance-meta">
+        <span>Boundary CRS: {payload.readiness_assessment.boundary_crs}</span>
+        <span>Areas assessed: {payload.readiness_assessment.area_count}</span>
+        {Object.entries(payload.readiness_assessment.exact_grid_compatibility).map(([name, matches]) => <span key={name}>{name.replaceAll("_", " ")}: {matches ? "Grid matches" : "Grid mismatch"}</span>)}
+      </div>
+      <div className="spatial-screening-table-wrap">
+        <table className="spatial-screening-table">
+          <thead><tr><th>Area ID</th><th>Readiness</th><th>Grid cells</th><th>Population support</th><th>LST support</th></tr></thead>
+          <tbody>{payload.readiness_assessment.areas.map(area => <tr key={area.area_id}>
+            <td>{area.area_id}</td>
+            <td>{area.status.replaceAll("_", " ")}</td>
+            <td>{numberText(area.grid_cells)}</td>
+            <td>{percentageText(area.population_valid_cell_fraction)}</td>
+            <td>{percentageText(area.lst_valid_cell_fraction)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <p>{payload.readiness_assessment.limitations.join(" ")}</p>
+    </details>}
     <details className="spatial-screening-provenance">
       <summary>Report provenance and source checksums</summary>
       <div className="spatial-provenance-meta">
