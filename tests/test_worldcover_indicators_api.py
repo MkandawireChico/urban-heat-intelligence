@@ -46,6 +46,11 @@ def _report(boundary_hash: str) -> dict:
 def _client(monkeypatch, tmp_path, report):
     boundary = tmp_path / "boundary.geojson"
     boundary.write_text("active boundary", encoding="utf-8")
+    boundary_metadata = boundary.with_suffix(boundary.suffix + ".json")
+    boundary_metadata.write_text("active boundary metadata", encoding="utf-8")
+    report["provenance"]["boundary_metadata_sha256"] = hashlib.sha256(
+        boundary_metadata.read_bytes()
+    ).hexdigest()
     summary = tmp_path / "worldcover.json"
     summary.write_text(json.dumps(report), encoding="utf-8")
     monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
@@ -102,3 +107,12 @@ def test_worldcover_csv_exports_all_classes_and_guards_formula_ids(monkeypatch, 
     assert "CC BY 4.0" in response.headers["x-data-licence"]
     assert response.text.count("\n") == 12
     assert "'=HYPERLINK" in response.text
+
+
+def test_worldcover_endpoint_rejects_stale_boundary_metadata(monkeypatch, tmp_path):
+    client, _, summary = _client(monkeypatch, tmp_path, _report("0" * 64))
+    report = json.loads(summary.read_text(encoding="utf-8"))
+    report["provenance"]["boundary_metadata_sha256"] = "f" * 64
+    summary.write_text(json.dumps(report), encoding="utf-8")
+
+    assert client.get("/api/v1/worldcover-indicators").status_code == 409
