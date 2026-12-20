@@ -795,3 +795,25 @@
 @media (max-width: 640px) {
   .spatial-provenance-hashes > div { grid-template-columns: 1fr; gap: 3px; }
 }
+
+.readiness-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.readiness-foot .progress-track { flex: 1 1 100px; }
+.readiness-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-subtle, #dbe3ed);
+  border-radius: 7px;
+  background: var(--surface, #fff);
+  color: var(--text-muted, #475569);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.readiness-export:hover { color: #1d4ed8; background: #eff6ff; }
