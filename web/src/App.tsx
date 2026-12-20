@@ -126,9 +126,17 @@ type DashboardScreeningRecord = {
   population_weighted_lst_celsius?: number | null;
 };
 type DashboardScreening = {
-  overall_status: string;
+  record_type: "planning_area_analytical_screening_dataset";
+  geographic_unit: "planning_area";
+  ward_equivalence_confirmed: false;
+  schema_version: string;
+  overall_status: "ready_for_review" | "review_required" | "hold";
   area_count: number;
+  area_id_field: string;
+  grid: Record<string, unknown>;
+  provenance: Record<string, string>;
   records: DashboardScreeningRecord[];
+  limitations: string[];
 };
 function Dashboard() {
   const [showNotice, setShowNotice] = useState(true);
@@ -154,8 +162,32 @@ function Dashboard() {
     typeof record.population_weighted_lst_celsius === "number" && Number.isFinite(record.population_weighted_lst_celsius)
   ).length ?? null;
   const reportStatus = screening?.overall_status.replaceAll("_", " ") ?? "Not available";
+  function exportScreeningReport() {
+    if (!screening) return;
+    const snapshot = {
+      exported_at: new Date().toISOString(),
+      export_type: "read_only_screening_snapshot",
+      report: screening,
+      interpretation: [
+        "Planning-area screening indicators are descriptive, not heat-risk classifications.",
+        "Population estimates are modelled values, not census counts.",
+        "Landsat land-surface temperature is not air temperature or personal heat exposure.",
+        "The supplied planning areas are not confirmed equivalent to NSO census wards.",
+        "Review provenance and limitations before policy or investment use.",
+      ],
+    };
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "blantyre-analytical-screening-report.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
   return <>
-    <div className="welcome-row"><div><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">A grounded view of urban heat adaptation priorities and evidence readiness.</p></div><button className="button button--secondary" disabled><Download size={15}/> Export report <span className="coming-soon">Soon</span></button></div>
+    <div className="welcome-row"><div><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">A grounded view of urban heat adaptation priorities and evidence readiness.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report with provenance and limitations" : "A validated analytical report is not published"}><Download size={15}/> Export report</button></div>
     {showNotice && <div className="notice notice--info"><Info size={17}/><div><strong>{screening ? "Compiled analytical screening report available" : "Research workspace in setup"}</strong><span>{screening ? "Overview counts reflect published area records. Review the source provenance, support and scientific limitations before use." : "Core geospatial workflows are being connected. Summary indicators will appear after source data passes validation."}</span></div><button aria-label="Dismiss notice" className="notice-close" onClick={() => setShowNotice(false)}><X size={15}/></button></div>}
     <div className="metric-grid">
       <MetricCard label="Areas with LST" value={areasWithLST === null ? "Not available" : String(areasWithLST)} unit="Valid area summaries" note="Satellite surface temperature" icon={ThermometerSun}/>
@@ -164,7 +196,7 @@ function Dashboard() {
       <MetricCard label="Analytical status" value={reportStatus} unit={screening ? `${screening.area_count} source areas` : "No compiled report"} note="Not scientific approval" icon={ShieldCheck}/>
     </div>
     <div className="dashboard-grid">
-      <section className="panel map-section"><SectionHeading title="Spatial overview" detail="Explore the geography and layers behind the analysis." action={<button className="text-button" disabled>Open map <ChevronRight size={14}/></button>}/><EmptyMap/></section>
+      <section className="panel map-section"><SectionHeading title="Spatial overview" detail="Explore the geography and layers behind the analysis." action={<NavLink className="text-button" to="/heat-exposure">Open map <ChevronRight size={14}/></NavLink>}/><EmptyMap/></section>
       <section className="panel readiness-section"><SectionHeading title="Data readiness" detail="Inputs required before analysis." action={<NavLink className="text-button" to="/data">View all <ChevronRight size={14}/></NavLink>}/><DataReadiness/></section>
     </div>
     <div className="bottom-grid">
