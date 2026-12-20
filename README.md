@@ -289,12 +289,12 @@ heatadapt-assess-analysis-readiness \
 The assessment requires exact grid equality across the template, population, LST and LST support-fraction rasters. It verifies sidecar checksums and target-grid provenance, then reports per-area valid population cells, valid LST cells and source-pixel support. `ready_for_review` is not scientific approval. Missing support triggers review or hold. See [the analysis readiness specification](docs/ANALYSIS_READINESS.md).
 
 
-### Ward-level analytical screening dataset
+### Planning-area analytical screening dataset
 
-After preparing the shared analysis grid and running the spatial readiness assessment, compile the descriptive ward dataset:
+After preparing the shared analysis grid and running the spatial readiness assessment, compile the descriptive planning-area dataset:
 
 ```bash
-heatadapt-compile-ward-dataset \
+heatadapt-compile-planning-area-dataset \
   data/processed/analysis_grid.tif \
   data/boundaries/approved_wards.geojson \
   data/processed/population_aligned.tif \
@@ -307,7 +307,7 @@ heatadapt-compile-ward-dataset \
   --csv-output reports/ward-screening.csv
 ```
 
-The compiler joins ward-level modelled population, satellite LST and population-weighted LST summaries by the declared unique area identifier. It preserves missingness, valid-cell support, source year, units and checksums. A spatial hold stops compilation. Review-required datasets are retained but the command exits non-zero. See [the ward dataset specification](docs/WARD_ANALYTICAL_DATASET.md).
+The compiler joins modelled population, satellite LST and population-weighted LST summaries by the declared unique planning-area identifier. Polygon labels and feature counts do not establish census-ward equivalence. It preserves missingness, valid-cell support, source year, units and checksums. A spatial hold stops compilation. Review-required datasets are retained but the command exits non-zero. See [the ward dataset specification](docs/WARD_ANALYTICAL_DATASET.md).
 
 
 ### Season-matched temporal comparison
