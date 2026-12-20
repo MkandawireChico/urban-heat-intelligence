@@ -23,9 +23,38 @@ type DecisionRecord = {
   monitoring: { indicator: string; owner: string; cadence: string; review_trigger: string }[];
 };
 type Envelope = { decision_id: string; version: number; record_hash: string; record: DecisionRecord };
+type MonitoringLink = {
+  plan_id: string;
+  version: number;
+  record_hash: string;
+  manifest: { decision_id?: string | null; site_id?: string; feasibility_assessment_id?: string; evidence_references?: string[] };
+  assessment: { site_id?: string; indicators?: unknown[]; status?: string };
+};
+
 type AuditEquityItem = { analysis_run_id?: string; result?: { metric_id?: string; status?: string; value?: number | null } };
 type AuditScenarioItem = { analysis_run_id?: string; result?: { scenario_count?: number; results?: unknown[] } };
 type History = { decision_id: string; verified: boolean; events: { version: number; action: string; previous_hash: string; event_hash: string; recorded_at: string; record: DecisionRecord }[] };
+
+
+function validateMonitoringLinks(value: unknown): MonitoringLink[] {
+  if (!Array.isArray(value)) throw new Error("Monitoring register response must be a list.");
+  const links = value.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error(`Monitoring record ${index + 1} is invalid.`);
+    const item = entry as Record<string, unknown>;
+    const manifest = item.manifest as Record<string, unknown> | null;
+    const assessment = item.assessment as Record<string, unknown> | null;
+    if (typeof item.plan_id !== "string" || !item.plan_id.trim() ||
+      !Number.isInteger(item.version) || (item.version as number) < 1 ||
+      typeof item.record_hash !== "string" || !/^[a-f0-9]{64}$/i.test(item.record_hash) ||
+      !manifest || !assessment || !Array.isArray(assessment.indicators) ||
+      (manifest.decision_id !== null && manifest.decision_id !== undefined && typeof manifest.decision_id !== "string")) {
+      throw new Error(`Monitoring record ${index + 1} has invalid link metadata.`);
+    }
+    return item as unknown as MonitoringLink;
+  });
+  if (new Set(links.map(item => item.plan_id)).size !== links.length) throw new Error("Monitoring register contains duplicate plan IDs.");
+  return links;
+}
 
 function validateDecisionEnvelope(value: unknown): Envelope {
   if (typeof value !== "object" || value === null) {
@@ -163,6 +192,8 @@ function makeRecord(title: string, question: string, unit: string, boundaryId: s
 
 export default function DecisionLogWorkbench() {
   const [records, setRecords] = useState<Envelope[]>([]);
+  const [monitoringLinks, setMonitoringLinks] = useState<MonitoringLink[]>([]);
+  const [monitoringLinksError, setMonitoringLinksError] = useState("");
   const recordsRequestId = useRef(0);
   const [title, setTitle] = useState("");
   const [question, setQuestion] = useState("");
@@ -196,6 +227,18 @@ export default function DecisionLogWorkbench() {
     } finally {
       if (requestId === recordsRequestId.current) setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/v1/monitoring-plans`)
+      .then(async response => {
+        if (!response.ok) throw new Error(`Monitoring register unavailable (HTTP ${response.status}).`);
+        return validateMonitoringLinks(await response.json() as unknown);
+      })
+      .then(items => { if (active) { setMonitoringLinks(items); setMonitoringLinksError(""); } })
+      .catch(reason => { if (active) setMonitoringLinksError(reason instanceof Error ? reason.message : "Monitoring links unavailable."); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => { void loadRecords(); }, [loadRecords]);
@@ -359,9 +402,17 @@ export default function DecisionLogWorkbench() {
       {!loading && !error && records.length === 0 && <div className="decision-empty"><Clock3 size={20}/><strong>No decision records yet</strong><span>Create a proposed record to start an auditable review trail.</span></div>}
       {!loading && !error && records.length > 0 && filteredRecords.length === 0 && <div className="decision-empty">No records match the current search and status filter.</div>}
       <div className="decision-record-list">{filteredRecords.map(item => <article className={selected === item.decision_id ? "decision-record decision-record--active" : "decision-record"} key={item.decision_id}>
-        <div className="decision-record-main"><span>{item.decision_id} · VERSION {item.version}</span><strong>{item.record.title}</strong><p>{item.record.question}</p><small>{item.record.geography.analysis_unit} · {item.record.status.replace(/_/g, " ")}</small></div>
+        <div className="decision-record-main"><span>{item.decision_id} · VERSION {item.version}</span><strong>{item.record.title}</strong><p>{item.record.question}</p><small>{item.record.geography.analysis_unit} · {item.record.status.replace(/_/g, " ")}</small>
+          {monitoringLinks.filter(link => link.manifest.decision_id === item.decision_id).length > 0 && <div className="decision-monitoring-links">
+            <b>Linked monitoring plans</b>
+            {monitoringLinks.filter(link => link.manifest.decision_id === item.decision_id).map(link => <span key={link.plan_id}>
+              {link.plan_id} · v{link.version} · {link.assessment.site_id ?? link.manifest.site_id ?? "site unavailable"} · {link.assessment.indicators?.length ?? 0} indicators · {link.record_hash.slice(0, 12)}…
+            </span>)}
+          </div>}
+        </div>
         <button type="button" onClick={() => void viewHistory(item.decision_id)}><History size={14}/> Audit history</button>
       </article>)}</div>
+      {monitoringLinksError && <p className="decision-empty" role="status">Monitoring cross-links unavailable: {monitoringLinksError}</p>}
     </section>
     {historyLoading && <p className="decision-empty" role="status">Loading audit history…</p>}
     {history && <section className="decision-history">
