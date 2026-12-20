@@ -174,7 +174,7 @@ Equivalent script:
 python scripts/acquire_blantyre_osm_context.py --boundary data/processed/blantyre_city_2018_provisional.geojson
 ```
 
-The command queries tagged building footprints, roads, amenities, land use and natural features through the Overpass API. The request uses the provisional boundary's bounding box to limit the server query. Returned node and way geometries are then intersected with the exact boundary locally. The output contains the clipped GeoJSON and a JSON provenance sidecar with the OSM base timestamp, boundary checksum, feature counts, retrieval time and source attribution.
+The command queries tagged building footprints, roads, amenities, land use and natural features through the Overpass API. The request uses a 0.01-degree padded boundary bounding box to limit the server query and reduce omissions near the study edge. Returned node and way geometries are then intersected with the exact boundary locally. Long ways with no vertices in the padded query box might still be absent. The output contains the clipped GeoJSON and a JSON provenance sidecar with the OSM base timestamp, boundary checksum, feature counts, retrieval time and source attribution.
 
 The command requires the matching boundary metadata sidecar. It checks the documented provisional status, the inspected World Bank source layer, the 26 source polygons, the single dissolved EPSG:4326 output and the boundary SHA-256 before querying Overpass.
 
