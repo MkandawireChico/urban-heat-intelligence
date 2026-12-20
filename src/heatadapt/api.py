@@ -2546,6 +2546,50 @@ def vegetation_indicators() -> dict[str, Any]:
     return get_vegetation_indicators()
 
 
+@app.get("/api/v1/vegetation-indicators.csv", tags=["spatial"])
+def download_vegetation_indicators_csv() -> Response:
+    """Export NDVI planning-area statistics with pixel support and scene provenance."""
+    report = get_vegetation_indicators()
+    fields = [
+        report["area_id_field"], "ndvi_mean", "ndvi_median", "ndvi_p10", "ndvi_p90",
+        "valid_pixel_count", "polygon_pixel_count", "valid_pixel_fraction", "status",
+        "scene_id", "acquired_at", "boundary_sha256",
+    ]
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for record in report["records"]:
+        raw_identifier = str(record[report["area_id_field"]])
+        safe_identifier = "'" + raw_identifier if raw_identifier.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) else raw_identifier
+        writer.writerow({
+            report["area_id_field"]: safe_identifier,
+            "ndvi_mean": record["ndvi_mean"],
+            "ndvi_median": record["ndvi_median"],
+            "ndvi_p10": record["ndvi_p10"],
+            "ndvi_p90": record["ndvi_p90"],
+            "valid_pixel_count": record["valid_pixel_count"],
+            "polygon_pixel_count": record["polygon_pixel_count"],
+            "valid_pixel_fraction": record["valid_pixel_fraction"],
+            "status": record["status"],
+            "scene_id": report["provenance"].get("scene_id"),
+            "acquired_at": report["provenance"].get("acquired_at"),
+            "boundary_sha256": report["provenance"]["boundary_sha256"],
+        })
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="blantyre_sentinel2_ndvi_planning_areas.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Screening-Boundary-SHA256": report["provenance"]["boundary_sha256"],
+            "X-Data-Source": "Sentinel-2 Level-2A",
+            "X-Index-Definition": "(B08 - B04) / (B08 + B04)",
+            "X-Interpretation-Limit": "Spectral vegetation greenness; not canopy, shade, cooling or heat risk",
+        },
+    )
+
+
 @app.get("/api/v1/osm-context-geometry", tags=["spatial"])
 def osm_context_geometry() -> dict[str, Any]:
     """Return the clipped OSM feature geometry for optional map overlays."""
