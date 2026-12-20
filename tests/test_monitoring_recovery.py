@@ -242,6 +242,40 @@ def test_coordinated_restore_stages_both_stores(
     )
 
 
+def test_coordinated_restore_rechecks_copied_inventory_before_publish(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import heatadapt.monitoring_recovery as recovery
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+
+    original_inventory = recovery._inventory
+
+    def tamper_staged_monitoring_database(root: Path) -> list[dict[str, object]]:
+        staged_database = root / "monitoring.sqlite3"
+        if root.name.endswith(".restore") or root.name.startswith(".restored."):
+            with staged_database.open("ab") as stream:
+                stream.write(b"post-copy-change")
+        return original_inventory(root)
+
+    monkeypatch.setattr(recovery, "_inventory", tamper_staged_monitoring_database)
+    destination = tmp_path / "restored"
+    with pytest.raises(CoordinatedBackupError, match="inventory differs"):
+        recovery.restore_coordinated_backup_to_staging(
+            backup, destination, writes_paused=True,
+        )
+
+    assert not destination.exists()
+    assert not list(tmp_path.glob(".restored.*.restore"))
+
+
 def test_coordinated_restore_requires_write_pause(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
