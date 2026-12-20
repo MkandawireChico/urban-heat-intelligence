@@ -8,6 +8,8 @@ def _screening_payload(boundary_hash: str) -> dict:
     digest = "a" * 64
     return {
         "record_type": "planning_area_analytical_screening_dataset",
+        "geographic_unit": "planning_area",
+        "ward_equivalence_confirmed": False,
         "schema_version": "1.0",
         "overall_status": "review_required",
         "area_count": 1,
