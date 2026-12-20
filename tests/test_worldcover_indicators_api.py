@@ -23,6 +23,7 @@ def _report(boundary_hash: str) -> dict:
         "records": [{
             "area_id": "A1",
             "class_area_km2": {code: 0.01 for code in codes},
+            "valid_classified_area_km2": 0.11,
             "class_fraction": {code: (1 / 11) for code in codes},
             "valid_pixel_count": 11,
             "unclassified_pixel_count": 0,
