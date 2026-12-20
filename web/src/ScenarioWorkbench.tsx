@@ -19,7 +19,18 @@ type DecisionRecord = {
 type DecisionEnvelope = { decision_id: string; version: number; record_hash: string; record: DecisionRecord };
 
 
-function validateScenarioResult(value: unknown): ResultPayload {
+function validateScenarioResult(
+  value: unknown,
+  expected: {
+    optionIds: string[];
+    areaByOption: Record<string, string>;
+    interventionByOption: Record<string, string>;
+    scenarioIds: string[];
+    lifecycleCostByOption: Record<string, number>;
+    maintenanceYears: number;
+    costUnit: string;
+  },
+): ResultPayload {
   if (typeof value !== "object" || value === null) {
     throw new Error("The scenario API returned an invalid response.");
   }
@@ -114,6 +125,57 @@ function validateScenarioResult(value: unknown): ResultPayload {
   });
   if (new Set(results.map(item => item.option_id)).size !== results.length) {
     throw new Error("The scenario API returned duplicate intervention option IDs.");
+  }
+  if (
+    results.length !== expected.optionIds.length ||
+    expected.optionIds.some(id => !results.some(item => item.option_id === id)) ||
+    results.some(item =>
+      item.area_id !== expected.areaByOption[item.option_id] ||
+      item.intervention_type !== expected.interventionByOption[item.option_id]
+    )
+  ) {
+    throw new Error("The scenario API returned options or planning areas different from the submitted request.");
+  }
+  if (
+    candidate.maintenance_years !== expected.maintenanceYears ||
+    candidate.cost_unit !== expected.costUnit
+  ) {
+    throw new Error("The scenario API summary does not match the submitted maintenance period or cost unit.");
+  }
+  const expectedScenarioIds = [...expected.scenarioIds].sort();
+  for (const item of results) {
+    const rankIds = Object.keys(item.scenario_ranks).sort();
+    const scoreIds = Object.keys(item.scenario_scores).sort();
+    if (
+      rankIds.length !== expectedScenarioIds.length ||
+      scoreIds.length !== expectedScenarioIds.length ||
+      rankIds.some((id, index) => id !== expectedScenarioIds[index]) ||
+      scoreIds.some((id, index) => id !== expectedScenarioIds[index])
+    ) {
+      throw new Error(`Scenario result for option ${item.option_id} does not match the submitted scenario names.`);
+    }
+    if (Object.values(item.scenario_scores).some(score => score < 0 || score > 1)) {
+      throw new Error(`Scenario result for option ${item.option_id} contains a score outside 0–1.`);
+    }
+    const ranks = Object.values(item.scenario_ranks);
+    if (
+      item.best_rank !== Math.min(...ranks) ||
+      item.worst_rank !== Math.max(...ranks) ||
+      item.mean_rank !== Math.round((ranks.reduce((sum, rank) => sum + rank, 0) / ranks.length) * 100) / 100 ||
+      item.top_rank_count !== ranks.filter(rank => rank === 1).length ||
+      item.lifecycle_cost !== expected.lifecycleCostByOption[item.option_id]
+    ) {
+      throw new Error(`Scenario summary for option ${item.option_id} is inconsistent with its detailed results or submitted costs.`);
+    }
+  }
+  for (const scenarioId of expectedScenarioIds) {
+    const ranks = results.map(item => item.scenario_ranks[scenarioId]);
+    if (
+      new Set(ranks).size !== results.length ||
+      ranks.some(rank => rank < 1 || rank > results.length)
+    ) {
+      throw new Error(`Scenario ${scenarioId} does not contain one unique rank per intervention option.`);
+    }
   }
   return {
     status: "scenario_estimate",
@@ -268,7 +330,19 @@ export default function ScenarioWorkbench() {
           : detail;
         throw new Error(message ?? "Scenario analysis request failed.");
       }
-      setResult(validateScenarioResult(body));
+      const expected = {
+        optionIds,
+        areaByOption: Object.fromEntries(payload.options.map(option => [option.option_id, option.area_id])),
+        interventionByOption: Object.fromEntries(payload.options.map(option => [option.option_id, option.intervention_type])),
+        scenarioIds,
+        lifecycleCostByOption: Object.fromEntries(payload.options.map(option => [
+          option.option_id,
+          option.capital_cost + years * option.annual_maintenance_cost,
+        ])),
+        maintenanceYears: years,
+        costUnit: payload.cost_unit,
+      };
+      setResult(validateScenarioResult(body, expected));
       setRequestSnapshot(payload);
       setAttachMessage("");
     } catch (caught) {
