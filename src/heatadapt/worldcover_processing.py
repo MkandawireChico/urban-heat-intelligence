@@ -94,6 +94,8 @@ def download_worldcover_tiles(
             r"/v200/2021/map/ESA_WorldCover_10m_2021_v200_[NS]\d{2}[EW]\d{3}_Map\.tif",
             parsed_href.path if parsed_href else "",
         )
+        tile_code = expected_asset.group(1) if expected_asset else None
+        item_tile_match = re.search(r"([NS][0-9]{2}[EW][0-9]{3})", item_id)
         if (
             parsed_href is None
             or parsed_href.scheme != "https"
@@ -101,8 +103,10 @@ def download_worldcover_tiles(
             or parsed_href.query
             or parsed_href.fragment
             or expected_asset is None
+            or item_tile_match is None
+            or item_tile_match.group(1) != tile_code
         ):
-            raise ValueError(f"WorldCover tile {item_id} does not reference an official unsigned ESA 2021 v200 COG")
+            raise ValueError(f"WorldCover tile {item_id} does not reference its official unsigned ESA 2021 v200 COG")
         target = destination / f"{item_id}.tif"
         if target.exists() and not force:
             raise FileExistsError(f"Tile exists: {target}; pass --force to replace")
