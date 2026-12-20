@@ -1165,11 +1165,38 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         not missing and not unexpected and not mismatches
         and manifest.get("file_count") == len(expected)
     )
+    cross_store_assessment: dict[str, Any] = {
+        "status": "hold",
+        "reviewed_attachment_references_checked": 0,
+        "correction_attachment_references_checked": 0,
+        "history_snapshots_checked": 0,
+        "failures": [{"type": "prerequisite_verification", "detail": (
+            "Both monitoring schema and evidence-store backup must verify before "
+            "cross-store attachment reconciliation."
+        )}],
+    }
+    if (
+        monitoring_integrity == "ok" and schema_valid
+        and evidence_result.get("status") == "verified"
+    ):
+        try:
+            cross_store_assessment = _verify_reviewed_attachment_objects(
+                monitoring_path, root / "evidence-store" / "evidence.sqlite3",
+            )
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError) as error:
+            cross_store_assessment = {
+                "status": "hold",
+                "reviewed_attachment_references_checked": 0,
+                "correction_attachment_references_checked": 0,
+                "history_snapshots_checked": 0,
+                "failures": [{"type": "cross_store_verification_error", "detail": str(error)}],
+            }
     valid = (
         inventory_valid and evidence_result["status"] == "verified"
         and monitoring_integrity == "ok" and schema_valid
         and history_check["status"] == "verified"
         and snapshot_inventory_check["status"] == "verified"
+        and cross_store_assessment["status"] == "consistent"
     )
     recovery_limitations = [
         "Verification checks package bytes, evidence objects and SQLite structural integrity.",
@@ -1190,6 +1217,16 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         history_check=history_check,
         snapshot_inventory_check=snapshot_inventory_check,
         limitations=recovery_limitations,
+        additional_checks=[{
+            "check": "cross_store_reviewed_attachment_references",
+            "status": "passed" if cross_store_assessment["status"] == "consistent" else "hold",
+            "detail": (
+                f"Reviewed references: {cross_store_assessment.get('reviewed_attachment_references_checked', 0)}; "
+                f"correction references: {cross_store_assessment.get('correction_attachment_references_checked', 0)}; "
+                f"history snapshots: {cross_store_assessment.get('history_snapshots_checked', 0)}; "
+                f"failures: {len(cross_store_assessment.get('failures', []))}."
+            ),
+        }],
     )
     return {
         "status": "verified" if valid else "hold",
@@ -1201,6 +1238,7 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
             "checksum_or_size_mismatches": mismatches,
         },
         "evidence_store": evidence_result,
+        "cross_store_reviewed_attachment_assessment": cross_store_assessment,
         "monitoring_store": {
             "sqlite_integrity_check": monitoring_integrity,
             "required_schema_present": schema_valid,
