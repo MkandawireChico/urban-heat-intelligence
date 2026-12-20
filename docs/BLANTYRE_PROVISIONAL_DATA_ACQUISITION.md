@@ -72,7 +72,7 @@ All raw and processed outputs stay local. Do not commit raster imagery, source a
 
 ## Published Blantyre residential-location dataset
 
-A separate acquisition command retrieves the published 2025 Blantyre district residential-location dataset from Zenodo record 15487740. It downloads the publisher-provided CSV and GeoJSON, verifies the declared file sizes and checksums, validates GeoJSON Point geometries and WGS84 coordinate ranges, checks CSV structure, and reconciles the CSV row count with the GeoJSON feature count.
+The integrated acquisition workflow retrieves the published 2025 Blantyre district residential-location dataset from Zenodo record 15487740. It downloads the publisher-provided CSV and GeoJSON, verifies the declared file sizes and checksums, validates GeoJSON Point geometries and WGS84 coordinate ranges, checks CSV structure, and reconciles the CSV row count with the GeoJSON feature count.
 
 Run from the repository root:
 
