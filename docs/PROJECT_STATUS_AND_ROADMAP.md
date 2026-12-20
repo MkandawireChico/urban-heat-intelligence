@@ -9,6 +9,9 @@
 > This document is the project-level source of truth for delivery status and remaining work. It distinguishes implemented code, deployed infrastructure, verified behaviour, pending data acquisition and future deliverables. A feature appearing in the repository does not mean its outputs have been validated for Blantyre.
 
 ## Delivery update: 20 December 2026
+The evidence library now validates citation and appraisal metadata before rendering, rejects duplicate evidence IDs and invalid source links, provides a retry action and exports a timestamped JSON register snapshot. The observation review workspace validates integrity-report scope and category totals, validates attachment metadata and checks downloaded attachment bytes against the registered SHA-256 digest before saving. Integrity and monitoring-record panels now provide recovery controls. These controls have been committed to the delivery branch; runtime validation remains pending.
+
+
 The dashboard now validates analytical report metadata, area identifiers, metric values, provenance hashes and record counts before calculating overview metrics. Source readiness checks reconcile each summary count against the listed catalogue records and reject duplicate IDs. Both services expose retry controls after API or validation failures. Decision-register CSV export now uses a UTF-8 BOM, CRLF rows and a working spreadsheet-formula guard.
 
 The unified data-quality workspace validates compiled attestations, unique check IDs, status totals, source digests and manifest digest before display. It exports the validated assessment with interpretation limits. Monitoring CSV import now validates preview row totals, unique row numbers, capacity warnings and the commit response against the selected batch, plan version and unverified-observation state.
