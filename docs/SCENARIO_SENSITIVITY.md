@@ -107,6 +107,14 @@ The Scenario Workbench validates the response structure before displaying result
 
 A malformed or internally inconsistent response is rejected with an error instead of being presented as a valid analysis. This client-side check supplements API schema validation. It does not verify the underlying user-entered measurements, source documents, assumptions or scientific validity of the calculated model.
 
+## Scenario workbench state and decision-link safeguards
+
+The workbench validates decision-register responses before presenting records for attachment. It rejects malformed envelopes, invalid record hashes, mismatched record identifiers, invalid versions and duplicate decision IDs. A successful attachment response must identify the selected decision and advance its version.
+
+A new scenario request invalidates any previously displayed result while the request is in progress. Older responses are ignored when a newer request supersedes them. Resetting the form also invalidates an in-flight response. Editing any planning-area value, intervention assumption, scenario weight or name, maintenance period, or cost unit clears the previous result and its request snapshot. Users must rerun the comparison before exporting or attaching results after changing inputs.
+
+These controls reduce accidental use of stale results and mismatched decision records. They do not replace server-side concurrency controls, authentication, authorisation, or integrated testing.
+
 ## Request-to-response reconciliation
 
 Before displaying a scenario response, the workbench compares the returned result with the exact submitted request. It confirms that every submitted option appears once, each option retains its submitted planning-area ID and intervention type, and the response repeats the requested scenario names, maintenance period and cost unit.
