@@ -31,6 +31,62 @@ type Indicator = { indicator_id: string; name: string; unit: string; observation
 type MonitoringRecord = {
   plan_id: string; version: number; manifest: { site_id: string; geography: string; indicators: Indicator[] };
 };
+function validateObservationRecords(value: unknown): MonitoringRecord[] {
+  if (!Array.isArray(value)) throw new Error("Monitoring plans response must be a list.");
+  const planIds = new Set<string>();
+  const records = value.map((entry, planIndex) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Monitoring plan ${planIndex + 1} is invalid.`);
+    }
+    const plan = entry as Record<string, unknown>;
+    const manifest = plan.manifest as Record<string, unknown> | null;
+    if (typeof plan.plan_id !== "string" || !plan.plan_id.trim() ||
+      !Number.isInteger(plan.version) || (plan.version as number) < 1 ||
+      !manifest || manifest.plan_id !== plan.plan_id ||
+      typeof manifest.site_id !== "string" || !manifest.site_id.trim() ||
+      !Array.isArray(manifest.indicators) || !manifest.indicators.length ||
+      planIds.has(plan.plan_id)) {
+      throw new Error(`Monitoring plan ${planIndex + 1} has invalid identity, version, site or indicators.`);
+    }
+    planIds.add(plan.plan_id);
+    const indicatorIds = new Set<string>();
+    for (const [indicatorIndex, rawIndicator] of manifest.indicators.entries()) {
+      if (typeof rawIndicator !== "object" || rawIndicator === null || Array.isArray(rawIndicator)) {
+        throw new Error(`Monitoring plan ${plan.plan_id} indicator ${indicatorIndex + 1} is invalid.`);
+      }
+      const indicator = rawIndicator as Record<string, unknown>;
+      if (typeof indicator.indicator_id !== "string" || !indicator.indicator_id.trim() ||
+        typeof indicator.name !== "string" || !indicator.name.trim() ||
+        typeof indicator.unit !== "string" || !Array.isArray(indicator.observations) ||
+        indicatorIds.has(indicator.indicator_id)) {
+        throw new Error(`Monitoring plan ${plan.plan_id} contains invalid or duplicate indicator metadata.`);
+      }
+      indicatorIds.add(indicator.indicator_id);
+      const dates = new Set<string>();
+      for (const [observationIndex, rawObservation] of indicator.observations.entries()) {
+        if (typeof rawObservation !== "object" || rawObservation === null || Array.isArray(rawObservation)) {
+          throw new Error(`Monitoring plan ${plan.plan_id} contains an invalid observation.`);
+        }
+        const observation = rawObservation as Record<string, unknown>;
+        const date = observation.date;
+        const validDate = typeof date === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(date) &&
+          Number.isFinite(Date.parse(`${date}T00:00:00Z`)) &&
+          new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
+        if (!validDate || typeof observation.value !== "number" || !Number.isFinite(observation.value) ||
+          typeof observation.source_reference !== "string" ||
+          typeof observation.verification_method !== "string" ||
+          !["recorded_unverified", "verified", "rejected"].includes(String(observation.verification_status)) ||
+          dates.has(date as string)) {
+          throw new Error(`Monitoring plan ${plan.plan_id} indicator ${indicator.indicator_id} observation ${observationIndex + 1} has invalid or duplicate data.`);
+        }
+        dates.add(date as string);
+      }
+    }
+    return plan as unknown as MonitoringRecord;
+  });
+  return records;
+}
+
 type EvidenceChecklist = {
   source_material_examined: boolean;
   site_and_date_match: boolean;
@@ -370,7 +426,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
   const refresh = useCallback(async () => {
     const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
     if (!response.ok) throw new Error("Saved monitoring plans are unavailable.");
-    setRecords(await response.json() as MonitoringRecord[]);
+    setRecords(validateObservationRecords(await response.json() as unknown));
   }, []);
 
   const refreshIntegrity = useCallback(async () => {
@@ -395,7 +451,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
         if (!response.ok) throw new Error("Saved monitoring plans are unavailable.");
         return await response.json() as MonitoringRecord[];
       })
-      .then(data => { if (active) setRecords(data); })
+      .then(data => { if (active) setRecords(validateObservationRecords(data)); })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load observations."); });
     return () => { active = false; };
   }, [recordsRetry]);
@@ -411,6 +467,13 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
         throw new Error(payload.detail ?? "Audit package export failed.");
       }
       const blob = await response.blob();
+      if (blob.size < 4) throw new Error("Audit package is empty or truncated.");
+      const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+      const isZip = signature[0] === 0x50 && signature[1] === 0x4b &&
+        ((signature[2] === 0x03 && signature[3] === 0x04) ||
+          (signature[2] === 0x05 && signature[3] === 0x06) ||
+          (signature[2] === 0x07 && signature[3] === 0x08));
+      if (!isZip) throw new Error("Audit export response is not a valid ZIP archive.");
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = objectUrl;
