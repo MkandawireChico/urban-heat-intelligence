@@ -53,6 +53,69 @@ type ScreeningPayload = {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+function validateScreeningPayload(value: unknown): ScreeningPayload {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("Analytical screening API returned an invalid response.");
+  }
+  const payload = value as Record<string, unknown>;
+  if (
+    payload.record_type !== "planning_area_analytical_screening_dataset" ||
+    payload.geographic_unit !== "planning_area" ||
+    payload.ward_equivalence_confirmed !== false ||
+    typeof payload.schema_version !== "string" ||
+    !["ready_for_review", "review_required", "hold"].includes(String(payload.overall_status)) ||
+    typeof payload.area_id_field !== "string" || !payload.area_id_field.trim() ||
+    !Number.isInteger(payload.area_count) || (payload.area_count as number) < 1 ||
+    !Array.isArray(payload.records) ||
+    payload.records.length !== payload.area_count ||
+    typeof payload.grid !== "object" || payload.grid === null || Array.isArray(payload.grid) ||
+    typeof payload.provenance !== "object" || payload.provenance === null || Array.isArray(payload.provenance) ||
+    !Array.isArray(payload.limitations) || !payload.limitations.every(item => typeof item === "string")
+  ) throw new Error("Analytical screening report metadata or record count failed validation.");
+
+  const identifiers = payload.records.map((record, index) => {
+    if (typeof record !== "object" || record === null || Array.isArray(record)) {
+      throw new Error(`Analytical screening record ${index + 1} is invalid.`);
+    }
+    const identifier = (record as Record<string, unknown>)[payload.area_id_field as string];
+    if (typeof identifier !== "string" || !identifier.trim()) {
+      throw new Error(`Analytical screening record ${index + 1} has no valid area identifier.`);
+    }
+    return identifier;
+  });
+  if (new Set(identifiers).size !== identifiers.length) {
+    throw new Error("Analytical screening report contains duplicate planning-area identifiers.");
+  }
+
+  const provenance = payload.provenance as Record<string, unknown>;
+  if (
+    Object.keys(provenance).length === 0 ||
+    Object.values(provenance).some(hash => typeof hash !== "string" || !/^[a-f0-9]{64}$/i.test(hash))
+  ) throw new Error("Analytical screening report contains missing or invalid SHA-256 provenance values.");
+
+  if (payload.readiness_assessment !== null && payload.readiness_assessment !== undefined) {
+    const readiness = payload.readiness_assessment as Record<string, unknown>;
+    if (
+      typeof readiness !== "object" || Array.isArray(readiness) ||
+      typeof readiness.overall_status !== "string" ||
+      typeof readiness.boundary_crs !== "string" ||
+      !Number.isInteger(readiness.area_count) ||
+      !Array.isArray(readiness.areas) || readiness.areas.length !== readiness.area_count ||
+      !Array.isArray(readiness.limitations) ||
+      typeof readiness.exact_grid_compatibility !== "object" ||
+      readiness.exact_grid_compatibility === null || Array.isArray(readiness.exact_grid_compatibility)
+    ) throw new Error("Spatial readiness assessment failed structural validation.");
+    const readinessIds = readiness.areas.map(area =>
+      typeof area === "object" && area !== null ? (area as Record<string, unknown>).area_id : null
+    );
+    if (
+      readinessIds.some(id => typeof id !== "string" || !id.trim()) ||
+      new Set(readinessIds).size !== readinessIds.length
+    ) throw new Error("Spatial readiness assessment contains missing or duplicate area identifiers.");
+  }
+  return payload as unknown as ScreeningPayload;
+}
+
 function numberText(value: unknown, digits = 0): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "Not available";
   return new Intl.NumberFormat("en", {
@@ -76,7 +139,7 @@ function percentageText(value: unknown): string {
 export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "population" }) {
   const [payload, setPayload] = useState<ScreeningPayload | null>(null);
   const [message, setMessage] = useState("Loading validated analytical screening records…");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState("");\n  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -99,7 +162,7 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
         if (active) setMessage(error instanceof Error ? error.message : "The analytical screening service is unavailable.");
       });
     return () => { active = false; };
-  }, []);
+  }, [retryKey]);
 
   const records = useMemo(() => {
     if (!payload) return [];
@@ -128,6 +191,7 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       <h2>Analytical records unavailable</h2>
       <p>{message}</p>
       <p>Source readiness does not imply processed measurements. No values are estimated in the browser.</p>
+      <button type="button" className="button button--secondary" onClick={() => setRetryKey(current => current + 1)}>Retry report loading</button>
     </section>;
   }
 
