@@ -99,3 +99,52 @@ def test_acquisition_rejects_record_doi_mismatch(tmp_path: Path, monkeypatch: py
     monkeypatch.setattr(residential_locations, "_request_json", lambda *_args: {"doi": "10.5281/zenodo/wrong", "files": []})
     with pytest.raises(ValueError, match="DOI mismatch"):
         residential_locations.acquire_dataset(tmp_path)
+
+
+def test_download_verifies_publisher_checksum_and_size(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import hashlib
+    from io import BytesIO
+
+    payload = b"published dataset bytes"
+    checksum = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr(
+        residential_locations,
+        "urlopen",
+        lambda *_args, **_kwargs: BytesIO(payload),
+    )
+    destination = tmp_path / "source.geojson"
+    result = residential_locations._download_verified(
+        {
+            "key": "source.geojson",
+            "size": len(payload),
+            "checksum": f"sha256:{checksum}",
+            "links": {"self": "https://zenodo.org/files/source.geojson"},
+        },
+        destination,
+        5,
+    )
+    assert destination.read_bytes() == payload
+    assert result["sha256"] == checksum
+
+
+def test_download_rejects_publisher_checksum_mismatch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from io import BytesIO
+
+    monkeypatch.setattr(
+        residential_locations,
+        "urlopen",
+        lambda *_args, **_kwargs: BytesIO(b"unexpected bytes"),
+    )
+    destination = tmp_path / "source.geojson"
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        residential_locations._download_verified(
+            {
+                "key": "source.geojson",
+                "size": len(b"unexpected bytes"),
+                "checksum": "md5:" + "0" * 32,
+                "links": {"self": "https://zenodo.org/files/source.geojson"},
+            },
+            destination,
+            5,
+        )
+    assert not destination.exists()
