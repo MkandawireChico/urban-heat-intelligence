@@ -503,13 +503,13 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
       <div><strong>{verified}</strong><span>Verified</span></div>
       <div><strong>{rejected}</strong><span>Rejected</span></div>
     </div>
-    {error && <div className="quality-error" role="alert"><AlertCircle size={15}/>{error}</div>}
+    {error && <div className="quality-error" role="alert"><AlertCircle size={15}/>{error}<button type="button" onClick={() => setRecordsRetry(value => value + 1)}>Retry monitoring records</button></div>}
     <section className="evidence-integrity-dashboard" aria-label="Evidence integrity summary">
       <div className="evidence-integrity-title">
-        <div><strong>Evidence integrity and coverage</strong><span>File integrity and observation review are reported separately.</span></div>
+        <div><strong>Evidence integrity and coverage</strong><span>File integrity and observation review are reported separately.</span></div><button type="button" onClick={() => setIntegrityRetry(value => value + 1)}>Refresh integrity report</button>
         <span className="observation-evidence-unverified">Screening report · review required</span>
       </div>
-      {integrityError && <div className="quality-error" role="alert">{integrityError}</div>}
+      {integrityError && <div className="quality-error" role="alert">{integrityError} <button type="button" onClick={() => setIntegrityRetry(value => value + 1)}>Retry</button></div>}
       {integrity ? <>
         <div className="evidence-integrity-metrics">
           <div><strong>{integrity.scope.attachments}</strong><span>Attachments</span></div>
