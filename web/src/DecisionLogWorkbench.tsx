@@ -27,7 +27,7 @@ type MonitoringLink = {
   plan_id: string;
   version: number;
   record_hash: string;
-  manifest: { decision_id?: string | null; site_id?: string; feasibility_assessment_id?: string; boundary_version?: string; evidence_references?: string[]; decision_record_version?: number; decision_record_hash?: string; evidence_reference_snapshot?: Array<{evidence_id: string; source_version: string; review_status: string; relevance_to_blantyre: string; linked_to_decision: boolean}> };
+  manifest: { decision_id?: string | null; site_id?: string; feasibility_assessment_id?: string; boundary_version?: string; evidence_references?: string[]; decision_record_version?: number; decision_record_hash?: string; evidence_reference_snapshot?: Array<{evidence_id: string; source_version: string; decision_source_version: string; review_status: string; relevance_to_blantyre: string; linked_to_decision: boolean}> };
   assessment: { site_id?: string; indicators?: unknown[]; status?: string };
 };
 
@@ -79,6 +79,7 @@ function validateMonitoringLinks(value: unknown): MonitoringLink[] {
         if (typeof snapshot.evidence_id !== "string" ||
           !(manifest.evidence_references as string[]).includes(snapshot.evidence_id) ||
           typeof snapshot.source_version !== "string" || !snapshot.source_version.trim() ||
+          typeof snapshot.decision_source_version !== "string" || !snapshot.decision_source_version.trim() ||
           !["unreviewed", "screened", "appraised", "excluded"].includes(String(snapshot.review_status)) ||
           !["direct", "contextual", "uncertain", "not_assessed"].includes(String(snapshot.relevance_to_blantyre)) ||
           typeof snapshot.linked_to_decision !== "boolean") throw new Error(`Monitoring evidence snapshot ${snapshotIndex + 1} has invalid fields.`);
