@@ -386,12 +386,44 @@ export default function InterventionMonitoringWorkbench() {
       }
     }
     const csv = rows.map(row => row.map(value => {
-      const raw = typeof value === "string" && /^[\s]*[=+\-@]/.test(value) ? `\'${value}` : String(value ?? "");
+      const raw = typeof value === "string" && /^[\s]*[=+\-@]/.test(value) ? `'${value}` : String(value ?? "");
       return `"${raw.replaceAll('"', '""')}"`;
-    }).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+    }).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], {type: "text/csv;charset=utf-8"}));
     const anchor = document.createElement("a");
     anchor.href = url; anchor.download = "urban-heat-monitoring-report.csv";
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportMonitoringJson() {
+    const report = {
+      export_type: "urban_heat_monitoring_snapshot",
+      exported_at: new Date().toISOString(),
+      scope: "All currently loaded saved monitoring plans, all loaded alert records and reviews, plus the selected plan audit history when available.",
+      plan_count: records.length,
+      plans: records,
+      selected_plan_audit: {
+        plan_id: planId,
+        current_version: currentVersion,
+        current_record_hash: currentHash || null,
+        events: auditHistory,
+        api_hash_chain_verified: auditHistory.length ? "See API verification state in the selected plan history response." : "Not loaded",
+      },
+      alerts: monitoringAlerts,
+      alert_reviews: alertReviews,
+      interpretation_limits: [
+        "Saved plans and observations are operator-supplied records, not proof of implementation or intervention effectiveness.",
+        "Verified observations record reviewer declarations and do not independently authenticate source material.",
+        "Hash-chain verification establishes record integrity, not author identity or factual accuracy.",
+        "The selected plan audit events are included only when loaded in the current workspace.",
+        "No causal impact, target attainment or health benefit is inferred by this export.",
+      ],
+    };
+    const blob = new Blob([JSON.stringify(report, null, 2)], {type: "application/json;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = "urban-heat-monitoring-snapshot.json";
     document.body.appendChild(anchor); anchor.click(); anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -551,7 +583,7 @@ export default function InterventionMonitoringWorkbench() {
       if (reviewsResponse.ok) setAlertReviews(await reviewsResponse.json() as AlertReview[]);
     }} />
     <section className="monitoring-analytics" aria-label="Monitoring analytics">
-      <div className="monitoring-section-title"><div><h3>Monitoring analytics</h3><p>Summaries from saved records only. No unrecorded results are estimated.</p></div><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringCsv}>Export CSV report</button></div>
+      <div className="monitoring-section-title"><div><h3>Monitoring analytics</h3><p>Summaries from saved records only. No unrecorded results are estimated.</p></div><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringCsv}>Export CSV report</button><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringJson}>Export JSON snapshot</button></div>
       <div className="monitoring-kpi-grid">
         <article><span>Saved plans</span><strong>{records.length}</strong></article>
         <article><span>Implementation sites</span><strong>{analytics.sites}</strong></article>
