@@ -169,7 +169,7 @@ export default function ScenarioWorkbench() {
       JSON.stringify(item.scenario_scores), result.maintenance_years,
       "Descriptive sensitivity estimate from user-supplied assumptions; rank counts are not probabilities.",
     ]);
-    const csv = [columns, ...rows].map(row => row.map(quote).join(",")).join("\\r\\n");
+    const csv = [columns, ...rows].map(row => row.map(quote).join(",")).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
