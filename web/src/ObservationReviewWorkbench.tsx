@@ -780,8 +780,11 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           {observation.correction_history?.map((change, index) => <p key={index}>
             {change.previous_value.toLocaleString()} → {change.corrected_value.toLocaleString()} {indicator.unit}
             <span>Corrected by {change.corrected_by} · {change.corrected_at} · {change.reason}</span>
+            <span>Previous verification state: {change.previous_verification_status.replaceAll("_", " ")}</span>
+            <span>Evidence checklist: {EVIDENCE_CHECKS.filter(check => change.review_checklist[check.key]).length}/5 confirmed at correction</span>
             <span>Source: {change.previous_source_reference} → {change.corrected_source_reference}</span>
             <span>Method: {change.previous_verification_method} → {change.corrected_method}</span>
+            {(change.previous_reviewed_attachments?.length ?? 0) > 0 && <span>Prior review files: {change.previous_reviewed_attachments?.map(item => `${item.filename} · ${item.sha256.slice(0, 12)}…`).join("; ")}</span>}
           </p>)}
         </div>}
         <ObservationEvidencePanel
