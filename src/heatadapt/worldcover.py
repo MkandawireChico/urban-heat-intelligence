@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -77,11 +78,17 @@ def discover_worldcover_tiles(
     )
     tiles: list[dict[str, Any]] = []
     for scene in scenes:
-        href = scene.assets.get("map")
-        if not isinstance(href, str) or not href.startswith("https://"):
+        tile_match = re.search(r"([NS]\d{2}[EW]\d{3})", scene.item_id)
+        if tile_match is None:
             continue
+        tile_code = tile_match.group(1)
+        href = (
+            "https://esa-worldcover.s3.eu-central-1.amazonaws.com/"
+            f"v200/2021/map/ESA_WorldCover_10m_2021_v200_{tile_code}_Map.tif"
+        )
         tiles.append({
             "item_id": scene.item_id,
+            "tile_code": tile_code,
             "collection_id": scene.collection_id,
             "acquired_at": scene.acquired_at,
             "epsg": scene.epsg,
