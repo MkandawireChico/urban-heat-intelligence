@@ -106,6 +106,7 @@ Population values are modelled estimates, not census counts. Landsat values are 
 
 Missing values remain missing. Do not convert NoData to zero or infer values for unsupported areas.
 
-## Contract workflow execution
+## Validation workflow execution
 
-The analytical screening API contract workflow is manual during the current feature-development phase. It does not run automatically on pull-request updates or branch pushes, which avoids repeated failure notifications while integrated validation is deferred. Run it from GitHub Actions with the `workflow_dispatch` control when the project enters its planned validation phase. A manual run is still a real test run and should be reviewed before its result is treated as evidence of readiness.
+During the feature-development phase, repository CI workflows for API contracts, Python checks, web builds, Blantyre acquisition safeguards, Landsat processing and population screening are manual-only. Automatic pull-request and branch-push triggers are paused to prevent repeated failure emails while integrated validation is deferred. Each workflow remains available through GitHub Actions using `workflow_dispatch`. The team should run the relevant workflows together during the planned validation phase and review failures before release. This pause does not indicate that the code has passed validation.
+
