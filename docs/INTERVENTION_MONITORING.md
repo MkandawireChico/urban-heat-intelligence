@@ -877,3 +877,12 @@ These browser checks reject malformed response structures. They do not independe
 The observation workspace now reconciles correction entries as an ordered chain. Each correction after the first must name the preceding corrected value, source reference and measurement method as its previous state. Later corrections must record the prior state as unverified. The latest correction must match the observation's current value, source, method and unverified status. Correction timestamps must increase, and the current review timestamp must not precede the latest correction.
 
 These checks detect inconsistent snapshots and broken links between correction entries. They do not recompute server-side canonical hashes or prove who entered the correction. The API's persisted audit history remains the source for cryptographic integrity verification.
+
+### Refresh consistency in observation review
+
+Monitoring-plan records, the global evidence-integrity report and each observation's attachment list now use request sequencing. Only the most recent request for a given view is allowed to update its data or error state. A slower response from an earlier refresh cannot replace newer records or clear a newer error.
+
+The observation attachment panel also has a manual list refresh control. This reloads the attachment register for the selected observation without changing the monitoring plan version. Upload and review actions continue to refresh the relevant records after the API confirms the operation.
+
+These controls address browser request ordering and recovery from transient service failures. They do not provide database-level locking, authenticated user identity or proof of source authenticity.
+
