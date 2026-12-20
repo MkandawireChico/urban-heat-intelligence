@@ -68,3 +68,29 @@ The script does not download Landsat imagery. Scene candidates must be reviewed 
 6. Run analysis-readiness and ward-boundary reconciliation checks before producing any ward-level outputs.
 
 All raw and processed outputs stay local. Do not commit raster imagery, source archives or restricted data to the public repository.
+
+
+## Published Blantyre residential-location dataset
+
+A separate acquisition command retrieves the published 2025 Blantyre district residential-location dataset from Zenodo record 15487740. It downloads the publisher-provided CSV and GeoJSON, verifies the declared file sizes and checksums, validates GeoJSON Point geometries and WGS84 coordinate ranges, checks CSV structure, and reconciles the CSV row count with the GeoJSON feature count.
+
+Run from the repository root:
+
+```powershell
+python -m pip install -e ".[geo,dev]"
+heatadapt-acquire-residential-locations
+```
+
+Or call the script directly:
+
+```powershell
+python scripts/acquire_blantyre_residential_locations.py --output-dir data/raw/blantyre_residential_locations
+```
+
+The default output directory is `data/raw/blantyre_residential_locations`. The acquisition writes the original CSV, original GeoJSON and a JSON provenance manifest. Existing outputs are protected unless `--force` is supplied. The manifest records the DOI, publisher checksums, locally calculated SHA-256 digests, retrieval time, source-reported licence and geographic scope.
+
+The source describes 764 geolocated residential areas across Blantyre District, not Blantyre City alone. The points identify landmarks within residential areas. They are not settlement polygons, population counts or heat observations. The publication reports GPS precision below five metres and validation with Blantyre District Health Office; this remains source-reported validation. This acquisition performs structural checks only. It does not independently verify positional accuracy, filter points to the city boundary, or establish completeness.
+
+Source: [Zenodo record 15487740](https://zenodo.org/records/15487740), DOI 10.5281/zenodo.15487740, CC BY 4.0. Cite the associated publication when reusing the dataset: [Scientific Data (2025)](https://www.nature.com/articles/s41597-025-05605-5).
+
+Do not publish city-only settlement counts until a reviewed city boundary is available and the spatial filter has been independently checked. Preserve the full district dataset as the untouched source.
