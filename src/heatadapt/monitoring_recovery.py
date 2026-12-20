@@ -1865,7 +1865,10 @@ def restore_coordinated_backup_to_staging(
                 "failures": evidence_result.get("failures", []),
             },
             monitoring_integrity="ok" if integrity and integrity[0] == "ok" else "hold",
-            schema_valid={"monitoring_records", "monitoring_events", "monitoring_alert_reviews", "monitoring_import_batches"}.issubset(tables),
+            schema_valid={
+                "monitoring_records", "monitoring_events",
+                "monitoring_alert_reviews", "monitoring_import_batches",
+            }.issubset(tables),
             history_check=history_check,
             snapshot_inventory_check=snapshot_assessment,
             limitations=[
