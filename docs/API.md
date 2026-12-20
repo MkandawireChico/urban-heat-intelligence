@@ -38,7 +38,7 @@ The endpoint returns one of three explicit states:
 A successful structural check does not certify administrative authority, positional accuracy, topology or completeness. The World Bank city extent is a provisional study boundary derived from a 2016 source dataset published in 2018. It is not a legally authoritative or current administrative boundary. Compare it with current Blantyre City Council and National Statistical Office records before policy-facing use.
 
 ## Analytical screening publication
-
+See [the analytical screening workflow](ANALYTICAL_SCREENING_WORKFLOW.md) for the compiler command, required inputs, persistent-storage configuration and interpretation gates.\n\n
 The read-only endpoint `GET /api/v1/analytical-screening` serves a compiled `planning_area_analytical_screening_dataset` JSON report. It does not run geospatial processing during an HTTP request.
 
 The default report path is `data/processed/planning_area_analytical_screening.json`. Set `HEATADAPT_ANALYTICAL_SCREENING_PATH` to the deployed report path. The report must declare `geographic_unit=planning_area` and `ward_equivalence_confirmed=false`. It includes its area identifier field, records, limitations, and SHA-256 provenance for the grid, boundary, population raster, population sidecar, LST raster, LST sidecar and LST coverage raster.
