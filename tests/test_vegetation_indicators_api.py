@@ -123,5 +123,5 @@ def test_vegetation_csv_exports_pixel_support_and_guards_formula_ids(monkeypatch
 
     assert response.status_code == 200
     assert response.headers["x-data-source"] == "Sentinel-2 Level-2A"
-    assert "pixel support" in response.text
+    assert "valid_pixel_count" in response.text and "scene_id" in response.text
     assert "'=HYPERLINK" in response.text
