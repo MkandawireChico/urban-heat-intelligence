@@ -176,21 +176,27 @@ def clip_worldcover_mosaic(
             raise ValueError("WorldCover tiles must use EPSG:4326")
         nodata = first.nodata if first.nodata is not None else 0
     datasets = [rasterio.open(path) for path in paths]
+    mosaic_path = output.with_suffix(".mosaic.tmp.tif")
     try:
-        mosaic, transform = merge(datasets, nodata=nodata)
-        with rasterio.io.MemoryFile() as memory:
-            profile = datasets[0].profile.copy()
-            profile.update(driver="GTiff", height=mosaic.shape[1], width=mosaic.shape[2], transform=transform, nodata=nodata)
-            with memory.open(**profile) as source:
-                source.write(mosaic)
-                clipped, clipped_transform = raster_mask(source, [geometry], crop=True, filled=True, nodata=nodata)
-                profile.update(height=clipped.shape[1], width=clipped.shape[2], transform=clipped_transform, compress="deflate", tiled=True)
-                with rasterio.open(temporary, "w", **profile) as target:
-                    target.write(clipped)
-                    target.update_tags(quantity="esa_worldcover_land_cover_class", reference_year=str(manifest["source"]["reference_year"]), product_version=str(manifest["source"]["product_version"]))
+        profile = datasets[0].profile.copy()
+        merge(datasets, nodata=nodata, dst_path=str(mosaic_path), mem_limit=64)
+        with rasterio.open(mosaic_path) as source:
+            clipped, clipped_transform = raster_mask(source, [geometry], crop=True, filled=True, nodata=nodata)
+            profile.update(
+                driver="GTiff", height=clipped.shape[1], width=clipped.shape[2],
+                transform=clipped_transform, nodata=nodata, compress="deflate", tiled=True,
+            )
+            with rasterio.open(temporary, "w", **profile) as target:
+                target.write(clipped)
+                target.update_tags(
+                    quantity="esa_worldcover_land_cover_class",
+                    reference_year=str(manifest["source"]["reference_year"]),
+                    product_version=str(manifest["source"]["product_version"]),
+                )
     finally:
         for dataset in datasets:
             dataset.close()
+        mosaic_path.unlink(missing_ok=True)
     temporary.replace(output)
     report = {
         "record_type": "esa_worldcover_clipped_raster",
