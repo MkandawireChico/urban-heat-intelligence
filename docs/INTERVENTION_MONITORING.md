@@ -914,3 +914,8 @@ This inventory helps distinguish recoverable attachment content from leftover fi
 ### Strict evidence-backup manifest validation
 
 Backup verification now validates the manifest creation timestamp as timezone-aware, checks the declared file count against the manifest entries, and restricts entries to the evidence SQLite database and canonical content-addressed object paths. The manifest must explicitly include the evidence database. Unexpected files, missing objects, unsafe paths, symbolic links, checksum mismatches and SQLite integrity failures keep the backup on hold. These checks validate the backup inventory and structure; they do not authenticate the manifest or establish off-site durability.
+
+
+### Coordinated recovery package compatibility gates
+
+The coordinated backup verifier now checks its own manifest before trusting the package inventory. The capture timestamp must include a timezone, the declared file count must match the entries, and snapshot records must have unique plan IDs, positive integer versions and valid SHA-256 identifiers. Inventory paths are restricted to the monitoring database, the evidence-store manifest, the evidence database and canonical content-addressed evidence objects. All three required database/manifest entries must be declared. The monitoring schema gate explicitly requires the import-batch table as well as records, events and alert reviews. A package with a missing table, unsafe path, missing required file or malformed capture metadata is held even if its SQLite file checksum is rebuilt. These checks establish structural compatibility with the current recovery workflow, not forward or backward compatibility across arbitrary application releases.
