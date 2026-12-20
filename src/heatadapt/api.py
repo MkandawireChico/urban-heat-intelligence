@@ -927,6 +927,74 @@ def get_vegetation_indicators() -> dict[str, Any]:
     return report
 
 
+def get_worldcover_indicators_path() -> Path:
+    configured = os.getenv("HEATADAPT_WORLDCOVER_INDICATORS_PATH")
+    return Path(configured).expanduser() if configured else (
+        PROJECT_ROOT / "data" / "processed" / "worldcover_planning_area_summary.json"
+    )
+
+
+def get_worldcover_indicators() -> dict[str, Any]:
+    """Serve class-area proportions only when raster and boundary lineage validate."""
+    report_path = get_worldcover_indicators_path()
+    boundary_path = get_boundary_path()
+    if not report_path.is_file():
+        raise HTTPException(status_code=503, detail="No ESA WorldCover planning-area summary is published")
+    if not boundary_path.is_file():
+        raise HTTPException(status_code=503, detail="Active boundary is unavailable for WorldCover provenance")
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="WorldCover summary is unreadable") from error
+    if (
+        not isinstance(report, dict)
+        or report.get("record_type") != "esa_worldcover_planning_area_summary"
+        or report.get("schema_version") != "1.0"
+        or report.get("status") != "review_required"
+        or report.get("geographic_unit") != "planning_area"
+        or not isinstance(report.get("records"), list)
+        or report.get("area_count") != len(report.get("records", []))
+        or not isinstance(report.get("area_id_field"), str)
+        or not isinstance(report.get("class_legend"), dict)
+        or report.get("reference_year") != 2021
+        or report.get("product_version") != "v200"
+        or not isinstance(report.get("provenance"), dict)
+    ):
+        raise HTTPException(status_code=422, detail="WorldCover summary structure failed validation")
+    provenance = report["provenance"]
+    for key in ("clipped_raster_sha256", "clipped_report_sha256", "planning_areas_sha256",
+                "planning_areas_metadata_sha256", "boundary_sha256", "boundary_metadata_sha256"):
+        value = provenance.get(key)
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise HTTPException(status_code=422, detail="WorldCover summary provenance hashes are invalid")
+    if provenance["boundary_sha256"] != _file_sha256(boundary_path):
+        raise HTTPException(status_code=409, detail="WorldCover summary uses a different active boundary version")
+    legend = {str(code) for code in (10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100)}
+    if set(report["class_legend"]) != legend:
+        raise HTTPException(status_code=422, detail="WorldCover class legend is incomplete or unsupported")
+    identifiers: list[str] = []
+    for row in report["records"]:
+        if not isinstance(row, dict):
+            raise HTTPException(status_code=422, detail="WorldCover summary contains an invalid record")
+        identifier = row.get(report["area_id_field"])
+        if not isinstance(identifier, str) or not identifier.strip():
+            raise HTTPException(status_code=422, detail="WorldCover record lacks a planning-area identifier")
+        fractions = row.get("class_fraction")
+        areas = row.get("class_area_km2")
+        if not isinstance(fractions, dict) or not isinstance(areas, dict) or set(fractions) != legend or set(areas) != legend:
+            raise HTTPException(status_code=422, detail="WorldCover class-area fields do not match the class legend")
+        for code in legend:
+            fraction, area = fractions[code], areas[code]
+            if fraction is not None and (not isinstance(fraction, (int, float)) or not math.isfinite(fraction) or not 0 <= fraction <= 1):
+                raise HTTPException(status_code=422, detail="WorldCover class fraction is invalid")
+            if not isinstance(area, (int, float)) or not math.isfinite(area) or area < 0:
+                raise HTTPException(status_code=422, detail="WorldCover class area is invalid")
+        identifiers.append(identifier)
+    if len(identifiers) != len(set(identifiers)):
+        raise HTTPException(status_code=422, detail="WorldCover summary contains duplicate planning-area IDs")
+    return report
+
+
 def get_osm_context_extract_path() -> Path:
     """Resolve the separately acquired, clipped OSM GeoJSON extract."""
     configured = os.getenv("HEATADAPT_OSM_CONTEXT_EXTRACT_PATH")
@@ -2345,6 +2413,12 @@ def boundary() -> BoundaryResponse:
 def analytical_screening() -> AnalyticalScreeningResponse:
     """Return the published ward screening dataset when provenance checks pass."""
     return get_analytical_screening()
+
+
+@app.get("/api/v1/worldcover-indicators", tags=["spatial"])
+def worldcover_indicators() -> dict[str, Any]:
+    """Return boundary-checked ESA WorldCover class-area proportions."""
+    return get_worldcover_indicators()
 
 
 @app.get("/api/v1/vegetation-indicators", tags=["spatial"])
