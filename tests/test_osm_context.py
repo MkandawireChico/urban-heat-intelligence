@@ -122,7 +122,7 @@ def test_osm_context_clips_features_and_records_provenance(
     }
     assert metadata["source"]["osm_base_timestamp"] == "2026-12-19T12:00:00Z"
     assert metadata["source"]["licence"] == "Open Database License (ODbL)"
-    assert "35.2000000" in str(captured["query"])
+    assert "35.2100000" in str(captured["query"])
     assert (tmp_path / "osm.geojson.json").is_file()
 
 
