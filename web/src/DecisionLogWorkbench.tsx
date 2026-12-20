@@ -170,7 +170,7 @@ export default function DecisionLogWorkbench() {
       const quote = (value: unknown) => {
         let text = value === null || value === undefined ? "" : String(value);
         // Prevent spreadsheet applications from evaluating user-controlled text as formulas.
-        if (typeof value === "string" && /^[\\s]*[=+\\-@]/.test(text)) text = `'${text}`;
+        if (typeof value === "string" && /^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
         return '"' + text.replace(/"/g, '""') + '"';
       };
       const rows = history.events.map(event => [
