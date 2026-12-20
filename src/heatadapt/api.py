@@ -989,6 +989,12 @@ def get_worldcover_indicators() -> dict[str, Any]:
                 raise HTTPException(status_code=422, detail="WorldCover class fraction is invalid")
             if not isinstance(area, (int, float)) or not math.isfinite(area) or area < 0:
                 raise HTTPException(status_code=422, detail="WorldCover class area is invalid")
+        fraction_values = [fractions[code] for code in legend]
+        if all(value is None for value in fraction_values):
+            if row.get("status") != "no_valid_land_cover_pixels":
+                raise HTTPException(status_code=422, detail="Empty WorldCover fractions need an explicit no-data status")
+        elif any(value is None for value in fraction_values) or not math.isclose(sum(fraction_values), 1.0, rel_tol=1e-5, abs_tol=1e-5):
+            raise HTTPException(status_code=422, detail="WorldCover class fractions must sum to one")
         identifiers.append(identifier)
     if len(identifiers) != len(set(identifiers)):
         raise HTTPException(status_code=422, detail="WorldCover summary contains duplicate planning-area IDs")
