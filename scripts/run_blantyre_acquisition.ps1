@@ -7,6 +7,9 @@ param(
     [string]$LandsatStart = "2025-09-01",
     [string]$LandsatEnd = "2025-11-30",
     [double]$MaximumSceneCloudCover = 20,
+    [string[]]$AllowedPlatforms = @("landsat-8", "landsat-9"),
+    [int[]]$TargetMonths = @(9, 10, 11),
+    [int]$MinimumSceneCount = 2,
     [switch]$Force
 )
 
@@ -20,11 +23,17 @@ $archivePath = if ($BoundaryArchive) { (Resolve-Path -LiteralPath $BoundaryArchi
 $boundaryPath = Join-Path $processedDir "blantyre_city_2018_provisional.geojson"
 $populationPath = Join-Path $rawDir "worldpop_blantyre_$($PopulationYear)_100m.tif"
 $scenePath = Join-Path $rawDir "landsat_scene_discovery_$($LandsatStart)_$($LandsatEnd).json"
+$selectionPath = Join-Path $processedDir "landsat_scene_selection_$($LandsatStart)_$($LandsatEnd).json"
 
 $python = Get-Command "python" -ErrorAction SilentlyContinue
 $intake = Get-Command "heatadapt-data-intake" -ErrorAction SilentlyContinue
+$selector = Get-Command "heatadapt-select-landsat-scenes" -ErrorAction SilentlyContinue
 if (-not $python) { throw "Python was not found. Activate the project virtual environment first." }
 if (-not $intake) { throw "heatadapt-data-intake was not found. Install the project geo extra first." }
+if (-not $selector) { throw "heatadapt-select-landsat-scenes was not found. Install the project scene-selection command first." }
+if ($MinimumSceneCount -lt 2) { throw "MinimumSceneCount must be at least 2." }
+if (-not $AllowedPlatforms -or $AllowedPlatforms.Count -eq 0) { throw "At least one Landsat platform is required." }
+if (-not $TargetMonths -or $TargetMonths.Count -eq 0 -or ($TargetMonths | Where-Object { $_ -lt 1 -or $_ -gt 12 })) { throw "TargetMonths must contain calendar months from 1 to 12." }
 if ($MaximumSceneCloudCover -lt 0 -or $MaximumSceneCloudCover -gt 100) { throw "MaximumSceneCloudCover must be between 0 and 100." }
 if ([datetime]::Parse($LandsatEnd) -lt [datetime]::Parse($LandsatStart)) { throw "LandsatEnd must not precede LandsatStart." }
 
@@ -74,6 +83,25 @@ try {
     ) + $overwriteArgs
     & $intake.Source @landsatArgs
     if ($LASTEXITCODE -ne 0) { throw "Landsat discovery failed with exit code $LASTEXITCODE." }
+
+    Write-Host "Applying explicit date, platform, processing-level and cloud-cover selection rules..."
+    $selectionArgs = @(
+        "--discovery", $scenePath,
+        "--output", $selectionPath,
+        "--start-date", $LandsatStart,
+        "--end-date", $LandsatEnd,
+        "--maximum-cloud-cover", "$MaximumSceneCloudCover",
+        "--processing-level", "L2SP",
+        "--minimum-scenes", "$MinimumSceneCount",
+        "--platforms"
+    ) + $AllowedPlatforms + @("--target-months") + $TargetMonths
+    if ($Force) { $selectionArgs += "--force" }
+    & $selector.Source @selectionArgs
+    if ($LASTEXITCODE -eq 2) {
+        Write-Warning "The scene-selection report was written, but fewer than $MinimumSceneCount scenes qualified."
+    } elseif ($LASTEXITCODE -ne 0) {
+        throw "Landsat scene selection failed with exit code $LASTEXITCODE."
+    }
 } finally {
     Pop-Location
 }
@@ -83,4 +111,5 @@ Write-Host "Acquisition workflow completed. Review metadata and scene candidates
 Write-Host "Boundary: $boundaryPath"
 Write-Host "Population raster: $populationPath"
 Write-Host "Landsat discovery: $scenePath"
+Write-Host "Landsat selection: $selectionPath"
 Write-Host "All data outputs remain local and are not committed to Git."
