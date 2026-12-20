@@ -796,3 +796,5 @@ The observation-review integrity panel now exposes expandable attachment excepti
 - Coordinated backup creation now verifies the evidence store immediately and verifies the complete coordinated package before publishing the destination. A failed pre-publication check removes the temporary package. Existing or symbolic-link destinations are rejected. Regression coverage confirms a held preflight prevents publication. Tests remain deferred.
 
 - Coordinated backup verification now cross-checks reviewed attachment references and correction-history attachment references against the evidence database in the same package. Missing records or metadata mismatches hold verification. A regression test covers the cross-store hold gate. Tests remain deferred.
+
+- Backup and staged-restore destination checks now reject symbolic links before resolving paths. Coordinated recovery reports retain the specific cross-store attachment failure details. Added regression coverage for backup and restore symlink destinations and detailed failure reporting. Tests remain deferred.
