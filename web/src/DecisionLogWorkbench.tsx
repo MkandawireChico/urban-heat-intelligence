@@ -27,6 +27,48 @@ type AuditEquityItem = { analysis_run_id?: string; result?: { metric_id?: string
 type AuditScenarioItem = { analysis_run_id?: string; result?: { scenario_count?: number; results?: unknown[] } };
 type History = { decision_id: string; verified: boolean; events: { version: number; action: string; event_hash: string; recorded_at: string; record: DecisionRecord }[] };
 
+function validateDecisionEnvelope(value: unknown): Envelope {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("The decision register returned an invalid record.");
+  }
+  const envelope = value as Record<string, unknown>;
+  if (
+    typeof envelope.decision_id !== "string" || !envelope.decision_id.trim() ||
+    !Number.isInteger(envelope.version) || (envelope.version as number) < 1 ||
+    typeof envelope.record_hash !== "string" || !/^[a-f0-9]{64}$/i.test(envelope.record_hash) ||
+    typeof envelope.record !== "object" || envelope.record === null
+  ) {
+    throw new Error("A decision record is missing a valid ID, version, hash or record body.");
+  }
+  const record = envelope.record as Record<string, unknown>;
+  const geography = record.geography as Record<string, unknown> | null;
+  if (
+    record.decision_id !== envelope.decision_id ||
+    typeof record.title !== "string" || !record.title.trim() ||
+    typeof record.question !== "string" || !record.question.trim() ||
+    typeof record.status !== "string" || !record.status.trim() ||
+    typeof geography !== "object" || geography === null ||
+    typeof geography.analysis_unit !== "string" ||
+    typeof geography.boundary_dataset_id !== "string" ||
+    typeof geography.boundary_version !== "string"
+  ) {
+    throw new Error(`Decision record ${envelope.decision_id} has inconsistent identity or required fields.`);
+  }
+  return envelope as unknown as Envelope;
+}
+
+function validateDecisionRegister(value: unknown): Envelope[] {
+  if (!Array.isArray(value)) {
+    throw new Error("The decision register response must be a list.");
+  }
+  const records = value.map(validateDecisionEnvelope);
+  const ids = records.map(item => item.decision_id);
+  if (new Set(ids).size !== ids.length) {
+    throw new Error("The decision register returned duplicate decision IDs.");
+  }
+  return records;
+}
+
 function validateDecisionHistory(value: unknown, expectedDecisionId: string): History {
   if (typeof value !== "object" || value === null) {
     throw new Error("The decision history API returned an invalid response.");
@@ -133,7 +175,8 @@ export default function DecisionLogWorkbench() {
     try {
       const response = await fetch(`${API_BASE}/api/v1/decisions`);
       if (!response.ok) throw new Error("Decision register is unavailable.");
-      const loadedRecords = await response.json() as Envelope[];
+      const body = await response.json() as unknown;
+      const loadedRecords = validateDecisionRegister(body);
       if (requestId === recordsRequestId.current) setRecords(loadedRecords);
     } catch (caught) {
       if (requestId === recordsRequestId.current) {
@@ -156,12 +199,18 @@ export default function DecisionLogWorkbench() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ record: makeRecord(title.trim(), question.trim(), unit.trim(), boundaryId.trim(), boundaryVersion.trim()) }),
       });
-      const result = await response.json() as Envelope | { detail?: string };
-      if (!response.ok) throw new Error("detail" in result && result.detail ? result.detail : "Decision record creation failed.");
+      const result = await response.json() as unknown;
+      if (!response.ok) {
+        const detail = typeof result === "object" && result !== null
+          ? (result as { detail?: string }).detail
+          : undefined;
+        throw new Error(typeof detail === "string" ? detail : "Decision record creation failed.");
+      }
+      const created = validateDecisionEnvelope(result);
       setTitle("");
       setQuestion("");
       await loadRecords();
-      setSelected((result as Envelope).decision_id);
+      setSelected(created.decision_id);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to create decision record.");
     } finally {
