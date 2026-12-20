@@ -939,3 +939,8 @@ The coordinated verifier now checks the required columns in all four monitoring 
 ### Unreadable coordinated database handling
 
 Coordinated verification now treats SQLite open/read failures as a structured hold. The monitoring-store report marks the database unreadable and records the schema failure; history verification remains held. Evidence-store verification exceptions from missing, unreadable or malformed backup contents are likewise reported as an evidence-store hold, while the outer inventory continues to report missing or changed files. Operators receive a consolidated report instead of an uncaught SQLite or filesystem exception. This is a reporting safeguard, not a repair operation: damaged backups are not modified.
+
+
+### Coordinated backup publication gate
+
+A coordinated backup is now verified before its staging directory is renamed to the requested destination. The evidence-store backup receives its own immediate manifest, object-inventory, checksum and SQLite integrity verification. After the monitoring database snapshot and coordinated manifest are written, the complete package passes the coordinated verifier, including cross-store references and snapshot identity, before publication. If either verification holds or raises an error, the temporary package is removed and the requested destination is not published. The destination guard also rejects a pre-existing symbolic link. The caller must still pause writes across both stores; this attestation is not independently enforced, and verification does not provide off-site durability or manifest authenticity.
