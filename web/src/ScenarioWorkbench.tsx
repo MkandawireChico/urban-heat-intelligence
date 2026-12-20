@@ -55,21 +55,27 @@ export default function ScenarioWorkbench() {
   const [loading, setLoading] = useState(false);
   const [requestSnapshot, setRequestSnapshot] = useState<Record<string, unknown> | null>(null);
   const [decisionRecords, setDecisionRecords] = useState<DecisionEnvelope[]>([]);
+  const [decisionRegisterError, setDecisionRegisterError] = useState("");
+  const [decisionRegisterLoading, setDecisionRegisterLoading] = useState(false);
   const [selectedDecisionId, setSelectedDecisionId] = useState("");
   const [attaching, setAttaching] = useState(false);
   const [attachMessage, setAttachMessage] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    fetch(`${API_BASE}/api/v1/decisions`)
-      .then(async response => {
-        if (!response.ok) throw new Error("Decision register unavailable");
-        return await response.json() as DecisionEnvelope[];
-      })
-      .then(records => { if (active) setDecisionRecords(records); })
-      .catch(() => { if (active) setDecisionRecords([]); });
-    return () => { active = false; };
-  }, []);
+  async function loadDecisionRecords() {
+    setDecisionRegisterLoading(true);
+    setDecisionRegisterError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/decisions`);
+      if (!response.ok) throw new Error("Decision register unavailable. Retry after the API recovers.");
+      setDecisionRecords(await response.json() as DecisionEnvelope[]);
+    } catch (caught) {
+      setDecisionRegisterError(caught instanceof Error ? caught.message : "Unable to load decision records.");
+    } finally {
+      setDecisionRegisterLoading(false);
+    }
+  }
+
+  useEffect(() => { void loadDecisionRecords(); }, []);
 
   const attachableDecisions = decisionRecords.filter(item =>
     ["proposed", "evidence_review", "on_hold", "reviewed"].includes(item.record.status)
@@ -295,7 +301,7 @@ export default function ScenarioWorkbench() {
     {result && <div className="scenario-results" aria-live="polite"><div className="scenario-results-heading"><div><h3>Ranking sensitivity results</h3><p>{result.scenario_count} user-defined scenarios · {result.maintenance_years} maintenance years</p></div><div className="scenario-result-actions"><span className="scenario-result-state">Calculated</span><button type="button" className="button button--secondary" onClick={downloadScenarioCsv}><Download size={14}/> Export CSV</button><button type="button" className="button button--secondary" onClick={downloadScenarioJson}><FileJson size={14}/> Export full report</button></div></div><div className="scenario-result-notice">{result.method_notice}</div>
     <div className="scenario-attach-panel">
       <div><h4>Preserve this analysis in a decision record</h4><p>Stores the exact user-supplied inputs, ranking results and interpretation notice as a new auditable record version.</p></div>
-      {attachableDecisions.length > 0 ? <div className="scenario-attach-controls">
+      {decisionRegisterError ? <div className="scenario-attach-empty" role="alert"><span>{decisionRegisterError}</span><button type="button" onClick={() => void loadDecisionRecords()} disabled={decisionRegisterLoading}>{decisionRegisterLoading ? "Refreshing…" : "Retry decision register"}</button></div> : decisionRegisterLoading ? <p className="scenario-attach-empty">Loading decision records…</p> : attachableDecisions.length > 0 ? <div className="scenario-attach-controls">
         <label className="scenario-field"><span>Decision record</span><select value={selectedDecisionId} onChange={event => setSelectedDecisionId(event.target.value)}><option value="">Select a proposed or active decision</option>{attachableDecisions.map(item => <option key={item.decision_id} value={item.decision_id}>{item.decision_id} · {item.record.title} · v{item.version}</option>)}</select></label>
         <button type="button" onClick={() => void attachScenarioToDecision()} disabled={attaching || !selectedDecisionId}>{attaching ? "Saving audit version…" : "Attach analysis"}</button>
       </div> : <p className="scenario-attach-empty">No eligible decision records are available. Create a proposed record in the Decision register first.</p>}
