@@ -201,9 +201,9 @@ def compile_osm_area_indicators(
     if not osm["tags"].map(lambda value: isinstance(value, dict)).all():
         raise ValueError("Every OSM feature must contain a tags object")
 
-    area_projected = areas.to_crs("EPSG:6933")
-    osm_projected = osm.to_crs("EPSG:6933")
-    study_boundary = osm_boundary.to_crs("EPSG:6933").geometry.iloc[0]
+    area_projected = areas.to_crs("EPSG:32736")
+    osm_projected = osm.to_crs("EPSG:32736")
+    study_boundary = osm_boundary.to_crs("EPSG:32736").geometry.iloc[0]
     area_shapes = list(area_projected.geometry)
     for left_index, left in enumerate(area_shapes):
         for right in area_shapes[left_index + 1:]:
@@ -322,7 +322,7 @@ def compile_osm_area_indicators(
         },
         "records": records,
         "method": {
-            "area_measurement_crs": "EPSG:6933",
+            "area_measurement_crs": "EPSG:32736",
             "building_assignment": "intersecting building footprints clipped to each planning area",
             "road_measurement": "mapped highway line length intersected with each planning area",
             "amenity_assignment": "feature representative point must fall inside planning area",
