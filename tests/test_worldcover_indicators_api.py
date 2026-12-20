@@ -87,3 +87,18 @@ def test_worldcover_endpoint_holds_when_summary_missing(monkeypatch, tmp_path):
     monkeypatch.setattr(api, "get_worldcover_indicators_path", lambda: tmp_path / "missing.json")
 
     assert TestClient(api.app).get("/api/v1/worldcover-indicators").status_code == 503
+
+
+def test_worldcover_csv_exports_all_classes_and_guards_formula_ids(monkeypatch, tmp_path):
+    report = _report("0" * 64)
+    report["records"][0]["area_id"] = "=HYPERLINK(\"https://example.org\")"
+    client, digest, report_path = _client(monkeypatch, tmp_path, report)
+    report["provenance"]["boundary_sha256"] = digest
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+
+    response = client.get("/api/v1/worldcover-indicators.csv")
+
+    assert response.status_code == 200
+    assert "CC BY 4.0" in response.headers["x-data-licence"]
+    assert response.text.count("\n") == 12
+    assert "'=HYPERLINK" in response.text
