@@ -29,6 +29,7 @@ def prepare_boundary_archive(
     output_path: str | Path,
     *,
     expected_sha256: str = EXPECTED_SOURCE_SHA256,
+    planning_areas_output_path: str | Path | None = None,
     force: bool = False,
 ) -> dict[str, Any]:
     """Dissolve the known 26-feature World Bank layer into one provisional outline."""
@@ -37,10 +38,31 @@ def prepare_boundary_archive(
     archive = Path(archive_path)
     output = Path(output_path)
     metadata_path = output.with_suffix(output.suffix + ".json")
+    planning_areas_output = (
+        Path(planning_areas_output_path)
+        if planning_areas_output_path is not None
+        else output.with_name(f"{output.stem}_planning_areas.geojson")
+    )
+    planning_areas_metadata_path = planning_areas_output.with_suffix(
+        planning_areas_output.suffix + ".json"
+    )
+    if output.resolve() == planning_areas_output.resolve():
+        raise ValueError("City boundary and planning-area outputs must be different files")
     if not archive.is_file():
         raise FileNotFoundError(archive)
-    if not force and (output.exists() or metadata_path.exists()):
-        raise FileExistsError(f"Boundary output already exists: {output}. Pass --force to replace.")
+    existing_outputs = [
+        path for path in (
+            output,
+            metadata_path,
+            planning_areas_output,
+            planning_areas_metadata_path,
+        ) if path.exists()
+    ]
+    if existing_outputs and not force:
+        raise FileExistsError(
+            f"Boundary or planning-area outputs already exist: {existing_outputs}. "
+            "Pass --force to replace."
+        )
 
     archive_hash = sha256_file(archive)
     if expected_sha256 and archive_hash.lower() != expected_sha256.lower():
@@ -77,16 +99,31 @@ def prepare_boundary_archive(
     if geometry.geom_type not in {"Polygon", "MultiPolygon"} or not geometry.is_valid:
         raise ValueError("WGS84 city geometry failed final validation.")
 
+    prepared_areas = frame.to_crs("EPSG:4326")
+    planning_areas_geometry = prepared_areas.geometry
+    if (
+        planning_areas_geometry.isna().any()
+        or planning_areas_geometry.is_empty.any()
+        or not planning_areas_geometry.is_valid.all()
+    ):
+        raise ValueError("Reprojected planning-area polygons failed geometry validation.")
+
     output.parent.mkdir(parents=True, exist_ok=True)
+    planning_areas_output.parent.mkdir(parents=True, exist_ok=True)
     temporary_output = output.with_name(f".{output.stem}.tmp.geojson")
+    temporary_planning_areas = planning_areas_output.with_name(
+        f".{planning_areas_output.stem}.tmp.geojson"
+    )
+    temporary_metadata = metadata_path.with_suffix(metadata_path.suffix + ".tmp")
+    temporary_planning_metadata = planning_areas_metadata_path.with_suffix(
+        planning_areas_metadata_path.suffix + ".tmp"
+    )
     try:
         prepared.to_file(temporary_output, driver="GeoJSON", index=False)
+        prepared_areas.to_file(temporary_planning_areas, driver="GeoJSON", index=False)
         output_hash = sha256_file(temporary_output)
-        temporary_output.replace(output)
-    finally:
-        temporary_output.unlink(missing_ok=True)
-
-    metadata: dict[str, Any] = {
+        planning_areas_hash = sha256_file(temporary_planning_areas)
+        metadata: dict[str, Any] = {
         "record_type": "provisional_city_boundary_preparation",
         "retrieved_at_utc": datetime.now(UTC).isoformat(),
         "source": {
@@ -135,6 +172,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--planning-areas-output", type=Path)
     parser.add_argument("--expected-sha256", default=EXPECTED_SOURCE_SHA256)
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
@@ -143,6 +181,7 @@ def main() -> int:
             args.archive,
             args.output,
             expected_sha256=args.expected_sha256,
+            planning_areas_output_path=args.planning_areas_output,
             force=args.force,
         )
     except (OSError, RuntimeError, ValueError) as error:
@@ -156,6 +195,8 @@ def main() -> int:
         "source_feature_count": result["source"]["feature_count"],
         "area_km2": result["processing"]["area_km2_equal_area_epsg6933"],
         "status": result["status"],
+        "planning_areas_output": result["planning_areas"]["output_path"],
+        "planning_areas_feature_count": result["planning_areas"]["feature_count"],
     }, indent=2))
     return 0
 
