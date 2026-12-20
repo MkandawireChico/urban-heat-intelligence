@@ -867,6 +867,64 @@ class OSMAreaIndicatorsResponse(BaseModel):
         return self
 
 
+def get_osm_context_extract_path() -> Path:
+    """Resolve the separately acquired, clipped OSM GeoJSON extract."""
+    configured = os.getenv("HEATADAPT_OSM_CONTEXT_EXTRACT_PATH")
+    return Path(configured).expanduser() if configured else PROJECT_ROOT / "data" / "raw" / "blantyre_osm_context.geojson"
+
+
+def get_osm_context_extract() -> dict[str, Any]:
+    """Return OSM geometries only after sidecar, file and active-boundary checks."""
+    path = get_osm_context_extract_path()
+    sidecar_path = path.with_suffix(path.suffix + ".json")
+    boundary_path = get_boundary_path()
+    if not path.is_file() or not sidecar_path.is_file():
+        raise HTTPException(status_code=503, detail="No acquired OSM geometry extract is published")
+    if not boundary_path.is_file():
+        raise HTTPException(status_code=503, detail="Active boundary is unavailable for OSM provenance")
+    try:
+        metadata = json.loads(sidecar_path.read_text(encoding="utf-8"))
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="OSM extract or metadata is unreadable") from error
+    if (
+        metadata.get("record_type") != "openstreetmap_context_extract"
+        or metadata.get("status") != "downloaded_spatially_clipped_pending_source_and_completeness_review"
+        or metadata.get("source", {}).get("attribution") != "© OpenStreetMap contributors"
+        or metadata.get("source", {}).get("licence") != "Open Database License (ODbL)"
+        or metadata.get("source", {}).get("boundary_status") != "provisional_not_authoritative"
+        or metadata.get("results", {}).get("output_sha256") != _file_sha256(path)
+    ):
+        raise HTTPException(status_code=422, detail="OSM extract provenance or checksum failed validation")
+    if metadata.get("source", {}).get("boundary_sha256") != _file_sha256(boundary_path):
+        raise HTTPException(status_code=409, detail="OSM extract uses a different active boundary version")
+    if (
+        not isinstance(document, dict)
+        or document.get("type") != "FeatureCollection"
+        or not isinstance(document.get("features"), list)
+        or len(document["features"]) != metadata.get("results", {}).get("features_written")
+    ):
+        raise HTTPException(status_code=422, detail="OSM extract geometry structure failed validation")
+    return {
+        "record_type": "openstreetmap_context_geometry",
+        "status": "review_required",
+        "type": "FeatureCollection",
+        "features": document["features"],
+        "feature_count": len(document["features"]),
+        "provenance": {
+            "osm_extract_sha256": _file_sha256(path),
+            "osm_metadata_sha256": _file_sha256(sidecar_path),
+            "boundary_sha256": metadata["source"]["boundary_sha256"],
+            "osm_base_timestamp": metadata["source"].get("osm_base_timestamp"),
+            "attribution": metadata["source"]["attribution"],
+            "licence": metadata["source"]["licence"],
+            "retrieved_at_utc": metadata.get("retrieved_at_utc"),
+            "category_feature_counts": metadata.get("results", {}).get("category_feature_counts", {}),
+        },
+        "limitations": metadata.get("limitations", []),
+    }
+
+
 def get_osm_area_indicators_path() -> Path:
     """Resolve the separately published OSM context indicator report."""
     configured = os.getenv("HEATADAPT_OSM_AREA_INDICATORS_PATH")
@@ -2227,6 +2285,12 @@ def boundary() -> BoundaryResponse:
 def analytical_screening() -> AnalyticalScreeningResponse:
     """Return the published ward screening dataset when provenance checks pass."""
     return get_analytical_screening()
+
+
+@app.get("/api/v1/osm-context-geometry", tags=["spatial"])
+def osm_context_geometry() -> dict[str, Any]:
+    """Return the clipped OSM feature geometry for optional map overlays."""
+    return get_osm_context_extract()
 
 
 @app.get("/api/v1/osm-area-indicators", response_model=OSMAreaIndicatorsResponse, tags=["spatial"])
