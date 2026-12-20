@@ -106,3 +106,11 @@ The provenance fields do not change the scoring formula and do not authenticate 
 The Scenario Workbench validates the response structure before displaying results. It checks the declared scenario count, required identifiers, finite numeric values, per-option scenario rank and score maps, rank ranges, evidence-confidence bounds, top-rank counts, lifecycle costs and duplicate option identifiers.
 
 A malformed or internally inconsistent response is rejected with an error instead of being presented as a valid analysis. This client-side check supplements API schema validation. It does not verify the underlying user-entered measurements, source documents, assumptions or scientific validity of the calculated model.
+
+## Request-to-response reconciliation
+
+Before displaying a scenario response, the workbench compares the returned result with the exact submitted request. It confirms that every submitted option appears once, each option retains its submitted planning-area ID and intervention type, and the response repeats the requested scenario names, maintenance period and cost unit.
+
+For each option, the workbench checks that scenario scores remain within the normalised 0–1 range, the best and worst ranks match the detailed ranks, the mean rank agrees within the API's two-decimal rounding precision, the top-rank count matches the number of first-place results, and lifecycle cost agrees with the submitted capital and maintenance costs within floating-point tolerance. Across each scenario, ranks must form a unique sequence from 1 through the number of submitted options.
+
+These checks detect mismatched, incomplete or internally inconsistent responses. They do not independently reproduce the scoring model or validate the truth of the submitted assumptions.
