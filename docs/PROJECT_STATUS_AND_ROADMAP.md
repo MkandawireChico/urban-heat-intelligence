@@ -749,3 +749,8 @@ This is a client-side structure and consistency gate. It does not replace server
 ### Correction-history continuity update (20 December 2026)
 
 The browser now validates correction history as a connected sequence rather than a set of independent entries. Previous values, source references and methods must reconcile with the preceding correction. Subsequent corrections must identify the prior state as unverified. The last correction must match the current observation snapshot and its review timestamp. This improves detection of inconsistent correction records but does not replace server-side cryptographic audit verification. Runtime checks remain scheduled for the integrated verification stage.
+
+### 20 December 2026 delivery note: observation refresh consistency
+
+The observation-review workspace now guards monitoring-plan, evidence-integrity and per-observation attachment refreshes against stale asynchronous responses. Successful current responses clear their corresponding error state; failed current responses surface a visible error. Observation attachment lists include a manual refresh control. This is frontend request-order protection, not database transaction isolation or user authentication. Automated tests, browser verification and deployment remain deferred until the feature-development phase is complete.
+
