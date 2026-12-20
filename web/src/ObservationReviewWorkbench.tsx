@@ -1,6 +1,19 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, History, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 
+type ReviewedAttachmentReference = {
+  attachment_id: string; filename: string; media_type: string;
+  sha256: string; checksum_verified_at: string;
+};
+type CorrectionHistoryEntry = {
+  previous_value: number; corrected_value: number; corrected_by: string;
+  corrected_at: string; reason: string; previous_source_reference: string;
+  corrected_source_reference: string; previous_verification_method: string;
+  corrected_method: string;
+  previous_verification_status: "recorded_unverified" | "verified" | "rejected";
+  review_checklist: EvidenceChecklist;
+  previous_reviewed_attachments?: ReviewedAttachmentReference[];
+};
 type Observation = {
   date: string;
   value: number;
@@ -12,79 +25,158 @@ type Observation = {
   reviewed_at?: string | null;
   review_notes?: string | null;
   review_checklist?: EvidenceChecklist | null;
-  reviewed_attachments?: Array<{
-    attachment_id: string; filename: string; media_type: string;
-    sha256: string; checksum_verified_at: string;
-  }>;
-  correction_history?: Array<{
-    previous_value: number; corrected_value: number; corrected_by: string;
-    corrected_at: string; reason: string; previous_source_reference: string;
-    corrected_source_reference: string; previous_verification_method: string;
-    corrected_method: string;
-    previous_reviewed_attachments?: Array<{
-      attachment_id: string; filename: string; media_type: string;
-      sha256: string; checksum_verified_at: string;
-    }>;
-  }>;
+  reviewed_attachments?: ReviewedAttachmentReference[];
+  correction_history?: CorrectionHistoryEntry[];
 };
 type Indicator = { indicator_id: string; name: string; unit: string; observations: Observation[] };
 type MonitoringRecord = {
-  plan_id: string; version: number; manifest: { site_id: string; geography: string; indicators: Indicator[] };
+  plan_id: string; version: number;
+  manifest: { plan_id: string; site_id: string; geography: string; indicators: Indicator[] };
 };
+const OBSERVATION_STATUSES = ["recorded_unverified", "verified", "rejected"] as const;
+const CHECKLIST_KEYS = [
+  "source_material_examined", "site_and_date_match", "indicator_and_unit_match",
+  "method_matches_indicator", "transcription_reconciled",
+] as const;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isNonEmptyText(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+function isIsoDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+function isTimezoneDateTime(value: unknown): value is string {
+  if (typeof value !== "string" || !value.trim() ||
+    !/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(value)) return false;
+  return Number.isFinite(Date.parse(value));
+}
+function validateReviewChecklist(value: unknown, requireAll = false): EvidenceChecklist {
+  if (!isRecord(value) || Object.keys(value).length !== CHECKLIST_KEYS.length ||
+    CHECKLIST_KEYS.some(key => typeof value[key] !== "boolean") ||
+    (requireAll && CHECKLIST_KEYS.some(key => value[key] !== true))) {
+    throw new Error("Observation review checklist is incomplete or invalid.");
+  }
+  return value as unknown as EvidenceChecklist;
+}
+function validateReviewedAttachments(value: unknown, field: string): ReviewedAttachmentReference[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 10) {
+    throw new Error(`${field} must contain no more than 10 attachment references.`);
+  }
+  const ids = new Set<string>();
+  return value.map((entry, index) => {
+    if (!isRecord(entry) || !isNonEmptyText(entry.attachment_id) ||
+      !isNonEmptyText(entry.filename) || !isNonEmptyText(entry.media_type) ||
+      typeof entry.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(entry.sha256) ||
+      !isTimezoneDateTime(entry.checksum_verified_at) || ids.has(entry.attachment_id)) {
+      throw new Error(`${field} entry ${index + 1} has invalid or duplicate metadata.`);
+    }
+    ids.add(entry.attachment_id);
+    return entry as unknown as ReviewedAttachmentReference;
+  });
+}
+function validateCorrectionHistory(value: unknown, field: string): CorrectionHistoryEntry[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 50) {
+    throw new Error(`${field} must be an array of no more than 50 entries.`);
+  }
+  return value.map((entry, index) => {
+    const path = `${field}[${index + 1}]`;
+    if (!isRecord(entry) ||
+      typeof entry.previous_value !== "number" || !Number.isFinite(entry.previous_value) ||
+      typeof entry.corrected_value !== "number" || !Number.isFinite(entry.corrected_value) ||
+      !isNonEmptyText(entry.corrected_by) || !isTimezoneDateTime(entry.corrected_at) ||
+      !isNonEmptyText(entry.reason) || !isNonEmptyText(entry.previous_source_reference) ||
+      !isNonEmptyText(entry.corrected_source_reference) ||
+      !isNonEmptyText(entry.previous_verification_method) ||
+      !isNonEmptyText(entry.corrected_method) ||
+      !OBSERVATION_STATUSES.includes(String(entry.previous_verification_status) as typeof OBSERVATION_STATUSES[number])) {
+      throw new Error(`${path} contains invalid correction metadata.`);
+    }
+    validateReviewChecklist(entry.review_checklist, true);
+    validateReviewedAttachments(entry.previous_reviewed_attachments, `${path}.previous_reviewed_attachments`);
+    return entry as unknown as CorrectionHistoryEntry;
+  });
+}
 function validateObservationRecords(value: unknown): MonitoringRecord[] {
   if (!Array.isArray(value)) throw new Error("Monitoring plans response must be a list.");
   const planIds = new Set<string>();
-  const records = value.map((entry, planIndex) => {
-    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
-      throw new Error(`Monitoring plan ${planIndex + 1} is invalid.`);
+  return value.map((entry, planIndex) => {
+    const label = `Monitoring plan ${planIndex + 1}`;
+    if (!isRecord(entry) || !isNonEmptyText(entry.plan_id) ||
+      !Number.isInteger(entry.version) || (entry.version as number) < 1 ||
+      !isRecord(entry.manifest)) {
+      throw new Error(`${label} has invalid identity, version or manifest.`);
     }
-    const plan = entry as Record<string, unknown>;
-    const manifest = plan.manifest as Record<string, unknown> | null;
-    if (typeof plan.plan_id !== "string" || !plan.plan_id.trim() ||
-      !Number.isInteger(plan.version) || (plan.version as number) < 1 ||
-      !manifest || manifest.plan_id !== plan.plan_id ||
-      typeof manifest.site_id !== "string" || !manifest.site_id.trim() ||
-      !Array.isArray(manifest.indicators) || !manifest.indicators.length ||
-      planIds.has(plan.plan_id)) {
-      throw new Error(`Monitoring plan ${planIndex + 1} has invalid identity, version, site or indicators.`);
+    const manifest = entry.manifest;
+    if (manifest.plan_id !== entry.plan_id || !isNonEmptyText(manifest.site_id) ||
+      !isNonEmptyText(manifest.geography) || !Array.isArray(manifest.indicators) ||
+      manifest.indicators.length === 0 || planIds.has(entry.plan_id)) {
+      throw new Error(`${label} has invalid or duplicate plan metadata.`);
     }
-    planIds.add(plan.plan_id);
+    planIds.add(entry.plan_id);
     const indicatorIds = new Set<string>();
     for (const [indicatorIndex, rawIndicator] of manifest.indicators.entries()) {
-      if (typeof rawIndicator !== "object" || rawIndicator === null || Array.isArray(rawIndicator)) {
-        throw new Error(`Monitoring plan ${plan.plan_id} indicator ${indicatorIndex + 1} is invalid.`);
+      const indicatorLabel = `${label} indicator ${indicatorIndex + 1}`;
+      if (!isRecord(rawIndicator) || !isNonEmptyText(rawIndicator.indicator_id) ||
+        !isNonEmptyText(rawIndicator.name) || !isNonEmptyText(rawIndicator.unit) ||
+        !Array.isArray(rawIndicator.observations) ||
+        indicatorIds.has(rawIndicator.indicator_id)) {
+        throw new Error(`${indicatorLabel} has invalid or duplicate metadata.`);
       }
-      const indicator = rawIndicator as Record<string, unknown>;
-      if (typeof indicator.indicator_id !== "string" || !indicator.indicator_id.trim() ||
-        typeof indicator.name !== "string" || !indicator.name.trim() ||
-        typeof indicator.unit !== "string" || !Array.isArray(indicator.observations) ||
-        indicatorIds.has(indicator.indicator_id)) {
-        throw new Error(`Monitoring plan ${plan.plan_id} contains invalid or duplicate indicator metadata.`);
-      }
-      indicatorIds.add(indicator.indicator_id);
+      indicatorIds.add(rawIndicator.indicator_id);
       const dates = new Set<string>();
-      for (const [observationIndex, rawObservation] of indicator.observations.entries()) {
-        if (typeof rawObservation !== "object" || rawObservation === null || Array.isArray(rawObservation)) {
-          throw new Error(`Monitoring plan ${plan.plan_id} contains an invalid observation.`);
+      for (const [observationIndex, rawObservation] of rawIndicator.observations.entries()) {
+        const observationLabel = `${indicatorLabel} observation ${observationIndex + 1}`;
+        if (!isRecord(rawObservation) || !isIsoDate(rawObservation.date) ||
+          typeof rawObservation.value !== "number" || !Number.isFinite(rawObservation.value) ||
+          !isNonEmptyText(rawObservation.source_reference) ||
+          !isNonEmptyText(rawObservation.verification_method) ||
+          !OBSERVATION_STATUSES.includes(String(rawObservation.verification_status) as typeof OBSERVATION_STATUSES[number]) ||
+          dates.has(rawObservation.date)) {
+          throw new Error(`${observationLabel} has invalid or duplicate core data.`);
         }
-        const observation = rawObservation as Record<string, unknown>;
-        const date = observation.date;
-        const validDate = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
-          Number.isFinite(Date.parse(`${date}T00:00:00Z`)) &&
-          new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
-        if (!validDate || typeof observation.value !== "number" || !Number.isFinite(observation.value) ||
-          typeof observation.source_reference !== "string" ||
-          typeof observation.verification_method !== "string" ||
-          !["recorded_unverified", "verified", "rejected"].includes(String(observation.verification_status)) ||
-          dates.has(date as string)) {
-          throw new Error(`Monitoring plan ${plan.plan_id} indicator ${indicator.indicator_id} observation ${observationIndex + 1} has invalid or duplicate data.`);
+        dates.add(rawObservation.date);
+        const status = rawObservation.verification_status;
+        const verifiedBy = rawObservation.verified_by;
+        const reviewedBy = rawObservation.reviewed_by;
+        const reviewedAt = rawObservation.reviewed_at;
+        const reviewNotes = rawObservation.review_notes;
+        const checklist = rawObservation.review_checklist;
+        if (verifiedBy !== undefined && verifiedBy !== null && !isNonEmptyText(verifiedBy)) {
+          throw new Error(`${observationLabel} has an invalid verifier name.`);
         }
-        dates.add(date as string);
+        if (reviewedBy !== undefined && reviewedBy !== null && !isNonEmptyText(reviewedBy)) {
+          throw new Error(`${observationLabel} has an invalid reviewer name.`);
+        }
+        if (reviewedAt !== undefined && reviewedAt !== null && !isTimezoneDateTime(reviewedAt)) {
+          throw new Error(`${observationLabel} has an invalid review timestamp.`);
+        }
+        if (reviewNotes !== undefined && reviewNotes !== null && typeof reviewNotes !== "string") {
+          throw new Error(`${observationLabel} has invalid review notes.`);
+        }
+        if (status === "verified" &&
+          (!isNonEmptyText(verifiedBy) || !isNonEmptyText(reviewedBy) ||
+            !isTimezoneDateTime(reviewedAt) || !isNonEmptyText(reviewNotes))) {
+          throw new Error(`${observationLabel} is verified but lacks reviewer metadata.`);
+        }
+        if ((status === "verified" || (status === "recorded_unverified" && reviewedAt != null)) &&
+          checklist != null) validateReviewChecklist(checklist, true);
+        else if (checklist !== undefined && checklist !== null) validateReviewChecklist(checklist);
+        if (status === "rejected" &&
+          (!isNonEmptyText(reviewedBy) || !isTimezoneDateTime(reviewedAt) || !isNonEmptyText(reviewNotes))) {
+          throw new Error(`${observationLabel} is rejected but lacks reviewer metadata.`);
+        }
+        validateReviewedAttachments(rawObservation.reviewed_attachments, `${observationLabel}.reviewed_attachments`);
+        validateCorrectionHistory(rawObservation.correction_history, `${observationLabel}.correction_history`);
       }
     }
-    return plan as unknown as MonitoringRecord;
+    return entry as unknown as MonitoringRecord;
   });
-  return records;
 }
 
 type EvidenceChecklist = {
