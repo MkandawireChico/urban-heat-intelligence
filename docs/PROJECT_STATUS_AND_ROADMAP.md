@@ -9,6 +9,11 @@
 > This document is the project-level source of truth for delivery status and remaining work. It distinguishes implemented code, deployed infrastructure, verified behaviour, pending data acquisition and future deliverables. A feature appearing in the repository does not mean its outputs have been validated for Blantyre.
 
 ## Delivery update: 20 December 2026
+### Monitoring report and audit validation
+
+The monitoring workspace now validates saved record identity, hashes, indicator identifiers and summary counts against observation detail. Audit events are checked for sequence, hash-link continuity, unique hashes, chronology and final snapshot reconciliation. CSV export uses spreadsheet-safe escaping, UTF-8 BOM and CRLF. JSON export records loaded plans, alerts, alert reviews and selected-plan audit evidence with its API-reported verification state and interpretation limits. These frontend controls are committed; runtime verification remains pending.
+
+
 ## Browser-side audit history reconciliation
 
 The decision workbench validates the audit event sequence before display or export. Event versions must be contiguous from version 1, each event's previous hash must match the preceding event hash, event hashes must be unique and well-formed, timestamps must be chronological, and every event must belong to the selected decision. When the current decision register envelope is available, the final history version and event hash must also match the current snapshot version and record hash. The API remains responsible for cryptographic chain verification; browser-side structural checks do not recompute the canonical event hash and do not establish author identity or factual accuracy.
