@@ -45,6 +45,12 @@ def _display(value: Any, suffix: str = "") -> str:
     return str(value)
 
 
+def _display_fraction(value: Any) -> str:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return "Not available"
+    return f"{value * 100:.1f}%"
+
+
 def export_citywide_screening_report(
     source_report_path: str | Path,
     pdf_output_path: str | Path,
@@ -209,10 +215,10 @@ def export_citywide_screening_report(
             ["Population-weighted satellite LST", _display(result.get("population_weighted_lst_celsius"), " °C")],
             ["Represented modelled population", _display(result.get("represented_population_people"), " people")],
             ["Valid population in study area", _display(result.get("valid_population_people"), " people")],
-            ["Population support fraction", _display(result.get("population_support_fraction"), " fraction")],
-            ["Minimum population support required", _display(report.get("minimum_population_support_fraction"), " fraction")],
-            ["Valid LST target-grid fraction", _display(lst_alignment.get("target_valid_fraction"), " fraction")],
-            ["Minimum LST support required", _display(report.get("minimum_lst_valid_fraction"), " fraction")],
+            ["Population support fraction", _display_fraction(result.get("population_support_fraction"))],
+            ["Minimum population support required", _display_fraction(report.get("minimum_population_support_fraction"))],
+            ["Valid LST target-grid fraction", _display_fraction(lst_alignment.get("target_valid_fraction"))],
+            ["Minimum LST support required", _display_fraction(report.get("minimum_lst_valid_fraction"))],
             ["Joint valid pixels", _display(result.get("joint_valid_pixels"))],
         ]
         metrics = Table(metric_data, colWidths=[86 * mm, 80 * mm], repeatRows=1)
