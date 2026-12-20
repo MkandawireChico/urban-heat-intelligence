@@ -78,7 +78,7 @@ def select_landsat_scenes(
         allowed_platforms=allowed_platforms,
         required_processing_level=processing_level,
         target_months=target_months,
-        minimum_scenes=1,
+        minimum_scenes=0,
     )
     selected = [scene.to_dict() for scene in selection.selected]
     enough_scenes = len(selected) >= minimum_scenes_for_comparison
