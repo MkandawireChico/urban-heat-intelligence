@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
+from rasterio.features import geometry_mask  # type: ignore[import-untyped]
 from rasterio.mask import mask as raster_mask  # type: ignore[import-untyped]
 from pyproj import Transformer
 from shapely.geometry import shape
@@ -102,15 +102,19 @@ def compile_sentinel2_planning_area_ndvi(
             transformer = Transformer.from_crs(source_crs, raster.crs, always_xy=True)
             projected = transform_geometry(transformer.transform, geometry)
             try:
-                values, _ = raster_mask(
+                values, window_transform = raster_mask(
                     raster, [projected.__geo_interface__], crop=True,
                     all_touched=False, filled=False,
                 )
+                inside = geometry_mask(
+                    [projected.__geo_interface__], out_shape=values[0].shape,
+                    transform=window_transform, invert=True, all_touched=False,
+                )
             except ValueError:
                 values = np.ma.masked_all((1, 0, 0), dtype=np.float32)
+                inside = np.zeros((0, 0), dtype=bool)
             data = np.asarray(values[0].data, dtype=np.float64)
-            inside = ~np.ma.getmaskarray(values[0])
-            valid = inside & np.isfinite(data) & (data != raster.nodata)
+            valid = inside & ~np.ma.getmaskarray(values[0]) & np.isfinite(data) & (data != raster.nodata)
             total = int(inside.sum())
             sample = data[valid]
             count = int(sample.size)
