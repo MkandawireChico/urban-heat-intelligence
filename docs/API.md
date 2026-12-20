@@ -431,3 +431,5 @@ The matching long-form CSV export is available at `GET /api/v1/worldcover-indica
 
 
 The matching NDVI CSV export is available at `GET /api/v1/vegetation-indicators.csv`. It includes mean, median, p10 and p90 NDVI, valid-pixel counts and fractions, scene ID, acquisition time and boundary checksum. Formula-like planning-area identifiers are escaped for spreadsheet use. Response headers identify Sentinel-2 Level-2A and state the index interpretation limit.
+
+The WorldCover route `GET /api/v1/worldcover-indicators` validates the 2021 v200 class legend, per-area pixel support, class-area totals and fractions, boundary checksum, boundary metadata checksum, and the planning-area checksum registered in the active boundary sidecar. A report tied to a different planning-area geometry version returns 409. A boundary sidecar without a registered planning-area checksum returns 503. The companion `GET /api/v1/worldcover-indicators.csv` returns one row per planning area and class with ESA attribution and CC BY 4.0 licence headers.
