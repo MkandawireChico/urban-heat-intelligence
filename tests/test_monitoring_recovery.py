@@ -244,6 +244,9 @@ def test_coordinated_verification_holds_on_cross_store_attachment_mismatch(
     result = recovery.verify_coordinated_backup(backup)
     assert result["status"] == "hold"
     assert result["cross_store_reviewed_attachment_assessment"]["status"] == "hold"
+    assert result["recovery_report"]["failure_details"]["cross_store_reviewed_attachments"][0][
+        "type"
+    ] == "correction_attachment_missing_from_evidence_store"
     checks = {item["check"]: item["status"] for item in result["recovery_report"]["checks"]}
     assert checks["cross_store_reviewed_attachment_references"] == "hold"
 
