@@ -83,6 +83,124 @@ type Attachment = {
   recorded_at: string; evidence_status: string; metadata_integrity_status: string;
 };
 
+function validateAttachment(value: unknown, index = 0): Attachment {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`Evidence attachment ${index + 1} is invalid.`);
+  }
+  const item = value as Record<string, unknown>;
+  if (
+    typeof item.attachment_id !== "string" || !item.attachment_id.trim() ||
+    typeof item.filename !== "string" || !item.filename.trim() ||
+    typeof item.media_type !== "string" ||
+    !Number.isInteger(item.byte_size) || (item.byte_size as number) < 0 ||
+    typeof item.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(item.sha256) ||
+    typeof item.source_description !== "string" ||
+    typeof item.uploaded_by !== "string" ||
+    typeof item.recorded_at !== "string" || !Number.isFinite(Date.parse(item.recorded_at)) ||
+    typeof item.evidence_status !== "string" ||
+    typeof item.metadata_integrity_status !== "string"
+  ) throw new Error(`Evidence attachment ${index + 1} has invalid metadata or checksum.`);
+  return item as unknown as Attachment;
+}
+
+function validateAttachmentList(value: unknown): Attachment[] {
+  if (!Array.isArray(value)) throw new Error("Attachment register must be an array.");
+  const items = value.map((item, index) => validateAttachment(item, index));
+  if (new Set(items.map(item => item.attachment_id)).size !== items.length) {
+    throw new Error("Attachment register contains duplicate attachment IDs.");
+  }
+  return items;
+}
+
+function validateIntegrityReport(value: unknown): EvidenceIntegrityReport {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Evidence integrity service returned an invalid report.");
+  }
+  const report = value as Record<string, unknown>;
+  const isCount = (value: unknown) => Number.isInteger(value) && (value as number) >= 0;
+  const scope = report.scope as Record<string, unknown> | null;
+  const attachment = report.attachment_integrity as Record<string, unknown> | null;
+  const coverage = report.observation_coverage as Record<string, unknown> | null;
+  if (
+    report.report_type !== "monitoring_evidence_integrity" ||
+    report.status !== "review_required" ||
+    typeof report.generated_at !== "string" || !Number.isFinite(Date.parse(report.generated_at)) ||
+    !scope || !attachment || !coverage ||
+    !isCount(scope.monitoring_plans) || !isCount(scope.observations) || !isCount(scope.attachments) ||
+    !Array.isArray(report.attachments) || report.attachments.length !== scope.attachments ||
+    !Array.isArray(coverage.observations_without_attachments_refs)
+  ) throw new Error("Evidence integrity report metadata or scope totals are invalid.");
+  const attachmentCounts = [
+    "intact", "missing_objects", "checksum_failures", "unsupported_types",
+    "duplicate_files", "orphan_attachments", "missing_metadata_events",
+    "metadata_chain_failures", "metadata_mismatches", "orphan_events",
+  ] as const;
+  if (attachmentCounts.some(key => !isCount(attachment[key]))) {
+    throw new Error("Evidence integrity report contains invalid attachment counts.");
+  }
+  const observationCounts = [
+    "observations_without_attachments", "observations_with_attachments",
+    "observations_awaiting_measurement_review", "verified_observations",
+    "rejected_observations",
+  ] as const;
+  if (observationCounts.some(key => !isCount(coverage[key]))) {
+    throw new Error("Evidence integrity report contains invalid observation counts.");
+  }
+  const classifiedAttachments = (attachment.intact as number) +
+    (attachment.missing_objects as number) +
+    (attachment.checksum_failures as number) +
+    (attachment.unsupported_types as number);
+  if (classifiedAttachments !== scope.attachments) {
+    throw new Error("Attachment integrity categories do not reconcile with the attachment scope.");
+  }
+  if (
+    (coverage.observations_without_attachments as number) +
+    (coverage.observations_with_attachments as number) !== scope.observations ||
+    (coverage.observations_awaiting_measurement_review as number) +
+    (coverage.verified_observations as number) +
+    (coverage.rejected_observations as number) !== scope.observations ||
+    coverage.observations_without_attachments_refs.length !== coverage.observations_without_attachments
+  ) throw new Error("Observation coverage totals do not reconcile with the report scope.");
+  const attachments = validateAttachmentIntegrityRows(report.attachments);
+  if (attachments.length !== scope.attachments) throw new Error("Attachment detail count does not match report scope.");
+  if (!Array.isArray(report.interpretation_limits) || !report.interpretation_limits.every(item => typeof item === "string")) {
+    throw new Error("Evidence integrity interpretation limits are missing.");
+  }
+  return report as unknown as EvidenceIntegrityReport;
+}
+
+function validateAttachmentIntegrityRows(value: unknown): unknown[] {
+  if (!Array.isArray(value)) throw new Error("Attachment integrity details must be an array.");
+  const ids = value.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Attachment integrity row ${index + 1} is invalid.`);
+    }
+    const row = entry as Record<string, unknown>;
+    if (
+      typeof row.attachment_id !== "string" || !row.attachment_id.trim() ||
+      typeof row.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(row.sha256) ||
+      !["intact", "missing_object", "checksum_mismatch", "unsupported_type"].includes(String(row.integrity_status)) ||
+      !["intact", "missing_event", "invalid_event", "metadata_mismatch"].includes(String(row.metadata_integrity_status)) ||
+      typeof row.observation_reference_exists !== "boolean" ||
+      typeof row.duplicate_checksum !== "boolean"
+    ) throw new Error(`Attachment integrity row ${index + 1} has invalid fields.`);
+    return row.attachment_id;
+  });
+  if (new Set(ids).size !== ids.length) throw new Error("Attachment integrity report contains duplicate IDs.");
+  return value;
+}
+
+async function verifyDownloadedAttachment(blob: Blob, expectedSha256: string, responseSha256: string | null) {
+  if (!responseSha256 || responseSha256.toLowerCase() !== expectedSha256.toLowerCase()) {
+    throw new Error("Downloaded attachment checksum header does not match the registered digest.");
+  }
+  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  const actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  if (actual !== expectedSha256.toLowerCase()) {
+    throw new Error("Downloaded attachment bytes failed SHA-256 verification.");
+  }
+}
+
 function ObservationEvidencePanel({
   planId, planVersion, indicatorId, observationDate, onAttachmentAdded,
   selectedAttachmentIds, onSelectionChange,
@@ -104,14 +222,14 @@ function ObservationEvidencePanel({
   const refresh = useCallback(async () => {
     const response = await fetch(endpoint);
     if (!response.ok) throw new Error("Unable to load observation attachments.");
-    setAttachments(await response.json() as Attachment[]);
+    setAttachments(validateAttachmentList(await response.json() as unknown));
   }, [endpoint]);
 
   useEffect(() => {
     let active = true;
     fetch(endpoint).then(async response => {
       if (!response.ok) throw new Error("Unable to load observation attachments.");
-      return await response.json() as Attachment[];
+      return validateAttachmentList(await response.json() as unknown);
     }).then(items => { if (active) setAttachments(items); })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Attachment register unavailable."); });
     return () => { active = false; };
@@ -207,14 +325,14 @@ function ObservationEvidencePanel({
 }
 
 export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: () => Promise<void> | void }) {
-  const [records, setRecords] = useState<MonitoringRecord[]>([]);
+  const [records, setRecords] = useState<MonitoringRecord[]>([]);\n  const [recordsRetry, setRecordsRetry] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [integrity, setIntegrity] = useState<EvidenceIntegrityReport | null>(null);
-  const [integrityError, setIntegrityError] = useState("");
+  const [integrityError, setIntegrityError] = useState("");\n  const [integrityRetry, setIntegrityRetry] = useState(0);
   const [selectedAttachments, setSelectedAttachments] = useState<Record<string, string[]>>({});
   const [exportBusy, setExportBusy] = useState("");
   const [exportError, setExportError] = useState("");
@@ -229,7 +347,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
   const refreshIntegrity = useCallback(async () => {
     const response = await fetch(`${API_BASE}/api/v1/monitoring-evidence/integrity`);
     if (!response.ok) throw new Error("Evidence integrity report is unavailable.");
-    setIntegrity(await response.json() as EvidenceIntegrityReport);
+    setIntegrity(validateIntegrityReport(await response.json() as unknown));
     setIntegrityError("");
   }, []);
 
@@ -239,7 +357,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
       if (active) setIntegrityError(reason instanceof Error ? reason.message : "Evidence integrity report unavailable.");
     });
     return () => { active = false; };
-  }, [refreshIntegrity]);
+  }, [refreshIntegrity, integrityRetry]);
 
   useEffect(() => {
     let active = true;
@@ -251,7 +369,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
       .then(data => { if (active) setRecords(data); })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load observations."); });
     return () => { active = false; };
-  }, []);
+  }, [recordsRetry]);
 
   async function downloadAuditPackage(planId: string) {
     setExportBusy(planId); setExportError(""); setExportNotice("");
