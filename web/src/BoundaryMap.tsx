@@ -277,7 +277,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       {screening && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
         {METRICS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>}
-      {!screening && <span className="map-layer-pending" title={screeningMessage}><Layers3 size={14}/> Indicators pending</span>}
+      {!screening && <button type="button" className="map-layer-pending" title={screeningMessage} onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Retry indicators</button>}
     </div>
     {available ? <div className="boundary-map-canvas" role="img" aria-label={metricActive ? `Provisional Blantyre polygon map showing ${METRICS.find(item => item.value === metric)?.label}` : "Provisional Blantyre study-area polygon boundaries"}>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid meet">
