@@ -139,3 +139,10 @@ The linkage is stored under `method.parameters.scenario_sensitivity`. A correspo
 Approved, rejected and superseded records are terminal. The API rejects edits which preserve a terminal status. A new decision record or an allowed superseding transition is required instead.
 
 Equity assessment results can also be attached from the equity workbench. The complete request and response are appended under `method.parameters.equity_assessments`. The corresponding assumption is marked `user_supplied` and `unvalidated`, because provenance and quality-gate declarations are not independently checked by the calculation endpoint. Blocked and non-calculable assessments are retained too, so missing evidence and failed gates remain visible in the decision trail.
+
+
+## Decision register cross-register exports
+
+The Decision Register now exports CSV and JSON snapshots with linked monitoring-plan references. The CSV emits one row per linked plan and preserves a decision with an empty monitoring-link row when no plan is linked. It includes decision and monitoring versions and hashes, site, boundary comparison, operator-supplied feasibility reference, evidence IDs, evidence-version conflict count and whether the monitoring plan's pinned decision version matches the current decision envelope.
+
+The JSON export retains the full decision envelopes and adds the matching monitoring-plan metadata. Both formats identify when the monitoring register was unavailable at export time. The export includes interpretation limits: these are current cross-register lookups, not reciprocal immutable audit events; feasibility IDs are not proof of an approved assessment; evidence links do not prove source authenticity or scientific validity; and hashes do not authenticate users or decision authority. CSV cells are quoted, formula-prefixed text is neutralised, UTF-8 BOM is included and records use CRLF line endings.
