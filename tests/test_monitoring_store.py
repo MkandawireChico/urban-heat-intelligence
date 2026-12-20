@@ -54,6 +54,7 @@ def test_legacy_import_batch_schema_migrates_without_losing_records(tmp_path: Pa
     database_path = tmp_path / "legacy-monitoring.sqlite3"
     created_at = "2026-01-15T10:30:00+00:00"
     connection = sqlite3.connect(database_path)
+    connection.row_factory = sqlite3.Row
     try:
         connection.execute(
             """CREATE TABLE monitoring_import_batches (
@@ -89,6 +90,7 @@ def test_legacy_import_batch_schema_migrates_without_losing_records(tmp_path: Pa
                FROM monitoring_import_batches WHERE batch_id = ?""",
             ("legacy-batch",),
         ).fetchone()
+        row = tuple(row) if row is not None else None
     finally:
         connection.close()
 
