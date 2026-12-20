@@ -264,7 +264,8 @@ function validateMonitoringRecord(value: unknown, index = 0): MonitoringRecord {
       if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error(`Evidence snapshot ${index + 1} is invalid.`);
       const snapshot = entry as Record<string, unknown>;
       if (typeof snapshot.evidence_id !== "string" || !evidenceReferences.includes(snapshot.evidence_id) ||
-        typeof snapshot.source_version !== "string" || !snapshot.source_version.trim() ||\n        typeof snapshot.decision_source_version !== "string" || !snapshot.decision_source_version.trim() ||
+        typeof snapshot.source_version !== "string" || !snapshot.source_version.trim() ||
+        typeof snapshot.decision_source_version !== "string" || !snapshot.decision_source_version.trim() ||
         !["unreviewed", "screened", "appraised", "excluded"].includes(String(snapshot.review_status)) ||
         !["direct", "contextual", "uncertain", "not_assessed"].includes(String(snapshot.relevance_to_blantyre)) ||
         typeof snapshot.linked_to_decision !== "boolean") throw new Error(`Evidence snapshot ${index + 1} has invalid cross-reference metadata.`);
