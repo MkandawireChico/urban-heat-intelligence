@@ -886,6 +886,7 @@ def _build_recovery_verification_report(
     snapshot_inventory_check: dict[str, Any],
     limitations: list[str],
     additional_checks: list[dict[str, str]] | None = None,
+    additional_failure_details: dict[str, list[dict[str, str]]] | None = None,
 ) -> dict[str, Any]:
     """Return a compact, machine-readable recovery decision with explicit gates."""
     checks = [
@@ -910,8 +911,8 @@ def _build_recovery_verification_report(
         {
             "check": "monitoring_schema",
             "status": "passed" if schema_valid else "hold",
-            "detail": "Required monitoring tables are present."
-            if schema_valid else "One or more required monitoring tables are missing.",
+            "detail": "Required monitoring tables and columns are present."
+            if schema_valid else "One or more required monitoring tables or columns are missing.",
         },
         {
             "check": "monitoring_history_and_reviews",
@@ -953,6 +954,7 @@ def _build_recovery_verification_report(
             "snapshot_identity": snapshot_inventory_check.get("failures", []),
             "evidence_store": evidence_result.get("failures", []),
             "outer_inventory": outer_inventory_failures,
+            **(additional_failure_details or {}),
         },
         "limitations": limitations,
     }
@@ -1217,6 +1219,9 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         history_check=history_check,
         snapshot_inventory_check=snapshot_inventory_check,
         limitations=recovery_limitations,
+        additional_failure_details={
+            "cross_store_reviewed_attachments": cross_store_assessment.get("failures", []),
+        },
         additional_checks=[{
             "check": "cross_store_reviewed_attachment_references",
             "status": "passed" if cross_store_assessment["status"] == "consistent" else "hold",
@@ -1882,8 +1887,8 @@ def restore_coordinated_backup_to_staging(
         )
     source = Path(backup_path).expanduser().resolve()
     target = Path(destination).expanduser().resolve()
-    if target.exists():
-        raise CoordinatedBackupError("Restore destination already exists")
+    if target.exists() or target.is_symlink():
+        raise CoordinatedBackupError("Restore destination already exists or is a symbolic link")
     if target == source or source in target.parents or target in source.parents:
         raise CoordinatedBackupError("Restore source and destination must be separate")
     backup_check = verify_coordinated_backup(source)
