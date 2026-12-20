@@ -20,7 +20,7 @@ from rasterio.vrt import WarpedVRT  # type: ignore[import-untyped]
 
 OUTPUT_NODATA = -9999.0
 # Exclude no-data, saturated/defective, cloud shadow, unclassified, clouds,
-# cirrus and snow/ice. Retain dark-area, vegetation, bare-soil and water classes.
+# cirrus and snow/ice. Retain vegetation, bare-soil and water classes.
 EXCLUDED_SCL_CLASSES = (0, 1, 2, 3, 7, 8, 9, 10, 11)
 
 
