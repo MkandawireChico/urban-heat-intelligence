@@ -915,3 +915,5 @@ Sentinel-2 quality and export update:
 - Tests and data processing remain deferred. No Blantyre Sentinel-2 scene has been acquired or reviewed in this phase.
 
 Additional delivery update: added a dedicated WorldCover planning-area composition table to the Heat and Population workspaces. The table exposes all 11 class fractions, classified area, valid-pixel coverage and pixel-support counts, with area filtering and attributed CSV export. API publication now checks the planning-area checksum registered in the active boundary sidecar before serving the report.
+
+Additional delivery update: integrated a Sentinel-2 NDVI planning-area workbench into the Heat and Population workspaces. It displays mean, median, p10/p90, valid-pixel coverage, pixel support and scene provenance, with filtering and CSV export. API publication now verifies the planning-area and boundary metadata lineage. Automated contract tests were added but remain unexecuted during the feature-development phase. No Blantyre Sentinel-2 scene has been confirmed as acquired or processed.
