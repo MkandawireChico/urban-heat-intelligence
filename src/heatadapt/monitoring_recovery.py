@@ -1053,10 +1053,35 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         digest, size = _sha256_file(root / relative)
         if digest != expected[relative]["sha256"] or size != expected[relative]["byte_size"]:
             mismatches.append(relative)
-    evidence_result = verify_evidence_backup(root / "evidence-store")
+    try:
+        evidence_result = verify_evidence_backup(root / "evidence-store")
+    except MonitoringEvidenceError as error:
+        evidence_result = {
+            "status": "hold",
+            "failures": [{"type": "evidence_backup_verification", "detail": str(error)}],
+        }
     monitoring_path = root / "monitoring.sqlite3"
     monitoring_integrity = "missing"
     monitoring_tables: list[str] = []
+    required_monitoring_columns = {
+        "monitoring_records": {
+            "plan_id", "current_version", "current_hash", "manifest_json", "assessment_json",
+        },
+        "monitoring_events": {
+            "plan_id", "version", "action", "manifest_json", "assessment_json",
+            "previous_hash", "event_hash", "recorded_at",
+        },
+        "monitoring_alert_reviews": {
+            "review_id", "alert_id", "plan_id", "indicator_id", "disposition",
+            "reviewer", "notes", "reviewed_at",
+        },
+        "monitoring_import_batches": {
+            "batch_id", "plan_id", "csv_sha256", "preview_json", "status",
+            "created_at", "expires_at", "committed_at", "committed_by", "commit_note",
+            "cancelled_at", "cancelled_by", "cancellation_reason",
+        },
+    }
+    schema_errors: list[str] = []
     if monitoring_path.is_file():
         connection = sqlite3.connect(f"file:{monitoring_path}?mode=ro", uri=True)
         try:
@@ -1067,16 +1092,33 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 ).fetchall()
             )
+            for table, required_columns in required_monitoring_columns.items():
+                if table not in monitoring_tables:
+                    schema_errors.append(f"missing_table:{table}")
+                    continue
+                actual_columns = {
+                    item[1] for item in connection.execute(f"PRAGMA table_info({table})")
+                }
+                missing_columns = sorted(required_columns - actual_columns)
+                if missing_columns:
+                    schema_errors.append(
+                        f"missing_columns:{table}:{','.join(missing_columns)}"
+                    )
         finally:
             connection.close()
-    schema_valid = {
-        "monitoring_records", "monitoring_events",
-        "monitoring_alert_reviews", "monitoring_import_batches",
-    }.issubset(monitoring_tables)
+    else:
+        schema_errors.append("missing_database:monitoring.sqlite3")
+    schema_valid = not schema_errors
     history_check = (
         verify_monitoring_database_history(monitoring_path)
         if monitoring_integrity == "ok" and schema_valid
-        else {"status": "hold", "failures": [{"type": "schema_or_integrity"}]}
+        else {
+            "status": "hold",
+            "failures": [
+                {"type": "schema_or_integrity", "detail": item}
+                for item in schema_errors
+            ] or [{"type": "schema_or_integrity", "detail": monitoring_integrity}],
+        }
     )
     snapshot_inventory_check: dict[str, Any] = {
         "status": "hold", "plans_checked": 0, "failures": [],
