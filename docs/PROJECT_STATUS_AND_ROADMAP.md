@@ -58,6 +58,14 @@ The Scenario Workbench now validates decision-register records and attachment re
 
 The spatial map now validates boundary FeatureCollections, feature counts, WGS84 bounds, polygon rings and coordinate ranges before rendering. Indicator joins use only the report-declared area identifier; duplicate or missing identifiers block map-layer joins. The analytical screening workspace validates report metadata, area counts, unique IDs, readiness structure and SHA-256 provenance before display. Map and indicator workspaces now expose retry actions for transient service failures. These browser-side safeguards are committed but await the deferred integrated test and deployment cycle.
 
+### MASDAP and Sentinel-2 discovery integrations
+
+Added a metadata-only MASDAP GeoNode catalogue discovery command with same-host pagination, record normalisation, duplicate suppression, bounded page retrieval and explicit unverified catalogue status. Resource links are recorded but not downloaded or trusted. The API schema is guarded: unknown response structures fail visibly.
+
+Added Sentinel-2 Level-2A STAC scene discovery using the existing STAC client. The workflow verifies the provisional boundary sidecar and SHA-256, records acquisition metadata and asset names, identifies candidate B04/B08 pairs for later NDVI work, and removes URL query strings before writing asset references. It is included in the Blantyre acquisition orchestration alongside Landsat discovery.
+
+These additions do not download Sentinel-2 assets, calculate NDVI, perform pixel-level cloud/shadow masking, or certify comparability. MASDAP catalogue records do not establish dataset availability, authority, CRS, licence or Blantyre coverage. No tests, live catalogue queries, scene searches, data downloads or deployments were run for this code change. Both integrations remain pending execution and review.
+
 ### Residential-location data integration
 
 The Blantyre acquisition workflow now includes the published Zenodo residential-location CSV and GeoJSON. Acquisition checks the record DOI, publisher file checksums, byte sizes, WGS84 coordinate ranges, GeoJSON Point structure and CSV/GeoJSON feature-count agreement. A provenance manifest records source identifiers, retrieval time, publisher checksums and locally calculated SHA-256 digests.
