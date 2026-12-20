@@ -25,15 +25,18 @@ $populationPath = Join-Path $rawDir "worldpop_blantyre_$($PopulationYear)_100m.t
 $scenePath = Join-Path $rawDir "landsat_scene_discovery_$($LandsatStart)_$($LandsatEnd).json"
 $selectionPath = Join-Path $processedDir "landsat_scene_selection_$($LandsatStart)_$($LandsatEnd).json"
 $residentialLocationsDir = Join-Path $rawDir "blantyre_residential_locations"
+$residentialReviewDir = Join-Path $processedDir "residential_locations_boundary_review"
 
 $python = Get-Command "python" -ErrorAction SilentlyContinue
 $intake = Get-Command "heatadapt-data-intake" -ErrorAction SilentlyContinue
 $selector = Get-Command "heatadapt-select-landsat-scenes" -ErrorAction SilentlyContinue
 $residentialAcquirer = Get-Command "heatadapt-acquire-residential-locations" -ErrorAction SilentlyContinue
+$residentialReviewer = Get-Command "heatadapt-review-residential-geography" -ErrorAction SilentlyContinue
 if (-not $python) { throw "Python was not found. Activate the project virtual environment first." }
 if (-not $intake) { throw "heatadapt-data-intake was not found. Install the project geo extra first." }
 if (-not $selector) { throw "heatadapt-select-landsat-scenes was not found. Install the project scene-selection command first." }
 if (-not $residentialAcquirer) { throw "heatadapt-acquire-residential-locations was not found. Install the project package first." }
+if (-not $residentialReviewer) { throw "heatadapt-review-residential-geography was not found. Install the project package first." }
 if ($MinimumSceneCount -lt 2) { throw "MinimumSceneCount must be at least 2." }
 if (-not $AllowedPlatforms -or $AllowedPlatforms.Count -eq 0) { throw "At least one Landsat platform is required." }
 if (-not $TargetMonths -or $TargetMonths.Count -eq 0 -or ($TargetMonths | Where-Object { $_ -lt 1 -or $_ -gt 12 })) { throw "TargetMonths must contain calendar months from 1 to 12." }
@@ -72,6 +75,11 @@ try {
     $residentialArgs = @("--output-dir", $residentialLocationsDir) + $overwriteArgs
     & $residentialAcquirer.Source @residentialArgs
     if ($LASTEXITCODE -ne 0) { throw "Residential-location acquisition failed with exit code $LASTEXITCODE." }
+
+    Write-Host "Classifying residential points against the provisional city outline..."
+    $reviewArgs = @("--source-dir", $residentialLocationsDir, "--boundary", $boundaryPath, "--boundary-metadata", "$boundaryPath.json", "--output-dir", $residentialReviewDir) + $overwriteArgs
+    & $residentialReviewer.Source @reviewArgs
+    if ($LASTEXITCODE -ne 0) { throw "Residential geographic review failed with exit code $LASTEXITCODE." }
 
     Write-Host "Downloading WorldPop Global2 R2025A population raster ($PopulationYear, 100m)..."
     $populationArgs = @(
@@ -121,4 +129,5 @@ Write-Host "Population raster: $populationPath"
 Write-Host "Landsat discovery: $scenePath"
 Write-Host "Landsat selection: $selectionPath"
 Write-Host "Residential locations: $residentialLocationsDir"
+Write-Host "Residential geography review: $residentialReviewDir"
 Write-Host "All data outputs remain local and are not committed to Git."
