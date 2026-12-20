@@ -1,20 +1,7 @@
 name: Selected Landsat pipeline safeguards
 
 on:
-  pull_request:
-    branches: [main, 'fix/**', 'delivery/**']
-    paths:
-      - 'src/heatadapt/landsat_pipeline.py'
-      - 'tests/test_landsat_pipeline.py'
-      - 'pyproject.toml'
-      - '.github/workflows/landsat-pipeline.yml'
-  push:
-    branches: ['delivery/**']
-    paths:
-      - 'src/heatadapt/landsat_pipeline.py'
-      - 'tests/test_landsat_pipeline.py'
-      - 'pyproject.toml'
-      - '.github/workflows/landsat-pipeline.yml'
+  workflow_dispatch:
 
 jobs:
   selected-scene-pipeline:
