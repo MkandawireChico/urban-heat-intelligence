@@ -120,6 +120,46 @@ def test_evidence_backup_creation_and_verification(tmp_path, monkeypatch):
     assert verified["sqlite_integrity_check"] == "ok"
 
 
+def test_backup_verification_rejects_manifest_paths_outside_store(tmp_path, monkeypatch):
+    import json
+    import pytest
+    from heatadapt.monitoring_evidence import (
+        MonitoringEvidenceError, create_evidence_backup, verify_evidence_backup,
+    )
+
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "live-evidence"))
+    create_evidence_backup(tmp_path / "backup")
+    manifest_path = tmp_path / "backup" / "BACKUP-MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"].append({
+        "path": "operator-notes.txt", "sha256": "0" * 64, "byte_size": 0,
+    })
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(MonitoringEvidenceError, match="unsafe or invalid path"):
+        verify_evidence_backup(tmp_path / "backup")
+
+
+def test_backup_verification_requires_database_in_manifest(tmp_path, monkeypatch):
+    import json
+    from heatadapt.monitoring_evidence import create_evidence_backup, verify_evidence_backup
+
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "live-evidence"))
+    create_evidence_backup(tmp_path / "backup")
+    manifest_path = tmp_path / "backup" / "BACKUP-MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"] = [
+        item for item in manifest["files"] if item["path"] != "evidence.sqlite3"
+    ]
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    report = verify_evidence_backup(tmp_path / "backup")
+    assert report["status"] == "hold"
+    assert "evidence.sqlite3" in report["missing_files"]
+
+
 def test_evidence_backup_verification_detects_tampering_and_missing_files(
     tmp_path, monkeypatch,
 ):
