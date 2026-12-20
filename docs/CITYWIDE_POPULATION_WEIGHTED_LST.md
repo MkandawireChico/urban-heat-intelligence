@@ -14,10 +14,10 @@ The command verifies the boundary's provisional status, the WorldPop raster chec
 ## Run
 
 ```powershell
-heatadapt-run-citywide-lst-screen --boundary data/processed/blantyre_city_2018_provisional.geojson --population data/raw/worldpop_blantyre_2025_100m.tif --population-metadata data/raw/worldpop_blantyre_2025_100m.tif.json --composite-report data/processed/blantyre_lst_median_2025.json --composite-raster data/processed/blantyre_lst_median_2025.tif --output-dir data/processed/citywide_screening --report-output data/processed/citywide_population_weighted_lst_2025.json --minimum-lst-valid-fraction 0.50 --buffer-m 200
+heatadapt-run-citywide-lst-screen --boundary data/processed/blantyre_city_2018_provisional.geojson --population data/raw/worldpop_blantyre_2025_100m.tif --population-metadata data/raw/worldpop_blantyre_2025_100m.tif.json --composite-report data/processed/blantyre_lst_median_2025.json --composite-raster data/processed/blantyre_lst_median_2025.tif --output-dir data/processed/citywide_screening --report-output data/processed/citywide_population_weighted_lst_2025.json --minimum-lst-valid-fraction 0.50 --minimum-population-support-fraction 0.80 --buffer-m 200
 ```
 
-The example threshold is illustrative. Set and justify the threshold before analysis. The default grid is EPSG:32736 at 100 m with a 200 m extent buffer to contain edge cells from the clipped population source. The weighted statistic still uses only cells whose centres fall inside the provisional city polygon. Change these settings only with a documented study rationale.
+The example thresholds are illustrative. Set and justify both the minimum valid LST support per target cell and the minimum share of valid population represented by the temperature data before analysis. The workflow places the result on hold when population support falls below the declared threshold. The default grid is EPSG:32736 at 100 m with a 200 m extent buffer to contain edge cells from the clipped population source. The weighted statistic still uses only cells whose centres fall inside the provisional city polygon. Change these settings only with a documented study rationale.
 
 ## Processing steps
 
