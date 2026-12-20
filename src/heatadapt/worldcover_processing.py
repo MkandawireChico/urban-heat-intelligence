@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
 from pyproj import Geod, Transformer
+from rasterio.features import geometry_mask  # type: ignore[import-untyped]
 from rasterio.mask import mask as raster_mask  # type: ignore[import-untyped]
 from rasterio.merge import merge  # type: ignore[import-untyped]
 from shapely.geometry import shape, mapping
