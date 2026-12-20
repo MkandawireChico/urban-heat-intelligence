@@ -924,3 +924,8 @@ The coordinated backup verifier now checks its own manifest before trusting the 
 ### Post-copy restore inventory reconciliation
 
 After both stores are copied into the isolated restore directory, the recovery routine now rebuilds the staged file inventory and compares every relative path, byte size and SHA-256 digest with the verified coordinated backup manifest. The destination is published only after this post-copy inventory matches and the existing SQLite, history, snapshot, evidence-object and cross-store reference checks pass. A mismatch aborts the restore and removes the temporary staging directory. This narrows the verification-to-copy gap; the operator must still keep application writes paused and protect the backup directory from concurrent modification.
+
+
+### Legacy monitoring import-batch schema migration
+
+The SQLite monitoring-store initializer retains its additive migration path for older import-batch tables. A regression test now starts from a legacy table definition, migrates the existing row, checks expiry backfill from its original timezone-aware creation timestamp, confirms the newer commit/cancellation fields exist, and invokes initialization twice to cover repeat startup. This test is authored but has not been executed. The migration does not claim to upgrade arbitrary unknown schemas; recovery verification continues to hold packages missing required columns.
