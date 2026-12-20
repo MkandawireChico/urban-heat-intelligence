@@ -21,7 +21,9 @@ The local service listens on `http://127.0.0.1:8000`. Interactive API documentat
 | GET | `/api/v1/project` | Project identity and scientific notice |
 | GET | `/api/v1/datasets` | Full dataset provenance register |
 | GET | `/api/v1/data-readiness` | Acquisition-status summary and source-level readiness notes |
-| GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON |\n| GET | `/api/v1/analytical-screening` | Published analytical screening records after report and active-boundary provenance checks |\n| GET | `/api/v1/analytical-screening.csv` | Download the same validated records as a CSV file |
+| GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON | 
+| GET | `/api/v1/analytical-screening` | Published analytical screening records after report and active-boundary provenance checks | 
+| GET | `/api/v1/analytical-screening.csv` | Download the same validated records as a CSV file |
 | GET | `/api/v1/interventions` | Generic intervention reference catalogue with planning, lifecycle, equity and evidence considerations |
 | POST | `/api/v1/scenarios/rank-sensitivity` | Compare rankings across at least two user-defined weight scenarios |
 
@@ -38,7 +40,8 @@ The endpoint returns one of three explicit states:
 A successful structural check does not certify administrative authority, positional accuracy, topology or completeness. The World Bank city extent is a provisional study boundary derived from a 2016 source dataset published in 2018. It is not a legally authoritative or current administrative boundary. Compare it with current Blantyre City Council and National Statistical Office records before policy-facing use.
 
 ## Analytical screening publication
-See [the analytical screening workflow](ANALYTICAL_SCREENING_WORKFLOW.md) for the compiler command, required inputs, persistent-storage configuration and interpretation gates.\n\n
+See [the analytical screening workflow](ANALYTICAL_SCREENING_WORKFLOW.md) for the compiler command, required inputs, persistent-storage configuration and interpretation gates.
+
 The read-only endpoint `GET /api/v1/analytical-screening` serves a compiled `planning_area_analytical_screening_dataset` JSON report. It does not run geospatial processing during an HTTP request.
 
 The default report path is `data/processed/planning_area_analytical_screening.json`. Set `HEATADAPT_ANALYTICAL_SCREENING_PATH` to the deployed report path. The report must declare `geographic_unit=planning_area` and `ward_equivalence_confirmed=false`. It includes its area identifier field, records, limitations, SHA-256 provenance for the grid, boundary, population raster, population sidecar, LST raster, LST sidecar and LST coverage raster, plus the full spatial readiness assessment when present. The readiness assessment records exact raster-grid compatibility and per-area valid-cell support; it is a technical screening, not source-authority approval.
