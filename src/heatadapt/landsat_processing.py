@@ -20,7 +20,7 @@ ST_OFFSET_K = 149.0
 KELVIN_TO_CELSIUS = 273.15
 ST_QA_SCALE_K = 0.01
 QA_PIXEL_EXCLUDED_BITS = sum(1 << bit for bit in range(6))
-QA_RADSAT_ST_B10_BIT = 1 << 9
+QA_RADSAT_TERRAIN_OCCLUSION_BIT = 1 << 11
 FILL_VALUE = 0
 OUTPUT_NODATA = -9999.0
 
@@ -44,7 +44,7 @@ def process_landsat_surface_temperature(
 
     Required files are lwir11.tif, qa_pixel.tif, qa_radsat.tif and st_qa.tif.
     The Planetary Computer STAC asset named lwir11 represents the Level-2
-    surface-temperature band. QA_RADSAT bit 9 masks Band 10 saturation.
+    surface-temperature band. QA_RADSAT bit 11 masks terrain occlusion for Landsat 8/9.
     ST_QA values are scaled by 0.01 K. Pixel-level QA is applied before output.
     """
     if not np.isfinite(maximum_uncertainty_kelvin) or maximum_uncertainty_kelvin <= 0:
@@ -68,7 +68,41 @@ def process_landsat_surface_temperature(
     if missing:
         raise FileNotFoundError(f"Scene is missing required assets: {', '.join(missing)}")
 
+    scene_metadata_path = source_dir / "scene_metadata.json"
+    if not scene_metadata_path.is_file():
+        raise FileNotFoundError(
+            "scene_metadata.json is required to verify downloaded asset provenance"
+        )
+    scene_metadata = json.loads(scene_metadata_path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(scene_metadata, dict)
+        or scene_metadata.get("record_type") != "landsat_scene_asset_download"
+        or not isinstance(scene_metadata.get("scene"), dict)
+        or not isinstance(scene_metadata.get("assets"), dict)
+    ):
+        raise ValueError("scene_metadata.json is not a valid Landsat asset-download record")
+    scene_record = scene_metadata["scene"]
+    scene_id = scene_record.get("item_id")
+    if not isinstance(scene_id, str) or not scene_id.strip():
+        raise ValueError("scene metadata must contain a non-empty item_id")
+    stac_asset_keys = {
+        "surface_temperature": "lwir11",
+        "qa_pixel": "qa_pixel",
+        "qa_radsat": "qa_radsat",
+        "st_qa": "qa",
+    }
     source_hashes = {name: _sha256(path) for name, path in assets.items()}
+    for name, asset_key in stac_asset_keys.items():
+        record = scene_metadata["assets"].get(asset_key)
+        if (
+            not isinstance(record, dict)
+            or record.get("file") != assets[name].name
+            or record.get("sha256") != source_hashes[name]
+        ):
+            raise ValueError(
+                f"scene metadata does not verify downloaded asset {assets[name].name}"
+            )
+    scene_metadata_hash = _sha256(scene_metadata_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{output.stem}.", suffix=".tmp.tif", dir=output.parent
@@ -79,7 +113,7 @@ def process_landsat_surface_temperature(
     valid_pixels = 0
     masked_fill = 0
     masked_cloud_or_shadow = 0
-    masked_saturation = 0
+    masked_terrain_occlusion = 0
     masked_uncertainty = 0
     minimum_celsius: float | None = None
     maximum_celsius: float | None = None
@@ -144,9 +178,9 @@ def process_landsat_surface_temperature(
                         np.ma.getmaskarray(pixel_qa)
                         | ((pixel_values & QA_PIXEL_EXCLUDED_BITS) != 0)
                     )
-                    saturated = (
+                    terrain_occluded = (
                         np.ma.getmaskarray(saturation_qa)
-                        | ((saturation_values & QA_RADSAT_ST_B10_BIT) != 0)
+                        | ((saturation_values & QA_RADSAT_TERRAIN_OCCLUSION_BIT) != 0)
                     )
                     uncertainty = (
                         np.ma.getmaskarray(uncertainty_qa)
@@ -156,7 +190,7 @@ def process_landsat_surface_temperature(
                     invalid = (
                         fill
                         | contaminated
-                        | saturated
+                        | terrain_occluded
                         | uncertainty
                         | ~np.isfinite(raw_values)
                     )
@@ -186,7 +220,7 @@ def process_landsat_surface_temperature(
                     valid_pixels += int((~invalid).sum())
                     masked_fill += int(fill.sum())
                     masked_cloud_or_shadow += int((contaminated & ~fill).sum())
-                    masked_saturation += int((saturated & ~fill & ~contaminated).sum())
+                    masked_terrain_occlusion += int((terrain_occluded & ~fill & ~contaminated).sum())
                     masked_uncertainty += int(
                         (uncertainty & ~fill & ~contaminated & ~saturated).sum()
                     )
@@ -198,10 +232,18 @@ def process_landsat_surface_temperature(
                     scale_factor=str(ST_SCALE),
                     add_offset_kelvin=str(ST_OFFSET_K),
                     qa_pixel_excluded_bits="0,1,2,3,4,5",
-                    qa_radsat_excluded_bit="9 (Band 10 saturation)",
+                    qa_radsat_excluded_bit="11 (terrain occlusion)",
                     st_qa_scale_kelvin=str(ST_QA_SCALE_K),
                     maximum_st_qa_uncertainty_kelvin=str(maximum_uncertainty_kelvin),
                     nodata_value=str(OUTPUT_NODATA),
+                    acquired_at=str(scene_record.get("acquired_at") or "not_recorded"),
+                    source_scene_id=scene_id,
+                    source_platform=str(scene_record.get("platform") or "not_recorded"),
+                    source_cloud_cover_percent=str(
+                        scene_record.get("cloud_cover_percent")
+                        if scene_record.get("cloud_cover_percent") is not None
+                        else "not_recorded"
+                    ),
                 )
                 destination.update_tags(
                     processing="Landsat C2 L2 ST_B10 conversion with pixel-level QA",
@@ -213,6 +255,15 @@ def process_landsat_surface_temperature(
         metadata: dict[str, Any] = {
             "record_type": "landsat_surface_temperature_processing",
             "processed_at_utc": datetime.now(UTC).isoformat(),
+            "scene": {
+                "item_id": scene_id,
+                "acquired_at": scene_record.get("acquired_at"),
+                "platform": scene_record.get("platform"),
+                "cloud_cover_percent": scene_record.get("cloud_cover_percent"),
+                "processing_level": scene_record.get("processing_level"),
+                "scene_metadata_file": scene_metadata_path.name,
+                "scene_metadata_sha256": scene_metadata_hash,
+            },
             "output": {
                 "file": output.name,
                 "sha256": output_hash,
@@ -231,12 +282,12 @@ def process_landsat_surface_temperature(
             },
             "quality_control": {
                 "qa_pixel_excluded_bits": [0, 1, 2, 3, 4, 5],
-                "qa_radsat_band_10_saturation_bit": 9,
+                "qa_radsat_terrain_occlusion_bit": 11,
                 "st_qa_scale_kelvin": ST_QA_SCALE_K,
                 "maximum_uncertainty_kelvin": maximum_uncertainty_kelvin,
                 "masked_fill_or_invalid_qa_pixels": masked_fill,
                 "masked_cloud_shadow_cirrus_or_snow_pixels": masked_cloud_or_shadow,
-                "masked_band_10_saturation_pixels": masked_saturation,
+                "masked_terrain_occlusion_pixels": masked_terrain_occlusion,
                 "masked_uncertainty_pixels": masked_uncertainty,
             },
             "limitations": [

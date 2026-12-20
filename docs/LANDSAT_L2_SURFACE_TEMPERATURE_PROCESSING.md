@@ -4,7 +4,7 @@ The processor converts one downloaded Landsat Collection 2 Level-2 surface-tempe
 
 ## Inputs
 
-The scene directory must contain:
+The scene directory must contain the four raster assets and the `scene_metadata.json` manifest written by the project downloader. The processor verifies each downloaded file against the manifest's SHA-256 checksum before processing.\n\nThe scene directory must contain:
 - `lwir11.tif`: Planetary Computer STAC surface-temperature asset corresponding to Landsat ST_B10.
 - `qa_pixel.tif`: pixel quality flags.
 - `qa_radsat.tif`: radiometric saturation flags.
@@ -17,7 +17,7 @@ All four rasters must have one band and exactly matching CRS, dimensions and aff
 - Converts ST_B10 digital numbers using Kelvin = DN × 0.00341802 + 149.
 - Converts Kelvin to degrees Celsius.
 - Masks fill, dilated cloud, cirrus, cloud, cloud shadow and snow using QA_PIXEL bits 0 through 5.
-- Masks Band 10 saturation using QA_RADSAT bit 9.
+- Masks terrain-occluded pixels using QA_RADSAT bit 11 for Landsat 8/9.
 - Masks pixels where ST_QA × 0.01 K exceeds the configured uncertainty threshold.
 - Preserves the source raster grid and writes NoData as -9999.
 - Processes raster blocks to limit memory use.
@@ -43,7 +43,7 @@ Existing outputs are protected. Use `--force` only after reviewing the existing 
 
 ## Output
 
-The GeoTIFF contains one float32 band with tags identifying degrees Celsius and satellite land-surface temperature. The JSON sidecar records input asset checksums, processing parameters, mask counts, valid-pixel fraction and output checksum.
+The GeoTIFF contains one float32 band with tags identifying degrees Celsius and satellite land-surface temperature. The JSON sidecar records the source scene ID, acquisition timestamp, platform, scene cloud percentage, scene-manifest checksum, input asset checksums, processing parameters, mask counts, valid-pixel fraction and output checksum. The GeoTIFF tags retain the acquisition timestamp and source scene ID for downstream composite provenance.
 
 ## Interpretation limits
 
