@@ -313,7 +313,7 @@ export default function DecisionLogWorkbench() {
       const payload = {
         export_type: "decision_register_with_monitoring_links",
         exported_at: exportedAt,
-        monitoring_register_status: monitoringLinksError ? "unavailable" : "loaded",
+        monitoring_register_status: monitoringLinksLoading ? "loading" : monitoringLinksLoading ? "loading" : monitoringLinksError ? "unavailable" : "loaded",
         decisions: records.map(item => ({
           ...item,
           monitoring_plans: monitoringLinks.filter(link => link.manifest.decision_id === item.decision_id).map(link => ({
