@@ -703,6 +703,12 @@ Urban Heat Intelligence is ready for its first substantive Blantyre decision-sup
 
 
 
+
+
+## Observation and audit-package validation update (20 December 2026)
+
+The observation review workspace now validates monitoring-plan list responses before rendering, including plan and indicator uniqueness, version identity, required metadata, calendar dates, finite observation values, source/method fields and verification states. Duplicate observation dates within one indicator are rejected. Audit-package downloads receive a non-empty ZIP-signature check before download. The signature check is not a substitute for full archive and manifest verification. These are client-side integrity and usability safeguards; runtime validation remains deferred.
+
 ## Decision and monitoring export update (20 December 2026)
 
 The Decision Register now provides linked CSV and JSON exports. Exports preserve decision versions and hashes alongside current linked monitoring-plan versions, record hashes, boundary comparisons, feasibility references, evidence IDs and pinned-decision comparisons. The export records monitoring-register availability and carries explicit limits on what cross-register references and hashes establish. This is an interface/export improvement only. It does not add immutable reciprocal events, feasibility assessment persistence, authentication or approval controls. Changes were committed on the analytical-screening delivery branch; integrated validation remains deferred.
