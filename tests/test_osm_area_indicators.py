@@ -15,7 +15,7 @@ def _write_json(path: Path, document: dict[str, object]) -> Path:
     return path
 
 
-def _fixture(root: Path) -> tuple[Path, Path, Path, Path]:
+def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
     osm_path = root / "osm.geojson"
     osm_document = {
         "type": "FeatureCollection",
@@ -71,6 +71,25 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path]:
         ],
     }
     _write_json(osm_path, osm_document)
+    study_boundary = root / "study_boundary.geojson"
+    _write_json(
+        study_boundary,
+        {
+            "type": "FeatureCollection",
+            "features": [{
+                "type": "Feature",
+                "properties": {},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[
+                        [34.90, -15.80], [35.10, -15.80],
+                        [35.10, -15.60], [34.90, -15.60],
+                        [34.90, -15.80],
+                    ]],
+                },
+            }],
+        },
+    )
     osm_sidecar = _write_json(
         root / "osm.geojson.json",
         {
@@ -83,6 +102,7 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path]:
                 "licence": "Open Database License (ODbL)",
                 "attribution": "© OpenStreetMap contributors",
                 "osm_base_timestamp": "2026-12-19T11:55:00Z",
+                "boundary_sha256": hashlib.sha256(study_boundary.read_bytes()).hexdigest(),
             },
             "results": {
                 "output_sha256": hashlib.sha256(osm_path.read_bytes()).hexdigest(),
@@ -134,15 +154,15 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path]:
             },
         },
     )
-    return osm_path, osm_sidecar, areas_path, areas_sidecar
+    return osm_path, osm_sidecar, areas_path, areas_sidecar, study_boundary
 
 
 def test_osm_area_indicators_calculate_building_road_and_amenity_metrics(
     tmp_path: Path,
 ) -> None:
-    osm, osm_meta, areas, area_meta = _fixture(tmp_path)
+    osm, osm_meta, areas, area_meta, study_boundary = _fixture(tmp_path)
     report = osm_area_indicators.compile_osm_area_indicators(
-        osm, osm_meta, areas, area_meta, id_field="AREA_ID"
+        osm, osm_meta, areas, area_meta, study_boundary, id_field="AREA_ID"
     )
     records = {record["AREA_ID"]: record for record in report["records"]}
 
@@ -160,14 +180,14 @@ def test_osm_area_indicators_calculate_building_road_and_amenity_metrics(
 
 
 def test_osm_area_indicators_reject_osm_checksum_mismatch(tmp_path: Path) -> None:
-    osm, osm_meta, areas, area_meta = _fixture(tmp_path)
+    osm, osm_meta, areas, area_meta, study_boundary = _fixture(tmp_path)
     metadata = json.loads(osm_meta.read_text(encoding="utf-8"))
     metadata["results"]["output_sha256"] = "0" * 64
     osm_meta.write_text(json.dumps(metadata), encoding="utf-8")
 
     with pytest.raises(ValueError, match="OSM GeoJSON checksum"):
         osm_area_indicators.compile_osm_area_indicators(
-            osm, osm_meta, areas, area_meta, id_field="AREA_ID"
+            osm, osm_meta, areas, area_meta, study_boundary, id_field="AREA_ID"
         )
 
 
