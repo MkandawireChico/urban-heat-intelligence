@@ -357,7 +357,7 @@ export default function DecisionLogWorkbench() {
     ];
     const quote = (value: unknown) => {
       let text = value === null || value === undefined ? "" : String(value);
-      if (typeof value === "string" && /^[\\s]*[=+\\-@]/.test(text)) text = "'" + text;
+      if (typeof value === "string" && /^[\s]*[=+\-@]/.test(text)) text = "'" + text;
       return '"' + text.replace(/"/g, '""') + '"';
     };
     const rows = linkedRows.map(({item, link}) => [
@@ -375,8 +375,8 @@ export default function DecisionLogWorkbench() {
         link.manifest.decision_record_version === item.version &&
         link.manifest.decision_record_hash === item.record_hash) : ""
     ]);
-    const csv = [columns, ...rows].map(row => row.map(quote).join(",")).join("\\r\\n");
-    const blob = new Blob(["\\uFEFF", csv], {type: "text/csv;charset=utf-8"});
+    const csv = [columns, ...rows].map(row => row.map(quote).join(",")).join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], {type: "text/csv;charset=utf-8"});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
