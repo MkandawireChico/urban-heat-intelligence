@@ -27,6 +27,7 @@ def _review_fixture(root: Path) -> tuple[Path, Path, Path, Path]:
     source_path = source_dir / "published_residential_points.geojson"
     source_document = {
         "type": "FeatureCollection",
+        "bbox": [34.0, -16.0, 36.0, -15.0],
         "features": [
             _point_feature("Inside", 35.0, -15.7),
             _point_feature("Outside", 35.5, -15.7),
@@ -136,7 +137,8 @@ def test_geographic_review_classifies_inside_outside_and_boundary_points(
     )
     city_only = json.loads(city_only_path.read_text(encoding="utf-8"))
     assert len(city_only["features"]) == 2
-    assert report["outputs"]["all_points_sha256"] == _sha256(classified_path)
+    assert "bbox" not in city_only
+    assert report["outputs"]["all_points_sha256" == _sha256(classified_path)
     assert report["outputs"]["inside_points_sha256"] == _sha256(city_only_path)
 
 
