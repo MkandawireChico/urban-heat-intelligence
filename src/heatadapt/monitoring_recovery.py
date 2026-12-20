@@ -972,7 +972,7 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         or declared_count != len(manifest["files"])
         or manifest.get("monitoring_database_backup") != "monitoring.sqlite3"
         or manifest.get("evidence_backup") != "evidence-store"
-        or manifest.get("evidence_backup_status") != "verified"
+        or manifest.get("evidence_backup_status") != "backup_created"
         or not isinstance(manifest.get("monitoring_snapshot_inventory"), list)
     ):
         raise CoordinatedBackupError("Coordinated backup manifest metadata is invalid")
