@@ -338,7 +338,7 @@ function validateIntegrityReport(value: unknown): EvidenceIntegrityReport {
   if (
     report.report_type !== "monitoring_evidence_integrity" ||
     report.status !== "review_required" ||
-    typeof report.generated_at !== "string" || !Number.isFinite(Date.parse(report.generated_at)) ||
+    !isTimezoneDateTime(report.generated_at) ||
     !scope || !attachment || !coverage ||
     !isCount(scope.monitoring_plans) || !isCount(scope.observations) || !isCount(scope.attachments) ||
     !Array.isArray(report.attachments) || report.attachments.length !== scope.attachments ||
