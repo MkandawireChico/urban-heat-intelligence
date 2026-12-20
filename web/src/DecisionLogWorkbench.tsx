@@ -25,7 +25,7 @@ type DecisionRecord = {
 type Envelope = { decision_id: string; version: number; record_hash: string; record: DecisionRecord };
 type AuditEquityItem = { analysis_run_id?: string; result?: { metric_id?: string; status?: string; value?: number | null } };
 type AuditScenarioItem = { analysis_run_id?: string; result?: { scenario_count?: number; results?: unknown[] } };
-type History = { decision_id: string; verified: boolean; events: { version: number; action: string; event_hash: string; recorded_at: string; record: DecisionRecord }[] };
+type History = { decision_id: string; verified: boolean; events: { version: number; action: string; previous_hash: string; event_hash: string; recorded_at: string; record: DecisionRecord }[] };
 
 function validateDecisionEnvelope(value: unknown): Envelope {
   if (typeof value !== "object" || value === null) {
@@ -69,7 +69,7 @@ function validateDecisionRegister(value: unknown): Envelope[] {
   return records;
 }
 
-function validateDecisionHistory(value: unknown, expectedDecisionId: string): History {
+function validateDecisionHistory(value: unknown, expectedDecisionId: string, expectedVersion?: number, expectedRecordHash?: string): History {
   if (typeof value !== "object" || value === null) {
     throw new Error("The decision history API returned an invalid response.");
   }
@@ -84,6 +84,7 @@ function validateDecisionHistory(value: unknown, expectedDecisionId: string): Hi
   }
   const seenHashes = new Set<string>();
   let previousVersion = 0;
+  let previousHash = "";
   let previousTimestamp = Number.NEGATIVE_INFINITY;
   const events = candidate.events.map((entry, index) => {
     if (typeof entry !== "object" || entry === null) {
@@ -93,8 +94,9 @@ function validateDecisionHistory(value: unknown, expectedDecisionId: string): Hi
     const timestamp = typeof event.recorded_at === "string" ? Date.parse(event.recorded_at) : Number.NaN;
     if (
       !Number.isInteger(event.version) ||
-      (event.version as number) <= previousVersion ||
+      (event.version as number) !== previousVersion + 1 ||
       typeof event.action !== "string" || !event.action.trim() ||
+      typeof event.previous_hash !== "string" || event.previous_hash !== previousHash ||
       typeof event.event_hash !== "string" || !/^[a-f0-9]{64}$/i.test(event.event_hash) ||
       seenHashes.has(event.event_hash) ||
       !Number.isFinite(timestamp) || timestamp < previousTimestamp ||
@@ -104,10 +106,17 @@ function validateDecisionHistory(value: unknown, expectedDecisionId: string): Hi
       throw new Error(`Audit event ${index + 1} has invalid, duplicated or out-of-order history data.`);
     }
     previousVersion = event.version as number;
+    previousHash = event.event_hash as string;
     previousTimestamp = timestamp;
     seenHashes.add(event.event_hash);
     return event as unknown as History["events"][number];
   });
+  if (expectedVersion !== undefined && previousVersion !== expectedVersion) {
+    throw new Error("Decision history does not end at the current register version.");
+  }
+  if (expectedRecordHash !== undefined && previousHash !== expectedRecordHash) {
+    throw new Error("Decision history final hash does not match the current register snapshot.");
+  }
   return {
     decision_id: expectedDecisionId,
     verified: candidate.verified,
@@ -264,7 +273,8 @@ export default function DecisionLogWorkbench() {
       const response = await fetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}/history`);
       if (!response.ok) throw new Error("Decision history is unavailable.");
       const body = await response.json() as unknown;
-      const loadedHistory = validateDecisionHistory(body, decisionId);
+      const currentEnvelope = records.find(item => item.decision_id === decisionId);
+      const loadedHistory = validateDecisionHistory(body, decisionId, currentEnvelope?.version, currentEnvelope?.record_hash);
       if (requestId === historyRequestId.current) setHistory(loadedHistory);
     } catch (caught) {
       if (requestId === historyRequestId.current) {
