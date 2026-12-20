@@ -758,3 +758,7 @@ The observation-review workspace now guards monitoring-plan, evidence-integrity 
 
 The observation-review integrity panel now exposes expandable attachment exceptions and observations without registered attachments. Attachment rows are validated for identity, date, file metadata, checksum format, content and metadata integrity states, duplicate IDs and observation linkage. Metadata-chain and orphan counts are reconciled against detail rows before display. These findings support operational triage; they do not establish source authenticity, misconduct or measurement validity. Automated tests, browser verification and deployment remain deferred.
 
+### 20 December 2026: Cross-origin evidence download integrity
+- Exposed the evidence download SHA-256 and evidence-state response headers through the API CORS middleware so browser clients can read them across configured origins.
+- Extended the monitoring API download contract test to request the file with an allowed browser Origin and assert both headers are exposed.
+- Documented the CORS requirement. The test has been added but not run; integrated validation remains deferred.
