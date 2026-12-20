@@ -934,3 +934,8 @@ The SQLite monitoring-store initializer retains its additive migration path for 
 ### Coordinated verification: schema columns and missing evidence stores
 
 The coordinated verifier now checks the required columns in all four monitoring tables before declaring the monitoring schema valid. A table-name-only match is insufficient. When required columns are absent, the report records the missing table or column and holds history verification. Missing, unreadable or invalid evidence-store backups are also converted into an explicit evidence verification hold, while the outer inventory records missing package files. This gives operators a structured recovery report for incomplete packages instead of an unhandled evidence-verification exception. These checks do not establish authenticity of the backup manifest or prove a successful production restore.
+
+
+### Unreadable coordinated database handling
+
+Coordinated verification now treats SQLite open/read failures as a structured hold. The monitoring-store report marks the database unreadable and records the schema failure; history verification remains held. Evidence-store verification exceptions from missing, unreadable or malformed backup contents are likewise reported as an evidence-store hold, while the outer inventory continues to report missing or changed files. Operators receive a consolidated report instead of an uncaught SQLite or filesystem exception. This is a reporting safeguard, not a repair operation: damaged backups are not modified.
