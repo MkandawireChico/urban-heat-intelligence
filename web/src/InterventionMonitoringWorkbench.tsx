@@ -754,7 +754,7 @@ export default function InterventionMonitoringWorkbench() {
         <label>Monitoring plan ID<input required disabled={currentVersion !== null} value={planId} onChange={event => setPlanId(event.target.value)}/></label>
         <label>Intervention ID<input required value={interventionId} onChange={event => setInterventionId(event.target.value)} placeholder="Link to intervention option"/></label>
         <label>Site ID<input required value={siteId} onChange={event => setSiteId(event.target.value)} placeholder="Unique implementation site"/></label>
-        <label>Feasibility assessment ID<input required value={feasibilityId} onChange={event => setFeasibilityId(event.target.value)}/></label>
+        <label>Feasibility assessment ID <span className="field-optional">Operator-supplied reference, not independently verified</span><input required value={feasibilityId} onChange={event => setFeasibilityId(event.target.value)}/></label>
         <label>Decision ID <span className="field-optional">Optional</span><input value={decisionId} onChange={event => setDecisionId(event.target.value)}/></label>
         <label>Geography<input required value={geography} onChange={event => setGeography(event.target.value)}/></label>
         <label>Boundary version<input required value={boundaryVersion} onChange={event => setBoundaryVersion(event.target.value)} placeholder="Exact boundary release/version"/></label>
