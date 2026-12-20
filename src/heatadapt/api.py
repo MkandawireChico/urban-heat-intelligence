@@ -644,6 +644,8 @@ class AnalyticalScreeningResponse(BaseModel):
     """Published descriptive spatial indicators with traceable source hashes."""
 
     record_type: Literal["planning_area_analytical_screening_dataset"]
+    geographic_unit: Literal["planning_area"]
+    ward_equivalence_confirmed: Literal[False]
     schema_version: str
     overall_status: Literal["ready_for_review", "review_required", "hold"]
     area_count: int = Field(ge=0)
