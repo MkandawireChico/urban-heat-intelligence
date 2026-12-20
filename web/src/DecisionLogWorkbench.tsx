@@ -27,7 +27,7 @@ type MonitoringLink = {
   plan_id: string;
   version: number;
   record_hash: string;
-  manifest: { decision_id?: string | null; site_id?: string; feasibility_assessment_id?: string; boundary_version?: string; evidence_references?: string[] };
+  manifest: { decision_id?: string | null; site_id?: string; feasibility_assessment_id?: string; boundary_version?: string; evidence_references?: string[]; decision_record_version?: number; decision_record_hash?: string; evidence_reference_snapshot?: Array<{evidence_id: string; source_version: string; review_status: string; relevance_to_blantyre: string; linked_to_decision: boolean}> };
   assessment: { site_id?: string; indicators?: unknown[]; status?: string };
 };
 
@@ -60,6 +60,32 @@ function validateMonitoringLinks(value: unknown): MonitoringLink[] {
     }
     if (new Set(manifest.evidence_references as string[]).size !== (manifest.evidence_references as string[]).length) {
       throw new Error(`Monitoring record ${index + 1} contains duplicate evidence references.`);
+    }
+
+    const hasDecisionVersion = manifest.decision_record_version !== undefined;
+    const hasDecisionHash = manifest.decision_record_hash !== undefined;
+    if (hasDecisionVersion !== hasDecisionHash ||
+      (hasDecisionVersion && (!Number.isInteger(manifest.decision_record_version) ||
+        (manifest.decision_record_version as number) < 1 ||
+        typeof manifest.decision_record_hash !== "string" ||
+        !/^[a-f0-9]{64}$/i.test(manifest.decision_record_hash)))) {
+      throw new Error(`Monitoring record ${index + 1} has an invalid pinned decision reference.`);
+    }
+    if (manifest.evidence_reference_snapshot !== undefined) {
+      if (!Array.isArray(manifest.evidence_reference_snapshot)) throw new Error(`Monitoring record ${index + 1} has an invalid evidence snapshot.`);
+      const snapshotIds = manifest.evidence_reference_snapshot.map((entry, snapshotIndex) => {
+        if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error(`Monitoring evidence snapshot ${snapshotIndex + 1} is invalid.`);
+        const snapshot = entry as Record<string, unknown>;
+        if (typeof snapshot.evidence_id !== "string" ||
+          !(manifest.evidence_references as string[]).includes(snapshot.evidence_id) ||
+          typeof snapshot.source_version !== "string" || !snapshot.source_version.trim() ||
+          !["unreviewed", "screened", "appraised", "excluded"].includes(String(snapshot.review_status)) ||
+          !["direct", "contextual", "uncertain", "not_assessed"].includes(String(snapshot.relevance_to_blantyre)) ||
+          typeof snapshot.linked_to_decision !== "boolean") throw new Error(`Monitoring evidence snapshot ${snapshotIndex + 1} has invalid fields.`);
+        return snapshot.evidence_id;
+      });
+      if (new Set(snapshotIds).size !== snapshotIds.length ||
+        (snapshotIds.length > 0 && !hasDecisionVersion)) throw new Error(`Monitoring record ${index + 1} has unpinned or duplicate evidence snapshots.`);
     }
     return item as unknown as MonitoringLink;
   });
@@ -423,7 +449,7 @@ export default function DecisionLogWorkbench() {
             <b>Linked monitoring plans</b>
             {monitoringLinks.filter(link => link.manifest.decision_id === item.decision_id).map(link => <span key={link.plan_id}>
               {link.plan_id} · v{link.version} · {link.manifest.site_id} · {link.assessment.indicators?.length ?? 0} indicators
-              <small>Boundary {link.manifest.boundary_version === item.record.geography.boundary_version ? "matches decision" : `differs from decision (${link.manifest.boundary_version})`} · feasibility ref {link.manifest.feasibility_assessment_id} · {link.manifest.evidence_references?.length ?? 0} evidence refs · SHA-256 {link.record_hash.slice(0, 12)}…</small>
+              <small>Boundary {link.manifest.boundary_version === item.record.geography.boundary_version ? "matches decision" : `differs from decision (${link.manifest.boundary_version})`} · feasibility ref {link.manifest.feasibility_assessment_id} · {link.manifest.evidence_references?.length ?? 0} evidence refs · {link.manifest.decision_record_version ? `decision snapshot v${link.manifest.decision_record_version}${link.manifest.decision_record_version === item.version && link.manifest.decision_record_hash === monitoringLinks.find(candidate => candidate.plan_id === link.plan_id)?.manifest.decision_record_hash ? " · same version" : ""}` : "decision version not pinned"} · SHA-256 {link.record_hash.slice(0, 12)}…</small>
             </span>)}
           </div>}
         </div>
