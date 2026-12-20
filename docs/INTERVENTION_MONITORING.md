@@ -13,6 +13,15 @@ Before a source attachment is downloaded, the browser compares the response chec
 
 
 
+
+## Cross-register decision and evidence references
+
+Monitoring plans with a decision ID now resolve the latest decision-register envelope before save and when a saved plan is reopened. The workspace checks decision ID, version, record-hash format, record identity and boundary-version consistency. A boundary mismatch blocks saving a new or revised monitoring record against the selected decision.
+
+When monitoring evidence references are supplied, the workspace also reads the evidence register. It compares each reference against the decision's evidence links and the evidence register's current source version. The cross-reference summary identifies references absent from the decision, references absent from the evidence register, version mismatches, and missing reciprocal links in the evidence record's linked_decisions field. It also identifies matched evidence records not yet appraised.
+
+A resolved cross-reference is not a cryptographic verification of the decision envelope, an appraisal of the evidence source, or proof of intervention effectiveness. The decision record hash is captured as a version identifier; the decision API's audit history is the source for hash-chain verification. Feasibility assessment IDs remain operator-supplied references because no persistent versioned feasibility lookup endpoint is available.
+
 ## Monitoring report snapshots and register validation
 
 The monitoring workspace validates saved plan envelopes before display and export. It checks plan identity, version, record hash, manifest identity, indicator IDs, indicator types and assessment summary totals. Indicator counts, output/outcome counts, indicators with observations and verified-observation counts must reconcile with the returned detail records. Duplicate plan and indicator IDs are rejected.
