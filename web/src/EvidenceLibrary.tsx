@@ -87,7 +87,9 @@ function validateEvidencePayload(value: unknown): EvidencePayload {
 
 export default function EvidenceLibrary() {
   const [payload, setPayload] = useState<EvidencePayload | null>(null);
-  const [failed, setFailed] = useState(false);\n  const [error, setError] = useState("");\n  const [retryKey, setRetryKey] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
   const [query, setQuery] = useState("");
   const [type, setType] = useState("all");
   const [relevance, setRelevance] = useState("all");
@@ -121,7 +123,8 @@ export default function EvidenceLibrary() {
       <div><span className="evidence-kicker">APPRAISED</span><strong>{records.filter(record => record.review_status === "appraised").length}</strong><small>Completed critical appraisals</small></div>
       <div><span className="evidence-kicker">LOCAL RELEVANCE</span><strong>{records.filter(record => record.relevance_to_blantyre === "direct").length}</strong><small>Direct Blantyre evidence only</small></div>
     </div>
-    <div className="evidence-toolbar"><button type="button" onClick={() => { const snapshot = { exported_at: new Date().toISOString(), export_type: "evidence_register_snapshot", schema_version: payload.schema_version, status: payload.status, notice: payload.notice, record_count: records.length, records, interpretation: "Register metadata and reviewer declarations are not independent source authentication or a quality certification." }; const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = "urban-heat-evidence-register.json"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); }}>Export evidence register JSON</button></div>\n    <div className="evidence-notice"><ShieldCheck size={17}/><span>{payload.notice}</span></div>
+    <div className="evidence-toolbar"><button type="button" onClick={() => { const snapshot = { exported_at: new Date().toISOString(), export_type: "evidence_register_snapshot", schema_version: payload.schema_version, status: payload.status, notice: payload.notice, record_count: records.length, records, interpretation: "Register metadata and reviewer declarations are not independent source authentication or a quality certification." }; const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = "urban-heat-evidence-register.json"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); }}>Export evidence register JSON</button></div>
+    <div className="evidence-notice"><ShieldCheck size={17}/><span>{payload.notice}</span></div>
     <div className="evidence-toolbar">
       <label className="evidence-search"><Search size={15}/><input aria-label="Search evidence" placeholder="Search titles, authors, findings…" value={query} onChange={event => setQuery(event.target.value)}/></label>
       <label className="evidence-filter"><Filter size={14}/><select aria-label="Filter by evidence type" value={type} onChange={event => setType(event.target.value)}><option value="all">All evidence types</option>{types.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
