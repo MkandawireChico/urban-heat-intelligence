@@ -245,6 +245,34 @@ def test_coordinated_backup_holds_when_required_monitoring_column_is_missing(
     )
 
 
+def test_coordinated_backup_reports_hold_for_unreadable_monitoring_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from heatadapt.monitoring_recovery import _inventory
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    (backup / "monitoring.sqlite3").write_bytes(b"not-a-sqlite-database")
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"] = _inventory(backup)
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    assert result["monitoring_store"]["sqlite_integrity_check"] == "unreadable"
+    checks = {item["check"]: item["status"] for item in result["recovery_report"]["checks"]}
+    assert checks["monitoring_schema"] == "hold"
+    assert checks["monitoring_history_and_reviews"] == "hold"
+
+
 def test_coordinated_backup_detects_monitoring_database_tampering(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
