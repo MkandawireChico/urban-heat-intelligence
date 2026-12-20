@@ -34,6 +34,67 @@ type Preview = {
   limitations: string[];
 };
 
+function validatePreview(value: unknown): Preview {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Monitoring import preview returned an invalid response.");
+  }
+  const preview = value as Record<string, unknown>;
+  if (
+    (preview.batch_id !== null && typeof preview.batch_id !== "string") ||
+    !["ready", "review_required", "rejected"].includes(String(preview.status)) ||
+    typeof preview.csv_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(preview.csv_sha256) ||
+    (preview.plan_id !== null && typeof preview.plan_id !== "string") ||
+    (preview.plan_version !== null && (!Number.isInteger(preview.plan_version) || (preview.plan_version as number) < 1)) ||
+    !Number.isInteger(preview.row_count) || (preview.row_count as number) < 0 ||
+    !Number.isInteger(preview.valid_row_count) || (preview.valid_row_count as number) < 0 ||
+    !Number.isInteger(preview.rejected_row_count) || (preview.rejected_row_count as number) < 0 ||
+    (preview.valid_row_count as number) + (preview.rejected_row_count as number) !== preview.row_count ||
+    !Array.isArray(preview.rows) || preview.rows.length !== preview.row_count ||
+    !Array.isArray(preview.capacity_warnings) || !Array.isArray(preview.limitations) ||
+    !preview.limitations.every(item => typeof item === "string")
+  ) throw new Error("Monitoring import preview metadata or row totals failed validation.");
+
+  const rows = preview.rows.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Import preview row ${index + 1} is invalid.`);
+    }
+    const row = entry as Record<string, unknown>;
+    if (
+      !Number.isInteger(row.row_number) || (row.row_number as number) < 1 ||
+      typeof row.plan_id !== "string" || typeof row.indicator_id !== "string" ||
+      (row.indicator_name !== null && typeof row.indicator_name !== "string") ||
+      (row.unit !== null && typeof row.unit !== "string") ||
+      typeof row.date !== "string" ||
+      (row.value !== null && (typeof row.value !== "number" || !Number.isFinite(row.value))) ||
+      typeof row.source_reference !== "string" || typeof row.verification_method !== "string" ||
+      (row.notes !== null && typeof row.notes !== "string") ||
+      !["valid", "rejected"].includes(String(row.status)) ||
+      !Array.isArray(row.errors) || !row.errors.every(item => typeof item === "string")
+    ) throw new Error(`Import preview row ${index + 1} has invalid fields.`);
+    return row as unknown as PreviewRow;
+  });
+  if (
+    new Set(rows.map(row => row.row_number)).size !== rows.length ||
+    rows.filter(row => row.status === "valid").length !== preview.valid_row_count ||
+    rows.filter(row => row.status === "rejected").length !== preview.rejected_row_count
+  ) throw new Error("Monitoring import row identifiers or validation totals are inconsistent.");
+
+  const warnings = preview.capacity_warnings.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Capacity warning ${index + 1} is invalid.`);
+    }
+    const warning = entry as Record<string, unknown>;
+    if (
+      typeof warning.indicator_id !== "string" || typeof warning.indicator_name !== "string" ||
+      typeof warning.message !== "string" ||
+      !Number.isFinite(warning.remaining_capacity) ||
+      !Number.isInteger(warning.valid_rows_offered)
+    ) throw new Error(`Capacity warning ${index + 1} has invalid fields.`);
+    return warning;
+  });
+  return { ...preview, rows, capacity_warnings: warnings } as unknown as Preview;
+}
+
 export default function MonitoringImportWorkbench({
   onImported,
 }: {
@@ -61,9 +122,14 @@ export default function MonitoringImportWorkbench({
       const response = await fetch(`${API_BASE}/api/v1/monitoring-imports/preview`, {
         method: "POST", body: form,
       });
-      const payload = await response.json() as Preview | {detail?: string};
-      if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "CSV preview failed.");
-      const result = payload as Preview;
+      const payload = await response.json() as unknown;
+      if (!response.ok) {
+        const detail = typeof payload === "object" && payload !== null
+          ? (payload as { detail?: string }).detail
+          : undefined;
+        throw new Error(typeof detail === "string" ? detail : "CSV preview failed.");
+      }
+      const result = validatePreview(payload);
       setPreview(result);
       setSelected(result.rows.filter(row => row.status === "valid").map(row => row.row_number));
       if (!result.batch_id) setError("No valid rows are ready for import. Correct the rejected rows and upload a revised CSV.");
@@ -94,11 +160,22 @@ export default function MonitoringImportWorkbench({
           }),
         },
       );
-      const payload = await response.json() as {
-        detail?: string; imported_observation_count?: number; version?: number;
-      };
-      if (!response.ok) throw new Error(payload.detail ?? "Import commit failed.");
-      setSuccess(`${payload.imported_observation_count} observations appended as unverified. Monitoring plan is now version ${payload.version}.`);
+      const payload = await response.json() as unknown;
+      if (!response.ok) {
+        const detail = typeof payload === "object" && payload !== null
+          ? (payload as { detail?: string }).detail
+          : undefined;
+        throw new Error(typeof detail === "string" ? detail : "Import commit failed.");
+      }
+      if (
+        typeof payload !== "object" || payload === null ||
+        !Number.isInteger((payload as Record<string, unknown>).imported_observation_count) ||
+        ((payload as Record<string, unknown>).imported_observation_count as number) !== selected.length ||
+        !Number.isInteger((payload as Record<string, unknown>).version) ||
+        ((payload as Record<string, unknown>).version as number) !== preview.plan_version + 1
+      ) throw new Error("Import commit response does not reconcile with the selected rows and expected plan version.");
+      const committed = payload as { imported_observation_count: number; version: number };
+      setSuccess(`${committed.imported_observation_count} observations appended as unverified. Monitoring plan is now version ${committed.version}.`);
       onImported(preview.plan_id);
       setPreview(null); setSelected([]); setFile(null); setFileInputKey(key => key + 1);
     } catch (reason) {
