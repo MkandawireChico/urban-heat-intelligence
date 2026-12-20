@@ -41,7 +41,7 @@ function validatePreview(value: unknown): Preview {
   const preview = value as Record<string, unknown>;
   if (
     (preview.batch_id !== null && typeof preview.batch_id !== "string") ||
-    !["ready", "review_required", "rejected"].includes(String(preview.status)) ||
+    !["ready_for_review", "hold"].includes(String(preview.status)) ||
     typeof preview.csv_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(preview.csv_sha256) ||
     (preview.plan_id !== null && typeof preview.plan_id !== "string") ||
     (preview.plan_version !== null && (!Number.isInteger(preview.plan_version) || (preview.plan_version as number) < 1)) ||
@@ -169,11 +169,17 @@ export default function MonitoringImportWorkbench({
       }
       if (
         typeof payload !== "object" || payload === null ||
+        (payload as Record<string, unknown>).status !== "committed" ||
+        (payload as Record<string, unknown>).batch_id !== preview.batch_id ||
+        (payload as Record<string, unknown>).plan_id !== preview.plan_id ||
+        (payload as Record<string, unknown>).verification_status !== "recorded_unverified" ||
         !Number.isInteger((payload as Record<string, unknown>).imported_observation_count) ||
         ((payload as Record<string, unknown>).imported_observation_count as number) !== selected.length ||
         !Number.isInteger((payload as Record<string, unknown>).version) ||
-        ((payload as Record<string, unknown>).version as number) !== preview.plan_version + 1
-      ) throw new Error("Import commit response does not reconcile with the selected rows and expected plan version.");
+        ((payload as Record<string, unknown>).version as number) !== preview.plan_version + 1 ||
+        typeof (payload as Record<string, unknown>).record_hash !== "string" ||
+        !/^[a-f0-9]{64}$/i.test((payload as Record<string, unknown>).record_hash as string)
+      ) throw new Error("Import commit response does not reconcile with the batch, selected rows, unverified status and expected plan version.");
       const committed = payload as { imported_observation_count: number; version: number };
       setSuccess(`${committed.imported_observation_count} observations appended as unverified. Monitoring plan is now version ${committed.version}.`);
       onImported(preview.plan_id);
