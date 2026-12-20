@@ -190,7 +190,7 @@ The output status is `downloaded_spatially_clipped_pending_source_and_completene
 
 ## Compile OpenStreetMap indicators by planning area
 
-After acquiring the OSM extract, compile descriptive building, road and amenity summaries. This is a separate step from acquisition and requires the exact provisional city boundary used to clip the OSM extract.
+After acquiring the OSM extract, compile descriptive building, road, amenity, land-use and natural-feature summaries. This is a separate step from acquisition and requires the exact provisional city boundary used to clip the OSM extract.
 
 Install the geospatial dependencies:
 
@@ -225,11 +225,13 @@ The report contains:
 - Mapped building count, count per square kilometre, clipped footprint area and footprint share.
 - Mapped road-way count, clipped road length and road length per square kilometre.
 - Mapped amenity count, count per square kilometre and counts by amenity type.
+- Mapped land-use and natural polygon areas by tag value, including area shares. Overlapping source polygons are not dissolved and are not mutually exclusive land-cover classes.
+- An explicit unknown OSM completeness status. A mapped zero is not interpreted as physical absence.
 - Input checksums, OSM base timestamp, retrieval time, source attribution, licence and method descriptions.
 
 Building footprints and road segments are clipped to each planning area before measurement. A feature crossing a planning-area boundary can contribute to more than one area. Amenity features are assigned only when their representative point lies strictly inside one planning area. Points exactly on polygon boundaries are excluded to avoid double assignment. The CSV includes nested amenity counts as JSON text and protects text fields against spreadsheet formula injection.
 
-Every record and the overall report are labelled `review_required`. A zero mapped count does not prove physical absence. Building counts do not measure occupancy or population. Road length does not measure road quality or accessibility. Amenity counts are mapped OSM features, not deduplicated facilities. One real-world place might appear as multiple OSM objects. Counts do not measure service capacity, opening status, quality or travel time. The indicators are not heat-risk, health, equity, priority or intervention-effect estimates. Do not publish rankings from these values.
+Every record and the overall report are labelled `review_required`. A zero mapped count does not prove physical absence. Building counts do not measure occupancy or population. Road length does not measure road quality or accessibility. Amenity counts are mapped OSM features, not deduplicated facilities. One real-world place might appear as multiple OSM objects. Counts do not measure service capacity, opening status, quality or travel time. Land-use and natural polygons do not measure vegetation canopy, tree shade, ecological condition or ground cover. The indicators are not heat-risk, health, equity, priority or intervention-effect estimates. Do not publish rankings from these values.
 
 The output is a research context layer only. Review source completeness, positional accuracy, category definitions, polygon topology and boundary suitability before use. No live OSM download, indicator compilation, tests or deployment have been run during implementation.
 
