@@ -863,3 +863,10 @@ A verified backup is eligible for a separate staged-restore drill. It is not pro
 The browser observation workspace validates the monitoring-plan list before using it. It rejects duplicate plan and indicator IDs, invalid plan versions, missing site/indicator metadata, malformed calendar dates, non-finite observation values, missing source/method text and unsupported verification states. Duplicate observation dates within an indicator are rejected rather than silently rendered as separate measurements. These checks validate response structure and internal consistency; they do not authenticate the source or measurement.
 
 Before offering an audit package as a ZIP download, the browser checks that the response is non-empty and begins with a recognised ZIP local-file, empty-archive or spanning signature. This is a format sanity check only. The package's manifest and integrity report still require the documented independent verifier; a ZIP signature does not establish archive integrity or evidence authenticity.
+
+
+### Browser validation of review history metadata
+
+The observation workspace now validates the nested review record before displaying it. Verified and rejected observations must include the reviewer fields required by the monitoring service. Timezone-aware timestamps, exact evidence-checklist keys, reviewed attachment references, SHA-256 digests, unique attachment IDs and correction-history fields are checked. Correction history is bounded to the service limit and its prior verification status must be recognised.
+
+These browser checks reject malformed response structures. They do not independently verify the server's event hash chain, authenticate reviewer identities, or prove source authenticity or measurement accuracy. The server-side monitoring and audit-package verifiers remain authoritative for persisted history integrity.
