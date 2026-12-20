@@ -58,7 +58,7 @@ function formatTemperature(value: unknown): string {
 export default function WardProfiles() {
   const [boundary, setBoundary] = useState<BoundaryPayload | null>(null);
   const [screening, setScreening] = useState<ScreeningPayload | null>(null);
-  const [screeningUnavailable, setScreeningUnavailable] = useState(false);
+  const [screeningMessage, setScreeningMessage] = useState("Checking for a compiled analytical screening report…");
   const [query, setQuery] = useState("");
   const [failed, setFailed] = useState(false);
 
@@ -74,7 +74,15 @@ export default function WardProfiles() {
     fetch(`${API_BASE}/api/v1/analytical-screening`)
       .then(response => {
         if (response.status === 503 || response.status === 404) {
-          if (active) setScreeningUnavailable(true);
+          if (active) setScreeningMessage("No compiled analytical screening report is published.");
+          return null;
+        }
+        if (response.status === 409) {
+          if (active) setScreeningMessage("The published report uses a different boundary version and has been withheld.");
+          return null;
+        }
+        if (response.status === 422) {
+          if (active) setScreeningMessage("The published screening report failed API validation and has been withheld.");
           return null;
         }
         if (!response.ok) throw new Error("Analytical screening request failed");
@@ -83,7 +91,7 @@ export default function WardProfiles() {
       .then(payload => {
         if (active && payload) setScreening(payload);
       })
-      .catch(() => { if (active) setScreeningUnavailable(true); });
+      .catch(() => { if (active) setScreeningMessage("Analytical screening service is unavailable."); });
     return () => { active = false; };
   }, []);
 
@@ -130,9 +138,7 @@ export default function WardProfiles() {
       <ShieldCheck size={15}/>
       <span>{screening
         ? `Analytical screening report loaded · ${screening.area_count} areas · ${screening.overall_status.replaceAll("_", " ")}`
-        : screeningUnavailable
-          ? "No compiled analytical screening report is published. Source boundary records remain available."
-          : "Checking for a compiled analytical screening report…"}
+        : screeningMessage}
       </span>
     </div>
     <div className="ward-toolbar"><label className="ward-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search ward name or source ID" aria-label="Search wards"/></label><span>{filtered.length} shown</span></div>
