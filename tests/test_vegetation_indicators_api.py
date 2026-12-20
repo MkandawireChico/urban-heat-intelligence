@@ -108,3 +108,20 @@ def test_vegetation_endpoint_rejects_inconsistent_percentiles(monkeypatch, tmp_p
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     assert client.get("/api/v1/vegetation-indicators").status_code == 422
+
+
+def test_vegetation_csv_exports_pixel_support_and_guards_formula_ids(monkeypatch, tmp_path):
+    payload = _payload("0" * 64)
+    payload["records"][0]["area_id"] = "=HYPERLINK(\"https://example.org\")"
+    payload["provenance"]["scene_id"] = "S2A_test_scene"
+    payload["provenance"]["acquired_at"] = "2025-10-01T00:00:00Z"
+    client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
+    payload["provenance"]["boundary_sha256"] = boundary_hash
+    report_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    response = client.get("/api/v1/vegetation-indicators.csv")
+
+    assert response.status_code == 200
+    assert response.headers["x-data-source"] == "Sentinel-2 Level-2A"
+    assert "pixel support" in response.text
+    assert "'=HYPERLINK" in response.text
