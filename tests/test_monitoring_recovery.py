@@ -83,6 +83,80 @@ def test_coordinated_backup_captures_and_verifies_both_stores(
     assert all(item["status"] == "passed" for item in report["checks"])
 
 
+def test_coordinated_manifest_rejects_paths_outside_recovery_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"].append({
+        "path": "../outside.txt", "sha256": "0" * 64, "byte_size": 0,
+    })
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(CoordinatedBackupError, match="Unsafe or invalid"):
+        verify_coordinated_backup(backup)
+
+
+def test_coordinated_manifest_requires_timezone_aware_capture_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["created_at"] = "2026-12-20T10:00:00"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(CoordinatedBackupError, match="must include a timezone"):
+        verify_coordinated_backup(backup)
+
+
+def test_coordinated_manifest_requires_monitoring_database_inventory_entry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"] = [
+        item for item in manifest["files"] if item["path"] != "monitoring.sqlite3"
+    ]
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    assert "monitoring.sqlite3" in result["outer_inventory"]["missing_files"]
+    assert "monitoring.sqlite3" in result["outer_inventory"]["unexpected_files"]
+
+
 def test_coordinated_backup_detects_monitoring_database_tampering(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
