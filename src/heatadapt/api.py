@@ -2455,6 +2455,53 @@ def worldcover_indicators() -> dict[str, Any]:
     return get_worldcover_indicators()
 
 
+@app.get("/api/v1/worldcover-indicators.csv", tags=["spatial"])
+def download_worldcover_indicators_csv() -> Response:
+    """Export class areas and fractions in a spreadsheet-safe long-form CSV."""
+    report = get_worldcover_indicators()
+    fields = [
+        report["area_id_field"], "reference_year", "product_version",
+        "class_code", "class_name", "class_area_km2", "class_fraction",
+        "valid_classified_area_km2", "valid_pixel_count",
+        "unclassified_pixel_count", "polygon_pixel_count",
+        "valid_pixel_fraction", "status",
+    ]
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for record in report["records"]:
+        raw_identifier = str(record[report["area_id_field"]])
+        safe_identifier = "'" + raw_identifier if raw_identifier.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) else raw_identifier
+        for code, class_name in report["class_legend"].items():
+            writer.writerow({
+                report["area_id_field"]: safe_identifier,
+                "reference_year": report["reference_year"],
+                "product_version": report["product_version"],
+                "class_code": code,
+                "class_name": class_name,
+                "class_area_km2": record["class_area_km2"][code],
+                "class_fraction": record["class_fraction"][code],
+                "valid_classified_area_km2": record["valid_classified_area_km2"],
+                "valid_pixel_count": record["valid_pixel_count"],
+                "unclassified_pixel_count": record["unclassified_pixel_count"],
+                "polygon_pixel_count": record["polygon_pixel_count"],
+                "valid_pixel_fraction": record["valid_pixel_fraction"],
+                "status": record["status"],
+            })
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="blantyre_worldcover_2021_class_areas.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Screening-Boundary-SHA256": report["provenance"]["boundary_sha256"],
+            "X-Data-Attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+            "X-Data-Licence": "CC BY 4.0",
+        },
+    )
+
+
 @app.get("/api/v1/vegetation-indicators", tags=["spatial"])
 def vegetation_indicators() -> dict[str, Any]:
     """Return boundary-checked Sentinel-2 NDVI planning-area summaries."""
