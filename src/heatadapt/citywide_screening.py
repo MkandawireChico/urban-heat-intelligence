@@ -46,6 +46,7 @@ def run_citywide_population_weighted_lst(
     report_path: str | Path,
     *,
     minimum_lst_valid_fraction: float,
+    minimum_population_support_fraction: float,
     target_crs: str = "EPSG:32736",
     resolution_m: float = 100.0,
     buffer_m: float = 200.0,
@@ -67,6 +68,11 @@ def run_citywide_population_weighted_lst(
     report_output = Path(report_path)
     if not math.isfinite(minimum_lst_valid_fraction) or not 0 < minimum_lst_valid_fraction <= 1:
         raise ValueError("minimum_lst_valid_fraction must be greater than 0 and at most 1")
+    if (
+        not math.isfinite(minimum_population_support_fraction)
+        or not 0 < minimum_population_support_fraction <= 1
+    ):
+        raise ValueError("minimum_population_support_fraction must be greater than 0 and at most 1")
     if not math.isfinite(resolution_m) or resolution_m <= 0:
         raise ValueError("resolution_m must be finite and positive")
     if not math.isfinite(buffer_m) or buffer_m < 0:
@@ -188,14 +194,23 @@ def run_citywide_population_weighted_lst(
         boundary_file=boundary,
     )
     area_result = area_results[0] if area_results else None
+    population_support = (
+        area_result.get("population_support_fraction")
+        if isinstance(area_result, dict)
+        else None
+    )
+    if not isinstance(population_support, (int, float)) or not math.isfinite(population_support):
+        final_status = "hold_no_valid_citywide_weighted_result"
+    elif population_support < minimum_population_support_fraction:
+        final_status = "hold_insufficient_population_support"
+    elif area_result.get("status") == "review_required":
+        final_status = "review_required"
+    else:
+        final_status = "hold_no_valid_citywide_weighted_result"
     report: dict[str, Any] = {
         "record_type": "provisional_citywide_population_weighted_lst_screen",
         "created_at_utc": datetime.now(UTC).isoformat(),
-        "status": (
-            "review_required"
-            if area_result and area_result.get("status") == "review_required"
-            else "hold_no_valid_citywide_weighted_result"
-        ),
+        "status": final_status,
         "study_area": "Blantyre city-wide provisional extent",
         "boundary": {
             "file": boundary.name,
@@ -230,6 +245,8 @@ def run_citywide_population_weighted_lst(
         },
         "population_alignment": population_alignment,
         "temperature_alignment": lst_alignment,
+        "minimum_lst_valid_fraction": minimum_lst_valid_fraction,
+        "minimum_population_support_fraction": minimum_population_support_fraction,
         "citywide_result": area_result,
         "limitations": [
             "The 2018 World Bank boundary is provisional and is not confirmed as the current legal or planning boundary.",
@@ -264,6 +281,7 @@ def main() -> int:
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--report-output", required=True, type=Path)
     parser.add_argument("--minimum-lst-valid-fraction", type=float, required=True)
+    parser.add_argument("--minimum-population-support-fraction", type=float, required=True)
     parser.add_argument("--target-crs", default="EPSG:32736")
     parser.add_argument("--resolution-m", type=float, default=100.0)
     parser.add_argument("--buffer-m", type=float, default=200.0)
@@ -279,6 +297,7 @@ def main() -> int:
             args.output_dir,
             args.report_output,
             minimum_lst_valid_fraction=args.minimum_lst_valid_fraction,
+            minimum_population_support_fraction=args.minimum_population_support_fraction,
             target_crs=args.target_crs,
             resolution_m=args.resolution_m,
             buffer_m=args.buffer_m,
