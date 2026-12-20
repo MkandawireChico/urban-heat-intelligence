@@ -1178,6 +1178,8 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
         "orphan_metadata_event_attachments": [],
         "objects_intact": 0,
         "object_failures": [],
+        "unreferenced_object_files": [],
+        "unreferenced_object_bytes": 0,
     }
     if inventory["status"] != "verified":
         report["status"] = "hold"
@@ -1217,6 +1219,16 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
     orphan_ids = sorted(set(grouped) - row_ids)
     report["attachment_count"] = len(rows)
     report["orphan_metadata_event_attachments"] = orphan_ids
+    referenced_storage_keys = {row["storage_key"] for row in rows}
+    objects_root = root / "objects"
+    if objects_root.is_dir():
+        for object_path in sorted(objects_root.rglob("*")):
+            if object_path.is_symlink() or not object_path.is_file():
+                continue
+            storage_key = object_path.relative_to(objects_root).as_posix()
+            if storage_key not in referenced_storage_keys:
+                report["unreferenced_object_files"].append(storage_key)
+                report["unreferenced_object_bytes"] += object_path.stat().st_size
     for row in rows:
         chain_status = _metadata_chain_status(row, grouped.get(row["attachment_id"], []))
         if chain_status == "intact":
@@ -1268,6 +1280,8 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
         "attachment_count": report["attachment_count"],
         "attachment_objects_intact": report["objects_intact"],
         "attachment_metadata_chains_intact": report["metadata_chains_intact"],
+        "unreferenced_object_count": len(report["unreferenced_object_files"]),
+        "unreferenced_object_bytes": report["unreferenced_object_bytes"],
         "monitoring_link_status": report["observation_link_assessment"]["status"],
         "monitoring_plans_checked": report["observation_link_assessment"]["monitoring_plans_checked"],
         "monitoring_events_checked": report["observation_link_assessment"]["monitoring_events_checked"],
@@ -1279,6 +1293,7 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
         "The separate monitoring-plan database is read-only and is not included in the evidence backup.",
         "The monitoring snapshot digest identifies checked records and events; it is not a digital signature.",
         "The evidence backup and monitoring database snapshot are captured separately, not as one atomic cross-database transaction.",
+        "Unreferenced object files are reported separately. They are not required by an attachment record and should be reviewed before cleanup.",
         "Concurrent writes between the two captures can create timing differences; repeat assessment during a controlled write freeze before recovery.",
         "A ready status does not prove authenticity, off-site durability or application-level recovery.",
     ]
