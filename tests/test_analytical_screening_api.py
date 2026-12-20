@@ -48,7 +48,6 @@ def test_analytical_screening_api_returns_report_with_matching_boundary(
     monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
     monkeypatch.setattr(api, "get_analytical_screening_path", lambda: report)
 
-    response = api.app.test_client if False else None
     from fastapi.testclient import TestClient
 
     result = TestClient(api.app).get("/api/v1/analytical-screening")
