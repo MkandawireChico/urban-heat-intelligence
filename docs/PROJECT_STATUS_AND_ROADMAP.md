@@ -16,6 +16,8 @@ The screening API serves a compiled report. It does not process raw satellite or
 
 Documentation and frontend changes are still under integrated validation. The pull request remains draft and has not been merged. Data acquisition, raster processing, boundary reconciliation, report compilation, persistent-storage verification, end-to-end testing and production acceptance remain delivery gates. No validated Blantyre heat or population result is claimed by this update.
 
+The Decision Register now validates record envelopes and audit-history structure before use. Its interface supports text search across decision IDs, titles, questions and geography, status filtering, and a spreadsheet-safe CSV export of the current register. Audit-history exports retain explicit integrity and interpretation limitations. These are implemented frontend safeguards; automated verification and production security controls remain pending.
+
 ## 1. Executive status
 
 Urban Heat Intelligence (UHI) is a research and decision-support platform for equitable, locally feasible urban heat adaptation planning. The first study area is Blantyre, Malawi.
