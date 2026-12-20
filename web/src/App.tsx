@@ -135,6 +135,7 @@ type DashboardScreening = {
   area_id_field: string;
   grid: Record<string, unknown>;
   provenance: Record<string, string>;
+  readiness_assessment?: Record<string, unknown> | null;
   records: DashboardScreeningRecord[];
   limitations: string[];
 };
@@ -201,7 +202,9 @@ function Dashboard() {
     </div>
     <div className="bottom-grid">
       <section className="panel principles-panel"><SectionHeading title="Decision principles" detail="How this platform frames adaptation decisions."/><div className="principle-grid"><div><span className="principle-icon blue"><ShieldCheck size={16}/></span><strong>Evidence first</strong><p>Every indicator links to its source, method and limitations.</p></div><div><span className="principle-icon green"><Users size={16}/></span><strong>Equity explicit</strong><p>Show who benefits and who carries the implementation burden.</p></div><div><span className="principle-icon amber"><Trees size={16}/></span><strong>Locally feasible</strong><p>Account for land, water, maintenance and delivery capacity.</p></div></div></section>
-      <section className="panel activity-panel"><SectionHeading title="Recent activity" detail="Project setup and data operations."/><div className="activity-empty"><div className="activity-icon"><Activity size={18}/></div><div><strong>No analysis runs yet</strong><p>Validated datasets and reproducible processing jobs will appear here.</p></div></div></section>
+      <section className="panel activity-panel"><SectionHeading title="Analytical publication" detail="Current compiled screening state."/>
+        {screening ? <div className="activity-empty"><div className="activity-icon"><FileCheck2 size={18}/></div><div><strong>Published screening report available</strong><p>{screening.area_count} planning areas · {reportStatus}. Source hashes and spatial readiness evidence are available in the analytical workspaces.</p><NavLink className="text-button" to="/wards">Review planning areas <ChevronRight size={14}/></NavLink></div></div> : <div className="activity-empty"><div className="activity-icon"><Activity size={18}/></div><div><strong>No compiled report published</strong><p>Validated datasets and reproducible processing outputs will appear here after the analysis pipeline completes.</p></div></div>}
+      </section>
     </div>
     <p className="scientific-note"><AlertCircle size={15}/> Satellite land-surface temperature is not air temperature, indoor temperature or personal heat exposure. No measured cooling or health outcomes are reported by this workspace.</p>
   </>;
