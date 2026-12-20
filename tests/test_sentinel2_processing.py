@@ -20,11 +20,15 @@ def _write_band(path, values, *, dtype="uint16", transform=None):
         dataset.write(array, 1)
 
 
-def _scene(tmp_path):
+def _scene(tmp_path, *, red_offset=0.0, nir_offset=0.0):
     scene_dir = tmp_path / "scene-1"
     scene_dir.mkdir()
     _write_band(scene_dir / "red_b04.tif", [[2000, 2000], [2000, 2000]])
     _write_band(scene_dir / "nir_b08.tif", [[6000, 6000], [6000, 6000]])
+    for filename, offset in (("red_b04.tif", red_offset), ("nir_b08.tif", nir_offset)):
+        with rasterio.open(scene_dir / filename, "r+") as dataset:
+            dataset.scales = (0.0001,)
+            dataset.offsets = (offset,)
     _write_band(scene_dir / "scene_classification_scl.tif", [[4, 9], [6, 3]], dtype="uint8")
     assets = {}
     for key, filename in (
@@ -95,3 +99,16 @@ def test_sentinel2_ndvi_protects_existing_output(tmp_path):
         pass
     else:
         raise AssertionError("Expected existing output to be protected")
+
+
+def test_sentinel2_ndvi_applies_per_band_reflectance_offsets(tmp_path):
+    scene = _scene(tmp_path, red_offset=-0.1, nir_offset=-0.1)
+    output = tmp_path / "ndvi-offset.tif"
+
+    report = process_sentinel2_ndvi(scene, output)
+
+    with rasterio.open(output) as dataset:
+        result = dataset.read(1)
+    assert np.isclose(result[0, 0], (0.5 - 0.1) / (0.1 + 0.5))
+    assert report["source"]["reflectance_metadata"]["B04"] == {"scale": 0.0001, "offset": -0.1}
+    assert report["source"]["reflectance_metadata"]["B08"] == {"scale": 0.0001, "offset": -0.1}
