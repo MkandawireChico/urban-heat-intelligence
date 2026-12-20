@@ -12,6 +12,15 @@ The observation review workspace validates the integrity report type, generated 
 Before a source attachment is downloaded, the browser compares the response checksum header with the registered digest and computes SHA-256 over the downloaded bytes. A mismatch blocks the download. This establishes byte equality with the registered digest, not publisher authenticity, measurement validity or reviewer identity. Retry controls allow operators to reload the report and saved monitoring records after a service failure.
 
 
+
+## Monitoring report snapshots and register validation
+
+The monitoring workspace validates saved plan envelopes before display and export. It checks plan identity, version, record hash, manifest identity, indicator IDs, indicator types and assessment summary totals. Indicator counts, output/outcome counts, indicators with observations and verified-observation counts must reconcile with the returned detail records. Duplicate plan and indicator IDs are rejected.
+
+Audit history is checked for contiguous versions, supported actions, chronological timestamps, unique event hashes, previous-hash continuity and matching plan identity. The final event version and hash must match the selected current record. The API supplies the cryptographic verification result; the browser does not independently recompute canonical event hashes.
+
+The CSV report now uses spreadsheet-safe cell escaping, UTF-8 BOM and CRLF line endings. The JSON snapshot includes currently loaded monitoring plans, alert records and alert reviews, plus the selected plan's loaded audit events, current version and record hash, and API-reported chain verification status. Its scope statement identifies the loaded data included. The export does not infer impact, target attainment or health benefits.
+
 ## Indicator design
 
 Each indicator is classified as an output or an outcome. An output records
