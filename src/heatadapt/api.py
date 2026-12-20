@@ -2510,33 +2510,6 @@ def download_worldcover_indicators_csv() -> Response:
     )
 
 
-@app.get("/api/v1/worldcover-indicators.csv", tags=["spatial"])
-def download_worldcover_indicators_csv() -> Response:
-    """Export the same provenance-checked class-area summary as CSV."""
-    report = get_worldcover_indicators()
-    fields = list(report["records"][0]) if report["records"] else [report["area_id_field"]]
-    buffer = io.StringIO(newline="")
-    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
-    writer.writeheader()
-    for row in report["records"]:
-        writer.writerow({
-            key: json.dumps(value, sort_keys=True) if isinstance(value, (dict, list)) else value
-            for key, value in row.items()
-        })
-    return Response(
-        content=buffer.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="blantyre_worldcover_planning_area_summary.csv"',
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-            "X-Screening-Boundary-SHA256": report["provenance"]["boundary_sha256"],
-            "X-WorldCover-Reference-Year": "2021",
-            "X-WorldCover-Attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
-        },
-    )
-
-
 @app.get("/api/v1/vegetation-indicators", tags=["spatial"])
 def vegetation_indicators() -> dict[str, Any]:
     """Return boundary-checked Sentinel-2 NDVI planning-area summaries."""
