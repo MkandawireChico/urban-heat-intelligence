@@ -152,3 +152,29 @@ def test_vegetation_endpoint_holds_without_planning_area_registration(monkeypatc
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     assert client.get("/api/v1/vegetation-indicators").status_code == 503
+
+
+def test_vegetation_endpoint_rejects_stale_boundary_metadata(monkeypatch, tmp_path):
+    payload = _payload("0" * 64)
+    client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
+    boundary = api.get_boundary_path()
+    sidecar = boundary.with_suffix(boundary.suffix + ".json")
+    sidecar.write_text(json.dumps({"planning_areas": {"output_sha256": "b" * 64}, "revision": 2}), encoding="utf-8")
+    payload["provenance"]["boundary_sha256"] = boundary_hash
+    payload["provenance"]["boundary_metadata_sha256"] = "d" * 64
+    report_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert client.get("/api/v1/vegetation-indicators").status_code == 409
+
+
+def test_vegetation_endpoint_rejects_non_object_boundary_metadata(monkeypatch, tmp_path):
+    payload = _payload("0" * 64)
+    client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
+    boundary = api.get_boundary_path()
+    sidecar = boundary.with_suffix(boundary.suffix + ".json")
+    sidecar.write_text("[]", encoding="utf-8")
+    payload["provenance"]["boundary_sha256"] = boundary_hash
+    payload["provenance"]["boundary_metadata_sha256"] = hashlib.sha256(sidecar.read_bytes()).hexdigest()
+    report_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert client.get("/api/v1/vegetation-indicators").status_code == 422
