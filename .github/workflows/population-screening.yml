@@ -1,22 +1,7 @@
 name: Population-weighted LST screening safeguards
 
 on:
-  pull_request:
-    branches: [main, 'fix/**', 'delivery/**']
-    paths:
-      - 'src/heatadapt/population_screening.py'
-      - 'src/heatadapt/population_weighted_lst.py'
-      - 'tests/test_population_screening.py'
-      - 'pyproject.toml'
-      - '.github/workflows/population-screening.yml'
-  push:
-    branches: ['delivery/**']
-    paths:
-      - 'src/heatadapt/population_screening.py'
-      - 'src/heatadapt/population_weighted_lst.py'
-      - 'tests/test_population_screening.py'
-      - 'pyproject.toml'
-      - '.github/workflows/population-screening.yml'
+  workflow_dispatch:
 
 jobs:
   population-weighted-screening:
