@@ -2,12 +2,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
+from types import SimpleNamespace
 
 import numpy as np
+import pytest
 import rasterio
 from rasterio.transform import from_origin
 
-from heatadapt.worldcover_processing import compile_worldcover_area_summary
+from heatadapt.worldcover_processing import (
+    compile_worldcover_area_summary,
+    download_worldcover_tiles,
+)
 
 
 def _hash(path):
@@ -218,3 +224,29 @@ def test_worldcover_downloader_rejects_non_esa_asset_host(tmp_path):
         assert "official unsigned ESA" in str(error)
     else:
         raise AssertionError("Non-ESA tile URLs must be rejected")
+
+
+def test_worldcover_download_rejects_unsafe_item_id(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "planetary_computer", SimpleNamespace(sign=lambda href: href))
+    discovery = tmp_path / "discovery.json"
+    discovery.write_text(json.dumps({
+        "record_type": "esa_worldcover_stac_tile_discovery",
+        "status": "tile_metadata_discovered_pending_download_and_pixel_review",
+        "tiles": [{"item_id": "../outside", "map_asset": "https://ai4edataeuwest.blob.core.windows.net/esa-worldcover/map.tif"}],
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="unsafe"):
+        download_worldcover_tiles(discovery, tmp_path / "tiles")
+
+
+def test_worldcover_download_rejects_unexpected_storage_host(monkeypatch, tmp_path):
+    monkeypatch.setitem(sys.modules, "planetary_computer", SimpleNamespace(sign=lambda href: href))
+    discovery = tmp_path / "discovery.json"
+    discovery.write_text(json.dumps({
+        "record_type": "esa_worldcover_stac_tile_discovery",
+        "status": "tile_metadata_discovered_pending_download_and_pixel_review",
+        "tiles": [{"item_id": "ESA_WorldCover_tile", "map_asset": "https://example.org/map.tif"}],
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="expected Planetary Computer"):
+        download_worldcover_tiles(discovery, tmp_path / "tiles")
