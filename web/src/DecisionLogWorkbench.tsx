@@ -27,6 +27,52 @@ type AuditEquityItem = { analysis_run_id?: string; result?: { metric_id?: string
 type AuditScenarioItem = { analysis_run_id?: string; result?: { scenario_count?: number; results?: unknown[] } };
 type History = { decision_id: string; verified: boolean; events: { version: number; action: string; event_hash: string; recorded_at: string; record: DecisionRecord }[] };
 
+function validateDecisionHistory(value: unknown, expectedDecisionId: string): History {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("The decision history API returned an invalid response.");
+  }
+  const candidate = value as Record<string, unknown>;
+  if (
+    candidate.decision_id !== expectedDecisionId ||
+    typeof candidate.verified !== "boolean" ||
+    !Array.isArray(candidate.events) ||
+    candidate.events.length === 0
+  ) {
+    throw new Error("The decision history response is missing required integrity or event data.");
+  }
+  const seenHashes = new Set<string>();
+  let previousVersion = 0;
+  let previousTimestamp = Number.NEGATIVE_INFINITY;
+  const events = candidate.events.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null) {
+      throw new Error(`Audit event ${index + 1} is invalid.`);
+    }
+    const event = entry as Record<string, unknown>;
+    const timestamp = typeof event.recorded_at === "string" ? Date.parse(event.recorded_at) : Number.NaN;
+    if (
+      !Number.isInteger(event.version) ||
+      (event.version as number) <= previousVersion ||
+      typeof event.action !== "string" || !event.action.trim() ||
+      typeof event.event_hash !== "string" || !/^[a-f0-9]{64}$/i.test(event.event_hash) ||
+      seenHashes.has(event.event_hash) ||
+      !Number.isFinite(timestamp) || timestamp < previousTimestamp ||
+      typeof event.record !== "object" || event.record === null ||
+      (event.record as Record<string, unknown>).decision_id !== expectedDecisionId
+    ) {
+      throw new Error(`Audit event ${index + 1} has invalid, duplicated or out-of-order history data.`);
+    }
+    previousVersion = event.version as number;
+    previousTimestamp = timestamp;
+    seenHashes.add(event.event_hash);
+    return event as unknown as History["events"][number];
+  });
+  return {
+    decision_id: expectedDecisionId,
+    verified: candidate.verified,
+    events,
+  };
+}
+
 function getAuditAttachments(record: DecisionRecord) {
   const parameters = record.method.parameters;
   const rawScenario = parameters.scenario_sensitivity;
@@ -132,7 +178,8 @@ export default function DecisionLogWorkbench() {
     try {
       const response = await fetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}/history`);
       if (!response.ok) throw new Error("Decision history is unavailable.");
-      const loadedHistory = await response.json() as History;
+      const body = await response.json() as unknown;
+      const loadedHistory = validateDecisionHistory(body, decisionId);
       if (requestId === historyRequestId.current) setHistory(loadedHistory);
     } catch (caught) {
       if (requestId === historyRequestId.current) {
