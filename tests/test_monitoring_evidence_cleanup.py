@@ -301,6 +301,32 @@ def test_backup_recovery_assessment_checks_objects_and_metadata_chains(tmp_path,
 
 
 
+
+def test_backup_recovery_reports_unreferenced_object_files(tmp_path, monkeypatch):
+    from heatadapt.monitoring_evidence import (
+        assess_evidence_backup_recovery, create_evidence_backup,
+    )
+
+    root = tmp_path / "live-evidence"
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(root))
+    orphan = root / "objects" / "aa" / ("aa" * 32)
+    orphan.parent.mkdir(parents=True)
+    orphan.write_bytes(b"leftover object without metadata")
+
+    create_evidence_backup(tmp_path / "backup")
+    report = assess_evidence_backup_recovery(tmp_path / "backup")
+
+    assert report["status"] == "ready_for_staged_restore"
+    assert report["attachment_count"] == 0
+    assert report["unreferenced_object_files"] == [
+        "aa/" + ("aa" * 32)
+    ]
+    assert report["unreferenced_object_bytes"] == len(
+        b"leftover object without metadata"
+    )
+    assert report["recovery_summary"]["unreferenced_object_count"] == 1
+
+
 def test_restore_rejects_database_missing_metadata_event_table_even_with_valid_backup_manifest(
     tmp_path, monkeypatch,
 ):
