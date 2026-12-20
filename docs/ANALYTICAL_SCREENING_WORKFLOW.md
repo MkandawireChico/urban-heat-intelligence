@@ -168,3 +168,6 @@ The processor rejects non-finite metadata and non-positive scale factors. The ND
 SCL classes 0, 1, 2, 3, 7, 8, 9, 10 and 11 are excluded. The processor retains classes 4, 5 and 6. SCL is aligned to the B04/B08 grid with nearest-neighbour resampling. The output remains a single-scene vegetation-greenness index, not canopy cover, shade, cooling, land-cover classification or heat risk.
 
 The reflectance metadata change has a contract test for non-zero per-band offsets. Tests have not been executed in this development phase.
+
+
+The NDVI API validates the valid-pixel count against polygon support, checks the valid-pixel fraction, requires empty statistics for zero-valid-pixel records, and enforces ordered p10, median and p90 values. The CSV export at `GET /api/v1/vegetation-indicators.csv` preserves NDVI summary statistics, pixel support, scene ID, acquisition time and boundary checksum. The spatial map links to this export whenever a vegetation summary is published.
