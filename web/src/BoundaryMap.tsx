@@ -19,11 +19,36 @@ type BoundaryPayload = {
   bounds_wgs84: [number, number, number, number] | null;
   geojson: FeatureCollection | null;
 };
+type ScreeningRecord = {
+  [key: string]: unknown;
+};
+type ScreeningPayload = {
+  area_id_field: string;
+  records: ScreeningRecord[];
+  limitations: string[];
+};
+type MetricKey =
+  | "boundary"
+  | "lst_mean_celsius"
+  | "population_estimate_people"
+  | "population_weighted_lst_celsius";
 
+const METRICS: { value: MetricKey; label: string }[] = [
+  { value: "boundary", label: "Boundary only" },
+  { value: "lst_mean_celsius", label: "Mean surface temperature" },
+  { value: "population_estimate_people", label: "Modelled population" },
+  { value: "population_weighted_lst_celsius", label: "Population-weighted LST" },
+];
+const COLORS = ["#dbeafe", "#bfdbfe", "#93c5fd", "#60a5fa", "#2563eb"];
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const WIDTH = 720;
 const HEIGHT = 390;
 const PADDING = 34;
+
+function sourceValue(properties: Record<string, unknown> | null, key: string): string | null {
+  const value = properties?.[key];
+  return typeof value === "string" || typeof value === "number" ? String(value) : null;
+}
 
 function ringsForFeature(geometry: BoundaryGeometry): Position[][] {
   return geometry.type === "Polygon"
@@ -57,9 +82,19 @@ function geometryPath(geometry: BoundaryGeometry, bounds: [number, number, numbe
   }).join(" ");
 }
 
-export default function BoundaryMap() {
+function displayValue(value: number, metric: MetricKey): string {
+  const formatted = new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(value);
+  return metric === "lst_mean_celsius" || metric === "population_weighted_lst_celsius"
+    ? `${formatted} °C`
+    : formatted;
+}
+
+export default function BoundaryMap({ initialMetric = "boundary" }: { initialMetric?: MetricKey }) {
   const [boundary, setBoundary] = useState<BoundaryPayload | null>(null);
+  const [screening, setScreening] = useState<ScreeningPayload | null>(null);
+  const [metric, setMetric] = useState<MetricKey>(initialMetric);
   const [failed, setFailed] = useState(false);
+  const [screeningMessage, setScreeningMessage] = useState("Analytical indicator layers are not published.");
 
   useEffect(() => {
     let active = true;
@@ -70,15 +105,70 @@ export default function BoundaryMap() {
       })
       .then(payload => { if (active) setBoundary(payload); })
       .catch(() => { if (active) setFailed(true); });
+    fetch(`${API_BASE}/api/v1/analytical-screening`)
+      .then(async response => {
+        if (response.status === 503 || response.status === 404) {
+          if (active) setScreeningMessage("No compiled indicator report is published.");
+          return null;
+        }
+        if (response.status === 409) {
+          if (active) setScreeningMessage("Indicator report withheld because its boundary version is stale.");
+          return null;
+        }
+        if (!response.ok) throw new Error("Analytical indicator report failed validation.");
+        return response.json() as Promise<ScreeningPayload>;
+      })
+      .then(payload => { if (active && payload) setScreening(payload); })
+      .catch(error => {
+        if (active) setScreeningMessage(error instanceof Error ? error.message : "Indicator report unavailable.");
+      });
     return () => { active = false; };
   }, []);
 
-  const paths = useMemo(() => {
-    if (!boundary?.geojson || !boundary.bounds_wgs84) return [];
-    return boundary.geojson.features.map(feature => geometryPath(feature.geometry, boundary.bounds_wgs84!));
-  }, [boundary]);
+  const recordsByArea = useMemo(() => {
+    const records = new Map<string, ScreeningRecord>();
+    for (const record of screening?.records ?? []) {
+      const identifier = record[screening?.area_id_field ?? ""];
+      if (typeof identifier === "string") records.set(identifier, record);
+    }
+    return records;
+  }, [screening]);
 
-  const available = boundary?.status === "available" && paths.length > 0;
+  const features = useMemo(() => {
+    if (!boundary?.geojson || !boundary.bounds_wgs84) return [];
+    return boundary.geojson.features.map(feature => {
+      const areaId = sourceValue(
+        feature.properties,
+        screening?.area_id_field ?? "ID_",
+      ) ?? sourceValue(feature.properties, "ID_");
+      const record = areaId ? recordsByArea.get(areaId) : undefined;
+      const rawValue = metric === "boundary" ? null : record?.[metric];
+      const value = typeof rawValue === "number" && Number.isFinite(rawValue)
+        ? rawValue
+        : null;
+      return {
+        path: geometryPath(feature.geometry, boundary.bounds_wgs84!),
+        areaId,
+        value,
+        name: sourceValue(feature.properties, "TA_NAME") ?? sourceValue(feature.properties, "NAME1_"),
+      };
+    });
+  }, [boundary, metric, recordsByArea, screening]);
+
+  const validValues = features.flatMap(feature => feature.value === null ? [] : [feature.value]);
+  const minimum = validValues.length ? Math.min(...validValues) : null;
+  const maximum = validValues.length ? Math.max(...validValues) : null;
+  const available = boundary?.status === "available" && features.length > 0;
+  const metricActive = metric !== "boundary" && screening !== null && validValues.length > 0;
+
+  function fillFor(value: number | null): string {
+    if (metric === "boundary") return "#dceafb";
+    if (value === null || minimum === null || maximum === null) return "#f1f5f9";
+    const ratio = maximum === minimum ? 0.5 : (value - minimum) / (maximum - minimum);
+    const index = Math.min(COLORS.length - 1, Math.floor(ratio * COLORS.length));
+    return COLORS[index];
+  }
+
   return <div className="map-panel">
     <div className="map-toolbar">
       <div className="map-toolbar-title"><Globe2 size={16}/><span>Blantyre spatial overview</span>
@@ -86,15 +176,28 @@ export default function BoundaryMap() {
           <span className="status-dot"/>{available ? "Provisional boundary" : "Geometry unavailable"}
         </span>
       </div>
-      <button className="icon-button" aria-label="Map layer information" title="Boundary layer only" disabled><Layers3 size={17}/></button>
+      {screening && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
+        {METRICS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select></label>}
+      {!screening && <span className="map-layer-pending" title={screeningMessage}><Layers3 size={14}/> Indicators pending</span>}
     </div>
-    {available ? <div className="boundary-map-canvas" role="img" aria-label="Provisional Blantyre ward boundary polygons">
+    {available ? <div className="boundary-map-canvas" role="img" aria-label={metricActive ? `Provisional Blantyre polygon map showing ${METRICS.find(item => item.value === metric)?.label}` : "Provisional Blantyre study-area polygon boundaries"}>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid meet">
         <defs><pattern id="boundary-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M 36 0 L 0 0 0 36" fill="none" stroke="#e9eef5" strokeWidth="1"/></pattern></defs>
         <rect width={WIDTH} height={HEIGHT} fill="url(#boundary-grid)"/>
-        {paths.map((path, index) => <path key={index} d={path} fill="#dceafb" fillOpacity=".8" stroke="#3977b9" strokeWidth="1.35" vectorEffect="non-scaling-stroke" fillRule="evenodd"/>)}
+        {features.map((feature, index) => <path key={feature.areaId ?? index} d={feature.path} fill={fillFor(feature.value)} fillOpacity=".88" stroke="#3977b9" strokeWidth="1.35" vectorEffect="non-scaling-stroke" fillRule="evenodd">
+          <title>{feature.name ?? feature.areaId ?? `Source feature ${index + 1}`}: {feature.value === null ? "No valid indicator value" : displayValue(feature.value, metric)}</title>
+        </path>)}
       </svg>
-      <div className="boundary-map-legend"><span/><div><strong>Ward boundaries</strong><small>{boundary.feature_count} features · provisional source</small></div></div>
+      <div className="boundary-map-legend">
+        <span className={metricActive ? "boundary-map-gradient" : ""}/>
+        <div><strong>{metricActive ? METRICS.find(item => item.value === metric)?.label : "Source polygons"}</strong>
+          <small>{metricActive && minimum !== null && maximum !== null
+            ? `${displayValue(minimum, metric)} to ${displayValue(maximum, metric)} · relative range`
+            : `${boundary.feature_count} features · provisional source`}</small>
+        </div>
+        {metricActive && <span className="boundary-map-missing">Grey: no data</span>}
+      </div>
     </div> : <div className="map-empty">
       <div className="map-grid"/>
       <div className="map-empty-content">
@@ -109,5 +212,6 @@ export default function BoundaryMap() {
       <span><Info size={13}/>{available ? boundary.authority_note : "No spatial geometry is currently rendered."}</span>
       <span>{available ? <a href={boundary.source_url} target="_blank" rel="noreferrer">Source record</a> : "Blantyre, Malawi"}</span>
     </div>
+    {metricActive && <p className="map-indicator-caveat">Relative colour scale only. Values are descriptive screening indicators, not heat-risk classes or priority rankings.</p>}
   </div>;
 }
