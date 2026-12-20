@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Database, ExternalLink, Search } from "lucide-react";
+import { AlertCircle, Database, Download, ExternalLink, Search } from "lucide-react";
 
 type DatasetStatus = "planned" | "assessed" | "downloaded" | "verified" | "rejected";
 type DatasetRecord = {
@@ -61,11 +61,48 @@ export default function DatasetRegister() {
     });
   }, [records, query, status]);
 
+  const counts = useMemo(() => ({
+    planned: records.filter(record => record.status === "planned").length,
+    assessed: records.filter(record => record.status === "assessed").length,
+    downloaded: records.filter(record => record.status === "downloaded").length,
+    verified: records.filter(record => record.status === "verified").length,
+    rejected: records.filter(record => record.status === "rejected").length,
+  }), [records]);
+
+  function exportRegister() {
+    const columns: (keyof DatasetRecord)[] = [
+      "dataset_id", "title", "provider", "source_url", "licence",
+      "spatial_resolution", "temporal_coverage", "intended_use", "limitations", "status",
+    ];
+    const quote = (value: unknown) => {
+      const text = String(value ?? "");
+      return /[",\\r\\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+    };
+    const csv = [
+      columns.join(","),
+      ...filtered.map(record => columns.map(column => quote(record[column])).join(",")),
+    ].join("\\r\\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "urban-heat-intelligence-data-register.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   return <section className="panel data-table-panel">
     <div className="dataset-register-heading">
       <div><h2>Source register</h2><p>Provenance, intended use, limitations and acquisition status.</p></div>
-      <span className="dataset-total"><Database size={14}/>{records.length} registered</span>
+      <div className="dataset-heading-actions"><span className="dataset-total"><Database size={14}/>{records.length} registered</span><button className="dataset-export-button" onClick={exportRegister} disabled={loading || failed || filtered.length === 0}><Download size={14}/> Export filtered CSV</button></div>
     </div>
+    {!loading && !failed && <div className="dataset-status-summary">
+      <span><strong>{counts.verified}</strong> verified</span>
+      <span><strong>{counts.downloaded}</strong> downloaded</span>
+      <span><strong>{counts.assessed}</strong> assessed</span>
+      <span><strong>{counts.planned}</strong> planned</span>
+      <span><strong>{counts.rejected}</strong> rejected</span>
+    </div>}
     <div className="dataset-toolbar">
       <label className="dataset-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search sources, providers or intended use" aria-label="Search dataset register"/></label>
       <label className="dataset-filter"><span>Status</span><select value={status} onChange={event => setStatus(event.target.value as "all" | DatasetStatus)} aria-label="Filter datasets by status"><option value="all">All statuses</option><option value="planned">Not retrieved</option><option value="assessed">Assessed</option><option value="downloaded">Downloaded</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>
