@@ -8,6 +8,11 @@
 
 > This document is the project-level source of truth for delivery status and remaining work. It distinguishes implemented code, deployed infrastructure, verified behaviour, pending data acquisition and future deliverables. A feature appearing in the repository does not mean its outputs have been validated for Blantyre.
 
+
+### Monitoring and decision cross-links
+
+Monitoring plans now resolve an optional decision ID against the current decision-register record. Save-time checks include identity, record version/hash, boundary-version consistency and evidence-link IDs. Decision-register cards display monitoring plans referencing each decision. Monitoring JSON snapshots preserve the resolved decision version/hash and distinguish matched from unmatched evidence references. Feasibility assessment IDs remain operator-supplied references and are explicitly marked unverified because no persistent feasibility lookup or audit endpoint exists yet. Runtime checks remain pending.
+
 ## Delivery update: 20 December 2026
 ### Monitoring report and audit validation
 
