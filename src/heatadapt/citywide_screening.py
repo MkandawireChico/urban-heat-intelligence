@@ -92,13 +92,17 @@ def run_citywide_population_weighted_lst(
 
     population_sidecar = _load_json(population_metadata, "Population metadata")
     population_info = population_sidecar.get("metadata")
+    population_request = population_sidecar.get("request")
     if (
         not isinstance(population_info, dict)
         or population_info.get("file_sha256") != _sha256(population)
     ):
         raise ValueError("Population metadata checksum does not match population raster")
-    if population_sidecar.get("request", {}).get("layer") != "population":
+    if not isinstance(population_request, dict) or population_request.get("layer") != "population":
         raise ValueError("Population sidecar must identify a population layer")
+    boundary_source = boundary_metadata.get("source")
+    if not isinstance(boundary_source, dict):
+        raise ValueError("Boundary metadata must identify its source")
     source_boundary = population_sidecar.get("source_boundary")
     if (
         not isinstance(source_boundary, dict)
@@ -121,9 +125,20 @@ def run_citywide_population_weighted_lst(
         raise ValueError("Composite report checksum does not match median LST raster")
 
     output_root.mkdir(parents=True, exist_ok=True)
-    grid_path = output_root / "blantyre_analysis_grid_100m.tif"
-    aligned_population_path = output_root / "worldpop_aligned_100m.tif"
-    aligned_lst_path = output_root / "landsat_lst_aligned_100m.tif"
+    grid_path = output_root / f"blantyre_analysis_grid_{int(resolution_m)}m.tif"
+    aligned_population_path = output_root / f"worldpop_aligned_{int(resolution_m)}m.tif"
+    aligned_lst_path = output_root / f"landsat_lst_aligned_{int(resolution_m)}m.tif"
+    generated_paths = {
+        grid_path.resolve(),
+        grid_path.with_suffix(grid_path.suffix + ".json").resolve(),
+        aligned_population_path.resolve(),
+        aligned_population_path.with_suffix(aligned_population_path.suffix + ".json").resolve(),
+        aligned_lst_path.resolve(),
+        aligned_lst_path.with_name(f"{aligned_lst_path.stem}_valid_fraction{aligned_lst_path.suffix}").resolve(),
+        aligned_lst_path.with_suffix(aligned_lst_path.suffix + ".json").resolve(),
+    }
+    if report_output.resolve() in generated_paths:
+        raise ValueError("Report output must differ from all generated raster and sidecar paths")
 
     grid_report = create_analysis_grid(
         boundary,
@@ -154,6 +169,7 @@ def run_citywide_population_weighted_lst(
     areas = areas.loc[areas.geometry.notna() & ~areas.geometry.is_empty].copy()
     if areas.empty:
         raise ValueError("Provisional boundary has no usable polygon geometry")
+    areas = areas.dissolve().reset_index(drop=True)
     areas["study_area_id"] = "blantyre_city_2018_provisional"
     aligned_population_metadata = aligned_population_path.with_suffix(
         aligned_population_path.suffix + ".json"
@@ -181,14 +197,14 @@ def run_citywide_population_weighted_lst(
             "sha256": _sha256(boundary),
             "source": boundary_metadata.get("source"),
             "status": boundary_metadata.get("status"),
-            "feature_count": boundary_metadata.get("source", {}).get("feature_count"),
+            "feature_count": boundary_source.get("feature_count"),
         },
         "population": {
             "file": population.name,
             "sha256": _sha256(population),
             "metadata_file": population_metadata.name,
             "data_source": population_info.get("data_source"),
-            "year": population_sidecar.get("request", {}).get("year"),
+            "year": population_request.get("year"),
             "interpretation": "modelled population estimates, not census counts",
         },
         "temperature": {
