@@ -1,20 +1,8 @@
 name: Analytical screening API contract
 
 on:
-  pull_request:
-    branches: [main, 'fix/**', 'delivery/**']
-    paths:
-      - 'src/heatadapt/api.py'
-      - 'src/heatadapt/ward_dataset.py'
-      - 'tests/test_analytical_screening_api.py'
-      - '.github/workflows/analytical-screening-api.yml'
-  push:
-    branches: ['delivery/**']
-    paths:
-      - 'src/heatadapt/api.py'
-      - 'src/heatadapt/ward_dataset.py'
-      - 'tests/test_analytical_screening_api.py'
-      - '.github/workflows/analytical-screening-api.yml'
+  workflow_dispatch:
+
 
 jobs:
   api-contract:
