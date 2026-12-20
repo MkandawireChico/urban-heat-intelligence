@@ -27,6 +27,7 @@ $populationPath = Join-Path $rawDir "worldpop_blantyre_$($PopulationYear)_100m.t
 $scenePath = Join-Path $rawDir "landsat_scene_discovery_$($LandsatStart)_$($LandsatEnd).json"
 $selectionPath = Join-Path $processedDir "landsat_scene_selection_$($LandsatStart)_$($LandsatEnd).json"
 $sentinel2Path = Join-Path $rawDir "sentinel2_scene_discovery_$($LandsatStart)_$($LandsatEnd).json"
+$worldcoverPath = Join-Path $rawDir "esa_worldcover_2021_tile_discovery.json"
 $residentialLocationsDir = Join-Path $rawDir "blantyre_residential_locations"
 $residentialReviewDir = Join-Path $processedDir "residential_locations_boundary_review"
 
@@ -36,12 +37,14 @@ $selector = Get-Command "heatadapt-select-landsat-scenes" -ErrorAction SilentlyC
 $residentialAcquirer = Get-Command "heatadapt-acquire-residential-locations" -ErrorAction SilentlyContinue
 $residentialReviewer = Get-Command "heatadapt-review-residential-geography" -ErrorAction SilentlyContinue
 $sentinel2Discoverer = Get-Command "heatadapt-discover-sentinel2" -ErrorAction SilentlyContinue
+$worldcoverDiscoverer = Get-Command "heatadapt-discover-worldcover" -ErrorAction SilentlyContinue
 if (-not $python) { throw "Python was not found. Activate the project virtual environment first." }
 if (-not $intake) { throw "heatadapt-data-intake was not found. Install the project geo extra first." }
 if (-not $selector) { throw "heatadapt-select-landsat-scenes was not found. Install the project scene-selection command first." }
 if (-not $residentialAcquirer) { throw "heatadapt-acquire-residential-locations was not found. Install the project package first." }
 if (-not $residentialReviewer) { throw "heatadapt-review-residential-geography was not found. Install the project package first." }
 if (-not $sentinel2Discoverer) { throw "heatadapt-discover-sentinel2 was not found. Install the project package first." }
+if (-not $worldcoverDiscoverer) { throw "heatadapt-discover-worldcover was not found. Install the project package first." }
 if ($MinimumSceneCount -lt 2) { throw "MinimumSceneCount must be at least 2." }
 if (-not $AllowedPlatforms -or $AllowedPlatforms.Count -eq 0) { throw "At least one Landsat platform is required." }
 if (-not $TargetMonths -or $TargetMonths.Count -eq 0 -or ($TargetMonths | Where-Object { $_ -lt 1 -or $_ -gt 12 })) { throw "TargetMonths must contain calendar months from 1 to 12." }
@@ -141,6 +144,16 @@ try {
     ) + $overwriteArgs
     & $sentinel2Discoverer.Source @sentinel2Args
     if ($LASTEXITCODE -ne 0) { throw "Sentinel-2 discovery failed with exit code $LASTEXITCODE." }
+
+    Write-Host "Discovering ESA WorldCover 2021 10 m land-cover tiles..."
+    $worldcoverArgs = @(
+        "--boundary", $boundaryPath,
+        "--year", "2021",
+        "--limit", "100",
+        "--output", $worldcoverPath
+    ) + $overwriteArgs
+    & $worldcoverDiscoverer.Source @worldcoverArgs
+    if ($LASTEXITCODE -ne 0) { throw "ESA WorldCover discovery failed with exit code $LASTEXITCODE." }
 } finally {
     Pop-Location
 }
@@ -153,6 +166,7 @@ Write-Host "Population raster: $populationPath"
 Write-Host "Landsat discovery: $scenePath"
 Write-Host "Landsat selection: $selectionPath"
 Write-Host "Sentinel-2 discovery: $sentinel2Path"
+Write-Host "ESA WorldCover tile discovery: $worldcoverPath"
 Write-Host "Residential locations: $residentialLocationsDir"
 Write-Host "Residential geography review: $residentialReviewDir"
 Write-Host "All data outputs remain local and are not committed to Git."
