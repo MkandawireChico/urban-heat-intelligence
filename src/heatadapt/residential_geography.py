@@ -47,7 +47,9 @@ def review_residential_geography(
     from shapely.ops import unary_union
 
     source_root = Path(source_dir)
-    source_manifest_path = source_root / "blantyre_residential_locations_zenodo_15487740.manifest.json"
+    source_manifest_path = (
+        source_root / "blantyre_residential_locations_zenodo_15487740.manifest.json"
+    )
     boundary = Path(boundary_path)
     boundary_metadata_file = Path(boundary_metadata_path)
     output_root = Path(output_dir)
@@ -79,15 +81,31 @@ def review_residential_geography(
         raise ValueError("Residential source filename must not contain a directory path")
     boundary_metadata = _read_json(boundary_metadata_file)
     if source_manifest.get("status") != EXPECTED_SOURCE_STATUS:
-        raise ValueError("Residential source manifest is not structurally validated for geographic review")
+        raise ValueError(
+            "Residential source manifest is not structurally validated for geographic review"
+        )
     source_validation = source_manifest.get("validation")
-    source_geojson_validation = source_validation.get("geojson") if isinstance(source_validation, dict) else None
-    if not isinstance(source_geojson_validation, dict) or source_geojson_validation.get("coordinate_reference_system") != "EPSG:4326 (as described by the publication)":
-        raise ValueError("Residential source manifest does not declare the expected WGS84 coordinate reference system")
+    source_geojson_validation = (
+        source_validation.get("geojson")
+        if isinstance(source_validation, dict)
+        else None
+    )
+    if (
+        not isinstance(source_geojson_validation, dict)
+        or source_geojson_validation.get("coordinate_reference_system")
+        != "EPSG:4326 (as described by the publication)"
+    ):
+        raise ValueError(
+            "Residential source manifest does not declare the expected WGS84 coordinate reference system"
+        )
     if source_file_metadata.get("sha256") != _sha256(source_path):
-        raise ValueError("Residential source GeoJSON checksum does not match its acquisition manifest")
+        raise ValueError(
+            "Residential source GeoJSON checksum does not match its acquisition manifest"
+        )
     if boundary_metadata.get("status") != EXPECTED_BOUNDARY_STATUS:
-        raise ValueError("Boundary metadata does not identify the expected provisional boundary status")
+        raise ValueError(
+            "Boundary metadata does not identify the expected provisional boundary status"
+        )
     boundary_source = boundary_metadata.get("source")
     if not isinstance(boundary_source, dict):
         raise ValueError("Boundary metadata has no valid source details")
@@ -99,7 +117,10 @@ def review_residential_geography(
 
     source_document = _read_json(source_path)
     boundary_document = _read_json(boundary)
-    if source_document.get("type") != "FeatureCollection" or boundary_document.get("type") != "FeatureCollection":
+    if (
+        source_document.get("type") != "FeatureCollection"
+        or boundary_document.get("type") != "FeatureCollection"
+    ):
         raise ValueError("Source and boundary files must be GeoJSON FeatureCollections")
     source_features = source_document.get("features")
     boundary_features = boundary_document.get("features")
@@ -114,7 +135,11 @@ def review_residential_geography(
         if not isinstance(geometry, dict):
             raise ValueError(f"Boundary feature {index} has no geometry")
         candidate = shape(geometry)
-        if candidate.geom_type not in {"Polygon", "MultiPolygon"} or candidate.is_empty or not candidate.is_valid:
+        if (
+            candidate.geom_type not in {"Polygon", "MultiPolygon"}
+            or candidate.is_empty
+            or not candidate.is_valid
+        ):
             raise ValueError(f"Boundary feature {index} is not a valid polygon geometry")
         boundary_geometries.append(candidate)
     city_geometry = unary_union(boundary_geometries)
@@ -142,10 +167,18 @@ def review_residential_geography(
         ):
             raise ValueError(f"Residential feature {index} has non-numeric coordinates")
         point = Point(longitude, latitude)
-        if point.is_empty or not point.is_valid or not (-180 <= longitude <= 180 and -90 <= latitude <= 90):
+        if (
+            point.is_empty
+            or not point.is_valid
+            or not (-180 <= longitude <= 180 and -90 <= latitude <= 90)
+        ):
             raise ValueError(f"Residential feature {index} has invalid WGS84 coordinates")
 
-        relation = "inside_provisional_city_outline" if city_geometry.covers(point) else "outside_provisional_city_outline"
+        relation = (
+            "inside_provisional_city_outline"
+            if city_geometry.covers(point)
+            else "outside_provisional_city_outline"
+        )
         properties = feature.get("properties")
         if not isinstance(properties, dict):
             properties = {}
@@ -178,7 +211,10 @@ def review_residential_geography(
     city_document = {**source_document, "features": city_features}
     temporary_outputs: list[tuple[Path, Path]] = []
     try:
-        for target, document in ((classified_path, classified_document), (city_only_path, city_document)):
+        for target, document in (
+            (classified_path, classified_document),
+            (city_only_path, city_document),
+        ):
             temporary = target.with_suffix(target.suffix + ".tmp")
             temporary.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             temporary_outputs.append((temporary, target))
@@ -200,7 +236,9 @@ def review_residential_geography(
                 "dissolved_area_km2": processing.get("area_km2_equal_area_epsg6933"),
             },
             "classification": {
-                "method": "Point-in-polygon using polygon covers; boundary-edge points are classified inside",
+                "method": (
+                    "Point-in-polygon using polygon covers; boundary-edge points are classified inside"
+                ),
                 "crs": "EPSG:4326",
                 "source_point_count": len(source_features),
                 "inside_provisional_city_outline": inside_count,
@@ -212,17 +250,36 @@ def review_residential_geography(
                 "inside_points": city_only_path.name,
             },
             "interpretation_limits": [
-                "The boundary is a dissolved 2018 World Bank extent and is provisional, not a confirmed current legal or planning boundary.",
-                "Inside/outside classification is a spatial comparison, not confirmation of official city settlement status.",
-                "The source points are landmarks within residential areas, not settlement polygons, population counts or heat observations.",
-                "The source dataset is not a complete settlement census; do not infer absence of settlements from missing points.",
-                "No ward assignment, population allocation, heat-risk classification or policy ranking is performed.",
+                (
+                    "The boundary is a dissolved 2018 World Bank extent and is provisional, "
+                    "not a confirmed current legal or planning boundary."
+                ),
+                (
+                    "Inside/outside classification is a spatial comparison, not confirmation " 
+                    "of official city settlement status."
+                ),
+                (
+                    "The source points are landmarks within residential areas, not settlement " 
+                    "polygons, population counts or heat observations."
+                ),
+                (
+                    "The source dataset is not a complete settlement census; do not infer " 
+                    "absence of settlements from missing points."
+                ),
+                (
+                    "No ward assignment, population allocation, heat-risk classification " 
+                    "or policy ranking is performed."
+                ),
                 "The original district-wide source files are not modified.",
             ],
             "status": "geographic_review_completed_using_provisional_boundary",
         }
-        classified_temporary = next(temp for temp, target in temporary_outputs if target == classified_path)
-        city_temporary = next(temp for temp, target in temporary_outputs if target == city_only_path)
+        classified_temporary = next(
+            temp for temp, target in temporary_outputs if target == classified_path
+        )
+        city_temporary = next(
+            temp for temp, target in temporary_outputs if target == city_only_path
+        )
         report["outputs"]["all_points_sha256"] = _sha256(classified_temporary)
         report["outputs"]["inside_points_sha256"] = _sha256(city_temporary)
         temporary_report = report_path.with_suffix(report_path.suffix + ".tmp")
@@ -242,10 +299,22 @@ def review_residential_geography(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-dir", type=Path, default=Path("data/raw/blantyre_residential_locations"))
-    parser.add_argument("--boundary", type=Path, default=Path("data/processed/blantyre_city_2018_provisional.geojson"))
-    parser.add_argument("--boundary-metadata", type=Path, default=Path("data/processed/blantyre_city_2018_provisional.geojson.json"))
-    parser.add_argument("--output-dir", type=Path, default=Path("data/processed/residential_locations_boundary_review"))
+    parser.add_argument(
+        "--source-dir", type=Path, default=Path("data/raw/blantyre_residential_locations")
+    )
+    parser.add_argument(
+        "--boundary", type=Path, default=Path("data/processed/blantyre_city_2018_provisional.geojson")
+    )
+    parser.add_argument(
+        "--boundary-metadata",
+        type=Path,
+        default=Path("data/processed/blantyre_city_2018_provisional.geojson.json"),
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("data/processed/residential_locations_boundary_review"),
+    )
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     try:
