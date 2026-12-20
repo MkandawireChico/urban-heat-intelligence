@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import sqlite3
 from datetime import UTC, datetime
@@ -1019,11 +1020,11 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
                     "evidence-store/BACKUP-MANIFEST.json",
                     "evidence-store/evidence.sqlite3",
                 }
-                or __import__("re").fullmatch(
+                or re.fullmatch(
                     r"evidence-store/objects/[0-9a-f]{2}/[0-9a-f]{64}", relative
                 )
             )
-            or not isinstance(digest, str) or not __import__("re").fullmatch(r"[0-9a-f]{64}", digest)
+            or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
             or not isinstance(size, int) or isinstance(size, bool) or size < 0
         ):
             raise CoordinatedBackupError("Unsafe or invalid file inventory entry")
