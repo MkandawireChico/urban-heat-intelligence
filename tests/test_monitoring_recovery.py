@@ -248,6 +248,50 @@ def test_coordinated_verification_holds_on_cross_store_attachment_mismatch(
     assert checks["cross_store_reviewed_attachment_references"] == "hold"
 
 
+def test_coordinated_backup_rejects_symlink_destination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    real_directory = tmp_path / "real-backup-location"
+    real_directory.mkdir()
+    link = tmp_path / "backup-link"
+    link.symlink_to(real_directory, target_is_directory=True)
+
+    with pytest.raises(CoordinatedBackupError, match="symbolic link"):
+        create_coordinated_backup(
+            link, writes_paused=True, monitoring_database=monitoring,
+        )
+    assert link.is_symlink()
+    assert not list(tmp_path.glob(".backup-link.*.tmp"))
+
+
+def test_coordinated_restore_rejects_symlink_destination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    real_directory = tmp_path / "real-restore-location"
+    real_directory.mkdir()
+    link = tmp_path / "restore-link"
+    link.symlink_to(real_directory, target_is_directory=True)
+
+    with pytest.raises(CoordinatedBackupError, match="symbolic link"):
+        restore_coordinated_backup_to_staging(
+            backup, link, writes_paused=True,
+        )
+    assert link.is_symlink()
+    assert not list(tmp_path.glob(".restore-link.*.restore"))
+
+
 def test_coordinated_backup_reports_hold_when_evidence_store_is_missing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
