@@ -138,7 +138,7 @@ def test_geographic_review_classifies_inside_outside_and_boundary_points(
     city_only = json.loads(city_only_path.read_text(encoding="utf-8"))
     assert len(city_only["features"]) == 2
     assert "bbox" not in city_only
-    assert report["outputs"]["all_points_sha256" == _sha256(classified_path)
+    assert report["outputs"]["all_points_sha256"] == _sha256(classified_path)
     assert report["outputs"]["inside_points_sha256"] == _sha256(city_only_path)
 
 
