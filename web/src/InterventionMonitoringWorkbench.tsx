@@ -66,6 +66,18 @@ function emptyExtraIndicator(index: number): ExtraIndicator {
 }
 
 type MonitoringRecord = { plan_id: string; version: number; record_hash: string; manifest: Record<string, unknown>; assessment: Assessment };
+type DecisionLinkSnapshot = {
+  status: "verified" | "unavailable";
+  decision_id: string;
+  decision_version?: number;
+  decision_record_hash?: string;
+  decision_title?: string;
+  boundary_version?: string;
+  matched_evidence_references?: Array<{evidence_id: string; source_version: string}>;
+  unmatched_evidence_references?: string[];
+  reason?: string;
+};
+
 type HistoryEvent = { version: number; action: string; recorded_at: string; event_hash: string; assessment: Assessment };
 type HistoryItem = { id: number; savedAt: string; assessment: Assessment };
 type MonitoringAlert = {
@@ -86,6 +98,57 @@ type AlertDraft = {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
 const today = new Date().toISOString().slice(0, 10);
+
+
+async function resolveDecisionLink(
+  decisionId: string,
+  boundaryVersion: string,
+  evidenceReferences: string[],
+): Promise<DecisionLinkSnapshot> {
+  const response = await fetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}`);
+  if (!response.ok) throw new Error(`Decision record ${decisionId} could not be resolved (HTTP ${response.status}).`);
+  const value = await response.json() as unknown;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Decision register returned an invalid record.");
+  const envelope = value as Record<string, unknown>;
+  const record = envelope.record as Record<string, unknown> | null;
+  const geography = record?.geography as Record<string, unknown> | null;
+  if (envelope.decision_id !== decisionId || !Number.isInteger(envelope.version) ||
+    typeof envelope.record_hash !== "string" || !/^[a-f0-9]{64}$/i.test(envelope.record_hash) ||
+    !record || record.decision_id !== decisionId ||
+    typeof record.title !== "string" || !record.title.trim() ||
+    !geography || typeof geography.boundary_version !== "string" ||
+    !Array.isArray(record.evidence_links)) {
+    throw new Error("Decision record is missing a valid identity, version, hash, geography or evidence register.");
+  }
+  const decisionBoundary = geography.boundary_version.trim();
+  if (decisionBoundary && boundaryVersion.trim() && decisionBoundary !== boundaryVersion.trim()) {
+    throw new Error(`Boundary version mismatch: monitoring uses "${boundaryVersion.trim()}" but decision ${decisionId} uses "${decisionBoundary}".`);
+  }
+  const evidenceLinks = record.evidence_links.map((item, index) => {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) throw new Error(`Decision evidence link ${index + 1} is invalid.`);
+    const link = item as Record<string, unknown>;
+    if (typeof link.evidence_id !== "string" || !link.evidence_id.trim() ||
+      typeof link.source_version !== "string" || !Array.isArray(link.limitations)) {
+      throw new Error(`Decision evidence link ${index + 1} is missing its ID, version or limitations.`);
+    }
+    return {evidence_id: link.evidence_id, source_version: link.source_version};
+  });
+  const byId = new Map(evidenceLinks.map(item => [item.evidence_id, item]));
+  const matched = evidenceReferences.flatMap(reference => {
+    const linked = byId.get(reference);
+    return linked ? [linked] : [];
+  });
+  return {
+    status: "verified",
+    decision_id: decisionId,
+    decision_version: envelope.version as number,
+    decision_record_hash: envelope.record_hash,
+    decision_title: record.title,
+    boundary_version: decisionBoundary,
+    matched_evidence_references: matched,
+    unmatched_evidence_references: evidenceReferences.filter(reference => !byId.has(reference)),
+  };
+}
 
 function validateMonitoringRecord(value: unknown, index = 0): MonitoringRecord {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`Monitoring record ${index + 1} is invalid.`);
@@ -211,6 +274,7 @@ export default function InterventionMonitoringWorkbench() {
   const [currentVersion, setCurrentVersion] = useState<number | null>(null);
   const [currentHash, setCurrentHash] = useState("");
   const [auditHistory, setAuditHistory] = useState<HistoryEvent[]>([]);
+  const [decisionLinkSnapshot, setDecisionLinkSnapshot] = useState<DecisionLinkSnapshot | null>(null);
   const [auditVerified, setAuditVerified] = useState<boolean | null>(null);
   const [storageError, setStorageError] = useState("");
   const [error, setError] = useState("");
@@ -286,7 +350,7 @@ export default function InterventionMonitoringWorkbench() {
     setDirection("higher"); setBaselineStatus("unavailable"); setBaselineDate("");
     setBaselineValue(""); setBaselineSource(""); setTargetDate(""); setTargetValue("");
     setTargetRationale(""); setObservations([]); setExtraIndicators([]); setAssessment(null);
-    setCurrentVersion(null); setCurrentHash(""); setAuditHistory([]); setAuditVerified(null); setError(""); setStorageError("");
+    setCurrentVersion(null); setCurrentHash(""); setAuditHistory([]); setAuditVerified(null); setDecisionLinkSnapshot(null); setError(""); setStorageError("");
   }
 
   async function loadSavedPlan(planIdToLoad: string) {
@@ -314,6 +378,15 @@ export default function InterventionMonitoringWorkbench() {
           observations: Observation[];
         }>;
       };
+      if (manifest.decision_id) {
+        try {
+          setDecisionLinkSnapshot(await resolveDecisionLink(manifest.decision_id, manifest.boundary_version, manifest.evidence_references));
+        } catch (reason) {
+          setDecisionLinkSnapshot({status: "unavailable", decision_id: manifest.decision_id, reason: reason instanceof Error ? reason.message : "Decision link unavailable."});
+        }
+      } else {
+        setDecisionLinkSnapshot(null);
+      }
       const indicator = manifest.indicators[0];
       if (!indicator) throw new Error("The saved plan contains no indicator.");
       setPlanId(record.plan_id); setInterventionId(manifest.intervention_id);
@@ -446,6 +519,12 @@ export default function InterventionMonitoringWorkbench() {
       scope: "All currently loaded saved monitoring plans, all loaded alert records and reviews, plus the selected plan audit history when available.",
       plan_count: records.length,
       plans: records,
+      linked_decision_snapshot: decisionLinkSnapshot,
+      feasibility_assessment_reference: {
+        assessment_id: feasibilityId.trim(),
+        resolution_status: "operator_supplied_unverified",
+        limitation: "The feasibility assessment endpoint calculates a result but does not provide a persistent assessment lookup or versioned audit record.",
+      },
       selected_plan_audit: {
         plan_id: planId,
         current_version: currentVersion,
@@ -546,10 +625,15 @@ export default function InterventionMonitoringWorkbench() {
       feasibility_assessment_id: feasibilityId.trim(),
       geography: geography.trim(),
       boundary_version: boundaryVersion.trim(),
-      evidence_references: evidenceRefs.split("\n").map(value => value.trim()).filter(Boolean),
+      evidence_references: evidenceReferences,
       indicators,
     };
     try {
+      const evidenceReferences = evidenceRefs.split("\n").map(value => value.trim()).filter(Boolean);
+      const decisionLink = decisionId.trim()
+        ? await resolveDecisionLink(decisionId.trim(), boundaryVersion.trim(), evidenceReferences)
+        : null;
+      setDecisionLinkSnapshot(decisionLink);
       const response = await fetch(
         currentVersion === null
           ? `${API_BASE}/api/v1/monitoring-plans`
@@ -676,6 +760,9 @@ export default function InterventionMonitoringWorkbench() {
         <label>Boundary version<input required value={boundaryVersion} onChange={event => setBoundaryVersion(event.target.value)} placeholder="Exact boundary release/version"/></label>
         <label className="quality-field-wide">Evidence references <span className="field-optional">One reference per line</span><textarea rows={2} value={evidenceRefs} onChange={event => setEvidenceRefs(event.target.value)} placeholder="Evidence register IDs or source references"/></label>
       </div></div>
+      {decisionLinkSnapshot && <div className="quality-caveat" role="status"><ShieldAlert size={16}/><span>{decisionLinkSnapshot.status === "verified"
+        ? `Decision ${decisionLinkSnapshot.decision_id} resolved at version ${decisionLinkSnapshot.decision_version}. ${decisionLinkSnapshot.matched_evidence_references?.length ?? 0} evidence reference(s) matched; ${decisionLinkSnapshot.unmatched_evidence_references?.length ?? 0} remain unmatched.`
+        : `Decision link unavailable: ${decisionLinkSnapshot.reason ?? "No verification details."}`}</span></div>}
       <div className="quality-form-section"><h3>Primary indicator</h3><div className="quality-fields">
         <label>Indicator ID<input required value={indicatorId} onChange={event => setIndicatorId(event.target.value)}/></label>
         <label>Indicator type<select value={indicatorType} onChange={event => setIndicatorType(event.target.value as "output" | "outcome")}><option value="output">Output · delivery</option><option value="outcome">Outcome · subsequent change</option></select></label>
