@@ -103,3 +103,26 @@ def test_export_requires_distinct_paths(tmp_path):
             tmp_path / "same.pdf",
             tmp_path / "same.pdf",
         )
+
+
+def test_export_preserves_hold_status_when_no_citywide_result_exists(tmp_path):
+    source = tmp_path / "held.json"
+    document = json.loads((_report_source := (tmp_path / "template.json")).read_text()) if False else None
+    _report(source)
+    value = json.loads(source.read_text())
+    value["status"] = "hold_insufficient_population_support"
+    value["citywide_result"] = None
+    source.write_text(json.dumps(value), encoding="utf-8")
+
+    result = export_citywide_screening_report(
+        source,
+        tmp_path / "held.pdf",
+        tmp_path / "held.csv",
+    )
+
+    assert result["status"] == "hold_insufficient_population_support"
+    assert (tmp_path / "held.pdf").read_bytes().startswith(b"%PDF")
+    with (tmp_path / "held.csv").open(newline="", encoding="utf-8") as stream:
+        row = next(csv.DictReader(stream))
+    assert row["report_status"] == "hold_insufficient_population_support"
+    assert row["population_weighted_lst_celsius"] == ""
