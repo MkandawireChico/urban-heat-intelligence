@@ -1,0 +1,36 @@
+name: Reviewed Landsat composite safeguards
+
+on:
+  pull_request:
+    branches: [main, 'fix/**', 'delivery/**']
+    paths:
+      - 'src/heatadapt/landsat_composite.py'
+      - 'src/heatadapt/composite.py'
+      - 'tests/test_landsat_composite.py'
+      - 'pyproject.toml'
+      - '.github/workflows/landsat-composite.yml'
+  push:
+    branches: ['delivery/**']
+    paths:
+      - 'src/heatadapt/landsat_composite.py'
+      - 'src/heatadapt/composite.py'
+      - 'tests/test_landsat_composite.py'
+      - 'pyproject.toml'
+      - '.github/workflows/landsat-composite.yml'
+
+jobs:
+  reviewed-composite:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install focused dependencies
+        run: python -m pip install "numpy>=2,<3" "rasterio>=1.4.4,<1.5" "pytest>=8"
+      - name: Compile composite modules and tests
+        run: python -m compileall -q src/heatadapt/landsat_composite.py src/heatadapt/composite.py tests/test_landsat_composite.py
+      - name: Run reviewed-composite tests
+        run: PYTHONPATH=src python -m pytest tests/test_landsat_composite.py -q
