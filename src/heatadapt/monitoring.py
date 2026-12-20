@@ -136,6 +136,7 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             raise MonitoringError(f"{field}.evidence_id must be unique and present in evidence_references")
         snapshot_ids.add(evidence_id)
         _text(item.get("source_version"), f"{field}.source_version")
+        _text(item.get("decision_source_version"), f"{field}.decision_source_version")
         if item.get("review_status") not in {"unreviewed", "screened", "appraised", "excluded"}:
             raise MonitoringError(f"{field}.review_status is invalid")
         if item.get("relevance_to_blantyre") not in {"direct", "contextual", "uncertain", "not_assessed"}:
