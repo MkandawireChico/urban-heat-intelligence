@@ -54,8 +54,9 @@ Existing outputs are protected from accidental overwrite. Use `-Force` only afte
 - `data/processed/blantyre_city_2018_provisional.geojson.json`: source, processing, boundary status and checksum metadata.
 - `data/raw/worldpop_blantyre_2025_100m.tif`: clipped modelled population raster.
 - `data/raw/worldpop_blantyre_2025_100m.tif.json`: request details, returned population/area summary and checksum.
-- `data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json`: scene discovery metadata and asset links with query strings removed.
-- `data/raw/blantyre_residential_locations/`: original Zenodo CSV, GeoJSON and checksum/provenance manifest.\n- `data/processed/residential_locations_boundary_review/`: all-point classification, provisional city-only point extract and geographic review report.
+- `data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json`: Landsat scene discovery metadata and asset links with query strings removed.\n- `data/raw/sentinel2_scene_discovery_2025-09-01_2025-11-30.json`: Sentinel-2 Level-2A scene metadata and candidate B04/B08 asset references.
+- `data/raw/blantyre_residential_locations/`: original Zenodo CSV, GeoJSON and checksum/provenance manifest.
+- `data/processed/residential_locations_boundary_review/`: all-point classification, provisional city-only point extract and geographic review report.
 - `data/processed/landsat_scene_selection_2025-09-01_2025-11-30.json`: selected and rejected scene candidates, selection criteria and source discovery checksum.
 
 The script does not download Landsat imagery. Scene candidates must be reviewed for acquisition date, footprint, platform, processing level, pixel QA, valid-pixel coverage and seasonal comparability before downloading.
@@ -105,7 +106,8 @@ The integrated PowerShell workflow runs `heatadapt-review-residential-geography`
 The review requires:
 - The acquisition manifest and original source GeoJSON.
 - The source GeoJSON SHA-256 to match the acquisition manifest.
-- The boundary metadata status to remain the documented provisional status.\n- The source layer to remain `MWI_BlantyreCity` with 26 input polygons and one dissolved output feature.
+- The boundary metadata status to remain the documented provisional status.
+- The source layer to remain `MWI_BlantyreCity` with 26 input polygons and one dissolved output feature.
 - The boundary GeoJSON SHA-256 to match its metadata sidecar.
 - Both datasets to use the declared WGS84 coordinate reference system.
 
@@ -115,3 +117,41 @@ Each point is classified using polygon coverage. Points on the boundary edge cou
 - `blantyre_residential_locations_boundary_review.json`: source and boundary hashes, counts, method and interpretation limits.
 
 The inside-only file is a provisional spatial extract, not an authoritative city settlement register. No ward assignment, population allocation, heat-risk classification or policy ranking is performed. The 2018 boundary has not been confirmed as the current legal or planning boundary. Preserve the original district-wide files unchanged. Use `-Force` only when intentionally replacing previous outputs.
+
+
+## MASDAP catalogue discovery
+
+MASDAP catalogue discovery is available as a separate metadata-only command. It searches the public GeoNode catalogue API and follows same-host pagination.
+
+Install the project package, then run:
+
+```powershell
+heatadapt-discover-masdap --query "Blantyre" --output data/raw/masdap_blantyre_catalogue.json
+```
+
+Equivalent script:
+
+```powershell
+python scripts/discover_masdap_catalogue.py --query "Blantyre"
+```
+
+The output records dataset identifiers, titles, abstracts, categories, owners, dates, keywords, licence labels, bounding-box metadata and catalogue resource links where supplied. It labels every record as catalogue metadata only. Pagination links are restricted to the MASDAP HTTPS host. The command does not fetch the linked datasets, validate their CRS or coverage, confirm licence terms, or promote any source to verified. If the portal changes its API response schema, discovery stops with an explicit error rather than treating an unrecognised response as an empty catalogue.
+
+## Sentinel-2 Level-2A scene discovery
+
+The integrated Blantyre acquisition workflow now searches the `sentinel-2-l2a` STAC collection over the same boundary and date window used for Landsat discovery. The default scene-level cloud-cover threshold matches the Landsat setting. Sentinel-2 discovery can also run independently:
+
+```powershell
+heatadapt-discover-sentinel2 --boundary data/processed/blantyre_city_2018_provisional.geojson --start 2025-09-01 --end 2025-11-30 --maximum-cloud-cover 20 --output data/raw/sentinel2_scene_discovery.json
+```
+
+Equivalent script:
+
+```powershell
+python scripts/discover_sentinel2_scenes.py --boundary data/processed/blantyre_city_2018_provisional.geojson --start 2025-09-01 --end 2025-11-30 --output data/raw/sentinel2_scene_discovery.json
+```
+
+The command requires the matching boundary sidecar, checks the sidecar status and SHA-256, and confirms the expected 26-polygon World Bank source layer and one dissolved WGS84 feature. It records acquisition time, platform, cloud cover, projection, ground sample distance, asset names and red/NIR B04/B08 availability for candidate NDVI processing. Asset URL query strings are removed from saved metadata. No imagery is downloaded and no NDVI values are calculated.
+
+Sentinel-2 surface reflectance supports vegetation and land-cover context. It does not provide land-surface temperature. Scene cloud metadata is not pixel QA. Before deriving vegetation indicators, inspect SCL cloud/shadow classes, nodata, reflectance scaling, valid-pixel coverage, resampling and spatial alignment. Do not combine Sentinel-2 indicators with Landsat LST until their grids, periods and aggregation methods are documented.
+
