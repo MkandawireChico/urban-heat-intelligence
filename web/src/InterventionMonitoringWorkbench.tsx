@@ -462,6 +462,12 @@ export default function InterventionMonitoringWorkbench() {
         intervention_id: string; site_id: string; decision_id: string | null;
         feasibility_assessment_id: string; geography: string; boundary_version: string;
         evidence_references: string[];
+        decision_record_version?: number;
+        decision_record_hash?: string;
+        evidence_reference_snapshot?: Array<{
+          evidence_id: string; source_version: string; review_status: string;
+          relevance_to_blantyre: string; linked_to_decision: boolean;
+        }>;
         indicators: Array<{
           indicator_id: string; indicator_type: "output" | "outcome"; name: string;
           unit: string; measurement_method: string; data_source: string;
@@ -713,7 +719,7 @@ export default function InterventionMonitoringWorkbench() {
       observations: item.observations,
     }))];
     const evidenceReferences = evidenceRefs.split("\n").map(value => value.trim()).filter(Boolean);
-    const manifest = {
+    const manifest: Record<string, unknown> = {
       schema_version: "1.0",
       plan_id: planId.trim(),
       intervention_id: interventionId.trim(),
