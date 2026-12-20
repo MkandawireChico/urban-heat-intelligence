@@ -1010,10 +1010,19 @@ def get_worldcover_indicators() -> dict[str, Any]:
             raise HTTPException(status_code=422, detail="WorldCover class areas do not reconcile with valid classified area")
         fraction_values = [fractions[code] for code in legend]
         if all(value is None for value in fraction_values):
-            if row.get("status") != "no_valid_land_cover_pixels":
-                raise HTTPException(status_code=422, detail="Empty WorldCover fractions need an explicit no-data status")
-        elif any(value is None for value in fraction_values) or not math.isclose(sum(fraction_values), 1.0, rel_tol=1e-5, abs_tol=1e-5):
-            raise HTTPException(status_code=422, detail="WorldCover class fractions must sum to one")
+            if row.get("status") != "no_valid_land_cover_pixels" or row["valid_pixel_count"] != 0 or valid_area != 0:
+                raise HTTPException(status_code=422, detail="Empty WorldCover fractions need a consistent no-data state")
+        elif (
+            any(value is None for value in fraction_values)
+            or row.get("status") != "review_required"
+            or row["valid_pixel_count"] == 0
+            or not math.isclose(sum(fraction_values), 1.0, rel_tol=1e-5, abs_tol=1e-5)
+        ):
+            raise HTTPException(status_code=422, detail="WorldCover class fractions must sum to one for valid pixels")
+        if valid_area > 0:
+            for code in legend:
+                if not math.isclose(areas[code] / valid_area, fractions[code], rel_tol=1e-5, abs_tol=1e-5):
+                    raise HTTPException(status_code=422, detail="WorldCover class area and fraction values do not reconcile")
         identifiers.append(identifier)
     if len(identifiers) != len(set(identifiers)):
         raise HTTPException(status_code=422, detail="WorldCover summary contains duplicate planning-area IDs")
