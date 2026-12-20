@@ -9,6 +9,11 @@
 > This document is the project-level source of truth for delivery status and remaining work. It distinguishes implemented code, deployed infrastructure, verified behaviour, pending data acquisition and future deliverables. A feature appearing in the repository does not mean its outputs have been validated for Blantyre.
 
 ## Delivery update: 20 December 2026
+## Browser-side audit history reconciliation
+
+The decision workbench validates the audit event sequence before display or export. Event versions must be contiguous from version 1, each event's previous hash must match the preceding event hash, event hashes must be unique and well-formed, timestamps must be chronological, and every event must belong to the selected decision. When the current decision register envelope is available, the final history version and event hash must also match the current snapshot version and record hash. The API remains responsible for cryptographic chain verification; browser-side structural checks do not recompute the canonical event hash and do not establish author identity or factual accuracy.
+
+
 The evidence library now validates citation and appraisal metadata before rendering, rejects duplicate evidence IDs and invalid source links, provides a retry action and exports a timestamped JSON register snapshot. The observation review workspace validates integrity-report scope and category totals, validates attachment metadata and checks downloaded attachment bytes against the registered SHA-256 digest before saving. Integrity and monitoring-record panels now provide recovery controls. These controls have been committed to the delivery branch; runtime validation remains pending.
 
 
