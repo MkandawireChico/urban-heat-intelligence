@@ -192,9 +192,9 @@ export default function DecisionLogWorkbench() {
     </form>
     {error && <div className="decision-error" role="alert"><AlertCircle size={15}/>{error}</div>}
     <section className="decision-list-section">
-      <div className="decision-list-heading"><div><h3>Recorded decisions</h3><p>{records.length} records in the current ledger</p></div><span className="decision-count">{records.length}</span></div>
+      <div className="decision-list-heading"><div><h3>Recorded decisions</h3><p>{error ? "Register data unavailable. Refresh after the API recovers." : `${records.length} records in the current ledger`}</p></div>{!error && <span className="decision-count">{records.length}</span>}</div>
       {loading && <p className="decision-empty">Loading decision register…</p>}
-      {!loading && records.length === 0 && <div className="decision-empty"><Clock3 size={20}/><strong>No decision records yet</strong><span>Create a proposed record to start an auditable review trail.</span></div>}
+      {!loading && !error && records.length === 0 && <div className="decision-empty"><Clock3 size={20}/><strong>No decision records yet</strong><span>Create a proposed record to start an auditable review trail.</span></div>}
       <div className="decision-record-list">{records.map(item => <article className={selected === item.decision_id ? "decision-record decision-record--active" : "decision-record"} key={item.decision_id}>
         <div className="decision-record-main"><span>{item.decision_id} · VERSION {item.version}</span><strong>{item.record.title}</strong><p>{item.record.question}</p><small>{item.record.geography.analysis_unit} · {item.record.status.replace(/_/g, " ")}</small></div>
         <button type="button" onClick={() => void viewHistory(item.decision_id)}><History size={14}/> Audit history</button>
