@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Download, Search, ShieldCheck } from "lucide-react";
 import BoundaryMap from "./BoundaryMap";
+import OSMContextIndicators from "./OSMContextIndicators";
 
 type ScreeningRecord = {
   record_status?: string;
@@ -282,5 +283,6 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       </div>
       <p>SHA-256 values identify the exact input files used during compilation. The API also compares the report boundary checksum with the active boundary file before returning the report.</p>
     </details>
+    <OSMContextIndicators />
   </section>;
 }
