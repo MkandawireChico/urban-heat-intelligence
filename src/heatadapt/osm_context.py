@@ -320,43 +320,43 @@ def acquire_osm_context(
             },
             "limitations": [
                 (
-                    "OpenStreetMap is volunteered geographic information, not an authoritative " 
+                    "OpenStreetMap is volunteered geographic information, not an authoritative "
                     "asset register."
                 ),
                 (
-                    "Coverage, positional accuracy, completeness and update frequency vary by " 
+                    "Coverage, positional accuracy, completeness and update frequency vary by "
                     "location and feature type."
                 ),
                 (
-                    "The Overpass bounding-box query is clipped locally to the provisional " 
+                    "The Overpass bounding-box query is clipped locally to the provisional "
                     "study boundary."
                 ),
                 (
-                    "Only tagged nodes and ways are included; relations and relation-only " 
+                    "Only tagged nodes and ways are included; relations and relation-only "
                     "geometries are not queried."
                 ),
                 (
-                    "The query uses a 0.01-degree padded bounding box before exact local " 
+                    "The query uses a 0.01-degree padded bounding box before exact local "
                     "clipping; long ways with no vertices in the query box might still be absent."
                 ),
                 (
-                    "Category counts overlap when a feature carries more than one queried " 
+                    "Category counts overlap when a feature carries more than one queried "
                     "tag category."
                 ),
                 (
-                    "Absence of a mapped building, road, amenity or land-use feature does not " 
+                    "Absence of a mapped building, road, amenity or land-use feature does not "
                     "establish absence on the ground."
                 ),
                 (
-                    "Building footprints and road geometry do not measure population, heat " 
+                    "Building footprints and road geometry do not measure population, heat "
                     "exposure or service quality."
                 ),
                 (
-                    "The study boundary is provisional and is not an authoritative current " 
+                    "The study boundary is provisional and is not an authoritative current "
                     "city boundary."
                 ),
                 (
-                    "Review ODbL attribution and share-alike obligations before redistributing " 
+                    "Review ODbL attribution and share-alike obligations before redistributing "
                     "derived databases."
                 ),
             ],
