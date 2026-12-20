@@ -391,6 +391,22 @@ def test_invalid_monitoring_cross_register_snapshot_is_rejected(
         assess_monitoring_plan(data)
 
 
+
+def test_monitoring_plan_preserves_evidence_version_conflict_without_claiming_match() -> None:
+    data = manifest()
+    data["decision_record_version"] = 2
+    data["decision_record_hash"] = "c" * 64
+    data["evidence_reference_snapshot"] = [{
+        "evidence_id": "evidence:source-1",
+        "source_version": "2026-12",
+        "decision_source_version": "2025-06",
+        "review_status": "screened",
+        "relevance_to_blantyre": "contextual",
+        "linked_to_decision": False,
+    }]
+    assess_monitoring_plan(data)
+
+
 def test_monitoring_evidence_snapshot_requires_decision_version() -> None:
     data = manifest()
     data["evidence_reference_snapshot"] = [{
