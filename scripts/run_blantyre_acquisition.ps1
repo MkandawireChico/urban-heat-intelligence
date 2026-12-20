@@ -78,7 +78,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Residential-location acquisition failed with exit code $LASTEXITCODE." }
 
     Write-Host "Classifying residential points against the provisional city outline..."
-    $reviewArgs = @("--source-dir", $residentialLocationsDir, "--boundary", $boundaryPath, "--boundary-metadata", $boundaryMetadataPath, "--output-dir", $residentialReviewDir) + $overwriteArgs
+    $reviewArgs = @(
+        "--source-dir", $residentialLocationsDir,
+        "--boundary", $boundaryPath,
+        "--boundary-metadata", $boundaryMetadataPath,
+        "--output-dir", $residentialReviewDir
+    ) + $overwriteArgs
     & $residentialReviewer.Source @reviewArgs
     if ($LASTEXITCODE -ne 0) { throw "Residential geographic review failed with exit code $LASTEXITCODE." }
 
