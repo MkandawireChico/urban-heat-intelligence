@@ -18,7 +18,6 @@ from typing import Any
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
 from pyproj import Geod, Transformer
-from rasterio.features import geometry_mask  # type: ignore[import-untyped]
 from rasterio.mask import mask as raster_mask  # type: ignore[import-untyped]
 from rasterio.merge import merge  # type: ignore[import-untyped]
 from shapely.geometry import shape, mapping
@@ -166,8 +165,15 @@ def clip_worldcover_mosaic(
     manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
     boundary_meta = json.loads(sidecar.read_text(encoding="utf-8"))
     boundary_hash = _sha256(boundary_file)
-    if manifest.get("record_type") != "esa_worldcover_download_manifest" or manifest.get("status") != "downloaded_pending_clipping_and_spatial_review":
-        raise ValueError("WorldCover download manifest is not ready for clipping")
+    if (
+        manifest.get("record_type") != "esa_worldcover_download_manifest"
+        or manifest.get("status") != "downloaded_pending_clipping_and_spatial_review"
+        or not isinstance(manifest.get("source"), dict)
+        or manifest["source"].get("reference_year") != 2021
+        or manifest["source"].get("product_version") != "v200"
+        or manifest["source"].get("boundary_status") != "provisional_not_authoritative"
+    ):
+        raise ValueError("WorldCover download manifest is not ready for 2021 v200 clipping")
     if boundary_meta.get("processing", {}).get("output_sha256") != boundary_hash:
         raise ValueError("Boundary checksum does not match its sidecar")
     if manifest.get("source", {}).get("boundary_sha256") != boundary_hash:
@@ -181,24 +187,49 @@ def clip_worldcover_mosaic(
     if not isinstance(geometry, dict) or geometry.get("type") not in {"Polygon", "MultiPolygon"}:
         raise ValueError("Boundary geometry is invalid")
     paths: list[Path] = []
-    for tile in manifest.get("tiles", []):
-        if not isinstance(tile, dict) or not isinstance(tile.get("file"), str) or Path(tile["file"]).name != tile["file"]:
-            raise ValueError("WorldCover manifest contains an unsafe tile filename")
-        path = manifest_file.parent / tile["file"]
-        if not path.is_file() or _sha256(path) != tile.get("sha256"):
-            raise ValueError(f"WorldCover tile is missing or checksum-mismatched: {path.name}")
+    tiles = manifest.get("tiles")
+    if not isinstance(tiles, list) or not tiles:
+        raise ValueError("WorldCover manifest contains no tile inventory")
+    for tile in tiles:
+        if not isinstance(tile, dict):
+            raise ValueError("WorldCover manifest contains a malformed tile record")
+        filename, digest = tile.get("file"), tile.get("sha256")
+        if (
+            not isinstance(filename, str)
+            or Path(filename).name != filename
+            or not filename.endswith(".tif")
+            or not isinstance(digest, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", digest)
+        ):
+            raise ValueError("WorldCover manifest contains an unsafe filename or invalid checksum")
+        path = manifest_file.parent / filename
+        if not path.is_file() or _sha256(path) != digest:
+            raise ValueError(f"WorldCover tile is missing or checksum-mismatched: {filename}")
         paths.append(path)
     if not paths:
         raise ValueError("WorldCover manifest contains no downloaded tiles")
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_suffix(output.suffix + ".tmp")
-    with rasterio.open(paths[0]) as first:
-        if first.crs is None or first.crs.to_epsg() != 4326:
-            raise ValueError("WorldCover tiles must use EPSG:4326")
-        nodata = first.nodata if first.nodata is not None else 0
     datasets = [rasterio.open(path) for path in paths]
     mosaic_path = output.with_suffix(".mosaic.tmp.tif")
     try:
+        first = datasets[0]
+        if first.crs is None or first.crs.to_epsg() != 4326 or first.count != 1:
+            raise ValueError("WorldCover tiles must be single-band EPSG:4326 rasters")
+        if first.transform.b != 0 or first.transform.d != 0 or first.transform.a <= 0 or first.transform.e >= 0:
+            raise ValueError("WorldCover tile grid must be north-up and unrotated")
+        nodata = first.nodata if first.nodata is not None else 0
+        for dataset in datasets[1:]:
+            if (
+                dataset.crs != first.crs
+                or dataset.count != 1
+                or dataset.dtypes != first.dtypes
+                or dataset.transform.a != first.transform.a
+                or dataset.transform.e != first.transform.e
+                or dataset.nodata != first.nodata
+            ):
+                raise ValueError("WorldCover tiles do not share one compatible categorical raster grid")
+        profile = first.profile.copy()
         merge(datasets, nodata=nodata, dst_path=str(mosaic_path), mem_limit=64)
         with rasterio.open(mosaic_path) as source:
             clipped, clipped_transform = raster_mask(source, [geometry], crop=True, filled=True, nodata=nodata)
@@ -235,6 +266,8 @@ def clip_worldcover_mosaic(
             "boundary_sha256": boundary_hash,
             "boundary_metadata_sha256": _sha256(sidecar),
             "tile_sha256": [tile["sha256"] for tile in manifest["tiles"]],
+            "tile_item_ids": [tile.get("item_id") for tile in manifest["tiles"]],
+            "source_discovery_sha256": manifest.get("discovery_sha256"),
         },
         "source": manifest["source"],
         "limitations": [
