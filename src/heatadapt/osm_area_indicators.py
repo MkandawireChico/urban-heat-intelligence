@@ -71,8 +71,8 @@ def _validate_area_metadata(boundary_path: Path, metadata_path: Path) -> dict[st
     if not isinstance(processing, dict):
         raise ValueError("Planning-area metadata must contain processing metadata")
     expected_hash = processing.get("output_sha256")
-    if expected_hash and expected_hash != _sha256(boundary_path):
-        raise ValueError("Planning-area boundary checksum does not match its metadata sidecar")
+    if not isinstance(expected_hash, str) or expected_hash != _sha256(boundary_path):
+        raise ValueError("Planning-area boundary checksum is missing or does not match its sidecar")
     return metadata
 
 
@@ -93,7 +93,6 @@ def compile_osm_area_indicators(
     """Summarise mapped buildings, roads and amenities by supplied polygon."""
     try:
         import geopandas as gpd  # type: ignore[import-untyped]
-        import pandas as pd
     except ImportError as error:
         raise RuntimeError("Install the project geo extra to compile OSM area indicators") from error
 
@@ -120,10 +119,18 @@ def compile_osm_area_indicators(
         raise ValueError("Planning-area boundary contains no features")
     if id_field not in areas.columns:
         raise ValueError(f"Planning-area identifier field is missing: {id_field}")
-    if areas.crs is None or osm.crs is None:
-        raise ValueError("Both planning areas and OSM features must declare a CRS")
-    if areas.crs.to_epsg() != 4326 or osm.crs.to_epsg() != 4326:
-        raise ValueError("Both planning areas and OSM features must use EPSG:4326")
+    if areas.crs is None:
+        raise ValueError("Planning areas must declare a CRS")
+    if areas.crs.to_epsg() != 4326:
+        raise ValueError("Planning areas must use EPSG:4326")
+    if osm.empty:
+        osm = gpd.GeoDataFrame(
+            {"osm_reference": [], "tags": []},
+            geometry=gpd.GeoSeries([], crs="EPSG:4326"),
+            crs="EPSG:4326",
+        )
+    if osm.crs is None or osm.crs.to_epsg() != 4326:
+        raise ValueError("OSM features must use EPSG:4326")
     if areas[id_field].isna().any():
         raise ValueError("Planning-area identifiers must not be missing")
     identifiers = areas[id_field].astype(str)
@@ -135,12 +142,6 @@ def compile_osm_area_indicators(
         raise ValueError("Planning-area geometries must be Polygon or MultiPolygon")
     if osm.geometry.isna().any() or osm.geometry.is_empty.any() or (~osm.geometry.is_valid).any():
         raise ValueError("OSM geometries must be valid and non-empty")
-    if osm.empty:
-        osm = gpd.GeoDataFrame(
-            {"osm_reference": pd.Series(dtype="object"), "tags": pd.Series(dtype="object")},
-            geometry=gpd.GeoSeries([], crs="EPSG:4326"),
-            crs="EPSG:4326",
-        )
     if "osm_reference" not in osm.columns or "tags" not in osm.columns:
         raise ValueError("OSM extract must contain osm_reference and tags properties")
     if osm["osm_reference"].isna().any() or osm["osm_reference"].duplicated().any():
@@ -162,8 +163,7 @@ def compile_osm_area_indicators(
         if not math.isfinite(area_km2) or area_km2 <= 0:
             raise ValueError(f"Planning area {identifiers.iloc[position]} has invalid area")
 
-        building_count = 0
-        building_footprint_m2 = 0.0
+            building_footprint_m2 = 0.0
         road_count = 0
         road_length_m = 0.0
         amenity_counts: dict[str, int] = {}
@@ -291,10 +291,16 @@ def write_osm_area_indicators(
         with csv_temp.open("w", newline="", encoding="utf-8") as stream:
             writer = csv.DictWriter(stream, fieldnames=fields)
             writer.writeheader()
-            writer.writerows(
-                {key: value for key, value in record.items() if key in fields}
-                for record in report["records"]
-            )
+            for record in report["records"]:
+                row = {}
+                for key in fields:
+                    value = record.get(key)
+                    if isinstance(value, (dict, list)):
+                        value = json.dumps(value, sort_keys=True)
+                    if isinstance(value, str) and value.lstrip()[:1] in {"=", "+", "-", "@"}:
+                        value = "'" + value
+                    row[key] = value
+                writer.writerow(row)
         json_temp.replace(json_path)
         csv_temp.replace(csv_path)
     finally:
