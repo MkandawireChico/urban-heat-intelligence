@@ -105,3 +105,7 @@ Before using the indicators in planning:
 Population values are modelled estimates, not census counts. Landsat values are satellite land-surface temperature, not air temperature, indoor temperature, personal exposure or clinical heat risk. Population-weighted LST is a spatial screening indicator, not an individual exposure estimate. Map colours are relative to the values in the current report and are not risk classes or priority rankings.
 
 Missing values remain missing. Do not convert NoData to zero or infer values for unsupported areas.
+
+## Contract workflow execution
+
+The analytical screening API contract workflow is manual during the current feature-development phase. It does not run automatically on pull-request updates or branch pushes, which avoids repeated failure notifications while integrated validation is deferred. Run it from GitHub Actions with the `workflow_dispatch` control when the project enters its planned validation phase. A manual run is still a real test run and should be reviewed before its result is treated as evidence of readiness.
