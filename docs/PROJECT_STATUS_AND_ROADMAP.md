@@ -806,3 +806,10 @@ The observation-review integrity panel now exposes expandable attachment excepti
 - A changed live monitoring state aborts publication and removes the temporary package.
 - Added regression coverage for a monitoring database change during the copy window. Tests remain deferred.
 - The guard detects monitoring-store drift only. It does not independently pause application writes or establish an atomic transaction across the monitoring and evidence databases.
+
+
+### 20 December 2026: Evidence snapshot lock
+
+- Evidence backup creation now holds an SQLite immediate writer reservation across database snapshotting and object-store copying.
+- A separate read connection performs the online backup while the reservation blocks competing metadata writes and cleanup.
+- Added regression coverage proving a concurrent writer is blocked during object copying. Tests remain deferred.
