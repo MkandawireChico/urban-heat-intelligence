@@ -108,15 +108,6 @@ def prepare_boundary_archive(
     ):
         raise ValueError("Reprojected planning-area polygons failed geometry validation.")
 
-    prepared_areas = frame.to_crs("EPSG:4326")
-    planning_areas_geometry = prepared_areas.geometry
-    if (
-        planning_areas_geometry.isna().any()
-        or planning_areas_geometry.is_empty.any()
-        or not planning_areas_geometry.is_valid.all()
-    ):
-        raise ValueError("Reprojected planning-area polygons failed geometry validation.")
-
     output.parent.mkdir(parents=True, exist_ok=True)
     planning_areas_output.parent.mkdir(parents=True, exist_ok=True)
     temporary_output = output.with_name(f".{output.stem}.tmp.geojson")
@@ -192,11 +183,11 @@ def prepare_boundary_archive(
             "attribution": metadata["attribution"],
         }
         temporary_metadata.write_text(
-            json.dumps(metadata, indent=2, sort_keys=True) + "\\n",
+            json.dumps(metadata, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
         temporary_planning_metadata.write_text(
-            json.dumps(planning_areas_metadata, indent=2, sort_keys=True) + "\\n",
+            json.dumps(planning_areas_metadata, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
         temporary_output.replace(output)
