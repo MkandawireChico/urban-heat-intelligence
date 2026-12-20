@@ -12,14 +12,23 @@ from scripts.prepare_world_bank_boundary import prepare_boundary_archive
 
 
 def _frame() -> gpd.GeoDataFrame:
-    return gpd.GeoDataFrame(
-        {"TA_NAME": ["A", "B"]},
-        geometry=[
-            Polygon([(34.9, -15.8), (35.0, -15.8), (35.0, -15.7), (34.9, -15.7)]),
-            Polygon([(35.0, -15.8), (35.1, -15.8), (35.1, -15.7), (35.0, -15.7)]),
-        ],
-        crs="EPSG:32736",
-    )
+    polygons = []
+    names = []
+    for index in range(26):
+        column = index % 13
+        row = index // 13
+        west = 500000 + column * 1000
+        south = 8240000 + row * 1000
+        polygons.append(
+            Polygon([
+                (west, south),
+                (west + 1000, south),
+                (west + 1000, south + 1000),
+                (west, south + 1000),
+            ])
+        )
+        names.append(f"Ward {index + 1}")
+    return gpd.GeoDataFrame({"TA_NAME": names}, geometry=polygons, crs="EPSG:32736")
 
 
 def test_boundary_preparation_checks_hash_feature_count_and_dissolves(tmp_path, monkeypatch):
