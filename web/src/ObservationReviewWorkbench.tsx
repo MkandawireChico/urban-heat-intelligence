@@ -423,19 +423,24 @@ function ObservationEvidencePanel({
 
   const refresh = useCallback(async () => {
     const requestId = ++attachmentRequestId.current;
-    const response = await fetch(endpoint);
-    if (!response.ok) throw new Error("Unable to load observation attachments.");
-    const items = validateAttachmentList(await response.json() as unknown);
-    if (requestId === attachmentRequestId.current) {
-      setAttachments(items);
-      setError("");
+    try {
+      const response = await fetch(endpoint);
+      if (!response.ok) throw new Error("Unable to load observation attachments.");
+      const items = validateAttachmentList(await response.json() as unknown);
+      if (requestId === attachmentRequestId.current) {
+        setAttachments(items);
+        setError("");
+      }
+    } catch (reason) {
+      if (requestId === attachmentRequestId.current) {
+        setError(reason instanceof Error ? reason.message : "Attachment register unavailable.");
+      }
+      throw reason;
     }
   }, [endpoint]);
 
   useEffect(() => {
-    void refresh().catch(reason => {
-      setError(reason instanceof Error ? reason.message : "Attachment register unavailable.");
-    });
+    void refresh().catch(() => undefined);
     return () => { attachmentRequestId.current += 1; };
   }, [refresh]);
 
@@ -555,39 +560,47 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
 
   const refresh = useCallback(async () => {
     const requestId = ++recordsRequestId.current;
-    const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
-    if (!response.ok) throw new Error("Saved monitoring plans are unavailable.");
-    const loadedRecords = validateObservationRecords(await response.json() as unknown);
-    if (requestId === recordsRequestId.current) {
-      setRecords(loadedRecords);
-      setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
+      if (!response.ok) throw new Error("Saved monitoring plans are unavailable.");
+      const loadedRecords = validateObservationRecords(await response.json() as unknown);
+      if (requestId === recordsRequestId.current) {
+        setRecords(loadedRecords);
+        setError("");
+      }
+    } catch (reason) {
+      if (requestId === recordsRequestId.current) {
+        setError(reason instanceof Error ? reason.message : "Unable to load observations.");
+      }
+      throw reason;
     }
   }, []);
 
   const refreshIntegrity = useCallback(async () => {
     const requestId = ++integrityRequestId.current;
-    const response = await fetch(`${API_BASE}/api/v1/monitoring-evidence/integrity`);
-    if (!response.ok) throw new Error("Evidence integrity report is unavailable.");
-    const loadedReport = validateIntegrityReport(await response.json() as unknown);
-    if (requestId === integrityRequestId.current) {
-      setIntegrity(loadedReport);
-      setIntegrityError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/monitoring-evidence/integrity`);
+      if (!response.ok) throw new Error("Evidence integrity report is unavailable.");
+      const loadedReport = validateIntegrityReport(await response.json() as unknown);
+      if (requestId === integrityRequestId.current) {
+        setIntegrity(loadedReport);
+        setIntegrityError("");
+      }
+    } catch (reason) {
+      if (requestId === integrityRequestId.current) {
+        setIntegrityError(reason instanceof Error ? reason.message : "Evidence integrity report unavailable.");
+      }
+      throw reason;
     }
   }, []);
 
   useEffect(() => {
-    void refreshIntegrity().catch(reason => {
-      if (integrityRequestId.current > 0) {
-        setIntegrityError(reason instanceof Error ? reason.message : "Evidence integrity report unavailable.");
-      }
-    });
+    void refreshIntegrity().catch(() => undefined);
     return () => { integrityRequestId.current += 1; };
   }, [refreshIntegrity, integrityRetry]);
 
   useEffect(() => {
-    void refresh().catch(reason => {
-      setError(reason instanceof Error ? reason.message : "Unable to load observations.");
-    });
+    void refresh().catch(() => undefined);
     return () => { recordsRequestId.current += 1; };
   }, [refresh, recordsRetry]);
 
