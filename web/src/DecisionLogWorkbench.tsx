@@ -129,6 +129,53 @@ export default function DecisionLogWorkbench() {
     }
   }
 
+  function downloadHistory(format: "json" | "csv") {
+    if (!history) return;
+    const payload = {
+      export_type: "decision_audit_history",
+      exported_at: new Date().toISOString(),
+      decision_id: history.decision_id,
+      hash_chain_verified: history.verified,
+      verification_scope: "API-reported hash-chain verification at export time",
+      events: history.events,
+      limitations: [
+        "A verified hash chain establishes record integrity, not author identity or factual accuracy.",
+        "Export does not independently authenticate evidence sources or decision authority.",
+        "Do not treat a proposed or reviewed record as an approved policy decision."
+      ]
+    };
+    let content: string;
+    let mime: string;
+    let extension: string;
+    if (format === "json") {
+      content = JSON.stringify(payload, null, 2);
+      mime = "application/json";
+      extension = "json";
+    } else {
+      const columns = ["decision_id", "version", "action", "recorded_at", "status", "title", "event_hash", "hash_chain_verified"];
+      const quote = (value: unknown) => {
+        const text = value === null || value === undefined ? "" : String(value);
+        return '"' + text.replace(/"/g, '""') + '"';
+      };
+      const rows = history.events.map(event => [
+        history.decision_id, event.version, event.action, event.recorded_at,
+        event.record.status, event.record.title, event.event_hash, history.verified
+      ]);
+      content = [columns, ...rows].map(row => row.map(quote).join(",")).join("\\r\\n");
+      mime = "text/csv;charset=utf-8";
+      extension = "csv";
+    }
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${history.decision_id.toLowerCase()}-audit-history.${extension}`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return <div className="decision-workbench">
     <div className="decision-intro"><div><h2>Decision register</h2><p>Record the question, geography and review trail before a planning choice is made.</p></div><button type="button" className="decision-refresh" onClick={() => void loadRecords()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
     <div className="decision-warning"><ShieldCheck size={16}/><span>Development ledger. Records are schema-validated and versioned, but user authentication, role permissions and production backups are not yet implemented. Do not enter confidential or personal information.</span></div>
@@ -154,7 +201,7 @@ export default function DecisionLogWorkbench() {
       </article>)}</div>
     </section>
     {history && <section className="decision-history">
-      <div className="decision-list-heading"><div><h3>Audit history · {history.decision_id}</h3><p>Append-only version events and integrity check.</p></div><span className={history.verified ? "decision-verified" : "decision-unverified"}>{history.verified ? "Chain verified" : "Verification failed"}</span></div>
+      <div className="decision-list-heading"><div><h3>Audit history · {history.decision_id}</h3><p>Append-only version events and integrity check.</p></div><div className="decision-history-actions"><button type="button" className="decision-refresh" onClick={() => downloadHistory("csv")}>Export CSV</button><button type="button" className="decision-refresh" onClick={() => downloadHistory("json")}>Export JSON</button><span className={history.verified ? "decision-verified" : "decision-unverified"}>{history.verified ? "Chain verified" : "Verification failed"}</span></div></div>
       {history.events.map(event => {
         const attachments = getAuditAttachments(event.record);
         return <article className="decision-event" key={event.version}>
