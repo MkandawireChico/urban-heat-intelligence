@@ -82,6 +82,38 @@ def _safe_ratio(numerator: float, denominator: float) -> float | None:
     return numerator / denominator
 
 
+def _osm_geodataframe(gpd: Any, document: dict[str, Any]) -> Any:
+    from shapely.geometry import shape
+
+    rows: list[dict[str, Any]] = []
+    for index, feature in enumerate(document["features"]):
+        if not isinstance(feature, dict):
+            raise ValueError(f"OSM feature {index} must be a GeoJSON object")
+        properties = feature.get("properties")
+        geometry_document = feature.get("geometry")
+        if not isinstance(properties, dict) or not isinstance(geometry_document, dict):
+            raise ValueError(f"OSM feature {index} is missing properties or geometry")
+        reference = properties.get("osm_reference")
+        tags = properties.get("tags")
+        if not isinstance(reference, str) or not reference:
+            raise ValueError(f"OSM feature {index} has no stable OSM reference")
+        if not isinstance(tags, dict):
+            raise ValueError(f"OSM feature {index} tags must be a JSON object")
+        geometry = shape(geometry_document)
+        rows.append({
+            "osm_reference": reference,
+            "tags": tags,
+            "geometry": geometry,
+        })
+    if not rows:
+        return gpd.GeoDataFrame(
+            {"osm_reference": [], "tags": []},
+            geometry=gpd.GeoSeries([], crs="EPSG:4326"),
+            crs="EPSG:4326",
+        )
+    return gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
+
+
 def compile_osm_area_indicators(
     osm_geojson_path: str | Path,
     osm_metadata_path: str | Path,
@@ -118,7 +150,7 @@ def compile_osm_area_indicators(
         raise ValueError("Planning-area GeoJSON must use WGS84 longitude/latitude coordinates")
 
     areas = gpd.read_file(areas_file)
-    osm = gpd.read_file(osm_file)
+    osm = _osm_geodataframe(gpd, osm_document)
     osm_boundary = gpd.read_file(osm_boundary_file)
     if areas.empty:
         raise ValueError("Planning-area boundary contains no features")
@@ -136,12 +168,6 @@ def compile_osm_area_indicators(
         raise ValueError("OSM study boundary geometry must be valid and non-empty")
     if areas.crs.to_epsg() != 4326:
         raise ValueError("Planning areas must use EPSG:4326")
-    if osm.empty:
-        osm = gpd.GeoDataFrame(
-            {"osm_reference": [], "tags": []},
-            geometry=gpd.GeoSeries([], crs="EPSG:4326"),
-            crs="EPSG:4326",
-        )
     if osm.crs is None or osm.crs.to_epsg() != 4326:
         raise ValueError("OSM features must use EPSG:4326")
     if areas[id_field].isna().any():
@@ -193,7 +219,10 @@ def compile_osm_area_indicators(
         for reference, tags, geometry in zip(osm_refs, osm_tags, osm_geometries, strict=True):
             if not geometry.intersects(polygon):
                 continue
-            if "building" in tags and geometry.geom_type in {"Polygon", "MultiPolygon"}:
+            if (
+                tags.get("building") not in {None, "no", "false", "0"}
+                and geometry.geom_type in {"Polygon", "MultiPolygon"}
+            ):
                 clipped = geometry.intersection(polygon)
                 if not clipped.is_empty and clipped.area > 0:
                     building_refs.add(str(reference))
