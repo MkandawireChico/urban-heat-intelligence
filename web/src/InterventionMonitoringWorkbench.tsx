@@ -79,6 +79,7 @@ type DecisionLinkSnapshot = {
   matched_evidence_references?: Array<{
     evidence_id: string;
     source_version: string;
+    decision_source_version: string;
     review_status: string;
     relevance_to_blantyre: string;
     linked_to_decision: boolean;
@@ -87,6 +88,7 @@ type DecisionLinkSnapshot = {
   version_mismatches?: string[];
   missing_from_evidence_register?: string[];
   missing_decision_backlinks?: string[];
+  evidence_reference_snapshot?: Array<{evidence_id: string; source_version: string; decision_source_version: string; review_status: string; relevance_to_blantyre: string; linked_to_decision: boolean}>;
   reason?: string;
 };
 
@@ -178,18 +180,20 @@ async function resolveDecisionLink(
     }
     evidenceById = new Map(evidenceRecords.map(item => [item.evidence_id, item]));
   }
-  const matched = evidenceReferences.flatMap(reference => {
+  const evidenceReferenceSnapshot = evidenceReferences.flatMap(reference => {
     const decisionItem = decisionById.get(reference);
     const evidenceItem = evidenceById.get(reference);
-    if (!decisionItem || !evidenceItem || decisionItem.source_version !== evidenceItem.source_version) return [];
+    if (!decisionItem || !evidenceItem) return [];
     return [{
       evidence_id: reference,
       source_version: evidenceItem.source_version,
+      decision_source_version: decisionItem.source_version,
       review_status: evidenceItem.review_status,
       relevance_to_blantyre: evidenceItem.relevance_to_blantyre,
       linked_to_decision: evidenceItem.linked_decisions.includes(decisionId),
     }];
   });
+  const matched = evidenceReferenceSnapshot.filter(item => item.source_version === item.decision_source_version);
   const versionMismatches = evidenceReferences.filter(reference => {
     const linked = decisionById.get(reference);
     const evidence = evidenceById.get(reference);
@@ -209,6 +213,7 @@ async function resolveDecisionLink(
     decision_title: record.title,
     boundary_version: decisionBoundary,
     matched_evidence_references: matched,
+    evidence_reference_snapshot: evidenceReferenceSnapshot,
     unmatched_evidence_references: evidenceReferences.filter(reference => !decisionById.has(reference)),
     version_mismatches: versionMismatches,
     missing_from_evidence_register: missingFromRegister,
@@ -259,7 +264,7 @@ function validateMonitoringRecord(value: unknown, index = 0): MonitoringRecord {
       if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error(`Evidence snapshot ${index + 1} is invalid.`);
       const snapshot = entry as Record<string, unknown>;
       if (typeof snapshot.evidence_id !== "string" || !evidenceReferences.includes(snapshot.evidence_id) ||
-        typeof snapshot.source_version !== "string" || !snapshot.source_version.trim() ||
+        typeof snapshot.source_version !== "string" || !snapshot.source_version.trim() ||\n        typeof snapshot.decision_source_version !== "string" || !snapshot.decision_source_version.trim() ||
         !["unreviewed", "screened", "appraised", "excluded"].includes(String(snapshot.review_status)) ||
         !["direct", "contextual", "uncertain", "not_assessed"].includes(String(snapshot.relevance_to_blantyre)) ||
         typeof snapshot.linked_to_decision !== "boolean") throw new Error(`Evidence snapshot ${index + 1} has invalid cross-reference metadata.`);
@@ -465,7 +470,7 @@ export default function InterventionMonitoringWorkbench() {
         decision_record_version?: number;
         decision_record_hash?: string;
         evidence_reference_snapshot?: Array<{
-          evidence_id: string; source_version: string; review_status: string;
+          evidence_id: string; source_version: string; decision_source_version: string; review_status: string;
           relevance_to_blantyre: string; linked_to_decision: boolean;
         }>;
         indicators: Array<{
@@ -741,7 +746,7 @@ export default function InterventionMonitoringWorkbench() {
       if (decisionLink) {
         manifest.decision_record_version = decisionLink.decision_version;
         manifest.decision_record_hash = decisionLink.decision_record_hash;
-        manifest.evidence_reference_snapshot = decisionLink.matched_evidence_references ?? [];
+        manifest.evidence_reference_snapshot = decisionLink.evidence_reference_snapshot ?? [];
       }
       const response = await fetch(
         currentVersion === null
