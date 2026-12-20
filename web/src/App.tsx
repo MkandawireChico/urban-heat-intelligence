@@ -26,7 +26,7 @@ const navItems: NavItem[] = [
   { label: "Overview", path: "/", icon: Activity, group: "WORKSPACE" },
   { label: "Heat & exposure", path: "/heat-exposure", icon: ThermometerSun, group: "WORKSPACE" },
   { label: "Population", path: "/population", icon: Users, group: "WORKSPACE" },
-  { label: "Ward profiles", path: "/wards", icon: Map, group: "WORKSPACE" },
+  { label: "Area profiles", path: "/wards", icon: Map, group: "WORKSPACE" },
   { label: "Adaptation options", path: "/adaptation", icon: Leaf, group: "PLANNING" },
   { label: "Scenario analysis", path: "/scenarios", icon: SlidersHorizontal, group: "PLANNING" },
   { label: "Equity assessment", path: "/equity", icon: BarChart3, group: "PLANNING" },
@@ -39,7 +39,7 @@ const navItems: NavItem[] = [
 const pageCopy: Record<string, { eyebrow: string; title: string; description: string; icon: typeof Activity }> = {
   "/heat-exposure": { eyebrow: "SPATIAL ANALYSIS", title: "Heat & exposure", description: "Explore heat-related indicators alongside population and neighbourhood context.", icon: ThermometerSun },
   "/population": { eyebrow: "DEMOGRAPHICS", title: "Population analysis", description: "Review population surfaces, ward summaries and the limits of modelled estimates.", icon: Users },
-  "/wards": { eyebrow: "LOCAL CONTEXT", title: "Ward profiles", description: "Build a ward-by-ward picture of exposure, infrastructure, feasibility and evidence gaps.", icon: Map },
+  "/wards": { eyebrow: "LOCAL CONTEXT", title: "Planning-area profiles", description: "Review source polygons, validated indicators, data coverage and geographic evidence gaps.", icon: Map },
   "/adaptation": { eyebrow: "INTERVENTION PLANNING", title: "Adaptation options", description: "Compare locally feasible measures using transparent implementation and lifecycle criteria.", icon: Leaf },
   "/scenarios": { eyebrow: "DECISION SUPPORT", title: "Scenario analysis", description: "Compare intervention portfolios under budget, feasibility and uncertainty constraints.", icon: SlidersHorizontal },
   "/equity": { eyebrow: "DISTRIBUTIONAL IMPACT", title: "Equity assessment", description: "Examine how potential benefits, costs and implementation burdens are distributed.", icon: BarChart3 },
