@@ -98,20 +98,28 @@ def _normalise_record(record: dict[str, Any], index: int) -> dict[str, Any]:
         keywords = []
 
     links = record.get("links")
-    if not isinstance(links, list):
-        links = []
+    link_records: list[tuple[str, Any]] = []
+    if isinstance(links, list):
+        link_records = [("resource", link) for link in links]
+    elif isinstance(links, dict):
+        link_records = list(links.items())
     resource_links: list[dict[str, str]] = []
-    for link in links:
-        if isinstance(link, dict) and isinstance(link.get("url") or link.get("href"), str):
+    for link_name, link in link_records:
+        if isinstance(link, str):
+            href = link
+            link_type = ""
+            title = link_name
+        elif isinstance(link, dict):
+            href = link.get("url") or link.get("href")
+            link_type = link.get("link_type") or link.get("type") or ""
+            title = link.get("name") or link.get("title") or link.get("link_type") or link_name
+        else:
+            continue
+        if isinstance(href, str) and href.startswith("https://"):
             resource_links.append({
-                "name": str(
-                    link.get("name")
-                    or link.get("title")
-                    or link.get("link_type")
-                    or "resource"
-                ),
-                "url": str(link.get("url") or link.get("href")),
-                "type": str(link.get("link_type") or link.get("type") or ""),
+                "name": str(title or "resource"),
+                "url": href,
+                "type": str(link_type),
             })
 
     bbox = record.get("bbox") or record.get("extent")
