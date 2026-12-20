@@ -387,21 +387,46 @@ export default function InterventionMonitoringWorkbench() {
     };
   }, [records, selectedTrend]);
   function exportMonitoringCsv() {
-    const rows: Array<Array<string | number>> = [["plan_id","site_id","intervention_id","indicator_id","indicator_name","indicator_type","unit","baseline_status","baseline_date","baseline_value","target_date","target_value","observation_date","observation_value","verification_status","source_reference","verification_method","verified_by","record_version"]];
+    const columns = [
+      "plan_id", "record_version", "record_hash", "intervention_id", "site_id",
+      "geography", "decision_id", "feasibility_assessment_id", "boundary_version",
+      "evidence_references", "indicator_id", "indicator_name", "indicator_type",
+      "unit", "baseline_status", "baseline_date", "baseline_value", "baseline_source",
+      "target_date", "target_value", "target_rationale", "observation_date",
+      "observation_value", "verification_status", "source_reference",
+      "verification_method", "verified_by", "reviewed_by", "reviewed_at",
+      "review_notes",
+    ];
+    const rows: Array<Array<string | number>> = [columns];
     for (const record of records) {
+      const manifest = record.manifest;
       for (const indicator of record.assessment.indicators) {
-        if (!indicator.observations.length) {
-          rows.push([record.plan_id,record.assessment.site_id,record.assessment.intervention_id,indicator.indicator_id,indicator.name,indicator.indicator_type,indicator.unit,indicator.baseline.status,indicator.baseline.date ?? "",indicator.baseline.value ?? "",indicator.target.date,indicator.target.value,"","","","","","",record.version]);
-        } else {
-          for (const observation of indicator.observations) rows.push([record.plan_id,record.assessment.site_id,record.assessment.intervention_id,indicator.indicator_id,indicator.name,indicator.indicator_type,indicator.unit,indicator.baseline.status,indicator.baseline.date ?? "",indicator.baseline.value ?? "",indicator.target.date,indicator.target.value,observation.date,observation.value,observation.verification_status,observation.source_reference,observation.verification_method,observation.verified_by ?? "",record.version]);
+        const observations = indicator.observations.length ? indicator.observations : [null];
+        for (const observation of observations) {
+          rows.push([
+            record.plan_id, record.version, record.record_hash,
+            record.assessment.intervention_id, record.assessment.site_id,
+            String(manifest.geography ?? ""), String(manifest.decision_id ?? ""),
+            String(manifest.feasibility_assessment_id ?? ""), String(manifest.boundary_version ?? ""),
+            Array.isArray(manifest.evidence_references) ? manifest.evidence_references.join(" | ") : "",
+            indicator.indicator_id, indicator.name, indicator.indicator_type, indicator.unit,
+            indicator.baseline.status, indicator.baseline.date ?? "",
+            indicator.baseline.value ?? "", String(indicator.baseline.source_reference ?? ""),
+            indicator.target.date, indicator.target.value, indicator.target.rationale,
+            observation?.date ?? "", observation?.value ?? "",
+            observation?.verification_status ?? "", observation?.source_reference ?? "",
+            observation?.verification_method ?? "", observation?.verified_by ?? "",
+            observation?.reviewed_by ?? "", observation?.reviewed_at ?? "",
+            observation?.review_notes ?? "",
+          ]);
         }
       }
     }
     const csv = rows.map(row => row.map(value => {
-      const raw = typeof value === "string" && /^[\s]*[=+\-@]/.test(value) ? `'${value}` : String(value ?? "");
+      const raw = typeof value === "string" && /^[\\s]*[=+\\-@]/.test(value) ? `'${value}` : String(value ?? "");
       return `"${raw.replaceAll('"', '""')}"`;
-    }).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], {type: "text/csv;charset=utf-8"}));
+    }).join(",")).join("\\r\\n");
+    const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], {type: "text/csv;charset=utf-8"}));
     const anchor = document.createElement("a");
     anchor.href = url; anchor.download = "urban-heat-monitoring-report.csv";
     document.body.appendChild(anchor); anchor.click(); anchor.remove();
