@@ -159,7 +159,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
   const minimum = validValues.length ? Math.min(...validValues) : null;
   const maximum = validValues.length ? Math.max(...validValues) : null;
   const available = boundary?.status === "available" && features.length > 0;
-  const metricActive = metric !== "boundary" && screening !== null && validValues.length > 0;
+  const metricSelected = metric !== "boundary" && screening !== null;
+  const metricActive = metricSelected && validValues.length > 0;
 
   function fillFor(value: number | null): string {
     if (metric === "boundary") return "#dceafb";
@@ -212,6 +213,6 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       <span><Info size={13}/>{available ? boundary.authority_note : "No spatial geometry is currently rendered."}</span>
       <span>{available ? <a href={boundary.source_url} target="_blank" rel="noreferrer">Source record</a> : "Blantyre, Malawi"}</span>
     </div>
-    {metricActive && <p className="map-indicator-caveat">Relative colour scale only. Values are descriptive screening indicators, not heat-risk classes or priority rankings.</p>}
+    {metricSelected && <p className="map-indicator-caveat">Relative colour scale only. Values are descriptive screening indicators, not heat-risk classes or priority rankings.</p>}
   </div>;
 }
