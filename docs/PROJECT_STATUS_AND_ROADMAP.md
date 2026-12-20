@@ -790,3 +790,5 @@ The observation-review integrity panel now exposes expandable attachment excepti
 - Added a legacy SQLite import-batch migration regression case covering expiry backfill, retention of an existing preview record, additive commit/cancellation columns and repeated initializer execution. Also added a staged-restore regression case for post-copy file alteration. Both remain unexecuted pending the project's deferred validation phase.
 
 - Coordinated backup verification now checks required monitoring columns, not only table names, and reports missing or unreadable evidence-store backups as explicit hold conditions. Regression cases cover a missing evidence store and a missing monitoring import-batch column. Tests remain deferred.
+
+- Coordinated backup verification now converts unreadable monitoring SQLite files and evidence backup verification errors into explicit hold reports. Added regression coverage for a non-SQLite monitoring database. No repair is attempted and tests remain deferred.
