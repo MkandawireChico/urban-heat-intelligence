@@ -227,7 +227,7 @@ The report contains:
 - Mapped amenity count, count per square kilometre and counts by amenity type.
 - Input checksums, OSM base timestamp, retrieval time, source attribution, licence and method descriptions.
 
-Building footprints and road segments are clipped to each planning area before measurement. A feature crossing a planning-area boundary can contribute to more than one area. Amenity features are assigned by representative-point containment. The CSV includes nested amenity counts as JSON text and protects text fields against spreadsheet formula injection.
+Building footprints and road segments are clipped to each planning area before measurement. A feature crossing a planning-area boundary can contribute to more than one area. Amenity features are assigned only when their representative point lies strictly inside one planning area. Points exactly on polygon boundaries are excluded to avoid double assignment. The CSV includes nested amenity counts as JSON text and protects text fields against spreadsheet formula injection.
 
 Every record and the overall report are labelled `review_required`. A zero mapped count does not prove physical absence. Building counts do not measure occupancy or population. Road length does not measure road quality or accessibility. Amenity counts do not measure service capacity, opening status, quality or travel time. The indicators are not heat-risk, health, equity, priority or intervention-effect estimates. Do not publish rankings from these values.
 
