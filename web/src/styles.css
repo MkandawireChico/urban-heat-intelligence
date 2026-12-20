@@ -817,3 +817,6 @@
   cursor: pointer;
 }
 .readiness-export:hover { color: #1d4ed8; background: #eff6ff; }
+
+.decision-history-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}.decision-history-actions .decision-refresh{white-space:nowrap}
+@media(max-width:650px){.decision-history-actions{justify-content:flex-start}.decision-history-actions .decision-refresh{flex:1;justify-content:center}}
