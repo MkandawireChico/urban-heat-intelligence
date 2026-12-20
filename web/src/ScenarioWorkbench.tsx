@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Plus, Play, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { AlertCircle, Download, FileJson, Plus, Play, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
 
 type DraftArea = { area_id: string; name: string; heat_exposure: string; population_exposure: string; social_vulnerability: string; data_confidence: string; source_reference: string; source_date: string; transformation_note: string };
 type DraftOption = { option_id: string; area_id: string; intervention_type: string; capital_cost: string; annual_maintenance_cost: string; benefit_potential: string; feasibility: string; co_benefit: string; cost_source: string; assumption_rationale: string };
@@ -124,6 +124,61 @@ export default function ScenarioWorkbench() {
   }
 
 
+  function downloadScenarioJson() {
+    if (!result || !requestSnapshot) return;
+    const report = {
+      report_type: "urban_heat_intelligence_scenario_sensitivity",
+      exported_at: new Date().toISOString(),
+      status: result.status,
+      request: requestSnapshot,
+      result,
+      interpretation_and_limitations: [
+        "Results are estimates from user-supplied assumptions, not observed Blantyre measurements.",
+        "Provenance fields are analyst-entered declarations and are not independently verified.",
+        "Scenario rank counts are descriptive counts, not probabilities.",
+        "Lifecycle costs are undiscounted and use the declared cost unit.",
+        "The comparison does not establish intervention effectiveness or measured cooling outcomes.",
+      ],
+    };
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "urban-heat-scenario-sensitivity-report.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function downloadScenarioCsv() {
+    if (!result || !requestSnapshot) return;
+    const columns = [
+      "option_id", "area_id", "intervention_type", "best_rank", "worst_rank",
+      "mean_rank", "evidence_confidence", "top_rank_count", "scenario_count",
+      "lifecycle_cost", "cost_unit", "scenario_ranks", "scenario_scores",
+      "maintenance_years", "interpretation",
+    ];
+    const quote = (value: unknown) => {
+      const text = typeof value === "string" ? value : String(value ?? "");
+      return `"${text.replaceAll('"', '""')}"`;
+    };
+    const rows = result.results.map(item => [
+      item.option_id, item.area_id, item.intervention_type, item.best_rank,
+      item.worst_rank, item.mean_rank, item.evidence_confidence,
+      item.top_rank_count, result.scenario_count, item.lifecycle_cost,
+      result.cost_unit, JSON.stringify(item.scenario_ranks),
+      JSON.stringify(item.scenario_scores), result.maintenance_years,
+      "Descriptive sensitivity estimate from user-supplied assumptions; rank counts are not probabilities.",
+    ]);
+    const csv = [columns, ...rows].map(row => row.map(quote).join(",")).join("\\r\\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "urban-heat-scenario-sensitivity-results.csv";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function attachScenarioToDecision() {
     if (!result || !requestSnapshot || !selectedDecisionId) return;
     const selectedDecision = decisionRecords.find(item => item.decision_id === selectedDecisionId);
@@ -207,7 +262,7 @@ export default function ScenarioWorkbench() {
       {error && <div className="scenario-error" role="alert"><AlertCircle size={15}/>{error}</div>}
       <div className="scenario-submit-row"><button className="button button--primary" type="submit" disabled={loading}><Play size={14}/>{loading ? "Running comparison…" : "Run sensitivity comparison"}</button><button className="scenario-reset" type="button" onClick={() => {setAreas([emptyArea()]);setOptions([emptyOption(),emptyOption()]);setScenarios([emptyScenario("baseline"),emptyScenario("alternative")]);setResult(null);setRequestSnapshot(null);setAttachMessage("");setError("");}}><RotateCcw size={13}/> Reset inputs</button></div>
     </form>
-    {result && <div className="scenario-results" aria-live="polite"><div className="scenario-results-heading"><div><h3>Ranking sensitivity results</h3><p>{result.scenario_count} user-defined scenarios · {result.maintenance_years} maintenance years</p></div><span className="scenario-result-state">Calculated</span></div><div className="scenario-result-notice">{result.method_notice}</div>
+    {result && <div className="scenario-results" aria-live="polite"><div className="scenario-results-heading"><div><h3>Ranking sensitivity results</h3><p>{result.scenario_count} user-defined scenarios · {result.maintenance_years} maintenance years</p></div><div className="scenario-result-actions"><span className="scenario-result-state">Calculated</span><button type="button" className="button button--secondary" onClick={downloadScenarioCsv}><Download size={14}/> Export CSV</button><button type="button" className="button button--secondary" onClick={downloadScenarioJson}><FileJson size={14}/> Export full report</button></div></div><div className="scenario-result-notice">{result.method_notice}</div>
     <div className="scenario-attach-panel">
       <div><h4>Preserve this analysis in a decision record</h4><p>Stores the exact user-supplied inputs, ranking results and interpretation notice as a new auditable record version.</p></div>
       {attachableDecisions.length > 0 ? <div className="scenario-attach-controls">
