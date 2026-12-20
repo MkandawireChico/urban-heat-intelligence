@@ -65,7 +65,11 @@ def _build_query(
     timeout_seconds: int,
 ) -> str:
     south, west, north, east = bounds
-    bbox = ",".join(f"{value:.7f}" for value in (south, west, north, east))
+    padding = 0.01
+    bbox = ",".join(
+        f"{value:.7f}"
+        for value in (south - padding, west - padding, north + padding, east + padding)
+    )
     return (
         f"[out:json][timeout:{timeout_seconds}];\n"
         "(\n"
@@ -291,6 +295,7 @@ def acquire_osm_context(
                 "boundary_sha256": boundary_hash,
                 "boundary_status": "provisional_not_authoritative",
                 "bbox_south_west_north_east": list(bounds),
+                "query_bbox_padding_degrees": 0.01,
             },
             "results": {
                 "elements_received": len(response["elements"]),
@@ -304,6 +309,8 @@ def acquire_osm_context(
                 "Coverage, positional accuracy, completeness and update frequency vary by location and feature type.",
                 "The Overpass bounding-box query is clipped locally to the provisional study boundary.",
                 "Only tagged nodes and ways are included; relations and relation-only geometries are not queried.",
+                "The query uses a 0.01-degree padded bounding box before exact local clipping; long ways with no vertices in the query box might still be absent.",
+                "Category counts overlap when a feature carries more than one queried tag category.",
                 "Absence of a mapped building, road, amenity or land-use feature does not establish absence on the ground.",
                 "Building footprints and road geometry do not measure population, heat exposure or service quality.",
                 "The study boundary is provisional and is not an authoritative current city boundary.",
