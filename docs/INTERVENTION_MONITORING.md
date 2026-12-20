@@ -944,3 +944,8 @@ Coordinated verification now treats SQLite open/read failures as a structured ho
 ### Coordinated backup publication gate
 
 A coordinated backup is now verified before its staging directory is renamed to the requested destination. The evidence-store backup receives its own immediate manifest, object-inventory, checksum and SQLite integrity verification. After the monitoring database snapshot and coordinated manifest are written, the complete package passes the coordinated verifier, including cross-store references and snapshot identity, before publication. If either verification holds or raises an error, the temporary package is removed and the requested destination is not published. The destination guard also rejects a pre-existing symbolic link. The caller must still pause writes across both stores; this attestation is not independently enforced, and verification does not provide off-site durability or manifest authenticity.
+
+
+### Coordinated cross-store attachment verification
+
+The coordinated backup verifier now reconciles reviewed attachment references in every monitoring history snapshot against the evidence database included in the same package. The check covers current reviewed attachments and prior attachments retained in correction history. It compares attachment identity and associated plan, indicator, observation date, filename, media type and checksum metadata. A missing attachment, metadata mismatch or reconciliation error holds the complete coordinated backup. This check complements file-level hashes: matching package bytes alone do not prove that monitoring history points to the correct evidence records. The staged restore repeats cross-store checks after copying.
