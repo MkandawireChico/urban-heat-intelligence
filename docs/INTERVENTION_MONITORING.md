@@ -949,3 +949,8 @@ A coordinated backup is now verified before its staging directory is renamed to 
 ### Coordinated cross-store attachment verification
 
 The coordinated backup verifier now reconciles reviewed attachment references in every monitoring history snapshot against the evidence database included in the same package. The check covers current reviewed attachments and prior attachments retained in correction history. It compares attachment identity and associated plan, indicator, observation date, filename, media type and checksum metadata. A missing attachment, metadata mismatch or reconciliation error holds the complete coordinated backup. This check complements file-level hashes: matching package bytes alone do not prove that monitoring history points to the correct evidence records. The staged restore repeats cross-store checks after copying.
+
+
+### Restore destination and recovery failure detail safeguards
+
+Backup and staged-restore destination paths are checked for existing files, directories and symbolic links before path resolution. This preserves the original path identity during the safety check and prevents a symlink destination from being mistaken for a new resolved path. The coordinated recovery report also retains detailed cross-store reviewed-attachment failures under its failure details, rather than exposing only a held check count. These controls do not eliminate filesystem races from an attacker with concurrent write access to the destination parent; run recovery in a controlled directory with restricted permissions.
