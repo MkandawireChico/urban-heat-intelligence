@@ -113,3 +113,23 @@ def test_selection_refuses_to_overwrite_existing_report(tmp_path):
             start_date="2025-09-01",
             end_date="2025-11-30",
         )
+
+def test_selection_writes_empty_report_when_no_scenes_meet_criteria(tmp_path):
+    discovery = tmp_path / "scenes.json"
+    output = tmp_path / "selection.json"
+    _discovery(discovery, [
+        _scene("too-cloudy", "2025-10-15T07:40:00Z", 80),
+    ])
+
+    result = select_landsat_scenes(
+        discovery,
+        output,
+        start_date="2025-09-01",
+        end_date="2025-11-30",
+    )
+
+    assert result["selected_scenes"] == []
+    assert result["selected_scene_count"] == 0
+    assert result["selection_status"] == "insufficient_scene_count_for_comparison"
+    assert result["rejected_scenes"][0]["reason"] == "cloud_cover_above_limit"
+    assert output.is_file()
