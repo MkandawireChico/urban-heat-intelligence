@@ -79,7 +79,9 @@ def _validate_area_metadata(boundary_path: Path, metadata_path: Path) -> dict[st
         or metadata.get("status")
         != "provisional_for_pipeline_development_and_initial_city_wide_screening"
     ):
-        raise ValueError("Planning-area sidecar does not identify the expected provisional source geography")
+        raise ValueError(
+            "Planning-area sidecar does not identify the expected provisional source geography"
+        )
     processing = metadata.get("processing")
     if not isinstance(processing, dict):
         raise ValueError("Planning-area metadata must contain processing metadata")
