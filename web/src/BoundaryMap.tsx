@@ -49,6 +49,19 @@ type VegetationPayload = {
   provenance: { scene_id?: string; acquired_at?: string; boundary_sha256: string };
   limitations: string[];
 };
+type LandCoverRecord = { [key: string]: unknown; class_fraction: Record<string, number | null>; status: "review_required" | "no_valid_land_cover_pixels" };
+type LandCoverPayload = {
+  record_type: "esa_worldcover_planning_area_summary";
+  status: "review_required";
+  area_id_field: string;
+  area_count: number;
+  reference_year: 2021;
+  product_version: "v200";
+  records: LandCoverRecord[];
+  provenance: { boundary_sha256: string };
+  class_legend: Record<string, string>;
+  limitations: string[];
+};
 const OSM_LAYERS: { value: OSMKind; label: string }[] = [
   { value: "none", label: "No OSM overlay" },
   { value: "building", label: "Mapped building footprints" },
@@ -132,7 +145,10 @@ type MetricKey =
   | "lst_mean_celsius"
   | "population_estimate_people"
   | "population_weighted_lst_celsius"
-  | "ndvi_mean";
+  | "ndvi_mean"
+  | "landcover_10" | "landcover_20" | "landcover_30" | "landcover_40"
+  | "landcover_50" | "landcover_60" | "landcover_70" | "landcover_80"
+  | "landcover_90" | "landcover_95" | "landcover_100";
 
 const METRICS: { value: MetricKey; label: string }[] = [
   { value: "boundary", label: "Boundary only" },
@@ -140,6 +156,17 @@ const METRICS: { value: MetricKey; label: string }[] = [
   { value: "population_estimate_people", label: "Modelled population" },
   { value: "population_weighted_lst_celsius", label: "Population-weighted LST" },
   { value: "ndvi_mean", label: "Sentinel-2 vegetation greenness (NDVI)" },
+  { value: "landcover_10", label: "WorldCover · Tree cover (%)" },
+  { value: "landcover_20", label: "WorldCover · Shrubland (%)" },
+  { value: "landcover_30", label: "WorldCover · Grassland (%)" },
+  { value: "landcover_40", label: "WorldCover · Cropland (%)" },
+  { value: "landcover_50", label: "WorldCover · Built-up (%)" },
+  { value: "landcover_60", label: "WorldCover · Bare or sparse vegetation (%)" },
+  { value: "landcover_70", label: "WorldCover · Snow and ice (%)" },
+  { value: "landcover_80", label: "WorldCover · Permanent water (%)" },
+  { value: "landcover_90", label: "WorldCover · Herbaceous wetland (%)" },
+  { value: "landcover_95", label: "WorldCover · Mangroves (%)" },
+  { value: "landcover_100", label: "WorldCover · Moss and lichen (%)" },
 ];
 const COLORS = ["#dbeafe", "#bfdbfe", "#93c5fd", "#60a5fa", "#2563eb"];
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -267,6 +294,7 @@ function geometryPath(geometry: BoundaryGeometry, bounds: [number, number, numbe
 
 function displayValue(value: number, metric: MetricKey): string {
   const formatted = new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(value);
+  if (metric.startsWith("landcover_")) return `${formatted}%`;
   return metric === "lst_mean_celsius" || metric === "population_weighted_lst_celsius"
     ? `${formatted} °C`
     : formatted;
@@ -278,6 +306,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
   const [osm, setOsm] = useState<OSMPayload | null>(null);
   const [vegetation, setVegetation] = useState<VegetationPayload | null>(null);
   const [vegetationMessage, setVegetationMessage] = useState("Sentinel-2 vegetation summary is not published.");
+  const [landCover, setLandCover] = useState<LandCoverPayload | null>(null);
+  const [landCoverMessage, setLandCoverMessage] = useState("ESA WorldCover summary is not published.");
   const [osmLayer, setOsmLayer] = useState<OSMKind>("none");
   const [osmMessage, setOsmMessage] = useState("OSM geometry is not published.");
   const [metric, setMetric] = useState<MetricKey>(initialMetric);
@@ -291,6 +321,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     setBoundary(null);
     setScreening(null);
     setVegetation(null);
+    setLandCover(null);
     setScreeningMessage("Loading analytical indicator layers…");
     fetch(`${API_BASE}/api/v1/boundary`)
       .then(response => {
@@ -339,6 +370,48 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         setVegetation(payload as unknown as VegetationPayload);
       })
       .catch(error => { if (active) setVegetationMessage(error instanceof Error ? error.message : "Vegetation summary unavailable."); });
+    fetch(`${API_BASE}/api/v1/worldcover-indicators`)
+      .then(async response => {
+        if (response.status === 503) {
+          if (active) setLandCoverMessage("No ESA WorldCover planning-area summary is published.");
+          return null;
+        }
+        if (response.status === 409) {
+          if (active) setLandCoverMessage("WorldCover summary withheld because its boundary version is stale.");
+          return null;
+        }
+        if (!response.ok) throw new Error("ESA WorldCover summary failed provenance validation.");
+        return response.json() as Promise<unknown>;
+      })
+      .then(value => {
+        if (!active || !value) return;
+        if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("WorldCover response is invalid.");
+        const payload = value as Record<string, unknown>;
+        if (payload.record_type !== "esa_worldcover_planning_area_summary" ||
+          payload.status !== "review_required" || payload.reference_year !== 2021 ||
+          payload.product_version !== "v200" || typeof payload.area_id_field !== "string" ||
+          !Array.isArray(payload.records) || payload.area_count !== payload.records.length ||
+          typeof payload.class_legend !== "object" || payload.class_legend === null ||
+          typeof payload.provenance !== "object" || payload.provenance === null) {
+          throw new Error("WorldCover summary metadata failed validation.");
+        }
+        const ids = payload.records.map((row, index) => {
+          if (typeof row !== "object" || row === null || Array.isArray(row)) throw new Error(`WorldCover record ${index + 1} is invalid.`);
+          const record = row as Record<string, unknown>;
+          const id = record[payload.area_id_field as string];
+          const fractions = record.class_fraction as Record<string, unknown> | null;
+          if (typeof id !== "string" || !id.trim() || !fractions ||
+            !["review_required", "no_valid_land_cover_pixels"].includes(String(record.status)) ||
+            Object.values(fractions).some(fraction => fraction !== null &&
+              (typeof fraction !== "number" || !Number.isFinite(fraction) || fraction < 0 || fraction > 1))) {
+            throw new Error(`WorldCover record ${index + 1} failed validation.`);
+          }
+          return id;
+        });
+        if (new Set(ids).size !== ids.length) throw new Error("WorldCover report contains duplicate planning-area identifiers.");
+        setLandCover(payload as unknown as LandCoverPayload);
+      })
+      .catch(error => { if (active) setLandCoverMessage(error instanceof Error ? error.message : "WorldCover summary unavailable."); });
     fetch(`${API_BASE}/api/v1/osm-context-geometry`)
       .then(async response => {
         if (response.status === 503) {
@@ -399,12 +472,16 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     return boundary.geojson.features.map(feature => {
       const areaId = sourceValue(
         feature.properties,
-        screening?.area_id_field ?? vegetation?.area_id_field ?? "ID_",
+        screening?.area_id_field ?? vegetation?.area_id_field ?? landCover?.area_id_field ?? "ID_",
       );
       const record = areaId ? recordsByArea.get(areaId) : undefined;
       const vegetationAreaIdField = vegetation?.area_id_field;
       const vegetationRecord = vegetationAreaIdField ? vegetation?.records.find(row => row[vegetationAreaIdField] === areaId) : undefined;
-      const rawValue = metric === "boundary" ? null : metric === "ndvi_mean" ? vegetationRecord?.ndvi_mean : record?.[metric];
+      const landCoverAreaIdField = landCover?.area_id_field;
+      const landCoverRecord = landCoverAreaIdField ? landCover?.records.find(row => row[landCoverAreaIdField] === areaId) : undefined;
+      const classCode = metric.startsWith("landcover_") ? metric.slice("landcover_".length) : null;
+      const fraction = classCode ? landCoverRecord?.class_fraction?.[classCode] : null;
+      const rawValue = metric === "boundary" ? null : metric === "ndvi_mean" ? vegetationRecord?.ndvi_mean : classCode ? (typeof fraction === "number" ? fraction * 100 : null) : record?.[metric];
       const value = typeof rawValue === "number" && Number.isFinite(rawValue)
         ? rawValue
         : null;
@@ -415,13 +492,14 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         name: sourceValue(feature.properties, "TA_NAME") ?? sourceValue(feature.properties, "NAME1_"),
       };
     });
-  }, [boundary, metric, recordsByArea, screening, vegetation]);
+  }, [boundary, metric, recordsByArea, screening, vegetation, landCover]);
 
   const validValues = features.flatMap(feature => feature.value === null ? [] : [feature.value]);
   const minimum = validValues.length ? Math.min(...validValues) : null;
   const maximum = validValues.length ? Math.max(...validValues) : null;
   const available = boundary?.status === "available" && features.length > 0;
-  const metricSelected = metric !== "boundary" && (metric === "ndvi_mean" ? vegetation !== null : screening !== null);
+  const isLandCoverMetric = metric.startsWith("landcover_");
+  const metricSelected = metric !== "boundary" && (metric === "ndvi_mean" ? vegetation !== null : isLandCoverMetric ? landCover !== null : screening !== null);
   const metricActive = metricSelected && validValues.length > 0;
 
   function fillFor(value: number | null): string {
@@ -442,10 +520,10 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       <label className="map-layer-select"><Layers3 size={14}/><select value={osmLayer} onChange={event => setOsmLayer(event.target.value as OSMKind)} aria-label="Select OpenStreetMap overlay layer">
         {OSM_LAYERS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>
-      {(screening || vegetation) && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
-        {METRICS.filter(option => option.value === "boundary" || (option.value === "ndvi_mean" ? vegetation !== null : screening !== null)).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      {(screening || vegetation || landCover) && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
+        {METRICS.filter(option => option.value === "boundary" || (option.value === "ndvi_mean" ? vegetation !== null : option.value.startsWith("landcover_") ? landCover !== null : screening !== null)).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>}
-      {!screening && !vegetation && <button type="button" className="map-layer-pending" title={screeningMessage} onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Retry indicators</button>}
+      {!screening && !vegetation && !landCover && <button type="button" className="map-layer-pending" title={screeningMessage} onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Retry indicators</button>}
     </div>
     {available ? <div className="boundary-map-canvas" role="img" aria-label={metricActive ? `Provisional Blantyre polygon map showing ${METRICS.find(item => item.value === metric)?.label}` : "Provisional Blantyre study-area polygon boundaries"}>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid meet">
@@ -501,6 +579,9 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     </p>}
     {metric === "ndvi_mean" && <p className="map-indicator-caveat">
       {vegetation ? `Sentinel-2 NDVI · scene ${vegetation.provenance.scene_id ?? "not identified"} · ${vegetation.provenance.acquired_at ?? "acquisition date unavailable"}. NDVI describes spectral vegetation greenness, not canopy cover, shade or cooling.` : vegetationMessage}
+    </p>}
+    {isLandCoverMetric && <p className="map-indicator-caveat">
+      {landCover ? `ESA WorldCover ${landCover.reference_year} ${landCover.product_version}. Map values show class share of valid classified area, not current field conditions. Global validation does not establish local Blantyre accuracy.` : landCoverMessage}
     </p>}
     {metricSelected && <p className="map-indicator-caveat">Relative colour scale only. Values are descriptive screening indicators, not heat-risk classes or priority rankings.</p>}
   </div>;
