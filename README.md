@@ -28,6 +28,8 @@ The repository contains substantial data intake, geospatial processing, decision
 
 See [the project status, roadmap and deliverables register](docs/PROJECT_STATUS_AND_ROADMAP.md) for the complete achievement record, deployment state, remaining work, acceptance criteria, risks and definition of done. The roadmap is the authoritative project-level delivery tracker.
 
+The decision register workspace includes validated record loading, audit-history integrity checks, searchable and status-filtered records, and CSV export. Exports apply spreadsheet-formula safeguards and preserve the distinction between record integrity and approval or factual validity. These workflows are implemented but still require integrated testing.
+
 ## Repository guide
 
 - `docs/RESEARCH_AND_SCOPE.md`: research gap, boundaries, and validation questions.
