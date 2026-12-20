@@ -7,8 +7,8 @@ heatadapt-compile-planning-area-dataset \
   analysis_grid.tif planning_areas.geojson population_aligned.tif population_aligned.tif.json \
   lst_aggregated.tif lst_aggregated.tif.json lst_valid_fraction.tif \
   --id-field area_code \
-  --json-output reports/ward-screening.json \
-  --csv-output reports/ward-screening.csv
+  --json-output reports/planning-area-screening.json \
+  --csv-output reports/planning-area-screening.csv
 ```
 
 The compiler re-runs checksum and exact-grid readiness checks, then calculates descriptive population, unweighted Landsat LST and population-weighted LST summaries for each polygon. It joins records by the declared unique planning-area identifier, not row order. Outputs include data year, units, valid pixel counts, missingness statuses, source-support fractions and source checksums.
