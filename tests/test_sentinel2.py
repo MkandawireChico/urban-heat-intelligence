@@ -136,3 +136,23 @@ def test_sentinel2_discovery_rejects_multi_feature_boundary(tmp_path: Path) -> N
             start_date="2025-09-01",
             end_date="2025-11-30",
         )
+
+
+def test_sentinel2_discovery_rejects_boundary_sidecar_checksum_mismatch(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(sentinel2, "search_stac_scenes", lambda **kwargs: [])
+    boundary = _boundary(tmp_path / "boundary.geojson")
+    sidecar = boundary.with_suffix(boundary.suffix + ".json")
+    payload = json.loads(sidecar.read_text(encoding="utf-8"))
+    payload["processing"]["output_sha256"] = "0" * 64
+    sidecar.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="checksum"):
+        sentinel2.discover_sentinel2_scenes(
+            boundary,
+            tmp_path / "sentinel2.json",
+            start_date="2025-09-01",
+            end_date="2025-11-30",
+        )
