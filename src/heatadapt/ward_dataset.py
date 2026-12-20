@@ -1,4 +1,4 @@
-"""Compile a provenance-linked ward-level analytical screening dataset."""
+"""Compile a provenance-linked planning-area analytical screening dataset."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def compile_ward_dataset(
     *,
     id_field: str,
 ) -> dict[str, Any]:
-    """Join ward summaries only after spatial/provenance readiness checks.
+    """Join planning-area summaries only after spatial/provenance readiness checks.
 
     The output contains descriptive spatial indicators, not heat-risk or
     intervention-effect estimates. Missing metrics remain null.
@@ -136,7 +136,9 @@ def compile_ward_dataset(
         })
 
     return {
-        "record_type": "ward_level_analytical_screening_dataset",
+        "record_type": "planning_area_analytical_screening_dataset",
+        "geographic_unit": "planning_area",
+        "ward_equivalence_confirmed": False,
         "schema_version": "1.0",
         "overall_status": readiness["overall_status"],
         "area_count": len(records),
@@ -160,6 +162,7 @@ def compile_ward_dataset(
             "Ward summaries use cell-centre inclusion and do not allocate partial cells.",
             "NoData remains distinct from valid zero population; unavailable values remain null.",
             "Missingness and raster support can be spatially uneven and require review.",
+            "Supplied polygons are treated as planning areas; ward status is not inferred from labels or feature count.",
             "A ready_for_review status is not scientific approval or policy endorsement.",
             "No causal cooling, intervention effectiveness, health outcome or equity conclusion is calculated.",
         ],
