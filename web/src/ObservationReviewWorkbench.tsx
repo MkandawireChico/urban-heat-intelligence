@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, History, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 
 type ReviewedAttachmentReference = {
@@ -418,23 +418,26 @@ function ObservationEvidencePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const attachmentRequestId = useRef(0);
   const endpoint = `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/observations/${encodeURIComponent(indicatorId)}/${observationDate}/evidence`;
 
   const refresh = useCallback(async () => {
+    const requestId = ++attachmentRequestId.current;
     const response = await fetch(endpoint);
     if (!response.ok) throw new Error("Unable to load observation attachments.");
-    setAttachments(validateAttachmentList(await response.json() as unknown));
+    const items = validateAttachmentList(await response.json() as unknown);
+    if (requestId === attachmentRequestId.current) {
+      setAttachments(items);
+      setError("");
+    }
   }, [endpoint]);
 
   useEffect(() => {
-    let active = true;
-    fetch(endpoint).then(async response => {
-      if (!response.ok) throw new Error("Unable to load observation attachments.");
-      return validateAttachmentList(await response.json() as unknown);
-    }).then(items => { if (active) setAttachments(items); })
-      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Attachment register unavailable."); });
-    return () => { active = false; };
-  }, [endpoint]);
+    void refresh().catch(reason => {
+      setError(reason instanceof Error ? reason.message : "Attachment register unavailable.");
+    });
+    return () => { attachmentRequestId.current += 1; };
+  }, [refresh]);
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -543,43 +546,50 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
   const [integrity, setIntegrity] = useState<EvidenceIntegrityReport | null>(null);
   const [integrityError, setIntegrityError] = useState("");
   const [integrityRetry, setIntegrityRetry] = useState(0);
+  const recordsRequestId = useRef(0);
+  const integrityRequestId = useRef(0);
   const [selectedAttachments, setSelectedAttachments] = useState<Record<string, string[]>>({});
   const [exportBusy, setExportBusy] = useState("");
   const [exportError, setExportError] = useState("");
   const [exportNotice, setExportNotice] = useState("");
 
   const refresh = useCallback(async () => {
+    const requestId = ++recordsRequestId.current;
     const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
     if (!response.ok) throw new Error("Saved monitoring plans are unavailable.");
-    setRecords(validateObservationRecords(await response.json() as unknown));
+    const loadedRecords = validateObservationRecords(await response.json() as unknown);
+    if (requestId === recordsRequestId.current) {
+      setRecords(loadedRecords);
+      setError("");
+    }
   }, []);
 
   const refreshIntegrity = useCallback(async () => {
+    const requestId = ++integrityRequestId.current;
     const response = await fetch(`${API_BASE}/api/v1/monitoring-evidence/integrity`);
     if (!response.ok) throw new Error("Evidence integrity report is unavailable.");
-    setIntegrity(validateIntegrityReport(await response.json() as unknown));
-    setIntegrityError("");
+    const loadedReport = validateIntegrityReport(await response.json() as unknown);
+    if (requestId === integrityRequestId.current) {
+      setIntegrity(loadedReport);
+      setIntegrityError("");
+    }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    refreshIntegrity().catch(reason => {
-      if (active) setIntegrityError(reason instanceof Error ? reason.message : "Evidence integrity report unavailable.");
+    void refreshIntegrity().catch(reason => {
+      if (integrityRequestId.current > 0) {
+        setIntegrityError(reason instanceof Error ? reason.message : "Evidence integrity report unavailable.");
+      }
     });
-    return () => { active = false; };
+    return () => { integrityRequestId.current += 1; };
   }, [refreshIntegrity, integrityRetry]);
 
   useEffect(() => {
-    let active = true;
-    fetch(`${API_BASE}/api/v1/monitoring-plans`)
-      .then(async response => {
-        if (!response.ok) throw new Error("Saved monitoring plans are unavailable.");
-        return await response.json() as MonitoringRecord[];
-      })
-      .then(data => { if (active) setRecords(validateObservationRecords(data)); })
-      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load observations."); });
-    return () => { active = false; };
-  }, [recordsRetry]);
+    void refresh().catch(reason => {
+      setError(reason instanceof Error ? reason.message : "Unable to load observations.");
+    });
+    return () => { recordsRequestId.current += 1; };
+  }, [refresh, recordsRetry]);
 
   async function downloadAuditPackage(planId: string) {
     setExportBusy(planId); setExportError(""); setExportNotice("");
