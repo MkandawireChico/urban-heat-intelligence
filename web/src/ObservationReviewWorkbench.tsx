@@ -240,6 +240,16 @@ const emptyDraft = (): Draft => ({
 
 
 
+type EvidenceIntegrityAttachment = {
+  attachment_id: string; plan_id: string; indicator_id: string; observation_date: string;
+  filename: string; media_type: string; byte_size: number; sha256: string;
+  integrity_status: "intact" | "missing_object" | "checksum_mismatch" | "unsupported_type";
+  metadata_integrity_status: "intact" | "missing_event" | "invalid_event" | "metadata_mismatch";
+  duplicate_checksum: boolean; observation_reference_exists: boolean;
+};
+type MissingAttachmentReference = {
+  plan_id: string; indicator_id: string; observation_date: string;
+};
 type EvidenceIntegrityReport = {
   status: string;
   generated_at: string;
@@ -254,7 +264,10 @@ type EvidenceIntegrityReport = {
     observations_without_attachments: number; observations_with_attachments: number;
     observations_awaiting_measurement_review: number; verified_observations: number;
     rejected_observations: number;
+    observations_without_attachments_refs: MissingAttachmentReference[];
   };
+  attachments: EvidenceIntegrityAttachment[];
+  interpretation_limits: string[];
 };
 
 
@@ -363,6 +376,22 @@ function validateIntegrityReport(value: unknown): EvidenceIntegrityReport {
     coverage.observations_without_attachments_refs.length !== coverage.observations_without_attachments
   ) throw new Error("Observation coverage totals do not reconcile with the report scope.");
   const attachments = validateAttachmentIntegrityRows(report.attachments);
+  const metadataCounts = {
+    missing_event: attachments.filter(item => item.metadata_integrity_status === "missing_event").length,
+    invalid_event: attachments.filter(item => item.metadata_integrity_status === "invalid_event").length,
+    metadata_mismatch: attachments.filter(item => item.metadata_integrity_status === "metadata_mismatch").length,
+  };
+  const orphanCount = attachments.filter(item => !item.observation_reference_exists).length;
+  if (
+    metadataCounts.missing_event !== attachment.missing_metadata_events ||
+    metadataCounts.invalid_event !== attachment.metadata_chain_failures ||
+    metadataCounts.metadata_mismatch !== attachment.metadata_mismatches ||
+    orphanCount !== attachment.orphan_attachments
+  ) throw new Error("Attachment metadata and orphan counts do not reconcile with detail rows.");
+  const missingRefs = validateMissingAttachmentReferences(coverage.observations_without_attachments_refs);
+  if (missingRefs.length !== coverage.observations_without_attachments) {
+    throw new Error("Missing-attachment references do not match the coverage count.");
+  }
   if (attachments.length !== scope.attachments) throw new Error("Attachment detail count does not match report scope.");
   if (!Array.isArray(report.interpretation_limits) || !report.interpretation_limits.every(item => typeof item === "string")) {
     throw new Error("Evidence integrity interpretation limits are missing.");
@@ -370,25 +399,56 @@ function validateIntegrityReport(value: unknown): EvidenceIntegrityReport {
   return report as unknown as EvidenceIntegrityReport;
 }
 
-function validateAttachmentIntegrityRows(value: unknown): unknown[] {
+function validateAttachmentIntegrityRows(value: unknown): EvidenceIntegrityAttachment[] {
   if (!Array.isArray(value)) throw new Error("Attachment integrity details must be an array.");
-  const ids = value.map((entry, index) => {
+  const items = value.map((entry, index) => {
     if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
       throw new Error(`Attachment integrity row ${index + 1} is invalid.`);
     }
     const row = entry as Record<string, unknown>;
     if (
       typeof row.attachment_id !== "string" || !row.attachment_id.trim() ||
+      typeof row.plan_id !== "string" || !row.plan_id.trim() ||
+      typeof row.indicator_id !== "string" || !row.indicator_id.trim() ||
+      typeof row.observation_date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(row.observation_date) ||
+      !Number.isFinite(Date.parse(`${row.observation_date}T00:00:00Z`)) ||
+      typeof row.filename !== "string" || !row.filename.trim() ||
+      typeof row.media_type !== "string" || !row.media_type.trim() ||
+      !Number.isInteger(row.byte_size) || (row.byte_size as number) < 0 ||
       typeof row.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(row.sha256) ||
       !["intact", "missing_object", "checksum_mismatch", "unsupported_type"].includes(String(row.integrity_status)) ||
       !["intact", "missing_event", "invalid_event", "metadata_mismatch"].includes(String(row.metadata_integrity_status)) ||
       typeof row.observation_reference_exists !== "boolean" ||
       typeof row.duplicate_checksum !== "boolean"
     ) throw new Error(`Attachment integrity row ${index + 1} has invalid fields.`);
-    return row.attachment_id;
+    return row as unknown as EvidenceIntegrityAttachment;
   });
-  if (new Set(ids).size !== ids.length) throw new Error("Attachment integrity report contains duplicate IDs.");
-  return value;
+  if (new Set(items.map(item => item.attachment_id)).size !== items.length) {
+    throw new Error("Attachment integrity report contains duplicate IDs.");
+  }
+  return items;
+}
+
+function validateMissingAttachmentReferences(value: unknown): MissingAttachmentReference[] {
+  if (!Array.isArray(value)) throw new Error("Missing-attachment references must be an array.");
+  const refs = value.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Missing-attachment reference ${index + 1} is invalid.`);
+    }
+    const ref = entry as Record<string, unknown>;
+    if (
+      typeof ref.plan_id !== "string" || !ref.plan_id.trim() ||
+      typeof ref.indicator_id !== "string" || !ref.indicator_id.trim() ||
+      typeof ref.observation_date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(ref.observation_date) ||
+      !Number.isFinite(Date.parse(`${ref.observation_date}T00:00:00Z`))
+    ) throw new Error(`Missing-attachment reference ${index + 1} has invalid identifiers.`);
+    return ref as unknown as MissingAttachmentReference;
+  });
+  const keys = refs.map(ref => [ref.plan_id, ref.indicator_id, ref.observation_date].join("::"));
+  if (new Set(keys).size !== keys.length) {
+    throw new Error("Missing-attachment references contain duplicate observations.");
+  }
+  return refs;
 }
 
 async function verifyDownloadedAttachment(blob: Blob, expectedSha256: string, responseSha256: string | null) {
@@ -717,6 +777,12 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
   const pending = observations.filter(item => item.observation.verification_status === "recorded_unverified").length;
   const rejected = observations.filter(item => item.observation.verification_status === "rejected").length;
   const verified = observations.filter(item => item.observation.verification_status === "verified").length;
+  const integrityExceptions = integrity?.attachments.filter(item =>
+    item.integrity_status !== "intact" ||
+    item.metadata_integrity_status !== "intact" ||
+    !item.observation_reference_exists ||
+    item.duplicate_checksum
+  ) ?? [];
 
   return <section className="observation-review-workbench">
     <div className="monitoring-section-title">
@@ -771,6 +837,33 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           <span>Verified observations: {integrity.observation_coverage.verified_observations}</span>
           <span>Rejected observations: {integrity.observation_coverage.rejected_observations}</span>
         </div>
+        <details className="evidence-integrity-findings">
+          <summary>Attachment exceptions ({integrityExceptions.length})</summary>
+          {integrityExceptions.length === 0
+            ? <p>No attachment-level exceptions were returned by this report.</p>
+            : <div className="table-scroll"><table>
+              <thead><tr><th>File</th><th>Observation</th><th>Content</th><th>Metadata</th><th>Link</th><th>Duplicate hash</th></tr></thead>
+              <tbody>{integrityExceptions.map(item => <tr key={item.attachment_id}>
+                <td><strong>{item.filename}</strong><small>{item.attachment_id}</small><small>{item.media_type} · {(item.byte_size / 1024).toFixed(1)} KB</small></td>
+                <td>{item.plan_id}<small>{item.indicator_id} · {item.observation_date}</small></td>
+                <td>{item.integrity_status.replaceAll("_", " ")}</td>
+                <td>{item.metadata_integrity_status.replaceAll("_", " ")}</td>
+                <td>{item.observation_reference_exists ? "Linked" : "Orphaned"}</td>
+                <td>{item.duplicate_checksum ? "Repeated" : "No repeat"}</td>
+              </tr>)}</tbody>
+            </table></div>}
+        </details>
+        <details className="evidence-integrity-findings">
+          <summary>Observations without attachments ({integrity.observation_coverage.observations_without_attachments_refs.length})</summary>
+          {integrity.observation_coverage.observations_without_attachments_refs.length === 0
+            ? <p>Every observation in this snapshot has at least one registered attachment.</p>
+            : <div className="table-scroll"><table>
+              <thead><tr><th>Plan</th><th>Indicator</th><th>Observation date</th></tr></thead>
+              <tbody>{integrity.observation_coverage.observations_without_attachments_refs.map(ref => <tr key={[ref.plan_id, ref.indicator_id, ref.observation_date].join("::")}>
+                <td>{ref.plan_id}</td><td>{ref.indicator_id}</td><td>{ref.observation_date}</td>
+              </tr>)}</tbody>
+            </table></div>}
+        </details>
         <small>Generated {new Date(integrity.generated_at).toLocaleString()}. Missing attachments do not prove invalid measurements. Duplicate hashes do not prove duplicate observations. Checksums do not establish source authenticity.</small>
       </> : !integrityError && <p>Loading evidence integrity report...</p>}
     </section>
