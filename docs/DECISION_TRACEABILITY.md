@@ -62,6 +62,8 @@ Monitoring snapshots preserve plan IDs, versions, record hashes, observations, a
 
 New monitoring records preserve the linked decision's version and record hash in the monitoring manifest. Matched evidence references also preserve the source version, appraisal state, Blantyre relevance state and reciprocal decision-link state observed when the monitoring record was saved. The monitoring API validates these optional snapshot fields and includes them in the record's canonical hash and audit history.
 
+Evidence snapshots retain both the source version referenced by the decision and the current evidence-register source version. Version conflicts remain visible. When a decision changes after a monitoring plan was saved, the workspace reports the pinned historical version alongside the current decision version and hash comparison.
+
 Decision Register cards compare the pinned decision version and hash with the current decision envelope. A monitoring plan linked to an older decision version stays linked to that historical version; the record is not silently rewritten when the decision changes. Older monitoring records without version pins remain visible and are labelled as unpinned.
 
 
