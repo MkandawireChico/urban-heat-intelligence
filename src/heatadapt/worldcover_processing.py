@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
 from pyproj import Geod, Transformer
+from rasterio.features import geometry_mask  # type: ignore[import-untyped]
 from rasterio.mask import mask as raster_mask  # type: ignore[import-untyped]
 from rasterio.merge import merge  # type: ignore[import-untyped]
 from shapely.geometry import shape, mapping
@@ -183,7 +184,6 @@ def clip_worldcover_mosaic(
     datasets = [rasterio.open(path) for path in paths]
     mosaic_path = output.with_suffix(".mosaic.tmp.tif")
     try:
-        profile = datasets[0].profile.copy()
         merge(datasets, nodata=nodata, dst_path=str(mosaic_path), mem_limit=64)
         with rasterio.open(mosaic_path) as source:
             clipped, clipped_transform = raster_mask(source, [geometry], crop=True, filled=True, nodata=nodata)
@@ -266,6 +266,8 @@ def compile_worldcover_area_summary(
     with rasterio.open(raster_path) as raster:
         if raster.count != 1 or raster.crs is None:
             raise ValueError("WorldCover clipped raster must have one band and a CRS")
+        if abs(raster.transform.b) > 1e-12 or abs(raster.transform.d) > 1e-12 or raster.transform.a <= 0 or raster.transform.e >= 0:
+            raise ValueError("WorldCover area summaries require an unrotated north-up raster grid")
         for index, feature in enumerate(area_doc["features"]):
             props, geom_doc = feature.get("properties"), feature.get("geometry")
             if not isinstance(props, dict) or not isinstance(props.get(area_id_field), (str, int)) or not isinstance(geom_doc, dict):
@@ -280,11 +282,16 @@ def compile_worldcover_area_summary(
             projected = transform_geometry(transformer.transform, geometry)
             try:
                 values, window_transform = raster_mask(raster, [mapping(projected)], crop=True, filled=False)
+                inside = geometry_mask(
+                    [mapping(projected)], out_shape=values[0].shape,
+                    transform=window_transform, invert=True, all_touched=False,
+                )
             except ValueError:
                 values = np.ma.masked_all((1, 0, 0), dtype=np.uint8)
                 window_transform = raster.transform
+                inside = np.zeros((0, 0), dtype=bool)
             data = np.asarray(values[0].data)
-            valid = ~np.ma.getmaskarray(values[0]) & np.isin(data, list(CLASS_LEGEND))
+            valid = inside & ~np.ma.getmaskarray(values[0]) & np.isin(data, list(CLASS_LEGEND))
             class_areas: dict[str, float] = {str(code): 0.0 for code in CLASS_LEGEND}
             valid_area = 0.0
             rows, cols = np.where(valid)
