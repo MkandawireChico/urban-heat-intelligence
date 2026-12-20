@@ -425,3 +425,6 @@ NDVI remains a spectral greenness indicator, not canopy, shade, biomass or cooli
 The API checks the 2021 v200 product declaration, all 11 class codes, unique planning-area identifiers, class area and fraction ranges, fraction totals, provenance hash formats and the active boundary checksum. Missing report returns 503, stale boundary returns 409 and malformed report returns 422. The map offers a separate layer for each class.
 
 Class fractions describe the valid classified pixel area in a provisional planning polygon. They do not represent verified current ground conditions or local classification accuracy.
+
+
+The matching long-form CSV export is available at `GET /api/v1/worldcover-indicators.csv`. It emits one row per planning area and class, includes product edition, area, fraction, valid-pixel support and status, and returns ESA attribution and CC BY 4.0 headers. Formula-like planning-area identifiers are escaped for spreadsheet use.
