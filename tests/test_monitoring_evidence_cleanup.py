@@ -305,6 +305,7 @@ def test_backup_recovery_assessment_checks_objects_and_metadata_chains(tmp_path,
 def test_backup_recovery_reports_unreferenced_object_files(tmp_path, monkeypatch):
     from heatadapt.monitoring_evidence import (
         assess_evidence_backup_recovery, create_evidence_backup,
+        restore_evidence_backup_to_staging,
     )
 
     root = tmp_path / "live-evidence"
@@ -325,6 +326,13 @@ def test_backup_recovery_reports_unreferenced_object_files(tmp_path, monkeypatch
         b"leftover object without metadata"
     )
     assert report["recovery_summary"]["unreferenced_object_count"] == 1
+
+    restored = restore_evidence_backup_to_staging(
+        tmp_path / "backup", tmp_path / "staged-evidence",
+    )
+    assert restored["unreferenced_object_files"] == report["unreferenced_object_files"]
+    assert restored["unreferenced_object_bytes"] == report["unreferenced_object_bytes"]
+    assert restored["recovery_summary"]["unreferenced_object_count"] == 1
 
 
 def test_restore_rejects_database_missing_metadata_event_table_even_with_valid_backup_manifest(
