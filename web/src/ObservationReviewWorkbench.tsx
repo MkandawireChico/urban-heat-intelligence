@@ -103,6 +103,26 @@ function validateAttachment(value: unknown, index = 0): Attachment {
   return item as unknown as Attachment;
 }
 
+function validateAttachmentReceipt(value: unknown): void {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Attachment upload returned an invalid receipt.");
+  }
+  const receipt = value as Record<string, unknown>;
+  if (
+    typeof receipt.attachment_id !== "string" || !receipt.attachment_id.trim() ||
+    typeof receipt.plan_id !== "string" ||
+    typeof receipt.indicator_id !== "string" ||
+    typeof receipt.observation_date !== "string" ||
+    typeof receipt.filename !== "string" ||
+    typeof receipt.media_type !== "string" ||
+    !Number.isInteger(receipt.byte_size) || (receipt.byte_size as number) < 1 ||
+    typeof receipt.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(receipt.sha256) ||
+    typeof receipt.source_description !== "string" ||
+    typeof receipt.uploaded_by !== "string" ||
+    receipt.evidence_status !== "attached_not_independently_verified"
+  ) throw new Error("Attachment upload receipt failed metadata or checksum validation.");
+}
+
 function validateAttachmentList(value: unknown): Attachment[] {
   if (!Array.isArray(value)) throw new Error("Attachment register must be an array.");
   const items = value.map((item, index) => validateAttachment(item, index));
@@ -256,7 +276,7 @@ function ObservationEvidencePanel({
           : undefined;
         throw new Error(typeof detail === "string" ? detail : "Attachment upload failed.");
       }
-      validateAttachment(payload);
+      validateAttachmentReceipt(payload);
       setNotice("Source attachment registered. Independent verification is still required.");
       setFile(null); setDescription("");
       const input = document.getElementById(`evidence-file-${planId}-${indicatorId}-${observationDate}`) as HTMLInputElement | null;
