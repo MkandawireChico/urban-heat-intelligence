@@ -290,6 +290,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     setFailed(false);
     setBoundary(null);
     setScreening(null);
+    setVegetation(null);
     setScreeningMessage("Loading analytical indicator layers…");
     fetch(`${API_BASE}/api/v1/boundary`)
       .then(response => {
@@ -398,7 +399,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     return boundary.geojson.features.map(feature => {
       const areaId = sourceValue(
         feature.properties,
-        screening?.area_id_field ?? "ID_",
+        screening?.area_id_field ?? vegetation?.area_id_field ?? "ID_",
       );
       const record = areaId ? recordsByArea.get(areaId) : undefined;
       const vegetationRecord = vegetation?.records.find(row => row[vegetation.area_id_field] === areaId);
@@ -441,7 +442,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         {OSM_LAYERS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>
       {(screening || vegetation) && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
-        {METRICS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {METRICS.filter(option => option.value === "boundary" || (option.value === "ndvi_mean" ? vegetation !== null : screening !== null)).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>}
       {!screening && !vegetation && <button type="button" className="map-layer-pending" title={screeningMessage} onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Retry indicators</button>}
     </div>
