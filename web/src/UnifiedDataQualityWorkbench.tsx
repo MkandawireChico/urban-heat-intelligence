@@ -24,6 +24,58 @@ type UnifiedReport = {
   limitations: string[];
 };
 
+function validateUnifiedReport(value: unknown): UnifiedReport {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Unified quality API returned an invalid report.");
+  }
+  const report = value as Record<string, unknown>;
+  const validStatuses = new Set(["passed", "review_required", "hold", "not_assessed"]);
+  if (
+    report.record_type !== "unified_data_quality_assessment" ||
+    !["hold", "review_required", "ready_for_analysis"].includes(String(report.overall_status)) ||
+    !Array.isArray(report.required_categories) ||
+    !report.required_categories.every(item => typeof item === "string") ||
+    !Array.isArray(report.missing_categories) ||
+    !report.missing_categories.every(item => typeof item === "string") ||
+    !Number.isInteger(report.check_count) ||
+    !Array.isArray(report.checks) ||
+    report.check_count !== report.checks.length ||
+    typeof report.status_counts !== "object" || report.status_counts === null || Array.isArray(report.status_counts) ||
+    !Array.isArray(report.limitations) ||
+    !report.limitations.every(item => typeof item === "string") ||
+    (report.manifest_sha256 !== null && (typeof report.manifest_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(report.manifest_sha256)))
+  ) throw new Error("Unified quality report metadata or check count failed validation.");
+
+  const checks = report.checks.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Quality check ${index + 1} is invalid.`);
+    }
+    const check = entry as Record<string, unknown>;
+    if (
+      typeof check.check_id !== "string" || !check.check_id.trim() ||
+      typeof check.category !== "string" || !check.category.trim() ||
+      typeof check.status !== "string" || !validStatuses.has(check.status) ||
+      typeof check.declared_status !== "string" ||
+      typeof check.source_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(check.source_sha256) ||
+      typeof check.summary !== "string" ||
+      !Array.isArray(check.limitations) || !check.limitations.every(item => typeof item === "string") ||
+      (check.review_note !== null && typeof check.review_note !== "string")
+    ) throw new Error(`Quality check ${index + 1} has invalid metadata or provenance.`);
+    return check as unknown as UnifiedReport["checks"][number];
+  });
+  if (new Set(checks.map(check => check.check_id)).size !== checks.length) {
+    throw new Error("Unified quality report contains duplicate check IDs.");
+  }
+  const actualCounts = Object.fromEntries([...validStatuses].map(status => [
+    status, checks.filter(check => check.status === status).length
+  ]));
+  const suppliedCounts = report.status_counts as Record<string, unknown>;
+  if (Object.entries(actualCounts).some(([status, count]) => suppliedCounts[status] !== count)) {
+    throw new Error("Unified quality status totals do not match the individual checks.");
+  }
+  return report as unknown as UnifiedReport;
+}
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const example = {
   checks: [
@@ -64,11 +116,14 @@ export default function UnifiedDataQualityWorkbench() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      const result = await response.json() as UnifiedReport | { detail?: string };
+      const result = await response.json() as unknown;
       if (!response.ok) {
-        throw new Error("detail" in result && result.detail ? result.detail : "Assessment request failed.");
+        const detail = typeof result === "object" && result !== null
+          ? (result as { detail?: string }).detail
+          : undefined;
+        throw new Error(typeof detail === "string" ? detail : "Assessment request failed.");
       }
-      setReport(result as UnifiedReport);
+      setReport(validateUnifiedReport(result));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Assessment service unavailable.");
     } finally {
@@ -115,7 +170,7 @@ export default function UnifiedDataQualityWorkbench() {
       <div className="quality-check-list">
         {report.checks.map(check => <div className="quality-check" key={check.check_id}><span className="quality-check-icon"><ClipboardCheck size={15}/></span><div><strong>{check.category.replaceAll("_", " ")}</strong><span>{check.summary}{check.review_note ? ` ${check.review_note}` : ""}</span></div><em>{check.status.replaceAll("_", " ")}</em></div>)}
       </div>
-      <div className="quality-limitations"><strong>Assessment limits</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul>{report.manifest_sha256 && <p>Manifest SHA-256: <code>{report.manifest_sha256}</code></p>}</div>
+      <div className="quality-limitations"><strong>Assessment limits</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul>{report.manifest_sha256 && <p>Manifest SHA-256: <code>{report.manifest_sha256}</code></p>}<button type="button" className="quality-secondary-button" onClick={() => { const snapshot = { exported_at: new Date().toISOString(), export_type: "unified_data_quality_assessment", report, interpretation: "A compiled attestation summary does not independently verify source files or certify scientific fitness." }; const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = "urban-heat-unified-quality-assessment.json"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); }}>Export assessment JSON</button></div>
     </div>}
   </section>;
 }
