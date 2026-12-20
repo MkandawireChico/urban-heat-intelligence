@@ -233,6 +233,8 @@ def test_osm_area_indicators_calculate_building_road_and_amenity_metrics(
         "complete_within_osm_study_boundary"
     )
     assert report["planning_area_coverage_fraction"] == pytest.approx(1.0)
+    assert records["A"]["mapped_osm_feature_count"] > 0
+    assert records["A"]["mapped_osm_feature_count_per_km2"] > 0
     assert records["A"]["mapped_building_count"] == 1
     assert records["A"]["mapped_amenity_counts_by_type"] == {"school": 1}
     assert records["B"]["mapped_amenity_counts_by_type"] == {"clinic": 1}
