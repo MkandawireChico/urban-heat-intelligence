@@ -410,8 +410,7 @@ function validateAttachmentIntegrityRows(value: unknown): EvidenceIntegrityAttac
       typeof row.attachment_id !== "string" || !row.attachment_id.trim() ||
       typeof row.plan_id !== "string" || !row.plan_id.trim() ||
       typeof row.indicator_id !== "string" || !row.indicator_id.trim() ||
-      typeof row.observation_date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(row.observation_date) ||
-      !Number.isFinite(Date.parse(`${row.observation_date}T00:00:00Z`)) ||
+      typeof row.observation_date !== "string" || !isIsoDate(row.observation_date) ||
       typeof row.filename !== "string" || !row.filename.trim() ||
       typeof row.media_type !== "string" || !row.media_type.trim() ||
       !Number.isInteger(row.byte_size) || (row.byte_size as number) < 0 ||
@@ -439,8 +438,7 @@ function validateMissingAttachmentReferences(value: unknown): MissingAttachmentR
     if (
       typeof ref.plan_id !== "string" || !ref.plan_id.trim() ||
       typeof ref.indicator_id !== "string" || !ref.indicator_id.trim() ||
-      typeof ref.observation_date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(ref.observation_date) ||
-      !Number.isFinite(Date.parse(`${ref.observation_date}T00:00:00Z`))
+      typeof ref.observation_date !== "string" || !isIsoDate(ref.observation_date)
     ) throw new Error(`Missing-attachment reference ${index + 1} has invalid identifiers.`);
     return ref as unknown as MissingAttachmentReference;
   });
