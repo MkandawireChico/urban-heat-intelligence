@@ -110,3 +110,21 @@ Missing values remain missing. Do not convert NoData to zero or infer values for
 
 During the feature-development phase, repository CI workflows for API contracts, Python checks, web builds, Blantyre acquisition safeguards, Landsat processing and population screening are manual-only. Automatic pull-request and branch-push triggers are paused to prevent repeated failure emails while integrated validation is deferred. Each workflow remains available through GitHub Actions using `workflow_dispatch`. The team should run the relevant workflows together during the planned validation phase and review failures before release. This pause does not indicate that the code has passed validation.
 
+
+
+## OpenStreetMap context publication (20 December 2026)
+
+OSM context indicators are compiled into a separate `planning_area_osm_context_indicators` report. The API publishes this report independently through:
+
+- `GET /api/v1/osm-area-indicators`
+- `GET /api/v1/osm-area-indicators.csv`
+
+The default report path is `data/processed/planning_area_osm_context_indicators.json`. Set `HEATADAPT_OSM_AREA_INDICATORS_PATH` to override it. The API compares the report's `osm_study_boundary_sha256` with the active boundary before serving either representation. Missing reports return 503, stale boundary versions return 409, and malformed reports return 422.
+
+The Heat and Population workspaces include a separate OSM context panel. OSM values do not enter Landsat temperature or WorldPop population calculations. The panel displays mapped building footprint, mapped road length density and mapped amenity counts only. Every record remains `review_required`; OSM completeness remains `unknown_volunteered_geographic_information`.
+
+The CSV export serialises dictionary-valued tag summaries as JSON text in their cells. The export includes the OSM attribution response header. The page also displays © OpenStreetMap contributors and the Open Database License (ODbL).
+
+Publication does not establish OSM completeness, source authority, local service quality, building occupancy, road condition, accessibility, heat exposure or health risk. Zero mapped features must not be interpreted as zero real-world features. OSM context indicators are not included in the analytical screening report's boundary or population/LST readiness status. They remain a separate contextual evidence layer pending independent source and geographic review.
+
+Automated API contract tests have been added for report availability, boundary mismatch, completeness-state enforcement and CSV attribution. Execution remains deferred until the integrated verification phase.
