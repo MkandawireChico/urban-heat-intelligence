@@ -199,7 +199,9 @@ export default function ScenarioWorkbench() {
       "maintenance_years", "interpretation",
     ];
     const quote = (value: unknown) => {
-      const text = typeof value === "string" ? value : String(value ?? "");
+      let text = typeof value === "string" ? value : String(value ?? "");
+      // Prevent spreadsheet applications from evaluating user-controlled text as formulas.
+      if (typeof value === "string" && /^[\\s]*[=+\\-@]/.test(text)) text = `'${text}`;
       return `"${text.replaceAll('"', '""')}"`;
     };
     const rows = result.results.map(item => [
