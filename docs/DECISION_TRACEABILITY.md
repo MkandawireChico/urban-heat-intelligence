@@ -146,3 +146,12 @@ Equity assessment results can also be attached from the equity workbench. The co
 The Decision Register now exports CSV and JSON snapshots with linked monitoring-plan references. The CSV emits one row per linked plan and preserves a decision with an empty monitoring-link row when no plan is linked. It includes decision and monitoring versions and hashes, site, boundary comparison, operator-supplied feasibility reference, evidence IDs, evidence-version conflict count and whether the monitoring plan's pinned decision version matches the current decision envelope.
 
 The JSON export retains the full decision envelopes and adds the matching monitoring-plan metadata. Both formats identify when the monitoring register was unavailable at export time. The export includes interpretation limits: these are current cross-register lookups, not reciprocal immutable audit events; feasibility IDs are not proof of an approved assessment; evidence links do not prove source authenticity or scientific validity; and hashes do not authenticate users or decision authority. CSV cells are quoted, formula-prefixed text is neutralised, UTF-8 BOM is included and records use CRLF line endings.
+
+### Decision Register monitoring-link refresh and export status
+
+The Decision Register now treats monitoring-link refreshes as versioned requests. When a refresh starts, the previous link snapshot is cleared. Only the latest request is allowed to update the displayed links or loading/error state, so a slower earlier response cannot overwrite a newer refresh.
+
+Linked decision exports now use one explicit monitoring-register status in both JSON and CSV: `loading`, `unavailable` or `loaded`. A refresh in progress no longer appears as a successfully loaded empty register, and a failed refresh does not leave stale links presented as current. The export remains a snapshot of the client state at export time; use the status field to interpret whether monitoring links were available.
+
+These changes improve interface consistency and prevent stale cross-register data from being presented as current. They do not create reciprocal immutable audit events or verify the truth of the referenced monitoring records.
+
