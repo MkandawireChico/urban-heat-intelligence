@@ -63,7 +63,7 @@ def _scene(tmp_path):
     scene.mkdir()
     _write_asset(scene / "lwir11.tif", [[44947, 44947], [44947, 44947]])
     _write_asset(scene / "qa_pixel.tif", [[0, 1 << 3], [0, 0]])
-    _write_asset(scene / "qa_radsat.tif", [[0, 0], [1 << 9, 0]])
+    _write_asset(scene / "qa_radsat.tif", [[0, 0], [1 << 11, 0]])
     _write_asset(scene / "st_qa.tif", [[100, 100], [100, 300]])
     _write_scene_metadata(scene)
     return scene
@@ -87,7 +87,7 @@ def test_processing_converts_temperature_and_masks_pixel_qa(tmp_path):
     assert metadata["output"]["valid_pixel_fraction"] == pytest.approx(0.25)
     assert metadata["output"]["minimum_celsius"] == pytest.approx(29.4797, abs=0.001)
     assert metadata["output"]["maximum_celsius"] == pytest.approx(29.4797, abs=0.001)
-    assert metadata["quality_control"]["qa_radsat_band_10_saturation_bit"] == 9
+    assert metadata["quality_control"]["qa_radsat_terrain_occlusion_bit"] == 11
     assert len(metadata["output"]["sha256"]) == 64
 
 
@@ -163,3 +163,16 @@ def test_processing_requires_scene_metadata(tmp_path):
 
     with pytest.raises(FileNotFoundError, match="scene_metadata.json is required"):
         process_landsat_surface_temperature(scene, tmp_path / "lst.tif")
+
+
+def test_landsat_8_9_qa_radsat_bit_9_is_not_treated_as_a_flag(tmp_path):
+    scene = _scene(tmp_path)
+    _write_asset(scene / "qa_radsat.tif", [[1 << 9, 0], [0, 0]])
+    _write_scene_metadata(scene)
+    output = tmp_path / "lst.tif"
+
+    process_landsat_surface_temperature(scene, output)
+
+    with rasterio.open(output) as dataset:
+        values = dataset.read(1, masked=True)
+        assert not np.ma.getmaskarray(values)[0, 0]
