@@ -27,6 +27,105 @@ type ScreeningPayload = {
   records: ScreeningRecord[];
   limitations: string[];
 };
+
+type OSMGeometry = { type: string; coordinates: unknown };
+type OSMFeature = { type: "Feature"; properties: Record<string, unknown>; geometry: OSMGeometry };
+type OSMPayload = {
+  type: "FeatureCollection";
+  status: "review_required";
+  features: OSMFeature[];
+  feature_count: number;
+  provenance: { attribution: string; licence: string; osm_base_timestamp?: string | null };
+  limitations: string[];
+};
+type OSMKind = "none" | "building" | "road" | "amenity";
+const OSM_LAYERS: { value: OSMKind; label: string }[] = [
+  { value: "none", label: "No OSM overlay" },
+  { value: "building", label: "Mapped building footprints" },
+  { value: "road", label: "Mapped roads" },
+  { value: "amenity", label: "Mapped amenities" },
+];
+
+function validCoordinate(value: unknown): value is Position {
+  return Array.isArray(value) && value.length >= 2 &&
+    typeof value[0] === "number" && Number.isFinite(value[0]) &&
+    typeof value[1] === "number" && Number.isFinite(value[1]) &&
+    value[0] >= -180 && value[0] <= 180 && value[1] >= -90 && value[1] <= 90;
+}
+
+function validateOSMPayload(value: unknown): OSMPayload {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("OSM map response is invalid.");
+  const payload = value as Record<string, unknown>;
+  const provenance = payload.provenance as Record<string, unknown> | null;
+  if (
+    payload.record_type !== "openstreetmap_context_geometry" ||
+    payload.status !== "review_required" ||
+    payload.type !== "FeatureCollection" ||
+    !Array.isArray(payload.features) ||
+    payload.feature_count !== payload.features.length ||
+    !provenance ||
+    provenance.attribution !== "© OpenStreetMap contributors" ||
+    provenance.licence !== "Open Database License (ODbL)"
+  ) throw new Error("OSM map metadata or attribution failed validation.");
+  for (const [index, item] of payload.features.entries()) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) throw new Error(`OSM feature ${index + 1} is invalid.`);
+    const feature = item as Record<string, unknown>;
+    if (feature.type !== "Feature" || typeof feature.properties !== "object" || feature.properties === null ||
+      typeof feature.geometry !== "object" || feature.geometry === null) throw new Error(`OSM feature ${index + 1} lacks geometry or tags.`);
+    const geometry = feature.geometry as Record<string, unknown>;
+    if (!["Point", "LineString", "Polygon", "MultiPolygon"].includes(String(geometry.type))) throw new Error(`OSM feature ${index + 1} has unsupported geometry.`);
+    const visit = (node: unknown): boolean => {
+      if (validCoordinate(node)) return true;
+      return Array.isArray(node) && node.length > 0 && node.every(visit);
+    };
+    if (!visit(geometry.coordinates)) throw new Error(`OSM feature ${index + 1} has invalid WGS84 coordinates.`);
+  }
+  return payload as unknown as OSMPayload;
+}
+
+function coordinatesPath(value: unknown, bounds: [number, number, number, number]): string {
+  if (validCoordinate(value)) {
+    const [x, y] = project(value, bounds);
+    return `L${x.toFixed(2)},${y.toFixed(2)}`;
+  }
+  if (!Array.isArray(value)) return "";
+  const parts = value.map(child => coordinatesPath(child, bounds)).filter(Boolean);
+  return parts.join(" ");
+}
+
+function osmPath(feature: OSMFeature, bounds: [number, number, number, number]): string {
+  const geometry = feature.geometry;
+  if (geometry.type === "Point") return "";
+  if (geometry.type === "LineString") {
+    const points = (geometry.coordinates as unknown[]).filter(validCoordinate);
+    return points.map((point, index) => {
+      const [x, y] = project(point, bounds);
+      return `${index === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`;
+    }).join(" ");
+  }
+  const polygons = geometry.type === "Polygon"
+    ? [geometry.coordinates]
+    : geometry.coordinates as unknown[];
+  return (polygons as unknown[][]).map(polygon =>
+    (polygon as unknown[][]).map(ring => {
+      const points = ring.filter(validCoordinate);
+      return points.map((point, index) => {
+        const [x, y] = project(point, bounds);
+        return `${index === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`;
+      }).join(" ") + " Z";
+    }).join(" ")
+  ).join(" ");
+}
+
+function osmMatches(feature: OSMFeature, kind: OSMKind): boolean {
+  const tags = feature.properties.tags as Record<string, unknown> | undefined;
+  if (!tags) return false;
+  if (kind === "building") return typeof tags.building === "string";
+  if (kind === "road") return typeof tags.highway === "string";
+  if (kind === "amenity") return typeof tags.amenity === "string";
+  return false;
+}
+
 type MetricKey =
   | "boundary"
   | "lst_mean_celsius"
@@ -173,6 +272,9 @@ function displayValue(value: number, metric: MetricKey): string {
 export default function BoundaryMap({ initialMetric = "boundary" }: { initialMetric?: MetricKey }) {
   const [boundary, setBoundary] = useState<BoundaryPayload | null>(null);
   const [screening, setScreening] = useState<ScreeningPayload | null>(null);
+  const [osm, setOsm] = useState<OSMPayload | null>(null);
+  const [osmLayer, setOsmLayer] = useState<OSMKind>("none");
+  const [osmMessage, setOsmMessage] = useState("OSM geometry is not published.");
   const [metric, setMetric] = useState<MetricKey>(initialMetric);
   const [failed, setFailed] = useState(false);
   const [screeningMessage, setScreeningMessage] = useState("Analytical indicator layers are not published.");
@@ -191,7 +293,22 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       })
       .then(payload => { if (active) setBoundary(validateBoundaryPayload(payload)); })
       .catch(() => { if (active) setFailed(true); });
-    fetch(`${API_BASE}/api/v1/analytical-screening`)
+    fetch(`${API_BASE}/api/v1/osm-context-geometry`)
+      .then(async response => {
+        if (response.status === 503) {
+          if (active) setOsmMessage("No acquired OSM geometry extract is published.");
+          return null;
+        }
+        if (response.status === 409) {
+          if (active) setOsmMessage("OSM geometry withheld because its boundary version is stale.");
+          return null;
+        }
+        if (!response.ok) throw new Error("OSM geometry failed provenance validation.");
+        return response.json() as Promise<unknown>;
+      })
+      .then(payload => { if (active && payload) setOsm(validateOSMPayload(payload)); })
+      .catch(error => { if (active) setOsmMessage(error instanceof Error ? error.message : "OSM geometry unavailable."); });
+        fetch(`${API_BASE}/api/v1/analytical-screening`)
       .then(async response => {
         if (response.status === 503 || response.status === 404) {
           if (active) setScreeningMessage("No compiled indicator report is published.");
@@ -274,6 +391,9 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
           <span className="status-dot"/>{available ? "Provisional boundary" : "Geometry unavailable"}
         </span>
       </div>
+      <label className="map-layer-select"><Layers3 size={14}/><select value={osmLayer} onChange={event => setOsmLayer(event.target.value as OSMKind)} aria-label="Select OpenStreetMap overlay layer">
+        {OSM_LAYERS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select></label>
       {screening && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
         {METRICS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>}
@@ -283,6 +403,23 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid meet">
         <defs><pattern id="boundary-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M 36 0 L 0 0 0 36" fill="none" stroke="#e9eef5" strokeWidth="1"/></pattern></defs>
         <rect width={WIDTH} height={HEIGHT} fill="url(#boundary-grid)"/>
+        {osmLayer !== "none" && osm?.features.filter(feature => osmMatches(feature, osmLayer)).map((feature, index) => {
+          const tags = feature.properties.tags as Record<string, unknown>;
+          const geometry = feature.geometry;
+          const title = String(tags.building ?? tags.highway ?? tags.amenity ?? "Mapped OSM feature");
+          if (geometry.type === "Point") {
+            const point = geometry.coordinates as Position;
+            const [x, y] = project(point, boundary.bounds_wgs84!);
+            return <circle key={String(feature.properties.osm_reference ?? index)} cx={x} cy={y} r="3.1" fill="#b45309" stroke="#fff" strokeWidth="1"><title>{title}</title></circle>;
+          }
+          return <path key={String(feature.properties.osm_reference ?? index)}
+            d={osmPath(feature, boundary.bounds_wgs84!)}
+            fill={osmLayer === "building" ? "#f59e0b" : "none"}
+            fillOpacity=".55"
+            stroke={osmLayer === "road" ? "#dc2626" : "#92400e"}
+            strokeWidth={osmLayer === "road" ? "1.15" : ".75"}
+            vectorEffect="non-scaling-stroke"><title>{title}</title></path>;
+        })}
         {features.map((feature, index) => <path key={feature.areaId ?? index} d={feature.path} fill={fillFor(feature.value)} fillOpacity=".88" stroke="#3977b9" strokeWidth="1.35" vectorEffect="non-scaling-stroke" fillRule="evenodd">
           <title>{feature.name ?? feature.areaId ?? `Source feature ${index + 1}`}: {feature.value === null ? "No valid indicator value" : displayValue(feature.value, metric)}</title>
         </path>)}
@@ -311,6 +448,9 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       <span><Info size={13}/>{available ? boundary.authority_note : "No spatial geometry is currently rendered."}</span>
       <span>{available ? <a href={boundary.source_url} target="_blank" rel="noreferrer">Source record</a> : "Blantyre, Malawi"}</span>
     </div>
+    {osmLayer !== "none" && <p className="map-indicator-caveat">
+      {osm ? `Showing ${osm.features.filter(feature => osmMatches(feature, osmLayer)).length} mapped ${osmLayer} features. OSM completeness is unknown; absence on this map does not mean absence on the ground. © OpenStreetMap contributors · ODbL.` : osmMessage}
+    </p>}
     {metricSelected && <p className="map-indicator-caveat">Relative colour scale only. Values are descriptive screening indicators, not heat-risk classes or priority rankings.</p>}
   </div>;
 }
