@@ -249,5 +249,5 @@ def test_worldcover_download_rejects_unexpected_storage_host(monkeypatch, tmp_pa
         "tiles": [{"item_id": "ESA_WorldCover_tile", "map_asset": "https://example.org/map.tif"}],
     }), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="expected Planetary Computer"):
+    with pytest.raises(ValueError, match="official unsigned ESA 2021 v200 COG"):
         download_worldcover_tiles(discovery, tmp_path / "tiles")
