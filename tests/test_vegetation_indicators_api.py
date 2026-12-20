@@ -43,6 +43,10 @@ def _payload(boundary_hash: str) -> dict:
 def _client(monkeypatch, tmp_path, payload):
     boundary = tmp_path / "boundary.geojson"
     boundary.write_text("active boundary", encoding="utf-8")
+    sidecar = boundary.with_suffix(boundary.suffix + ".json")
+    payload["provenance"]["planning_areas_sha256"] = "b" * 64
+    sidecar.write_text(json.dumps({"planning_areas": {"output_sha256": "b" * 64}}), encoding="utf-8")
+    payload["provenance"]["boundary_metadata_sha256"] = hashlib.sha256(sidecar.read_bytes()).hexdigest()
     report = tmp_path / "vegetation.json"
     report.write_text(json.dumps(payload), encoding="utf-8")
     monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
@@ -125,3 +129,26 @@ def test_vegetation_csv_exports_pixel_support_and_guards_formula_ids(monkeypatch
     assert response.headers["x-data-source"] == "Sentinel-2 Level-2A"
     assert "valid_pixel_count" in response.text and "scene_id" in response.text
     assert "'=HYPERLINK" in response.text
+
+
+def test_vegetation_endpoint_rejects_stale_planning_area_version(monkeypatch, tmp_path):
+    payload = _payload("0" * 64)
+    client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
+    payload["provenance"]["boundary_sha256"] = boundary_hash
+    payload["provenance"]["planning_areas_sha256"] = "c" * 64
+    report_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert client.get("/api/v1/vegetation-indicators").status_code == 409
+
+
+def test_vegetation_endpoint_holds_without_planning_area_registration(monkeypatch, tmp_path):
+    payload = _payload("0" * 64)
+    client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
+    boundary = api.get_boundary_path()
+    sidecar = boundary.with_suffix(boundary.suffix + ".json")
+    sidecar.write_text(json.dumps({}), encoding="utf-8")
+    payload["provenance"]["boundary_sha256"] = boundary_hash
+    payload["provenance"]["boundary_metadata_sha256"] = hashlib.sha256(sidecar.read_bytes()).hexdigest()
+    report_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert client.get("/api/v1/vegetation-indicators").status_code == 503
