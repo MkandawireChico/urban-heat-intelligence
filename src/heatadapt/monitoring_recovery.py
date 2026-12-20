@@ -963,6 +963,45 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         or not isinstance(manifest.get("files"), list)
     ):
         raise CoordinatedBackupError("Coordinated backup manifest is invalid")
+    created_at = manifest.get("created_at")
+    declared_count = manifest.get("file_count")
+    if (
+        not isinstance(created_at, str) or not created_at
+        or not isinstance(declared_count, int) or isinstance(declared_count, bool)
+        or declared_count != len(manifest["files"])
+        or manifest.get("monitoring_database_backup") != "monitoring.sqlite3"
+        or manifest.get("evidence_backup") != "evidence-store"
+        or manifest.get("evidence_backup_status") != "verified"
+        or not isinstance(manifest.get("monitoring_snapshot_inventory"), list)
+    ):
+        raise CoordinatedBackupError("Coordinated backup manifest metadata is invalid")
+    try:
+        created_timestamp = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise CoordinatedBackupError("Coordinated backup creation time is invalid") from error
+    if created_timestamp.tzinfo is None or created_timestamp.utcoffset() is None:
+        raise CoordinatedBackupError("Coordinated backup creation time must include a timezone")
+    snapshot_rows = manifest["monitoring_snapshot_inventory"]
+    snapshot_ids: set[str] = set()
+    for snapshot in snapshot_rows:
+        if not isinstance(snapshot, dict):
+            raise CoordinatedBackupError("Coordinated snapshot inventory entry is invalid")
+        plan_id = snapshot.get("plan_id")
+        snapshot_id = snapshot.get("snapshot_id")
+        version = snapshot.get("version")
+        record_hash = snapshot.get("record_hash")
+        if (
+            not isinstance(plan_id, str) or not plan_id.strip()
+            or plan_id in snapshot_ids
+            or snapshot.get("captured_at") != created_at
+            or not isinstance(snapshot_id, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", snapshot_id)
+            or not isinstance(record_hash, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", record_hash)
+            or not isinstance(version, int) or isinstance(version, bool) or version < 1
+        ):
+            raise CoordinatedBackupError("Coordinated snapshot inventory entry is invalid")
+        snapshot_ids.add(plan_id)
     expected: dict[str, dict[str, Any]] = {}
     for item in manifest["files"]:
         if not isinstance(item, dict):
@@ -973,9 +1012,19 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         if (
             not isinstance(relative, str) or not relative or relative.startswith("/")
             or "\\" in relative or any(part in {"", ".", ".."} for part in relative.split("/"))
-            or relative in expected or not isinstance(digest, str) or len(digest) != 64
-            or any(char not in "0123456789abcdef" for char in digest)
-            or not isinstance(size, int) or size < 0
+            or relative in expected
+            or not (
+                relative in {
+                    "monitoring.sqlite3",
+                    "evidence-store/BACKUP-MANIFEST.json",
+                    "evidence-store/evidence.sqlite3",
+                }
+                or __import__("re").fullmatch(
+                    r"evidence-store/objects/[0-9a-f]{2}/[0-9a-f]{64}", relative
+                )
+            )
+            or not isinstance(digest, str) or not __import__("re").fullmatch(r"[0-9a-f]{64}", digest)
+            or not isinstance(size, int) or isinstance(size, bool) or size < 0
         ):
             raise CoordinatedBackupError("Unsafe or invalid file inventory entry")
         expected[relative] = item
@@ -989,6 +1038,14 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         if path.is_file() and path.name != "COORDINATED-BACKUP.json" and not path.is_symlink()
     }
     missing = sorted(set(expected) - actual)
+    for required_path in (
+        "monitoring.sqlite3",
+        "evidence-store/BACKUP-MANIFEST.json",
+        "evidence-store/evidence.sqlite3",
+    ):
+        if required_path not in expected and required_path not in missing:
+            missing.append(required_path)
+    missing.sort()
     unexpected = sorted((actual - set(expected)) | set(symlinks))
     mismatches = []
     for relative in sorted(set(expected) & actual):
@@ -1012,7 +1069,8 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         finally:
             connection.close()
     schema_valid = {
-        "monitoring_records", "monitoring_events", "monitoring_alert_reviews"
+        "monitoring_records", "monitoring_events",
+        "monitoring_alert_reviews", "monitoring_import_batches",
     }.issubset(monitoring_tables)
     history_check = (
         verify_monitoring_database_history(monitoring_path)
