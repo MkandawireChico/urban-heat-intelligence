@@ -15,7 +15,7 @@ from urllib.parse import urlsplit, urlunsplit
 from heatadapt.stac import DEFAULT_STAC_ENDPOINT, search_stac_scenes
 
 COLLECTION = "esa-worldcover"
-SUPPORTED_YEARS = {2020, 2021}
+SUPPORTED_YEARS = {2021}
 CLASS_LEGEND = {
     10: "tree_cover", 20: "shrubland", 30: "grassland", 40: "cropland",
     50: "built_up", 60: "bare_or_sparse_vegetation", 70: "snow_and_ice",
@@ -50,7 +50,7 @@ def discover_worldcover_tiles(
     if output.exists() and not force:
         raise FileExistsError(f"Output exists: {output}; pass --force to replace")
     if year not in SUPPORTED_YEARS:
-        raise ValueError("ESA WorldCover supports reference years 2020 and 2021")
+        raise ValueError("The integrated acquisition workflow supports ESA WorldCover 2021 v200 only")
     if not 1 <= limit <= 1000:
         raise ValueError("limit must be between 1 and 1000")
     boundary_hash = _sha256(boundary_file)
@@ -120,7 +120,6 @@ def discover_worldcover_tiles(
         "tiles": tiles,
         "limitations": [
             "WorldCover is a modelled global land-cover product, not a current field inventory.",
-            "The 2020 v100 and 2021 v200 products use different algorithm versions; direct change detection between them is not valid without accounting for version effects.",
             "The reference year 2021 is not a current 2026 land-cover observation.",
             "The product's global validation accuracy does not establish local Blantyre accuracy.",
             "Class 50 built-up does not describe building condition, occupancy or informal settlement status.",
