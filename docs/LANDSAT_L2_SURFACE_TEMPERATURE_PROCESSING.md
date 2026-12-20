@@ -4,7 +4,7 @@ The processor converts one downloaded Landsat Collection 2 Level-2 surface-tempe
 
 ## Inputs
 
-The scene directory must contain:
+The scene directory must contain the four raster assets and the `scene_metadata.json` manifest written by the project downloader. The processor verifies each downloaded file against the manifest's SHA-256 checksum before processing.\n\nThe scene directory must contain:
 - `lwir11.tif`: Planetary Computer STAC surface-temperature asset corresponding to Landsat ST_B10.
 - `qa_pixel.tif`: pixel quality flags.
 - `qa_radsat.tif`: radiometric saturation flags.
@@ -43,7 +43,7 @@ Existing outputs are protected. Use `--force` only after reviewing the existing 
 
 ## Output
 
-The GeoTIFF contains one float32 band with tags identifying degrees Celsius and satellite land-surface temperature. The JSON sidecar records input asset checksums, processing parameters, mask counts, valid-pixel fraction and output checksum.
+The GeoTIFF contains one float32 band with tags identifying degrees Celsius and satellite land-surface temperature. The JSON sidecar records the source scene ID, acquisition timestamp, platform, scene cloud percentage, scene-manifest checksum, input asset checksums, processing parameters, mask counts, valid-pixel fraction and output checksum. The GeoTIFF tags retain the acquisition timestamp and source scene ID for downstream composite provenance.
 
 ## Interpretation limits
 
