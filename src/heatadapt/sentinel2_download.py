@@ -146,7 +146,7 @@ def main() -> int:
         if discovery.get("record_type") != "sentinel2_l2a_stac_scene_discovery":
             raise ValueError("Input is not a Sentinel-2 scene discovery report")
         matches = [row for row in discovery.get("scenes", []) if row.get("item_id") == args.scene_id]
-        if len(matches) != 1 or matches[0].get("ndvi_asset_pair_available") is not True:
+        if len(matches) != 1 or matches[0].get("ndvi_processing_assets_available") is not True:
             raise ValueError("Expected one scene with both B04 and B08 NDVI assets")
         result = download_sentinel2_scene_assets(matches[0], args.output_dir, force=args.force, timeout_seconds=args.timeout)
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
