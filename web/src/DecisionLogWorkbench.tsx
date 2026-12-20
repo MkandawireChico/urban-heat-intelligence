@@ -298,6 +298,11 @@ export default function DecisionLogWorkbench() {
 
   function exportRegister(format: "csv" | "json") {
     const exportedAt = new Date().toISOString();
+    const monitoringRegisterStatus = monitoringLinksLoading
+      ? "loading"
+      : monitoringLinksError
+        ? "unavailable"
+        : "loaded";
     const linkedRows = records.flatMap(item => {
       const links = monitoringLinks.filter(link => link.manifest.decision_id === item.decision_id);
       return (links.length ? links : [null]).map(link => ({item, link}));
@@ -313,7 +318,7 @@ export default function DecisionLogWorkbench() {
       const payload = {
         export_type: "decision_register_with_monitoring_links",
         exported_at: exportedAt,
-        monitoring_register_status: monitoringLinksLoading ? "loading" : monitoringLinksLoading ? "loading" : monitoringLinksError ? "unavailable" : "loaded",
+        monitoring_register_status: monitoringRegisterStatus,
         decisions: records.map(item => ({
           ...item,
           monitoring_plans: monitoringLinks.filter(link => link.manifest.decision_id === item.decision_id).map(link => ({
@@ -363,7 +368,7 @@ export default function DecisionLogWorkbench() {
     const rows = linkedRows.map(({item, link}) => [
       item.decision_id, item.version, item.record_hash, item.record.title, item.record.question,
       item.record.status, item.record.geography.analysis_unit, item.record.geography.boundary_dataset_id,
-      item.record.geography.boundary_version, monitoringLinksError ? "unavailable" : "loaded",
+      item.record.geography.boundary_version, monitoringRegisterStatus,
       link?.plan_id ?? "", link?.version ?? "", link?.record_hash ?? "", link?.manifest.site_id ?? "",
       link?.manifest.boundary_version ?? "",
       link ? link.manifest.boundary_version === item.record.geography.boundary_version : "",
