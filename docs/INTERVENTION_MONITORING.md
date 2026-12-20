@@ -902,3 +902,10 @@ For cross-origin deployments, the API exposes the `X-Content-SHA256` and `X-Evid
 The browser now recomputes the four mutually exclusive content-integrity totals from attachment detail rows and checks them against the report summary. It also recomputes repeated-checksum counts using the backend rule of counting each occurrence after the first, and verifies every row's duplicate-checksum flag against the checksum frequencies. Metadata-chain issue counts and orphan-attachment counts continue to be reconciled against the same rows. These checks detect disagreement between a report summary and its detail inventory. They do not independently verify server-side storage or evidence authenticity. Runtime validation remains deferred.
 
 The browser also requires the report capture timestamp to include an explicit UTC marker or numeric timezone offset. This matches the API's timezone-aware UTC timestamp and avoids treating a timezone-less date-time as an unambiguous capture time.
+
+
+### Recovery inventory for unreferenced evidence objects
+
+The evidence-backup recovery assessment now inventories files under the content-addressed object store that have no matching attachment metadata row. The report lists each unreferenced relative storage path and its total byte size, and carries the count into the recovery summary. These files are not treated as required attachment objects, so their presence does not by itself block a staged restore. Review them before cleanup. The cleanup command remains dry-run by default and only considers eligible unreferenced hash paths or stale temporary uploads after the configured minimum age.
+
+This inventory helps distinguish recoverable attachment content from leftover files created by interrupted or concurrent storage operations. A clean attachment inventory does not establish application-level recovery or production durability.
