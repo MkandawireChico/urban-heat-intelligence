@@ -1956,3 +1956,44 @@ def test_consolidated_recovery_report_explains_hold_conditions() -> None:
     )
     assert "Do not rely on this backup" in report["decision"]
     assert report["limitations"] == ["Application cutover has not been tested."]
+
+
+def test_coordinated_backup_aborts_if_live_monitoring_changes_during_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import heatadapt.monitoring_recovery as recovery
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    original_snapshot = recovery._monitoring_snapshot_inventory
+
+    def change_live_database_before_recheck(
+        database_path: str | Path, captured_at: str,
+    ) -> list[dict[str, object]]:
+        if Path(database_path).resolve() == monitoring.resolve():
+            connection = sqlite3.connect(monitoring)
+            try:
+                connection.execute(
+                    "UPDATE monitoring_records SET current_hash = ?",
+                    ("f" * 64,),
+                )
+                connection.commit()
+            finally:
+                connection.close()
+        return original_snapshot(database_path, captured_at)
+
+    monkeypatch.setattr(
+        recovery, "_monitoring_snapshot_inventory",
+        change_live_database_before_recheck,
+    )
+    destination = tmp_path / "coordinated-backup"
+
+    with pytest.raises(CoordinatedBackupError, match="changed while"):
+        recovery.create_coordinated_backup(
+            destination, writes_paused=True, monitoring_database=monitoring,
+        )
+
+    assert not destination.exists()
+    assert not list(tmp_path.glob(".coordinated-backup.*.tmp"))
