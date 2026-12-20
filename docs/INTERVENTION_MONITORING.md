@@ -895,3 +895,8 @@ Before displaying these details, the browser validates required identifiers, cal
 The lists are diagnostic aids for triage. An attachment without a linked observation is an orphan reference, not proof of misconduct. Repeated checksums mean identical file bytes, not necessarily duplicate evidence. The report remains a point-in-time screening result with status `review_required`.
 
 For cross-origin deployments, the API exposes the `X-Content-SHA256` and `X-Evidence-Status` response headers through CORS. Browser clients need this explicit exposure to read the checksum and evidence state before accepting a downloaded file. The checksum comparison remains a byte-integrity check, not source authentication.
+
+
+### Evidence-integrity summary-to-detail reconciliation
+
+The browser now recomputes the four mutually exclusive content-integrity totals from attachment detail rows and checks them against the report summary. It also recomputes repeated-checksum counts using the backend rule of counting each occurrence after the first, and verifies every row's duplicate-checksum flag against the checksum frequencies. Metadata-chain issue counts and orphan-attachment counts continue to be reconciled against the same rows. These checks detect disagreement between a report summary and its detail inventory. They do not independently verify server-side storage or evidence authenticity. Runtime validation remains deferred.
