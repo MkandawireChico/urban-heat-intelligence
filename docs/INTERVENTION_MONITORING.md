@@ -929,3 +929,8 @@ After both stores are copied into the isolated restore directory, the recovery r
 ### Legacy monitoring import-batch schema migration
 
 The SQLite monitoring-store initializer retains its additive migration path for older import-batch tables. A regression test now starts from a legacy table definition, migrates the existing row, checks expiry backfill from its original timezone-aware creation timestamp, confirms the newer commit/cancellation fields exist, and invokes initialization twice to cover repeat startup. This test is authored but has not been executed. The migration does not claim to upgrade arbitrary unknown schemas; recovery verification continues to hold packages missing required columns.
+
+
+### Coordinated verification: schema columns and missing evidence stores
+
+The coordinated verifier now checks the required columns in all four monitoring tables before declaring the monitoring schema valid. A table-name-only match is insufficient. When required columns are absent, the report records the missing table or column and holds history verification. Missing, unreadable or invalid evidence-store backups are also converted into an explicit evidence verification hold, while the outer inventory records missing package files. This gives operators a structured recovery report for incomplete packages instead of an unhandled evidence-verification exception. These checks do not establish authenticity of the backup manifest or prove a successful production restore.
