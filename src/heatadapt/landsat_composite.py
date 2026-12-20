@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -124,10 +125,20 @@ def build_reviewed_landsat_composite(
         count_path,
         minimum_observations=minimum_observations,
     )
+    composite_result["minimum_median"] = (
+        composite_result["minimum_median"]
+        if math.isfinite(composite_result["minimum_median"])
+        else None
+    )
+    composite_result["maximum_median"] = (
+        composite_result["maximum_median"]
+        if math.isfinite(composite_result["maximum_median"])
+        else None
+    )
     report: dict[str, Any] = {
         "record_type": "manually_reviewed_landsat_median_composite",
         "created_at_utc": datetime.now(UTC).isoformat(),
-        "status": "review_required",
+        "status": "review_required" if composite_result["valid_pixels"] else "hold_no_valid_composite_pixels",
         "manual_review_confirmed": True,
         "quality_report_file": str(quality_path.resolve()),
         "quality_report_sha256": _sha256(quality_path),
