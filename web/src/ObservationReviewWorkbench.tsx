@@ -325,14 +325,16 @@ function ObservationEvidencePanel({
 }
 
 export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: () => Promise<void> | void }) {
-  const [records, setRecords] = useState<MonitoringRecord[]>([]);\n  const [recordsRetry, setRecordsRetry] = useState(0);
+  const [records, setRecords] = useState<MonitoringRecord[]>([]);
+  const [recordsRetry, setRecordsRetry] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [integrity, setIntegrity] = useState<EvidenceIntegrityReport | null>(null);
-  const [integrityError, setIntegrityError] = useState("");\n  const [integrityRetry, setIntegrityRetry] = useState(0);
+  const [integrityError, setIntegrityError] = useState("");
+  const [integrityRetry, setIntegrityRetry] = useState(0);
   const [selectedAttachments, setSelectedAttachments] = useState<Record<string, string[]>>({});
   const [exportBusy, setExportBusy] = useState("");
   const [exportError, setExportError] = useState("");
