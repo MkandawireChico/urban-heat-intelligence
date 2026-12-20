@@ -109,9 +109,15 @@ def review_residential_geography(
     boundary_source = boundary_metadata.get("source")
     if not isinstance(boundary_source, dict):
         raise ValueError("Boundary metadata has no valid source details")
+    if boundary_source.get("layer") != "MWI_BlantyreCity" or boundary_source.get("feature_count") != 26:
+        raise ValueError("Boundary metadata does not match the inspected 26-polygon World Bank layer")
     processing = boundary_metadata.get("processing")
-    if not isinstance(processing, dict) or processing.get("output_crs") != "EPSG:4326":
-        raise ValueError("Boundary metadata must declare an EPSG:4326 output")
+    if (
+        not isinstance(processing, dict)
+        or processing.get("output_crs") != "EPSG:4326"
+        or processing.get("feature_count") != 1
+    ):
+        raise ValueError("Boundary metadata must declare one dissolved EPSG:4326 output feature")
     if processing.get("output_sha256") != _sha256(boundary):
         raise ValueError("Boundary GeoJSON checksum does not match its metadata sidecar")
 
@@ -126,8 +132,8 @@ def review_residential_geography(
     boundary_features = boundary_document.get("features")
     if not isinstance(source_features, list) or not source_features:
         raise ValueError("Residential source contains no features")
-    if not isinstance(boundary_features, list) or not boundary_features:
-        raise ValueError("Boundary contains no features")
+    if not isinstance(boundary_features, list) or len(boundary_features) != 1:
+        raise ValueError("Boundary must contain exactly one dissolved feature")
 
     boundary_geometries = []
     for index, feature in enumerate(boundary_features):
