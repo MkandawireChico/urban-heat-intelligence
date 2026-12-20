@@ -735,3 +735,63 @@
 @media (max-width: 640px) {
   .dataset-heading-actions { justify-content: flex-start; }
 }
+
+.spatial-screening-limitations strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--text-primary, #334155);
+  font-size: 11px;
+}
+.spatial-screening-limitations p { margin: 0; }
+.spatial-screening-provenance {
+  padding-top: 13px;
+  border-top: 1px solid var(--border-subtle, #e2e8f0);
+}
+.spatial-screening-provenance summary {
+  color: var(--text-primary, #334155);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.spatial-provenance-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0;
+}
+.spatial-provenance-meta span {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--surface-muted, #f8fafc);
+  color: var(--text-muted, #64748b);
+  font-size: 10px;
+}
+.spatial-provenance-hashes {
+  display: grid;
+  gap: 7px;
+}
+.spatial-provenance-hashes > div {
+  display: grid;
+  grid-template-columns: minmax(150px, .7fr) minmax(0, 1.3fr);
+  gap: 10px;
+  align-items: start;
+}
+.spatial-provenance-hashes span {
+  color: var(--text-muted, #64748b);
+  font-size: 10px;
+  text-transform: capitalize;
+}
+.spatial-provenance-hashes code {
+  overflow-wrap: anywhere;
+  color: var(--text-primary, #334155);
+  font-size: 10px;
+}
+.spatial-screening-provenance > p {
+  margin: 12px 0 0;
+  color: var(--text-muted, #64748b);
+  font-size: 10px;
+  line-height: 1.5;
+}
+@media (max-width: 640px) {
+  .spatial-provenance-hashes > div { grid-template-columns: 1fr; gap: 3px; }
+}
