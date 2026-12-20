@@ -886,3 +886,11 @@ The observation attachment panel also has a manual list refresh control. This re
 
 These controls address browser request ordering and recovery from transient service failures. They do not provide database-level locking, authenticated user identity or proof of source authenticity.
 
+### Actionable evidence-integrity findings
+
+The observation review workspace now exposes the attachment-level rows behind the global integrity counts. Reviewers can inspect the attachment ID, plan, indicator, observation date, filename, content-integrity state, metadata-chain state, observation-link status and repeated-checksum flag. A separate expandable list identifies observations with no registered attachment.
+
+Before displaying these details, the browser validates required identifiers, calendar dates, file metadata, checksum formats, allowed integrity states and unique IDs. It also reconciles metadata-chain failure counts and orphan-attachment counts against the returned attachment rows. Missing-attachment references must be unique and reconcile with the reported coverage total.
+
+The lists are diagnostic aids for triage. An attachment without a linked observation is an orphan reference, not proof of misconduct. Repeated checksums mean identical file bytes, not necessarily duplicate evidence. The report remains a point-in-time screening result with status `review_required`.
+
