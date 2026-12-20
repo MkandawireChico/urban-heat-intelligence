@@ -221,7 +221,7 @@ python scripts/compile_blantyre_osm_area_indicators.py --help
 The compiler verifies the OSM extract checksum, ODbL licence and attribution, planning-area sidecar checksum, and the SHA-256 of the exact city boundary used for OSM acquisition. The acquisition workflow now preserves the 26 source polygons as `blantyre_city_2018_provisional_planning_areas.geojson`; use this file as the planning-area input after inspecting its preserved attributes and selecting a non-empty, unique identifier field. Do not assume a field is a confirmed NSO ward code. It rejects planning-area polygons extending outside that boundary and rejects material overlaps between planning-area polygons. The report records the fraction of the study boundary covered by the supplied planning areas. OSM tags are parsed from the source GeoJSON directly so nested tag objects are preserved.
 
 The report contains:
-- Planning-area polygon area in square kilometres, calculated in EPSG:6933.
+- Planning-area polygon area in square kilometres, calculated in local UTM zone 36S (EPSG:32736).
 - Mapped building count, count per square kilometre, clipped footprint area and footprint share.
 - Mapped road-way count, clipped road length and road length per square kilometre.
 - Mapped amenity count, count per square kilometre and counts by amenity type.
