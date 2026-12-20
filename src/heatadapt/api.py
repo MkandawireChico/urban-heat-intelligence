@@ -911,6 +911,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
+    expose_headers=["X-Content-SHA256", "X-Evidence-Status"],
 )
 
 
