@@ -74,10 +74,21 @@ def _validate_area_metadata(boundary_path: Path, metadata_path: Path) -> dict[st
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     if not isinstance(metadata, dict):
         raise ValueError("Planning-area metadata sidecar must be a JSON object")
+    if (
+        metadata.get("record_type") != "provisional_planning_area_boundary_preparation"
+        or metadata.get("status")
+        != "provisional_for_pipeline_development_and_initial_city_wide_screening"
+    ):
+        raise ValueError("Planning-area sidecar does not identify the expected provisional source geography")
     processing = metadata.get("processing")
     if not isinstance(processing, dict):
         raise ValueError("Planning-area metadata must contain processing metadata")
     expected_hash = processing.get("output_sha256")
+    if (
+        not isinstance(processing.get("feature_count"), int)
+        or processing["feature_count"] <= 0
+    ):
+        raise ValueError("Planning-area metadata must declare a positive feature count")
     if not isinstance(expected_hash, str) or expected_hash != _sha256(boundary_path):
         raise ValueError("Planning-area boundary checksum is missing or does not match its sidecar")
     return metadata
@@ -163,6 +174,8 @@ def compile_osm_area_indicators(
     osm_boundary = gpd.read_file(osm_boundary_file)
     if areas.empty:
         raise ValueError("Planning-area boundary contains no features")
+    if len(areas) != area_metadata["processing"]["feature_count"]:
+        raise ValueError("Planning-area feature count does not match its metadata sidecar")
     if id_field not in areas.columns:
         raise ValueError(f"Planning-area identifier field is missing: {id_field}")
     if areas.crs is None or osm_boundary.crs is None:
