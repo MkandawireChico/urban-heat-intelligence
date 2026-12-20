@@ -58,6 +58,9 @@ def review_residential_geography(
         raise FileNotFoundError("Boundary GeoJSON and its metadata sidecar are required")
 
     source_manifest = _read_json(source_manifest_path)
+    source_metadata = source_manifest.get("source")
+    if not isinstance(source_metadata, dict):
+        raise ValueError("Residential source manifest has no valid source metadata")
     source_files = source_manifest.get("files")
     if not isinstance(source_files, dict):
         raise ValueError("Residential source manifest has no valid files inventory")
@@ -85,6 +88,9 @@ def review_residential_geography(
         raise ValueError("Residential source GeoJSON checksum does not match its acquisition manifest")
     if boundary_metadata.get("status") != EXPECTED_BOUNDARY_STATUS:
         raise ValueError("Boundary metadata does not identify the expected provisional boundary status")
+    boundary_source = boundary_metadata.get("source")
+    if not isinstance(boundary_source, dict):
+        raise ValueError("Boundary metadata has no valid source details")
     processing = boundary_metadata.get("processing")
     if not isinstance(processing, dict) or processing.get("output_crs") != "EPSG:4326":
         raise ValueError("Boundary metadata must declare an EPSG:4326 output")
@@ -180,17 +186,17 @@ def review_residential_geography(
             "record_type": "residential_locations_provisional_boundary_review",
             "reviewed_at_utc": datetime.now(UTC).isoformat(),
             "source": {
-                "doi": source_manifest.get("source", {}).get("doi"),
+                "doi": source_metadata.get("doi"),
                 "source_geojson_sha256": _sha256(source_path),
                 "source_feature_count": len(source_features),
                 "geographic_scope": "Blantyre District, not Blantyre City only",
             },
             "boundary": {
-                "source_dataset": boundary_metadata.get("source", {}).get("dataset"),
-                "source_archive_sha256": boundary_metadata.get("source", {}).get("archive_sha256"),
+                "source_dataset": boundary_source.get("dataset"),
+                "source_archive_sha256": boundary_source.get("archive_sha256"),
                 "boundary_geojson_sha256": _sha256(boundary),
                 "status": "provisional_not_authoritative",
-                "source_polygon_count": boundary_metadata.get("source", {}).get("feature_count"),
+                "source_polygon_count": boundary_source.get("feature_count"),
                 "dissolved_area_km2": processing.get("area_km2_equal_area_epsg6933"),
             },
             "classification": {
