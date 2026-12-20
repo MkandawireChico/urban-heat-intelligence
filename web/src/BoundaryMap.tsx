@@ -45,6 +45,87 @@ const WIDTH = 720;
 const HEIGHT = 390;
 const PADDING = 34;
 
+function isFinitePosition(value: unknown): value is Position {
+  return Array.isArray(value) && value.length >= 2 &&
+    typeof value[0] === "number" && Number.isFinite(value[0]) &&
+    typeof value[1] === "number" && Number.isFinite(value[1]) &&
+    value[0] >= -180 && value[0] <= 180 &&
+    value[1] >= -90 && value[1] <= 90;
+}
+
+function validateRing(value: unknown): value is Position[] {
+  if (!Array.isArray(value) || value.length < 4 || !value.every(isFinitePosition)) return false;
+  const first = value[0];
+  const last = value[value.length - 1];
+  return first[0] === last[0] && first[1] === last[1];
+}
+
+function validateGeometry(value: unknown): value is BoundaryGeometry {
+  if (typeof value !== "object" || value === null) return false;
+  const geometry = value as Record<string, unknown>;
+  if (geometry.type === "Polygon") {
+    return Array.isArray(geometry.coordinates) && geometry.coordinates.length > 0 &&
+      geometry.coordinates.every(validateRing);
+  }
+  if (geometry.type === "MultiPolygon") {
+    return Array.isArray(geometry.coordinates) && geometry.coordinates.length > 0 &&
+      geometry.coordinates.every(polygon =>
+        Array.isArray(polygon) && polygon.length > 0 && polygon.every(validateRing)
+      );
+  }
+  return false;
+}
+
+function validateBoundaryPayload(value: unknown): BoundaryPayload {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("Boundary API returned an invalid response.");
+  }
+  const payload = value as Record<string, unknown>;
+  if (
+    !["missing", "available", "invalid"].includes(String(payload.status)) ||
+    typeof payload.name !== "string" ||
+    typeof payload.source_name !== "string" ||
+    typeof payload.source_url !== "string" ||
+    typeof payload.licence !== "string" ||
+    typeof payload.authority_note !== "string" ||
+    typeof payload.validation_note !== "string"
+  ) throw new Error("Boundary metadata is incomplete or has an unknown status.");
+
+  if (payload.status !== "available") {
+    if (payload.geojson !== null && payload.geojson !== undefined) {
+      throw new Error("Unavailable boundary metadata unexpectedly includes geometry.");
+    }
+    return payload as unknown as BoundaryPayload;
+  }
+
+  const geojson = payload.geojson as Record<string, unknown> | null;
+  const bounds = payload.bounds_wgs84;
+  if (
+    !geojson || geojson.type !== "FeatureCollection" ||
+    !Array.isArray(geojson.features) || geojson.features.length === 0 ||
+    !Number.isInteger(payload.feature_count) ||
+    payload.feature_count !== geojson.features.length ||
+    !Array.isArray(bounds) || bounds.length !== 4 ||
+    !bounds.every(item => typeof item === "number" && Number.isFinite(item)) ||
+    bounds[0] < -180 || bounds[1] < -90 || bounds[2] > 180 || bounds[3] > 90 ||
+    bounds[0] >= bounds[2] || bounds[1] >= bounds[3]
+  ) throw new Error("Boundary geometry, feature count or WGS84 bounds failed validation.");
+
+  const features = geojson.features as unknown[];
+  for (const [index, item] of features.entries()) {
+    if (typeof item !== "object" || item === null) {
+      throw new Error(`Boundary feature ${index + 1} is invalid.`);
+    }
+    const feature = item as Record<string, unknown>;
+    if (
+      feature.type !== "Feature" ||
+      (feature.properties !== null && (typeof feature.properties !== "object" || Array.isArray(feature.properties))) ||
+      !validateGeometry(feature.geometry)
+    ) throw new Error(`Boundary feature ${index + 1} has invalid GeoJSON geometry or properties.`);
+  }
+  return payload as unknown as BoundaryPayload;
+}
+
 function sourceValue(properties: Record<string, unknown> | null, key: string): string | null {
   const value = properties?.[key];
   return typeof value === "string" || typeof value === "number" ? String(value) : null;
@@ -101,9 +182,9 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     fetch(`${API_BASE}/api/v1/boundary`)
       .then(response => {
         if (!response.ok) throw new Error("Boundary request failed");
-        return response.json() as Promise<BoundaryPayload>;
+        return response.json() as Promise<unknown>;
       })
-      .then(payload => { if (active) setBoundary(payload); })
+      .then(payload => { if (active) setBoundary(validateBoundaryPayload(payload)); })
       .catch(() => { if (active) setFailed(true); });
     fetch(`${API_BASE}/api/v1/analytical-screening`)
       .then(async response => {
@@ -118,7 +199,18 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         if (!response.ok) throw new Error("Analytical indicator report failed validation.");
         return response.json() as Promise<ScreeningPayload>;
       })
-      .then(payload => { if (active && payload) setScreening(payload); })
+      .then(payload => {
+        if (active && payload) {
+          if (
+            typeof payload.area_id_field !== "string" ||
+            !payload.area_id_field.trim() ||
+            !Array.isArray(payload.records) ||
+            payload.records.some(record => typeof record[payload.area_id_field] !== "string") ||
+            new Set(payload.records.map(record => String(record[payload.area_id_field]))).size !== payload.records.length
+          ) throw new Error("Indicator report contains missing or duplicate area identifiers.");
+          setScreening(payload);
+        }
+      })
       .catch(error => {
         if (active) setScreeningMessage(error instanceof Error ? error.message : "Indicator report unavailable.");
       });
@@ -140,7 +232,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       const areaId = sourceValue(
         feature.properties,
         screening?.area_id_field ?? "ID_",
-      ) ?? sourceValue(feature.properties, "ID_");
+      );
       const record = areaId ? recordsByArea.get(areaId) : undefined;
       const rawValue = metric === "boundary" ? null : record?.[metric];
       const value = typeof rawValue === "number" && Number.isFinite(rawValue)
