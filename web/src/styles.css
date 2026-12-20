@@ -429,3 +429,61 @@
   .monitoring-record-actions { width: 100%; }
   .monitoring-record-actions > * { flex: 1 1 100%; text-align: center; }
 }
+
+.ward-analytics-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 14px 0;
+  padding: 11px 13px;
+  border: 1px solid var(--border-subtle, #dbe3ed);
+  border-radius: 10px;
+  background: var(--surface-muted, #f8fafc);
+  color: var(--text-muted, #64748b);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ward-analytics-note svg { flex: 0 0 auto; margin-top: 1px; }
+.ward-analytics-note--available {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1e40af;
+}
+.ward-indicator-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 13px;
+}
+.ward-indicator-grid > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border-subtle, #dbe3ed);
+  border-radius: 9px;
+  background: var(--surface-muted, #f8fafc);
+}
+.ward-indicator-grid small {
+  color: var(--text-muted, #64748b);
+  font-size: 10px;
+  line-height: 1.35;
+}
+.ward-indicator-grid strong {
+  color: var(--text-primary, #0f172a);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.ward-record-status {
+  margin-top: 10px;
+  color: var(--text-muted, #64748b);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+@media (max-width: 560px) {
+  .ward-indicator-grid { grid-template-columns: 1fr 1fr; }
+  .ward-indicator-grid > div { padding: 8px; }
+  .ward-indicator-grid strong { font-size: 12px; }
+}
