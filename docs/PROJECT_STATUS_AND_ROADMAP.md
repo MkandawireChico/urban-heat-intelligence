@@ -18,6 +18,8 @@ Documentation and frontend changes are still under integrated validation. The pu
 
 The Decision Register now validates record envelopes and audit-history structure before use. Its interface supports text search across decision IDs, titles, questions and geography, status filtering, and a spreadsheet-safe CSV export of the current register. Audit-history exports retain explicit integrity and interpretation limitations. These are implemented frontend safeguards; automated verification and production security controls remain pending.
 
+The Scenario Workbench now validates decision-register records and attachment responses, ignores superseded analysis responses, and invalidates displayed results whenever submitted assumptions change. Resetting the form also invalidates in-flight analysis. The source register now validates dataset metadata and unique IDs before display, and its filtered CSV export applies spreadsheet-formula protection and standard CRLF row endings. These are frontend integrity controls awaiting integrated tests.
+
 ## 1. Executive status
 
 Urban Heat Intelligence (UHI) is a research and decision-support platform for equitable, locally feasible urban heat adaptation planning. The first study area is Blantyre, Malawi.
