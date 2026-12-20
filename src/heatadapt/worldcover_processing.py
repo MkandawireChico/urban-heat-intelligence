@@ -63,6 +63,10 @@ def download_worldcover_tiles(
     tiles = payload.get("tiles")
     if not isinstance(tiles, list) or not tiles:
         raise ValueError("WorldCover discovery contains no tile records")
+    try:
+        import planetary_computer  # type: ignore[import-untyped]
+    except ImportError as error:
+        raise RuntimeError("Install the project geo dependencies before downloading WorldCover") from error
     destination.mkdir(parents=True, exist_ok=True)
     receipts: list[dict[str, Any]] = []
     for tile in tiles:
@@ -77,7 +81,8 @@ def download_worldcover_tiles(
         target = destination / f"{item_id}.tif"
         if target.exists() and not force:
             raise FileExistsError(f"Tile exists: {target}; pass --force to replace")
-        request = urllib.request.Request(href, headers={"User-Agent": "UrbanHeatIntelligence/1.0"})
+        signed_href = planetary_computer.sign(href)
+        request = urllib.request.Request(signed_href, headers={"User-Agent": "UrbanHeatIntelligence/1.0"})
         temporary = target.with_suffix(".tif.part")
         digest = hashlib.sha256()
         total = 0
