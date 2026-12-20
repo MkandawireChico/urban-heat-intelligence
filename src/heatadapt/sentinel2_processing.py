@@ -19,7 +19,6 @@ from rasterio.enums import Resampling
 from rasterio.vrt import WarpedVRT  # type: ignore[import-untyped]
 
 OUTPUT_NODATA = -9999.0
-REFLECTANCE_SCALE = 10000.0
 # Exclude no-data, saturated/defective, cloud shadow, unclassified, clouds,
 # cirrus and snow/ice. Retain dark-area, vegetation, bare-soil and water classes.
 EXCLUDED_SCL_CLASSES = (0, 1, 2, 3, 7, 8, 9, 10, 11)
@@ -89,6 +88,13 @@ def process_sentinel2_ndvi(
                 raise ValueError("B04 and B08 must use 16-bit integer reflectance values")
             if scl.dtypes[0] not in {"uint8", "uint16", "int16"}:
                 raise ValueError("SCL must use an integer classification type")
+            red_scale, nir_scale = float(red.scales[0]), float(nir.scales[0])
+            red_offset, nir_offset = float(red.offsets[0]), float(nir.offsets[0])
+            if (
+                not all(math.isfinite(value) for value in (red_scale, nir_scale, red_offset, nir_offset))
+                or red_scale <= 0 or nir_scale <= 0
+            ):
+                raise ValueError("B04 and B08 reflectance scale/offset metadata must be finite with positive scales")
             profile = red.profile.copy()
             profile.update(driver="GTiff", count=1, dtype="float32", nodata=OUTPUT_NODATA,
                            compress="deflate", predictor=3, tiled=True, BIGTIFF="IF_SAFER")
@@ -99,8 +105,8 @@ def process_sentinel2_ndvi(
                         red_data = red.read(1, window=window, masked=True)
                         nir_data = nir.read(1, window=window, masked=True)
                         scl_data = aligned_scl.read(1, window=window, masked=True)
-                        red_values = np.asarray(red_data.data, dtype=np.float64) / REFLECTANCE_SCALE
-                        nir_values = np.asarray(nir_data.data, dtype=np.float64) / REFLECTANCE_SCALE
+                        red_values = np.asarray(red_data.data, dtype=np.float64) * red_scale + red_offset
+                        nir_values = np.asarray(nir_data.data, dtype=np.float64) * nir_scale + nir_offset
                         classes = np.asarray(scl_data.data, dtype=np.int16)
                         denominator = nir_values + red_values
                         invalid = (
@@ -138,7 +144,8 @@ def process_sentinel2_ndvi(
                 quantity="sentinel2_ndvi", units="unitless",
                 source_scene_id=scene_id, source_collection="sentinel-2-l2a",
                 scl_mask="excluded classes: " + ",".join(map(str, EXCLUDED_SCL_CLASSES)),
-                reflectance_scale=str(int(REFLECTANCE_SCALE)),
+                red_reflectance_scale=str(red_scale), red_reflectance_offset=str(red_offset),
+                nir_reflectance_scale=str(nir_scale), nir_reflectance_offset=str(nir_offset),
             )
         temporary.replace(output)
     except Exception:
@@ -158,7 +165,10 @@ def process_sentinel2_ndvi(
             "red_band": "B04",
             "nir_band": "B08",
             "scene_classification_band": "SCL",
-            "reflectance_scale_factor": REFLECTANCE_SCALE,
+            "reflectance_metadata": {
+                "B04": {"scale": red_scale, "offset": red_offset},
+                "B08": {"scale": nir_scale, "offset": nir_offset},
+            },
         },
         "processing": {
             "index": "(B08 - B04) / (B08 + B04)",
@@ -173,6 +183,7 @@ def process_sentinel2_ndvi(
             "output_nodata": OUTPUT_NODATA,
             "scl_excluded_classes": list(EXCLUDED_SCL_CLASSES),
             "scl_resampling": "nearest",
+            "reflectance_scaling": "GDAL per-band scale and offset metadata applied before NDVI calculation",
         },
         "limitations": [
             "NDVI measures spectral vegetation greenness, not tree canopy, species, biomass, shade or cooling.",
