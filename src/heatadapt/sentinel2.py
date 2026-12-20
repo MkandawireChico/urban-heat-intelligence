@@ -39,6 +39,7 @@ def discover_sentinel2_scenes(
 ) -> dict[str, Any]:
     """Discover Sentinel-2 L2A scene metadata and identify NDVI asset availability."""
     boundary_file = Path(boundary_path)
+    boundary_metadata_file = boundary_file.with_suffix(boundary_file.suffix + ".json")
     output = Path(output_path)
     if not boundary_file.is_file():
         raise FileNotFoundError(boundary_file)
@@ -56,8 +57,21 @@ def discover_sentinel2_scenes(
     if limit < 1 or limit > 1000:
         raise ValueError("limit must be between 1 and 1000")
 
+    if not boundary_metadata_file.is_file():
+        raise FileNotFoundError(f"Boundary metadata sidecar is missing: {boundary_metadata_file}")
     raw_boundary = boundary_file.read_bytes()
     boundary_hash = hashlib.sha256(raw_boundary).hexdigest()
+    metadata = json.loads(boundary_metadata_file.read_text(encoding="utf-8"))
+    if not isinstance(metadata, dict) or metadata.get("status") != "provisional_for_pipeline_development_and_initial_city_wide_screening":
+        raise ValueError("Boundary sidecar does not declare the expected provisional boundary status")
+    source = metadata.get("source")
+    processing = metadata.get("processing")
+    if not isinstance(source, dict) or source.get("layer") != "MWI_BlantyreCity" or source.get("feature_count") != 26:
+        raise ValueError("Boundary sidecar does not match the inspected World Bank 26-polygon layer")
+    if not isinstance(processing, dict) or processing.get("output_crs") != "EPSG:4326" or processing.get("feature_count") != 1:
+        raise ValueError("Boundary sidecar must declare one dissolved EPSG:4326 feature")
+    if processing.get("output_sha256") != boundary_hash:
+        raise ValueError("Boundary GeoJSON checksum does not match its metadata sidecar")
     document = json.loads(raw_boundary)
     if not isinstance(document, dict) or document.get("type") != "FeatureCollection":
         raise ValueError("Boundary must be a GeoJSON FeatureCollection")
@@ -102,6 +116,7 @@ def discover_sentinel2_scenes(
             "collection": COLLECTION,
             "boundary_file": boundary_file.name,
             "boundary_sha256": boundary_hash,
+            "boundary_status": "provisional_not_authoritative",
             "start_date": start.isoformat(),
             "end_date": end.isoformat(),
             "maximum_scene_cloud_cover_percent": maximum_cloud_cover,
