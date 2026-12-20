@@ -870,3 +870,10 @@ Before offering an audit package as a ZIP download, the browser checks that the 
 The observation workspace now validates the nested review record before displaying it. Verified and rejected observations must include the reviewer fields required by the monitoring service. Timezone-aware timestamps, exact evidence-checklist keys, reviewed attachment references, SHA-256 digests, unique attachment IDs and correction-history fields are checked. Correction history is bounded to the service limit and its prior verification status must be recognised.
 
 These browser checks reject malformed response structures. They do not independently verify the server's event hash chain, authenticate reviewer identities, or prove source authenticity or measurement accuracy. The server-side monitoring and audit-package verifiers remain authoritative for persisted history integrity.
+
+
+### Correction-history continuity checks
+
+The observation workspace now reconciles correction entries as an ordered chain. Each correction after the first must name the preceding corrected value, source reference and measurement method as its previous state. Later corrections must record the prior state as unverified. The latest correction must match the observation's current value, source, method and unverified status. Correction timestamps must increase, and the current review timestamp must not precede the latest correction.
+
+These checks detect inconsistent snapshots and broken links between correction entries. They do not recompute server-side canonical hashes or prove who entered the correction. The API's persisted audit history remains the source for cryptographic integrity verification.
