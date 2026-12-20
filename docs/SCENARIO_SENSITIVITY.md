@@ -38,15 +38,15 @@ x_C = C_o
 
 The weighted screening index for scenario (s) is:
 
-[
+\[
 S_{o,s} =
-rac{
+\frac{
 w_{H,s}x_H + w_{P,s}x_P + w_{V,s}x_V +
 w_{F,s}x_F + w_{C,s}x_C
 }{
 w_{H,s}+w_{P,s}+w_{V,s}+w_{F,s}+w_{C,s}
 }
-]
+\]
 
 All weights must be non-negative and the sum must be greater than zero. The score is a relative screening index under the supplied assumptions. The index is not a physical unit and should not be described as a cooling or health benefit.
 
@@ -99,3 +99,10 @@ The scenario form records the following contextual metadata alongside the submit
 - Analysis attachment: the full input payload, provenance declarations, calculated results, analysis run ID and interpretation notice are appended to the selected decision record as a new version.
 
 The provenance fields do not change the scoring formula and do not authenticate a source. A blank or weak reference is not repaired by the application. Decision reviewers must inspect source material, confirm units and transformations, and record unresolved assumptions before treating the scenario as decision evidence.
+
+
+## API response integrity
+
+The Scenario Workbench validates the response structure before displaying results. It checks the declared scenario count, required identifiers, finite numeric values, per-option scenario rank and score maps, rank ranges, evidence-confidence bounds, top-rank counts, lifecycle costs and duplicate option identifiers.
+
+A malformed or internally inconsistent response is rejected with an error instead of being presented as a valid analysis. This client-side check supplements API schema validation. It does not verify the underlying user-entered measurements, source documents, assumptions or scientific validity of the calculated model.
