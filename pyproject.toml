@@ -21,6 +21,7 @@ api = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "jsonschema>=4.22,<5", "python-m
 heatadapt-validate = "heatadapt.validation:main"
 heatadapt-prepare-boundary = "heatadapt.boundary:main"
 heatadapt-data-intake = "heatadapt.data_intake:main"
+heatadapt-acquire-residential-locations = "heatadapt.residential_locations:main"
 heatadapt-download-landsat = "heatadapt.landsat_download:main"
 heatadapt-process-landsat = "heatadapt.landsat_processing:main"
 heatadapt-select-landsat-scenes = "heatadapt.scene_selection:main"
