@@ -216,7 +216,7 @@ Equivalent script:
 python scripts/compile_blantyre_osm_area_indicators.py --help
 ```
 
-The compiler verifies the OSM extract checksum, ODbL licence and attribution, planning-area sidecar checksum, and the SHA-256 of the exact city boundary used for OSM acquisition. It rejects planning-area polygons extending outside that boundary. OSM tags are parsed from the source GeoJSON directly so nested tag objects are preserved.
+The compiler verifies the OSM extract checksum, ODbL licence and attribution, planning-area sidecar checksum, and the SHA-256 of the exact city boundary used for OSM acquisition. It rejects planning-area polygons extending outside that boundary and rejects material overlaps between planning-area polygons. The report records the fraction of the study boundary covered by the supplied planning areas. OSM tags are parsed from the source GeoJSON directly so nested tag objects are preserved.
 
 The report contains:
 - Planning-area polygon area in square kilometres, calculated in EPSG:6933.
