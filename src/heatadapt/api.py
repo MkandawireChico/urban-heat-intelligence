@@ -983,6 +983,15 @@ def get_worldcover_indicators() -> dict[str, Any]:
         areas = row.get("class_area_km2")
         if not isinstance(fractions, dict) or not isinstance(areas, dict) or set(fractions) != legend or set(areas) != legend:
             raise HTTPException(status_code=422, detail="WorldCover class-area fields do not match the class legend")
+        for count_key in ("valid_pixel_count", "unclassified_pixel_count", "polygon_pixel_count"):
+            count = row.get(count_key)
+            if not isinstance(count, int) or count < 0:
+                raise HTTPException(status_code=422, detail="WorldCover pixel support counts are invalid")
+        if row["valid_pixel_count"] + row["unclassified_pixel_count"] != row["polygon_pixel_count"]:
+            raise HTTPException(status_code=422, detail="WorldCover pixel support counts do not reconcile")
+        support = row.get("valid_pixel_fraction")
+        if support is not None and (not isinstance(support, (int, float)) or not math.isfinite(support) or not 0 <= support <= 1):
+            raise HTTPException(status_code=422, detail="WorldCover valid-pixel fraction is invalid")
         for code in legend:
             fraction, area = fractions[code], areas[code]
             if fraction is not None and (not isinstance(fraction, (int, float)) or not math.isfinite(fraction) or not 0 <= fraction <= 1):
