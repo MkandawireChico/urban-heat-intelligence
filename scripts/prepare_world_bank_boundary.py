@@ -108,6 +108,15 @@ def prepare_boundary_archive(
     ):
         raise ValueError("Reprojected planning-area polygons failed geometry validation.")
 
+    prepared_areas = frame.to_crs("EPSG:4326")
+    planning_areas_geometry = prepared_areas.geometry
+    if (
+        planning_areas_geometry.isna().any()
+        or planning_areas_geometry.is_empty.any()
+        or not planning_areas_geometry.is_valid.all()
+    ):
+        raise ValueError("Reprojected planning-area polygons failed geometry validation.")
+
     output.parent.mkdir(parents=True, exist_ok=True)
     planning_areas_output.parent.mkdir(parents=True, exist_ok=True)
     temporary_output = output.with_name(f".{output.stem}.tmp.geojson")
@@ -123,48 +132,92 @@ def prepare_boundary_archive(
         prepared_areas.to_file(temporary_planning_areas, driver="GeoJSON", index=False)
         output_hash = sha256_file(temporary_output)
         planning_areas_hash = sha256_file(temporary_planning_areas)
+
         metadata: dict[str, Any] = {
-        "record_type": "provisional_city_boundary_preparation",
-        "retrieved_at_utc": datetime.now(UTC).isoformat(),
-        "source": {
-            "provider": "World Bank Data Catalog",
-            "dataset": "Malawi City Extents, dataset 0042046",
-            "url": SOURCE_URL,
-            "licence": "CC BY 4.0",
-            "layer": SOURCE_LAYER,
-            "source_crs": "EPSG:32736",
-            "archive_sha256": archive_hash,
-            "feature_count": len(frame),
-        },
-        "processing": {
-            "method": "Dissolved union of all source ward polygons",
-            "output_crs": "EPSG:4326",
-            "feature_count": 1,
-            "geometry_type": geometry.geom_type,
-            "area_km2_equal_area_epsg6933": round(area_km2, 4),
-            "output_sha256": output_hash,
-        },
-        "status": "provisional_for_pipeline_development_and_initial_city_wide_screening",
-        "limitations": [
-            "The source archive was last updated in 2018 and is not confirmed as the current legal or planning boundary.",
-            "The source contains 26 polygons; correspondence with the 23 NSO 2018 census wards is unresolved.",
-            "The city outline is a dissolve of the 26 polygons, not a separately supplied official city boundary.",
-            "Do not join NSO ward population to the source polygons without a reviewed crosswalk.",
-            "Do not publish policy-facing ward rankings from this boundary.",
-        ],
-        "attribution": (
-            "World Bank. Malawi City Extents. Blantyre City shapefile, "
-            "last updated 24 February 2018. Licensed under CC BY 4.0."
-        ),
-    }
-    temporary_metadata = metadata_path.with_suffix(metadata_path.suffix + ".tmp")
-    try:
+            "record_type": "provisional_city_boundary_preparation",
+            "retrieved_at_utc": datetime.now(UTC).isoformat(),
+            "source": {
+                "provider": "World Bank Data Catalog",
+                "dataset": "Malawi City Extents, dataset 0042046",
+                "url": SOURCE_URL,
+                "licence": "CC BY 4.0",
+                "layer": SOURCE_LAYER,
+                "source_crs": "EPSG:32736",
+                "archive_sha256": archive_hash,
+                "feature_count": len(frame),
+            },
+            "processing": {
+                "method": "Dissolved union of all source ward polygons",
+                "output_crs": "EPSG:4326",
+                "feature_count": 1,
+                "geometry_type": geometry.geom_type,
+                "area_km2_equal_area_epsg6933": round(area_km2, 4),
+                "output_sha256": output_hash,
+            },
+            "status": (
+                "provisional_for_pipeline_development_and_initial_city_wide_screening"
+            ),
+            "limitations": [
+                "The source archive was last updated in 2018 and is not confirmed as the current legal or planning boundary.",
+                "The source contains 26 polygons; correspondence with the 23 NSO 2018 census wards is unresolved.",
+                "The city outline is a dissolve of the 26 polygons, not a separately supplied official city boundary.",
+                "Do not join NSO ward population to the source polygons without a reviewed crosswalk.",
+                "Do not publish policy-facing ward rankings from this boundary.",
+            ],
+            "attribution": (
+                "World Bank. Malawi City Extents. Blantyre City shapefile, "
+                "last updated 24 February 2018. Licensed under CC BY 4.0."
+            ),
+        }
+        planning_areas_metadata: dict[str, Any] = {
+            "record_type": "provisional_planning_area_boundary_preparation",
+            "retrieved_at_utc": metadata["retrieved_at_utc"],
+            "source": metadata["source"],
+            "processing": {
+                "method": "Preserved source polygons reprojected to WGS84 without dissolve",
+                "output_crs": "EPSG:4326",
+                "feature_count": len(prepared_areas),
+                "output_sha256": planning_areas_hash,
+                "attribute_fields": [
+                    str(column)
+                    for column in prepared_areas.columns
+                    if column != "geometry"
+                ],
+            },
+            "status": metadata["status"],
+            "limitations": metadata["limitations"] + [
+                "The original source polygons are provisional planning areas, not confirmed NSO census wards.",
+                "Original source attributes are preserved; select and validate an identifier field before analysis.",
+            ],
+            "attribution": metadata["attribution"],
+        }
         temporary_metadata.write_text(
-            json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            json.dumps(metadata, indent=2, sort_keys=True) + "\\n",
+            encoding="utf-8",
         )
+        temporary_planning_metadata.write_text(
+            json.dumps(planning_areas_metadata, indent=2, sort_keys=True) + "\\n",
+            encoding="utf-8",
+        )
+        temporary_output.replace(output)
+        temporary_planning_areas.replace(planning_areas_output)
         temporary_metadata.replace(metadata_path)
+        temporary_planning_metadata.replace(planning_areas_metadata_path)
     finally:
-        temporary_metadata.unlink(missing_ok=True)
+        for temporary in (
+            temporary_output,
+            temporary_planning_areas,
+            temporary_metadata,
+            temporary_planning_metadata,
+        ):
+            temporary.unlink(missing_ok=True)
+
+    metadata["planning_areas"] = {
+        "output_path": str(planning_areas_output),
+        "metadata_path": str(planning_areas_metadata_path),
+        "feature_count": len(prepared_areas),
+        "output_sha256": planning_areas_hash,
+    }
     return metadata
 
 
