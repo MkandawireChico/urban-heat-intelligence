@@ -407,3 +407,12 @@ Cancel a pending CSV preview with `POST /api/v1/monitoring-imports/{batch_id}/ca
 
 
 A pending import preview is returned with status `superseded` when its captured `preview.plan_version` no longer matches the current monitoring plan version. This state is derived at read time and retained in frozen audit snapshots. Committing a superseded preview returns HTTP 409; upload a new preview against the current plan version.
+
+
+## Satellite vegetation indicators
+
+`GET /api/v1/vegetation-indicators` returns a separately compiled Sentinel-2 planning-area NDVI summary. The default report path is `data/processed/sentinel2_planning_area_ndvi_summary.json`; override it with `HEATADAPT_VEGETATION_INDICATORS_PATH`.
+
+The API validates report type, schema version, record count, unique planning-area IDs, NDVI statistic ranges, source checksum formats and the active boundary checksum. Missing reports return 503, stale boundary versions return 409, and malformed reports return 422. The map uses `ndvi_mean` as an optional relative-colour layer and shows the source scene identifier and acquisition date where available.
+
+NDVI remains a spectral greenness indicator, not canopy, shade, biomass or cooling. It is not merged into the LST or population screening report. Outputs remain review-required.
