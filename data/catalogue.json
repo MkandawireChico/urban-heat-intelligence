@@ -106,7 +106,7 @@
     "intended_use": "Approved provisional geometry for pipeline development, map extent tests and initial Blantyre city screening; not a current legal or planning boundary",
     "limitations": "The 2018 archive contains 26 valid ward polygons and no separate city-outline feature; the city outline is derived by dissolving the wards. The source TOTAL field is zero for all features and is not population data. Structural validity does not establish completeness, absence of gaps, positional accuracy or legal authority. Confirm current status against Blantyre City Council and the National Spatial Data Centre before policy-facing use.",
     "status": "downloaded"
-  }
+  },
   {
     "dataset_id": "esa-worldcover-2021",
     "title": "ESA WorldCover 2021 v200 global land-cover map",
