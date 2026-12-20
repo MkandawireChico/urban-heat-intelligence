@@ -394,6 +394,9 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid meet">
         <defs><pattern id="boundary-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M 36 0 L 0 0 0 36" fill="none" stroke="#e9eef5" strokeWidth="1"/></pattern></defs>
         <rect width={WIDTH} height={HEIGHT} fill="url(#boundary-grid)"/>
+        {features.map((feature, index) => <path key={feature.areaId ?? index} d={feature.path} fill={fillFor(feature.value)} fillOpacity=".88" stroke="#3977b9" strokeWidth="1.35" vectorEffect="non-scaling-stroke" fillRule="evenodd">
+          <title>{feature.name ?? feature.areaId ?? `Source feature ${index + 1}`}: {feature.value === null ? "No valid indicator value" : displayValue(feature.value, metric)}</title>
+        </path>)}
         {osmLayer !== "none" && osm?.features.filter(feature => osmMatches(feature, osmLayer)).map((feature, index) => {
           const tags = feature.properties.tags as Record<string, unknown>;
           const geometry = feature.geometry;
@@ -411,9 +414,6 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
             strokeWidth={osmLayer === "road" ? "1.15" : ".75"}
             vectorEffect="non-scaling-stroke"><title>{title}</title></path>;
         })}
-        {features.map((feature, index) => <path key={feature.areaId ?? index} d={feature.path} fill={fillFor(feature.value)} fillOpacity=".88" stroke="#3977b9" strokeWidth="1.35" vectorEffect="non-scaling-stroke" fillRule="evenodd">
-          <title>{feature.name ?? feature.areaId ?? `Source feature ${index + 1}`}: {feature.value === null ? "No valid indicator value" : displayValue(feature.value, metric)}</title>
-        </path>)}
       </svg>
       <div className="boundary-map-legend">
         <span className={metricActive ? "boundary-map-gradient" : ""}/>
