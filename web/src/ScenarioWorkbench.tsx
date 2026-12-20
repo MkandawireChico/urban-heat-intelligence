@@ -161,9 +161,10 @@ function validateScenarioResult(
     if (
       item.best_rank !== Math.min(...ranks) ||
       item.worst_rank !== Math.max(...ranks) ||
-      item.mean_rank !== Math.round((ranks.reduce((sum, rank) => sum + rank, 0) / ranks.length) * 100) / 100 ||
+      Math.abs(item.mean_rank - (ranks.reduce((sum, rank) => sum + rank, 0) / ranks.length)) > 0.0050001 ||
       item.top_rank_count !== ranks.filter(rank => rank === 1).length ||
-      item.lifecycle_cost !== expected.lifecycleCostByOption[item.option_id]
+      Math.abs(item.lifecycle_cost - expected.lifecycleCostByOption[item.option_id]) >
+        Math.max(1e-9, Math.abs(expected.lifecycleCostByOption[item.option_id]) * 1e-12)
     ) {
       throw new Error(`Scenario summary for option ${item.option_id} is inconsistent with its detailed results or submitted costs.`);
     }
