@@ -355,6 +355,7 @@ def test_monitoring_plan_preserves_versioned_decision_and_evidence_snapshot() ->
     data["evidence_reference_snapshot"] = [{
         "evidence_id": "evidence:source-1",
         "source_version": "2026-12",
+        "decision_source_version": "2026-12",
         "review_status": "appraised",
         "relevance_to_blantyre": "direct",
         "linked_to_decision": True,
@@ -372,6 +373,7 @@ def test_monitoring_plan_preserves_versioned_decision_and_evidence_snapshot() ->
         ("evidence_reference_snapshot", [{
             "evidence_id": "not-in-manifest",
             "source_version": "v1",
+            "decision_source_version": "v1",
             "review_status": "appraised",
             "relevance_to_blantyre": "direct",
             "linked_to_decision": True,
