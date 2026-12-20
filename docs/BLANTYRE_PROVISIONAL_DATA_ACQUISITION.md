@@ -31,7 +31,7 @@ Default parameters:
 - Maximum scene cloud cover: 20%
 - Scene discovery limit: 100
 
-The script downloads the World Bank archive from the source URL recorded in the catalogue, checks its SHA-256 against the repository's inspected archive checksum, validates the expected layer, dissolves the 26 polygons and converts the city geometry to EPSG:4326. It then calls the existing WorldPop and Landsat intake commands.
+The script downloads the World Bank archive from the source URL recorded in the catalogue, checks its SHA-256 against the repository's inspected archive checksum, validates the expected layer, dissolves the 26 polygons and converts the city geometry to EPSG:4326. It then acquires the published district-wide residential-location dataset, downloads the WorldPop raster and discovers Landsat scenes. The residential source remains a district-wide point dataset and is not automatically filtered to the provisional city outline.
 
 Use a supplied archive instead of downloading:
 
