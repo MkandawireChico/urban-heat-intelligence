@@ -19,6 +19,7 @@ from heatadapt.stac import DEFAULT_STAC_ENDPOINT, search_stac_scenes
 
 COLLECTION = "sentinel-2-l2a"
 REQUIRED_NDVI_ASSETS = ("B04", "B08")
+REQUIRED_SCL_ASSET = "SCL"
 
 
 def _safe_href(href: str) -> str:
@@ -118,9 +119,11 @@ def discover_sentinel2_scenes(
             },
             "available_ndvi_assets": available,
             "ndvi_asset_pair_available": len(available) == len(REQUIRED_NDVI_ASSETS),
+            "scl_asset_available": REQUIRED_SCL_ASSET in scene.assets,
+            "ndvi_processing_assets_available": len(available) == len(REQUIRED_NDVI_ASSETS) and REQUIRED_SCL_ASSET in scene.assets,
             "missing_ndvi_assets": [
                 asset for asset in REQUIRED_NDVI_ASSETS if asset not in scene.assets
-            ],
+            ] + ([REQUIRED_SCL_ASSET] if REQUIRED_SCL_ASSET not in scene.assets else []),
             "asset_names": asset_names,
         })
 
@@ -147,7 +150,7 @@ def discover_sentinel2_scenes(
                 "shadow and cirrus masking."
             ),
             (
-                "B04 and B08 availability indicates candidate NDVI inputs only; " 
+                "B04, B08 and SCL availability indicates candidate NDVI inputs only; " 
                 "no index has been calculated."
             ),
             "Sentinel-2 surface reflectance does not provide land-surface temperature.",
