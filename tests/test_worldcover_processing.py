@@ -25,7 +25,7 @@ def test_worldcover_summary_calculates_class_fractions_and_provenance(tmp_path):
         dtype="uint8", crs="EPSG:4326",
         transform=from_origin(35.0, -15.0, 0.0001, 0.0001), nodata=0,
     ) as dataset:
-        dataset.write(np.array([[10, 50], [50, 40]], dtype=np.uint8), 1)
+        dataset.write(np.array([[10, 50], [99, 0]], dtype=np.uint8), 1)
         dataset.update_tags(quantity="esa_worldcover_land_cover_class")
 
     boundary = tmp_path / "boundary.geojson"
@@ -73,10 +73,14 @@ def test_worldcover_summary_calculates_class_fractions_and_provenance(tmp_path):
     )
 
     record = result["records"][0]
-    assert record["valid_pixel_count"] == 4
-    assert abs(record["class_fraction"]["10"] - 0.25) < 1e-9
+    assert record["valid_pixel_count"] == 2
+    assert record["nodata_pixel_count"] == 1
+    assert record["unsupported_class_pixel_count"] == 1
+    assert record["polygon_pixel_count"] == 4
+    assert record["valid_pixel_fraction"] == 0.5
+    assert abs(record["class_fraction"]["10"] - 0.5) < 1e-9
     assert abs(record["class_fraction"]["50"] - 0.5) < 1e-9
-    assert abs(record["class_fraction"]["40"] - 0.25) < 1e-9
+    assert record["class_fraction"]["40"] == 0
     assert result["geographic_unit"] == "planning_area"
 
 
