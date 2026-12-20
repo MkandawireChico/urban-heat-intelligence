@@ -197,6 +197,7 @@ def test_citywide_screening_requires_explicit_valid_fraction(tmp_path):
             tmp_path / "outputs",
             tmp_path / "screen.json",
             minimum_lst_valid_fraction=0,
+            minimum_population_support_fraction=0.8,
         )
 
 
