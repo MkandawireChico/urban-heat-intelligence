@@ -122,8 +122,13 @@ def download_worldcover_tiles(
                 if final_url.scheme != "https" or final_url.hostname != "esa-worldcover.s3.eu-central-1.amazonaws.com":
                     raise ValueError("WorldCover download redirected outside the official ESA HTTPS host")
                 declared = response.headers.get("Content-Length")
-                if declared and int(declared) > max_tile_bytes:
-                    raise ValueError(f"WorldCover tile exceeds {max_tile_bytes} byte limit")
+                if declared:
+                    try:
+                        declared_bytes = int(declared)
+                    except (TypeError, ValueError) as error:
+                        raise ValueError("WorldCover server returned an invalid Content-Length") from error
+                    if declared_bytes < 0 or declared_bytes > max_tile_bytes:
+                        raise ValueError(f"WorldCover tile exceeds or violates the {max_tile_bytes} byte limit")
                 while chunk := response.read(1024 * 1024):
                     total += len(chunk)
                     if total > max_tile_bytes:
