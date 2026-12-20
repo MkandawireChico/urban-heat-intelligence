@@ -6,6 +6,7 @@ assessments use explicit analyst-supplied evidence and do not invent measurement
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -637,6 +638,43 @@ class BoundaryResponse(BaseModel):
     geojson: dict[str, object] | None = None
 
 
+class AnalyticalScreeningResponse(BaseModel):
+    """Published descriptive spatial indicators with traceable source hashes."""
+
+    record_type: Literal["ward_level_analytical_screening_dataset"]
+    schema_version: str
+    overall_status: Literal["ready_for_review", "review_required", "hold"]
+    area_count: int = Field(ge=0)
+    area_id_field: str = Field(min_length=1, max_length=100)
+    grid: dict[str, Any]
+    provenance: dict[str, str]
+    records: list[dict[str, Any]]
+    limitations: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_screening_records(self) -> AnalyticalScreeningResponse:
+        if len(self.records) != self.area_count:
+            raise ValueError("Area count does not match screening record count")
+        identifiers = [record.get(self.area_id_field) for record in self.records]
+        if any(not isinstance(value, str) or not value for value in identifiers):
+            raise ValueError("Every screening record must contain a non-empty area identifier")
+        if len(identifiers) != len(set(identifiers)):
+            raise ValueError("Screening area identifiers must be unique")
+        for key in (
+            "grid_sha256",
+            "boundary_sha256",
+            "population_sha256",
+            "population_sidecar_sha256",
+            "lst_sha256",
+            "lst_sidecar_sha256",
+            "lst_coverage_sha256",
+        ):
+            digest = self.provenance.get(key)
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError(f"Screening provenance is missing a valid {key}")
+        return self
+
+
 def get_catalogue() -> list[DatasetResponse]:
     """Load the current source register from the repository catalogue."""
     records = load_catalogue(CATALOGUE_PATH)
@@ -732,6 +770,54 @@ def get_boundary_path() -> Path:
     """Resolve the configured boundary path without requiring a local dataset."""
     configured = os.getenv("HEATADAPT_BOUNDARY_GEOJSON")
     return Path(configured).expanduser() if configured else DEFAULT_BOUNDARY_PATH
+
+
+def get_analytical_screening_path() -> Path:
+    """Resolve the published analytical-screening report path."""
+    configured = os.getenv("HEATADAPT_ANALYTICAL_SCREENING_PATH")
+    return (
+        Path(configured).expanduser()
+        if configured
+        else PROJECT_ROOT / "data" / "processed" / "ward_analytical_screening.json"
+    )
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def get_analytical_screening() -> AnalyticalScreeningResponse:
+    """Return a compiled report only when its boundary matches the active boundary."""
+    report_path = get_analytical_screening_path()
+    boundary_path = get_boundary_path()
+    if not report_path.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="No compiled analytical screening report is published",
+        )
+    if not boundary_path.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="The configured boundary required to verify screening provenance is unavailable",
+        )
+    try:
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+        report = AnalyticalScreeningResponse.model_validate(payload)
+    except (OSError, json.JSONDecodeError, ValueError) as error:
+        raise HTTPException(
+            status_code=422,
+            detail="The published analytical screening report failed validation",
+        ) from error
+    if report.provenance["boundary_sha256"] != _file_sha256(boundary_path):
+        raise HTTPException(
+            status_code=409,
+            detail="Published screening report uses a different boundary version",
+        )
+    return report
 
 
 def get_boundary() -> BoundaryResponse:
@@ -2057,6 +2143,16 @@ def evidence() -> EvidenceRegisterResponse:
 def boundary() -> BoundaryResponse:
     """Return Blantyre ward geometry only after structural validation."""
     return get_boundary()
+
+
+@app.get(
+    "/api/v1/analytical-screening",
+    response_model=AnalyticalScreeningResponse,
+    tags=["spatial"],
+)
+def analytical_screening() -> AnalyticalScreeningResponse:
+    """Return the published ward screening dataset when provenance checks pass."""
+    return get_analytical_screening()
 
 
 def main() -> None:
