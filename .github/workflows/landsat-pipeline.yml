@@ -1,0 +1,34 @@
+name: Selected Landsat pipeline safeguards
+
+on:
+  pull_request:
+    branches: [main, 'fix/**', 'delivery/**']
+    paths:
+      - 'src/heatadapt/landsat_pipeline.py'
+      - 'tests/test_landsat_pipeline.py'
+      - 'pyproject.toml'
+      - '.github/workflows/landsat-pipeline.yml'
+  push:
+    branches: ['delivery/**']
+    paths:
+      - 'src/heatadapt/landsat_pipeline.py'
+      - 'tests/test_landsat_pipeline.py'
+      - 'pyproject.toml'
+      - '.github/workflows/landsat-pipeline.yml'
+
+jobs:
+  selected-scene-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install focused dependencies
+        run: python -m pip install "numpy>=2,<3" "rasterio>=1.4.4,<1.5" "pytest>=8"
+      - name: Compile pipeline and tests
+        run: python -m compileall -q src/heatadapt/landsat_pipeline.py tests/test_landsat_pipeline.py
+      - name: Run orchestration tests
+        run: PYTHONPATH=src python -m pytest tests/test_landsat_pipeline.py -q
