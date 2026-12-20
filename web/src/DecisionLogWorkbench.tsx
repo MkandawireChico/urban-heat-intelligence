@@ -205,7 +205,7 @@ export default function DecisionLogWorkbench() {
     const columns = ["decision_id", "version", "record_hash", "title", "question", "status", "analysis_unit", "boundary_dataset_id", "boundary_version"];
     const quote = (value: unknown) => {
       let text = value === null || value === undefined ? "" : String(value);
-      if (typeof value === "string" && /^[\\s]*[=+\\-@]/.test(text)) text = `'${text}`;
+      if (typeof value === "string" && /^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
       return '"' + text.replace(/"/g, '""') + '"';
     };
     const rows = records.map(item => [
@@ -213,8 +213,8 @@ export default function DecisionLogWorkbench() {
       item.record.question, item.record.status, item.record.geography.analysis_unit,
       item.record.geography.boundary_dataset_id, item.record.geography.boundary_version,
     ]);
-    const content = [columns, ...rows].map(row => row.map(quote).join(",")).join("\\r\\n");
-    const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
+    const content = [columns, ...rows].map(row => row.map(quote).join(",")).join("\r\n");
+    const blob = new Blob(["\uFEFF", content], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
