@@ -27,6 +27,8 @@ type ScreeningRecord = {
 };
 type ScreeningPayload = {
   record_type: "planning_area_analytical_screening_dataset";
+  geographic_unit: "planning_area";
+  ward_equivalence_confirmed: false;
   overall_status: "ready_for_review" | "review_required" | "hold";
   area_count: number;
   area_id_field: string;
