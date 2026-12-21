@@ -1,13 +1,21 @@
-"""Bounded structural inspection for tabular and raster intake uploads.
+"""Bounded structural inspection and dataset-specific intake profiles."""
 
-This module deliberately separates file-format checks from scientific validation.
-"""
 from __future__ import annotations
 
 import csv
 import hashlib
 import io
+import re
+from datetime import date
 from typing import Any
+
+PROFILES = {
+    "generic": "Generic file structure only",
+    "worldpop_population_raster": "WorldPop population raster",
+    "worldpop_population_table": "WorldPop population table",
+    "landsat_lst_raster": "Landsat surface-temperature raster",
+    "landsat_scene_table": "Landsat scene inventory table",
+}
 
 
 def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
@@ -20,9 +28,8 @@ def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
             raise ValueError("CSV must use UTF-8 or UTF-8 with BOM encoding") from error
         if not text.strip():
             raise ValueError("CSV file contains no tabular data")
-        sample = text[:8192]
         try:
-            dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+            dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\t|")
         except csv.Error:
             dialect = csv.excel
         reader = csv.reader(io.StringIO(text, newline=""), dialect)
@@ -61,3 +68,132 @@ def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
             "raster_metadata_status": "deferred",
         }
     raise ValueError("Supported formats are CSV and GeoTIFF (.tif or .tiff)")
+
+
+def validate_dataset_profile(
+    raw: bytes,
+    suffix: str,
+    profile: str,
+    declarations: dict[str, str],
+    inspection: dict[str, Any],
+) -> dict[str, Any]:
+    """Check profile-specific declarations and CSV content without claiming raster validation."""
+    if profile not in PROFILES:
+        raise ValueError(f"Unknown dataset profile. Choose one of: {', '.join(PROFILES)}")
+    if profile == "generic":
+        return {"profile": profile, "profile_label": PROFILES[profile],
+                "status": "generic_review_only", "checks": [], "blocking_issues": [],
+                "unverified_declarations": []}
+
+    checks: list[dict[str, Any]] = []
+    issues: list[str] = []
+    unverified: list[str] = []
+
+    def require_declaration(field: str, expected: str | None = None) -> None:
+        value = declarations.get(field, "").strip()
+        if not value:
+            issues.append(f"Missing required declaration: {field}")
+            checks.append({"check": field, "status": "fail", "observed": None, "expected": expected})
+        elif expected is not None and value.casefold() != expected.casefold():
+            issues.append(f"{field} must be {expected}")
+            checks.append({"check": field, "status": "fail", "observed": value, "expected": expected})
+        else:
+            checks.append({"check": field, "status": "declared_unverified", "observed": value, "expected": expected})
+            unverified.append(field)
+
+    if profile == "worldpop_population_raster":
+        if suffix not in {".tif", ".tiff"}:
+            issues.append("WorldPop population raster profile requires a GeoTIFF")
+        require_declaration("source_product", "WorldPop Global2 R2025A")
+        require_declaration("data_year")
+        require_declaration("spatial_resolution")
+        require_declaration("raster_variable", "population")
+        require_declaration("units", "people_per_cell")
+        require_declaration("nodata_value")
+        require_declaration("boundary_sha256")
+        year = declarations.get("data_year", "").strip()
+        if year and (not year.isdigit() or not 2015 <= int(year) <= 2030):
+            issues.append("WorldPop data_year must be between 2015 and 2030")
+        resolution = declarations.get("spatial_resolution", "").strip().casefold()
+        if resolution and resolution not in {"100m", "1km"}:
+            issues.append("WorldPop spatial_resolution must be 100m or 1km")
+        nodata = declarations.get("nodata_value", "").strip()
+        if nodata:
+            try:
+                float(nodata)
+            except ValueError:
+                issues.append("WorldPop nodata_value must be numeric")
+        boundary_hash = declarations.get("boundary_sha256", "").strip()
+        if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
+            issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
+
+    elif profile == "landsat_lst_raster":
+        if suffix not in {".tif", ".tiff"}:
+            issues.append("Landsat surface-temperature profile requires a GeoTIFF")
+        require_declaration("source_product", "Landsat Collection 2 Level-2")
+        require_declaration("scene_id")
+        require_declaration("acquired_at")
+        require_declaration("platform")
+        require_declaration("raster_variable", "surface_temperature")
+        require_declaration("units")
+        require_declaration("qa_assets")
+        require_declaration("boundary_sha256")
+        acquired = declarations.get("acquired_at", "").strip()
+        if acquired:
+            try:
+                date.fromisoformat(acquired[:10])
+            except ValueError:
+                issues.append("Landsat acquired_at must begin with an ISO date")
+        units = declarations.get("units", "").strip().casefold()
+        if units and units not in {"degrees_celsius", "kelvin", "scaled_dn"}:
+            issues.append("Landsat units must be degrees_celsius, kelvin or scaled_dn")
+        boundary_hash = declarations.get("boundary_sha256", "").strip()
+        if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
+            issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
+
+    elif profile == "worldpop_population_table":
+        if suffix != ".csv":
+            issues.append("WorldPop population table profile requires CSV")
+        columns = {str(column).strip().casefold() for column in inspection.get("columns", [])}
+        area_keys = {"area_id", "planning_area_id", "ward_code", "source_id"}
+        population_keys = {"population", "population_count", "total_population"}
+        if not columns.intersection(area_keys):
+            issues.append(f"CSV needs one area key column: {', '.join(sorted(area_keys))}")
+        else:
+            checks.append({"check": "area_key_column", "status": "pass",
+                           "observed": sorted(columns.intersection(area_keys))})
+        if not columns.intersection(population_keys):
+            issues.append(f"CSV needs one population column: {', '.join(sorted(population_keys))}")
+        else:
+            checks.append({"check": "population_value_column", "status": "pass",
+                           "observed": sorted(columns.intersection(population_keys))})
+        require_declaration("source_product", "WorldPop Global2 R2025A")
+        require_declaration("data_year")
+        require_declaration("population_type")
+        year = declarations.get("data_year", "").strip()
+        if year and (not year.isdigit() or not 2015 <= int(year) <= 2030):
+            issues.append("WorldPop data_year must be between 2015 and 2030")
+
+    elif profile == "landsat_scene_table":
+        if suffix != ".csv":
+            issues.append("Landsat scene inventory profile requires CSV")
+        columns = {str(column).strip().casefold() for column in inspection.get("columns", [])}
+        required = {"item_id", "acquired_at", "cloud_cover_percent", "platform", "collection_id"}
+        missing = sorted(required - columns)
+        if missing:
+            issues.append(f"Landsat scene inventory is missing columns: {', '.join(missing)}")
+        else:
+            checks.append({"check": "scene_inventory_columns", "status": "pass",
+                           "observed": sorted(required)})
+        require_declaration("source_product", "Landsat Collection 2 Level-2")
+        require_declaration("stac_collection", "landsat-c2-l2")
+
+    if inspection.get("malformed_rows", 0):
+        issues.append("CSV contains rows whose width differs from the header")
+    return {
+        "profile": profile, "profile_label": PROFILES[profile],
+        "status": "hold" if issues else "review_required",
+        "checks": checks, "blocking_issues": sorted(set(issues)),
+        "unverified_declarations": sorted(set(unverified)),
+        "notice": "Declared metadata is not independently confirmed by the raster bytes. CRS, grid, pixel values, scale, masks and NoData still require file-level inspection.",
+    }
