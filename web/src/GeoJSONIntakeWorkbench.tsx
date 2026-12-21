@@ -7,6 +7,8 @@ type IntakeRecord = {
   original_filename: string;
   file_size_bytes: number;
   sha256: string;
+  source_version: string;
+  integrity_status: "stored_bytes_match" | "stored_file_missing" | "stored_bytes_mismatch";
   source_name: string;
   source_url: string;
   licence: string;
@@ -23,6 +25,8 @@ type IntakeReport = {
   stored_filename: string;
   file_size_bytes: number;
   sha256: string;
+  source_version: string;
+  stored_bytes_verified: true;
   feature_count: number;
   geometry_types: string[];
   bounds_wgs84: [number, number, number, number];
@@ -118,6 +122,7 @@ export default function GeoJSONIntakeWorkbench() {
       <div className="quality-form-section"><h3>Source provenance</h3><div className="quality-fields">
         <label>Source or custodian<input name="source_name" required maxLength={200} placeholder="Publishing organisation"/></label>
         <label>Licence<input name="licence" required maxLength={120} placeholder="e.g. CC BY 4.0"/></label>
+        <label>Source version or release<input name="source_version" required maxLength={200} placeholder="Publisher release, edition or date"/></label>
         <label className="quality-field-wide">Source URL<input name="source_url" type="url" required placeholder="https://..."/></label>
         <label className="quality-field-wide">Intended use<input name="intended_use" required maxLength={500} placeholder="Describe the proposed analytical or planning use"/></label>
       </div></div>
@@ -134,15 +139,15 @@ export default function GeoJSONIntakeWorkbench() {
         <div><span>Duplicate IDs</span><strong>{report.duplicate_ids.length}</strong></div>
         <div><span>Catalogue status</span><strong>Not promoted</strong></div>
       </div>
-      <div className="quality-limitations"><strong>SHA-256 checksum</strong><p><code>{report.sha256}</code></p><p><CheckCircle2 size={13}/> Recomputed from uploaded file bytes and stored with the original file.</p><strong>Validation boundaries</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
+      <div className="quality-limitations"><strong>SHA-256 checksum</strong><p><code>{report.sha256}</code></p><p><CheckCircle2 size={13}/> Recomputed from uploaded bytes and checked again against the stored copy.</p><strong>Source version</strong><p>{report.source_version}</p><strong>Validation boundaries</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
     </div>}
     <div className="geojson-inventory">
-      <div className="geojson-inventory-heading"><div><span className="quality-eyebrow">PERSISTED INTAKE REGISTER</span><h3>Uploaded spatial files</h3><p>Original uploads and provenance manifests stored by the API.</p></div><span>{inventory.length} records</span></div>
+      <div className="geojson-inventory-heading"><div><span className="quality-eyebrow">PERSISTED INTAKE REGISTER</span><h3>Uploaded spatial files</h3><p>Original uploads and provenance manifests. Stored-byte checksums are recomputed when the inventory loads.</p></div><span>{inventory.length} records</span></div>
       {inventoryError && <div className="quality-error" role="alert"><AlertCircle size={15}/>{inventoryError}</div>}
       {!inventoryError && inventory.length === 0 && <p className="geojson-inventory-empty">No GeoJSON files have been uploaded to this environment.</p>}
       {inventory.map(item => <article className="geojson-inventory-item" key={item.dataset_id}>
-        <div className="geojson-inventory-item-main"><strong>{item.dataset_id}</strong><span>{item.original_filename} · {item.file_size_bytes.toLocaleString()} bytes</span><small>{item.source_name} · {item.licence}</small></div>
-        <div className="geojson-inventory-item-status"><span>Pending review</span><code>{item.sha256.slice(0, 12)}…</code></div>
+        <div className="geojson-inventory-item-main"><strong>{item.dataset_id}</strong><span>{item.original_filename} · {item.file_size_bytes.toLocaleString()} bytes</span><small>{item.source_name} · {item.licence} · Version: {item.source_version}</small></div>
+        <div className="geojson-inventory-item-status"><span>{item.integrity_status === "stored_bytes_match" ? "Stored checksum matches" : item.integrity_status === "stored_file_missing" ? "Stored file missing" : "Checksum mismatch"}</span><code>{item.sha256.slice(0, 12)}…</code></div>
         <small className="geojson-inventory-date">{new Date(item.inspected_at_utc).toLocaleString()}</small>
       </article>)}
       <p className="geojson-inventory-notice">Inventory entries are not verified datasets. Catalogue status remains unchanged until an independent review process is completed.</p>
