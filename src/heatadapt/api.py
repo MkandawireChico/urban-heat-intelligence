@@ -25,7 +25,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
-from heatadapt.artifact_intake import inspect_artifact
+from heatadapt.artifact_intake import PROFILES, inspect_artifact, validate_dataset_profile
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import (
     UnifiedAssessmentError,
@@ -1685,7 +1685,7 @@ def list_artifact_intake() -> dict[str, Any]:
                 records.append(manifest)
             except (OSError, ValueError, TypeError) as error:
                 raise HTTPException(status_code=500, detail="Unable to read artifact intake manifest") from error
-    return {"count": len(records), "records": records, "notice": "Uploads remain pending independent review. Structural inspection does not validate scientific suitability or promote the catalogue."}
+    return {"count": len(records), "records": records, "available_profiles": PROFILES, "notice": "Uploads remain pending independent review. Structural inspection does not validate scientific suitability or promote the catalogue."}
 
 
 @app.post("/api/v1/data-intake/artifacts", status_code=201, tags=["data"])
@@ -1697,8 +1697,22 @@ async def intake_data_artifact(
     licence: Annotated[str, Form(min_length=1, max_length=120)],
     source_version: Annotated[str, Form(min_length=1, max_length=200)],
     intended_use: Annotated[str, Form(min_length=1, max_length=500)],
+    profile: Annotated[str, Form()] = "generic",
+    source_product: Annotated[str, Form()] = "",
+    data_year: Annotated[str, Form()] = "",
+    spatial_resolution: Annotated[str, Form()] = "",
+    raster_variable: Annotated[str, Form()] = "",
+    units: Annotated[str, Form()] = "",
+    nodata_value: Annotated[str, Form()] = "",
+    boundary_sha256: Annotated[str, Form()] = "",
+    population_type: Annotated[str, Form()] = "",
+    scene_id: Annotated[str, Form()] = "",
+    acquired_at: Annotated[str, Form()] = "",
+    platform: Annotated[str, Form()] = "",
+    qa_assets: Annotated[str, Form()] = "",
+    stac_collection: Annotated[str, Form()] = "",
 ) -> dict[str, Any]:
-    """Store a CSV or TIFF candidate with bounded format inspection and byte verification."""
+    """Store a CSV or TIFF candidate with dataset-specific structural checks."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
         raise HTTPException(status_code=422, detail="Invalid dataset_id")
     parsed_url = urlparse(source_url)
@@ -1716,6 +1730,18 @@ async def intake_data_artifact(
         raise HTTPException(status_code=413, detail="Artifact upload exceeds the 50 MiB limit")
     try:
         inspection = inspect_artifact(raw, suffix)
+        profile_report = validate_dataset_profile(
+            raw, suffix, profile,
+            {
+                "source_product": source_product, "data_year": data_year,
+                "spatial_resolution": spatial_resolution, "raster_variable": raster_variable,
+                "units": units, "nodata_value": nodata_value,
+                "boundary_sha256": boundary_sha256, "population_type": population_type,
+                "scene_id": scene_id, "acquired_at": acquired_at, "platform": platform,
+                "qa_assets": qa_assets, "stac_collection": stac_collection,
+            },
+            inspection,
+        )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=f"Artifact inspection failed: {error}") from error
 
@@ -1731,7 +1757,7 @@ async def intake_data_artifact(
         "file_size_bytes": len(raw), "sha256": inspection["sha256"],
         "source_name": source_name.strip(), "source_url": source_url,
         "licence": licence.strip(), "source_version": source_version.strip(),
-        "intended_use": intended_use.strip(), "inspection": inspection,
+        "intended_use": intended_use.strip(), "profile": profile,\n        "profile_report": profile_report, "inspection": inspection,
         "inspected_at_utc": datetime.now(UTC).isoformat(),
         "intake_status": "uploaded_pending_review", "catalogue_promoted": False,
     }
@@ -1782,7 +1808,7 @@ async def intake_data_artifact(
             temporary_manifest.unlink(missing_ok=True)
     return {
         **manifest, "stored_bytes_verified": True,
-        "decision_gate": inspection["decision_gate"],
+        "decision_gate": "hold" if inspection["decision_gate"] == "hold" or profile_report["status"] == "hold" else "review_required",\n        "profile_report": profile_report,
         "limitations": [
             "CSV checks cover encoding, headers, row widths and blank cells only; units, keys, missing-value codes and geographic joins need dataset-specific review.",
             "TIFF acceptance checks the container signature only. Raster dimensions, CRS, transform, bands, scale, NoData and pixel values have not been inspected.",
