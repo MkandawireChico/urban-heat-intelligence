@@ -1,0 +1,211 @@
+import { useCallback, useEffect, useState } from "react";
+import { AlertCircle, Clipboard, RefreshCw, Send, ShieldCheck } from "lucide-react";
+import { useAuth } from "./auth/AuthContext";
+
+type Invitation = {
+  invitation_id: string;
+  email: string;
+  assigned_roles: string[];
+  status: string;
+  created_by: string;
+  created_at: string;
+  expires_at: string;
+  last_sent_at: string | null;
+  resend_count: number;
+  accepted_by: string | null;
+  accepted_at: string | null;
+  revoked_by: string | null;
+  revoked_at: string | null;
+  revoke_reason: string | null;
+  version: number;
+};
+type InvitationPage = { invitations: Invitation[]; has_more: boolean; next_before_created_at: string | null };
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+
+async function responseError(response: Response, fallback: string): Promise<Error> {
+  let message = fallback;
+  try {
+    const payload = await response.json();
+    const detail = payload?.detail;
+    if (typeof detail === "string") message = detail;
+    else if (detail) message = JSON.stringify(detail);
+  } catch {
+    const body = await response.text().catch(() => "");
+    if (body) message = body;
+  }
+  if (response.status === 401) message = "Your administrator session is no longer valid. Sign in again.";
+  if (response.status === 403 && /mfa|aal2/i.test(message)) message = "Complete privileged administrator MFA verification, then refresh this page.";
+  if (response.status === 403 && !/mfa|aal2/i.test(message)) message = "Your account is not authorized to manage invitations.";
+  return new Error(message);
+}
+
+export default function InvitationAdmin() {
+  const { session, isPlatformAdmin } = useAuth();
+  const [email, setEmail] = useState("");
+  const [roles, setRoles] = useState<string[]>(["artifact_reviewer"]);
+  const [expiry, setExpiry] = useState(72);
+  const [page, setPage] = useState<InvitationPage>({ invitations: [], has_more: false, next_before_created_at: null });
+  const [cursorStack, setCursorStack] = useState<string[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [actionId, setActionId] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [oneTimeToken, setOneTimeToken] = useState("");
+  const [tokenMessage, setTokenMessage] = useState("");
+  const [revokeReasons, setRevokeReasons] = useState<Record<string, string>>({});
+  const [resendExpiry, setResendExpiry] = useState<Record<string, number>>({});
+
+  const load = useCallback(async (before: string | null = null) => {
+    if (!session?.access_token || !isPlatformAdmin) return;
+    setBusy(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({ limit: "50" });
+      if (before) params.set("before_created_at", before);
+      const response = await fetch(API_BASE + "/api/v1/admin/invitations?" + params.toString(), {
+        headers: { Authorization: "Bearer " + session.access_token },
+      });
+      if (!response.ok) throw await responseError(response, "Unable to load invitations.");
+      const payload = await response.json() as InvitationPage;
+      if (!Array.isArray(payload.invitations) || typeof payload.has_more !== "boolean" || !(payload.next_before_created_at === null || typeof payload.next_before_created_at === "string")) {
+        throw new Error("Invitation service returned invalid pagination metadata.");
+      }
+      setPage(payload);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load invitations.");
+    } finally {
+      setBusy(false);
+    }
+  }, [session?.access_token, isPlatformAdmin]);
+
+  useEffect(() => { void load(cursor); }, [load, cursor]);
+
+  async function createInvitation(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session?.access_token) return;
+    setCreating(true);
+    setError("");
+    setNotice("");
+    setOneTimeToken("");
+    setTokenMessage("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/admin/invitations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ email: email.trim(), roles, expires_in_hours: expiry }),
+      });
+      if (!response.ok) throw await responseError(response, "Unable to create invitation.");
+      const payload = await response.json();
+      if (typeof payload.invitation_token !== "string" || !payload.invitation_token) throw new Error("Invitation was created but the one-time token was not returned. Refresh the invitation list and contact an administrator before issuing another invitation.");
+      setOneTimeToken(payload.invitation_token);
+      setTokenMessage(payload.token_disclosure ?? "Copy this token now. The token is shown once.");
+      setEmail("");
+      setNotice("Invitation created. Copy the token and deliver it through your approved channel.");
+      setCursor(null);
+      setCursorStack([]);
+      await load(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to create invitation.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function invitationAction(invitation: Invitation, action: "revoke" | "resend") {
+    if (!session?.access_token) return;
+    const reason = revokeReasons[invitation.invitation_id]?.trim() ?? "";
+    if (action === "revoke" && reason.length < 10) {
+      setError("Enter a revocation reason of at least 10 characters.");
+      return;
+    }
+    setActionId(invitation.invitation_id);
+    setError("");
+    setNotice("");
+    setOneTimeToken("");
+    setTokenMessage("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/admin/invitations/" + encodeURIComponent(invitation.invitation_id) + "/" + action, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify(action === "revoke" ? { reason } : { expires_in_hours: resendExpiry[invitation.invitation_id] ?? 72 }),
+      });
+      if (!response.ok) throw await responseError(response, action === "revoke" ? "Unable to revoke invitation." : "Unable to replace invitation token.");
+      const payload = await response.json();
+      if (action === "resend") {
+        if (typeof payload.invitation_token !== "string" || !payload.invitation_token) throw new Error("Replacement token was not returned. Refresh the invitation list and contact an administrator.");
+        setOneTimeToken(payload.invitation_token);
+        setTokenMessage(payload.token_disclosure ?? "The replacement token is shown once. The previous token is invalid.");
+        setNotice("Invitation token replaced. Deliver the new token and discard any previous token.");
+      } else {
+        setNotice("Invitation revoked.");
+        setRevokeReasons(current => ({ ...current, [invitation.invitation_id]: "" }));
+      }
+      await load(cursor);
+    } catch (reasonValue) {
+      setError(reasonValue instanceof Error ? reasonValue.message : "Invitation action failed.");
+    } finally {
+      setActionId("");
+    }
+  }
+
+  async function copyToken() {
+    if (!oneTimeToken) return;
+    try {
+      await navigator.clipboard.writeText(oneTimeToken);
+      setNotice("One-time token copied. Store and deliver it securely; the interface will not show it again after dismissal.");
+    } catch {
+      setError("Clipboard access was denied. Select and copy the token manually before dismissing this panel.");
+    }
+  }
+
+  if (!isPlatformAdmin) return <section className="reviewer-admin panel"><AlertCircle size={22}/><h2>Administrator access required</h2><p>This workspace section requires the platform_admin role.</p></section>;
+
+  return <section className="reviewer-admin invitation-admin">
+    <div className="reviewer-admin-heading">
+      <div><span className="section-eyebrow">ACCESS GOVERNANCE</span><h1>Invitation management</h1><p>Issue time-limited reviewer invitations and manage their status.</p></div>
+      <button type="button" onClick={() => void load(cursor)} disabled={busy}><RefreshCw size={15}/> Refresh</button>
+    </div>
+    <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Invitations grant artifact reviewer or approver access only. Platform administrator access is never granted through this workflow.</span></div>
+    {error && <div className="reviewer-admin-error" role="alert">{error}</div>}
+    {notice && <div className="reviewer-admin-success" role="status">{notice}</div>}
+    {oneTimeToken && <section className="invitation-token-panel" aria-live="polite">
+      <div><strong>One-time invitation token</strong><p>{tokenMessage}</p></div>
+      <textarea readOnly rows={3} value={oneTimeToken} aria-label="One-time invitation token"/>
+      <div className="invitation-token-actions"><button type="button" onClick={() => void copyToken()}><Clipboard size={14}/> Copy token</button><button type="button" className="invitation-dismiss" onClick={() => setOneTimeToken("")}>Dismiss token</button></div>
+      <p className="invitation-warning">The token is not stored in the invitation list. Once dismissed, generate a replacement if delivery fails.</p>
+    </section>}
+    <form className="invitation-create-form" onSubmit={event => void createInvitation(event)}>
+      <div className="invitation-form-heading"><div><h2>Create invitation</h2><p>Send the token through your approved delivery channel.</p></div><Send size={18}/></div>
+      <label>Email address<input type="email" required minLength={5} maxLength={320} value={email} onChange={event => setEmail(event.target.value)} placeholder="reviewer@example.org"/></label>
+      <fieldset><legend>Assigned roles</legend>
+        <label><input type="checkbox" checked={roles.includes("artifact_reviewer")} onChange={event => setRoles(current => event.target.checked ? [...current.filter(role => role !== "artifact_reviewer"), "artifact_reviewer"] : current.filter(role => role !== "artifact_reviewer"))}/> Artifact reviewer</label>
+        <label><input type="checkbox" checked={roles.includes("artifact_approver")} onChange={event => setRoles(current => event.target.checked ? [...current.filter(role => role !== "artifact_approver"), "artifact_approver"] : current.filter(role => role !== "artifact_approver"))}/> Artifact approver</label>
+      </fieldset>
+      <label>Invitation validity<select value={expiry} onChange={event => setExpiry(Number(event.target.value))}><option value={24}>24 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option><option value={120}>5 days</option><option value={168}>7 days</option></select></label>
+      <button type="submit" disabled={creating || !email.trim() || roles.length === 0}>{creating ? "Creating…" : "Create invitation"}</button>
+    </form>
+    <div className="invitation-list-heading"><div><h2>Issued invitations</h2><p>Newest invitations appear first. Expired invitations are updated by the API when the list loads.</p></div><span>{page.invitations.length} records</span></div>
+    {busy && <p>Loading invitations…</p>}
+    {!busy && page.invitations.length === 0 && <div className="invitation-empty">No invitations on this page.</div>}
+    <div className="invitation-list">
+      {page.invitations.map(invitation => <article className="invitation-card" key={invitation.invitation_id}>
+        <div className="invitation-card-top"><div><strong>{invitation.email}</strong><span>{invitation.invitation_id}</span></div><span className={"invitation-status invitation-status--" + invitation.status}>{invitation.status.replaceAll("_", " ")}</span></div>
+        <div className="invitation-metadata"><span>Roles: {invitation.assigned_roles.join(", ")}</span><span>Created: {new Date(invitation.created_at).toLocaleString()}</span><span>Expires: {new Date(invitation.expires_at).toLocaleString()}</span><span>Last sent: {invitation.last_sent_at ? new Date(invitation.last_sent_at).toLocaleString() : "Not resent"}</span><span>Resends: {invitation.resend_count}</span></div>
+        {invitation.status === "accepted" && <p className="invitation-detail">Accepted {invitation.accepted_at ? "on " + new Date(invitation.accepted_at).toLocaleString() : ""} by {invitation.accepted_by ?? "account holder"}.</p>}
+        {invitation.status === "revoked" && <p className="invitation-detail">Revocation reason: {invitation.revoke_reason ?? "Not recorded"}</p>}
+        {invitation.status === "pending" && <div className="invitation-actions">
+          <label>Replacement validity<select value={resendExpiry[invitation.invitation_id] ?? 72} onChange={event => setResendExpiry(current => ({ ...current, [invitation.invitation_id]: Number(event.target.value) }))}><option value={24}>24 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option><option value={120}>5 days</option><option value={168}>7 days</option></select></label>
+          <button type="button" disabled={busy || actionId === invitation.invitation_id} onClick={() => void invitationAction(invitation, "resend")}>{actionId === invitation.invitation_id ? "Working…" : "Replace token"}</button>
+          <label className="invitation-revoke-reason">Revocation reason<input minLength={10} maxLength={2000} value={revokeReasons[invitation.invitation_id] ?? ""} onChange={event => setRevokeReasons(current => ({ ...current, [invitation.invitation_id]: event.target.value }))} placeholder="Explain why this invitation is revoked"/></label>
+          <button type="button" className="invitation-revoke-button" disabled={busy || actionId === invitation.invitation_id || (revokeReasons[invitation.invitation_id] ?? "").trim().length < 10} onClick={() => void invitationAction(invitation, "revoke")}>Revoke invitation</button>
+        </div>}
+      </article>)}
+    </div>
+    <div className="reviewer-pagination" aria-label="Invitation pages">
+      <span>{cursorStack.length + 1} · {page.invitations.length} invitations</span>
+      <div><button type="button" disabled={busy || cursorStack.length === 0} onClick={() => { const previous = cursorStack[cursorStack.length - 1] ?? null; setCursorStack(current => current.slice(0, -1)); setCursor(previous); }}>Previous</button><button type="button" disabled={busy || !page.has_more || !page.next_before_created_at} onClick={() => { if (page.next_before_created_at) { setCursorStack(current => [...current, cursor]); setCursor(page.next_before_created_at); } }}>Next</button></div>
+    </div>
+  </section>;
+}
