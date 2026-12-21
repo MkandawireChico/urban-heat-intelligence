@@ -1777,7 +1777,16 @@ async def intake_data_artifact(
         )
         comparisons: list[dict[str, Any]] = []
         excluded_references = 0
-        if boundary_check and boundary_check.get("status") == "pass" and candidate_boundary_hash:
+        candidate_checks = {
+            item.get("check"): item.get("status")
+            for item in profile_report.get("checks", [])
+        }
+        candidate_grid_valid = (
+            candidate_checks.get("finite_affine_transform") == "pass"
+            and candidate_checks.get("north_up_square_pixel_grid") == "pass"
+        )
+        if (boundary_check and boundary_check.get("status") == "pass"
+                and candidate_boundary_hash and candidate_grid_valid):
             manifests = sorted(ARTIFACT_INTAKE_PATH.glob("*.json")) if ARTIFACT_INTAKE_PATH.is_dir() else []
             for reference_path in manifests[:100]:
                 if len(comparisons) >= 25:
@@ -1792,12 +1801,21 @@ async def intake_data_artifact(
                          if item.get("check") == "active_boundary_checksum"),
                         None,
                     )
+                    reference_grid_checks = {
+                        item.get("check"): item.get("status")
+                        for item in reference_report.get("checks", [])
+                    }
+                    reference_grid_valid = (
+                        reference_grid_checks.get("finite_affine_transform") == "pass"
+                        and reference_grid_checks.get("north_up_square_pixel_grid") == "pass"
+                    )
                     reference_filename = reference_manifest.get("stored_filename")
                     reference_digest = reference_manifest.get("sha256")
                     reference_suffix = reference_manifest.get("suffix")
                     if not isinstance(reference_profile, str) or not reference_profile.endswith("_raster"):
                         continue
                     if (reference_checksum is None or reference_checksum.get("status") != "pass"
+                            or not reference_grid_valid
                             or reference_checksum.get("expected") != candidate_boundary_hash
                             or not isinstance(reference_filename, str) or not isinstance(reference_digest, str)
                             or not re.fullmatch(r"[0-9a-f]{64}", reference_digest)
@@ -1821,7 +1839,7 @@ async def intake_data_artifact(
                 except (OSError, ValueError, TypeError, AttributeError):
                     excluded_references += 1
         grid_compatibility = {
-            "status": "compared" if comparisons else "no_verified_comparison_available",
+            "status": "compared" if comparisons else "no_verified_comparison_available" if candidate_grid_valid else "candidate_grid_metadata_invalid",
             "boundary_sha256": candidate_boundary_hash or None,
             "compared_dataset_count": len(comparisons),
             "excluded_reference_count": excluded_references,
