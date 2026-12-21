@@ -1610,8 +1610,9 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     monkeypatch.setenv("HEATADAPT_REVIEWER_TOKEN_SECRET", "test-secret-value-at-least-32-chars")
-    uploader_headers = {"Authorization": f"Bearer {_artifact_identity_token('uploader-account', ['artifact_reviewer'])}"}
+    uploader_headers = {"Authorization": f"Bearer {_artifact_identity_token('uploader-account', ['artifact_reviewer', 'artifact_approver'])}"}
     reviewer_headers = {"Authorization": f"Bearer {_artifact_identity_token('independent-reviewer', ['artifact_reviewer'])}"}
+    same_reviewer_approver_headers = {"Authorization": f"Bearer {_artifact_identity_token('independent-reviewer', ['artifact_approver'])}"}
     approver_headers = {"Authorization": f"Bearer {_artifact_identity_token('independent-approver', ['artifact_approver'])}"}
     common = {
         "source_name": "Test data custodian",
@@ -1674,22 +1675,66 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
         "candidate_sha256": second.json()["sha256"],
         "expected_version": 0,
     }
-    decision = client.post(
+    no_identity = client.post(
         "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
         json=review_payload,
+    )
+    assert no_identity.status_code == 401
+
+    self_review = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=review_payload,
+        headers=uploader_headers,
+    )
+    assert self_review.status_code == 403
+
+    reviewer_approval = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=review_payload,
+        headers=reviewer_headers,
+    )
+    assert reviewer_approval.status_code == 403
+
+    revision_payload = {
+        **review_payload,
+        "disposition": "request_revision",
+        "reason": "Request a second independent review of the screening evidence.",
+    }
+    first_review = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=revision_payload,
+        headers=reviewer_headers,
+    )
+    assert first_review.status_code == 201
+    assert first_review.json()["version"] == 1
+
+    same_person_approval = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json={**review_payload, "expected_version": 1},
+        headers=same_reviewer_approver_headers,
+    )
+    assert same_person_approval.status_code == 403
+
+    decision = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json={**review_payload, "expected_version": 1},
         headers=approver_headers,
     )
     assert decision.status_code == 201
-    assert decision.json()["version"] == 1
+    assert decision.json()["version"] == 2
     assert decision.json()["catalogue_promoted"] is False
     assert decision.json()["scientific_approval_granted"] is False
     assert decision.json()["identity_verified"] is True
+    assert decision.json()["reviewer_subject"] == "independent-approver"
+    assert decision.json()["reviewer_roles"] == ["artifact_approver"]
 
     history = client.get("/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews")
     assert history.status_code == 200
     assert history.json()["verified"] is True
-    assert history.json()["current_version"] == 1
+    assert history.json()["current_version"] == 2
     assert history.json()["events"][0]["evidence_sha256"] == evidence_digest
+    assert history.json()["events"][0]["reviewer_subject"] == "independent-reviewer"
+    assert history.json()["events"][1]["reviewer_subject"] == "independent-approver"
 
     stale = client.post(
         "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
