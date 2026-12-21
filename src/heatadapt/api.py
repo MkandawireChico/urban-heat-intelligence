@@ -103,6 +103,10 @@ from heatadapt.admin_governance_store import (
     expire_due_invitations,
     get_invitation,
     get_account_state,
+    get_recovery_request_by_token,
+    complete_recovery_with_auth_update,
+    transition_recovery_request,
+    create_recovery_request,
     list_invitations,
     transition_invitation,
     transition_account_state_with_auth_update,
@@ -666,6 +670,45 @@ class AdministratorInvitationCreateRequest(BaseModel):
 
 
 
+
+
+
+
+class AdministratorRecoveryInitiateRequest(BaseModel):
+    """Platform-admin initiated recovery for an existing privileged account."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: uuid.UUID
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+class AdministratorRecoveryVerifyRequest(BaseModel):
+    """One-time email proof submitted by the account holder."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    recovery_token: str = Field(min_length=32, max_length=512)
+    email: str = Field(min_length=5, max_length=320)
+
+
+class AdministratorRecoveryCompleteRequest(BaseModel):
+    """Verified recovery token and replacement password."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    recovery_token: str = Field(min_length=32, max_length=512)
+    email: str = Field(min_length=5, max_length=320)
+    new_password: str = Field(min_length=12, max_length=256)
+
+
+class AdministratorRecoveryRevokeRequest(BaseModel):
+    """Reasoned cancellation of an outstanding recovery request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    reason: str = Field(min_length=10, max_length=2000)
 
 
 class AdministratorAccountStateRequest(BaseModel):
@@ -2129,6 +2172,178 @@ def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
 
 
 
+
+
+
+
+@app.post("/api/v1/admin/recovery-requests", tags=["administration"], status_code=201)
+def initiate_administrator_recovery(
+    request: AdministratorRecoveryInitiateRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Create a short-lived recovery token for an existing administrator account."""
+    actor = _require_platform_admin(authorization)
+    try:
+        target = _supabase_admin_request("GET", f"users/{request.user_id}")
+        if not isinstance(target, dict):
+            raise HTTPException(status_code=502, detail="Supabase returned an invalid account record")
+        metadata = target.get("app_metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        roles = metadata.get("heatadapt_roles", [])
+        allowed_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+        if not isinstance(roles, list) or not roles or any(
+            not isinstance(role, str) or role not in allowed_roles for role in roles
+        ):
+            raise HTTPException(status_code=404, detail="Administrator account was not found")
+        email = target.get("email")
+        if not isinstance(email, str) or not email.strip() or not target.get("email_confirmed_at"):
+            raise HTTPException(status_code=409, detail="The administrator account has no confirmed recovery email")
+        state = get_account_state(str(request.user_id))
+        if state.get("status") == "suspended":
+            raise HTTPException(status_code=409, detail="Suspended accounts must be reinstated before recovery")
+        raw_token = secrets.token_urlsafe(48)
+        expires_at = datetime.now(UTC) + timedelta(minutes=30)
+        recovery = create_recovery_request(
+            auth_subject=str(request.user_id),
+            email=email,
+            raw_token=raw_token,
+            expires_at=expires_at,
+            request_context={
+                "created_by": actor["subject"],
+                "reason": request.reason.strip(),
+                "delivery": "manual_verified_out_of_band",
+            },
+        )
+        return {
+            "recovery": recovery,
+            "recovery_token": raw_token,
+            "token_disclosure": "Shown once. Deliver only to the account's previously confirmed email through a verified out-of-band channel.",
+            "expires_at": expires_at.isoformat(),
+        }
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator recovery storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/api/v1/admin/recovery-requests/verify", tags=["administration"])
+def verify_administrator_recovery(
+    request: AdministratorRecoveryVerifyRequest,
+) -> dict[str, Any]:
+    """Verify possession of the one-time recovery token and registered email."""
+    try:
+        recovery = get_recovery_request_by_token(request.recovery_token)
+        if recovery["normalized_email"] != request.email.strip().lower():
+            raise HTTPException(status_code=404, detail="Recovery proof is invalid")
+        if recovery["status"] != "pending":
+            raise HTTPException(status_code=409, detail="Recovery proof has already been used or revoked")
+        if recovery["expires_at"] <= datetime.now(UTC):
+            transition_recovery_request(
+                recovery["recovery_id"],
+                expected_version=recovery["version"],
+                new_status="expired",
+                actor_subject="system:recovery-expiry",
+                reason="Recovery verification token expired",
+            )
+            raise HTTPException(status_code=410, detail="Recovery proof has expired")
+        verified = transition_recovery_request(
+            recovery["recovery_id"],
+            expected_version=recovery["version"],
+            new_status="verified",
+            actor_subject=f"recovery-email-proof:{recovery['auth_subject']}",
+            reason="One-time recovery token and registered email verified",
+        )
+        return {
+            "recovery": verified,
+            "message": "Email proof verified. Submit the same token and registered email with a new password to complete recovery.",
+        }
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Recovery proof is invalid") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator recovery storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/recovery-requests/complete", tags=["administration"])
+def complete_administrator_recovery(
+    request: AdministratorRecoveryCompleteRequest,
+) -> dict[str, Any]:
+    """Set a new password after one-time recovery proof has been verified."""
+    try:
+        recovery = get_recovery_request_by_token(request.recovery_token)
+        if recovery["normalized_email"] != request.email.strip().lower():
+            raise HTTPException(status_code=404, detail="Recovery proof is invalid")
+        if recovery["status"] != "verified":
+            raise HTTPException(status_code=409, detail="Recovery proof has not been verified or is no longer actionable")
+        if recovery["expires_at"] <= datetime.now(UTC):
+            transition_recovery_request(
+                recovery["recovery_id"],
+                expected_version=recovery["version"],
+                new_status="expired",
+                actor_subject="system:recovery-expiry",
+                reason="Verified recovery token expired before completion",
+            )
+            raise HTTPException(status_code=410, detail="Recovery proof has expired")
+        subject = recovery["auth_subject"]
+        state = get_account_state(subject)
+        if state.get("status") == "suspended":
+            raise HTTPException(status_code=403, detail="Suspended administrator accounts cannot complete recovery")
+        target = _supabase_admin_request("GET", f"users/{subject}")
+        if not isinstance(target, dict) or str(target.get("email", "")).strip().lower() != recovery["normalized_email"]:
+            raise HTTPException(status_code=409, detail="The registered account identity no longer matches the recovery request")
+
+        def update_password() -> None:
+            _supabase_admin_request(
+                "PUT",
+                f"users/{subject}",
+                payload={"password": request.new_password},
+            )
+
+        completed = complete_recovery_with_auth_update(
+            recovery["recovery_id"],
+            expected_version=recovery["version"],
+            actor_subject=f"recovery:{subject}",
+            reason="Account password reset after verified one-time recovery proof",
+            update_auth=update_password,
+        )
+        return {
+            "recovery": completed,
+            "message": "Password updated. Sign in again. Existing sessions are not guaranteed to be revoked by the password update.",
+        }
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Recovery proof is invalid") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator recovery storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/recovery-requests/{recovery_id}/revoke", tags=["administration"])
+def revoke_administrator_recovery(
+    recovery_id: uuid.UUID,
+    request: AdministratorRecoveryRevokeRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Revoke a pending or verified recovery request."""
+    actor = _require_platform_admin(authorization)
+    try:
+        recovery = transition_recovery_request(
+            recovery_id,
+            expected_version=request.expected_version,
+            new_status="revoked",
+            actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+        )
+        return {"recovery": recovery}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Recovery request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator recovery storage is unavailable") from error
 
 
 @app.get("/api/v1/admin/accounts/{user_id}/state", tags=["administration"])
