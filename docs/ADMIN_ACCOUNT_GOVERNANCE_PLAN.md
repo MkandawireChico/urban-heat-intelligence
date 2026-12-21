@@ -57,7 +57,7 @@ The following gaps are confirmed from the current branch:
 | 8 | Add invitation expiry, revocation, and resend | COMPLETE: bounded expiry sweeps, scheduler command and protected API, reason-required revocation, token rotation, five-resend cap, one-time token disclosure and transactional audit events |
 | 9 | Add account suspension and reinstatement API | COMPLETE: protected suspension/reinstatement endpoints, durable role snapshots, Supabase ban and role removal/restoration, shared API identity enforcement, last-platform-admin protection, and reconciliation guidance |
 | 10 | Add recovery request and verification workflow | COMPLETE: administrator-initiated 30-minute token, digest-only storage, registered-email proof, password reset, revocation and durable audit trail |
-| 11 | Add administrator succession workflow | Two-person approval, last-admin protection and break-glass documentation |
+| 11 | Add administrator succession workflow | COMPLETE: protected proposals, two distinct independent approvals, versioned decisions, role transfer, expiry, cancellation and reconciliation guidance |
 | 12 | Enforce privileged-role MFA | API rejects privileged operations below the required assurance level |
 | 13 | Complete API account pagination | Stable page metadata, bounded page sizes and deterministic ordering |
 | 14 | Complete frontend account pagination | Previous/next controls, page counts and preserved filters |
@@ -105,3 +105,24 @@ The recovery workflow is administrator-assisted and does not depend on an unauth
 The token is single-use because verification changes its durable state and completion accepts only the verified state. Expired requests are marked expired when used. A password change does not guarantee revocation of existing Supabase sessions; the user must sign in again, and session invalidation must be handled separately. Supabase Auth and PostgreSQL are separate systems. If the Auth password update succeeds but the database commit fails, the request requires operator reconciliation before another completion attempt.
 
 No email provider, recovery token delivery, account password change, live database migration, or production account operation was performed during implementation. The governance migration must be applied before using these endpoints.
+
+
+## Administrator succession and platform-admin transfer
+
+The administrator succession API uses a proposal and two independent approvals before any role transfer:
+
+- `POST /api/v1/admin/succession-requests` proposes an outgoing and incoming account. Both accounts are read from Supabase Auth. The outgoing account must currently hold `platform_admin`; the incoming account must exist, have a confirmed email, not already hold `platform_admin`, and neither account may be suspended. The proposal expires after a configurable 1–168 hours, default 72.
+- `GET /api/v1/admin/succession-requests/{succession_id}` reads the versioned proposal.
+- `POST /api/v1/admin/succession-requests/{succession_id}/approve` records one approval from a platform administrator who is not the requester, outgoing principal or incoming principal. The second approval must come from a different platform administrator. Row locking and expected-version checks prevent duplicate or stale approvals.
+- `POST /api/v1/admin/succession-requests/{succession_id}/complete` transfers authority only after two approvals. Only the outgoing administrator or the original requester may execute. The incoming account receives `platform_admin` first, then the outgoing account loses the role, avoiding a planned zero-administrator interval. Existing metadata and other roles are preserved.
+- `POST /api/v1/admin/succession-requests/{succession_id}/reject`, `/cancel` and `/expire` provide reasoned, version-checked terminal transitions. Approval and completion reject expired requests even if the explicit expiry endpoint has not yet been called.
+
+Every proposal, approval, rejection, cancellation, expiry and completion writes to the append-only administrator audit chain. A single pending or approved succession request per outgoing administrator is enforced by a partial unique index.
+
+### Emergency and reconciliation procedure
+
+This implementation deliberately does not provide an unaudited break-glass API bypass. If both approvers or the outgoing administrator are unavailable, an authorized infrastructure operator must follow the organization's independently controlled emergency identity procedure, preserve evidence of the approval and operator actions, restore a working platform-admin account, and reconcile Supabase Auth metadata against the PostgreSQL succession record before normal operations resume. Do not manually edit roles and then mark a succession request completed.
+
+Supabase Auth updates and PostgreSQL commits are not one distributed transaction. The transfer grants the incoming role before removing the outgoing role. If the first Auth update succeeds but the second fails, both accounts may temporarily hold platform-admin. If both Auth updates succeed but the database commit fails, the Auth transfer may be complete while the request remains approved. In either case, stop retries, inspect both Auth records and the succession row, reconcile the role state under an independently approved change, and record the reconciliation in the durable audit chain.
+
+No live succession request, role transfer, SQL migration, deployment, test or build was executed during this implementation.
