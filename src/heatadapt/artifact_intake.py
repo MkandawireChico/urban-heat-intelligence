@@ -814,3 +814,69 @@ def compare_raster_grids(candidate: dict[str, Any], reference: dict[str, Any]) -
     return {**base, "status": "origin_mismatch", "grid_aligned": False,
             "origin_offset_pixels": {"columns": column_shift, "rows": row_shift},
             "action": "Snap or resample to a documented common grid before cell-wise comparison."}
+
+
+def compare_raster_validity_support(candidate_raw: bytes, reference_raw: bytes) -> dict[str, Any]:
+    """Compare finite, non-NoData support on the shared native grid; never compare values."""
+    import numpy as np
+    from rasterio.io import MemoryFile
+    from rasterio.windows import Window
+
+    with MemoryFile(candidate_raw) as candidate_memory, MemoryFile(reference_raw) as reference_memory:
+        with candidate_memory.open() as candidate, reference_memory.open() as reference:
+            if candidate.crs != reference.crs:
+                return {"status": "not_comparable", "reason": "Coordinate reference systems differ."}
+            if (candidate.transform.a != reference.transform.a
+                    or candidate.transform.b != reference.transform.b
+                    or candidate.transform.d != reference.transform.d
+                    or candidate.transform.e != reference.transform.e):
+                return {"status": "not_comparable", "reason": "Pixel vectors differ; resampling is required."}
+            if candidate.transform.b != 0 or candidate.transform.d != 0:
+                return {"status": "not_comparable", "reason": "Only north-up grids are supported."}
+            left = max(candidate.bounds.left, reference.bounds.left)
+            bottom = max(candidate.bounds.bottom, reference.bounds.bottom)
+            right = min(candidate.bounds.right, reference.bounds.right)
+            top = min(candidate.bounds.top, reference.bounds.top)
+            if right <= left or top <= bottom:
+                return {"status": "no_spatial_overlap", "overlap_pixel_count": 0}
+            pixel_width = candidate.transform.a
+            pixel_height = candidate.transform.e
+            candidate_col = round((left - candidate.transform.c) / pixel_width)
+            candidate_row = round((top - candidate.transform.f) / pixel_height)
+            reference_col = round((left - reference.transform.c) / pixel_width)
+            reference_row = round((top - reference.transform.f) / pixel_height)
+            width = round((right - left) / pixel_width)
+            height = round((bottom - top) / pixel_height)
+            if width <= 0 or height <= 0 or width * height > 20_000_000:
+                return {"status": "hold_overlap_window_limit",
+                        "overlap_pixel_count": max(0, width) * max(0, height),
+                        "limit_pixels": 20_000_000}
+            candidate_window = Window(candidate_col, candidate_row, width, height)
+            reference_window = Window(reference_col, reference_row, width, height)
+            candidate_valid = reference_valid = both_valid = either_valid = 0
+            for row_offset in range(0, height, 512):
+                rows = min(512, height - row_offset)
+                candidate_chunk = Window(candidate_col, candidate_row + row_offset, width, rows)
+                reference_chunk = Window(reference_col, reference_row + row_offset, width, rows)
+                candidate_values = candidate.read(1, window=candidate_chunk, masked=False)
+                reference_values = reference.read(1, window=reference_chunk, masked=False)
+                candidate_mask = candidate.read_masks(1, window=candidate_chunk) > 0
+                reference_mask = reference.read_masks(1, window=reference_chunk) > 0
+                candidate_mask &= np.isfinite(candidate_values)
+                reference_mask &= np.isfinite(reference_values)
+                candidate_valid += int(candidate_mask.sum())
+                reference_valid += int(reference_mask.sum())
+                both_valid += int((candidate_mask & reference_mask).sum())
+                either_valid += int((candidate_mask | reference_mask).sum())
+            total = width * height
+            return {
+                "status": "compared",
+                "overlap_pixel_count": total,
+                "candidate_valid_pixel_count": candidate_valid,
+                "reference_valid_pixel_count": reference_valid,
+                "both_valid_pixel_count": both_valid,
+                "either_valid_pixel_count": either_valid,
+                "shared_valid_fraction": round(both_valid / total, 6),
+                "jaccard_valid_support": round(both_valid / either_valid, 6) if either_valid else None,
+                "notice": "Compares only finite, non-NoData mask support on the shared native grid. Pixel values and scientific semantics are not compared.",
+            }
