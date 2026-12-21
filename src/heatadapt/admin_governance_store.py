@@ -548,6 +548,26 @@ def get_recovery_request_by_token(raw_token: str) -> dict[str, Any]:
     return dict(row)
 
 
+def list_recovery_requests(*, limit: int = 100) -> list[dict[str, Any]]:
+    """List bounded recovery metadata without exposing token digests or raw tokens."""
+    _require_storage()
+    if not 1 <= limit <= 200:
+        raise ValueError("Recovery list limit must be between 1 and 200")
+    with _connect() as connection:
+        rows = connection.execute(
+            """
+            SELECT recovery_id, auth_subject, normalized_email, status,
+                   requested_at, expires_at, verified_at, completed_at,
+                   reviewed_by, review_reason, version
+              FROM uhi.admin_recovery_requests
+             ORDER BY requested_at DESC, recovery_id DESC
+             LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def complete_recovery_with_auth_update(
     recovery_id: UUID,
     *,
@@ -1206,6 +1226,27 @@ def get_succession_request(succession_id: UUID) -> dict[str, Any]:
     if row is None:
         raise AdminGovernanceNotFound("Succession request was not found")
     return dict(row)
+
+
+def list_succession_requests(*, limit: int = 100) -> list[dict[str, Any]]:
+    """List bounded succession metadata including approval identities and versions."""
+    _require_storage()
+    if not 1 <= limit <= 200:
+        raise ValueError("Succession list limit must be between 1 and 200")
+    with _connect() as connection:
+        rows = connection.execute(
+            """
+            SELECT succession_id, outgoing_subject, incoming_subject, requested_by,
+                   reason, status, requested_at, expires_at, first_approver,
+                   first_approved_at, second_approver, second_approved_at,
+                   completed_at, version
+              FROM uhi.admin_succession_requests
+             ORDER BY requested_at DESC, succession_id DESC
+             LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 def transition_succession_request(
