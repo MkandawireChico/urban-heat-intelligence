@@ -226,12 +226,12 @@ def validate_dataset_profile(
         resolution = raster.get("resolution", [])
         north_up_square = (
             valid_transform and len(resolution) == 2
-            and abs(transform[2]) <= max(resolution) * 1e-9
+            and abs(transform[1]) <= max(resolution) * 1e-9
             and abs(transform[3]) <= max(resolution) * 1e-9
             and abs(resolution[0] - resolution[1]) <= max(resolution) * 0.01
         )
         check_raster_metadata("north_up_square_pixel_grid", north_up_square,
-                              {"resolution": resolution, "rotation_terms": [transform[2], transform[3]] if len(transform) == 6 else None},
+                              {"resolution": resolution, "rotation_terms": [transform[1], transform[3]] if len(transform) == 6 else None},
                               "north-up, unrotated grid with square pixels within 1%")
 
 
