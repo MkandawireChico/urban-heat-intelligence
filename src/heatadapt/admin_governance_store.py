@@ -514,6 +514,87 @@ def create_recovery_request(
             """,
             (auth_subject, normalized_email, digest, expires_at, Jsonb(request_context or {})),
         ).fetchone()
+        _insert_audit(
+            connection,
+            actor_subject=str((request_context or {}).get("created_by") or "system:admin-recovery"),
+            action="administrator_recovery_requested",
+            outcome="succeeded",
+            target_subject=auth_subject,
+            target_email=normalized_email,
+            reason=str((request_context or {}).get("reason") or "Administrator-assisted account recovery"),
+            details={"recovery_id": str(row["recovery_id"]), "expires_at": expires_at.isoformat()},
+        )
+    return dict(row)
+
+
+def get_recovery_request_by_token(raw_token: str) -> dict[str, Any]:
+    """Resolve a recovery token by digest without returning the digest."""
+    _require_storage()
+    if not raw_token or len(raw_token) > 512:
+        raise AdminGovernanceNotFound("Recovery token was not found")
+    digest = _digest_token(raw_token)
+    with _connect() as connection:
+        row = connection.execute(
+            """
+            SELECT recovery_id, auth_subject, normalized_email, status,
+                   requested_at, expires_at, verified_at, completed_at, version
+              FROM uhi.admin_recovery_requests
+             WHERE token_digest = %s
+            """,
+            (digest,),
+        ).fetchone()
+    if row is None:
+        raise AdminGovernanceNotFound("Recovery token was not found")
+    return dict(row)
+
+
+def complete_recovery_with_auth_update(
+    recovery_id: UUID,
+    *,
+    expected_version: int,
+    actor_subject: str,
+    reason: str,
+    update_auth: Callable[[], None],
+    request_id: str | None = None,
+) -> dict[str, Any]:
+    """Complete a verified recovery after applying the password change in Supabase."""
+    _require_storage()
+    if len(reason.strip()) < 10:
+        raise ValueError("A recovery completion reason is required")
+    with _connect() as connection:
+        current = connection.execute(
+            "SELECT * FROM uhi.admin_recovery_requests WHERE recovery_id = %s FOR UPDATE",
+            (recovery_id,),
+        ).fetchone()
+        if current is None:
+            raise AdminGovernanceNotFound("Recovery request was not found")
+        if current["version"] != expected_version or current["status"] != "verified":
+            raise AdminGovernanceConflict("Recovery request changed or is not verified")
+        if current["expires_at"] <= datetime.now(UTC):
+            raise AdminGovernanceConflict("Recovery request has expired")
+        update_auth()
+        row = connection.execute(
+            """
+            UPDATE uhi.admin_recovery_requests
+               SET status = 'completed', completed_at = now(),
+                   reviewed_by = %s, review_reason = %s, version = version + 1
+             WHERE recovery_id = %s
+            RETURNING recovery_id, status, requested_at, expires_at,
+                      verified_at, completed_at, version
+            """,
+            (actor_subject, reason.strip(), recovery_id),
+        ).fetchone()
+        _insert_audit(
+            connection,
+            actor_subject=actor_subject,
+            action="administrator_recovery_completed",
+            outcome="succeeded",
+            target_subject=current["auth_subject"],
+            target_email=current["normalized_email"],
+            reason=reason.strip(),
+            request_id=request_id,
+            details={"recovery_id": str(recovery_id), "version": row["version"]},
+        )
     return dict(row)
 
 
