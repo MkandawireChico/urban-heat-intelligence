@@ -2114,6 +2114,7 @@ def create_administrator_invitation(
 ) -> dict[str, Any]:
     """Create a digest-only, time-limited invitation for permitted artifact roles."""
     actor = _require_platform_admin(authorization)
+    expire_due_invitations(limit=200, actor_subject="system:invitation-expiry")
     audit_status = read_reviewer_role_audit()
     if not audit_status["verified"]:
         raise HTTPException(status_code=409, detail="Administrator audit history must be repaired before invitations are created")
@@ -2288,6 +2289,7 @@ def get_administrator_invitations(
 ) -> dict[str, Any]:
     """List invitation metadata with a bounded timestamp cursor."""
     _require_platform_admin(authorization)
+    expire_due_invitations(limit=200, actor_subject="system:invitation-expiry")
     if before_created_at is not None and (
         before_created_at.tzinfo is None or before_created_at.utcoffset() is None
     ):
