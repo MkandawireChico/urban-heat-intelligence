@@ -14,6 +14,7 @@ import DataArtifactIntakeWorkbench from "./DataArtifactIntakeWorkbench";
 import ReviewerAccessAdmin from "./ReviewerAccessAdmin";
 import InvitationAdmin from "./InvitationAdmin";
 import AdminGovernance from "./AdminGovernance";
+import AdminAuditWorkspace from "./AdminAuditWorkspace";
 import EquityAssessmentWorkbench from "./EquityAssessmentWorkbench";
 import DecisionLogWorkbench from "./DecisionLogWorkbench";
 import InterventionMonitoringWorkbench from "./InterventionMonitoringWorkbench";
@@ -44,6 +45,7 @@ const navItems: NavItem[] = [
   { label: "Reviewer access", path: "/admin/reviewers", icon: ShieldCheck, group: "ADMINISTRATION" },
   { label: "Invitations", path: "/admin/invitations", icon: ShieldCheck, group: "ADMINISTRATION" },
   { label: "Recovery & succession", path: "/admin/governance", icon: ShieldCheck, group: "ADMINISTRATION" },
+  { label: "Audit workspace", path: "/admin/audit", icon: ShieldCheck, group: "ADMINISTRATION" },
 ];
 const pageCopy: Record<string, { eyebrow: string; title: string; description: string; icon: typeof Activity }> = {
   "/heat-exposure": { eyebrow: "SPATIAL ANALYSIS", title: "Heat & exposure", description: "Explore heat-related indicators alongside population and neighbourhood context.", icon: ThermometerSun },
@@ -439,7 +441,7 @@ function App() {
     <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)}/>
     <main className="main-area">
       <header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Search size={15}/><input aria-label="Search workspace" placeholder="Search workspace" value={search} onChange={e => setSearch(e.target.value)}/><kbd>⌘ K</kbd></label><span className="topbar-divider"/><button className="help-button" aria-label="Help centre coming soon" title="Help centre coming soon" disabled><CircleHelp size={18}/></button><AuthControls/></div></header>
-      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<ReviewerAccessAdmin/>}/><Route path="/admin/invitations" element={<InvitationAdmin/>}/><Route path="/admin/governance" element={<AdminGovernance/>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={<WorkspacePage path={path}/>}/>)}</Routes></div>
+      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<ReviewerAccessAdmin/>}/><Route path="/admin/invitations" element={<InvitationAdmin/>}/><Route path="/admin/governance" element={<AdminGovernance/>}/><Route path="/admin/audit" element={<AdminAuditWorkspace/>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={<WorkspacePage path={path}/>}/>)}</Routes></div>
       <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> DEVELOPMENT BUILD</span><span><span className="footer-status-dot"/> Geospatial processing pipeline pending</span></footer>
     </main>
   </div>;
