@@ -95,6 +95,7 @@ from heatadapt.monitoring_store import (
 )
 from heatadapt.monitoring_verification import apply_observation_review
 from heatadapt.admin_governance_store import (
+    AdminGovernanceConflict,
     AdminGovernanceUnavailable,
     create_invitation,
     list_invitations,
@@ -2081,6 +2082,9 @@ def create_administrator_invitation(
 ) -> dict[str, Any]:
     """Create a digest-only, time-limited invitation for permitted artifact roles."""
     actor = _require_platform_admin(authorization)
+    audit_status = read_reviewer_role_audit()
+    if not audit_status["verified"]:
+        raise HTTPException(status_code=409, detail="Administrator audit history must be repaired before invitations are created")
     token = secrets.token_urlsafe(48)
     expires_at = datetime.now(UTC) + timedelta(hours=request.expires_in_hours)
     try:
@@ -2091,13 +2095,12 @@ def create_administrator_invitation(
             actor_subject=actor["subject"],
             expires_at=expires_at,
         )
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     except AdminGovernanceUnavailable as error:
         raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
-    except Exception as error:
-        # Do not expose database constraint details or invitation token material.
-        raise HTTPException(status_code=409, detail="An active invitation already exists or the request conflicts with current state") from error
     return {
         "invitation": invitation,
         "invitation_token": token,
