@@ -1436,6 +1436,17 @@ def test_worldpop_raster_pixel_screening_rejects_negative_population() -> None:
 
 def test_ndvi_raster_pixel_screening_rejects_values_outside_unit_interval() -> None:
     raw = _tiny_geotiff_bytes(resolution=10.0, fill_value=1.2)
+    from rasterio.warp import transform_geom
+    ndvi_boundary_geometry = transform_geom(
+        "EPSG:32736", "EPSG:4326",
+        {"type": "Polygon", "coordinates": [[
+            [500010, 7999910], [500090, 7999910],
+            [500090, 7999990], [500010, 7999990], [500010, 7999910],
+        ]]},
+    )
+    ndvi_boundary = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"area_id": "ndvi-area"}, "geometry": ndvi_boundary_geometry}
+    ]}
     report = validate_dataset_profile(
         raw, ".tif", "sentinel2_ndvi_raster",
         {
@@ -1445,7 +1456,7 @@ def test_ndvi_raster_pixel_screening_rejects_values_outside_unit_interval() -> N
             "index_definition": "(B08-B04)/(B08+B04)", "boundary_sha256": "a" * 64,
         },
         inspect_artifact(raw, ".tif"),
-        boundary_geojson=_boundary_geojson_for_test(),
+        boundary_geojson=ndvi_boundary,
         active_boundary_sha256="a" * 64,
     )
     check = next(item for item in report["checks"] if item["check"] == "profile_pixel_value_domain")
@@ -1471,3 +1482,22 @@ def test_raster_pixel_screening_holds_when_all_boundary_pixels_are_nodata() -> N
     assert check["status"] == "fail"
     assert check["observed"]["valid_data_pixel_count"] == 0
     assert check["observed"]["nodata_pixel_count"] > 0
+
+
+def test_worldcover_raster_pixel_screening_rejects_undocumented_class_code() -> None:
+    raw = _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0, fill_value=999)
+    report = validate_dataset_profile(
+        raw, ".tif", "worldcover_class_raster",
+        {
+            "source_product": "ESA WorldCover", "classification_year": "2021",
+            "worldcover_version": "v200", "spatial_resolution": "10m",
+            "raster_variable": "land_cover_class", "class_scheme": "ESA_WorldCover_11_class",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    check = next(item for item in report["checks"] if item["check"] == "profile_pixel_value_domain")
+    assert check["status"] == "fail"
+    assert check["observed"]["invalid_pixel_count"] > 0
