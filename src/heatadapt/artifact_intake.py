@@ -187,7 +187,7 @@ def validate_dataset_profile(
                 issues.append("Declared boundary checksum does not match the active validated study boundary")
             else:
                 try:
-                    from rasterio.features import geometry_window
+                    from rasterio.features import geometry_mask, geometry_window
                     from rasterio.io import MemoryFile
                     from rasterio.warp import transform_geom
                     from rasterio.windows import Window
@@ -203,17 +203,70 @@ def validate_dataset_profile(
                     with MemoryFile(raw) as memory_file:
                         with memory_file.open() as dataset:
                             requested = geometry_window(dataset, geometries, boundless=True)
-                            raster_window = Window(0, 0, dataset.width, dataset.height)
-                            overlap = requested.intersection(raster_window)
-                            requested_area = max(0.0, requested.width) * max(0.0, requested.height)
-                            overlap_area = max(0.0, overlap.width) * max(0.0, overlap.height)
-                            coverage = overlap_area / requested_area if requested_area else 0.0
-                            overlap_bounds = dataset.window_bounds(overlap) if overlap_area else None
-                    check_raster_metadata("study_boundary_extent_overlap", overlap_area > 0,
-                                          {"overlap_window": [overlap.col_off, overlap.row_off, overlap.width, overlap.height],
-                                           "boundary_bbox_pixel_coverage_fraction": round(coverage, 6),
-                                           "overlap_bounds": list(overlap_bounds) if overlap_bounds else None},
-                                          "positive raster overlap with active boundary extent")
+                            requested = Window(
+                                int(requested.col_off), int(requested.row_off),
+                                int(requested.width), int(requested.height),
+                            )
+                            requested_cells = int(requested.width * requested.height)
+                            if requested_cells <= 0 or requested_cells > 20_000_000:
+                                raise ValueError("Boundary pixel-centre coverage window exceeds the 20 million cell safety limit")
+                            boundary_pixel_count = 0
+                            covered_pixel_count = 0
+                            raster_col_start = max(0, int(requested.col_off))
+                            raster_row_start = max(0, int(requested.row_off))
+                            raster_col_end = min(dataset.width, int(requested.col_off + requested.width))
+                            raster_row_end = min(dataset.height, int(requested.row_off + requested.height))
+                            for row_start in range(0, int(requested.height), 512):
+                                for col_start in range(0, int(requested.width), 512):
+                                    tile_height = min(512, int(requested.height) - row_start)
+                                    tile_width = min(512, int(requested.width) - col_start)
+                                    tile = Window(
+                                        requested.col_off + col_start,
+                                        requested.row_off + row_start,
+                                        tile_width, tile_height,
+                                    )
+                                    inside = geometry_mask(
+                                        geometries,
+                                        out_shape=(tile_height, tile_width),
+                                        transform=dataset.window_transform(tile),
+                                        invert=True,
+                                        all_touched=False,
+                                    )
+                                    boundary_pixel_count += int(inside.sum())
+                                    global_row_start = int(tile.row_off)
+                                    global_col_start = int(tile.col_off)
+                                    overlap_row_start = max(global_row_start, raster_row_start)
+                                    overlap_col_start = max(global_col_start, raster_col_start)
+                                    overlap_row_end = min(global_row_start + tile_height, raster_row_end)
+                                    overlap_col_end = min(global_col_start + tile_width, raster_col_end)
+                                    if overlap_row_end > overlap_row_start and overlap_col_end > overlap_col_start:
+                                        local = inside[
+                                            overlap_row_start - global_row_start:overlap_row_end - global_row_start,
+                                            overlap_col_start - global_col_start:overlap_col_end - global_col_start,
+                                        ]
+                                        covered_pixel_count += int(local.sum())
+                            pixel_coverage = (
+                                covered_pixel_count / boundary_pixel_count
+                                if boundary_pixel_count else 0.0
+                            )
+                            overlap = Window(
+                                raster_col_start, raster_row_start,
+                                max(0, raster_col_end - raster_col_start),
+                                max(0, raster_row_end - raster_row_start),
+                            )
+                            overlap_bounds = dataset.window_bounds(overlap) if covered_pixel_count else None
+                    check_raster_metadata(
+                        "study_boundary_pixel_coverage",
+                        boundary_pixel_count > 0 and pixel_coverage >= 0.99,
+                        {
+                            "boundary_pixel_centres": boundary_pixel_count,
+                            "covered_boundary_pixel_centres": covered_pixel_count,
+                            "coverage_fraction": round(pixel_coverage, 6),
+                            "overlap_window": [overlap.col_off, overlap.row_off, overlap.width, overlap.height],
+                            "overlap_bounds": list(overlap_bounds) if overlap_bounds else None,
+                        },
+                        "at least 99% of boundary pixel centres covered by the raster grid",
+                    )
                 except Exception as error:
                     checks.append({"check": "study_boundary_extent_overlap", "status": "fail",
                                    "observed": type(error).__name__, "expected": "transformable boundary geometries overlapping raster extent"})
