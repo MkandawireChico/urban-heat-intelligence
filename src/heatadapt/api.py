@@ -91,6 +91,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue.json"
 INTERVENTIONS_PATH = PROJECT_ROOT / "data" / "interventions.json"
 EVIDENCE_PATH = PROJECT_ROOT / "data" / "evidence_register.json"
+SOURCE_PROVENANCE_PATH = PROJECT_ROOT / "data" / "source_provenance.json"
 DEFAULT_INTAKE_DIR = PROJECT_ROOT / "data" / "intake" / "uploads"
 INTAKE_STORAGE_PATH = Path(os.getenv("HEATADAPT_INTAKE_DIR", str(DEFAULT_INTAKE_DIR)))
 MAX_GEOJSON_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -137,6 +138,68 @@ class DatasetResponse(BaseModel):
     intended_use: str
     limitations: str
     status: Status
+
+
+class SourceProvenanceEntry(BaseModel):
+    """One explicitly recorded acquisition and review event for a catalogue source."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    dataset_id: str = Field(min_length=1, max_length=120)
+    source_version: str | None = Field(default=None, max_length=200)
+    acquired_at: datetime | None = None
+    source_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    artifact_reference: str | None = Field(default=None, max_length=500)
+    validation_status: Literal["not_started", "passed", "failed", "not_applicable"] = "not_started"
+    validation_report_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    reviewed_at: datetime | None = None
+    reviewer: str | None = Field(default=None, max_length=200)
+    review_notes: str | None = Field(default=None, max_length=4000)
+
+    @model_validator(mode="after")
+    def validate_provenance_event(self) -> SourceProvenanceEntry:
+        for field_name in ("acquired_at", "reviewed_at"):
+            value = getattr(self, field_name)
+            if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+                raise ValueError(f"{field_name} must include a timezone")
+        if self.artifact_reference:
+            path = Path(self.artifact_reference)
+            if path.is_absolute() or ".." in path.parts or not self.artifact_reference.strip():
+                raise ValueError("artifact_reference must be a safe relative repository or storage reference")
+        if self.validation_status == "passed" and not self.validation_report_sha256:
+            raise ValueError("A passed validation requires a validation report SHA-256")
+        if self.reviewed_at and not self.reviewer:
+            raise ValueError("A review timestamp requires a reviewer")
+        if self.reviewer and not self.reviewed_at:
+            raise ValueError("A reviewer requires a review timestamp")
+        return self
+
+
+class SourceProvenanceItem(BaseModel):
+    dataset_id: str
+    title: str
+    catalogue_status: Status
+    provenance_status: Literal["not_recorded", "partial", "complete"]
+    source_version: str | None
+    acquired_at: datetime | None
+    source_sha256: str | None
+    artifact_reference: str | None
+    validation_status: Literal["not_started", "passed", "failed", "not_applicable"]
+    validation_report_sha256: str | None
+    reviewed_at: datetime | None
+    reviewer: str | None
+    review_notes: str | None
+    missing_fields: list[str]
+
+
+class SourceProvenanceResponse(BaseModel):
+    schema_version: Literal["1.0.0"]
+    status: Literal["source_provenance_register"]
+    notice: str
+    total_sources: int
+    recorded_sources: int
+    complete_sources: int
+    items: list[SourceProvenanceItem]
 
 
 class ReadinessItem(BaseModel):
@@ -685,6 +748,76 @@ def get_catalogue() -> list[DatasetResponse]:
     """Load the current source register from the repository catalogue."""
     records = load_catalogue(CATALOGUE_PATH)
     return [DatasetResponse(**asdict(record)) for record in records]
+
+
+def get_source_provenance() -> SourceProvenanceResponse:
+    """Join explicit acquisition records to the catalogue without inventing metadata."""
+    try:
+        payload = json.loads(SOURCE_PROVENANCE_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail="Source provenance manifest is unavailable") from error
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=503, detail="Source provenance manifest cannot be read") from error
+    if not isinstance(payload, dict) or payload.get("schema_version") != "1.0.0" or not isinstance(payload.get("records"), list):
+        raise HTTPException(status_code=422, detail="Source provenance manifest envelope is invalid")
+    try:
+        entries = [SourceProvenanceEntry.model_validate(item) for item in payload["records"]]
+    except Exception as error:
+        raise HTTPException(status_code=422, detail=f"Source provenance record is invalid: {error}") from error
+    ids = [entry.dataset_id for entry in entries]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(status_code=422, detail="Source provenance contains duplicate dataset IDs")
+    catalogue = get_catalogue()
+    catalogue_ids = {record.dataset_id for record in catalogue}
+    unknown = set(ids) - catalogue_ids
+    if unknown:
+        raise HTTPException(status_code=422, detail="Source provenance references unknown catalogue dataset IDs")
+    by_id = {entry.dataset_id: entry for entry in entries}
+    required = (
+        "source_version", "acquired_at", "source_sha256", "artifact_reference",
+        "validation_status", "reviewed_at", "reviewer",
+    )
+    items: list[SourceProvenanceItem] = []
+    for record in catalogue:
+        entry = by_id.get(record.dataset_id)
+        values = entry.model_dump() if entry else {}
+        missing = [
+            field_name for field_name in required
+            if values.get(field_name) is None or (
+                field_name == "validation_status" and values.get(field_name) == "not_started"
+            )
+        ]
+        complete = not missing and values.get("validation_status") in {"passed", "not_applicable"}
+        items.append(SourceProvenanceItem(
+            dataset_id=record.dataset_id,
+            title=record.title,
+            catalogue_status=record.status,
+            provenance_status="complete" if complete else ("partial" if entry else "not_recorded"),
+            source_version=values.get("source_version"),
+            acquired_at=values.get("acquired_at"),
+            source_sha256=values.get("source_sha256"),
+            artifact_reference=values.get("artifact_reference"),
+            validation_status=values.get("validation_status", "not_started"),
+            validation_report_sha256=values.get("validation_report_sha256"),
+            reviewed_at=values.get("reviewed_at"),
+            reviewer=values.get("reviewer"),
+            review_notes=values.get("review_notes"),
+            missing_fields=missing,
+        ))
+    complete_count = sum(item.provenance_status == "complete" for item in items)
+    return SourceProvenanceResponse(
+        schema_version="1.0.0",
+        status="source_provenance_register",
+        notice=(
+            "Catalogue status is not acquisition proof. A source is complete only when version, "
+            "timezone-aware acquisition time, SHA-256, artifact reference, validation disposition "
+            "and reviewer history are recorded. No missing field is inferred."
+        ),
+        total_sources=len(items),
+        recorded_sources=sum(item.provenance_status != "not_recorded" for item in items),
+        complete_sources=complete_count,
+        items=items,
+    )
 
 
 def readiness_label(status: Status) -> tuple[str, str]:
@@ -1324,6 +1457,12 @@ def project() -> ProjectResponse:
 def datasets() -> list[DatasetResponse]:
     """Return the source catalogue, including limitations and acquisition status."""
     return get_catalogue()
+
+
+@app.get("/api/v1/source-provenance", response_model=SourceProvenanceResponse, tags=["data"])
+def source_provenance() -> SourceProvenanceResponse:
+    """Return acquisition lineage and review completeness for every catalogue source."""
+    return get_source_provenance()
 
 
 @app.get("/api/v1/data-readiness", response_model=ReadinessResponse, tags=["data"])
