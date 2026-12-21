@@ -395,3 +395,10 @@ Grid alignment alone does not establish equivalent units, temporal comparability
 For raster pairs with the same native pixel vectors, aligned origins and overlapping extents, intake also performs a bounded comparison of finite, non-NoData support. It reads band 1 in row chunks, with a 20-million-cell overlap ceiling. The report includes overlap pixel count, valid pixel counts for each raster, pixels valid in both, pixels valid in either, shared-valid fraction, and Jaccard overlap of valid masks.
 
 This comparison evaluates masks only. It never compares or combines pixel values. Different resolutions, CRSs, origin lattices or disjoint extents do not receive a mask comparison. A matching valid-data mask does not establish equivalent units, calibration, time periods, QA policy or scientific meaning.
+
+
+## Raster comparison validation evidence snapshots
+
+Each eligible cross-dataset raster comparison now includes a versioned validation-evidence snapshot. The snapshot records both artifact IDs and SHA-256 values, source-version declarations, profile screening states, active-boundary checksum, file-derived profile checks, grid-comparison disposition and valid-data support metrics when available. It includes a capture timestamp and a canonical JSON SHA-256 digest.
+
+The snapshot status is explicitly `screening_evidence_only`; `approval_granted` is always false. The digest detects later changes to the snapshot content but is not a digital signature, trusted timestamp, reviewer identity or proof of source authenticity. Profile checks and declarations remain screening evidence. A human reviewer must assess source authority, licence, temporal alignment, scientific suitability and intended analytical use before approval.
