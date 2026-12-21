@@ -407,6 +407,7 @@ def _geojson_upload_form(dataset_id: str = "blantyre-wards-test") -> dict[str, s
         "source_name": "Illustrative test source",
         "source_url": "https://example.org/boundaries",
         "licence": "CC BY 4.0",
+        "source_version": "2026-12-01 release 1",
         "intended_use": "Structural intake test only",
         "id_field": "source_id",
         "name_field": "ward_name",
@@ -449,10 +450,13 @@ def test_geojson_intake_stores_file_and_provenance_without_promoting_catalogue(
     assert payload["sha256"]
     assert payload["authority_confirmed"] is False
     assert payload["catalogue_promoted"] is False
+    assert payload["source_version"] == "2026-12-01 release 1"
+    assert payload["stored_bytes_verified"] is True
     assert (tmp_path / "intake" / payload["stored_filename"]).is_file()
     manifest = json.loads((tmp_path / "intake" / "blantyre-wards-test.json").read_text())
     assert manifest["sha256"] == payload["sha256"]
     assert manifest["catalogue_promoted"] is False
+    assert manifest["source_version"] == "2026-12-01 release 1"
 
 
 def test_geojson_intake_rejects_invalid_geometry_and_unsafe_dataset_id(
@@ -812,4 +816,57 @@ def test_source_provenance_rejects_blank_metadata_values(monkeypatch, tmp_path) 
 
     response = client.get("/api/v1/source-provenance")
 
+    assert response.status_code == 422
+
+
+def test_geojson_intake_inventory_recomputes_stored_checksum(monkeypatch, tmp_path) -> None:
+    from heatadapt import api
+
+    intake_dir = tmp_path / "intake"
+    monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", intake_dir)
+    uploaded = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("wards.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        data=_geojson_upload_form(),
+    )
+    assert uploaded.status_code == 200
+    stored = intake_dir / uploaded.json()["stored_filename"]
+    stored.write_bytes(b"tampered bytes")
+
+    inventory = client.get("/api/v1/data-intake/geojson")
+
+    assert inventory.status_code == 200
+    item = inventory.json()["records"][0]
+    assert item["integrity_status"] == "stored_bytes_mismatch"
+    assert item["catalogue_promoted"] is False
+
+
+def test_geojson_intake_inventory_reports_missing_stored_file(monkeypatch, tmp_path) -> None:
+    from heatadapt import api
+
+    intake_dir = tmp_path / "intake"
+    monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", intake_dir)
+    uploaded = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("wards.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        data=_geojson_upload_form(),
+    )
+    assert uploaded.status_code == 200
+    (intake_dir / uploaded.json()["stored_filename"]).unlink()
+
+    inventory = client.get("/api/v1/data-intake/geojson")
+
+    assert inventory.status_code == 200
+    assert inventory.json()["records"][0]["integrity_status"] == "stored_file_missing"
+
+
+def test_geojson_intake_rejects_blank_source_version(monkeypatch, tmp_path) -> None:
+    from heatadapt import api
+
+    monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", tmp_path / "intake")
+    response = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("wards.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        data={**_geojson_upload_form(), "source_version": "   "},
+    )
     assert response.status_code == 422
