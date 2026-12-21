@@ -268,9 +268,9 @@ def validate_dataset_profile(
                         "at least 99% of boundary pixel centres covered by the raster grid",
                     )
                 except Exception as error:
-                    checks.append({"check": "study_boundary_extent_overlap", "status": "fail",
-                                   "observed": type(error).__name__, "expected": "transformable boundary geometries overlapping raster extent"})
-                    issues.append("Raster does not overlap the active boundary extent or the boundary cannot be transformed into the raster CRS")
+                    checks.append({"check": "study_boundary_pixel_coverage", "status": "fail",
+                                   "observed": type(error).__name__, "expected": "transformable boundary geometries with at least 99% pixel-centre coverage"})
+                    issues.append("Raster boundary pixel-centre coverage could not be calculated; check CRS, geometry and raster extent")
 
         check_raster_metadata("valid_crs", bool(raster.get("crs")), raster.get("crs"), "a defined CRS")
         check_raster_metadata("nonzero_dimensions", raster.get("width", 0) > 0 and raster.get("height", 0) > 0,
