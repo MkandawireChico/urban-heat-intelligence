@@ -94,7 +94,6 @@ from heatadapt.monitoring_store import (
 )
 from heatadapt.monitoring_verification import apply_observation_review
 from heatadapt.admin_governance_store import (
-    AdminGovernanceConflict,
     AdminGovernanceUnavailable,
     read_reviewer_role_audit,
     record_reviewer_role_change,
@@ -2047,48 +2046,6 @@ def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
 def get_reviewer_role_audit(
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
-    """Return and verify the append-only reviewer role change hash chain."""
-    _require_platform_admin(authorization)
-    with ADMIN_ROLE_AUDIT_LOCK:
-        if not ADMIN_ROLE_AUDIT_PATH.is_file():
-            return {"verified": True, "event_count": 0, "events": []}
-        try:
-            lines = ADMIN_ROLE_AUDIT_PATH.read_text(encoding="utf-8").splitlines()
-            events = []
-            previous_hash = None
-            for index, line in enumerate(lines, start=1):
-                event = json.loads(line)
-                digest = event.pop("event_sha256", None)
-                canonical = json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
-                expected = hashlib.sha256(canonical).hexdigest()
-                if digest != expected or event.get("previous_event_sha256") != previous_hash:
-                    return {
-                        "verified": False, "event_count": len(events),
-                        "events": events, "invalid_event_version": index,
-                    }
-                event["event_sha256"] = digest
-                events.append(event)
-                previous_hash = digest
-            return {"verified": True, "event_count": len(events), "events": events}
-        except (OSError, ValueError, json.JSONDecodeError):
-            raise HTTPException(status_code=409, detail="Reviewer role audit history is unreadable or invalid")
-
-
-@app.get("/api/v1/admin/reviewer-accounts", tags=["administration"])
-def list_reviewer_accounts(
-    authorization: Annotated[str | None, Header()] = None,
-    page: int = 1,
-    per_page: int = 100,
-) -> dict[str, Any]:
-    """List Supabase users and current server-managed artifact roles for platform admins."""
-    _require_platform_admin(authorization)
-    if page < 1 or page > 1000 or per_page < 1 or per_page > 100:
-        raise HTTPException(status_code=422, detail="Invalid pagination values")
-    result = _supabase_admin_request("GET", f"users?page={page}&per_page={per_page}")
-    users = r@app.get("/api/v1/admin/reviewer-role-audit", tags=["administration"])
-def get_reviewer_role_audit(
-    authorization: Annotated[str | None, Header()] = None,
-) -> dict[str, Any]:
     """Return and verify the durable PostgreSQL reviewer-role audit chain."""
     _require_platform_admin(authorization)
     try:
@@ -2103,6 +2060,41 @@ def get_reviewer_role_audit(
             status_code=503,
             detail="Unable to read reviewer role audit history",
         ) from error
+
+
+@app.get("/api/v1/admin/reviewer-accounts", tags=["administration"])
+def list_reviewer_accounts(
+    authorization: Annotated[str | None, Header()] = None,
+    page: int = 1,
+    per_page: int = 100,
+) -> dict[str, Any]:
+    """List Supabase users and current server-managed artifact roles for platform admins."""
+    _require_platform_admin(authorization)
+    if page < 1 or page > 1000 or per_page < 1 or per_page > 100:
+        raise HTTPException(status_code=422, detail="Invalid pagination values")
+    result = _supabase_admin_request("GET", f"users?page={page}&per_page={per_page}")
+    users = result.get("users", []) if isinstance(result, dict) else []
+    if not isinstance(users, list):
+        raise HTTPException(status_code=502, detail="Supabase returned an invalid user list")
+    accounts = []
+    for user in users:
+        if not isinstance(user, dict) or not isinstance(user.get("id"), str):
+            continue
+        metadata = user.get("app_metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        roles = metadata.get("heatadapt_roles", [])
+        if not isinstance(roles, list):
+            roles = []
+        accounts.append({
+            "user_id": user["id"],
+            "email": user.get("email"),
+            "created_at": user.get("created_at"),
+            "last_sign_in_at": user.get("last_sign_in_at"),
+            "disabled": bool(user.get("banned_until")),
+            "roles": sorted(role for role in roles if role in {"artifact_reviewer", "artifact_approver"}),
+        })
+    return {"accounts": accounts, "page": page, "per_page": per_page}
+
 
 @app.put("/api/v1/admin/reviewer-accounts/{user_id}/roles", tags=["administration"])
 def update_reviewer_account_roles(
