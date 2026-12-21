@@ -857,6 +857,7 @@
 .reviewer-admin-success{background:#edf8f1;color:#22623b;border:1px solid #cde9d6}
 .reviewer-admin-search{display:grid;gap:6px;max-width:460px;font-size:11px;font-weight:700;color:var(--ink)}
 .reviewer-admin-search input{height:38px;border:1px solid var(--line);border-radius:8px;padding:0 11px;background:#fff;color:var(--ink);font:inherit}
+.reviewer-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:9px}.reviewer-pagination>span,.reviewer-pagination-note{font-size:10px;color:var(--muted)}.reviewer-pagination>div{display:flex;gap:8px}.reviewer-pagination button{border:1px solid #dfe6ef;border-radius:7px;background:#fff;color:#43536a;padding:7px 11px;font-size:10px;font-weight:600}.reviewer-pagination button:disabled{opacity:.45;cursor:not-allowed}.reviewer-pagination-note{margin:-10px 0 0;line-height:1.5}
 .reviewer-account-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .reviewer-account-card{display:grid;gap:13px;padding:15px;background:#fff;border:1px solid var(--line);border-radius:11px}
 .reviewer-account-head{display:flex;align-items:center;gap:10px;min-width:0}
@@ -871,7 +872,7 @@
 .reviewer-account-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .reviewer-account-foot>span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
 .reviewer-account-foot button{padding:7px 10px;white-space:nowrap}
-@media(max-width:760px){.reviewer-account-list{grid-template-columns:1fr}.reviewer-admin-heading{align-items:flex-start;flex-direction:column}.reviewer-account-foot{align-items:flex-start;flex-direction:column}}
+@media(max-width:760px){.reviewer-account-list{grid-template-columns:1fr}.reviewer-admin-heading{align-items:flex-start;flex-direction:column}.reviewer-account-foot{align-items:flex-start;flex-direction:column}.reviewer-pagination{align-items:flex-start;flex-direction:column}.reviewer-pagination>div{width:100%}.reviewer-pagination button{flex:1}}
 
 .reviewer-audit-panel{display:grid;gap:0;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:11px}
 .reviewer-audit-panel h2{margin:0 0 8px;font:700 14px Manrope,sans-serif;color:var(--ink)}
