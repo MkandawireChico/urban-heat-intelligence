@@ -378,17 +378,23 @@ def transition_invitation(
             if new_expiry <= datetime.now(UTC):
                 raise ValueError("Resend expiry must be in the future")
             token_digest = _digest_token(new_token)
-            row = connection.execute(
-                """
-                UPDATE uhi.admin_invitations
-                   SET token_digest = %s, expires_at = %s, last_sent_at = now(),
-                       resend_count = resend_count + 1, version = version + 1
-                 WHERE invitation_id = %s
-                RETURNING invitation_id, email, assigned_roles, status, expires_at,
-                          last_sent_at, resend_count, version
-                """,
-                (token_digest, new_expiry, invitation_id),
-            ).fetchone()
+            try:
+                row = connection.execute(
+                    """
+                    UPDATE uhi.admin_invitations
+                       SET token_digest = %s, expires_at = %s, last_sent_at = now(),
+                           status = 'pending', resend_count = resend_count + 1,
+                           version = version + 1
+                     WHERE invitation_id = %s
+                    RETURNING invitation_id, email, assigned_roles, status, expires_at,
+                              last_sent_at, resend_count, version
+                    """,
+                    (token_digest, new_expiry, invitation_id),
+                ).fetchone()
+            except psycopg.errors.UniqueViolation as error:
+                raise AdminGovernanceConflict(
+                    "Another pending invitation already exists for this email"
+                ) from error
             action = "administrator_invitation_resent"
         else:
             row = connection.execute(
@@ -841,8 +847,8 @@ def expire_due_invitations(*, limit: int = 200, actor_subject: str = "system:inv
               FROM uhi.admin_invitations
              WHERE status = 'pending' AND expires_at <= now()
              ORDER BY expires_at, invitation_id
-             FOR UPDATE SKIP LOCKED
              LIMIT %s
+             FOR UPDATE SKIP LOCKED
             """,
             (limit,),
         ).fetchall()
