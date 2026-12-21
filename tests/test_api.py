@@ -690,3 +690,113 @@ def test_database_connection_classifies_postgres_sqlstates() -> None:
     for error_class, expected in cases:
         error = error_class("database operation failed")
         assert _database_error_reason(error) == expected
+
+
+def test_source_provenance_register_exposes_missing_lineage_without_inference() -> None:
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "source_provenance_register"
+    assert payload["total_sources"] == len(payload["items"])
+    assert payload["recorded_sources"] == 0
+    assert payload["complete_sources"] == 0
+    assert all(item["provenance_status"] == "not_recorded" for item in payload["items"])
+    assert all("source_sha256" in item["missing_fields"] for item in payload["items"])
+
+
+def test_source_provenance_reports_partial_records_and_missing_fields(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [{
+            "dataset_id": "worldpop-population",
+            "source_version": "Global2 R2025A",
+            "validation_status": "not_started",
+        }],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 200
+    item = next(row for row in response.json()["items"] if row["dataset_id"] == "worldpop-population")
+    assert item["provenance_status"] == "partial"
+    assert item["source_version"] == "Global2 R2025A"
+    assert "source_sha256" in item["missing_fields"]
+    assert "reviewer" in item["missing_fields"]
+
+
+def test_source_provenance_marks_fully_documented_record_complete(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    digest = "a" * 64
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [{
+            "dataset_id": "worldpop-population",
+            "source_version": "Global2 R2025A",
+            "acquired_at": "2026-12-21T09:00:00+02:00",
+            "source_sha256": digest,
+            "artifact_reference": "data/intake/worldpop/blantyre.tif",
+            "validation_status": "passed",
+            "validation_report_sha256": "b" * 64,
+            "reviewed_at": "2026-12-21T10:00:00+02:00",
+            "reviewer": "Data reviewer",
+            "review_notes": "Checksum and raster metadata reviewed.",
+        }],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 200
+    item = next(row for row in response.json()["items"] if row["dataset_id"] == "worldpop-population")
+    assert item["provenance_status"] == "complete"
+    assert item["missing_fields"] == []
+    assert response.json()["complete_sources"] == 1
+
+
+def test_source_provenance_rejects_unknown_dataset_ids(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [{"dataset_id": "unknown-source"}],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 422
+
+
+def test_source_provenance_rejects_duplicate_dataset_ids(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [
+            {"dataset_id": "worldpop-population"},
+            {"dataset_id": "worldpop-population"},
+        ],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 422
+
+
+def test_source_provenance_requires_timezone_aware_timestamps_and_safe_paths(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [{
+            "dataset_id": "worldpop-population",
+            "acquired_at": "2026-12-21T09:00:00",
+            "artifact_reference": "../outside.tif",
+        }],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 422
