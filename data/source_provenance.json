@@ -20,6 +20,46 @@
       "file_sha256": null,
       "raster_validation_status": "not_run",
       "notes": "Official Hub record confirms a 100 m 2024 product and lists an approximately 27.73 MB GeoTIFF. Binary retrieval failed in the current environment because data.worldpop.org DNS resolution failed. Do not represent as acquired or raster-validated. Coverage script checks against the provisional World Bank 2018 Blantyre bounding box only."
+    },
+    {
+      "dataset_id": "usgs-landsat-8-9-c2-l2-blantyre-2025-09-01_2025-11-30",
+      "provider": "USGS Landsat; accessed via Microsoft Planetary Computer STAC",
+      "source_catalogue_url": "https://www.usgs.gov/landsat-missions/landsat-collection-2-level-2-science-products",
+      "stac_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
+      "stac_collection": "landsat-c2-l2",
+      "dataset_doi": "10.5066/P9OGBGM6",
+      "acquisition_window_utc": [
+        "2025-09-01T00:00:00Z",
+        "2025-11-30T23:59:59Z"
+      ],
+      "platform_filter": [
+        "landsat-8",
+        "landsat-9"
+      ],
+      "processing_level_required": "L2SP",
+      "maximum_scene_cloud_cover_percent": 20,
+      "search_geometry": "Bounding box polygon from provisional World Bank 2018 Blantyre extent; EPSG:4326",
+      "search_bounds_epsg4326": [
+        34.963576,
+        -15.891652,
+        35.125586,
+        -15.697246
+      ],
+      "required_stac_assets": [
+        "lwir11",
+        "qa_pixel",
+        "qa_radsat",
+        "qa"
+      ],
+      "licence": "USGS no-cost open data policy",
+      "discovery_script": "scripts/discover_blantyre_landsat_2025.py",
+      "documentation": "docs/BLANTYRE_LANDSAT_2025_ACQUISITION.md",
+      "discovery_status": "workflow_committed_query_not_run",
+      "scene_count": null,
+      "scene_ids": [],
+      "selected_scene_count": null,
+      "downloaded_asset_checksums": [],
+      "notes": "No live STAC query or scene download completed in this execution environment. Do not claim scenes acquired. Scene-level cloud cover does not replace AOI pixel QA. Search geometry is the provisional World Bank boundary bounding box, not an authoritative current city polygon."
     }
   ]
 }
