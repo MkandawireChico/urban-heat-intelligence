@@ -58,7 +58,7 @@ The following gaps are confirmed from the current branch:
 | 9 | Add account suspension and reinstatement API | COMPLETE: protected suspension/reinstatement endpoints, durable role snapshots, Supabase ban and role removal/restoration, shared API identity enforcement, last-platform-admin protection, and reconciliation guidance |
 | 10 | Add recovery request and verification workflow | COMPLETE: administrator-initiated 30-minute token, digest-only storage, registered-email proof, password reset, revocation and durable audit trail |
 | 11 | Add administrator succession workflow | COMPLETE: protected proposals, two distinct independent approvals, versioned decisions, role transfer, expiry, cancellation and reconciliation guidance |
-| 12 | Enforce privileged-role MFA | API rejects privileged operations below the required assurance level |
+| 12 | Enforce privileged-role MFA | COMPLETE: platform-admin APIs require verified factor enrollment and an aal2 session; MFA readiness endpoint added |
 | 13 | Complete API account pagination | Stable page metadata, bounded page sizes and deterministic ordering |
 | 14 | Complete frontend account pagination | Previous/next controls, page counts and preserved filters |
 | 15 | Build invitation administration UI | Create, list, resend, revoke and expiry states |
@@ -126,3 +126,22 @@ This implementation deliberately does not provide an unaudited break-glass API b
 Supabase Auth updates and PostgreSQL commits are not one distributed transaction. The transfer grants the incoming role before removing the outgoing role. If the first Auth update succeeds but the second fails, both accounts may temporarily hold platform-admin. If both Auth updates succeed but the database commit fails, the Auth transfer may be complete while the request remains approved. In either case, stop retries, inspect both Auth records and the succession row, reconcile the role state under an independently approved change, and record the reconciliation in the durable audit chain.
 
 No live succession request, role transfer, SQL migration, deployment, test or build was executed during this implementation.
+
+
+## Privileged platform-administrator MFA enforcement
+
+All API operations protected by `_require_platform_admin` now require a current Supabase Auth session at assurance level `aal2` and at least one verified MFA factor.
+
+Enforcement details:
+
+- The API first sends the bearer token to Supabase Auth `/user`. Supabase validates the token and session before the API reads its JWT claims.
+- The API reads the `aal` claim from the exact Auth-validated token. Missing claims default to `aal1`; only `aal2` satisfies the policy.
+- The API calls Supabase `/rest/v1/auth/factors` using the user's bearer token and the public project key. Only factors with status `verified` and factor type `totp` or `phone` count.
+- Both checks must pass. Missing, malformed or unverifiable factor data fails closed. Supabase service outages return a service-unavailable response rather than allowing the privileged operation.
+- The shared `_require_platform_admin` guard applies this rule across protected platform-administrator endpoints, including invitations, recovery, succession, account suspension and reinstatement, and bootstrap-related administrative routes.
+- `GET /api/v1/admin/mfa/status` reports current assurance level, verified factor presence and factor types. It requires a valid platform-admin identity but deliberately does not require AAL2, allowing the client to guide an administrator through MFA setup.
+- An administrator who receives `403` with code `admin_mfa_required` must enroll and verify a factor, then refresh the Supabase session to obtain an AAL2 token.
+
+This change enforces MFA for platform-administrator API actions. It does not implement the client enrollment/challenge screens, force MFA at Supabase project level, or modify existing Auth users. The API relies on Supabase's Auth-validated JWT assurance claim and the documented Auth factors REST endpoint. The current Supabase MFA guide documents `aal1`/`aal2`, verified factor status, and server-side API enforcement.
+
+No live MFA enrollment, account update, project setting change, migration, test, build or deployment was performed.
