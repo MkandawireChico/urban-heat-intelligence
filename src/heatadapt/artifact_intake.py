@@ -10,6 +10,7 @@ import re
 from datetime import date
 from typing import Any
 
+
 PROFILES = {
     "generic": "Generic file structure only",
     "worldpop_population_raster": "WorldPop population raster",
@@ -136,6 +137,8 @@ def validate_dataset_profile(
     profile: str,
     declarations: dict[str, str],
     inspection: dict[str, Any],
+    boundary_geojson: dict[str, Any] | None = None,
+    active_boundary_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Check dataset declarations, selected CSV values and GeoTIFF metadata."""
     if profile not in PROFILES:
@@ -159,6 +162,51 @@ def validate_dataset_profile(
     if suffix in {".tif", ".tiff"} and profile != "generic" and raster is None:
         issues.append("GeoTIFF metadata inspection is unavailable; install the API geospatial dependency set")
     if raster is not None and profile.endswith("_raster"):
+        boundary_digest = declarations.get("boundary_sha256", "").strip().lower()
+        if boundary_geojson is None or not active_boundary_sha256:
+            checks.append({"check": "active_boundary_available", "status": "fail",
+                           "observed": "unavailable", "expected": "validated active study boundary"})
+            issues.append("Raster alignment cannot be assessed because the active study boundary is unavailable")
+        else:
+            digest_matches = boundary_digest == active_boundary_sha256.lower()
+            checks.append({"check": "active_boundary_checksum", "status": "pass" if digest_matches else "fail",
+                           "observed": boundary_digest or None, "expected": active_boundary_sha256.lower()})
+            if not digest_matches:
+                issues.append("Declared boundary checksum does not match the active validated study boundary")
+            else:
+                try:
+                    from rasterio.features import geometry_window
+                    from rasterio.io import MemoryFile
+                    from rasterio.warp import transform_geom
+                    from rasterio.windows import Window
+
+                    features = boundary_geojson.get("features", [])
+                    geometries = [
+                        transform_geom("EPSG:4326", raster["crs"], feature["geometry"])
+                        for feature in features
+                        if isinstance(feature, dict) and isinstance(feature.get("geometry"), dict)
+                    ]
+                    if not geometries:
+                        raise ValueError("Active boundary has no polygon geometries")
+                    with MemoryFile(raw) as memory_file:
+                        with memory_file.open() as dataset:
+                            requested = geometry_window(dataset, geometries, boundless=True)
+                            raster_window = Window(0, 0, dataset.width, dataset.height)
+                            overlap = requested.intersection(raster_window)
+                            requested_area = max(0.0, requested.width) * max(0.0, requested.height)
+                            overlap_area = max(0.0, overlap.width) * max(0.0, overlap.height)
+                            coverage = overlap_area / requested_area if requested_area else 0.0
+                            overlap_bounds = dataset.window_bounds(overlap) if overlap_area else None
+                    check_raster_metadata("study_boundary_extent_overlap", overlap_area > 0,
+                                          {"overlap_window": [overlap.col_off, overlap.row_off, overlap.width, overlap.height],
+                                           "boundary_bbox_pixel_coverage_fraction": round(coverage, 6),
+                                           "overlap_bounds": list(overlap_bounds) if overlap_bounds else None},
+                                          "positive raster overlap with active boundary extent")
+                except Exception as error:
+                    checks.append({"check": "study_boundary_extent_overlap", "status": "fail",
+                                   "observed": type(error).__name__, "expected": "transformable boundary geometries overlapping raster extent"})
+                    issues.append("Raster does not overlap the active boundary extent or the boundary cannot be transformed into the raster CRS")
+
         check_raster_metadata("valid_crs", bool(raster.get("crs")), raster.get("crs"), "a defined CRS")
         check_raster_metadata("nonzero_dimensions", raster.get("width", 0) > 0 and raster.get("height", 0) > 0,
                               [raster.get("width"), raster.get("height")], "positive width and height")
@@ -512,5 +560,5 @@ def validate_dataset_profile(
         "status": "hold" if issues else "review_required",
         "checks": checks, "blocking_issues": sorted(set(issues)),
         "unverified_declarations": sorted(set(unverified)),
-        "notice": "GeoTIFF CRS and grid metadata are inspected, but pixel values, spatial alignment to the approved study boundary, scale semantics, mask correctness and scientific suitability still require independent review.",
+        "notice": "Raster CRS and extent overlap are checked against the active boundary checksum. The overlap fraction is based on the boundary bounding window, not polygon area. Pixel values, exact pixel-level coverage, grid compatibility, scale semantics, masks and scientific suitability still require independent review.",
     }
