@@ -5,7 +5,7 @@ import json
 import numpy as np
 from fastapi.testclient import TestClient
 from rasterio.io import MemoryFile
-from rasterio.transform import from_origin
+from rasterio.transform import Affine, from_origin
 from rasterio.warp import transform_geom
 
 from heatadapt.artifact_intake import inspect_artifact, validate_dataset_profile
@@ -18,11 +18,12 @@ client = TestClient(app)
 def _tiny_geotiff_bytes(
     *, resolution: float = 100.0, dtype: str = "float32", count: int = 1,
     crs: str | None = "EPSG:32736", nodata: float = -9999.0,
+    rotation: float = 0.0,
 ) -> bytes:
     """Build a small in-memory GeoTIFF fixture for metadata-only intake tests."""
     profile = {
         "driver": "GTiff", "width": 10, "height": 10, "count": count,
-        "dtype": dtype, "transform": from_origin(500000, 8000000, resolution, resolution),
+        "dtype": dtype, "transform": Affine(resolution, rotation, 500000, 0, -resolution, 8000000),
         "nodata": nodata,
     }
     if crs:
@@ -1355,3 +1356,21 @@ def _install_test_boundary(monkeypatch, tmp_path, checksum: str) -> None:
             status="available", geojson=_boundary_geojson_for_test()
         ),
     )
+
+
+def test_raster_alignment_holds_for_rotated_pixel_grid() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0, rotation=5.0)
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    assert report["status"] == "hold"
+    assert any(item["check"] == "north_up_square_pixel_grid" and item["status"] == "fail" for item in report["checks"])
