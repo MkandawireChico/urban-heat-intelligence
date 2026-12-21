@@ -1924,6 +1924,9 @@ def create_artifact_review(
             "verified": True,
             "catalogue_promoted": False,
             "scientific_approval_granted": False,
+            "identity_verified": True,
+            "reviewer_subject": principal["subject"],
+            "reviewer_roles": principal["roles"],
             "notice": "The authenticated reviewer identity and assigned role are recorded. The disposition applies only to this screening-evidence snapshot and intended use; it does not establish scientific validity or source authenticity."
         }
     except HTTPException:
