@@ -1486,6 +1486,17 @@ def test_raster_pixel_screening_holds_when_all_boundary_pixels_are_nodata() -> N
 
 def test_worldcover_raster_pixel_screening_rejects_undocumented_class_code() -> None:
     raw = _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0, fill_value=999)
+    from rasterio.warp import transform_geom
+    class_boundary_geometry = transform_geom(
+        "EPSG:32736", "EPSG:4326",
+        {"type": "Polygon", "coordinates": [[
+            [500010, 7999910], [500090, 7999910],
+            [500090, 7999990], [500010, 7999990], [500010, 7999910],
+        ]]},
+    )
+    class_boundary = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"area_id": "class-area"}, "geometry": class_boundary_geometry}
+    ]}
     report = validate_dataset_profile(
         raw, ".tif", "worldcover_class_raster",
         {
@@ -1495,9 +1506,10 @@ def test_worldcover_raster_pixel_screening_rejects_undocumented_class_code() -> 
             "boundary_sha256": "a" * 64,
         },
         inspect_artifact(raw, ".tif"),
-        boundary_geojson=_boundary_geojson_for_test(),
+        boundary_geojson=class_boundary,
         active_boundary_sha256="a" * 64,
     )
     check = next(item for item in report["checks"] if item["check"] == "profile_pixel_value_domain")
     assert check["status"] == "fail"
     assert check["observed"]["invalid_pixel_count"] > 0
+
