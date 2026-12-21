@@ -27,6 +27,8 @@ export default function ReviewerAccessAdmin() {
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState("");
+  const [stateReason, setStateReason] = useState<Record<string, string>>({});
+  const [stateAction, setStateAction] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [audit, setAudit] = useState<{ verified: boolean; event_count: number; events: RoleAuditEvent[] } | null>(null);
@@ -63,6 +65,36 @@ export default function ReviewerAccessAdmin() {
     (account.email ?? "").toLowerCase().includes(search.toLowerCase()) ||
     account.user_id.toLowerCase().includes(search.toLowerCase())
   ), [accounts, search]);
+
+  async function changeAccountState(account: Account, action: "suspend" | "reinstate") {
+    if (!session?.access_token) return;
+    const reason = (stateReason[account.user_id] ?? "").trim();
+    if (reason.length < 10) { setError("Enter a reason of at least 10 characters before changing account status."); return; }
+    const actionLabel = action === "suspend" ? "suspend" : "reinstate";
+    if (!window.confirm("Confirm " + actionLabel + " for " + (account.email ?? account.user_id) + "? This changes Supabase sign-in access and administrator roles.")) return;
+    setStateAction(account.user_id); setError(""); setNotice("");
+    try {
+      const headers = { Authorization: "Bearer " + session.access_token };
+      const stateResponse = await fetch(API_BASE + "/api/v1/admin/accounts/" + encodeURIComponent(account.user_id) + "/state", { headers });
+      const statePayload = await stateResponse.json();
+      if (!stateResponse.ok) throw new Error(statePayload.detail ?? "Unable to retrieve the latest account state.");
+      const currentState = statePayload.account;
+      if (!currentState || !Number.isInteger(currentState.version) || !["active", "suspended"].includes(currentState.status)) throw new Error("Account state service returned an invalid version or status.");
+      if ((action === "suspend" && currentState.status !== "active") || (action === "reinstate" && currentState.status !== "suspended")) throw new Error("The account state changed. Refresh the directory before trying again.");
+      const response = await fetch(API_BASE + "/api/v1/admin/accounts/" + encodeURIComponent(account.user_id) + "/" + action, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ reason, expected_version: currentState.version }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail ?? (action === "suspend" ? "Unable to suspend account." : "Unable to reinstate account."));
+      setNotice(payload.message ?? (action === "suspend" ? "Account suspended." : "Account reinstated."));
+      setStateReason(current => ({ ...current, [account.user_id]: "" }));
+      await load();
+    } catch (reasonValue) {
+      setError(reasonValue instanceof Error ? reasonValue.message : "Account status change failed.");
+    } finally { setStateAction(""); }
+  }
 
   async function save(account: Account) {
     if (!session?.access_token) return;
@@ -112,6 +144,11 @@ export default function ReviewerAccessAdmin() {
           <label><input type="checkbox" checked={(selected[account.user_id] ?? []).includes("artifact_approver")} onChange={event => setSelected(current => ({ ...current, [account.user_id]: event.target.checked ? [...(current[account.user_id] ?? []).filter(role => role !== "artifact_approver"), "artifact_approver"] : (current[account.user_id] ?? []).filter(role => role !== "artifact_approver") }))}/> Artifact approver</label>
         </div>
         <div className="reviewer-account-foot"><span>Current roles: {account.roles.length ? account.roles.join(", ") : "None"}</span><button type="button" disabled={saving === account.user_id || JSON.stringify([...(selected[account.user_id] ?? [])].sort()) === JSON.stringify(account.roles)} onClick={() => void save(account)}>{saving === account.user_id ? "Saving…" : "Save roles"}</button></div>
+        <div className="account-state-controls">
+          <div><strong>Account status</strong><span className={account.disabled ? "reviewer-state reviewer-state--disabled" : "reviewer-state"}>{account.disabled ? "Suspended / restricted" : "Active"}</span></div>
+          <label>Reason for {account.disabled ? "reinstatement" : "suspension"}<textarea rows={2} minLength={10} maxLength={2000} value={stateReason[account.user_id] ?? ""} onChange={event => setStateReason(current => ({ ...current, [account.user_id]: event.target.value }))} placeholder="Provide at least 10 characters"/></label>
+          <button type="button" className={account.disabled ? "account-reinstate-button" : "account-suspend-button"} disabled={stateAction === account.user_id || (stateReason[account.user_id] ?? "").trim().length < 10} onClick={() => void changeAccountState(account, account.disabled ? "reinstate" : "suspend")}>{stateAction === account.user_id ? "Updating…" : account.disabled ? "Reinstate account" : "Suspend account"}</button>
+        </div>
       </article>)}
     </div>
     <div className="reviewer-pagination" aria-label="Administrator account pages">
