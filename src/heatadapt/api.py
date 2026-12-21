@@ -1746,7 +1746,11 @@ async def intake_data_artifact(
                 "band_asset": band_asset, "units": units, "nodata_value": nodata_value,
                 "boundary_sha256": boundary_sha256, "population_type": population_type,
                 "scene_id": scene_id, "acquired_at": acquired_at, "platform": platform,
-                "qa_assets": qa_assets, "stac_collection": stac_collection,\n                "index_definition": index_definition, "red_asset": red_asset,\n                "nir_asset": nir_asset, "cloud_mask_asset": cloud_mask_asset,\n                "classification_year": classification_year,\n                "worldcover_version": worldcover_version, "class_scheme": class_scheme,
+                "qa_assets": qa_assets, "stac_collection": stac_collection,
+                "index_definition": index_definition, "red_asset": red_asset,
+                "nir_asset": nir_asset, "cloud_mask_asset": cloud_mask_asset,
+                "classification_year": classification_year,
+                "worldcover_version": worldcover_version, "class_scheme": class_scheme,
             },
             inspection,
         )
@@ -1788,7 +1792,8 @@ async def intake_data_artifact(
         temporary_file = None
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=ARTIFACT_INTAKE_PATH, prefix=".manifest-", delete=False) as handle:
             temporary_manifest = Path(handle.name)
-            handle.write(json.dumps(manifest, indent=2) + "\n")
+            handle.write(json.dumps(manifest, indent=2) + "
+")
             handle.flush()
             os.fsync(handle.fileno())
         with manifest_path.open("x", encoding="utf-8") as handle:
@@ -1990,7 +1995,8 @@ async def intake_geojson(
             prefix=".manifest-", suffix=".tmp", delete=False
         ) as handle:
             temporary_manifest = Path(handle.name)
-            handle.write(json.dumps(manifest, indent=2) + "\n")
+            handle.write(json.dumps(manifest, indent=2) + "
+")
             handle.flush()
             os.fsync(handle.fileno())
         with metadata_path.open("x", encoding="utf-8") as handle:
