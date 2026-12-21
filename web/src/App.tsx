@@ -369,14 +369,14 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
     <aside className={open ? "sidebar sidebar--open" : "sidebar"}>
       <div className="brand"><div className="brand-mark"><ThermometerSun size={20}/></div><div className="brand-copy"><strong>Urban Heat</strong><span>INTELLIGENCE</span></div><button className="sidebar-close" onClick={onClose} aria-label="Close menu"><X size={18}/></button></div>
       <div className="city-switcher"><div className="city-avatar">B</div><div><strong>Blantyre</strong><span>Malawi · Study area</span></div><ChevronDown size={15}/></div>
-      <nav className="side-nav" aria-label="Main navigation">{groups.map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{navItems.filter(item => item.group === group && (group !== "ADMINISTRATION" || isPlatformAdmin)).map(item => {const Icon = item.icon;return <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onClose} className={({isActive}) => isActive ? "nav-link nav-link--active" : "nav-link"}><Icon size={17}/><span>{item.label}</span>{item.path === "/data" && <span className="nav-indicator"/>}</NavLink>})}</div>)}</nav>
+      <nav className="side-nav" aria-label="Main navigation">{groups.filter(group => group !== "ADMINISTRATION" || isPlatformAdmin).map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{navItems.filter(item => item.group === group && (group !== "ADMINISTRATION" || isPlatformAdmin)).map(item => {const Icon = item.icon;return <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onClose} className={({isActive}) => isActive ? "nav-link nav-link--active" : "nav-link"}><Icon size={17}/><span>{item.label}</span>{item.path === "/data" && <span className="nav-indicator"/>}</NavLink>})}</div>)}</nav>
       <div className="sidebar-bottom"><div className="support-card"><div className="support-icon"><Sparkles size={16}/></div><strong>Planning with evidence</strong><p>Transparent methods. Local context. Equitable decisions.</p><NavLink to="/methodology" onClick={onClose}>Explore methodology <ChevronRight size={13}/></NavLink></div><div className="profile-row"><div className="profile-avatar">UH</div><div><strong>Research workspace</strong><span>Development environment</span></div><Settings2 size={16}/></div></div>
     </aside>
   </>;
 }
 
 function AuthControls() {
-  const { session, user, roles, loading, signIn, signOut } = useAuth();
+  const { session, user, roles, isPlatformAdmin, loading, signIn, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -409,7 +409,7 @@ function AuthControls() {
 
   if (loading) return <span className="auth-loading">Checking account…</span>;
   if (session) return <div className="auth-controls">
-    <div className="auth-account"><strong>{user?.email ?? "Signed in"}</strong><span>{roles.length ? roles.join(" · ") : "No artifact review role"}</span></div>
+    <div className="auth-account"><strong>{user?.email ?? "Signed in"}</strong><span>{isPlatformAdmin ? "Platform administrator" : roles.length ? roles.join(" · ") : "No artifact review role"}</span></div>
     <button type="button" className="auth-button" onClick={handleSignOut}>Sign out</button>
     {error && <span className="auth-inline-error" role="alert">{error}</span>}
   </div>;
