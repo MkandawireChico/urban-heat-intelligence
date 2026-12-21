@@ -14,6 +14,7 @@ import DataArtifactIntakeWorkbench from "./DataArtifactIntakeWorkbench";
 import EquityAssessmentWorkbench from "./EquityAssessmentWorkbench";
 import DecisionLogWorkbench from "./DecisionLogWorkbench";
 import InterventionMonitoringWorkbench from "./InterventionMonitoringWorkbench";
+import { useAuth } from "./auth/AuthContext";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Activity, BarChart3, BookOpen, Check,
@@ -370,6 +371,58 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
     </aside>
   </>;
 }
+
+function AuthControls() {
+  const { session, user, roles, loading, signIn, signOut } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSignIn(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await signIn(email.trim(), password);
+      setPassword("");
+      setOpen(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Supabase sign-in failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSignOut() {
+    setError("");
+    try {
+      await signOut();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Sign-out failed.");
+    }
+  }
+
+  if (loading) return <span className="auth-loading">Checking account…</span>;
+  if (session) return <div className="auth-controls">
+    <div className="auth-account"><strong>{user?.email ?? "Signed in"}</strong><span>{roles.length ? roles.join(" · ") : "No artifact review role"}</span></div>
+    <button type="button" className="auth-button" onClick={handleSignOut}>Sign out</button>
+    {error && <span className="auth-inline-error" role="alert">{error}</span>}
+  </div>;
+
+  return <div className="auth-controls">
+    <button type="button" className="auth-button" onClick={() => { setOpen(value => !value); setError(""); }}>Sign in</button>
+    {open && <form className="auth-popover" onSubmit={handleSignIn}>
+      <strong>UHI account sign-in</strong>
+      <label>Email<input type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)}/></label>
+      <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)}/></label>
+      {error && <p role="alert">{error}</p>}
+      <div><button type="button" onClick={() => setOpen(false)}>Cancel</button><button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button></div>
+    </form>}
+  </div>;
+}
+
 function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -378,7 +431,7 @@ function App() {
   return <div className="app-shell">
     <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)}/>
     <main className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Search size={15}/><input aria-label="Search workspace" placeholder="Search workspace" value={search} onChange={e => setSearch(e.target.value)}/><kbd>⌘ K</kbd></label><span className="topbar-divider"/><button className="help-button" aria-label="Help centre coming soon" title="Help centre coming soon" disabled><CircleHelp size={18}/></button><div className="topbar-avatar">UH</div></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Search size={15}/><input aria-label="Search workspace" placeholder="Search workspace" value={search} onChange={e => setSearch(e.target.value)}/><kbd>⌘ K</kbd></label><span className="topbar-divider"/><button className="help-button" aria-label="Help centre coming soon" title="Help centre coming soon" disabled><CircleHelp size={18}/></button><AuthControls/></div></header>
       <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={<WorkspacePage path={path}/>}/>)}</Routes></div>
       <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> DEVELOPMENT BUILD</span><span><span className="footer-status-dot"/> Geospatial processing pipeline pending</span></footer>
     </main>
