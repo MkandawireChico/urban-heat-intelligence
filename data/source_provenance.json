@@ -60,6 +60,35 @@
       "selected_scene_count": null,
       "downloaded_asset_checksums": [],
       "notes": "No live STAC query or scene download completed in this execution environment. Do not claim scenes acquired. Scene-level cloud cover does not replace AOI pixel QA. Search geometry is the provisional World Bank boundary bounding box, not an authoritative current city polygon."
+    },
+    {
+      "dataset_id": "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+      "provider": "Copernicus Sentinel-2; accessed via Microsoft Planetary Computer",
+      "source_catalogue_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
+      "stac_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
+      "stac_collection": "sentinel-2-l2a",
+      "acquisition_window_utc": [
+        "2025-09-01T00:00:00Z",
+        "2025-11-30T23:59:59Z"
+      ],
+      "search_geometry": "Dissolved World Bank 2018 Blantyre city polygon in EPSG:4326, provisional and not authoritative",
+      "boundary_file": "data/boundaries/processed/blantyre_city_2018.geojson",
+      "maximum_scene_cloud_cover_percent": 20,
+      "required_assets": [
+        "B04",
+        "B08",
+        "SCL"
+      ],
+      "intended_processing": "NDVI from B08 and B04 after Sentinel-2 SCL pixel masking",
+      "licence": "Copernicus Sentinel data terms; retain attribution and verify applicable conditions",
+      "discovery_script": "scripts/discover_sentinel2_scenes.py",
+      "download_command": "heatadapt-download-sentinel2",
+      "processing_command": "heatadapt-process-sentinel2-ndvi",
+      "discovery_status": "workflow_committed_query_not_run",
+      "scene_count": null,
+      "scene_ids": [],
+      "downloaded_asset_checksums": [],
+      "notes": "The repository discovery workflow uses the Microsoft Planetary Computer STAC endpoint and its asset signing library. No live scene query or binary download has been completed in this execution environment. Scene cloud percentage is not AOI pixel QA. No NDVI has been calculated. Re-resolve asset links through the STAC query before downloading. Boundary is provisional pending official reconciliation."
     }
   ]
 }
