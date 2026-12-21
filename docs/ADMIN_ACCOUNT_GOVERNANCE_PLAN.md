@@ -37,9 +37,9 @@ The following gaps are confirmed from the current branch:
 5. Store invitation tokens as cryptographic digests. Return a raw invitation token only once to the trusted administrator who creates or resends it. Acceptance must be bound to the authenticated email identity and expire.
 6. Record each successful administrator action in the same PostgreSQL transaction as its application-side state change. Use database constraints, row locks, and optimistic version checks where applicable.
 7. Treat Supabase Auth changes and local PostgreSQL writes as a distributed operation. Use durable intent/outcome records and reconciliation states rather than claiming cross-service atomicity.
-8. Suspension must block new protected API requests immediately after Supabase state is updated and must revoke active sessions where supported. Existing JWT claims alone are not sufficient.
+8. Suspension must block new requests through the HeatAdapt API's shared identity verifier after the governed state is updated. Do not claim global Supabase session revocation; other services must enforce the suspension state or their own session controls.
 9. Enforce MFA on the server using verified Supabase assurance level and enrolled-factor state. UI checks are supplementary only.
-10. Require a second active platform administrator to approve sensitive succession and last-admin changes. Provide a documented break-glass recovery path which requires trusted operator access and creates an audit record.
+10. Require two distinct active platform administrators to approve succession. Do not add an unaudited application bypass. Emergency identity recovery is an organization-controlled operator procedure; preserve evidence and reconcile Auth metadata with the durable governance record.
 11. Never log raw invitation/recovery tokens, passwords, access tokens, refresh tokens, secret keys, or full authentication headers.
 12. Fail closed when required database or Supabase administrative configuration is missing.
 
@@ -63,10 +63,10 @@ The following gaps are confirmed from the current branch:
 | 14 | Complete frontend account pagination | COMPLETE: API-driven page navigation, validated metadata, loading/error states, current-page filtering and responsive controls |
 | 15 | Build invitation administration UI | COMPLETE: issue, cursor-list, resend/reissue, reasoned revoke, expiry display and one-time token handling |
 | 16 | Build suspension and reinstatement UI | COMPLETE: directory status controls, reason validation, confirmation and version-checked API transitions |
-| 17 | Build recovery and succession UI | Request, approve, reject and status history interfaces |
-| 18 | Complete audit workspace | Durable event timeline, filters, actor/target detail and integrity status |
+| 17 | Build recovery and succession UI | COMPLETE: protected request listings, token-based recovery, password reset, revocation, succession proposals, independent approvals, decisions, and completion interface |
+| 18 | Complete audit workspace | COMPLETE: protected read-only event timeline, filters, actor/target detail, cursor navigation, hash checks, and explicit page-verification scope |
 | 19 | Update operational and security documentation | COMPLETE: operator runbook and security notes cover bootstrap, MFA, invitations, suspension, recovery, succession, audit, backups, incident response, retention, failure handling, and known limitations |
-| 20 | Integrated feature review and handover | Review changed files, reconcile all eight requirements, document remaining external activation needs; tests/builds remain deferred until the user authorizes the integrated run |
+| 20 | Integrated feature review and handover | COMPLETE: requirements reconciled, source-level limitations recorded, integrated verification and production activation gates documented; tests/builds remain deferred |
 
 ## Operational dependencies
 
@@ -255,3 +255,22 @@ Completed documentation:
 - `docs/ADMIN_GOVERNANCE_SECURITY.md`: assets and trust boundaries, implemented controls, token handling, role/MFA enforcement, audit integrity limits, distributed-operation risks, privacy/retention responsibilities, residual threats, and activation checklist.
 
 The documents distinguish code-enforced controls from external configuration and organizational responsibilities. They explicitly state that Supabase Auth and PostgreSQL changes are not atomic, email delivery is manual, session invalidation is not guaranteed across all services, and the audit hash chain is not an external immutable archive. No migration, live account operation, credential change, test, build, or deployment was performed.
+
+
+## Prompt 20: integrated review and handover
+
+The integrated handover is recorded in `docs/ADMIN_GOVERNANCE_HANDOVER.md`.
+
+The source-level review reconciles the eight governance requirements and documents:
+- Implemented components and their repository locations.
+- Confirmed controls and residual risks.
+- Supabase Auth/PostgreSQL partial-failure boundaries.
+- MFA, token delivery, session-revocation and audit-chain limitations.
+- The absence of dedicated governance test modules in the inspected test tree.
+- Required automated and controlled integration verification.
+- Production activation prerequisites and operator sign-off.
+- PR #21's combined scope and the need to review the complete diff before merge.
+
+The plan's original security decisions were corrected to avoid claiming global session revocation or an application-level break-glass bypass. Prompts 17 and 18 are now explicitly marked complete in the delivery table.
+
+No tests, builds, migrations, live account changes, credential updates, deployments, PR merges or closures were performed. The 20-prompt implementation/documentation sequence is complete; integrated validation and production activation remain separate authorized phases.
