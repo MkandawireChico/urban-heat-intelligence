@@ -24,7 +24,7 @@ PROFILES = {
 
 
 def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
-    """Inspect CSV structure or a TIFF container header without altering source bytes."""
+    """Inspect CSV structure or GeoTIFF metadata without altering source bytes or reading pixels."""
     digest = hashlib.sha256(raw).hexdigest()
     if suffix == ".csv":
         try:
@@ -85,6 +85,17 @@ def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
                         raise ValueError("GeoTIFF dimensions or band count exceed intake inspection limits")
                     bounds = dataset.bounds
                     crs = dataset.crs
+                    transform_values = [float(value) for value in dataset.transform[:6]]
+                    bounds_values = [float(bounds.left), float(bounds.bottom), float(bounds.right), float(bounds.top)]
+                    resolution_values = [abs(float(dataset.res[0])), abs(float(dataset.res[1]))]
+                    scale_values = [float(value) for value in dataset.scales]
+                    offset_values = [float(value) for value in dataset.offsets]
+                    if not all(math.isfinite(value) for value in transform_values + bounds_values + resolution_values + scale_values + offset_values):
+                        raise ValueError("GeoTIFF contains non-finite transform, bounds, resolution, scale or offset metadata")
+                    nodata_values = [
+                        (float(value) if math.isfinite(float(value)) else "NaN") if value is not None else None
+                        for value in dataset.nodatavals
+                    ]
                     metadata = {
                         "driver": dataset.driver,
                         "width": int(dataset.width), "height": int(dataset.height),
@@ -92,12 +103,12 @@ def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
                         "crs": crs.to_string() if crs else None,
                         "crs_is_projected": bool(crs.is_projected) if crs else False,
                         "crs_linear_units": crs.linear_units if crs and crs.is_projected else None,
-                        "bounds": [float(bounds.left), float(bounds.bottom), float(bounds.right), float(bounds.top)],
-                        "transform": [float(value) for value in dataset.transform[:6]],
-                        "resolution": [abs(float(dataset.res[0])), abs(float(dataset.res[1]))],
-                        "nodata_values": [float(value) if value is not None else None for value in dataset.nodatavals],
-                        "scales": [float(value) for value in dataset.scales],
-                        "offsets": [float(value) for value in dataset.offsets],
+                        "bounds": bounds_values,
+                        "transform": transform_values,
+                        "resolution": resolution_values,
+                        "nodata_values": nodata_values,
+                        "scales": scale_values,
+                        "offsets": offset_values,
                         "descriptions": list(dataset.descriptions),
                         "band_units": list(dataset.units),
                         "tags": {key: value for key, value in dataset.tags().items()
@@ -126,7 +137,7 @@ def validate_dataset_profile(
     declarations: dict[str, str],
     inspection: dict[str, Any],
 ) -> dict[str, Any]:
-    """Check profile-specific declarations and CSV content without claiming raster validation."""
+    """Check dataset declarations, selected CSV values and GeoTIFF metadata."""
     if profile not in PROFILES:
         raise ValueError(f"Unknown dataset profile. Choose one of: {', '.join(PROFILES)}")
     if profile == "generic":
