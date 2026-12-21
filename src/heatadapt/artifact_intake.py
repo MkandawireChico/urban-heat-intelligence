@@ -171,7 +171,7 @@ def validate_dataset_profile(
         if columns.intersection(area_keys) and columns.intersection(population_keys):
             dialect = csv.excel
             try:
-                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
+                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\t|")
             except csv.Error:
                 pass
             reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect)
@@ -223,7 +223,7 @@ def validate_dataset_profile(
                            "observed": sorted(required)})
             dialect = csv.excel
             try:
-                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
+                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\t|")
             except csv.Error:
                 pass
             reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect)
