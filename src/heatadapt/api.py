@@ -1779,7 +1779,7 @@ async def intake_data_artifact(
         excluded_references = 0
         if boundary_check and boundary_check.get("status") == "pass" and candidate_boundary_hash:
             manifests = sorted(ARTIFACT_INTAKE_PATH.glob("*.json")) if ARTIFACT_INTAKE_PATH.is_dir() else []
-            for reference_path in manifests:
+            for reference_path in manifests[:100]:
                 if len(comparisons) >= 25:
                     break
                 try:
@@ -1825,6 +1825,7 @@ async def intake_data_artifact(
             "compared_dataset_count": len(comparisons),
             "excluded_reference_count": excluded_references,
             "comparison_limit": 25,
+            "reference_scan_limit": 100,
             "comparisons": comparisons,
             "notice": "Only checksum-verified raster artifacts with a matching validated study-boundary checksum are compared. No reprojection, resampling or pixel-value combination is performed.",
         }
