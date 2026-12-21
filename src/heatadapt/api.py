@@ -1848,9 +1848,51 @@ async def intake_data_artifact(
                                 "status": "hold_comparison_error",
                                 "reason": type(error).__name__,
                             }
+                    evidence_snapshot = {
+                        "schema_version": "1.0",
+                        "captured_at_utc": datetime.now(UTC).isoformat(),
+                        "evidence_status": "screening_evidence_only",
+                        "approval_granted": False,
+                        "candidate": {
+                            "dataset_id": dataset_id,
+                            "sha256": inspection["sha256"],
+                            "source_version": source_version.strip(),
+                            "profile": profile,
+                            "profile_status": profile_report.get("status"),
+                            "raster_metadata_status": inspection.get("raster_metadata_status"),
+                            "boundary_sha256": candidate_boundary_hash,
+                            "checks": profile_report.get("checks", []),
+                        },
+                        "reference": {
+                            "dataset_id": reference_manifest.get("dataset_id"),
+                            "sha256": reference_digest,
+                            "source_version": reference_manifest.get("source_version"),
+                            "profile": reference_profile,
+                            "profile_status": reference_report.get("status"),
+                            "raster_metadata_status": reference_inspection.get("raster_metadata_status"),
+                            "boundary_sha256": reference_checksum.get("expected"),
+                            "checks": reference_report.get("checks", []),
+                        },
+                        "grid_comparison": {
+                            "status": comparison.get("status"),
+                            "grid_aligned": comparison.get("grid_aligned"),
+                            "spatial_overlap": comparison.get("spatial_overlap"),
+                        },
+                        "validity_support": comparison.get("validity_support"),
+                        "limitations": [
+                            "The evidence snapshot records file-derived screening and manifest declarations only.",
+                            "A matching checksum does not establish publisher authenticity or scientific suitability.",
+                            "Grid and valid-data-mask agreement do not establish temporal or semantic comparability.",
+                            "No independent reviewer approval is represented by this snapshot.",
+                        ],
+                    }
+                    evidence_snapshot["evidence_sha256"] = hashlib.sha256(
+                        json.dumps(evidence_snapshot, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                    ).hexdigest()
                     comparisons.append({
                         "dataset_id": reference_manifest.get("dataset_id"),
                         "profile": reference_profile,
+                        "validation_evidence": evidence_snapshot,
                         **comparison,
                     })
                 except (OSError, ValueError, TypeError, AttributeError):
