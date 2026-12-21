@@ -1,4 +1,25 @@
 {
   "schema_version": "1.0.0",
-  "records": []
+  "records": [
+    {
+      "dataset_id": "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+      "provider": "WorldPop, University of Southampton",
+      "source_catalogue_url": "https://hub.worldpop.org/geodata/summary?id=74254",
+      "direct_download_url": "https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2024/MWI/v1/100m/constrained/mwi_pop_2024_CN_100m_R2025A_v1.tif",
+      "doi": "10.5258/SOTON/WP00839",
+      "data_year": 2024,
+      "release": "R2025A",
+      "version": "v1",
+      "release_status": "alpha",
+      "resolution": "3 arc-seconds (~100 m at equator)",
+      "crs": "EPSG:4326",
+      "units": "estimated people per pixel",
+      "licence": "CC BY 4.0",
+      "source_metadata_verified_date": "2026-12-21",
+      "binary_download_status": "pending",
+      "file_sha256": null,
+      "raster_validation_status": "not_run",
+      "notes": "Official Hub record confirms a 100 m 2024 product and lists an approximately 27.73 MB GeoTIFF. Binary retrieval failed in the current environment because data.worldpop.org DNS resolution failed. Do not represent as acquired or raster-validated. Coverage script checks against the provisional World Bank 2018 Blantyre bounding box only."
+    }
+  ]
 }
