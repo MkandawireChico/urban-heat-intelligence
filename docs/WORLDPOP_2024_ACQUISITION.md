@@ -58,3 +58,24 @@ Recommended citation:
 Bondarenko, M., Priyatikanto, R., Tejedor-Garavito, N., Zhang, W., McKeen, T., Cunningham, A., Woods, T., Hilton, J., Cihan, D., Nosatiuk, B., Brinkhoff, T., Tatem, A., & Sorichetta, A. (2025). *Constrained estimates of 2015–2030 total number of people per grid square at a resolution of 3 arc-seconds (approximately 100 m), R2025A version v1*. WorldPop, University of Southampton. https://doi.org/10.5258/SOTON/WP00839
 
 Licence: https://creativecommons.org/licenses/by/4.0/
+
+
+## Browser-assisted acquisition fallback
+
+The WorldPop Hub record was re-opened on 21 December 2026. It confirms the 2024 constrained population-count GeoTIFF, 3-arc-second grid, WGS84, R2025A v1 alpha status, DOI 10.5258/SOTON/WP00839, CC BY 4.0 and a listed file size of 27.73 MB. The Hub's download link resolves to the direct GeoTIFF URL above. The web retrieval environment could not fetch the binary from data.worldpop.org, so no raster checksum or raster statistics are available yet.
+
+If direct download from the command line fails but the Hub works in a browser:
+
+1. Open https://hub.worldpop.org/geodata/summary?id=74254.
+2. Select "Download Entire Dataset / 27.73 MB" and save the GeoTIFF without renaming its source filename.
+3. From the repository root, run:
+
+```powershell
+python scripts/acquire_worldpop_malawi_2024.py --input-file "C:\\path\\to\\mwi_pop_2024_CN_100m_R2025A_v1.tif"
+```
+
+The script now supports both direct HTTP acquisition and local-file validation. It streams direct downloads with up to three attempts, validates raster blocks without loading the full Malawi raster into memory, checks the TIFF signature, band count, CRS, 3-arc-second grid, provisional Blantyre bounding-box coverage and non-negative valid population values, then writes the file and a SHA-256 metadata sidecar to the selected output path. A local-file run records the acquisition method as manual Hub download followed by local validation.
+
+A successful local validation is still required before changing the dataset status from download-pending. Do not commit the full raster to Git. Preserve the GeoTIFF and JSON sidecar in the local data directory and provide the sidecar or validation output for provenance review.
+
+Source record: https://hub.worldpop.org/geodata/summary?id=74254
