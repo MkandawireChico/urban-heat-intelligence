@@ -55,7 +55,7 @@ The following gaps are confirmed from the current branch:
 | 6 | Implement administrator invitation creation and listing | COMPLETE: protected create/list API, strict email and role validation, 72-hour default and 7-day maximum expiry, cryptographically random one-time token disclosure, digest-only PostgreSQL storage, bounded listing and durable audit event |
 | 7 | Implement invitation acceptance | COMPLETE: verified confirmed-email binding, digest lookup, expiry checks, row-locked one-time consumption, permitted Auth role assignment and durable audit event |
 | 8 | Add invitation expiry, revocation, and resend | COMPLETE: bounded expiry sweeps, scheduler command and protected API, reason-required revocation, token rotation, five-resend cap, one-time token disclosure and transactional audit events |
-| 9 | Add account suspension and reinstatement API | Protected account status changes, session revocation and reconciliation |
+| 9 | Add account suspension and reinstatement API | COMPLETE: protected suspension/reinstatement endpoints, durable role snapshots, Supabase ban and role removal/restoration, shared API identity enforcement, last-platform-admin protection, and reconciliation guidance |
 | 10 | Add recovery request and verification workflow | Safe recovery initiation, short-lived one-time proof and audit trail |
 | 11 | Add administrator succession workflow | Two-person approval, last-admin protection and break-glass documentation |
 | 12 | Enforce privileged-role MFA | API rejects privileged operations below the required assurance level |
@@ -73,3 +73,20 @@ The following gaps are confirmed from the current branch:
 The code work does not itself configure production. Activation will still require an operator to configure protected API secrets and a restricted PostgreSQL connection, apply the reviewed database migration, configure Supabase Auth MFA and email templates/redirects, and provision the initial platform administrator through the documented trusted bootstrap procedure. Before enabling reviewer-role changes on the new audit store, preserve the previous `reviewer_role_audit.jsonl` file from the deployed intake directory and run `PYTHONPATH=src python scripts/import_legacy_reviewer_role_audit.py` after applying the migration. The importer verifies the entire legacy hash chain and is idempotent. Retain the source file until the PostgreSQL history has been independently checked. Supabase Auth updates remain external to PostgreSQL transactions; the API records a durable request event before the Auth call and a completion event after the result.
 
 Invitation expiry runs through `PYTHONPATH=src python scripts/expire_admin_invitations.py --limit 200`; schedule this command at a suitable interval in the deployment environment. The protected `POST /api/v1/admin/invitations/expire-due` endpoint also runs a bounded sweep. Invitation listing and creation perform a bounded sweep first. Resend rotates the token digest, invalidating the previous token, and is limited to five resends per invitation. The replacement token is returned once and is not emailed automatically.\n\nNo live account changes, role grants, invitations, suspensions, recovery actions, or secret updates are performed as part of this implementation plan.
+
+
+## Administrator account suspension and reinstatement
+
+The protected account-state endpoints are:
+
+- `GET /api/v1/admin/accounts/{user_id}/state` returns the current status and optimistic version.
+- `POST /api/v1/admin/accounts/{user_id}/suspend` requires a reason and the current `expected_version`.
+- `POST /api/v1/admin/accounts/{user_id}/reinstate` requires a reason and the current `expected_version`.
+
+Suspension removes the account's `heatadapt_roles` from Supabase `app_metadata`, sets `heatadapt_account_suspended=true`, and applies a long-duration Supabase Auth ban. The previous role list is stored in PostgreSQL and restored only through the reinstatement workflow. Other application metadata is preserved. Self-suspension is blocked. Suspension of a platform administrator is blocked when the target is the last active platform administrator.
+
+The shared Supabase identity verifier checks the durable account state for privileged accounts and accounts carrying the suspension marker. Suspended accounts are denied by authenticated API routes even when they present an access token issued before suspension. Reinstatement removes the marker, lifts the Auth ban, restores the saved roles, and requires the user to refresh or sign in again to receive updated claims.
+
+Supabase access tokens are stateless JWTs. A ban does not retroactively invalidate an access token already issued, and the Auth Admin user-update endpoint does not provide a user-ID-only operation to revoke every existing session. Refresh-token/session revocation therefore is not claimed here. The application-level state check denies requests through the shared API identity verifier immediately; an outstanding JWT can still be accepted by other Supabase services until expiry unless those services independently enforce the account state. See the [Supabase user management guidance](https://supabase.com/docs/guides/auth/managing-user-data) and [session guidance](https://supabase.com/docs/guides/auth/sessions).
+
+The Auth update and PostgreSQL transition are separate systems. If Supabase succeeds but PostgreSQL fails to commit, the account is left in a fail-closed or partially updated state and requires operator reconciliation before retrying. The migration must be applied before enabling these endpoints. No live account changes or migration execution are part of this implementation.
