@@ -5,6 +5,8 @@ import { AlertCircle, FileUp, ShieldAlert } from "lucide-react";
 type ArtifactRecord = {
   dataset_id: string;
   original_filename: string;
+  profile: string;
+  profile_report?: { status: string; profile_label: string; blocking_issues: string[]; unverified_declarations: string[]; checks: Array<{check:string;status:string}> };
   source_name: string;
   source_version: string;
   file_size_bytes: number;
@@ -26,6 +28,7 @@ export default function DataArtifactIntakeWorkbench() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [profile, setProfile] = useState("generic");
 
   useEffect(() => {
     let active = true;
@@ -68,7 +71,7 @@ export default function DataArtifactIntakeWorkbench() {
     </div>
     <div className="quality-caveat"><ShieldAlert size={17}/><span>CSV checks cover basic structure. TIFF checks confirm the container signature only. Neither check proves scientific suitability, source authenticity or analytical readiness.</span></div>
     <form className="quality-form" onSubmit={submit}>
-      <div className="quality-form-section"><h3>File and dataset identity</h3><div className="quality-fields">
+      <div className="quality-form-section"><h3>File and dataset identity</h3><div className="quality-fields">\n        <label>Dataset validation profile<select name="profile" value={profile} onChange={event => setProfile(event.target.value)}><option value="generic">Generic structure review</option><option value="worldpop_population_raster">WorldPop population raster</option><option value="worldpop_population_table">WorldPop population table</option><option value="landsat_lst_raster">Landsat surface-temperature raster</option><option value="landsat_scene_table">Landsat scene inventory table</option></select></label>
         <label>Dataset ID<input name="dataset_id" required maxLength={120} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,119}" placeholder="e.g. worldpop-blantyre-2025"/></label>
         <label className="quality-field-wide">CSV or GeoTIFF file<input name="file" type="file" accept=".csv,.tif,.tiff,text/csv,image/tiff" required/></label>
       </div></div>
@@ -79,18 +82,25 @@ export default function DataArtifactIntakeWorkbench() {
         <label className="quality-field-wide">Source URL<input name="source_url" type="url" required placeholder="https://..."/></label>
         <label className="quality-field-wide">Intended use<input name="intended_use" required maxLength={500}/></label>
       </div></div>
+      {profile !== "generic" && <div className="quality-form-section"><h3>Dataset-specific declarations</h3><p>Enter metadata from the source documentation or original sidecar. Declarations are recorded but not treated as verified raster properties.</p><div className="quality-fields">
+        {(profile.startsWith("worldpop_")) && <><label>Source product<input name="source_product" defaultValue="WorldPop Global2 R2025A"/></label><label>Data year<input name="data_year" inputMode="numeric" placeholder="2025"/></label></>}
+        {profile === "worldpop_population_raster" && <><label>Spatial resolution<select name="spatial_resolution" defaultValue=""><option value="">Select resolution</option><option value="100m">100 m</option><option value="1km">1 km</option></select></label><label>Raster variable<input name="raster_variable" defaultValue="population"/></label><label>Units<input name="units" defaultValue="people_per_cell"/></label><label>NoData value<input name="nodata_value" placeholder="-99999"/></label><label className="quality-field-wide">Source boundary SHA-256<input name="boundary_sha256" placeholder="64 hexadecimal characters"/></label></>}
+        {profile === "worldpop_population_table" && <label>Population type<input name="population_type" placeholder="Total population, age/sex layer, etc."/></label>}
+        {profile === "landsat_lst_raster" && <><label>Source product<input name="source_product" defaultValue="Landsat Collection 2 Level-2"/></label><label>Scene ID<input name="scene_id"/></label><label>Acquisition date<input name="acquired_at" type="date"/></label><label>Platform<input name="platform" placeholder="Landsat 8 or Landsat 9"/></label><label>Raster variable<input name="raster_variable" defaultValue="surface_temperature"/></label><label>Units<select name="units" defaultValue=""><option value="">Select units</option><option value="scaled_dn">Scaled DN</option><option value="kelvin">Kelvin</option><option value="degrees_celsius">Degrees Celsius</option></select></label><label>QA assets<input name="qa_assets" placeholder="qa_pixel, qa_radsat, st_qa"/></label><label className="quality-field-wide">Source boundary SHA-256<input name="boundary_sha256" placeholder="64 hexadecimal characters"/></label></>}
+        {profile === "landsat_scene_table" && <><label>Source product<input name="source_product" defaultValue="Landsat Collection 2 Level-2"/></label><label>STAC collection<input name="stac_collection" defaultValue="landsat-c2-l2"/></label></>}
+      </div></div>}
       <div className="quality-submit-row"><span>CSV / GeoTIFF · maximum 50 MiB · HTTPS source required</span><button type="submit" disabled={busy}>{busy ? "Inspecting and storing…" : "Inspect and upload file"}</button></div>
     </form>
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {report && <div className="quality-report" aria-live="polite">
       <div className="quality-report-title"><div><span className="quality-eyebrow">FILE INSPECTION RESULT</span><h3>{report.original_filename}</h3><p>{report.dataset_id} · {report.file_size_bytes.toLocaleString()} bytes · {String(report.inspection.format ?? "file")}</p></div><span className="quality-gate">{report.decision_gate === "hold" ? "Hold for correction" : "Independent review required"}</span></div>
-      <div className="quality-limitations"><strong>SHA-256 checksum</strong><p><code>{report.sha256}</code></p><strong>Inspection summary</strong><pre>{JSON.stringify(report.inspection, null, 2)}</pre><strong>Validation boundaries</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
+      <div className="quality-limitations"><strong>SHA-256 checksum</strong><p><code>{report.sha256}</code></p><strong>Dataset profile</strong><p>{report.profile_report?.profile_label}: {report.profile_report?.status ?? "not reported"}</p>{report.profile_report?.blocking_issues?.length ? <ul>{report.profile_report.blocking_issues.map(item => <li key={item}>{item}</li>)}</ul> : null}<strong>Inspection summary</strong><pre>{JSON.stringify(report.inspection, null, 2)}</pre><strong>Validation boundaries</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
     </div>}
     <div className="geojson-inventory">
       <div className="geojson-inventory-heading"><div><span className="quality-eyebrow">PERSISTED INTAKE REGISTER</span><h3>Uploaded raster and tabular files</h3><p>Stored checksums are recomputed whenever the inventory loads.</p></div><span>{records.length} records</span></div>
       {records.length === 0 && <p className="geojson-inventory-empty">No raster or tabular files have been uploaded.</p>}
       {records.map(item => <article className="geojson-inventory-item" key={item.dataset_id}>
-        <div className="geojson-inventory-item-main"><strong>{item.dataset_id}</strong><span>{item.original_filename} · {item.file_size_bytes.toLocaleString()} bytes</span><small>{item.source_name} · Version: {item.source_version}</small></div>
+        <div className="geojson-inventory-item-main"><strong>{item.dataset_id}</strong><span>{item.original_filename} · {item.profile} · {item.file_size_bytes.toLocaleString()} bytes</span><small>{item.source_name} · Version: {item.source_version}</small></div>
         <div className="geojson-inventory-item-status"><span>{item.integrity_status === "stored_bytes_match" ? "Stored checksum matches" : item.integrity_status === "stored_file_missing" ? "Stored file missing" : "Checksum mismatch"}</span><code>{item.sha256.slice(0, 12)}…</code></div>
         <small className="geojson-inventory-date">{new Date(item.inspected_at_utc).toLocaleString()}</small>
       </article>)}
