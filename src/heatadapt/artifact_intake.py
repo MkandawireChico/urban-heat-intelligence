@@ -224,12 +224,12 @@ def validate_dataset_profile(
                               [raster.get("width"), raster.get("height")], "positive width and height")
         check_raster_metadata("numeric_band_types", bool(raster.get("dtypes")) and all(dtype.startswith(("int", "uint", "float")) for dtype in raster.get("dtypes", [])),
                               raster.get("dtypes"), "numeric raster bands")
-        worldpop_geographic = profile == "worldpop_population_raster" and bool(raster.get("crs_is_geographic"))
+        geographic_native_grid = profile in {"worldpop_population_raster", "worldcover_class_raster"} and bool(raster.get("crs_is_geographic"))
         projected_metres = bool(raster.get("crs_is_projected")) and str(raster.get("crs_linear_units", "")).casefold() in {"metre", "meter", "metres", "meters"}
-        check_raster_metadata("compatible_crs_units", projected_metres or worldpop_geographic,
+        check_raster_metadata("compatible_crs_units", projected_metres or geographic_native_grid,
                               {"projected": raster.get("crs_is_projected"), "geographic": raster.get("crs_is_geographic"),
                                "linear_units": raster.get("crs_linear_units")},
-                              "projected metre CRS, or geographic CRS for native WorldPop grids")
+                              "projected metre CRS, or geographic CRS for native WorldPop and ESA WorldCover grids")
         transform = raster.get("transform", [])
         valid_transform = (
             len(transform) == 6 and all(math.isfinite(value) for value in transform)
@@ -386,10 +386,13 @@ def validate_dataset_profile(
             check_raster_metadata("single_classification_band", raster.get("band_count") == 1, raster.get("band_count"), "1 classification band")
             check_raster_metadata("integer_class_codes", bool(raster.get("dtypes")) and all(dtype.startswith(("int", "uint")) for dtype in raster.get("dtypes", [])),
                                   raster.get("dtypes"), "integer raster band")
-            actual = raster.get("resolution", [])
-            if len(actual) == 2:
-                check_raster_metadata("worldcover_10m_resolution", all(abs(value - 10.0) <= 0.5 for value in actual),
-                                      actual, "10 m (±0.5 m)")
+            actual = raster.get("resolution_metres_approx") if raster.get("crs_is_geographic") else raster.get("resolution")
+            tolerance = 0.15 if raster.get("crs_is_geographic") else 0.05
+            if isinstance(actual, list) and len(actual) == 2:
+                check_raster_metadata("worldcover_10m_resolution",
+                                      all(abs(value - 10.0) <= 10.0 * tolerance for value in actual),
+                                      {"metres_approx": actual, "crs_is_geographic": raster.get("crs_is_geographic")},
+                                      f"10 m (±{int(tolerance * 100)}%; geodesic estimate for geographic CRS)")
         boundary_hash = declarations.get("boundary_sha256", "").strip()
         if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
             issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
