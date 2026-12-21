@@ -558,6 +558,8 @@ def test_geojson_intake_inventory_lists_pending_records_only(monkeypatch, tmp_pa
     assert payload["records"][0]["dataset_id"] == "blantyre-wards-test"
     assert payload["records"][0]["intake_status"] == "uploaded_pending_review"
     assert payload["records"][0]["catalogue_promoted"] is False
+    assert payload["records"][0]["integrity_status"] == "stored_bytes_match"
+    assert payload["records"][0]["source_version"] == "2026-12-01 release 1"
 
 
 def test_unified_data_quality_api_requires_all_seven_reviewed_categories() -> None:
