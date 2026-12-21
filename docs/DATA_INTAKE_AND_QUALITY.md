@@ -385,6 +385,6 @@ Comparison outcomes are deliberately distinct:
 - `reprojection_required`: different CRSs.
 - `hold_*`: missing or invalid CRS/transform metadata.
 
-The result records both CRS values, pixel resolutions, affine transforms, origin offsets when relevant, and the next required preparation step. The API does not reproject, resample, snap, aggregate or combine raster values. Different native resolutions are not treated as a failed source dataset; they require an explicit target grid and resampling method before cell-wise analysis.
+The result records both CRS values, pixel resolutions, affine transforms, origin offsets when relevant, and the next required preparation step. It also records raster dimensions, full bounds, and the intersection of the two raster extents. A matching pixel lattice with disjoint extents is reported separately as `grid_aligned_no_overlap`. The API does not reproject, resample, snap, aggregate or combine raster values. Different native resolutions are not treated as a failed source dataset; they require an explicit target grid and resampling method before cell-wise analysis.
 
 Grid alignment alone does not establish equivalent units, temporal comparability, matching NoData masks, calibration, pixel semantics or scientific validity. The comparison is a preparation gate, not permission to combine indicators.
