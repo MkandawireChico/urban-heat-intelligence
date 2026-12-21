@@ -1076,7 +1076,7 @@ def transition_account_state_with_auth_update(
                        changed_by = %s, changed_at = now(),
                        reinstated_by = CASE WHEN %s = 'active' THEN %s ELSE NULL END,
                        reinstated_at = CASE WHEN %s = 'active' THEN now() ELSE NULL END,
-                       roles_before_suspension = CASE WHEN %s = 'active' THEN '[]'::jsonb ELSE roles_before_suspension END,
+                       roles_before_suspension = CASE WHEN %s = 'suspended' THEN %s::jsonb WHEN %s = 'active' THEN '[]'::jsonb ELSE roles_before_suspension END,
                        version = version + 1
                  WHERE auth_subject = %s
                 RETURNING auth_subject, normalized_email, status, reason,
@@ -1084,7 +1084,7 @@ def transition_account_state_with_auth_update(
                           roles_before_suspension, version
                 """,
                 (normalized_email, status, reason.strip(), actor_subject,
-                 status, actor_subject, status, status, subject),
+                 status, actor_subject, status, status, Jsonb(restore_roles), status, subject),
             ).fetchone()
 
         _insert_audit(
