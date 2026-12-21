@@ -19,7 +19,10 @@
       "binary_download_status": "pending",
       "file_sha256": null,
       "raster_validation_status": "not_run",
-      "notes": "Official Hub record confirms a 100 m 2024 product and lists an approximately 27.73 MB GeoTIFF. Binary retrieval failed in the current environment because data.worldpop.org DNS resolution failed. Do not represent as acquired or raster-validated. Coverage script checks against the provisional World Bank 2018 Blantyre bounding box only."
+      "notes": "WorldPop Hub record and direct download target were rechecked on 2026-12-21. The Hub confirms the 2024 constrained 100 m GeoTIFF, 27.73 MB listing, R2025A v1 alpha release, EPSG:4326, 3-arc-second grid, DOI 10.5258/SOTON/WP00839 and CC BY 4.0. The binary could not be retrieved in the current web execution environment, so no file checksum or raster statistics are claimed. The acquisition script now supports direct download with retries or browser download followed by local validation using --input-file. Coverage validation remains against the provisional World Bank 2018 bounding box only.",
+      "discovery_status": "official_product_reconfirmed_binary_download_pending",
+      "acquisition_script": "scripts/acquire_worldpop_malawi_2024.py",
+      "documentation": "docs/WORLDPOP_2024_ACQUISITION.md"
     },
     {
       "dataset_id": "usgs-landsat-8-9-c2-l2-blantyre-2025-09-01_2025-11-30",
