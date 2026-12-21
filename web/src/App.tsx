@@ -11,6 +11,7 @@ import ScenarioWorkbench from "./ScenarioWorkbench";
 import EvidenceLibrary from "./EvidenceLibrary";
 import DataQualityWorkbench from "./DataQualityWorkbench";
 import DataArtifactIntakeWorkbench from "./DataArtifactIntakeWorkbench";
+import ReviewerAccessAdmin from "./ReviewerAccessAdmin";
 import EquityAssessmentWorkbench from "./EquityAssessmentWorkbench";
 import DecisionLogWorkbench from "./DecisionLogWorkbench";
 import InterventionMonitoringWorkbench from "./InterventionMonitoringWorkbench";
@@ -38,6 +39,7 @@ const navItems: NavItem[] = [
   { label: "Monitoring", path: "/monitoring", icon: Activity, group: "GOVERNANCE" },
   { label: "Data sources", path: "/data", icon: Database, group: "GOVERNANCE" },
   { label: "Methodology", path: "/methodology", icon: ClipboardList, group: "GOVERNANCE" },
+  { label: "Reviewer access", path: "/admin/reviewers", icon: ShieldCheck, group: "ADMINISTRATION" },
 ];
 const pageCopy: Record<string, { eyebrow: string; title: string; description: string; icon: typeof Activity }> = {
   "/heat-exposure": { eyebrow: "SPATIAL ANALYSIS", title: "Heat & exposure", description: "Explore heat-related indicators alongside population and neighbourhood context.", icon: ThermometerSun },
@@ -360,13 +362,14 @@ function WorkspacePage({ path }: { path: string }) {
   </div>;
 }
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const groups = ["WORKSPACE", "PLANNING", "GOVERNANCE"];
+  const groups = ["WORKSPACE", "PLANNING", "GOVERNANCE", "ADMINISTRATION"];
+  const { isPlatformAdmin } = useAuth();
   return <>
     {open && <button className="mobile-backdrop" aria-label="Close navigation" onClick={onClose}/>}
     <aside className={open ? "sidebar sidebar--open" : "sidebar"}>
       <div className="brand"><div className="brand-mark"><ThermometerSun size={20}/></div><div className="brand-copy"><strong>Urban Heat</strong><span>INTELLIGENCE</span></div><button className="sidebar-close" onClick={onClose} aria-label="Close menu"><X size={18}/></button></div>
       <div className="city-switcher"><div className="city-avatar">B</div><div><strong>Blantyre</strong><span>Malawi · Study area</span></div><ChevronDown size={15}/></div>
-      <nav className="side-nav" aria-label="Main navigation">{groups.map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{navItems.filter(item => item.group === group).map(item => {const Icon = item.icon;return <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onClose} className={({isActive}) => isActive ? "nav-link nav-link--active" : "nav-link"}><Icon size={17}/><span>{item.label}</span>{item.path === "/data" && <span className="nav-indicator"/>}</NavLink>})}</div>)}</nav>
+      <nav className="side-nav" aria-label="Main navigation">{groups.map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{navItems.filter(item => item.group === group && (group !== "ADMINISTRATION" || isPlatformAdmin)).map(item => {const Icon = item.icon;return <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onClose} className={({isActive}) => isActive ? "nav-link nav-link--active" : "nav-link"}><Icon size={17}/><span>{item.label}</span>{item.path === "/data" && <span className="nav-indicator"/>}</NavLink>})}</div>)}</nav>
       <div className="sidebar-bottom"><div className="support-card"><div className="support-icon"><Sparkles size={16}/></div><strong>Planning with evidence</strong><p>Transparent methods. Local context. Equitable decisions.</p><NavLink to="/methodology" onClick={onClose}>Explore methodology <ChevronRight size={13}/></NavLink></div><div className="profile-row"><div className="profile-avatar">UH</div><div><strong>Research workspace</strong><span>Development environment</span></div><Settings2 size={16}/></div></div>
     </aside>
   </>;
@@ -432,7 +435,7 @@ function App() {
     <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)}/>
     <main className="main-area">
       <header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Search size={15}/><input aria-label="Search workspace" placeholder="Search workspace" value={search} onChange={e => setSearch(e.target.value)}/><kbd>⌘ K</kbd></label><span className="topbar-divider"/><button className="help-button" aria-label="Help centre coming soon" title="Help centre coming soon" disabled><CircleHelp size={18}/></button><AuthControls/></div></header>
-      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={<WorkspacePage path={path}/>}/>)}</Routes></div>
+      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<ReviewerAccessAdmin/>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={<WorkspacePage path={path}/>}/>)}</Routes></div>
       <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> DEVELOPMENT BUILD</span><span><span className="footer-status-dot"/> Geospatial processing pipeline pending</span></footer>
     </main>
   </div>;
