@@ -25,7 +25,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
-from heatadapt.artifact_intake import PROFILES, compare_raster_grids, inspect_artifact, validate_dataset_profile
+from heatadapt.artifact_intake import (PROFILES, compare_raster_grids, compare_raster_validity_support, inspect_artifact, validate_dataset_profile)
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import (
     UnifiedAssessmentError,
@@ -1831,10 +1831,21 @@ async def intake_data_artifact(
                     if not isinstance(reference_metadata, dict):
                         excluded_references += 1
                         continue
+                    comparison = compare_raster_grids(inspection["raster_metadata"], reference_metadata)
+                    if comparison.get("grid_aligned") and comparison.get("spatial_overlap", True):
+                        try:
+                            comparison["validity_support"] = compare_raster_validity_support(
+                                raw, reference_file.read_bytes()
+                            )
+                        except Exception as error:
+                            comparison["validity_support"] = {
+                                "status": "hold_comparison_error",
+                                "reason": type(error).__name__,
+                            }
                     comparisons.append({
                         "dataset_id": reference_manifest.get("dataset_id"),
                         "profile": reference_profile,
-                        **compare_raster_grids(inspection["raster_metadata"], reference_metadata),
+                        **comparison,
                     })
                 except (OSError, ValueError, TypeError, AttributeError):
                     excluded_references += 1
