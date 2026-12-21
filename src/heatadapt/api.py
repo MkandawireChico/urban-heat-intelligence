@@ -559,13 +559,14 @@ class DataQualityAssessmentResponse(BaseModel):
 
 
 class GeoJSONIntakeListItem(BaseModel):
-    """Persisted upload manifest summary; no claim of verification or approval."""
+    """Persisted upload manifest and current stored-byte integrity result."""
 
     dataset_id: str
     original_filename: str
     stored_filename: str
     file_size_bytes: int
     sha256: str
+    source_version: str = "not_recorded"
     source_name: str
     source_url: str
     licence: str
@@ -573,6 +574,7 @@ class GeoJSONIntakeListItem(BaseModel):
     inspected_at_utc: str
     intake_status: Literal["uploaded_pending_review"]
     catalogue_promoted: Literal[False]
+    integrity_status: Literal["stored_bytes_match", "stored_file_missing", "stored_bytes_mismatch"]
 
 
 class GeoJSONIntakeListResponse(BaseModel):
@@ -591,8 +593,9 @@ class GeoJSONIntakeResponse(BaseModel):
     stored_filename: str
     file_size_bytes: int
     sha256: str
+    source_version: str
     feature_count: int
-    geometry_types: list[str]
+    geometry_types: list[str>
     bounds_wgs84: tuple[float, float, float, float]
     unique_id_count: int
     missing_id_count: int
@@ -605,6 +608,7 @@ class GeoJSONIntakeResponse(BaseModel):
     licence: str
     intended_use: str
     inspected_at_utc: str
+    stored_bytes_verified: Literal[True] = True
     authority_confirmed: Literal[False] = False
     catalogue_promoted: Literal[False] = False
     limitations: list[str]
@@ -1667,6 +1671,29 @@ def list_geojson_intake() -> GeoJSONIntakeListResponse:
         for manifest_path in sorted(INTAKE_STORAGE_PATH.glob("*.json")):
             try:
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                if not isinstance(manifest, dict):
+                    raise ValueError("Intake manifest must be an object")
+                stored_filename = manifest.get("stored_filename")
+                expected_digest = manifest.get("sha256")
+                if (
+                    not isinstance(stored_filename, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}\\.geojson", stored_filename)
+                    or not isinstance(expected_digest, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", expected_digest)
+                    or stored_filename != f"{expected_digest}.geojson"
+                ):
+                    raise ValueError("Intake manifest contains an unsafe stored-file reference")
+                stored_path = INTAKE_STORAGE_PATH / stored_filename
+                if not stored_path.is_file():
+                    integrity_status = "stored_file_missing"
+                else:
+                    actual_digest = hashlib.sha256(stored_path.read_bytes()).hexdigest()
+                    integrity_status = (
+                        "stored_bytes_match" if actual_digest == expected_digest
+                        else "stored_bytes_mismatch"
+                    )
+                manifest.setdefault("source_version", "not_recorded")
+                manifest["integrity_status"] = integrity_status
                 records.append(GeoJSONIntakeListItem.model_validate(manifest))
             except (OSError, ValueError) as error:
                 raise HTTPException(
@@ -1694,6 +1721,7 @@ async def intake_geojson(
     source_name: Annotated[str, Form(min_length=1, max_length=200)],
     source_url: Annotated[str, Form(min_length=12, max_length=2048)],
     licence: Annotated[str, Form(min_length=1, max_length=120)],
+    source_version: Annotated[str, Form(min_length=1, max_length=200)],
     intended_use: Annotated[str, Form(min_length=1, max_length=500)],
     id_field: Annotated[str, Form(max_length=120)] = "source_id",
     name_field: Annotated[str, Form(max_length=120)] = "ward_name",
@@ -1754,6 +1782,7 @@ async def intake_geojson(
         "stored_filename": stored_filename,
         "file_size_bytes": inspection.file_size_bytes,
         "sha256": inspection.sha256,
+        "source_version": source_version.strip(),
         "source_name": source_name.strip(),
         "source_url": source_url,
         "licence": licence.strip(),
@@ -1764,15 +1793,53 @@ async def intake_geojson(
         "intake_status": "uploaded_pending_review",
         "catalogue_promoted": False,
     }
+    temporary_file: Path | None = None
+    temporary_manifest: Path | None = None
     try:
-        stored_path.write_bytes(raw)
-        metadata_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=INTAKE_STORAGE_PATH, prefix=".intake-", suffix=".tmp", delete=False
+        ) as handle:
+            temporary_file = Path(handle.name)
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        stored_digest = hashlib.sha256(temporary_file.read_bytes()).hexdigest()
+        if stored_digest != inspection.sha256:
+            raise OSError("Stored upload checksum does not match the inspected upload")
+        if stored_path.exists():
+            raise HTTPException(status_code=409, detail="Identical file content has already been ingested")
+        os.replace(temporary_file, stored_path)
+        temporary_file = None
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=INTAKE_STORAGE_PATH,
+            prefix=".manifest-", suffix=".tmp", delete=False
+        ) as handle:
+            temporary_manifest = Path(handle.name)
+            handle.write(json.dumps(manifest, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        with metadata_path.open("x", encoding="utf-8") as handle:
+            handle.write(temporary_manifest.read_text(encoding="utf-8"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary_manifest.unlink(missing_ok=True)
+        temporary_manifest = None
+    except HTTPException:
+        if temporary_file is not None:
+            temporary_file.unlink(missing_ok=True)
+        if temporary_manifest is not None:
+            temporary_manifest.unlink(missing_ok=True)
+        raise
     except OSError as error:
+        if temporary_file is not None:
+            temporary_file.unlink(missing_ok=True)
+        if temporary_manifest is not None:
+            temporary_manifest.unlink(missing_ok=True)
         stored_path.unlink(missing_ok=True)
         metadata_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=500,
-            detail="Unable to persist the intake record",
+            detail="Unable to persist and verify the intake record",
         ) from error
 
     has_identifier_issues = bool(
@@ -1805,6 +1872,7 @@ async def intake_geojson(
         stored_filename=stored_filename,
         file_size_bytes=inspection.file_size_bytes,
         sha256=inspection.sha256,
+        source_version=source_version.strip(),
         feature_count=inspection.feature_count,
         geometry_types=list(inspection.geometry_types),
         bounds_wgs84=inspection.bounds_wgs84,
