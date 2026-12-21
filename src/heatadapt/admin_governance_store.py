@@ -972,3 +972,133 @@ def accept_invitation(
             details={"invitation_id": str(current["invitation_id"]), "roles": roles},
         )
     return dict(row)
+
+
+def get_account_state(auth_subject: str) -> dict[str, Any]:
+    """Return an account's durable governance state, defaulting to active version zero."""
+    _require_storage()
+    with _connect() as connection:
+        row = connection.execute(
+            """
+            SELECT auth_subject, normalized_email, status, reason, changed_by,
+                   changed_at, reinstated_by, reinstated_at,
+                   roles_before_suspension, version
+              FROM uhi.admin_account_states
+             WHERE auth_subject = %s
+            """,
+            (auth_subject,),
+        ).fetchone()
+    if row is None:
+        return {
+            "auth_subject": auth_subject,
+            "status": "active",
+            "roles_before_suspension": [],
+            "version": 0,
+        }
+    return dict(row)
+
+
+def transition_account_state_with_auth_update(
+    auth_subject: str,
+    *,
+    email: str,
+    status: str,
+    actor_subject: str,
+    reason: str,
+    roles_before_suspension: list[str],
+    update_auth: Callable[[str, list[str]], None],
+    expected_version: int,
+    request_id: str | None = None,
+) -> dict[str, Any]:
+    """Coordinate a Supabase account ban/role change with a locked audited DB transition.
+
+    Supabase Auth and PostgreSQL are separate systems. A database commit failure
+    after the Auth callback succeeds requires operator reconciliation.
+    """
+    _require_storage()
+    if status not in ACCOUNT_STATES:
+        raise ValueError("Account state is invalid")
+    if len(reason.strip()) < 10:
+        raise ValueError("A reason of at least 10 characters is required")
+    subject = auth_subject.strip()
+    normalized_email = email.strip().lower()
+    roles = sorted(set(roles_before_suspension))
+    allowed_roles = {"artifact_reviewer", "artifact_approver", "platform_admin"}
+    if not subject or not normalized_email or not roles or not set(roles).issubset(allowed_roles):
+        raise ValueError("A valid administrator account and its existing roles are required")
+
+    with _connect() as connection:
+        current = connection.execute(
+            "SELECT * FROM uhi.admin_account_states WHERE auth_subject = %s FOR UPDATE",
+            (subject,),
+        ).fetchone()
+        current_status = current["status"] if current else "active"
+        current_version = current["version"] if current else 0
+        if current_version != expected_version:
+            raise AdminGovernanceConflict("Account state version does not match")
+        if current_status == status:
+            raise AdminGovernanceConflict("Account is already in the requested state")
+
+        if status == "suspended":
+            if current_status != "active":
+                raise AdminGovernanceConflict("Only active accounts can be suspended")
+            restore_roles = roles
+            update_auth("suspended", [])
+        else:
+            if current is None or current_status != "suspended":
+                raise AdminGovernanceConflict("Only suspended accounts can be reinstated")
+            saved_roles = current.get("roles_before_suspension") or []
+            if not saved_roles or not set(saved_roles).issubset(allowed_roles):
+                raise AdminGovernanceConflict("Saved account roles are missing or invalid")
+            restore_roles = sorted(set(saved_roles))
+            update_auth("active", restore_roles)
+
+        if current is None:
+            row = connection.execute(
+                """
+                INSERT INTO uhi.admin_account_states
+                    (auth_subject, normalized_email, status, reason, changed_by,
+                     roles_before_suspension)
+                VALUES (%s, %s, 'suspended', %s, %s, %s)
+                RETURNING auth_subject, normalized_email, status, reason,
+                          changed_by, changed_at, reinstated_by, reinstated_at,
+                          roles_before_suspension, version
+                """,
+                (subject, normalized_email, reason.strip(), actor_subject, Jsonb(restore_roles)),
+            ).fetchone()
+        else:
+            row = connection.execute(
+                """
+                UPDATE uhi.admin_account_states
+                   SET normalized_email = %s, status = %s, reason = %s,
+                       changed_by = %s, changed_at = now(),
+                       reinstated_by = CASE WHEN %s = 'active' THEN %s ELSE NULL END,
+                       reinstated_at = CASE WHEN %s = 'active' THEN now() ELSE NULL END,
+                       roles_before_suspension = CASE WHEN %s = 'active' THEN '[]'::jsonb ELSE roles_before_suspension END,
+                       version = version + 1
+                 WHERE auth_subject = %s
+                RETURNING auth_subject, normalized_email, status, reason,
+                          changed_by, changed_at, reinstated_by, reinstated_at,
+                          roles_before_suspension, version
+                """,
+                (normalized_email, status, reason.strip(), actor_subject,
+                 status, actor_subject, status, status, subject),
+            ).fetchone()
+
+        _insert_audit(
+            connection,
+            actor_subject=actor_subject,
+            action=f"administrator_account_{status}",
+            outcome="succeeded",
+            target_subject=subject,
+            target_email=normalized_email,
+            reason=reason.strip(),
+            request_id=request_id,
+            details={
+                "version": row["version"],
+                "roles": restore_roles,
+                "auth_ban_applied": status == "suspended",
+            },
+        )
+    return dict(row)
+
