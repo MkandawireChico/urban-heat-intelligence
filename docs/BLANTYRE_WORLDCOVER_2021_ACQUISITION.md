@@ -20,8 +20,7 @@ The following implementation already exists:
 
 - `src/heatadapt/worldcover.py`: STAC tile discovery and expected tile asset references.
 - `src/heatadapt/worldcover_processing.py`: tile download, checksum manifest, mosaic, clipping and class-area summaries.
-- `scripts/discover_worldcover.py`: discovery entry point.
-- `heatadapt-discover-worldcover`: installed command.
+- `heatadapt-discover-worldcover`: installed discovery command.
 - `heatadapt-download-worldcover`: tile downloader.
 - `heatadapt-clip-worldcover`: mosaic and boundary clipping.
 - `heatadapt-compile-worldcover`: geodesic area summaries.
@@ -50,7 +49,7 @@ python -m pip install -e ".[geo]"
 ## Step 1: discover intersecting tiles
 
 ```powershell
-python scripts/discover_worldcover.py --boundary data/boundaries/processed/blantyre_city_2018.geojson --year 2021 --limit 100 --output data/raw/worldcover/worldcover_2021_tile_discovery.json
+heatadapt-discover-worldcover --boundary data/boundaries/processed/blantyre_city_2018.geojson --year 2021 --limit 100 --output data/raw/worldcover/worldcover_2021_tile_discovery.json
 ```
 
 The command checks the boundary sidecar and checksum, queries the Planetary Computer STAC collection, and records candidate tile metadata. It does not download the raster.
