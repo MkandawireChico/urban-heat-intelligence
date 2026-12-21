@@ -187,6 +187,7 @@ def validate_dataset_profile(
                 issues.append("Declared boundary checksum does not match the active validated study boundary")
             else:
                 try:
+                    import numpy as np
                     from rasterio.features import geometry_mask, geometry_window
                     from rasterio.io import MemoryFile
                     from rasterio.warp import transform_geom
@@ -244,7 +245,41 @@ def validate_dataset_profile(
                                             overlap_row_start - global_row_start:overlap_row_end - global_row_start,
                                             overlap_col_start - global_col_start:overlap_col_end - global_col_start,
                                         ]
-                                        covered_pixel_count += int(local.sum())
+                                        covered_count = int(local.sum())
+                                        covered_pixel_count += covered_count
+                                        if covered_count:
+                                            overlap_tile = Window(
+                                                overlap_col_start, overlap_row_start,
+                                                overlap_col_end - overlap_col_start,
+                                                overlap_row_end - overlap_row_start,
+                                            )
+                                            values = dataset.read(1, window=overlap_tile, masked=False)
+                                            source_mask = dataset.read_masks(1, window=overlap_tile) > 0
+                                            finite = np.isfinite(values)
+                                            valid = local & source_mask & finite
+                                            nodata_pixel_count += int((local & ~source_mask).sum())
+                                            nonfinite_pixel_count += int((local & source_mask & ~finite).sum())
+                                            valid_count = int(valid.sum())
+                                            valid_data_pixel_count += valid_count
+                                            if valid_count:
+                                                valid_values = values[valid]
+                                                local_min = float(valid_values.min())
+                                                local_max = float(valid_values.max())
+                                                observed_minimum = local_min if observed_minimum is None else min(observed_minimum, local_min)
+                                                observed_maximum = local_max if observed_maximum is None else max(observed_maximum, local_max)
+                                                if profile == "worldpop_population_raster":
+                                                    invalid_value_pixel_count += int((valid_values < 0).sum())
+                                                elif profile == "sentinel2_ndvi_raster":
+                                                    invalid_value_pixel_count += int(((valid_values < -1.0) | (valid_values > 1.0)).sum())
+                                                elif profile == "worldcover_class_raster":
+                                                    allowed = np.isin(valid_values, [10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100])
+                                                    invalid_value_pixel_count += int((~allowed).sum())
+                                                elif profile == "landsat_lst_raster":
+                                                    units = declarations.get("units", "").strip().casefold()
+                                                    if units == "degrees_celsius":
+                                                        invalid_value_pixel_count += int(((valid_values < -50.0) | (valid_values > 80.0)).sum())
+                                                    elif units == "kelvin":
+                                                        invalid_value_pixel_count += int(((valid_values < 223.15) | (valid_values > 353.15)).sum())
                             pixel_coverage = (
                                 covered_pixel_count / boundary_pixel_count
                                 if boundary_pixel_count else 0.0
@@ -255,6 +290,30 @@ def validate_dataset_profile(
                                 max(0, raster_row_end - raster_row_start),
                             )
                             overlap_bounds = dataset.window_bounds(overlap) if covered_pixel_count else None
+                    check_raster_metadata(
+                        "boundary_valid_data_pixels",
+                        valid_data_pixel_count > 0,
+                        {
+                            "valid_data_pixel_count": valid_data_pixel_count,
+                            "nodata_pixel_count": nodata_pixel_count,
+                            "nonfinite_pixel_count": nonfinite_pixel_count,
+                            "minimum": observed_minimum,
+                            "maximum": observed_maximum,
+                            "dataset_nodata": profile_nodata,
+                        },
+                        "at least one finite, non-NoData pixel inside the study boundary",
+                    )
+                    check_raster_metadata(
+                        "profile_pixel_value_domain",
+                        invalid_value_pixel_count == 0,
+                        {"invalid_pixel_count": invalid_value_pixel_count, "minimum": observed_minimum, "maximum": observed_maximum},
+                        {
+                            "worldpop_population_raster": "non-negative population values",
+                            "sentinel2_ndvi_raster": "NDVI values between -1 and 1",
+                            "worldcover_class_raster": "ESA WorldCover class codes 10,20,30,40,50,60,70,80,90,95,100",
+                            "landsat_lst_raster": "finite values; physical range checked when units are Celsius or Kelvin",
+                        }[profile],
+                    )
                     check_raster_metadata(
                         "study_boundary_pixel_coverage",
                         boundary_pixel_count > 0 and pixel_coverage >= 0.99,
