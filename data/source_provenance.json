@@ -136,6 +136,84 @@
       "osm_feature_count": null,
       "category_counts": null,
       "notes": "Geofabrik's public Malawi PBF source and ODbL terms were checked on 2026-12-21. No PBF or Blantyre extract was downloaded in this work session. Existing Overpass workflow is a limited tagged-node/way query and excludes relations. Record exact file metadata, checksum, extraction tool/version and validation results at acquisition. Do not treat missing OSM features as real-world absence."
+    },
+    {
+      "provider": "National Spatial Data Center / MASDAP GeoNode catalogue",
+      "licence": "Not specified in catalogue metadata; obtain custodian clarification before reuse or redistribution",
+      "acquisition_status": "catalogue_metadata_verified_binary_and_service_validation_pending",
+      "retrieved_at_utc": null,
+      "file_sha256": null,
+      "local_coverage_validation": "not_run",
+      "dataset_id": "masdap-blantyre-boundary-2019",
+      "title": "blantyre_boundary",
+      "resource_id": "c874a25e-52a1-4fd0-b1a3-49dee9031ce7",
+      "metadata_url": "https://www.masdap.mw/catalogue/csw_to_extra_format/c874a25e-52a1-4fd0-b1a3-49dee9031ce7/blantyre_boundary.html",
+      "publication_date": "2019-01-16",
+      "crs": "EPSG:32736",
+      "extent": [
+        684256.0625,
+        8228404,
+        729506.0625,
+        8302343.5
+      ],
+      "intended_use": "Independent comparison against provisional World Bank boundary; not adopted",
+      "notes": "Metadata does not establish legal authority, currency, ward structure, lineage or positional accuracy. Direct geometry not downloaded."
+    },
+    {
+      "provider": "National Spatial Data Center / MASDAP GeoNode catalogue",
+      "licence": "Not specified in catalogue metadata; obtain custodian clarification before reuse or redistribution",
+      "acquisition_status": "catalogue_metadata_verified_binary_and_service_validation_pending",
+      "retrieved_at_utc": null,
+      "file_sha256": null,
+      "local_coverage_validation": "not_run",
+      "dataset_id": "masdap-srtm-color-relief",
+      "title": "SRTM Color Relief",
+      "resource_id": "4bf92f18-584a-11e3-b58b-12313d0244c1",
+      "metadata_url": "https://www.masdap.mw/catalogue/csw_to_extra_format/4bf92f18-584a-11e3-b58b-12313d0244c1/SRTM%20Color%20Relief.html",
+      "publication_date": "2013-11-28",
+      "resolution": "90 m described in metadata",
+      "crs": "EPSG:4326",
+      "intended_use": "Potential regional terrain context only",
+      "notes": "Metadata describes processed SRTM; original raster, vertical units, void filling and local coverage not verified. Licence unspecified."
+    },
+    {
+      "provider": "National Spatial Data Center / MASDAP GeoNode catalogue",
+      "licence": "Not specified in catalogue metadata; obtain custodian clarification before reuse or redistribution",
+      "acquisition_status": "catalogue_metadata_verified_binary_and_service_validation_pending",
+      "retrieved_at_utc": null,
+      "file_sha256": null,
+      "local_coverage_validation": "not_run",
+      "dataset_id": "masdap-malawi-landcover-2010-scheme-i",
+      "title": "Malawi Landcover 2010 Scheme I",
+      "resource_id": "acf10dec-b97d-11e3-95bc-12313d0244c1",
+      "metadata_url": "https://www.masdap.mw/catalogue/csw_to_extra_format/acf10dec-b97d-11e3-95bc-12313d0244c1/Malawi%20Landcover%202010%20Scheme%20I.html",
+      "publication_date": "2014-04-01",
+      "temporal_extent": "2009-2011 for 2010 epoch",
+      "resolution": "30 m",
+      "crs": "EPSG:32736",
+      "reported_accuracy": {
+        "overall_accuracy_percent": 83.0937,
+        "kappa": 0.7744
+      },
+      "intended_use": "Historical land-cover comparison only",
+      "notes": "Metadata reports product-level accuracy, not Blantyre-specific validation. Raster, class schema, validation sample and licence not verified."
+    },
+    {
+      "provider": "National Spatial Data Center / MASDAP GeoNode catalogue",
+      "licence": "Not specified in catalogue metadata; obtain custodian clarification before reuse or redistribution",
+      "acquisition_status": "catalogue_metadata_verified_binary_and_service_validation_pending",
+      "retrieved_at_utc": null,
+      "file_sha256": null,
+      "local_coverage_validation": "not_run",
+      "dataset_id": "masdap-land-use-land-cover-2016",
+      "title": "Land Use, Land Cover 2016",
+      "resource_id": "cd395340-ae21-11e9-a1cd-0242ac160003",
+      "metadata_url": "https://www.masdap.mw/catalogue/csw_to_extra_format/cd395340-ae21-11e9-a1cd-0242ac160003/Land%20Use%2C%20Land%20Cover%202016.html",
+      "publication_date": "2019-07-24",
+      "reference_year": 2016,
+      "crs": "EPSG:4326",
+      "intended_use": "Historical land-cover comparison only",
+      "notes": "Metadata describes a Sentinel-2 global land-cover-derived layer. Exact source product/version, classification schema, local validation and licence not verified."
     }
   ]
 }
