@@ -16,6 +16,10 @@ PROFILES = {
     "worldpop_population_table": "WorldPop population table",
     "landsat_lst_raster": "Landsat surface-temperature raster",
     "landsat_scene_table": "Landsat scene inventory table",
+    "sentinel2_ndvi_raster": "Sentinel-2 NDVI raster",
+    "sentinel2_ndvi_table": "Sentinel-2 NDVI planning-area table",
+    "worldcover_class_raster": "ESA WorldCover 2021 classification raster",
+    "worldcover_class_table": "ESA WorldCover planning-area class table",
 }
 
 
@@ -156,6 +160,126 @@ def validate_dataset_profile(
         boundary_hash = declarations.get("boundary_sha256", "").strip()
         if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
             issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
+
+    elif profile == "sentinel2_ndvi_raster":
+        if suffix not in {".tif", ".tiff"}:
+            issues.append("Sentinel-2 NDVI profile requires a GeoTIFF")
+        require_declaration("source_product", "Sentinel-2")
+        require_declaration("scene_id")
+        require_declaration("acquired_at")
+        require_declaration("raster_variable", "ndvi")
+        require_declaration("red_asset", "B04")
+        require_declaration("nir_asset", "B08")
+        require_declaration("cloud_mask_asset", "SCL")
+        require_declaration("boundary_sha256")
+        acquired = declarations.get("acquired_at", "").strip()
+        if acquired:
+            try:
+                date.fromisoformat(acquired[:10])
+            except ValueError:
+                issues.append("Sentinel-2 acquired_at must begin with an ISO date")
+        boundary_hash = declarations.get("boundary_sha256", "").strip()
+        if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
+            issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
+
+    elif profile == "worldcover_class_raster":
+        if suffix not in {".tif", ".tiff"}:
+            issues.append("ESA WorldCover classification profile requires a GeoTIFF")
+        require_declaration("source_product", "ESA WorldCover")
+        require_declaration("classification_year", "2021")
+        require_declaration("worldcover_version", "v200")
+        require_declaration("spatial_resolution", "10m")
+        require_declaration("raster_variable", "land_cover_class")
+        require_declaration("class_scheme", "ESA_WorldCover_11_class")
+        require_declaration("boundary_sha256")
+        boundary_hash = declarations.get("boundary_sha256", "").strip()
+        if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
+            issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
+
+    elif profile == "sentinel2_ndvi_table":
+        if suffix != ".csv":
+            issues.append("Sentinel-2 NDVI planning-area profile requires CSV")
+        columns = {str(column).strip().casefold() for column in inspection.get("columns", [])}
+        required = {"planning_area_id", "mean", "median", "p10", "p90", "valid_pixel_count", "polygon_pixel_count", "valid_fraction"}
+        missing = sorted(required - columns)
+        if missing:
+            issues.append(f"NDVI summary is missing columns: {', '.join(missing)}")
+        else:
+            checks.append({"check": "ndvi_summary_columns", "status": "pass", "observed": sorted(required)})
+            dialect = csv.excel
+            try:
+                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
+            except csv.Error:
+                pass
+            reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect)
+            seen: set[str] = set()
+            duplicate_ids = invalid_values = invalid_ranges = 0
+            for row in reader:
+                row = {str(key).strip().casefold(): value for key, value in row.items() if key is not None}
+                area_id = (row.get("planning_area_id") or "").strip()
+                if not area_id or area_id in seen:
+                    duplicate_ids += 1
+                seen.add(area_id)
+                try:
+                    values = {key: float(row.get(key, "")) for key in ("mean", "median", "p10", "p90", "valid_fraction")}
+                    counts = [int(row.get(key, "")) for key in ("valid_pixel_count", "polygon_pixel_count")]
+                    if not all(math.isfinite(value) for value in values.values()):
+                        invalid_values += 1
+                    if any(not -1 <= values[key] <= 1 for key in ("mean", "median", "p10", "p90")) or not 0 <= values["valid_fraction"] <= 1 or counts[0] < 0 or counts[1] < 0 or counts[0] > counts[1]:
+                        invalid_ranges += 1
+                    if values["p10"] > values["median"] or values["median"] > values["p90"]:
+                        invalid_ranges += 1
+                except (ValueError, TypeError):
+                    invalid_values += 1
+            for name, count in (("duplicate_or_missing_planning_area_ids", duplicate_ids), ("invalid_ndvi_values_or_counts", invalid_values), ("ndvi_range_or_quantile_order", invalid_ranges)):
+                checks.append({"check": name, "status": "pass" if count == 0 else "fail", "count": count})
+                if count:
+                    issues.append(f"{count} NDVI rows failed {name}")
+        require_declaration("source_product", "Sentinel-2")
+        require_declaration("index_definition", "(B08-B04)/(B08+B04)")
+        require_declaration("cloud_mask_asset", "SCL")
+
+    elif profile == "worldcover_class_table":
+        if suffix != ".csv":
+            issues.append("ESA WorldCover class summary profile requires CSV")
+        columns = {str(column).strip().casefold() for column in inspection.get("columns", [])}
+        required = {"planning_area_id", "class_code", "class_name", "pixel_count", "area_km2", "area_fraction"}
+        missing = sorted(required - columns)
+        if missing:
+            issues.append(f"WorldCover summary is missing columns: {', '.join(missing)}")
+        else:
+            checks.append({"check": "worldcover_summary_columns", "status": "pass", "observed": sorted(required)})
+            dialect = csv.excel
+            try:
+                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
+            except csv.Error:
+                pass
+            reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect)
+            allowed = {10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100}
+            seen: set[tuple[str, str]] = set()
+            invalid_rows = duplicates = 0
+            for row in reader:
+                row = {str(key).strip().casefold(): value for key, value in row.items() if key is not None}
+                key = ((row.get("planning_area_id") or "").strip(), (row.get("class_code") or "").strip())
+                if not key[0] or key in seen:
+                    duplicates += 1
+                seen.add(key)
+                try:
+                    code = int(key[1])
+                    pixels = int(row.get("pixel_count", ""))
+                    area = float(row.get("area_km2", ""))
+                    fraction = float(row.get("area_fraction", ""))
+                    if code not in allowed or pixels < 0 or not math.isfinite(area) or area < 0 or not math.isfinite(fraction) or not 0 <= fraction <= 1:
+                        invalid_rows += 1
+                except (ValueError, TypeError):
+                    invalid_rows += 1
+            for name, count in (("duplicate_area_class_pairs", duplicates), ("invalid_class_or_area_values", invalid_rows)):
+                checks.append({"check": name, "status": "pass" if count == 0 else "fail", "count": count})
+                if count:
+                    issues.append(f"{count} WorldCover rows failed {name}")
+        require_declaration("source_product", "ESA WorldCover")
+        require_declaration("classification_year", "2021")
+        require_declaration("worldcover_version", "v200")
 
     elif profile == "worldpop_population_table":
         if suffix != ".csv":
