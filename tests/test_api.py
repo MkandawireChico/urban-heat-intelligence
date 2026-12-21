@@ -1268,8 +1268,8 @@ def _boundary_geojson_for_test(*, overlaps: bool = True) -> dict:
     """Return a WGS84 polygon inside or outside the small fixture raster."""
     if overlaps:
         coordinates = [[
-            [500100, 7999900], [500900, 7999900],
-            [500900, 7999100], [500100, 7999100], [500100, 7999900],
+            [500010, 7999990], [500090, 7999990],
+            [500090, 7999910], [500010, 7999910], [500010, 7999990],
         ]]
     else:
         coordinates = [[
