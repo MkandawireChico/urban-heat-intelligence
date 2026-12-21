@@ -336,3 +336,27 @@ The intake profiles include the historical ESA WorldCover 2021 v200 classificati
 - `worldcover_class_table` requires planning-area ID, class code/name, pixel count, area in km² and area fraction. Checks reject unsupported class codes, negative counts/areas, invalid fractions and duplicate area/class pairs.
 
 WorldCover 2021 v200 is a historical classification, not a current land-cover survey. A valid class code or summary table does not confirm local classification accuracy, current vegetation, canopy, shade or cooling. Pixel-area summaries require correct projection, boundary clipping, valid-pixel denominator and treatment of NoData. Raster metadata and pixel values remain uninspected by the lightweight intake endpoint.
+
+
+## GeoTIFF metadata inspection
+
+The artifact intake endpoint now opens TIFF uploads with Rasterio's in-memory reader. The API dependency profile installs Rasterio, so the inspection does not need to write a temporary raster copy. The 50 MiB upload limit remains in force. Intake rejects invalid raster dimensions, zero-band files, more than 64 bands, and rasters exceeding 250 million grid cells.
+
+The stored inspection report records:
+- Driver, width, height, band count and band data types.
+- CRS identifier, whether the CRS is projected, and projected linear units.
+- Bounds and six affine transform coefficients.
+- Pixel resolution in the raster CRS units.
+- Per-band NoData values, scale, offset, descriptions and units.
+- A small allowlist of source identity tags when present.
+- Explicit confirmation that pixel values were not inspected.
+
+Dataset profile checks compare selected metadata against declarations:
+- WorldPop raster: one band, numeric data, declared 100 m or 1 km resolution within 5%, and declared NoData agreement.
+- Landsat surface-temperature raster: one derived surface-temperature band.
+- Sentinel-2 NDVI raster: one floating-point NDVI band.
+- WorldCover raster: one integer classification band and 10 m resolution within 0.5 m.
+
+A mismatch places the profile on hold. Passing metadata checks does not prove correct source provenance, pixel values, calibration, mask application, boundary overlap, grid alignment or analytical suitability. CRS and resolution are expressed in the raster's own coordinate units. Geographic degree grids do not pass projected-metre checks. No pixel blocks are read and no values are rewritten.
+
+If Rasterio is unavailable in a runtime, generic TIFF intake records metadata inspection as unavailable. Dataset-specific raster profiles are held rather than treated as verified. The API install extra includes Rasterio to provide the supported inspection path.
