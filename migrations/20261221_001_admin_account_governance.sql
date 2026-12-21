@@ -278,6 +278,7 @@ BEGIN
             uhi.admin_audit_chain_head
         TO uhi_app;
         GRANT SELECT, INSERT ON uhi.admin_audit_events TO uhi_app;
+        GRANT SELECT ON uhi.admin_audit_chain_head TO uhi_app;
         GRANT USAGE, SELECT ON SEQUENCE uhi.admin_audit_events_event_id_seq TO uhi_app;
         REVOKE UPDATE, DELETE, TRUNCATE ON uhi.admin_audit_events FROM uhi_app;
         REVOKE UPDATE, DELETE, TRUNCATE ON uhi.admin_audit_chain_head FROM uhi_app;
