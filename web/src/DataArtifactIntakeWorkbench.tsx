@@ -6,7 +6,7 @@ type ArtifactRecord = {
   dataset_id: string;
   original_filename: string;
   profile: string;
-  profile_report?: { status: string; profile_label: string; blocking_issues: string[]; unverified_declarations: string[]; checks: Array<{check:string;status:string}> };
+  profile_report?: { status: string; profile_label: string; blocking_issues: string[]; unverified_declarations: string[]; checks: Array<{check:string;status:string;observed?:unknown;expected?:string}> };
   source_name: string;
   source_version: string;
   file_size_bytes: number;
@@ -99,7 +99,7 @@ export default function DataArtifactIntakeWorkbench() {
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {report && <div className="quality-report" aria-live="polite">
       <div className="quality-report-title"><div><span className="quality-eyebrow">FILE INSPECTION RESULT</span><h3>{report.original_filename}</h3><p>{report.dataset_id} · {report.file_size_bytes.toLocaleString()} bytes · {String(report.inspection.format ?? "file")}</p></div><span className="quality-gate">{report.decision_gate === "hold" ? "Hold for correction" : "Independent review required"}</span></div>
-      <div className="quality-limitations"><strong>SHA-256 checksum</strong><p><code>{report.sha256}</code></p><strong>Dataset profile</strong><p>{report.profile_report?.profile_label}: {report.profile_report?.status ?? "not reported"}</p>{report.profile_report?.blocking_issues?.length ? <ul>{report.profile_report.blocking_issues.map(item => <li key={item}>{item}</li>)}</ul> : null}<strong>Inspection summary</strong>{report.inspection.raster_metadata_status === "inspected" ? <p>GeoTIFF metadata read from file. Pixel values were not read.</p> : null}<pre>{JSON.stringify(report.inspection, null, 2)}</pre><strong>Validation boundaries</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
+      <div className="quality-limitations"><strong>SHA-256 checksum</strong><p><code>{report.sha256}</code></p><strong>Dataset profile</strong><p>{report.profile_report?.profile_label}: {report.profile_report?.status ?? "not reported"}</p>{report.profile_report?.blocking_issues?.length ? <ul>{report.profile_report.blocking_issues.map(item => <li key={item}>{item}</li>)}</ul> : null}{report.profile_report?.checks?.length ? <><strong>File and boundary checks</strong><ul>{report.profile_report.checks.map(item => <li key={item.check}><span>{item.status === "pass" ? "Passed" : "Failed"}: {item.check}</span>{item.expected ? <small>Expected: {item.expected}</small> : null}{item.observed !== undefined ? <small>Observed: {typeof item.observed === "string" ? item.observed : JSON.stringify(item.observed)}</small> : null}</li>)}</ul></> : null}<strong>Inspection summary</strong>{report.inspection.raster_metadata_status === "inspected" ? <p>GeoTIFF metadata read from file. Pixel values were not read.</p> : null}<pre>{JSON.stringify(report.inspection, null, 2)}</pre><strong>Validation boundaries</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
     </div>}
     <div className="geojson-inventory">
       <div className="geojson-inventory-heading"><div><span className="quality-eyebrow">PERSISTED INTAKE REGISTER</span><h3>Uploaded raster and tabular files</h3><p>Stored checksums are recomputed whenever the inventory loads.</p></div><span>{records.length} records</span></div>
