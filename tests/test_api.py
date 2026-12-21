@@ -1680,3 +1680,38 @@ def test_artifact_grid_comparison_excludes_rasters_with_different_boundary_hash(
     assert comparison["status"] == "no_verified_comparison_available"
     assert comparison["compared_dataset_count"] == 0
     assert comparison["excluded_reference_count"] == 1
+
+
+def test_raster_grid_comparison_reports_dimensions_and_extent_overlap() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+        "width": 100, "height": 80, "bounds": [500000.0, 7999200.0, 501000.0, 8000000.0],
+    }
+    reference = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500100.0, 0.0, -10.0, 7999900.0],
+        "width": 40, "height": 30, "bounds": [500100.0, 7999600.0, 500500.0, 7999900.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "grid_aligned"
+    assert report["same_dimensions"] is False
+    assert report["bounds_overlap"]["intersects"] is True
+    assert report["bounds_overlap"]["bounds"] == [500100.0, 7999600.0, 500500.0, 7999900.0]
+
+
+def test_raster_grid_comparison_flags_aligned_but_disjoint_extents() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+        "width": 10, "height": 10, "bounds": [500000.0, 7999900.0, 500100.0, 8000000.0],
+    }
+    reference = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 501000.0, 0.0, -10.0, 7999000.0],
+        "width": 10, "height": 10, "bounds": [501000.0, 7998900.0, 501100.0, 7999000.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "grid_aligned_no_overlap"
+    assert report["grid_aligned"] is True
+    assert report["spatial_overlap"] is False
