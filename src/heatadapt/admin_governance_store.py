@@ -1024,8 +1024,10 @@ def transition_account_state_with_auth_update(
     normalized_email = email.strip().lower()
     roles = sorted(set(roles_before_suspension))
     allowed_roles = {"artifact_reviewer", "artifact_approver", "platform_admin"}
-    if not subject or not normalized_email or not roles or not set(roles).issubset(allowed_roles):
-        raise ValueError("A valid administrator account and its existing roles are required")
+    if not subject or not normalized_email or not set(roles).issubset(allowed_roles):
+        raise ValueError("A valid administrator account is required")
+    if status == "suspended" and not roles:
+        raise ValueError("Suspension requires at least one existing administrator role")
 
     with _connect() as connection:
         current = connection.execute(
