@@ -1302,8 +1302,8 @@ def test_raster_alignment_checks_active_boundary_checksum_and_overlap() -> None:
     )
     checks = {item["check"]: item for item in report["checks"]}
     assert checks["active_boundary_checksum"]["status"] == "pass"
-    assert checks["study_boundary_extent_overlap"]["status"] == "pass"
-    assert checks["study_boundary_extent_overlap"]["observed"]["boundary_bbox_pixel_coverage_fraction"] > 0
+    assert checks["study_boundary_pixel_coverage"]["status"] == "pass"
+    assert checks["study_boundary_pixel_coverage"]["observed"]["coverage_fraction"] > 0
 
 
 def test_raster_alignment_holds_for_boundary_checksum_mismatch() -> None:
@@ -1339,7 +1339,7 @@ def test_raster_alignment_holds_when_boundary_is_outside_raster_extent() -> None
         active_boundary_sha256="a" * 64,
     )
     assert report["status"] == "hold"
-    assert any(item["check"] == "study_boundary_extent_overlap" and item["status"] == "fail" for item in report["checks"])
+    assert any(item["check"] == "study_boundary_pixel_coverage" and item["status"] == "fail" for item in report["checks"])
 
 
 def _install_test_boundary(monkeypatch, tmp_path, checksum: str) -> None:
@@ -1374,3 +1374,41 @@ def test_raster_alignment_holds_for_rotated_pixel_grid() -> None:
     )
     assert report["status"] == "hold"
     assert any(item["check"] == "north_up_square_pixel_grid" and item["status"] == "fail" for item in report["checks"])
+
+
+def test_raster_alignment_holds_when_boundary_pixel_coverage_is_below_threshold() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0)
+    # The test boundary extends beyond the raster footprint while retaining overlap.
+    partial = {
+        "type": "FeatureCollection",
+        "features": [{
+            "type": "Feature",
+            "properties": {"area_id": "partial-area"},
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[
+                    [499500, 7999900], [500900, 7999900],
+                    [500900, 7999100], [499500, 7999100], [499500, 7999900],
+                ]],
+            },
+        }],
+    }
+    from rasterio.warp import transform_geom
+    partial["features"][0]["geometry"] = transform_geom(
+        "EPSG:32736", "EPSG:4326", partial["features"][0]["geometry"]
+    )
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=partial,
+        active_boundary_sha256="a" * 64,
+    )
+    check = next(item for item in report["checks"] if item["check"] == "study_boundary_pixel_coverage")
+    assert check["status"] == "fail"
+    assert check["observed"]["coverage_fraction"] < 0.99
