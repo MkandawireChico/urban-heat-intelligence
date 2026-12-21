@@ -373,9 +373,6 @@ def validate_dataset_profile(
             if len(actual) == 2:
                 check_raster_metadata("worldcover_10m_resolution", all(abs(value - 10.0) <= 0.5 for value in actual),
                                       actual, "10 m (±0.5 m)")
-            if len(actual) == 2:
-                check_raster_metadata("worldcover_10m_grid", all(abs(value - 10.0) <= 0.5 for value in actual),
-                                      actual, "10 m (±0.5 m)")
         boundary_hash = declarations.get("boundary_sha256", "").strip()
         if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
             issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
