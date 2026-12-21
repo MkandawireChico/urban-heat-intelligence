@@ -1,0 +1,75 @@
+# Administrator Account Governance Implementation Plan
+
+## Scope
+
+This plan covers the eight remaining administrator account-management requirements on the existing `delivery/analytical-screening-api-ui` branch and PR #21. It does not authorize changes to live user accounts, Supabase project settings, deployment secrets, or production data.
+
+## Current implementation baseline
+
+The repository already has:
+
+- Supabase Auth email/password sign-in with tab-scoped browser sessions.
+- API-side access-token verification against Supabase Auth.
+- Authorization roles read from trusted `app_metadata.heatadapt_roles`.
+- A `platform_admin` gate for administrator endpoints.
+- Reviewer and approver role assignment and revocation.
+- A first-100 account list API with page and page-size parameters.
+- A reviewer-role audit JSONL file with a local hash chain.
+- A PostgreSQL connection layer using `DATABASE_URL`, `UHI_ENABLE_PERSISTENCE`, and the restricted `uhi_app` database role.
+
+The following gaps are confirmed from the current branch:
+
+- First platform-admin provisioning is an external manual step with no repository-owned bootstrap workflow.
+- No administrator invitation lifecycle endpoints or UI exist.
+- No administrator-controlled suspension/reactivation workflow exists.
+- No account recovery or platform-admin succession workflow exists.
+- Privileged-role MFA is not enforced by the API.
+- The API accepts pagination parameters, but the administration UI always requests page 1 and 100 records.
+- Reviewer-role audit events are written to local JSONL with a process-local lock, not a transactional database table.
+- The frontend derives the administrator menu from user metadata after sign-in; sensitive API requests must remain authoritative and enforce current account state and MFA independently.
+
+## Security and implementation decisions
+
+1. Never allow a browser-supplied role, invitation state, suspension state, MFA state, or actor identity to authorize an operation.
+2. Continue deriving identity from a verified Supabase access token and roles from trusted `app_metadata`.
+3. Use server-only Supabase administrative credentials for Auth Admin API calls. Never expose a service-role or secret key to Vite, browser storage, source control, or API responses.
+4. Make bootstrap a one-time, explicit operator action. Do not silently promote the first account or infer the initial administrator from email address.
+5. Store invitation tokens as cryptographic digests. Return a raw invitation token only once to the trusted administrator who creates or resends it. Acceptance must be bound to the authenticated email identity and expire.
+6. Record each successful administrator action in the same PostgreSQL transaction as its application-side state change. Use database constraints, row locks, and optimistic version checks where applicable.
+7. Treat Supabase Auth changes and local PostgreSQL writes as a distributed operation. Use durable intent/outcome records and reconciliation states rather than claiming cross-service atomicity.
+8. Suspension must block new protected API requests immediately after Supabase state is updated and must revoke active sessions where supported. Existing JWT claims alone are not sufficient.
+9. Enforce MFA on the server using verified Supabase assurance level and enrolled-factor state. UI checks are supplementary only.
+10. Require a second active platform administrator to approve sensitive succession and last-admin changes. Provide a documented break-glass recovery path which requires trusted operator access and creates an audit record.
+11. Never log raw invitation/recovery tokens, passwords, access tokens, refresh tokens, secret keys, or full authentication headers.
+12. Fail closed when required database or Supabase administrative configuration is missing.
+
+## Twenty-prompt delivery sequence
+
+| Prompt | Work package | Completion outcome |
+|---:|---|---|
+| 1 | Inspect current architecture and record this plan | Baseline and security decisions documented |
+| 2 | Define durable administrator governance schema | PostgreSQL migration for invitations, account actions, succession requests, and audit events |
+| 3 | Implement transactional governance repository | Typed persistence operations, row locking, hash-linked audit writes |
+| 4 | Move reviewer-role audit to PostgreSQL | Existing role changes and audit reads use durable storage |
+| 5 | Add explicit first-platform-admin bootstrap | One-time operator command or protected bootstrap endpoint with no automatic promotion |
+| 6 | Implement administrator invitation creation and listing | Admin-only invitation API, email identity binding, role allow-list |
+| 7 | Implement invitation acceptance | Authenticated, one-time token redemption and role activation |
+| 8 | Add invitation expiry, revocation, and resend | State transitions, token rotation, resend limits and audit events |
+| 9 | Add account suspension and reinstatement API | Protected account status changes, session revocation and reconciliation |
+| 10 | Add recovery request and verification workflow | Safe recovery initiation, short-lived one-time proof and audit trail |
+| 11 | Add administrator succession workflow | Two-person approval, last-admin protection and break-glass documentation |
+| 12 | Enforce privileged-role MFA | API rejects privileged operations below the required assurance level |
+| 13 | Complete API account pagination | Stable page metadata, bounded page sizes and deterministic ordering |
+| 14 | Complete frontend account pagination | Previous/next controls, page counts and preserved filters |
+| 15 | Build invitation administration UI | Create, list, resend, revoke and expiry states |
+| 16 | Build suspension and reinstatement UI | Account status controls with confirmation and reason capture |
+| 17 | Build recovery and succession UI | Request, approve, reject and status history interfaces |
+| 18 | Complete audit workspace | Durable event timeline, filters, actor/target detail and integrity status |
+| 19 | Update operational and security documentation | Provisioning, MFA, recovery, succession, secrets, retention and incident procedures |
+| 20 | Integrated feature review and handover | Review changed files, reconcile all eight requirements, document remaining external activation needs; tests/builds remain deferred until the user authorizes the integrated run |
+
+## Operational dependencies
+
+The code work does not itself configure production. Activation will still require an operator to configure protected API secrets and a restricted PostgreSQL connection, apply the reviewed database migration, configure Supabase Auth MFA and email templates/redirects, and provision the initial platform administrator through the documented trusted bootstrap procedure.
+
+No live account changes, role grants, invitations, suspensions, recovery actions, or secret updates are performed as part of this implementation plan.
