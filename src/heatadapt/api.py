@@ -146,15 +146,15 @@ class SourceProvenanceEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     dataset_id: str = Field(min_length=1, max_length=120)
-    source_version: str | None = Field(default=None, max_length=200)
+    source_version: str | None = Field(default=None, min_length=1, max_length=200)
     acquired_at: datetime | None = None
     source_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
-    artifact_reference: str | None = Field(default=None, max_length=500)
+    artifact_reference: str | None = Field(default=None, min_length=1, max_length=500)
     validation_status: Literal["not_started", "passed", "failed", "not_applicable"] = "not_started"
     validation_report_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     reviewed_at: datetime | None = None
-    reviewer: str | None = Field(default=None, max_length=200)
-    review_notes: str | None = Field(default=None, max_length=4000)
+    reviewer: str | None = Field(default=None, min_length=1, max_length=200)
+    review_notes: str | None = Field(default=None, min_length=1, max_length=4000)
 
     @model_validator(mode="after")
     def validate_provenance_event(self) -> SourceProvenanceEntry:
@@ -775,7 +775,7 @@ def get_source_provenance() -> SourceProvenanceResponse:
     by_id = {entry.dataset_id: entry for entry in entries}
     required = (
         "source_version", "acquired_at", "source_sha256", "artifact_reference",
-        "validation_status", "reviewed_at", "reviewer",
+        "validation_status", "reviewed_at", "reviewer", "review_notes",
     )
     items: list[SourceProvenanceItem] = []
     for record in catalogue:
