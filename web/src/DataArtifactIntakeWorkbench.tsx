@@ -52,7 +52,7 @@ type GridComparison = {
     notice?: string;
   };
 };
-type ReviewEvent = { version: number; reviewer: string; disposition: string; reason: string; reviewed_at_utc: string; event_sha256: string; evidence_sha256: string };
+type ReviewEvent = { version: number; reviewer: string; reviewer_roles?: string[]; identity_verified?: boolean; disposition: string; reason: string; reviewed_at_utc: string; event_sha256: string; evidence_sha256: string };
 type ReviewHistory = { current_version: number; verified: boolean; events: ReviewEvent[] };
 type ArtifactReport = ArtifactRecord & {
   grid_compatibility?: {
@@ -190,6 +190,7 @@ export default function DataArtifactIntakeWorkbench() {
         {profile === "worldcover_class_raster" && <><label>Source product<input name="source_product" defaultValue="ESA WorldCover"/></label><label>Classification year<input name="classification_year" defaultValue="2021"/></label><label>WorldCover version<input name="worldcover_version" defaultValue="v200"/></label><label>Spatial resolution<input name="spatial_resolution" defaultValue="10m"/></label><label>Raster variable<input name="raster_variable" defaultValue="land_cover_class"/></label><label>Class scheme<input name="class_scheme" defaultValue="ESA_WorldCover_11_class"/></label><label className="quality-field-wide">Source boundary SHA-256<input name="boundary_sha256" placeholder="64 hexadecimal characters"/></label></>}
         {profile === "worldcover_class_table" && <><label>Source product<input name="source_product" defaultValue="ESA WorldCover"/></label><label>Classification year<input name="classification_year" defaultValue="2021"/></label><label>WorldCover version<input name="worldcover_version" defaultValue="v200"/></label></>}
       </div></div>}
+      <div className="quality-form-section"><h3>Authenticated account</h3><label className="quality-field-wide">Short-lived identity token<input type="password" autoComplete="off" value={identityToken} onChange={event => setIdentityToken(event.target.value)} placeholder="Paste a deployment-issued token"/></label><p>Optional for upload. Required to record a verified uploader identity and submit review decisions. The token stays in page memory and is not saved to browser storage.</p></div>
       <div className="quality-submit-row"><span>CSV / GeoTIFF · maximum 50 MiB · HTTPS source required</span><button type="submit" disabled={busy}>{busy ? "Inspecting and storing…" : "Inspect and upload file"}</button></div>
     </form>
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
