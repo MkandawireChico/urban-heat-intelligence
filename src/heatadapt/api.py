@@ -6,6 +6,7 @@ assessments use explicit analyst-supplied evidence and do not invent measurement
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import hashlib
 import io
@@ -2003,7 +2004,9 @@ async def intake_data_artifact(
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     """Store a CSV or TIFF candidate with dataset-specific structural checks."""
-    uploader = _supabase_identity_from_authorization(authorization, required=False)
+    uploader = await asyncio.to_thread(
+        _supabase_identity_from_authorization, authorization, required=False
+    )
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
         raise HTTPException(status_code=422, detail="Invalid dataset_id")
     parsed_url = urlparse(source_url)
