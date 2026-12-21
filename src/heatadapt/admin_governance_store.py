@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import UTC, datetime
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 from uuid import UUID
 
 import psycopg
@@ -46,6 +46,73 @@ def _require_storage() -> None:
         raise AdminGovernanceUnavailable(
             "Administrator governance PostgreSQL persistence is not enabled"
         )
+
+
+def bootstrap_first_platform_admin(
+    *,
+    auth_subject: str,
+    email: str,
+    operator_reference: str,
+    provision_auth_role: Callable[[], None],
+) -> dict[str, Any]:
+    """Provision the first platform admin under a database-serialized one-time claim.
+
+    The caller must independently verify that no Auth user already has the
+    platform_admin role and that the selected account is eligible. The callback
+    performs the Supabase Auth update while the singleton bootstrap row is locked.
+    """
+    _require_storage()
+    normalized_subject = auth_subject.strip()
+    normalized_email = email.strip().lower()
+    normalized_operator = operator_reference.strip()
+    if not normalized_subject or not normalized_email or not normalized_operator:
+        raise ValueError("Bootstrap identity and operator reference are required")
+
+    with _connect() as connection:
+        marker = connection.execute(
+            """
+            SELECT completed
+              FROM uhi.admin_governance_bootstrap
+             WHERE singleton = true
+             FOR UPDATE
+            """
+        ).fetchone()
+        if marker is None:
+            raise AdminGovernanceUnavailable("Bootstrap marker is missing; apply the governance migration")
+        if marker["completed"]:
+            raise AdminGovernanceConflict("First platform administrator has already been provisioned")
+
+        # The lock serializes concurrent bootstrap operators. PostgreSQL rolls
+        # back the marker and audit if the Auth update raises an exception.
+        provision_auth_role()
+
+        row = connection.execute(
+            """
+            UPDATE uhi.admin_governance_bootstrap
+               SET completed = true,
+                   provisioned_subject = %s,
+                   completed_by = %s,
+                   completed_at = now(),
+                   operator_reference = %s
+             WHERE singleton = true AND completed = false
+            RETURNING completed, provisioned_subject, completed_by,
+                      completed_at, operator_reference
+            """,
+            (normalized_subject, f"bootstrap_operator:{normalized_operator}", normalized_operator),
+        ).fetchone()
+        if row is None:
+            raise AdminGovernanceConflict("Bootstrap marker changed during provisioning")
+        _insert_audit(
+            connection,
+            actor_subject=f"bootstrap_operator:{normalized_operator}",
+            action="first_platform_admin_provisioned",
+            outcome="succeeded",
+            target_subject=normalized_subject,
+            target_email=normalized_email,
+            reason="Explicit trusted operator bootstrap",
+            details={"operator_reference": normalized_operator},
+        )
+    return dict(row)
 
 
 def _digest_token(token: str) -> bytes:
