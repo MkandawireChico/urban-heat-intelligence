@@ -100,6 +100,7 @@ from heatadapt.admin_governance_store import (
     AdminGovernanceUnavailable,
     accept_invitation,
     create_invitation,
+    expire_due_invitations,
     list_invitations,
     read_reviewer_role_audit,
     record_reviewer_role_change,
@@ -651,6 +652,23 @@ class AdministratorInvitationCreateRequest(BaseModel):
 
 
 
+
+
+
+class AdministratorInvitationRevokeRequest(BaseModel):
+    """Reason required to revoke an outstanding invitation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+class AdministratorInvitationResendRequest(BaseModel):
+    """Expiry window for issuing a replacement invitation token."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expires_in_hours: int = Field(default=72, ge=1, le=168)
 
 class AdministratorInvitationAcceptRequest(BaseModel):
     """One-time invitation token submitted by an authenticated account."""
@@ -2123,7 +2141,87 @@ def create_administrator_invitation(
 
 
 
-@app.post("/api/v1/admin/invitations/accept", tags=["administration"])
+
+
+@app.post("/api/v1/admin/invitations/expire-due", tags=["administration"])
+def expire_due_administrator_invitations(
+    authorization: Annotated[str | None, Header()] = None,
+    limit: int = 200,
+) -> dict[str, Any]:
+    """Run a bounded expiry sweep; also suitable for a protected scheduler call."""
+    actor = _require_platform_admin(authorization)
+    try:
+        return expire_due_invitations(limit=limit, actor_subject=actor["subject"])
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/api/v1/admin/invitations/{invitation_id}/revoke", tags=["administration"])
+def revoke_administrator_invitation(
+    invitation_id: uuid.UUID,
+    request: AdministratorInvitationRevokeRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Revoke a pending invitation and record the administrator's reason."""
+    actor = _require_platform_admin(authorization)
+    try:
+        current = _get_invitation_for_admin_transition(invitation_id)
+        revoked = transition_invitation(
+            invitation_id,
+            expected_version=current["version"],
+            new_status="revoked",
+            actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+        )
+        return {"invitation": revoked}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Invitation was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/api/v1/admin/invitations/{invitation_id}/resend", tags=["administration"])
+def resend_administrator_invitation(
+    invitation_id: uuid.UUID,
+    request: AdministratorInvitationResendRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Rotate the invitation token and return the replacement token once."""
+    actor = _require_platform_admin(authorization)
+    token = secrets.token_urlsafe(48)
+    expires_at = datetime.now(UTC) + timedelta(hours=request.expires_in_hours)
+    try:
+        current = _get_invitation_for_admin_transition(invitation_id)
+        resent = transition_invitation(
+            invitation_id,
+            expected_version=current["version"],
+            new_status="pending",
+            actor_subject=actor["subject"],
+            new_token=token,
+            new_expiry=expires_at,
+        )
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Invitation was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "invitation": resent,
+        "invitation_token": token,
+        "token_disclosure": "The replacement token is shown once. The previous token is invalid.",
+    }
+
+
+\n@app.post("/api/v1/admin/invitations/accept", tags=["administration"])
 def accept_administrator_invitation(
     request: AdministratorInvitationAcceptRequest,
     authorization: Annotated[str | None, Header()] = None,
