@@ -673,3 +673,60 @@ def read_reviewer_role_audit(*, limit: int = 5000) -> dict[str, Any]:
         "truncated": not page_complete,
         "chain_head": dict(head) if head else None,
     }
+
+
+
+def import_legacy_reviewer_role_events(events: list[dict[str, Any]]) -> dict[str, int]:
+    """Import a pre-validated JSONL audit history once, preserving legacy evidence."""
+    _require_storage()
+    imported = 0
+    skipped = 0
+    with _connect() as connection:
+        for event in events:
+            legacy_hash = event.get("event_sha256")
+            actor_subject = event.get("actor_subject")
+            target_subject = event.get("target_subject")
+            if not all(isinstance(value, str) and value for value in (
+                legacy_hash, actor_subject, target_subject
+            )):
+                raise ValueError("Legacy audit event is missing required identity or digest fields")
+            request_id = f"legacy-reviewer-role-audit:{legacy_hash}"
+            existing = connection.execute(
+                """
+                SELECT event_id FROM uhi.admin_audit_events
+                 WHERE action = 'reviewer_roles_legacy_imported'
+                   AND request_id = %s
+                 LIMIT 1
+                """,
+                (request_id,),
+            ).fetchone()
+            if existing:
+                skipped += 1
+                continue
+            previous_roles = event.get("previous_roles", [])
+            new_roles = event.get("new_roles", [])
+            if (
+                not isinstance(previous_roles, list)
+                or not isinstance(new_roles, list)
+                or not set(previous_roles).issubset(INVITABLE_ROLES)
+                or not set(new_roles).issubset(INVITABLE_ROLES)
+            ):
+                raise ValueError("Legacy audit event contains unsupported role values")
+            _insert_audit(
+                connection,
+                actor_subject=actor_subject,
+                action="reviewer_roles_legacy_imported",
+                target_subject=target_subject,
+                outcome="succeeded",
+                request_id=request_id,
+                details={
+                    "legacy_changed_at_utc": event.get("changed_at_utc"),
+                    "legacy_event_sha256": legacy_hash,
+                    "legacy_previous_event_sha256": event.get("previous_event_sha256"),
+                    "previous_roles": sorted(set(previous_roles)),
+                    "new_roles": sorted(set(new_roles)),
+                    "legacy_schema_version": event.get("schema_version"),
+                },
+            )
+            imported += 1
+    return {"imported": imported, "skipped": skipped}
