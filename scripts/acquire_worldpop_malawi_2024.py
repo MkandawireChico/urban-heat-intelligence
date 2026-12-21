@@ -30,7 +30,7 @@ OUTPUT = Path("data/raw/worldpop/mwi_pop_2024_CN_100m_R2025A_v1.tif")
 BLANTYRE_BOUNDS = (34.963576, -15.891652, 35.125586, -15.697246)
 EXPECTED_PIXEL_SIZE_DEGREES = 3 / 3600
 PIXEL_SIZE_TOLERANCE = 1e-8
-TIFF_SIGNATURES = {b"II*\\x00", b"MM\\x00*", b"II+\\x00", b"MM\\x00+"}
+TIFF_SIGNATURES = {b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"}
 
 
 def sha256_file(path: Path) -> str:
@@ -217,7 +217,7 @@ def main() -> int:
         }
         temporary_sidecar = sidecar.with_name(f".{sidecar.name}.tmp")
         temporary_sidecar.write_text(
-            json.dumps(metadata, indent=2, sort_keys=True) + "\\n",
+            json.dumps(metadata, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
         os.replace(temporary_path, output)
