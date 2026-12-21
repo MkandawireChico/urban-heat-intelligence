@@ -797,3 +797,28 @@ def import_legacy_reviewer_role_events(events: list[dict[str, Any]]) -> dict[str
             )
             imported += 1
     return {"imported": imported, "skipped": skipped}
+
+
+def list_invitations(*, limit: int = 100, before_created_at: datetime | None = None) -> dict[str, Any]:
+    """List invitation metadata without exposing token digests."""
+    _require_storage()
+    if not 1 <= limit <= 200:
+        raise ValueError("Invitation page size must be between 1 and 200")
+    with _connect() as connection:
+        rows = connection.execute(
+            """
+            SELECT invitation_id, email, assigned_roles, status, created_by,
+                   created_at, expires_at, last_sent_at, resend_count,
+                   accepted_by, accepted_at, revoked_by, revoked_at,
+                   revoke_reason, version
+              FROM uhi.admin_invitations
+             WHERE (%s IS NULL OR created_at < %s)
+             ORDER BY created_at DESC, invitation_id DESC
+             LIMIT %s
+            """,
+            (before_created_at, before_created_at, limit + 1),
+        ).fetchall()
+    has_more = len(rows) > limit
+    page = [dict(row) for row in rows[:limit]]
+    next_cursor = page[-1]["created_at"].isoformat() if has_more and page else None
+    return {"invitations": page, "has_more": has_more, "next_before_created_at": next_cursor}
