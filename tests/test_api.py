@@ -2046,7 +2046,7 @@ def test_reviewer_role_audit_detects_tampering(monkeypatch, tmp_path) -> None:
         "new_roles": ["artifact_reviewer"],
         "previous_event_sha256": None,
         "event_sha256": "0" * 64,
-    }) + "\\n", encoding="utf-8")
+    }) + "\n", encoding="utf-8")
     monkeypatch.setattr(api_module, "ADMIN_ROLE_AUDIT_PATH", audit_path)
 
     response = client.get(
@@ -2056,4 +2056,33 @@ def test_reviewer_role_audit_detects_tampering(monkeypatch, tmp_path) -> None:
     assert response.status_code == 200
     assert response.json()["verified"] is False
     assert response.json()["invalid_event_version"] == 1
+
+
+
+def test_supabase_identity_recognizes_platform_admin_only_from_app_metadata(monkeypatch) -> None:
+    from heatadapt.api import _supabase_identity_from_authorization
+
+    monkeypatch.setenv("HEATADAPT_SUPABASE_URL", "https://uhi-test.supabase.co")
+    monkeypatch.setenv("HEATADAPT_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "app_metadata": {"heatadapt_roles": ["platform_admin"]},
+                "user_metadata": {"heatadapt_roles": []},
+            }).encode("utf-8")
+
+    monkeypatch.setattr("heatadapt.api.urlopen", lambda request, timeout: FakeResponse())
+    identity = _supabase_identity_from_authorization("Bearer verified-admin-session")
+    assert identity == {
+        "subject": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "roles": ["platform_admin"],
+    }
 
