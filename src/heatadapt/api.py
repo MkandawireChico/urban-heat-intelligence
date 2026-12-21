@@ -2173,6 +2173,7 @@ def revoke_administrator_invitation(
     """Revoke a pending invitation and record the administrator's reason."""
     actor = _require_platform_admin(authorization)
     try:
+        expire_due_invitations(limit=200, actor_subject="system:invitation-expiry")
         current = get_invitation(invitation_id)
         if current is None:
             raise AdminGovernanceNotFound("Invitation was not found")
@@ -2205,6 +2206,7 @@ def resend_administrator_invitation(
     token = secrets.token_urlsafe(48)
     expires_at = datetime.now(UTC) + timedelta(hours=request.expires_in_hours)
     try:
+        expire_due_invitations(limit=200, actor_subject="system:invitation-expiry")
         current = get_invitation(invitation_id)
         if current is None:
             raise AdminGovernanceNotFound("Invitation was not found")
