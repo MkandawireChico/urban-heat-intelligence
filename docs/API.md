@@ -448,3 +448,12 @@ The cross-indicator evidence alignment workbench reads the existing analytical-s
 The response distinguishes `not_recorded`, `partial` and `complete`. Completeness requires explicit acquisition, integrity, validation and review metadata. The endpoint does not infer a download from a catalogue status and does not verify artifact bytes at request time.
 
 The manifest is `data/source_provenance.json`. Its initial `records` array is empty until an acquisition and review event has been documented. Invalid schema, duplicate or unknown dataset IDs, unsafe artifact references, invalid hashes and incomplete passed-validation metadata are rejected.
+
+
+### File-aware GeoJSON intake integrity
+
+`POST /api/v1/data-intake/geojson` requires a publisher-declared `source_version` in addition to the file, dataset ID, source/custodian, HTTPS source URL, licence and intended use. The API inspects the actual GeoJSON bytes, computes SHA-256, verifies the digest again from a temporary stored copy, and records the version declaration in the intake manifest.
+
+`GET /api/v1/data-intake/geojson` recomputes the stored artifact checksum and returns `integrity_status` as `stored_bytes_match`, `stored_file_missing` or `stored_bytes_mismatch`. The upload response's `stored_bytes_verified` confirms the immediate stored-copy check.
+
+These checks establish byte consistency against the intake manifest only. Uploads remain pending review, do not promote the catalogue and are not authorised for analysis.
