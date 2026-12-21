@@ -60,7 +60,7 @@ The following gaps are confirmed from the current branch:
 | 11 | Add administrator succession workflow | COMPLETE: protected proposals, two distinct independent approvals, versioned decisions, role transfer, expiry, cancellation and reconciliation guidance |
 | 12 | Enforce privileged-role MFA | COMPLETE: platform-admin APIs require verified factor enrollment and an aal2 session; MFA readiness endpoint added |
 | 13 | Complete API account pagination | COMPLETE: bounded directory endpoint, one-record lookahead, navigation metadata and platform-admin role visibility |
-| 14 | Complete frontend account pagination | Previous/next controls, page counts and preserved filters |
+| 14 | Complete frontend account pagination | COMPLETE: API-driven page navigation, validated metadata, loading/error states, current-page filtering and responsive controls |
 | 15 | Build invitation administration UI | Create, list, resend, revoke and expiry states |
 | 16 | Build suspension and reinstatement UI | Account status controls with confirmation and reason capture |
 | 17 | Build recovery and succession UI | Request, approve, reject and status history interfaces |
@@ -166,3 +166,18 @@ Pagination contract:
 A total account count is intentionally not returned because the Supabase Auth list response does not provide a trusted total in this integration. The frontend must use `has_more` and the next/previous page fields instead of inferring a total.
 
 No Supabase user records were modified. No tests, builds, migrations or deployments were run.
+
+
+## Frontend administrator directory pagination
+
+The reviewer access administration screen now consumes the canonical `GET /api/v1/admin/accounts` endpoint with a page size of 50.
+
+- The component validates pagination metadata before updating the displayed directory.
+- Previous and Next controls use the server-provided `previous_page` and `next_page` values. Next is disabled when `has_more` is false.
+- The screen displays the current page and number of accounts returned. It does not invent a total account count.
+- Existing role selections are initialized from each account's complete role list, including `platform_admin`, so reviewer-role edits do not silently discard other known roles.
+- Search is explicitly scoped to the currently loaded page. Moving between pages preserves the search term, and the UI explains the scope to avoid implying a global search.
+- Existing refresh, loading, error, save and audit-integrity feedback are retained.
+- Pagination controls adapt to narrow screens.
+
+No browser session, administrator account, role assignment, test, build or deployment was changed or executed during this work.
