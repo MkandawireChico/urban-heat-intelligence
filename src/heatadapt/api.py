@@ -623,6 +623,13 @@ def _supabase_identity_from_authorization(
         not isinstance(role, str) or role not in allowed_roles for role in configured_roles
     ):
         raise HTTPException(status_code=403, detail="Supabase reviewer role metadata is invalid")
+    if set(configured_roles) & allowed_roles:
+        try:
+            account_state = get_account_state(str(subject))
+        except AdminGovernanceUnavailable as error:
+            raise HTTPException(status_code=503, detail="Administrator account state could not be verified") from error
+        if account_state.get("status") == "suspended":
+            raise HTTPException(status_code=403, detail="This administrator account is suspended")
     return {"subject": str(subject), "email": user.get("email"), "email_confirmed_at": user.get("email_confirmed_at"), "app_metadata": app_metadata, "roles": sorted(set(configured_roles))}
 
 
