@@ -14,11 +14,12 @@ import math
 import json
 import os
 import re
+import secrets
 import tempfile
 import threading
 import uuid
 from dataclasses import asdict
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
 from urllib.error import HTTPError, URLError
@@ -95,6 +96,8 @@ from heatadapt.monitoring_store import (
 from heatadapt.monitoring_verification import apply_observation_review
 from heatadapt.admin_governance_store import (
     AdminGovernanceUnavailable,
+    create_invitation,
+    list_invitations,
     read_reviewer_role_audit,
     record_reviewer_role_change,
 )
@@ -615,6 +618,33 @@ def _supabase_identity_from_authorization(
     return {"subject": str(subject), "roles": sorted(set(configured_roles))}
 
 
+
+
+
+
+class AdministratorInvitationCreateRequest(BaseModel):
+    """Invitation request restricted to non-privileged artifact roles."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=5, max_length=320)
+    roles: list[Literal["artifact_reviewer", "artifact_approver"]] = Field(min_length=1, max_length=2)
+    expires_in_hours: int = Field(default=72, ge=1, le=168)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email_address(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", normalized):
+            raise ValueError("A valid email address is required")
+        return normalized
+
+    @field_validator("roles")
+    @classmethod
+    def validate_unique_roles(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("Invitation roles must be unique")
+        return value
 
 
 class ReviewerRoleAssignmentRequest(BaseModel):
@@ -2040,6 +2070,60 @@ def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
     if "platform_admin" not in principal["roles"]:
         raise HTTPException(status_code=403, detail="Platform administrator role required")
     return principal
+
+
+
+
+@app.post("/api/v1/admin/invitations", tags=["administration"], status_code=201)
+def create_administrator_invitation(
+    request: AdministratorInvitationCreateRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Create a digest-only, time-limited invitation for permitted artifact roles."""
+    actor = _require_platform_admin(authorization)
+    token = secrets.token_urlsafe(48)
+    expires_at = datetime.now(UTC) + timedelta(hours=request.expires_in_hours)
+    try:
+        invitation = create_invitation(
+            email=request.email,
+            roles=request.roles,
+            raw_token=token,
+            actor_subject=actor["subject"],
+            expires_at=expires_at,
+        )
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except Exception as error:
+        # Do not expose database constraint details or invitation token material.
+        raise HTTPException(status_code=409, detail="An active invitation already exists or the request conflicts with current state") from error
+    return {
+        "invitation": invitation,
+        "invitation_token": token,
+        "token_disclosure": "This token is shown once. Copy it into the approved invitation delivery channel.",
+        "acceptance_path": "/admin/invitations/accept",
+    }
+
+
+@app.get("/api/v1/admin/invitations", tags=["administration"])
+def get_administrator_invitations(
+    authorization: Annotated[str | None, Header()] = None,
+    limit: int = 100,
+    before_created_at: datetime | None = None,
+) -> dict[str, Any]:
+    """List invitation metadata with a bounded timestamp cursor."""
+    _require_platform_admin(authorization)
+    if before_created_at is not None and (
+        before_created_at.tzinfo is None or before_created_at.utcoffset() is None
+    ):
+        raise HTTPException(status_code=422, detail="before_created_at must include a timezone")
+    try:
+        return list_invitations(limit=limit, before_created_at=before_created_at)
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @app.get("/api/v1/admin/reviewer-role-audit", tags=["administration"])
