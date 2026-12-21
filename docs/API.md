@@ -530,3 +530,12 @@ Raster grid comparison responses include a `validation_evidence` snapshot for ea
 - `POST /api/v1/data-intake/artifacts/{dataset_id}/reviews`: append a decision tied to the exact evidence and candidate-file SHA-256 values. Required JSON fields: `reviewer`, `disposition`, `reason`, `evidence_sha256`, `candidate_sha256`, and `expected_version`.
 
 Allowed dispositions are `approve_screening_evidence`, `reject_screening_evidence` and `request_revision`. Stale versions, altered/missing files, stale evidence and approval attempts against held profiles return conflict responses. The history includes a chained event hash and supports integrity verification. Reviewer names remain caller-supplied, not authenticated. These decisions do not grant scientific approval or promote the dataset catalogue.
+
+
+## Artifact intake reviewer authentication
+
+The artifact upload and reviewer-decision endpoints accept a Supabase access token in the `Authorization: Bearer` header. The API validates the token against the configured Supabase Auth `/auth/v1/user` endpoint. The verified Supabase user UUID is stored as the submitter or reviewer identity.
+
+Reviewer permissions are read only from `app_metadata.heatadapt_roles`. Supported values are `artifact_reviewer` and `artifact_approver`. The API ignores `user_metadata` for authorization. Uploads without a valid access token remain possible for compatibility but are recorded without a verified submitter and cannot enter the reviewer workflow.
+
+Configure `HEATADAPT_SUPABASE_URL` and `HEATADAPT_SUPABASE_PUBLISHABLE_KEY` on the API service. The publishable key is not a service-role credential. Never configure a service-role key in the browser.
