@@ -315,6 +315,26 @@ def get_invitation_by_token(raw_token: str) -> dict[str, Any] | None:
     return dict(row) if row else None
 
 
+
+
+def get_invitation(invitation_id: UUID) -> dict[str, Any] | None:
+    """Fetch one invitation's administrator-safe metadata by identifier."""
+    _require_storage()
+    with _connect() as connection:
+        row = connection.execute(
+            """
+            SELECT invitation_id, email, assigned_roles, status, created_by,
+                   created_at, expires_at, last_sent_at, resend_count,
+                   accepted_by, accepted_at, revoked_by, revoked_at,
+                   revoke_reason, version
+              FROM uhi.admin_invitations
+             WHERE invitation_id = %s
+            """,
+            (invitation_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
 def transition_invitation(
     invitation_id: UUID,
     *,
