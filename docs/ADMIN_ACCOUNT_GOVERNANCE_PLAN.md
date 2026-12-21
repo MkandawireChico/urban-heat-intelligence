@@ -59,7 +59,7 @@ The following gaps are confirmed from the current branch:
 | 10 | Add recovery request and verification workflow | COMPLETE: administrator-initiated 30-minute token, digest-only storage, registered-email proof, password reset, revocation and durable audit trail |
 | 11 | Add administrator succession workflow | COMPLETE: protected proposals, two distinct independent approvals, versioned decisions, role transfer, expiry, cancellation and reconciliation guidance |
 | 12 | Enforce privileged-role MFA | COMPLETE: platform-admin APIs require verified factor enrollment and an aal2 session; MFA readiness endpoint added |
-| 13 | Complete API account pagination | Stable page metadata, bounded page sizes and deterministic ordering |
+| 13 | Complete API account pagination | COMPLETE: bounded directory endpoint, one-record lookahead, navigation metadata and platform-admin role visibility |
 | 14 | Complete frontend account pagination | Previous/next controls, page counts and preserved filters |
 | 15 | Build invitation administration UI | Create, list, resend, revoke and expiry states |
 | 16 | Build suspension and reinstatement UI | Account status controls with confirmation and reason capture |
