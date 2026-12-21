@@ -6,6 +6,9 @@ import numpy as np
 from fastapi.testclient import TestClient
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
+from rasterio.warp import transform_geom
+
+from heatadapt.artifact_intake import inspect_artifact, validate_dataset_profile
 
 from heatadapt.api import app
 
@@ -1255,3 +1258,81 @@ def test_worldpop_raster_profile_holds_for_missing_crs_and_multiple_bands(monkey
     failed = {item["check"] for item in report["checks"] if item["status"] == "fail"}
     assert "valid_crs" in failed
     assert "single_population_band" in failed
+
+
+def _boundary_geojson_for_test(*, overlaps: bool = True) -> dict:
+    """Return a WGS84 polygon inside or outside the small fixture raster."""
+    if overlaps:
+        coordinates = [[
+            [500100, 7999900], [500900, 7999900],
+            [500900, 7999100], [500100, 7999100], [500100, 7999900],
+        ]]
+    else:
+        coordinates = [[
+            [600000, 7999900], [600900, 7999900],
+            [600900, 7999100], [600000, 7999100], [600000, 7999900],
+        ]]
+    geometry = transform_geom(
+        "EPSG:32736", "EPSG:4326",
+        {"type": "Polygon", "coordinates": coordinates},
+    )
+    return {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"area_id": "test-area"}, "geometry": geometry}
+    ]}
+
+
+def test_raster_alignment_checks_active_boundary_checksum_and_overlap() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0)
+    inspection = inspect_artifact(raw, ".tif")
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        inspection,
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    checks = {item["check"]: item for item in report["checks"]}
+    assert checks["active_boundary_checksum"]["status"] == "pass"
+    assert checks["study_boundary_extent_overlap"]["status"] == "pass"
+    assert checks["study_boundary_extent_overlap"]["observed"]["boundary_bbox_pixel_coverage_fraction"] > 0
+
+
+def test_raster_alignment_holds_for_boundary_checksum_mismatch() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0)
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "b" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    assert report["status"] == "hold"
+    assert any(item["check"] == "active_boundary_checksum" and item["status"] == "fail" for item in report["checks"])
+
+
+def test_raster_alignment_holds_when_boundary_is_outside_raster_extent() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0)
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(overlaps=False),
+        active_boundary_sha256="a" * 64,
+    )
+    assert report["status"] == "hold"
+    assert any(item["check"] == "study_boundary_extent_overlap" and item["status"] == "fail" for item in report["checks"])
