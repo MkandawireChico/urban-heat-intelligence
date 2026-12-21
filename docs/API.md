@@ -505,3 +505,10 @@ Raster-profile uploads also compare the declared boundary SHA-256 with the activ
 
 
 Raster-profile validation also reads band 1 values only for pixel centres inside the active study boundary. The report includes valid-data, NoData and non-finite pixel counts, observed minimum and maximum, and profile-specific domain checks: non-negative WorldPop values, NDVI within -1 to 1, official WorldCover class codes, and broad Celsius/Kelvin bounds for Landsat LST. The scan uses bounded windows. It does not validate all bands, calibration, QA masks, source identity or scientific suitability. Generic TIFF intake remains metadata-only.
+
+
+### Cross-dataset raster grid compatibility
+
+On dataset-specific raster upload, the API compares the candidate raster with up to 25 existing raster artifacts. Reference artifacts must have checksum-matching stored bytes and a passed active-boundary checksum check matching the candidate boundary. The response field `grid_compatibility` contains comparison count, excluded-reference count, per-dataset CRS, resolution, affine transform, status and preparation action.
+
+Statuses are `grid_aligned`, `resampling_required`, `origin_mismatch`, `reprojection_required`, and explicit holds for missing or invalid grid metadata. The comparison does not modify data, perform reprojection/resampling, or establish scientific comparability. No matching verified reference is reported explicitly rather than inferred.
