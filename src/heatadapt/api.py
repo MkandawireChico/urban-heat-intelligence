@@ -116,6 +116,7 @@ from heatadapt.admin_governance_store import (
     list_invitations,
     list_recovery_requests,
     list_succession_requests,
+    list_admin_audit_events,
     transition_invitation,
     transition_account_state_with_auth_update,
     read_reviewer_role_audit,
@@ -3096,6 +3097,25 @@ def get_administrator_invitations(
         raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/api/v1/admin/audit-events", tags=["administration"])
+def get_administrator_audit_events(
+    limit: int = 100,
+    before_event_id: int | None = None,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Return a bounded, hash-verified page from the durable governance audit chain."""
+    _require_platform_admin(authorization)
+    try:
+        result = list_admin_audit_events(limit=limit, before_event_id=before_event_id)
+        result["returned"] = len(result["events"])
+        result["limit"] = limit
+        return result
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator audit storage is unavailable") from error
 
 
 @app.get("/api/v1/admin/reviewer-role-audit", tags=["administration"])
