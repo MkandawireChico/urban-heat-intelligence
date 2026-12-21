@@ -106,6 +106,11 @@ from heatadapt.admin_governance_store import (
     get_recovery_request_by_token,
     complete_recovery_with_auth_update,
     transition_recovery_request,
+    create_succession_request,
+    approve_succession_request,
+    get_succession_request,
+    transition_succession_request,
+    complete_succession_with_auth_update,
     create_recovery_request,
     list_invitations,
     transition_invitation,
@@ -672,6 +677,44 @@ class AdministratorInvitationCreateRequest(BaseModel):
 
 
 
+
+
+
+
+class AdministratorSuccessionCreateRequest(BaseModel):
+    """Create a platform administrator succession proposal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    outgoing_user_id: uuid.UUID
+    incoming_user_id: uuid.UUID
+    reason: str = Field(min_length=10, max_length=2000)
+    expires_in_hours: int = Field(default=72, ge=1, le=168)
+
+
+class AdministratorSuccessionApproveRequest(BaseModel):
+    """Record one independent approval against a versioned proposal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+
+
+class AdministratorSuccessionDecisionRequest(BaseModel):
+    """Reject or cancel a succession proposal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+class AdministratorSuccessionCompleteRequest(BaseModel):
+    """Execute a fully approved succession proposal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
 
 
 class AdministratorRecoveryInitiateRequest(BaseModel):
@@ -2174,6 +2217,190 @@ def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
 
 
 
+
+
+
+
+@app.post("/api/v1/admin/succession-requests", tags=["administration"], status_code=201)
+def create_administrator_succession(
+    request: AdministratorSuccessionCreateRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Propose a transfer from one current platform administrator to another account."""
+    actor = _require_platform_admin(authorization)
+    outgoing_id, incoming_id = str(request.outgoing_user_id), str(request.incoming_user_id)
+    if outgoing_id == incoming_id:
+        raise HTTPException(status_code=422, detail="Outgoing and incoming accounts must differ")
+    try:
+        outgoing = _supabase_admin_request("GET", f"users/{outgoing_id}")
+        incoming = _supabase_admin_request("GET", f"users/{incoming_id}")
+        if not isinstance(outgoing, dict) or not isinstance(incoming, dict):
+            raise HTTPException(status_code=404, detail="A succession account was not found")
+        outgoing_meta = outgoing.get("app_metadata")
+        incoming_meta = incoming.get("app_metadata")
+        outgoing_meta = outgoing_meta if isinstance(outgoing_meta, dict) else {}
+        incoming_meta = incoming_meta if isinstance(incoming_meta, dict) else {}
+        outgoing_roles = outgoing_meta.get("heatadapt_roles", [])
+        incoming_roles = incoming_meta.get("heatadapt_roles", [])
+        if not isinstance(outgoing_roles, list) or "platform_admin" not in outgoing_roles:
+            raise HTTPException(status_code=409, detail="Outgoing account is not a platform administrator")
+        if not isinstance(incoming_roles, list) or any(not isinstance(role, str) for role in incoming_roles):
+            raise HTTPException(status_code=409, detail="Incoming account role metadata is invalid")
+        if "platform_admin" in incoming_roles:
+            raise HTTPException(status_code=409, detail="Incoming account is already a platform administrator")
+        if not incoming.get("email_confirmed_at"):
+            raise HTTPException(status_code=409, detail="Incoming account must have a confirmed email")
+        outgoing_state = get_account_state(outgoing_id)
+        incoming_state = get_account_state(incoming_id)
+        if outgoing_state.get("status") == "suspended" or incoming_state.get("status") == "suspended":
+            raise HTTPException(status_code=409, detail="Suspended accounts cannot participate in succession")
+        created = create_succession_request(
+            outgoing_subject=outgoing_id,
+            incoming_subject=incoming_id,
+            actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+            expires_at=datetime.now(UTC) + timedelta(hours=request.expires_in_hours),
+        )
+        return {"succession": created, "message": "Succession proposed. Two independent platform administrators must approve before execution."}
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/api/v1/admin/succession-requests/{succession_id}", tags=["administration"])
+def read_administrator_succession(
+    succession_id: uuid.UUID,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    _require_platform_admin(authorization)
+    try:
+        return {"succession": get_succession_request(succession_id)}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/succession-requests/{succession_id}/approve", tags=["administration"])
+def approve_administrator_succession(
+    succession_id: uuid.UUID,
+    request: AdministratorSuccessionApproveRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    actor = _require_platform_admin(authorization)
+    try:
+        approved = approve_succession_request(
+            succession_id,
+            expected_version=request.expected_version,
+            approver_subject=actor["subject"],
+        )
+        return {"succession": approved, "message": "Approval recorded. A second distinct administrator approval is required." if approved["status"] != "approved" else "Two independent approvals recorded. The outgoing administrator or requester must execute the transfer."}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/succession-requests/{succession_id}/complete", tags=["administration"])
+def complete_administrator_succession(
+    succession_id: uuid.UUID,
+    request: AdministratorSuccessionCompleteRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    actor = _require_platform_admin(authorization)
+    try:
+        succession = get_succession_request(succession_id)
+        outgoing_id, incoming_id = succession["outgoing_subject"], succession["incoming_subject"]
+        outgoing = _supabase_admin_request("GET", f"users/{outgoing_id}")
+        incoming = _supabase_admin_request("GET", f"users/{incoming_id}")
+        if not isinstance(outgoing, dict) or not isinstance(incoming, dict):
+            raise HTTPException(status_code=404, detail="A succession account was not found")
+        outgoing_meta = outgoing.get("app_metadata")
+        incoming_meta = incoming.get("app_metadata")
+        outgoing_meta = outgoing_meta if isinstance(outgoing_meta, dict) else {}
+        incoming_meta = incoming_meta if isinstance(incoming_meta, dict) else {}
+        outgoing_roles = outgoing_meta.get("heatadapt_roles", [])
+        incoming_roles = incoming_meta.get("heatadapt_roles", [])
+        if not isinstance(outgoing_roles, list) or "platform_admin" not in outgoing_roles:
+            raise HTTPException(status_code=409, detail="Outgoing administrator role changed after proposal")
+        if not isinstance(incoming_roles, list) or any(not isinstance(role, str) for role in incoming_roles):
+            raise HTTPException(status_code=409, detail="Incoming administrator role metadata is invalid")
+        if "platform_admin" in incoming_roles:
+            raise HTTPException(status_code=409, detail="Incoming account already has platform administrator authority")
+        if get_account_state(outgoing_id).get("status") == "suspended" or get_account_state(incoming_id).get("status") == "suspended":
+            raise HTTPException(status_code=409, detail="Suspended accounts cannot complete succession")
+
+        def update_auth(outgoing_subject: str, incoming_subject: str) -> None:
+            # Grant first to avoid leaving the service without an administrator.
+            _supabase_admin_request(
+                "PUT", f"users/{incoming_subject}",
+                payload={"app_metadata": {**incoming_meta, "heatadapt_roles": sorted(set(incoming_roles) | {"platform_admin"})}},
+            )
+            _supabase_admin_request(
+                "PUT", f"users/{outgoing_subject}",
+                payload={"app_metadata": {**outgoing_meta, "heatadapt_roles": sorted(set(outgoing_roles) - {"platform_admin"})}},
+            )
+
+        completed = complete_succession_with_auth_update(
+            succession_id,
+            expected_version=request.expected_version,
+            actor_subject=actor["subject"],
+            update_auth=update_auth,
+        )
+        return {"succession": completed, "message": "Administrator authority transferred. Both users should refresh their sessions."}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/succession-requests/{succession_id}/reject", tags=["administration"])
+def reject_administrator_succession(
+    succession_id: uuid.UUID,
+    request: AdministratorSuccessionDecisionRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    actor = _require_platform_admin(authorization)
+    try:
+        result = transition_succession_request(
+            succession_id, expected_version=request.expected_version,
+            new_status="rejected", actor_subject=actor["subject"], reason=request.reason.strip(),
+        )
+        return {"succession": result}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/succession-requests/{succession_id}/cancel", tags=["administration"])
+def cancel_administrator_succession(
+    succession_id: uuid.UUID,
+    request: AdministratorSuccessionDecisionRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    actor = _require_platform_admin(authorization)
+    try:
+        result = transition_succession_request(
+            succession_id, expected_version=request.expected_version,
+            new_status="cancelled", actor_subject=actor["subject"], reason=request.reason.strip(),
+        )
+        return {"succession": result}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
 
 
 @app.post("/api/v1/admin/recovery-requests", tags=["administration"], status_code=201)
