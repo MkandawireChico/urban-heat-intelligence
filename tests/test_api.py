@@ -2,11 +2,33 @@
 
 import json
 
+import numpy as np
 from fastapi.testclient import TestClient
+from rasterio.io import MemoryFile
+from rasterio.transform import from_origin
 
 from heatadapt.api import app
 
 client = TestClient(app)
+
+
+def _tiny_geotiff_bytes(
+    *, resolution: float = 100.0, dtype: str = "float32", count: int = 1,
+    crs: str | None = "EPSG:32736", nodata: float = -9999.0,
+) -> bytes:
+    """Build a small in-memory GeoTIFF fixture for metadata-only intake tests."""
+    profile = {
+        "driver": "GTiff", "width": 10, "height": 10, "count": count,
+        "dtype": dtype, "transform": from_origin(500000, 8000000, resolution, resolution),
+        "nodata": nodata,
+    }
+    if crs:
+        profile["crs"] = crs
+    with MemoryFile() as memory_file:
+        with memory_file.open(**profile) as dataset:
+            for band in range(1, count + 1):
+                dataset.write(np.ones((10, 10), dtype=dtype), band)
+        return memory_file.read()
 
 
 def test_health_endpoint_reports_service_only() -> None:
@@ -958,7 +980,7 @@ def test_worldpop_raster_profile_requires_release_grid_and_boundary_provenance(m
             "nodata_value": "-99999",
             "boundary_sha256": "a" * 64,
         },
-        files={"file": ("population.tif", b"II*\x00" + b"\x00" * 8, "image/tiff")},
+        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0), "image/tiff")},
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
@@ -1041,7 +1063,7 @@ def test_landsat_lst_raster_profile_accepts_complete_declarations_as_unverified(
             "qa_assets": "qa_pixel, qa_radsat, st_qa",
             "boundary_sha256": "b" * 64,
         },
-        files={"file": ("lwir11.tif", b"II*\x00" + b"\x00" * 8, "image/tiff")},
+        files={"file": ("lwir11.tif", _tiny_geotiff_bytes(resolution=30.0), "image/tiff")},
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
@@ -1144,9 +1166,62 @@ def test_worldcover_raster_profile_requires_historical_release_metadata(monkeypa
             "class_scheme": "ESA_WorldCover_11_class",
             "boundary_sha256": "b" * 64,
         },
-        files={"file": ("worldcover.tif", b"II*\x00" + b"\x00" * 8, "image/tiff")},
+        files={"file": ("worldcover.tif", _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0), "image/tiff")},
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
     assert report["status"] == "review_required"
     assert "CRS" in report["notice"]
+
+
+def test_geotiff_inspection_records_actual_raster_metadata() -> None:
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "metadata-geotiff",
+            "source_name": "Test raster",
+            "source_url": "https://example.org/raster.tif",
+            "licence": "Test licence",
+            "source_version": "fixture-1",
+            "intended_use": "Metadata inspection test",
+            "profile": "generic",
+        },
+        files={"file": ("raster.tif", _tiny_geotiff_bytes(resolution=30.0), "image/tiff")},
+    )
+    assert response.status_code == 201
+    metadata = response.json()["inspection"]["raster_metadata"]
+    assert metadata["width"] == 10
+    assert metadata["height"] == 10
+    assert metadata["band_count"] == 1
+    assert metadata["crs"] == "EPSG:32736"
+    assert metadata["resolution"] == [30.0, 30.0]
+    assert metadata["nodata_values"] == [-9999.0]
+    assert response.json()["inspection"]["pixel_values_inspected"] is False
+
+
+def test_worldpop_profile_holds_when_declared_resolution_disagrees_with_raster(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldpop-resolution-mismatch",
+            "source_name": "WorldPop",
+            "source_url": "https://example.org/population.tif",
+            "licence": "CC BY 4.0",
+            "source_version": "Global2 R2025A",
+            "intended_use": "Population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=30.0), "image/tiff")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    assert any(item["check"] == "declared_spatial_resolution" and item["status"] == "fail" for item in report["checks"])
