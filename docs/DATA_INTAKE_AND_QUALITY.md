@@ -360,3 +360,14 @@ Dataset profile checks compare selected metadata against declarations:
 A mismatch places the profile on hold. Passing metadata checks does not prove correct source provenance, pixel values, calibration, mask application, boundary overlap, grid alignment or analytical suitability. CRS and resolution are expressed in the raster's own coordinate units. Geographic degree grids do not pass projected-metre checks. No pixel blocks are read and no values are rewritten.
 
 If Rasterio is unavailable in a runtime, generic TIFF intake records metadata inspection as unavailable. Dataset-specific raster profiles are held rather than treated as verified. The API install extra includes Rasterio to provide the supported inspection path.
+
+
+## Raster-to-boundary alignment screening
+
+Every dataset-specific raster intake now requires a validated active boundary. The API reads the configured boundary through the existing boundary validation path and hashes the exact active GeoJSON file. The uploaded raster declaration must carry the same boundary SHA-256. A missing boundary or checksum mismatch places the profile on hold.
+
+The API transforms the validated WGS84 boundary geometries into the raster CRS and calculates the boundary bounding-window overlap with the raster grid. The report records the overlap window, raster-coordinate bounds and the fraction of the boundary bounding window covered by raster cells. This fraction is a bounding-window coverage measure, not polygon-area coverage.
+
+Grid checks also require a finite, non-degenerate affine transform and a north-up, unrotated, square-pixel grid. Profile-specific resolution screening checks WorldPop against its declared 100 m or 1 km product resolution, Landsat LST against 30 m, Sentinel-2 NDVI against 10 m, and WorldCover against 10 m.
+
+A positive extent overlap does not prove complete boundary coverage, pixel-level intersection, exact grid alignment with another dataset, or a valid ward/planning-area crosswalk. These checks do not authorize administrative rankings or publication. Rasters remain pending independent review.
