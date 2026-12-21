@@ -62,7 +62,7 @@ The following gaps are confirmed from the current branch:
 | 13 | Complete API account pagination | COMPLETE: bounded directory endpoint, one-record lookahead, navigation metadata and platform-admin role visibility |
 | 14 | Complete frontend account pagination | COMPLETE: API-driven page navigation, validated metadata, loading/error states, current-page filtering and responsive controls |
 | 15 | Build invitation administration UI | COMPLETE: issue, cursor-list, resend/reissue, reasoned revoke, expiry display and one-time token handling |
-| 16 | Build suspension and reinstatement UI | Account status controls with confirmation and reason capture |
+| 16 | Build suspension and reinstatement UI | COMPLETE: directory status controls, reason validation, confirmation and version-checked API transitions |
 | 17 | Build recovery and succession UI | Request, approve, reject and status history interfaces |
 | 18 | Complete audit workspace | Durable event timeline, filters, actor/target detail and integrity status |
 | 19 | Update operational and security documentation | Provisioning, MFA, recovery, succession, secrets, retention and incident procedures |
@@ -198,3 +198,20 @@ The administration navigation now includes a dedicated Invitations workspace.
 - The invitation list automatically invokes the backend's due-expiry sweep when loaded.
 
 The UI does not send email. Administrators must deliver the one-time token through an approved channel. No live invitations were created, resent or revoked during implementation. No tests, builds, migrations or deployments were run.
+
+
+## Account suspension and reinstatement interface
+
+The reviewer access administration directory now exposes account-state controls on each account card.
+
+- The directory status label reflects the account's current Supabase restriction state.
+- Administrators enter a reason of at least 10 characters before either action is enabled.
+- A browser confirmation is required before the state transition request is sent.
+- Before mutation, the UI retrieves the durable account-state record and its current version.
+- The suspend and reinstate requests include the server-provided \`expected_version\`. Stale versions and conflicting states are surfaced as errors rather than retried silently.
+- Suspension and reinstatement use the existing privileged administrator API. The backend remains responsible for preventing self-suspension and suspension of the last active platform administrator.
+- Successful changes display the backend message and reload the account directory so role and status values refresh.
+- Controls show an in-progress state and disable duplicate actions for the selected account.
+- Responsive account-card styling is retained.
+
+The interface does not directly modify Supabase Auth metadata. No live account was suspended or reinstated during implementation. No tests, builds, migrations or deployments were run.
