@@ -2201,7 +2201,9 @@ def resend_administrator_invitation(
     token = secrets.token_urlsafe(48)
     expires_at = datetime.now(UTC) + timedelta(hours=request.expires_in_hours)
     try:
-        current = _get_invitation_for_admin_transition(invitation_id)
+        current = get_invitation(invitation_id)
+        if current is None:
+            raise AdminGovernanceNotFound("Invitation was not found")
         resent = transition_invitation(
             invitation_id,
             expected_version=current["version"],
