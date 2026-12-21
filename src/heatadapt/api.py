@@ -96,6 +96,7 @@ from heatadapt.monitoring_store import (
 from heatadapt.monitoring_verification import apply_observation_review
 from heatadapt.admin_governance_store import (
     AdminGovernanceConflict,
+    AdminGovernanceNotFound,
     AdminGovernanceUnavailable,
     accept_invitation,
     create_invitation,
