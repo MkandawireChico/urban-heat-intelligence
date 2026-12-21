@@ -3084,38 +3084,92 @@ def get_reviewer_role_audit(
         ) from error
 
 
-@app.get("/api/v1/admin/reviewer-accounts", tags=["administration"])
-def list_reviewer_accounts(
-    authorization: Annotated[str | None, Header()] = None,
-    page: int = 1,
-    per_page: int = 100,
+
+def _list_administrator_accounts(
+    *,
+    page: int,
+    per_page: int,
 ) -> dict[str, Any]:
-    """List Supabase users and current server-managed artifact roles for platform admins."""
-    _require_platform_admin(authorization)
-    if page < 1 or page > 1000 or per_page < 1 or per_page > 100:
-        raise HTTPException(status_code=422, detail="Invalid pagination values")
+    """Return one bounded Supabase Auth page and a one-record lookahead."""
+    if page < 1 or page > 10000 or per_page < 1 or per_page > 100:
+        raise HTTPException(
+            status_code=422,
+            detail="page must be between 1 and 10000; per_page must be between 1 and 100",
+        )
     result = _supabase_admin_request("GET", f"users?page={page}&per_page={per_page}")
     users = result.get("users", []) if isinstance(result, dict) else []
     if not isinstance(users, list):
         raise HTTPException(status_code=502, detail="Supabase returned an invalid user list")
     accounts = []
+    allowed_roles = {"artifact_reviewer", "artifact_approver", "platform_admin"}
     for user in users:
         if not isinstance(user, dict) or not isinstance(user.get("id"), str):
             continue
         metadata = user.get("app_metadata")
         metadata = metadata if isinstance(metadata, dict) else {}
         roles = metadata.get("heatadapt_roles", [])
-        if not isinstance(roles, list):
-            roles = []
+        if not isinstance(roles, list) or any(
+            not isinstance(role, str) or role not in allowed_roles for role in roles
+        ):
+            raise HTTPException(
+                status_code=502,
+                detail="Supabase returned invalid administrator role metadata",
+            )
+        banned_until = user.get("banned_until")
         accounts.append({
             "user_id": user["id"],
             "email": user.get("email"),
             "created_at": user.get("created_at"),
             "last_sign_in_at": user.get("last_sign_in_at"),
-            "disabled": bool(user.get("banned_until")),
-            "roles": sorted(role for role in roles if role in {"artifact_reviewer", "artifact_approver"}),
+            "email_confirmed_at": user.get("email_confirmed_at"),
+            "disabled": bool(banned_until),
+            "banned_until": banned_until,
+            "roles": sorted(set(roles)),
         })
-    return {"accounts": accounts, "page": page, "per_page": per_page}
+
+    has_more = False
+    if len(users) >= per_page and page < 10000:
+        lookahead = _supabase_admin_request(
+            "GET", f"users?page={page + 1}&per_page=1"
+        )
+        next_users = lookahead.get("users", []) if isinstance(lookahead, dict) else []
+        if not isinstance(next_users, list):
+            raise HTTPException(status_code=502, detail="Supabase returned an invalid pagination response")
+        has_more = bool(next_users)
+
+    return {
+        "accounts": accounts,
+        "pagination": {
+            "page": page,
+            "per_page": per_page,
+            "returned": len(accounts),
+            "has_more": has_more,
+            "next_page": page + 1 if has_more else None,
+            "previous_page": page - 1 if page > 1 else None,
+        },
+    }
+
+
+@app.get("/api/v1/admin/accounts", tags=["administration"])
+def list_administrator_accounts(
+    authorization: Annotated[str | None, Header()] = None,
+    page: int = 1,
+    per_page: int = 50,
+) -> dict[str, Any]:
+    """List all administrator and reviewer accounts with bounded pagination."""
+    _require_platform_admin(authorization)
+    return _list_administrator_accounts(page=page, per_page=per_page)
+
+
+@app.get("/api/v1/admin/reviewer-accounts", tags=["administration"])
+def list_reviewer_accounts(
+    authorization: Annotated[str | None, Header()] = None,
+    page: int = 1,
+    per_page: int = 50,
+) -> dict[str, Any]:
+    """Backward-compatible alias for the paginated administrator directory."""
+    _require_platform_admin(authorization)
+    return _list_administrator_accounts(page=page, per_page=per_page)
 
 
 @app.put("/api/v1/admin/reviewer-accounts/{user_id}/roles", tags=["administration"])
