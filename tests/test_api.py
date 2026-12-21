@@ -1,13 +1,10 @@
 """Contract tests for the read-only project API."""
 
-import base64
 import hashlib
-import hmac
 import json
-import os
-import time
 
 import numpy as np
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from rasterio.io import MemoryFile
 from rasterio.transform import Affine, from_origin
@@ -18,20 +15,6 @@ from heatadapt.artifact_intake import compare_raster_grids, compare_raster_valid
 from heatadapt.api import app
 
 client = TestClient(app)
-
-
-def _artifact_identity_token(subject: str, roles: list[str]) -> str:
-    secret = os.environ["HEATADAPT_REVIEWER_TOKEN_SECRET"]
-    encode = lambda value: base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
-    header = encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
-    now = int(time.time())
-    payload = encode(json.dumps({
-        "sub": subject, "roles": roles, "aud": "urban-heat-intelligence-review",
-        "iat": now, "exp": now + 3600,
-    }, separators=(",", ":")).encode())
-    signing = f"{header}.{payload}".encode("ascii")
-    signature = encode(hmac.new(secret.encode(), signing, hashlib.sha256).digest())
-    return f"{header}.{payload}.{signature}"
 
 
 def _tiny_geotiff_bytes(
@@ -1609,11 +1592,38 @@ def test_raster_grid_comparison_requires_reprojection_for_different_crs() -> Non
 def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monkeypatch, tmp_path) -> None:
     _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
-    monkeypatch.setenv("HEATADAPT_REVIEWER_TOKEN_SECRET", "test-secret-value-at-least-32-chars")
-    uploader_headers = {"Authorization": f"Bearer {_artifact_identity_token('uploader-account', ['artifact_reviewer', 'artifact_approver'])}"}
-    reviewer_headers = {"Authorization": f"Bearer {_artifact_identity_token('independent-reviewer', ['artifact_reviewer'])}"}
-    same_reviewer_approver_headers = {"Authorization": f"Bearer {_artifact_identity_token('independent-reviewer', ['artifact_approver'])}"}
-    approver_headers = {"Authorization": f"Bearer {_artifact_identity_token('independent-approver', ['artifact_approver'])}"}
+    test_identities = {
+        "uploader-session": {
+            "subject": "11111111-1111-4111-8111-111111111111",
+            "roles": ["artifact_reviewer", "artifact_approver"],
+        },
+        "reviewer-session": {
+            "subject": "22222222-2222-4222-8222-222222222222",
+            "roles": ["artifact_reviewer"],
+        },
+        "same-reviewer-approver-session": {
+            "subject": "22222222-2222-4222-8222-222222222222",
+            "roles": ["artifact_approver"],
+        },
+        "approver-session": {
+            "subject": "33333333-3333-4333-8333-333333333333",
+            "roles": ["artifact_approver"],
+        },
+    }
+
+    def fake_supabase_identity(authorization, *, required=True):
+        if not authorization:
+            if required:
+                raise HTTPException(status_code=401, detail="Sign in required")
+            return None
+        token = authorization.removeprefix("Bearer ")
+        return test_identities[token]
+
+    monkeypatch.setattr("heatadapt.api._supabase_identity_from_authorization", fake_supabase_identity)
+    uploader_headers = {"Authorization": "Bearer uploader-session"}
+    reviewer_headers = {"Authorization": "Bearer reviewer-session"}
+    same_reviewer_approver_headers = {"Authorization": "Bearer same-reviewer-approver-session"}
+    approver_headers = {"Authorization": "Bearer approver-session"}
     common = {
         "source_name": "Test data custodian",
         "source_url": "https://example.org/raster.tif",
@@ -1732,7 +1742,7 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     assert decision.json()["catalogue_promoted"] is False
     assert decision.json()["scientific_approval_granted"] is False
     assert decision.json()["identity_verified"] is True
-    assert decision.json()["reviewer_subject"] == "independent-approver"
+    assert decision.json()["reviewer_subject"] == "33333333-3333-4333-8333-333333333333"
     assert decision.json()["reviewer_roles"] == ["artifact_approver"]
 
     history = client.get("/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews")
@@ -1740,7 +1750,7 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     assert history.json()["verified"] is True
     assert history.json()["current_version"] == 2
     assert history.json()["events"][0]["evidence_sha256"] == evidence_digest
-    assert history.json()["events"][0]["reviewer_subject"] == "independent-reviewer"
+    assert history.json()["events"][0]["reviewer_subject"] == "22222222-2222-4222-8222-222222222222"
     assert history.json()["events"][1]["reviewer_subject"] == "independent-approver"
 
     stale = client.post(
@@ -1884,3 +1894,45 @@ def test_raster_validity_support_reports_non_overlapping_extents() -> None:
         _masked_test_raster_bytes(values, origin_x=501000.0),
     )
     assert report == {"status": "no_spatial_overlap", "overlap_pixel_count": 0}
+
+
+def test_supabase_identity_uses_verified_app_metadata_not_user_metadata(monkeypatch) -> None:
+    from heatadapt.api import _supabase_identity_from_authorization
+
+    monkeypatch.setenv("HEATADAPT_SUPABASE_URL", "https://uhi-test.supabase.co")
+    monkeypatch.setenv("HEATADAPT_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
+    captured = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "id": "44444444-4444-4444-8444-444444444444",
+                "app_metadata": {"heatadapt_roles": ["artifact_reviewer"]},
+                "user_metadata": {"heatadapt_roles": ["artifact_approver"]},
+            }).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["authorization"] = request.get_header("Authorization")
+        captured["apikey"] = request.get_header("Apikey")
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr("heatadapt.api.urlopen", fake_urlopen)
+    identity = _supabase_identity_from_authorization("Bearer supabase-user-access-token")
+
+    assert identity == {
+        "subject": "44444444-4444-4444-8444-444444444444",
+        "roles": ["artifact_reviewer"],
+    }
+    assert captured["url"] == "https://uhi-test.supabase.co/auth/v1/user"
+    assert captured["authorization"] == "Bearer supabase-user-access-token"
+    assert captured["apikey"] == "sb_publishable_test"
+    assert captured["timeout"] == 8
+
