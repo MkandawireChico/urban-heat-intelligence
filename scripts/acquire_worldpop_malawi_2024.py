@@ -57,7 +57,7 @@ def main() -> int:
 
         with temporary_path.open("rb") as stream:
             signature = stream.read(4)
-        if signature not in {b"II*\\x00", b"MM\\x00*", b"II+\\x00", b"MM\\x00+"}:
+        if signature not in {b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"}:
             raise ValueError("Downloaded file does not have a valid TIFF signature")
         if temporary_path.stat().st_size < 1024:
             raise ValueError("Downloaded raster is unexpectedly small")
