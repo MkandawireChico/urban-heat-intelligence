@@ -602,12 +602,31 @@ def _supabase_identity_from_authorization(
     app_metadata = user.get("app_metadata")
     app_metadata = app_metadata if isinstance(app_metadata, dict) else {}
     configured_roles = app_metadata.get("heatadapt_roles", [])
-    allowed_roles = {"artifact_reviewer", "artifact_approver"}
+    allowed_roles = {"artifact_reviewer", "artifact_approver", "platform_admin"}
     if not isinstance(configured_roles, list) or any(
         not isinstance(role, str) or role not in allowed_roles for role in configured_roles
     ):
         raise HTTPException(status_code=403, detail="Supabase reviewer role metadata is invalid")
     return {"subject": str(subject), "roles": sorted(set(configured_roles))}
+
+
+
+
+class ReviewerRoleAssignmentRequest(BaseModel):
+    """Administrative assignment or revocation of artifact-review roles."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    roles: list[Literal["artifact_reviewer", "artifact_approver"]] = Field(
+        max_length=2
+    )
+
+    @field_validator("roles")
+    @classmethod
+    def validate_roles(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("Reviewer roles must be unique")
+        return value
 
 
 
@@ -1968,6 +1987,159 @@ def create_artifact_review(
         raise
     except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
         raise HTTPException(status_code=500, detail="Unable to validate artifact review target") from error
+
+
+ADMIN_ROLE_AUDIT_PATH = INTAKE_STORAGE_PATH / "admin" / "reviewer_role_audit.jsonl"
+ADMIN_ROLE_AUDIT_LOCK = threading.Lock()
+
+
+def _supabase_admin_request(
+    method: str, path: str, *, payload: dict[str, Any] | None = None
+) -> Any:
+    """Call Supabase Auth Admin API with a server-only secret key."""
+    project_url = os.getenv(
+        "HEATADAPT_SUPABASE_URL", "https://vkpurosmomfwuegsjfsz.supabase.co"
+    ).rstrip("/")
+    secret_key = os.getenv("HEATADAPT_SUPABASE_SECRET_KEY", "")
+    parsed = urlparse(project_url)
+    if parsed.scheme != "https" or not parsed.netloc or not secret_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Reviewer administration is not configured on the API service",
+        )
+    body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode()
+    request = Request(
+        f"{project_url}/auth/v1/admin/{path.lstrip('/')}",
+        data=body,
+        headers={
+            "apikey": secret_key,
+            "Authorization": f"Bearer {secret_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method=method,
+    )
+    try:
+        with urlopen(request, timeout=10) as response:
+            raw = response.read()
+            return json.loads(raw.decode("utf-8")) if raw else {}
+    except HTTPError as error:
+        if error.code in {400, 404}:
+            raise HTTPException(status_code=error.code, detail="Supabase account request was rejected") from error
+        if error.code in {401, 403}:
+            raise HTTPException(status_code=503, detail="Supabase administrative credentials were rejected") from error
+        raise HTTPException(status_code=503, detail="Supabase account administration is unavailable") from error
+    except (URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=503, detail="Supabase account administration is temporarily unavailable") from error
+
+
+def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
+    principal = _supabase_identity_from_authorization(authorization)
+    assert principal is not None
+    if "platform_admin" not in principal["roles"]:
+        raise HTTPException(status_code=403, detail="Platform administrator role required")
+    return principal
+
+
+def _record_reviewer_role_change(
+    *, actor: dict[str, Any], target_user_id: str, previous_roles: list[str],
+    new_roles: list[str],
+) -> None:
+    ADMIN_ROLE_AUDIT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    event = {
+        "schema_version": "1.0",
+        "changed_at_utc": datetime.now(UTC).isoformat(),
+        "actor_subject": actor["subject"],
+        "target_subject": target_user_id,
+        "previous_roles": sorted(previous_roles),
+        "new_roles": sorted(new_roles),
+    }
+    canonical = json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
+    event["event_sha256"] = hashlib.sha256(canonical).hexdigest()
+    line = json.dumps(event, sort_keys=True, separators=(",", ":")) + "\\n"
+    with ADMIN_ROLE_AUDIT_LOCK:
+        try:
+            with ADMIN_ROLE_AUDIT_PATH.open("a", encoding="utf-8") as handle:
+                handle.write(line)
+                handle.flush()
+                os.fsync(handle.fileno())
+        except OSError as error:
+            raise HTTPException(status_code=503, detail="Unable to persist reviewer role audit event") from error
+
+
+@app.get("/api/v1/admin/reviewer-accounts", tags=["administration"])
+def list_reviewer_accounts(
+    authorization: Annotated[str | None, Header()] = None,
+    page: int = 1,
+    per_page: int = 100,
+) -> dict[str, Any]:
+    """List Supabase users and current server-managed artifact roles for platform admins."""
+    _require_platform_admin(authorization)
+    if page < 1 or page > 1000 or per_page < 1 or per_page > 100:
+        raise HTTPException(status_code=422, detail="Invalid pagination values")
+    result = _supabase_admin_request("GET", f"users?page={page}&per_page={per_page}")
+    users = result.get("users", []) if isinstance(result, dict) else []
+    if not isinstance(users, list):
+        raise HTTPException(status_code=502, detail="Supabase returned an invalid user list")
+    accounts = []
+    for user in users:
+        if not isinstance(user, dict) or not isinstance(user.get("id"), str):
+            continue
+        metadata = user.get("app_metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        roles = metadata.get("heatadapt_roles", [])
+        if not isinstance(roles, list):
+            roles = []
+        accounts.append({
+            "user_id": user["id"],
+            "email": user.get("email"),
+            "created_at": user.get("created_at"),
+            "last_sign_in_at": user.get("last_sign_in_at"),
+            "disabled": bool(user.get("banned_until")),
+            "roles": sorted(role for role in roles if role in {"artifact_reviewer", "artifact_approver"}),
+        })
+    return {"accounts": accounts, "page": page, "per_page": per_page}
+
+
+@app.put("/api/v1/admin/reviewer-accounts/{user_id}/roles", tags=["administration"])
+def update_reviewer_account_roles(
+    user_id: str,
+    request: ReviewerRoleAssignmentRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Assign or revoke reviewer roles using the Supabase Auth Admin API."""
+    actor = _require_platform_admin(authorization)
+    try:
+        normalized_user_id = str(uuid.UUID(user_id))
+    except (ValueError, TypeError, AttributeError) as error:
+        raise HTTPException(status_code=422, detail="Invalid Supabase user ID") from error
+    if normalized_user_id == actor["subject"]:
+        raise HTTPException(status_code=409, detail="Administrators cannot change their own reviewer roles")
+    user = _supabase_admin_request("GET", f"users/{normalized_user_id}")
+    if not isinstance(user, dict) or user.get("id") != normalized_user_id:
+        raise HTTPException(status_code=404, detail="Supabase account not found")
+    metadata = user.get("app_metadata")
+    metadata = metadata if isinstance(metadata, dict) else {}
+    previous = metadata.get("heatadapt_roles", [])
+    if not isinstance(previous, list):
+        previous = []
+    new_roles = sorted(set(request.roles))
+    updated_metadata = {**metadata, "heatadapt_roles": new_roles}
+    _supabase_admin_request(
+        "PUT", f"users/{normalized_user_id}",
+        payload={"app_metadata": updated_metadata},
+    )
+    _record_reviewer_role_change(
+        actor=actor, target_user_id=normalized_user_id,
+        previous_roles=[role for role in previous if role in {"artifact_reviewer", "artifact_approver"}],
+        new_roles=new_roles,
+    )
+    return {
+        "user_id": normalized_user_id,
+        "roles": new_roles,
+        "revoked_all_reviewer_roles": not new_roles,
+        "updated": True,
+    }
 
 
 @app.post("/api/v1/data-intake/artifacts", status_code=201, tags=["data"])
