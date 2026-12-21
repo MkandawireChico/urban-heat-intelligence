@@ -9,7 +9,7 @@ from rasterio.io import MemoryFile
 from rasterio.transform import Affine, from_origin
 from rasterio.warp import transform_geom
 
-from heatadapt.artifact_intake import compare_raster_grids, inspect_artifact, validate_dataset_profile
+from heatadapt.artifact_intake import compare_raster_grids, compare_raster_validity_support, inspect_artifact, validate_dataset_profile
 
 from heatadapt.api import app
 
@@ -1715,3 +1715,46 @@ def test_raster_grid_comparison_flags_aligned_but_disjoint_extents() -> None:
     assert report["status"] == "grid_aligned_no_overlap"
     assert report["grid_aligned"] is True
     assert report["spatial_overlap"] is False
+
+
+def _masked_test_raster_bytes(values: np.ndarray, *, origin_x: float = 500000.0) -> bytes:
+    profile = {
+        "driver": "GTiff", "width": int(values.shape[1]), "height": int(values.shape[0]),
+        "count": 1, "dtype": "float32", "crs": "EPSG:32736",
+        "transform": from_origin(origin_x, 8000000.0, 10.0, 10.0), "nodata": -9999.0,
+    }
+    with MemoryFile() as memory_file:
+        with memory_file.open(**profile) as dataset:
+            dataset.write(values.astype("float32"), 1)
+        return memory_file.read()
+
+
+def test_raster_validity_support_compares_shared_nodata_masks_only() -> None:
+    candidate = np.ones((4, 4), dtype="float32")
+    reference = np.full((4, 4), 2.0, dtype="float32")
+    candidate[0, 0] = -9999.0
+    candidate[0, 1] = -9999.0
+    reference[0, 1] = -9999.0
+    reference[1, 1] = -9999.0
+
+    report = compare_raster_validity_support(
+        _masked_test_raster_bytes(candidate),
+        _masked_test_raster_bytes(reference),
+    )
+    assert report["status"] == "compared"
+    assert report["overlap_pixel_count"] == 16
+    assert report["candidate_valid_pixel_count"] == 14
+    assert report["reference_valid_pixel_count"] == 14
+    assert report["both_valid_pixel_count"] == 13
+    assert report["either_valid_pixel_count"] == 15
+    assert report["shared_valid_fraction"] == 0.8125
+    assert report["jaccard_valid_support"] == round(13 / 15, 6)
+
+
+def test_raster_validity_support_reports_non_overlapping_extents() -> None:
+    values = np.ones((4, 4), dtype="float32")
+    report = compare_raster_validity_support(
+        _masked_test_raster_bytes(values),
+        _masked_test_raster_bytes(values, origin_x=501000.0),
+    )
+    assert report == {"status": "no_spatial_overlap", "overlap_pixel_count": 0}
