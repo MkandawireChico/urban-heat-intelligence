@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
+import math
 import re
 from datetime import date
 from typing import Any
@@ -167,6 +168,41 @@ def validate_dataset_profile(
         else:
             checks.append({"check": "population_value_column", "status": "pass",
                            "observed": sorted(columns.intersection(population_keys))})
+        if columns.intersection(area_keys) and columns.intersection(population_keys):
+            dialect = csv.excel
+            try:
+                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
+            except csv.Error:
+                pass
+            reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect)
+            area_column = next(name for name in reader.fieldnames or [] if name.strip().casefold() in area_keys)
+            population_column = next(name for name in reader.fieldnames or [] if name.strip().casefold() in population_keys)
+            seen_ids: set[str] = set()
+            duplicate_ids = missing_values = invalid_values = negative_values = 0
+            for row in reader:
+                area_id = (row.get(area_column) or "").strip()
+                value = (row.get(population_column) or "").strip()
+                if not area_id:
+                    missing_values += 1
+                elif area_id in seen_ids:
+                    duplicate_ids += 1
+                else:
+                    seen_ids.add(area_id)
+                if not value:
+                    missing_values += 1
+                else:
+                    try:
+                        numeric = float(value)
+                        if not math.isfinite(numeric):
+                            invalid_values += 1
+                        elif numeric < 0:
+                            negative_values += 1
+                    except ValueError:
+                        invalid_values += 1
+            for check, count in (("duplicate_area_ids", duplicate_ids), ("missing_key_or_population_values", missing_values), ("invalid_population_values", invalid_values), ("negative_population_values", negative_values)):
+                checks.append({"check": check, "status": "pass" if count == 0 else "fail", "count": count})
+                if count:
+                    issues.append(f"{count} rows failed {check}")
         require_declaration("source_product", "WorldPop Global2 R2025A")
         require_declaration("data_year")
         require_declaration("population_type")
@@ -185,6 +221,33 @@ def validate_dataset_profile(
         else:
             checks.append({"check": "scene_inventory_columns", "status": "pass",
                            "observed": sorted(required)})
+            dialect = csv.excel
+            try:
+                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
+            except csv.Error:
+                pass
+            reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect)
+            seen_items: set[str] = set()
+            duplicate_items = invalid_dates = invalid_cloud = 0
+            for row in reader:
+                item_id = (row.get("item_id") or "").strip()
+                if not item_id or item_id in seen_items:
+                    duplicate_items += 1
+                seen_items.add(item_id)
+                try:
+                    date.fromisoformat((row.get("acquired_at") or "").strip()[:10])
+                except ValueError:
+                    invalid_dates += 1
+                try:
+                    cloud = float((row.get("cloud_cover_percent") or "").strip())
+                    if not math.isfinite(cloud) or not 0 <= cloud <= 100:
+                        invalid_cloud += 1
+                except ValueError:
+                    invalid_cloud += 1
+            for check, count in (("duplicate_or_missing_scene_ids", duplicate_items), ("invalid_acquisition_dates", invalid_dates), ("invalid_cloud_cover_percent", invalid_cloud)):
+                checks.append({"check": check, "status": "pass" if count == 0 else "fail", "count": count})
+                if count:
+                    issues.append(f"{count} scene records failed {check}")
         require_declaration("source_product", "Landsat Collection 2 Level-2")
         require_declaration("stac_collection", "landsat-c2-l2")
 
