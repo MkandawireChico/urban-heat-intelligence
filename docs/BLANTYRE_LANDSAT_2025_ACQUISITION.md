@@ -1,0 +1,70 @@
+# Blantyre Landsat 8/9 Collection 2 Level-2 acquisition
+
+## Search specification
+
+- Provider: USGS Landsat Collection 2 Level-2, accessed through Microsoft Planetary Computer STAC.
+- Collection: `landsat-c2-l2`.
+- Satellites: Landsat 8 and Landsat 9.
+- Acquisition window: 1 September 2025 to 30 November 2025 inclusive.
+- Scene cloud cover: no more than 20%.
+- Required processing level: `L2SP` (surface reflectance and surface temperature).
+- Required STAC assets for the existing UHI temperature pipeline: `lwir11`, `qa_pixel`, `qa_radsat`, `qa`. The STAC `qa` asset is ST_QA uncertainty and is stored locally as `st_qa.tif`.
+- USGS dataset DOI: https://doi.org/10.5066/P9OGBGM6
+- USGS product documentation: https://www.usgs.gov/landsat-missions/landsat-collection-2-level-2-science-products
+
+## Study-area search geometry
+
+The current repository contains the verified bounds of the provisional World Bank 2018 Blantyre extent:
+
+`[34.963576, -15.891652, 35.125586, -15.697246]` in EPSG:4326.
+
+The discovery script uses this bounding rectangle as its STAC `intersects` polygon. This is a deliberately transparent discovery envelope. It is not an exact city boundary and can return a scene whose footprint intersects only part of the rectangle. The source geometry remains provisional: 26 World Bank polygons have not been reconciled to the 23 NSO census wards or confirmed as the current legal/planning boundary.
+
+## Run discovery
+
+From the repository root:
+
+```powershell
+python -m pip install -e ".[geo]"
+python scripts/discover_blantyre_landsat_2025.py
+```
+
+The command writes:
+
+`data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json`
+
+The JSON stores every returned STAC scene record, asset URLs and metadata, the exact query settings, boundary reference, retrieval time and limitations. The script does not download imagery.
+
+## Select and review candidate scenes
+
+```powershell
+heatadapt-select-landsat-scenes --discovery data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json --output data/processed/landsat_scene_selection_2025.json --start-date 2025-09-01 --end-date 2025-11-30 --maximum-cloud-cover 20 --platforms landsat-8 landsat-9 --processing-level L2SP --target-months 9 10 11 --minimum-scenes 2
+```
+
+A scene is only a candidate if metadata confirms the platform, date, scene cloud percentage and L2SP processing level. Review the scene footprint and required assets before download. Scene-level cloud percentage is not a substitute for pixel QA within Blantyre.
+
+## Download and process
+
+For each reviewed candidate, use the existing downloader:
+
+```powershell
+heatadapt-download-landsat --scenes data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json --scene-id SCENE_ITEM_ID --output-dir data/raw/landsat
+```
+
+Then use the existing Landsat processing workflow. It converts ST_B10 to Celsius with the Collection 2 scale and offset, applies QA_PIXEL and QA_RADSAT masks, and screens ST_QA uncertainty. The processing sidecar records asset checksums and pixel support. Scene-level metadata alone is never sufficient for a composite.
+
+## Quality and interpretation rules
+
+1. Require L2SP, not L2SR. L2SR does not contain a usable surface-temperature retrieval.
+2. Inspect the scene footprint against the actual study polygon when an authoritative geometry is obtained.
+3. Inspect QA_PIXEL cloud, cirrus, dilated cloud, cloud-shadow, snow and fill flags.
+4. Inspect QA_RADSAT Band 10 saturation.
+5. Apply and document the ST_QA uncertainty threshold.
+6. Report valid-pixel fraction over the study area, not only the scene-wide cloud percentage.
+7. Compare acquisition dates and overpass conditions before compositing.
+8. Keep Landsat 8 and 9 identity and acquisition metadata in every output.
+9. Do not interpret LST as air temperature, indoor temperature, personal exposure or clinical heat risk.
+
+## Current status
+
+The repository now contains a reproducible discovery script and this acquisition specification. No live STAC query or binary scene download was completed in the current execution environment. The scene count, scene identifiers, per-scene cloud percentages, selected candidate count and file checksums are therefore not yet known. Do not mark Landsat as acquired until the discovery JSON and downloaded assets have been generated and inspected.
