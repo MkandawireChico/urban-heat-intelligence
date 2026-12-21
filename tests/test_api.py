@@ -1642,6 +1642,45 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
         json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
 
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_REVIEW_PATH", tmp_path / "reviews")
+    review_payload = {
+        "reviewer": "Independent reviewer",
+        "disposition": "approve_screening_evidence",
+        "reason": "Reviewed the recorded grid and validity support evidence.",
+        "evidence_sha256": evidence_digest,
+        "candidate_sha256": second.json()["sha256"],
+        "expected_version": 0,
+    }
+    decision = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=review_payload,
+    )
+    assert decision.status_code == 201
+    assert decision.json()["version"] == 1
+    assert decision.json()["catalogue_promoted"] is False
+    assert decision.json()["scientific_approval_granted"] is False
+
+    history = client.get("/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews")
+    assert history.status_code == 200
+    assert history.json()["verified"] is True
+    assert history.json()["current_version"] == 1
+    assert history.json()["events"][0]["evidence_sha256"] == evidence_digest
+
+    stale = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=review_payload,
+    )
+    assert stale.status_code == 409
+
+    event_path = next((tmp_path / "reviews" / "grid-candidate-ndvi").glob("*.json"))
+    event = json.loads(event_path.read_text(encoding="utf-8"))
+    event["reason"] = "tampered reviewer rationale"
+    event_path.write_text(json.dumps(event), encoding="utf-8")
+    tampered_history = client.get(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews"
+    )
+    assert tampered_history.status_code == 409
+
 
 def test_artifact_grid_comparison_excludes_rasters_with_different_boundary_hash(monkeypatch, tmp_path) -> None:
     _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
