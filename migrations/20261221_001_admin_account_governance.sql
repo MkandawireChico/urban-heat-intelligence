@@ -142,7 +142,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS admin_succession_one_pending_per_outgoing
 CREATE TABLE IF NOT EXISTS uhi.admin_audit_chain_head (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
     last_event_hash bytea,
-    last_event_id bigint
+    last_chain_position bigint
 );
 
 INSERT INTO uhi.admin_audit_chain_head (singleton)
@@ -151,6 +151,7 @@ ON CONFLICT (singleton) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS uhi.admin_audit_events (
     event_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    chain_position bigint NOT NULL UNIQUE,
     event_uuid uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE,
     occurred_at timestamptz NOT NULL DEFAULT now(),
     actor_subject text NOT NULL,
@@ -188,14 +189,16 @@ SET search_path = pg_catalog, uhi, extensions
 AS $$
 DECLARE
     prior_hash bytea;
+    prior_position bigint;
     canonical_payload text;
 BEGIN
-    SELECT last_event_hash
-      INTO prior_hash
+    SELECT last_event_hash, last_chain_position
+      INTO prior_hash, prior_position
       FROM uhi.admin_audit_chain_head
      WHERE singleton = true
      FOR UPDATE;
 
+    NEW.chain_position := COALESCE(prior_position, 0) + 1;
     NEW.previous_event_hash := prior_hash;
     canonical_payload := jsonb_build_object(
         'event_uuid', NEW.event_uuid,
@@ -219,7 +222,7 @@ BEGIN
 
     UPDATE uhi.admin_audit_chain_head
        SET last_event_hash = NEW.event_hash,
-           last_event_id = NEW.event_id
+           last_chain_position = NEW.chain_position
      WHERE singleton = true;
 
     RETURN NEW;
