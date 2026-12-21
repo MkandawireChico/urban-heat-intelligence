@@ -1350,10 +1350,22 @@ def _install_test_boundary(monkeypatch, tmp_path, checksum: str) -> None:
     boundary_path.write_text("test boundary bytes", encoding="utf-8")
     monkeypatch.setattr("heatadapt.api.get_boundary_path", lambda: boundary_path)
     monkeypatch.setattr("heatadapt.api._file_sha256", lambda path: checksum)
+    from rasterio.warp import transform_geom
+
+    small_boundary = transform_geom(
+        "EPSG:32736", "EPSG:4326",
+        {"type": "Polygon", "coordinates": [[
+            [500010, 7999910], [500090, 7999910],
+            [500090, 7999990], [500010, 7999990], [500010, 7999910],
+        ]]},
+    )
     monkeypatch.setattr(
         "heatadapt.api.get_boundary",
         lambda: SimpleNamespace(
-            status="available", geojson=_boundary_geojson_for_test()
+            status="available",
+            geojson={"type": "FeatureCollection", "features": [
+                {"type": "Feature", "properties": {"area_id": "api-test-area"}, "geometry": small_boundary}
+            ]},
         ),
     )
 
