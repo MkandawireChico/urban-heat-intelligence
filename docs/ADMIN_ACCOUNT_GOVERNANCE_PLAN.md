@@ -232,3 +232,17 @@ The Administration navigation includes a Recovery & succession workspace.
 - The interface does not send email. No live recovery token was issued, no password was changed, and no succession proposal or role transfer was performed.
 
 Prompt 17 is complete: recovery and succession request listings and administration workflows are available in the frontend. No tests, builds, migrations or deployments were run.
+
+
+## Administrator audit workspace
+
+- The protected `GET /api/v1/admin/audit-events` endpoint accepts a page size from 1 to 500 and an optional descending cursor (`before_event_id`). It requires a platform administrator session with privileged MFA.
+- The UI displays event time, actor, action, target, outcome and chain position. Search and outcome/action filters apply to the currently loaded page only.
+- The event detail panel exposes the stored event hash, calculated event hash, previous hash, request ID, reason and structured event details.
+- The page integrity indicator reflects the server's checks: each returned event's stored hash is compared with its calculated hash, and adjacent events within the returned page are checked for chain continuity. The latest event is compared with the recorded chain head when the page includes the head.
+- The UI explicitly states the verification scope. A page starting after the first event does not prove integrity of omitted earlier pages. Do not interpret a verified page as a full-chain audit.
+- Pagination uses the API cursor. Older events load through `next_before_event_id`; newer events return to the prior cursor.
+- The workspace is read-only. It does not edit, delete, export or re-sign audit records.
+- No live audit records were modified. No tests, builds, migrations or deployments were run.
+
+Prompt 18 is complete: durable administrator audit records are exposed through a protected, hash-verifying endpoint and a read-only searchable workspace.
