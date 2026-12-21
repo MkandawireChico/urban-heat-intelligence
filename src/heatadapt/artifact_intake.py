@@ -7,8 +7,6 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
-import json
-import re
 from typing import Any
 
 
@@ -24,7 +22,7 @@ def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
             raise ValueError("CSV file contains no tabular data")
         sample = text[:8192]
         try:
-            dialect = csv.Sniffer().sniff(sample, delimiters=",;\\t|")
+            dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
         except csv.Error:
             dialect = csv.excel
         reader = csv.reader(io.StringIO(text, newline=""), dialect)
@@ -55,7 +53,7 @@ def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
             "decision_gate": "hold" if malformed_rows else "review_required",
         }
     if suffix in {".tif", ".tiff"}:
-        if len(raw) < 8 or raw[:4] not in {b"II*\\x00", b"MM\\x00*", b"II+\\x00", b"MM\\x00+"}:
+        if len(raw) < 8 or raw[:4] not in {b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"}:
             raise ValueError("Raster upload is not a recognised TIFF or BigTIFF container")
         return {
             "format": "geotiff_candidate", "sha256": digest, "file_size_bytes": len(raw),
