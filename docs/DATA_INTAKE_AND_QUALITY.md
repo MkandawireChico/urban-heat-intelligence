@@ -295,3 +295,24 @@ CSV inspection reads UTF-8 or UTF-8-BOM content and reports delimiter, headers, 
 GeoTIFF intake currently checks the TIFF or BigTIFF container signature only. It does not parse raster dimensions, CRS, transform, bounds, bands, pixel type, scale/offset, NoData masks or cell values. A TIFF candidate therefore remains pending review and must pass the existing file-aware raster inspection workflow before analytical use.
 
 Neither intake path authenticates the publisher, establishes licence compliance, interprets units, validates geographic joins or promotes catalogue status. A matching checksum proves only that stored bytes match the inspected upload. Production use still requires authentication, role-based access, malware scanning, quotas, persistent storage, backup and retention controls.
+
+
+## Dataset-specific WorldPop and Landsat intake profiles
+
+The artifact intake endpoint accepts an optional `profile` value. The web intake form exposes five choices:
+
+| Profile | File | Checks |
+| --- | --- | --- |
+| `generic` | CSV or TIFF | Basic file structure only |
+| `worldpop_population_raster` | GeoTIFF | Product release, year, resolution, population variable, people-per-cell units, NoData declaration and source-boundary hash |
+| `worldpop_population_table` | CSV | Area-key and population columns, duplicate area IDs, missing key/value cells, numeric population values, finite values and non-negative values |
+| `landsat_lst_raster` | GeoTIFF | Collection/product, scene ID, acquisition date, platform, surface-temperature variable, declared units, QA asset declaration and source-boundary hash |
+| `landsat_scene_table` | CSV | Required STAC scene columns, unique non-empty item IDs, ISO acquisition dates and cloud-cover percentages between 0 and 100 |
+
+WorldPop raster declarations must identify Global2 R2025A, a supported year from 2015 to 2030, and 100 m or 1 km resolution. Population table profiles require a source population type declaration. Missing population values are reported as failures and are never converted to zero.
+
+The Landsat raster profile accepts declared units of scaled DN, Kelvin or degrees Celsius. The declarations do not apply scaling or QA masks. The existing processing workflow uses the Collection 2 Level-2 ST_B10 surface-temperature asset, QA_PIXEL, QA_RADSAT and ST_QA. A raw band, processed LST output and uncertainty layer are different artifacts and must be identified correctly.
+
+Profile reports distinguish file-structure checks from declarations supplied by the uploader. A declaration is marked `declared_unverified`; the API does not independently inspect raster metadata. The current lightweight API runtime does not open uploaded TIFF pixels. CRS, dimensions, affine transform, pixel size, band count/type, scale and offset tags, masks, NoData semantics, grid alignment, spatial coverage and pixel QA still require the dedicated raster-processing environment and a versioned validation report.
+
+A profile status of `review_required` is not approval. A `hold` status blocks progression within the profile report when required declarations or structural checks fail. Neither status changes catalogue state. Do not use an uploaded file in a Blantyre analysis until the actual source, study-boundary compatibility, licence, product release and relevant scientific checks have been independently reviewed.
