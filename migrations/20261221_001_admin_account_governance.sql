@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS uhi.admin_account_states (
     status text NOT NULL DEFAULT 'active'
         CHECK (status IN ('active', 'suspended')),
     reason text,
+    roles_before_suspension jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(roles_before_suspension) = 'array'),
     changed_by text NOT NULL,
     changed_at timestamptz NOT NULL DEFAULT now(),
     reinstated_by text,
