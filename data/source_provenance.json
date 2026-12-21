@@ -113,6 +113,29 @@
       "clipped_raster_sha256": null,
       "local_accuracy_assessment": "not_performed",
       "notes": "Repository modules for STAC tile discovery, download, clipping and class-area summaries already exist. No live STAC query, tile download, raster clipping or local accuracy assessment has been completed in this execution environment. Do not claim the dataset is acquired. ESA reports global overall accuracy 76.7% ±0.5% and Africa 76.5% ±1.3%; neither figure is a Blantyre-specific accuracy estimate. Boundary remains provisional."
+    },
+    {
+      "dataset_id": "openstreetmap-malawi-blantyre-context",
+      "provider": "OpenStreetMap contributors; public Malawi extract distributed by Geofabrik",
+      "source_catalogue_url": "https://download.geofabrik.de/africa/malawi.html",
+      "technical_documentation_url": "https://download.geofabrik.de/technical.html",
+      "licence": "Open Database License (ODbL) 1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "country_extract_format": "OSM PBF",
+      "planned_local_extraction_boundary": "data/boundaries/processed/blantyre_city_2018.geojson",
+      "boundary_status": "provisional_not_authoritative",
+      "existing_alternative_workflow": "scripts/acquire_blantyre_osm_context.py",
+      "existing_alternative_endpoint": "https://overpass-api.de/api/interpreter",
+      "acquisition_status": "source_verified_download_pending",
+      "retrieved_at_utc": null,
+      "geofabrik_file_modified_at": null,
+      "osm_replication_timestamp": null,
+      "source_file_bytes": null,
+      "source_file_sha256": null,
+      "clipped_output_sha256": null,
+      "osm_feature_count": null,
+      "category_counts": null,
+      "notes": "Geofabrik's public Malawi PBF source and ODbL terms were checked on 2026-12-21. No PBF or Blantyre extract was downloaded in this work session. Existing Overpass workflow is a limited tagged-node/way query and excludes relations. Record exact file metadata, checksum, extraction tool/version and validation results at acquisition. Do not treat missing OSM features as real-world absence."
     }
   ]
 }
