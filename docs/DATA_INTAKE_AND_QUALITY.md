@@ -406,13 +406,16 @@ The snapshot status is explicitly `screening_evidence_only`; `approval_granted` 
 
 ## Reviewer sign-off for raster comparison evidence
 
-The artifact intake API provides an append-only reviewer-decision history for each uploaded dataset:
+The artifact intake API provides an append-only reviewer-decision history for each uploaded dataset. Review actions require a short-lived signed identity token issued by the deployment operator:
 
 - `GET /api/v1/data-intake/artifacts/{dataset_id}/reviews` returns the ordered event history and verifies the event hash chain.
 - `POST /api/v1/data-intake/artifacts/{dataset_id}/reviews` records a decision against one exact stored comparison-evidence SHA-256 and candidate artifact SHA-256.
-- Decisions are `approve_screening_evidence`, `reject_screening_evidence` or `request_revision`. A reason, reviewer name and expected history version are required.
+- Decisions are `approve_screening_evidence`, `reject_screening_evidence` or `request_revision`. A reason and expected history version are required. The API derives the reviewer subject and roles from the signed token, never from browser-supplied role fields.
+- `artifact_reviewer` accounts can reject evidence or request revision. `artifact_approver` accounts can approve, reject or request revision. Approval requires an approver role.
+- The uploader identity is captured from the same signed token when present. Review actions are blocked for legacy or anonymous uploads without a verified submitter. The uploader cannot review their own artifact.
+- An approver must differ from the most recent reviewer of the same evidence snapshot. Stale review versions remain rejected.
 - A held profile cannot receive an approval disposition. Missing, changed or mismatched artifact bytes and stale evidence snapshots are rejected.
-- Each event records the reviewer-entered name, timestamp, decision, rationale, candidate/reference hashes, intended use, previous event hash and its own event hash. Event files are created exclusively and are not overwritten.
+- Each event records the authenticated subject, resolved roles, verified-identity flag, timestamp, decision, rationale, candidate/reference hashes, intended use, previous event hash and its own event hash. Event files are created exclusively and are not overwritten.
 - The expected-version check rejects stale submissions. The event chain detects altered, removed, reordered or inconsistent records.
 
 Reviewer identity is self-attested and is not authenticated. The hash chain is not a digital signature or a trusted timestamp. Approval applies only to the screening-evidence snapshot and declared intended use. It does not approve scientific validity, certify source authority, promote the catalogue or authorize policy rankings. Production use requires authenticated reviewer accounts, role permissions and durable transactional storage.
