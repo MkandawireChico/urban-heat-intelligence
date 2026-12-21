@@ -102,8 +102,10 @@ from heatadapt.admin_governance_store import (
     create_invitation,
     expire_due_invitations,
     get_invitation,
+    get_account_state,
     list_invitations,
     transition_invitation,
+    transition_account_state_with_auth_update,
     read_reviewer_role_audit,
     record_reviewer_role_change,
 )
@@ -655,6 +657,17 @@ class AdministratorInvitationCreateRequest(BaseModel):
 
 
 
+
+
+
+
+class AdministratorAccountStateRequest(BaseModel):
+    """Reasoned account suspension or reinstatement with optimistic versioning."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=10, max_length=2000)
+    expected_version: int = Field(ge=0)
 
 
 class AdministratorInvitationRevokeRequest(BaseModel):
@@ -2107,7 +2120,137 @@ def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
 
 
 
-@app.post("/api/v1/admin/invitations", tags=["administration"], status_code=201)
+
+
+@app.post("/api/v1/admin/accounts/{user_id}/suspend", tags=["administration"])
+def suspend_administrator_account(
+    user_id: uuid.UUID,
+    request: AdministratorAccountStateRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Suspend an administrator account, remove roles and apply a Supabase ban."""
+    actor = _require_platform_admin(authorization)
+    target_subject = str(user_id)
+    if target_subject == actor["subject"]:
+        raise HTTPException(status_code=409, detail="You cannot suspend your own platform administrator account")
+    try:
+        target = _supabase_admin_request("GET", f"users/{target_subject}")
+        if not isinstance(target, dict):
+            raise HTTPException(status_code=502, detail="Supabase returned an invalid account record")
+        metadata = target.get("app_metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        roles = metadata.get("heatadapt_roles", [])
+        allowed_roles = {"artifact_reviewer", "artifact_approver", "platform_admin"}
+        if not isinstance(roles, list) or not roles or any(role not in allowed_roles for role in roles):
+            raise HTTPException(status_code=409, detail="The target account has no valid administrator roles")
+        if "platform_admin" in roles:
+            remaining = 0
+            for page in range(1, 1001):
+                page_result = _supabase_admin_request("GET", f"users?page={page}&per_page=100")
+                page_users = page_result.get("users", []) if isinstance(page_result, dict) else []
+                if not isinstance(page_users, list):
+                    raise HTTPException(status_code=502, detail="Supabase returned an invalid account list")
+                for account in page_users:
+                    if not isinstance(account, dict) or account.get("id") == target_subject:
+                        continue
+                    account_metadata = account.get("app_metadata")
+                    account_metadata = account_metadata if isinstance(account_metadata, dict) else {}
+                    account_roles = account_metadata.get("heatadapt_roles", [])
+                    if "platform_admin" not in account_roles:
+                        continue
+                    state = get_account_state(str(account["id"]))
+                    if state.get("status") != "suspended" and not account.get("banned_until"):
+                        remaining += 1
+                if len(page_users) < 100:
+                    break
+            else:
+                raise HTTPException(status_code=503, detail="Unable to verify the complete platform administrator roster")
+            if remaining < 1:
+                raise HTTPException(status_code=409, detail="The last active platform administrator cannot be suspended")
+
+        def update_auth(new_status: str, restored_roles: list[str]) -> None:
+            next_metadata = {**metadata, "heatadapt_roles": restored_roles}
+            _supabase_admin_request(
+                "PUT",
+                f"users/{target_subject}",
+                payload={
+                    "app_metadata": next_metadata,
+                    "ban_duration": "876000h" if new_status == "suspended" else "none",
+                },
+            )
+
+        state = transition_account_state_with_auth_update(
+            target_subject,
+            email=str(target.get("email") or ""),
+            status="suspended",
+            actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+            roles_before_suspension=roles,
+            update_auth=update_auth,
+            expected_version=request.expected_version,
+        )
+        return {"account": state, "message": "Account suspended. Existing access tokens remain valid until expiry, but authenticated API requests are denied by the account-state check."}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Administrator account was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator governance storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/api/v1/admin/accounts/{user_id}/reinstate", tags=["administration"])
+def reinstate_administrator_account(
+    user_id: uuid.UUID,
+    request: AdministratorAccountStateRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Reinstate an account and restore its saved roles and Supabase sign-in."""
+    actor = _require_platform_admin(authorization)
+    target_subject = str(user_id)
+    try:
+        target = _supabase_admin_request("GET", f"users/{target_subject}")
+        if not isinstance(target, dict):
+            raise HTTPException(status_code=502, detail="Supabase returned an invalid account record")
+        metadata = target.get("app_metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        current_roles = metadata.get("heatadapt_roles", [])
+        if not isinstance(current_roles, list):
+            raise HTTPException(status_code=409, detail="The target account role metadata is invalid")
+
+        def update_auth(new_status: str, restored_roles: list[str]) -> None:
+            _supabase_admin_request(
+                "PUT",
+                f"users/{target_subject}",
+                payload={
+                    "app_metadata": {**metadata, "heatadapt_roles": restored_roles},
+                    "ban_duration": "none",
+                },
+            )
+
+        state = transition_account_state_with_auth_update(
+            target_subject,
+            email=str(target.get("email") or ""),
+            status="active",
+            actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+            roles_before_suspension=current_roles,
+            update_auth=update_auth,
+            expected_version=request.expected_version,
+        )
+        return {"account": state, "message": "Account reinstated. The user must refresh or sign in again to receive restored roles."}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Administrator account was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator governance storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+\n@app.post("/api/v1/admin/invitations", tags=["administration"], status_code=201)
 def create_administrator_invitation(
     request: AdministratorInvitationCreateRequest,
     authorization: Annotated[str | None, Header()] = None,
