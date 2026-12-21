@@ -136,6 +136,7 @@ def validate_dataset_profile(
         require_declaration("acquired_at")
         require_declaration("platform")
         require_declaration("raster_variable", "surface_temperature")
+        require_declaration("band_asset", "lwir11")
         require_declaration("units")
         require_declaration("qa_assets")
         require_declaration("boundary_sha256")
@@ -148,6 +149,10 @@ def validate_dataset_profile(
         units = declarations.get("units", "").strip().casefold()
         if units and units not in {"degrees_celsius", "kelvin", "scaled_dn"}:
             issues.append("Landsat units must be degrees_celsius, kelvin or scaled_dn")
+        qa_assets = {part.strip().casefold() for part in declarations.get("qa_assets", "").split(",") if part.strip()}
+        required_qa = {"qa_pixel", "qa_radsat", "st_qa"}
+        if qa_assets and not required_qa.issubset(qa_assets):
+            issues.append("Landsat QA assets must include qa_pixel, qa_radsat and st_qa")
         boundary_hash = declarations.get("boundary_sha256", "").strip()
         if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
             issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
@@ -178,8 +183,9 @@ def validate_dataset_profile(
             area_column = next(name for name in reader.fieldnames or [] if name.strip().casefold() in area_keys)
             population_column = next(name for name in reader.fieldnames or [] if name.strip().casefold() in population_keys)
             seen_ids: set[str] = set()
-            duplicate_ids = missing_values = invalid_values = negative_values = 0
+            duplicate_ids = missing_values = invalid_values = negative_values = row_count = 0
             for row in reader:
+                row_count += 1
                 area_id = (row.get(area_column) or "").strip()
                 value = (row.get(population_column) or "").strip()
                 if not area_id:
@@ -199,6 +205,8 @@ def validate_dataset_profile(
                             negative_values += 1
                     except ValueError:
                         invalid_values += 1
+            if row_count == 0:
+                issues.append("WorldPop population table contains no data rows")
             for check, count in (("duplicate_area_ids", duplicate_ids), ("missing_key_or_population_values", missing_values), ("invalid_population_values", invalid_values), ("negative_population_values", negative_values)):
                 checks.append({"check": check, "status": "pass" if count == 0 else "fail", "count": count})
                 if count:
@@ -228,22 +236,26 @@ def validate_dataset_profile(
                 pass
             reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect)
             seen_items: set[str] = set()
-            duplicate_items = invalid_dates = invalid_cloud = 0
+            duplicate_items = invalid_dates = invalid_cloud = row_count = 0
             for row in reader:
-                item_id = (row.get("item_id") or "").strip()
+                row_count += 1
+                normalised_row = {str(key).strip().casefold(): value for key, value in row.items() if key is not None}
+                item_id = (normalised_row.get("item_id") or "").strip()
                 if not item_id or item_id in seen_items:
                     duplicate_items += 1
                 seen_items.add(item_id)
                 try:
-                    date.fromisoformat((row.get("acquired_at") or "").strip()[:10])
+                    date.fromisoformat((normalised_row.get("acquired_at") or "").strip()[:10])
                 except ValueError:
                     invalid_dates += 1
                 try:
-                    cloud = float((row.get("cloud_cover_percent") or "").strip())
+                    cloud = float((normalised_row.get("cloud_cover_percent") or "").strip())
                     if not math.isfinite(cloud) or not 0 <= cloud <= 100:
                         invalid_cloud += 1
                 except ValueError:
                     invalid_cloud += 1
+            if row_count == 0:
+                issues.append("Landsat scene inventory contains no scene rows")
             for check, count in (("duplicate_or_missing_scene_ids", duplicate_items), ("invalid_acquisition_dates", invalid_dates), ("invalid_cloud_cover_percent", invalid_cloud)):
                 checks.append({"check": check, "status": "pass" if count == 0 else "fail", "count": count})
                 if count:
