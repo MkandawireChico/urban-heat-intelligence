@@ -25,6 +25,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
+from heatadapt.artifact_intake import inspect_artifact
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import (
     UnifiedAssessmentError,
@@ -95,6 +96,8 @@ SOURCE_PROVENANCE_PATH = PROJECT_ROOT / "data" / "source_provenance.json"
 DEFAULT_INTAKE_DIR = PROJECT_ROOT / "data" / "intake" / "uploads"
 INTAKE_STORAGE_PATH = Path(os.getenv("HEATADAPT_INTAKE_DIR", str(DEFAULT_INTAKE_DIR)))
 MAX_GEOJSON_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_ARTIFACT_UPLOAD_BYTES = 50 * 1024 * 1024
+ARTIFACT_INTAKE_PATH = INTAKE_STORAGE_PATH / "artifacts"
 
 DEFAULT_BOUNDARY_PATH = (
     PROJECT_ROOT / "data" / "boundaries" / "processed" / "blantyre_wards_2018.geojson"
@@ -1655,6 +1658,138 @@ def compile_unified_data_quality(
         raise HTTPException(status_code=422, detail=str(error)) from error
 
 
+
+
+@app.get("/api/v1/data-intake/artifacts", tags=["data"])
+def list_artifact_intake() -> dict[str, Any]:
+    """List CSV and raster artifact manifests and recheck stored bytes."""
+    records: list[dict[str, Any]] = []
+    if ARTIFACT_INTAKE_PATH.is_dir():
+        for manifest_path in sorted(ARTIFACT_INTAKE_PATH.glob("*.json")):
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                filename = manifest.get("stored_filename")
+                digest = manifest.get("sha256")
+                suffix = manifest.get("suffix")
+                if (not isinstance(filename, str) or not isinstance(digest, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                    or suffix not in {".csv", ".tif", ".tiff"}
+                    or filename != f"{digest}{suffix}"):
+                    raise ValueError("Unsafe artifact manifest reference")
+                stored_path = ARTIFACT_INTAKE_PATH / filename
+                if not stored_path.is_file():
+                    integrity = "stored_file_missing"
+                else:
+                    integrity = ("stored_bytes_match" if hashlib.sha256(stored_path.read_bytes()).hexdigest() == digest else "stored_bytes_mismatch")
+                manifest["integrity_status"] = integrity
+                records.append(manifest)
+            except (OSError, ValueError, TypeError) as error:
+                raise HTTPException(status_code=500, detail="Unable to read artifact intake manifest") from error
+    return {"count": len(records), "records": records, "notice": "Uploads remain pending independent review. Structural inspection does not validate scientific suitability or promote the catalogue."}
+
+
+@app.post("/api/v1/data-intake/artifacts", status_code=201, tags=["data"])
+async def intake_data_artifact(
+    file: Annotated[UploadFile, File()],
+    dataset_id: Annotated[str, Form(min_length=1, max_length=120)],
+    source_name: Annotated[str, Form(min_length=1, max_length=200)],
+    source_url: Annotated[str, Form(min_length=12, max_length=2048)],
+    licence: Annotated[str, Form(min_length=1, max_length=120)],
+    source_version: Annotated[str, Form(min_length=1, max_length=200)],
+    intended_use: Annotated[str, Form(min_length=1, max_length=500)],
+) -> dict[str, Any]:
+    """Store a CSV or TIFF candidate with bounded format inspection and byte verification."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
+        raise HTTPException(status_code=422, detail="Invalid dataset_id")
+    parsed_url = urlparse(source_url)
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        raise HTTPException(status_code=422, detail="source_url must be a valid HTTPS URL")
+    original_name = (file.filename or "upload").split("/")[-1].split("\\")[-1]
+    suffix = Path(original_name).suffix.casefold()
+    if suffix not in {".csv", ".tif", ".tiff"}:
+        raise HTTPException(status_code=415, detail="Only CSV and GeoTIFF files are accepted")
+    raw = await file.read(MAX_ARTIFACT_UPLOAD_BYTES + 1)
+    await file.close()
+    if not raw:
+        raise HTTPException(status_code=422, detail="Uploaded file is empty")
+    if len(raw) > MAX_ARTIFACT_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Artifact upload exceeds the 50 MiB limit")
+    try:
+        inspection = inspect_artifact(raw, suffix)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=f"Artifact inspection failed: {error}") from error
+
+    ARTIFACT_INTAKE_PATH.mkdir(parents=True, exist_ok=True)
+    manifest_path = ARTIFACT_INTAKE_PATH / f"{dataset_id}.json"
+    stored_filename = f"{inspection['sha256']}{suffix}"
+    stored_path = ARTIFACT_INTAKE_PATH / stored_filename
+    if manifest_path.exists() or stored_path.exists():
+        raise HTTPException(status_code=409, detail="Dataset ID or identical artifact content already exists")
+    manifest = {
+        "dataset_id": dataset_id, "original_filename": original_name,
+        "stored_filename": stored_filename, "suffix": suffix,
+        "file_size_bytes": len(raw), "sha256": inspection["sha256"],
+        "source_name": source_name.strip(), "source_url": source_url,
+        "licence": licence.strip(), "source_version": source_version.strip(),
+        "intended_use": intended_use.strip(), "inspection": inspection,
+        "inspected_at_utc": datetime.now(UTC).isoformat(),
+        "intake_status": "uploaded_pending_review", "catalogue_promoted": False,
+    }
+    temporary_file: Path | None = None
+    temporary_manifest: Path | None = None
+    stored_created = False
+    manifest_created = False
+    try:
+        with tempfile.NamedTemporaryFile(mode="wb", dir=ARTIFACT_INTAKE_PATH, prefix=".artifact-", delete=False) as handle:
+            temporary_file = Path(handle.name)
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if hashlib.sha256(temporary_file.read_bytes()).hexdigest() != inspection["sha256"]:
+            raise OSError("Stored artifact checksum differs from inspected bytes")
+        os.link(temporary_file, stored_path)
+        stored_created = True
+        temporary_file.unlink()
+        temporary_file = None
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=ARTIFACT_INTAKE_PATH, prefix=".manifest-", delete=False) as handle:
+            temporary_manifest = Path(handle.name)
+            handle.write(json.dumps(manifest, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        with manifest_path.open("x", encoding="utf-8") as handle:
+            manifest_created = True
+            handle.write(temporary_manifest.read_text(encoding="utf-8"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary_manifest.unlink(missing_ok=True)
+        temporary_manifest = None
+    except FileExistsError as error:
+        if stored_created:
+            stored_path.unlink(missing_ok=True)
+        if manifest_created:
+            manifest_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=409, detail="Dataset ID or identical artifact content already exists") from error
+    except OSError as error:
+        if stored_created:
+            stored_path.unlink(missing_ok=True)
+        if manifest_created:
+            manifest_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail="Unable to persist and verify artifact") from error
+    finally:
+        if temporary_file is not None:
+            temporary_file.unlink(missing_ok=True)
+        if temporary_manifest is not None:
+            temporary_manifest.unlink(missing_ok=True)
+    return {
+        **manifest, "stored_bytes_verified": True,
+        "decision_gate": inspection["decision_gate"],
+        "limitations": [
+            "CSV checks cover encoding, headers, row widths and blank cells only; units, keys, missing-value codes and geographic joins need dataset-specific review.",
+            "TIFF acceptance checks the container signature only. Raster dimensions, CRS, transform, bands, scale, NoData and pixel values have not been inspected.",
+            "Checksum agreement confirms stored-byte consistency, not publisher authenticity.",
+            "Catalogue status remains unchanged and independent review is required before analytical use.",
+        ],
+    }
 
 
 @app.get(
