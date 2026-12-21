@@ -2273,7 +2273,8 @@ def reinstate_administrator_account(
         raise HTTPException(status_code=422, detail=str(error)) from error
 
 
-\n@app.post("/api/v1/admin/invitations", tags=["administration"], status_code=201)
+
+@app.post("/api/v1/admin/invitations", tags=["administration"], status_code=201)
 def create_administrator_invitation(
     request: AdministratorInvitationCreateRequest,
     authorization: Annotated[str | None, Header()] = None,
@@ -2399,7 +2400,8 @@ def resend_administrator_invitation(
     }
 
 
-\n@app.post("/api/v1/admin/invitations/accept", tags=["administration"])
+
+@app.post("/api/v1/admin/invitations/accept", tags=["administration"])
 def accept_administrator_invitation(
     request: AdministratorInvitationAcceptRequest,
     authorization: Annotated[str | None, Header()] = None,
