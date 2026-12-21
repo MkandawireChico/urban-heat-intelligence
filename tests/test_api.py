@@ -1,5 +1,6 @@
 """Contract tests for the read-only project API."""
 
+import hashlib
 import json
 
 import numpy as np
@@ -1654,7 +1655,10 @@ def test_artifact_grid_comparison_excludes_rasters_with_different_boundary_hash(
     )
     assert first.status_code == 201
 
-    monkeypatch.setattr("heatadapt.api._file_sha256", lambda path: "b" * 64)
+    monkeypatch.setattr(
+        "heatadapt.api._file_sha256",
+        lambda path: "b" * 64 if path.name == "active-boundary.geojson" else hashlib.sha256(path.read_bytes()).hexdigest(),
+    )
     second = client.post(
         "/api/v1/data-intake/artifacts",
         data={
