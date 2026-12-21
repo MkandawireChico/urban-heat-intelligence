@@ -1073,3 +1073,80 @@ def test_worldpop_table_profile_accepts_valid_rows_without_imputation(monkeypatc
     report = response.json()["profile_report"]
     assert report["status"] == "review_required"
     assert all(item["status"] != "fail" for item in report["checks"])
+
+
+def test_sentinel2_ndvi_table_profile_checks_ranges_and_pixel_support(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "sentinel-ndvi-summary",
+            "source_name": "Sentinel-2 processing pipeline",
+            "source_url": "https://example.org/ndvi.csv",
+            "licence": "Copernicus data terms",
+            "source_version": "Sentinel-2 L2A scene",
+            "intended_use": "Planning-area vegetation indicator review",
+            "profile": "sentinel2_ndvi_table",
+            "source_product": "Sentinel-2",
+            "index_definition": "(B08-B04)/(B08+B04)",
+            "cloud_mask_asset": "SCL",
+        },
+        files={"file": ("ndvi.csv", b"planning_area_id,mean,median,p10,p90,valid_pixel_count,polygon_pixel_count,valid_fraction\nA,0.4,0.5,0.2,0.8,80,100,0.8\nB,1.4,0.5,0.2,0.8,80,100,0.8\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    failed = {item["check"] for item in report["checks"] if item["status"] == "fail"}
+    assert "invalid_ndvi_values_or_counts" in failed
+
+
+def test_worldcover_class_table_profile_rejects_unknown_class_code(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldcover-summary",
+            "source_name": "ESA WorldCover",
+            "source_url": "https://example.org/worldcover.csv",
+            "licence": "CC BY 4.0",
+            "source_version": "2021 v200",
+            "intended_use": "Planning-area land-cover summary review",
+            "profile": "worldcover_class_table",
+            "source_product": "ESA WorldCover",
+            "classification_year": "2021",
+            "worldcover_version": "v200",
+        },
+        files={"file": ("worldcover.csv", b"planning_area_id,class_code,class_name,pixel_count,area_km2,area_fraction\nA,999,Unknown,100,1.2,0.5\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    assert any(item["check"] == "invalid_class_or_area_values" and item["status"] == "fail" for item in report["checks"])
+
+
+def test_worldcover_raster_profile_requires_historical_release_metadata(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldcover-2021",
+            "source_name": "ESA WorldCover",
+            "source_url": "https://example.org/worldcover.tif",
+            "licence": "CC BY 4.0",
+            "source_version": "2021 v200",
+            "intended_use": "Historical land-cover context review",
+            "profile": "worldcover_class_raster",
+            "source_product": "ESA WorldCover",
+            "classification_year": "2021",
+            "worldcover_version": "v200",
+            "spatial_resolution": "10m",
+            "raster_variable": "land_cover_class",
+            "class_scheme": "ESA_WorldCover_11_class",
+            "boundary_sha256": "b" * 64,
+        },
+        files={"file": ("worldcover.tif", b"II*\x00" + b"\x00" * 8, "image/tiff")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "review_required"
+    assert "CRS" in report["notice"]
