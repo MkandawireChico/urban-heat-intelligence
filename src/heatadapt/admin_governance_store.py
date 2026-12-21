@@ -7,8 +7,7 @@ must coordinate external Auth operations with durable intent/outcome records.
 from __future__ import annotations
 
 import hashlib
-import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any, Iterable
 from uuid import UUID
 
