@@ -115,3 +115,42 @@ Independent checks against the uploaded files confirmed:
 The 26 source display names are listed in `data/boundaries/BOUNDARY_QA_REPORT.json`. The difference from the 23 NSO 2018 census wards is still unresolved. The package has been verified for integrity and internal geometry consistency, not legal authority or census-ward equivalence.
 
 The QA record was updated at `data/boundaries/BOUNDARY_QA_REPORT.json`; acquisition notes were updated in `data/boundaries/README.md`. The uploaded ZIP remains the source delivery in this conversation. Binary ZIP and GeoPackage files have not been committed to Git.
+
+
+## 10. NSO 2018 ward-name register verification (21 December 2026)
+
+The National Statistical Office's 2018 Blantyre City Report explicitly provides a map titled "Map of Blantyre City Showing Wards" on report page viii and Table 1.1, "Population Distribution for Blantyre City, Malawi 2018", on report page 2. The report identifies 23 census wards and gives 2018 population counts for each.
+
+The 23 names transcribed from the NSO map and checked against Table 1.1 are:
+
+1. Michiru Ward
+2. Mbayani Ward
+3. Misesa Ward
+4. Nkolokoti Ward
+5. South Lunzu Ward
+6. Namiyango Ward
+7. Mapanga Ward
+8. Mzedi Ward
+9. Soche West Ward
+10. Ndirande Gamulani Ward
+11. Ndirande Matope Ward
+12. Ndirande Makata Ward
+13. Chilomoni Ward
+14. Blantyre South Ward
+15. Chigumula Ward
+16. Green Corner Ward
+17. Blantyre City Centre Ward
+18. Bangwe Mthandizi Ward
+19. Bangwe Ward
+20. Namalimwe Ward
+21. Nyambadwe Ward
+22. Soche East Ward
+23. Limbe Central Ward
+
+The repository reference file `data/reference/blantyre_city_2018_ward_population.csv` contains 23 rows, 23 unique ward names and an exact name-set match to the NSO report table. A machine-readable reference register is stored at `data/boundaries/NSO_2018_WARD_REFERENCE.json`.
+
+This confirms the census ward naming and statistical reference, not the polygon geometry. The NSO report contains a map image, but the reviewed report and catalogue materials do not provide downloadable ward vectors. The 26 World Bank polygons remain unreconciled. No spatial crosswalk has been created and no population values have been assigned to those 26 polygons.
+
+The 2025 electoral boundary review is a separate electoral geography and must not be used as the census ward geometry. The project should request city-planning ward polygons from Blantyre City Council's Directorate of Town Planning and Estates Services / GIS unit, and confirm the census geography and source vector with NSO and the National Spatial Data Centre / Department of Surveys.
+
+Source: NSO, 2018 Malawi Population and Housing Census: Blantyre City Report, map page viii and Table 1.1, page 2: https://cms.nsomalawi.mw/api/download/305/2018-Census-District-Report-Blantyre-City.pdf
