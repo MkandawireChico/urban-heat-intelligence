@@ -153,9 +153,15 @@ def validate_dataset_profile(
                               [raster.get("width"), raster.get("height")], "positive width and height")
         check_raster_metadata("numeric_band_types", bool(raster.get("dtypes")) and all(dtype.startswith(("int", "uint", "float")) for dtype in raster.get("dtypes", [])),
                               raster.get("dtypes"), "numeric raster bands")
-        if raster.get("crs_is_projected"):
-            check_raster_metadata("projected_crs_units", str(raster.get("crs_linear_units", "")).casefold() in {"metre", "meter", "metres", "meters"},
-                                  raster.get("crs_linear_units"), "projected metre units")
+        check_raster_metadata("projected_crs_units",
+                              bool(raster.get("crs_is_projected")) and str(raster.get("crs_linear_units", "")).casefold() in {"metre", "meter", "metres", "meters"},
+                              {"projected": raster.get("crs_is_projected"), "linear_units": raster.get("crs_linear_units")},
+                              "a projected CRS with metre units")
+        transform = raster.get("transform", [])
+        check_raster_metadata("finite_affine_transform",
+                              len(transform) == 6 and all(math.isfinite(value) for value in transform)
+                              and abs(transform[0] * transform[4] - transform[1] * transform[3]) > 0,
+                              transform, "six finite coefficients and a non-zero determinant")
 
 
     def require_declaration(field: str, expected: str | None = None) -> None:
@@ -495,5 +501,5 @@ def validate_dataset_profile(
         "status": "hold" if issues else "review_required",
         "checks": checks, "blocking_issues": sorted(set(issues)),
         "unverified_declarations": sorted(set(unverified)),
-        "notice": "GeoTIFF container metadata is inspected, but pixel values, spatial alignment to the approved study boundary, scale semantics, mask correctness and scientific suitability still require independent review.",
+        "notice": "GeoTIFF CRS and grid metadata are inspected, but pixel values, spatial alignment to the approved study boundary, scale semantics, mask correctness and scientific suitability still require independent review.",
     }
