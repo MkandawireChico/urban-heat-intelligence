@@ -502,3 +502,6 @@ The endpoint does not read pixel blocks. It does not validate raster values, cal
 
 
 Raster-profile uploads also compare the declared boundary SHA-256 with the active validated boundary file. The API transforms boundary geometries into the raster CRS and rasterizes the boundary in bounded windows, counts pixel centres inside the polygon and reports the fraction covered by the raster extent. Coverage below 99% places the profile on hold. Raster profiles require a north-up, unrotated, square-pixel grid. Product-specific resolution checks screen WorldPop, Landsat LST, Sentinel-2 NDVI and ESA WorldCover grids. Extent overlap is not pixel-level coverage or proof of exact alignment with other datasets.
+
+
+Raster-profile validation also reads band 1 values only for pixel centres inside the active study boundary. The report includes valid-data, NoData and non-finite pixel counts, observed minimum and maximum, and profile-specific domain checks: non-negative WorldPop values, NDVI within -1 to 1, official WorldCover class codes, and broad Celsius/Kelvin bounds for Landsat LST. The scan uses bounded windows. It does not validate all bands, calibration, QA masks, source identity or scientific suitability. Generic TIFF intake remains metadata-only.
