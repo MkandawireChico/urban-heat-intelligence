@@ -117,8 +117,8 @@ export default function ReviewerAccessAdmin() {
     <div className="reviewer-pagination" aria-label="Administrator account pages">
       <span>Page {pagination.page} · {pagination.returned} accounts on this page</span>
       <div>
-        <button type="button" onClick={() => setPage(current => Math.max(1, current - 1))} disabled={busy || page <= 1}>Previous</button>
-        <button type="button" onClick={() => setPage(current => current + 1)} disabled={busy || !pagination.has_more}>Next</button>
+        <button type="button" onClick={() => setPage(pagination.previous_page ?? 1)} disabled={busy || page <= 1}>Previous</button>
+        <button type="button" onClick={() => setPage(pagination.next_page ?? page)} disabled={busy || !pagination.has_more}>Next</button>
       </div>
     </div>
     <p className="reviewer-pagination-note">Search filters the current page. Move between pages to search the full administrator directory.</p>
