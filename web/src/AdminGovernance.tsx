@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { AlertCircle, CheckCircle2, Copy, RefreshCw, ShieldCheck } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
 
@@ -58,7 +59,7 @@ export default function AdminGovernance() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function issueRecovery(event: React.FormEvent) {
+  async function issueRecovery(event: FormEvent) {
     event.preventDefault(); setWorking("recovery-create"); setError(""); setNotice(""); setIssuedToken("");
     try {
       const payload = await readPayload(await fetch(API_BASE + "/api/v1/admin/recovery-requests", {
@@ -190,8 +191,9 @@ export default function AdminGovernance() {
               <button type="button" disabled={!!working || expired} onClick={() => void successionAction(row, "approve")}>Record approval</button>
               <button type="button" disabled={!!working || row.status !== "approved" || expired} onClick={() => void successionAction(row, "complete")}>Complete transfer</button>
               <label>Decision reason<textarea rows={2} minLength={10} value={decisionReasons[row.succession_id] ?? ""} onChange={e => setDecisionReasons(current => ({ ...current, [row.succession_id]: e.target.value }))} placeholder="Required for reject or cancel"/></label>
-              <button type="button" className="admin-danger-button" disabled={!!working || (decisionReasons[row.succession_id] ?? "").trim().length < 10} onClick={() => void successionAction(row, "reject")}>Reject</button>
-              <button type="button" className="admin-text-button" disabled={!!working || (decisionReasons[row.succession_id] ?? "").trim().length < 10} onClick={() => void successionAction(row, "cancel")}>Cancel</button>
+              {expired && <button type="button" className="admin-danger-button" disabled={!!working || (decisionReasons[row.succession_id] ?? "").trim().length < 10} onClick={() => void successionAction(row, "expire")}>Mark expired</button>}
+              <button type="button" className="admin-danger-button" disabled={!!working || expired || (decisionReasons[row.succession_id] ?? "").trim().length < 10} onClick={() => void successionAction(row, "reject")}>Reject</button>
+              <button type="button" className="admin-text-button" disabled={!!working || expired || (decisionReasons[row.succession_id] ?? "").trim().length < 10} onClick={() => void successionAction(row, "cancel")}>Cancel</button>
             </div>}
           </article>;
         })}</div>
