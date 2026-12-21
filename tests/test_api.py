@@ -17,7 +17,7 @@ client = TestClient(app)
 
 def _tiny_geotiff_bytes(
     *, resolution: float = 100.0, dtype: str = "float32", count: int = 1,
-    crs: str | None = "EPSG:32736", nodata: float = -9999.0,
+    crs: str | None = "EPSG:32736", nodata: float = -9999.0, fill_value: float = 1.0,
     rotation: float = 0.0,
 ) -> bytes:
     """Build a small in-memory GeoTIFF fixture for metadata-only intake tests."""
@@ -31,7 +31,7 @@ def _tiny_geotiff_bytes(
     with MemoryFile() as memory_file:
         with memory_file.open(**profile) as dataset:
             for band in range(1, count + 1):
-                dataset.write(np.ones((10, 10), dtype=dtype), band)
+                dataset.write(np.full((10, 10), fill_value, dtype=dtype), band)
         return memory_file.read()
 
 
@@ -1412,3 +1412,62 @@ def test_raster_alignment_holds_when_boundary_pixel_coverage_is_below_threshold(
     check = next(item for item in report["checks"] if item["check"] == "study_boundary_pixel_coverage")
     assert check["status"] == "fail"
     assert check["observed"]["coverage_fraction"] < 0.99
+
+
+def test_worldpop_raster_pixel_screening_rejects_negative_population() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0, fill_value=-2.0)
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    check = next(item for item in report["checks"] if item["check"] == "profile_pixel_value_domain")
+    assert check["status"] == "fail"
+    assert check["observed"]["invalid_pixel_count"] > 0
+    assert report["pixel_values_inspected"] is True
+
+
+def test_ndvi_raster_pixel_screening_rejects_values_outside_unit_interval() -> None:
+    raw = _tiny_geotiff_bytes(resolution=10.0, fill_value=1.2)
+    report = validate_dataset_profile(
+        raw, ".tif", "sentinel2_ndvi_raster",
+        {
+            "source_product": "Sentinel-2", "scene_id": "scene-1",
+            "acquired_at": "2025-10-01", "raster_variable": "ndvi",
+            "red_asset": "B04", "nir_asset": "B08", "cloud_mask_asset": "SCL",
+            "index_definition": "(B08-B04)/(B08+B04)", "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    check = next(item for item in report["checks"] if item["check"] == "profile_pixel_value_domain")
+    assert check["status"] == "fail"
+    assert check["observed"]["invalid_pixel_count"] > 0
+
+
+def test_raster_pixel_screening_holds_when_all_boundary_pixels_are_nodata() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0, nodata=1.0, fill_value=1.0)
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "1",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    check = next(item for item in report["checks"] if item["check"] == "boundary_valid_data_pixels")
+    assert check["status"] == "fail"
+    assert check["observed"]["valid_data_pixel_count"] == 0
+    assert check["observed"]["nodata_pixel_count"] > 0
