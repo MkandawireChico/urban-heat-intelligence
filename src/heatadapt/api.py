@@ -97,6 +97,7 @@ from heatadapt.monitoring_verification import apply_observation_review
 from heatadapt.admin_governance_store import (
     AdminGovernanceConflict,
     AdminGovernanceUnavailable,
+    accept_invitation,
     create_invitation,
     list_invitations,
     read_reviewer_role_audit,
@@ -616,7 +617,7 @@ def _supabase_identity_from_authorization(
         not isinstance(role, str) or role not in allowed_roles for role in configured_roles
     ):
         raise HTTPException(status_code=403, detail="Supabase reviewer role metadata is invalid")
-    return {"subject": str(subject), "roles": sorted(set(configured_roles))}
+    return {"subject": str(subject), "email": user.get("email"), "email_confirmed_at": user.get("email_confirmed_at"), "app_metadata": app_metadata, "roles": sorted(set(configured_roles))}
 
 
 
@@ -646,6 +647,16 @@ class AdministratorInvitationCreateRequest(BaseModel):
         if len(set(value)) != len(value):
             raise ValueError("Invitation roles must be unique")
         return value
+
+
+
+
+class AdministratorInvitationAcceptRequest(BaseModel):
+    """One-time invitation token submitted by an authenticated account."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    invitation_token: str = Field(min_length=32, max_length=512)
 
 
 class ReviewerRoleAssignmentRequest(BaseModel):
@@ -2106,6 +2117,61 @@ def create_administrator_invitation(
         "invitation_token": token,
         "token_disclosure": "This token is shown once. Copy it into the approved invitation delivery channel.",
         "acceptance_path": "/admin/invitations/accept",
+    }
+
+
+
+
+@app.post("/api/v1/admin/invitations/accept", tags=["administration"])
+def accept_administrator_invitation(
+    request: AdministratorInvitationAcceptRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Accept a one-time invitation for the authenticated, confirmed email identity."""
+    principal = _supabase_identity_from_authorization(authorization)
+    assert principal is not None
+    email = principal.get("email")
+    if not isinstance(email, str) or not email.strip():
+        raise HTTPException(status_code=403, detail="A verified email address is required")
+    if not principal.get("email_confirmed_at"):
+        raise HTTPException(status_code=403, detail="Confirm the Supabase account email before accepting an invitation")
+
+    def provision_roles(roles: list[str]) -> None:
+        current_metadata = principal.get("app_metadata")
+        current_metadata = current_metadata if isinstance(current_metadata, dict) else {}
+        existing_roles = current_metadata.get("heatadapt_roles", [])
+        if not isinstance(existing_roles, list) or any(
+            not isinstance(role, str)
+            or role not in {"artifact_reviewer", "artifact_approver", "platform_admin"}
+            for role in existing_roles
+        ):
+            raise HTTPException(status_code=403, detail="Supabase role metadata is invalid")
+        merged_roles = sorted(set(existing_roles) | set(roles))
+        _supabase_admin_request(
+            "PUT",
+            f"users/{principal['subject']}",
+            payload={"app_metadata": {**current_metadata, "heatadapt_roles": merged_roles}},
+        )
+
+    try:
+        accepted = accept_invitation(
+            request.invitation_token,
+            auth_subject=principal["subject"],
+            authenticated_email=email,
+            provision_auth_roles=provision_roles,
+        )
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Invitation token is invalid") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "invitation": accepted,
+        "assigned_roles": accepted["assigned_roles"],
+        "message": "Invitation accepted. Sign out and sign in again if the current session does not reflect the updated roles.",
     }
 
 
