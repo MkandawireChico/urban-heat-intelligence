@@ -54,10 +54,10 @@
     "source_url": "https://download.geofabrik.de/africa/malawi.html",
     "licence": "Open Database Licence (ODbL); attribution and share-alike obligations apply to qualifying derivative databases",
     "spatial_resolution": "Feature-level vector data; completeness and positional quality vary by feature and location",
-    "temporal_coverage": "Continuously edited; extract timestamp must be recorded at download",
+    "temporal_coverage": "Continuously edited; acquire a dated snapshot and record its OSM replication timestamp, retrieval time and checksum.",
     "intended_use": "Candidate buildings, roads, amenities, green spaces and public infrastructure",
-    "limitations": "Coverage is uneven and community-mapped. Missing features do not prove absence. Validate critical assets with local sources.",
-    "status": "planned"
+    "limitations": "Coverage is uneven and community-mapped. Missing features do not prove absence. The repository's Overpass workflow queries tagged nodes and ways only; relations are excluded. A Geofabrik Malawi PBF is a country extract, not a Blantyre boundary. The study boundary remains provisional. Validate critical assets with local sources and retain ODbL attribution/share-alike compliance.",
+    "status": "source_verified_acquisition_pending"
   },
   {
     "dataset_id": "malawi-administrative-boundaries",
