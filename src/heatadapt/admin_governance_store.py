@@ -592,7 +592,7 @@ def record_reviewer_role_change(
         )
 
 
-def read_reviewer_role_audit(*, limit: int = 5000) -> dict[str, Any]:
+def read_reviewer_role_audit(*, limit: int = 10000) -> dict[str, Any]:
     """Read the complete reviewer-role audit chain and verify every stored event."""
     _require_storage()
     if not 1 <= limit <= 10000:
