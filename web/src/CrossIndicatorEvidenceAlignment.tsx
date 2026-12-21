@@ -103,17 +103,21 @@ export default function CrossIndicatorEvidenceAlignment() {
   const alignment = useMemo(() => {
     const available = states.filter(item => item.status === "available");
     if (available.length < 2) return { status: "insufficient", note: "At least two published reports are required to assess cross-source alignment." };
-    const hashes = available.map(item => item.planningAreasHash).filter(Boolean);
-    if (hashes.length !== available.length || new Set(hashes).size !== 1) {
-      return { status: "mismatch", note: "Planning-area geometry checksums differ or are unavailable. Cross-source area matching is withheld." };
+    const geometryRegistered = available.filter(item => item.planningAreasHash);
+    if (geometryRegistered.length < 2) {
+      return { status: "insufficient", note: "Fewer than two available reports expose a planning-area geometry checksum. Exact cross-source matching is not established. The analytical screening report has boundary lineage but does not expose a planning-area checksum in its current schema." };
     }
-    const baseline = [...available[0].areaIds].sort();
-    const sameIds = available.every(item => {
+    const hashes = geometryRegistered.map(item => item.planningAreasHash);
+    if (new Set(hashes).size !== 1) {
+      return { status: "mismatch", note: "Planning-area geometry checksums differ across reports. Cross-source area matching is withheld." };
+    }
+    const baseline = [...geometryRegistered[0].areaIds].sort();
+    const sameIds = geometryRegistered.every(item => {
       const ids = [...item.areaIds].sort();
       return ids.length === baseline.length && ids.every((id, index) => id === baseline[index]);
     });
-    if (!sameIds) return { status: "mismatch", note: "Planning-area identifiers do not match exactly across published reports. Cross-source matching is withheld." };
-    return { status: "aligned", note: `Exact planning-area identifiers and geometry checksums match across ${available.length} published reports. This confirms join compatibility only, not scientific comparability.` };
+    if (!sameIds) return { status: "mismatch", note: "Planning-area identifiers do not match exactly across geometry-registered reports. Cross-source matching is withheld." };
+    return { status: "aligned", note: `Exact planning-area identifiers and geometry checksums match across ${geometryRegistered.length} geometry-registered reports. The analytical screening report is assessed separately because its current schema exposes no planning-area checksum. This confirms join compatibility only, not scientific comparability.` };
   }, [states]);
 
   const availableCount = states.filter(item => item.status === "available").length;
