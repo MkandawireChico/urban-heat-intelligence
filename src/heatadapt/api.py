@@ -114,6 +114,8 @@ from heatadapt.admin_governance_store import (
     complete_succession_with_auth_update,
     create_recovery_request,
     list_invitations,
+    list_recovery_requests,
+    list_succession_requests,
     transition_invitation,
     transition_account_state_with_auth_update,
     read_reviewer_role_audit,
@@ -2332,6 +2334,22 @@ def administrator_mfa_status(
     }
 
 
+@app.get("/api/v1/admin/succession-requests", tags=["administration"])
+def list_administrator_succession_requests(
+    limit: int = 100,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """List recent succession proposals and their approval state."""
+    _require_platform_admin(authorization)
+    try:
+        rows = list_succession_requests(limit=limit)
+        return {"requests": rows, "returned": len(rows), "limit": limit}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
 @app.post("/api/v1/admin/succession-requests", tags=["administration"], status_code=201)
 def create_administrator_succession(
     request: AdministratorSuccessionCreateRequest,
@@ -2545,6 +2563,22 @@ def cancel_administrator_succession(
         raise HTTPException(status_code=409, detail=str(error)) from error
     except AdminGovernanceUnavailable as error:
         raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+@app.get("/api/v1/admin/recovery-requests", tags=["administration"])
+def list_administrator_recovery_requests(
+    limit: int = 100,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """List recent recovery request metadata; token material is never returned."""
+    _require_platform_admin(authorization)
+    try:
+        rows = list_recovery_requests(limit=limit)
+        return {"requests": rows, "returned": len(rows), "limit": limit}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator recovery storage is unavailable") from error
 
 
 @app.post("/api/v1/admin/recovery-requests", tags=["administration"], status_code=201)
