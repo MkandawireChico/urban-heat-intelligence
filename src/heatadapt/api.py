@@ -101,7 +101,9 @@ from heatadapt.admin_governance_store import (
     accept_invitation,
     create_invitation,
     expire_due_invitations,
+    get_invitation,
     list_invitations,
+    transition_invitation,
     read_reviewer_role_audit,
     record_reviewer_role_change,
 )
@@ -2167,7 +2169,9 @@ def revoke_administrator_invitation(
     """Revoke a pending invitation and record the administrator's reason."""
     actor = _require_platform_admin(authorization)
     try:
-        current = _get_invitation_for_admin_transition(invitation_id)
+        current = get_invitation(invitation_id)
+        if current is None:
+            raise AdminGovernanceNotFound("Invitation was not found")
         revoked = transition_invitation(
             invitation_id,
             expected_version=current["version"],
