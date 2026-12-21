@@ -581,7 +581,7 @@ def _artifact_identity_from_authorization(
 
 
 class ArtifactReviewRequest(BaseModel):
-    """Reviewer-attested decision on one immutable raster comparison snapshot."""
+    """Role-authorized decision on one immutable raster comparison snapshot."""
 
     model_config = ConfigDict(extra="forbid")
 
