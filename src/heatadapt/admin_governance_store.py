@@ -825,3 +825,75 @@ def list_invitations(*, limit: int = 100, before_created_at: datetime | None = N
     page = [dict(row) for row in rows[:limit]]
     next_cursor = page[-1]["created_at"].isoformat() if has_more and page else None
     return {"invitations": page, "has_more": has_more, "next_before_created_at": next_cursor}
+
+
+def accept_invitation(
+    raw_token: str,
+    *,
+    auth_subject: str,
+    authenticated_email: str,
+    provision_auth_roles: Callable[[list[str]], None],
+    request_id: str | None = None,
+) -> dict[str, Any]:
+    """Consume a pending invitation once, binding it to the verified Auth email.
+
+    The Auth role update runs while the invitation row is locked. The local
+    acceptance state and audit event commit together. Supabase Auth and
+    PostgreSQL remain separate systems; a commit failure after Auth succeeds
+    requires reconciliation rather than blind retry.
+    """
+    _require_storage()
+    subject = auth_subject.strip()
+    email = authenticated_email.strip().lower()
+    if not subject or not email:
+        raise ValueError("Authenticated account identity is required")
+    digest = _digest_token(raw_token)
+    with _connect() as connection:
+        current = connection.execute(
+            """
+            SELECT invitation_id, normalized_email, assigned_roles, status,
+                   expires_at, version
+              FROM uhi.admin_invitations
+             WHERE token_digest = %s
+             FOR UPDATE
+            """,
+            (digest,),
+        ).fetchone()
+        if current is None:
+            raise AdminGovernanceNotFound("Invitation token is invalid")
+        if current["status"] != "pending":
+            raise AdminGovernanceConflict("Invitation is no longer pending")
+        if current["expires_at"] <= datetime.now(UTC):
+            raise AdminGovernanceConflict("Invitation has expired")
+        if current["normalized_email"] != email:
+            raise AdminGovernanceConflict("Invitation email does not match the authenticated account")
+        roles = sorted(set(current["assigned_roles"]))
+        if not roles or not set(roles).issubset(INVITABLE_ROLES):
+            raise AdminGovernanceConflict("Invitation contains unsupported roles")
+
+        provision_auth_roles(roles)
+
+        row = connection.execute(
+            """
+            UPDATE uhi.admin_invitations
+               SET status = 'accepted', accepted_by = %s, accepted_at = now(),
+                   version = version + 1
+             WHERE invitation_id = %s AND status = 'pending' AND version = %s
+            RETURNING invitation_id, email, assigned_roles, status,
+                      accepted_by, accepted_at, version
+            """,
+            (subject, current["invitation_id"], current["version"]),
+        ).fetchone()
+        if row is None:
+            raise AdminGovernanceConflict("Invitation changed during acceptance")
+        _insert_audit(
+            connection,
+            actor_subject=subject,
+            action="administrator_invitation_accepted",
+            outcome="succeeded",
+            target_subject=subject,
+            target_email=email,
+            request_id=request_id,
+            details={"invitation_id": str(current["invitation_id"]), "roles": roles},
+        )
+    return dict(row)
