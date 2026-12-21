@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, RefreshCw, ShieldCheck, UserRoundCog } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
 
+type RoleAuditEvent = { changed_at_utc: string; actor_subject: string; target_subject: string; previous_roles: string[]; new_roles: string[]; event_sha256: string };
 type Account = {
   user_id: string;
   email: string | null;
@@ -22,6 +23,7 @@ export default function ReviewerAccessAdmin() {
   const [saving, setSaving] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [audit, setAudit] = useState<{ verified: boolean; event_count: number; events: RoleAuditEvent[] } | null>(null);
 
   const load = useCallback(async () => {
     if (!session?.access_token || !isPlatformAdmin) return;
@@ -36,6 +38,9 @@ export default function ReviewerAccessAdmin() {
       const rows: Account[] = Array.isArray(payload.accounts) ? payload.accounts : [];
       setAccounts(rows);
       setSelected(Object.fromEntries(rows.map(account => [account.user_id, account.roles])));
+      const auditResponse = await fetch(API_BASE + "/api/v1/admin/reviewer-role-audit", { headers: { Authorization: "Bearer " + session.access_token } });
+      if (!auditResponse.ok) throw new Error((await auditResponse.text()) || "Unable to verify role-change audit history.");
+      setAudit(await auditResponse.json());
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to load accounts.");
     } finally {
@@ -59,7 +64,7 @@ export default function ReviewerAccessAdmin() {
       const response = await fetch(API_BASE + "/api/v1/admin/reviewer-accounts/" + account.user_id + "/roles", {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ roles: selected[account.user_id] ?? [] }),
+        body: JSON.stringify({ roles: [...(selected[account.user_id] ?? [])].sort() }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.detail ?? "Unable to update reviewer roles.");
@@ -84,6 +89,8 @@ export default function ReviewerAccessAdmin() {
     </div>
     <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Changes update trusted Supabase app metadata. The API verifies every protected request against Supabase Auth.</span></div>
     {error && <div className="reviewer-admin-error" role="alert">{error}</div>}
+    {audit && <div className={audit.verified ? "reviewer-admin-notice" : "reviewer-admin-error"} role="status"><ShieldCheck size={17}/><span>Role-change audit: {audit.verified ? "verified" : "integrity check failed"} · {audit.event_count} events. {audit.verified ? "Latest events appear below." : "Stop role changes and investigate the audit file."}</span></div>}
+    {audit?.verified && audit.events.length > 0 && <section className="reviewer-audit-panel"><h2>Recent role changes</h2>{audit.events.slice(-10).reverse().map(event => <div className="reviewer-audit-row" key={event.event_sha256}><div><strong>{event.new_roles.length ? event.new_roles.join(", ") : "All reviewer roles revoked"}</strong><span>Account {event.target_subject} · changed by {event.actor_subject}</span><span>{new Date(event.changed_at_utc).toLocaleString()}</span></div><code>{event.event_sha256.slice(0, 16)}…</code></div>)}</section>}
     {notice && <div className="reviewer-admin-success" role="status">{notice}</div>}
     <label className="reviewer-admin-search">Filter accounts<input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by email or account ID"/></label>
     {busy && <p>Loading accounts…</p>}
@@ -95,7 +102,7 @@ export default function ReviewerAccessAdmin() {
           <label><input type="checkbox" checked={(selected[account.user_id] ?? []).includes("artifact_reviewer")} onChange={event => setSelected(current => ({ ...current, [account.user_id]: event.target.checked ? [...(current[account.user_id] ?? []).filter(role => role !== "artifact_reviewer"), "artifact_reviewer"] : (current[account.user_id] ?? []).filter(role => role !== "artifact_reviewer") }))}/> Artifact reviewer</label>
           <label><input type="checkbox" checked={(selected[account.user_id] ?? []).includes("artifact_approver")} onChange={event => setSelected(current => ({ ...current, [account.user_id]: event.target.checked ? [...(current[account.user_id] ?? []).filter(role => role !== "artifact_approver"), "artifact_approver"] : (current[account.user_id] ?? []).filter(role => role !== "artifact_approver") }))}/> Artifact approver</label>
         </div>
-        <div className="reviewer-account-foot"><span>Current roles: {account.roles.length ? account.roles.join(", ") : "None"}</span><button type="button" disabled={saving === account.user_id || JSON.stringify(selected[account.user_id] ?? []) === JSON.stringify(account.roles)} onClick={() => void save(account)}>{saving === account.user_id ? "Saving…" : "Save roles"}</button></div>
+        <div className="reviewer-account-foot"><span>Current roles: {account.roles.length ? account.roles.join(", ") : "None"}</span><button type="button" disabled={saving === account.user_id || JSON.stringify([...(selected[account.user_id] ?? [])].sort()) === JSON.stringify(account.roles)} onClick={() => void save(account)}>{saving === account.user_id ? "Saving…" : "Save roles"}</button></div>
       </article>)}
     </div>
   </section>;
