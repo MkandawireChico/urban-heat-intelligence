@@ -1835,7 +1835,7 @@ async def intake_data_artifact(
         "profile_report": profile_report,
         "limitations": [
             "CSV checks cover encoding, headers, row widths and blank cells only; units, keys, missing-value codes and geographic joins need dataset-specific review.",
-            "GeoTIFF inspection reads container metadata including dimensions, CRS, transform, bands, data types, resolution, NoData, scales, offsets and selected tags. Pixel values, masks, spatial alignment and scientific suitability are not inspected.",
+            "GeoTIFF metadata is inspected. Dataset-specific profiles also read band 1 values at pixel centres inside the active boundary to count NoData and non-finite cells and screen selected value domains. Other bands, calibration, QA masks, scene identity and scientific suitability are not validated.",
             "Checksum agreement confirms stored-byte consistency, not publisher authenticity.",
             "Catalogue status remains unchanged and independent review is required before analytical use.",
         ],
