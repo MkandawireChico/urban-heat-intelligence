@@ -5,6 +5,7 @@ reviewer-role mutations against the new PostgreSQL audit repository.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -28,7 +29,6 @@ def load_and_verify_legacy_events(path: Path) -> list[dict[str, Any]]:
         digest = event.get("event_sha256")
         payload = {key: value for key, value in event.items() if key != "event_sha256"}
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        import hashlib
         expected = hashlib.sha256(canonical).hexdigest()
         if digest != expected or event.get("previous_event_sha256") != previous_hash:
             raise ValueError(f"Legacy reviewer audit chain failed verification at line {line_number}")
