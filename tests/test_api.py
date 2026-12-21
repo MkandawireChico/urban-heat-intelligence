@@ -1688,6 +1688,13 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     )
     assert self_review.status_code == 403
 
+    approval_before_review = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=review_payload,
+        headers=approver_headers,
+    )
+    assert approval_before_review.status_code == 409
+
     reviewer_approval = client.post(
         "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
         json=review_payload,
