@@ -872,3 +872,11 @@
 .reviewer-account-foot>span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
 .reviewer-account-foot button{padding:7px 10px;white-space:nowrap}
 @media(max-width:760px){.reviewer-account-list{grid-template-columns:1fr}.reviewer-admin-heading{align-items:flex-start;flex-direction:column}.reviewer-account-foot{align-items:flex-start;flex-direction:column}}
+
+.reviewer-audit-panel{display:grid;gap:0;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:11px}
+.reviewer-audit-panel h2{margin:0 0 8px;font:700 14px Manrope,sans-serif;color:var(--ink)}
+.reviewer-audit-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.reviewer-audit-row>div{display:grid;gap:3px;min-width:0}
+.reviewer-audit-row strong{font-size:11px;color:var(--ink)}
+.reviewer-audit-row span{font-size:9px;color:var(--muted);overflow-wrap:anywhere}
+.reviewer-audit-row code{font-size:9px;color:var(--muted);white-space:nowrap}
