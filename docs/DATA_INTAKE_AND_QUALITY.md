@@ -402,3 +402,17 @@ This comparison evaluates masks only. It never compares or combines pixel values
 Each eligible cross-dataset raster comparison now includes a versioned validation-evidence snapshot. The snapshot records both artifact IDs and SHA-256 values, source-version declarations, profile screening states, active-boundary checksum, file-derived profile checks, grid-comparison disposition and valid-data support metrics when available. It includes a capture timestamp and a canonical JSON SHA-256 digest.
 
 The snapshot status is explicitly `screening_evidence_only`; `approval_granted` is always false. The digest detects later changes to the snapshot content but is not a digital signature, trusted timestamp, reviewer identity or proof of source authenticity. Profile checks and declarations remain screening evidence. A human reviewer must assess source authority, licence, temporal alignment, scientific suitability and intended analytical use before approval.
+
+
+## Reviewer sign-off for raster comparison evidence
+
+The artifact intake API provides an append-only reviewer-decision history for each uploaded dataset:
+
+- `GET /api/v1/data-intake/artifacts/{dataset_id}/reviews` returns the ordered event history and verifies the event hash chain.
+- `POST /api/v1/data-intake/artifacts/{dataset_id}/reviews` records a decision against one exact stored comparison-evidence SHA-256 and candidate artifact SHA-256.
+- Decisions are `approve_screening_evidence`, `reject_screening_evidence` or `request_revision`. A reason, reviewer name and expected history version are required.
+- A held profile cannot receive an approval disposition. Missing, changed or mismatched artifact bytes and stale evidence snapshots are rejected.
+- Each event records the reviewer-entered name, timestamp, decision, rationale, candidate/reference hashes, intended use, previous event hash and its own event hash. Event files are created exclusively and are not overwritten.
+- The expected-version check rejects stale submissions. The event chain detects altered, removed, reordered or inconsistent records.
+
+Reviewer identity is self-attested and is not authenticated. The hash chain is not a digital signature or a trusted timestamp. Approval applies only to the screening-evidence snapshot and declared intended use. It does not approve scientific validity, certify source authority, promote the catalogue or authorize policy rankings. Production use requires authenticated reviewer accounts, role permissions and durable transactional storage.
