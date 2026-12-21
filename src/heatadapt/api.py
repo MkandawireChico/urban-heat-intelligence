@@ -2164,7 +2164,7 @@ def suspend_administrator_account(
         metadata = metadata if isinstance(metadata, dict) else {}
         roles = metadata.get("heatadapt_roles", [])
         allowed_roles = {"artifact_reviewer", "artifact_approver", "platform_admin"}
-        if not isinstance(roles, list) or not roles or any(role not in allowed_roles for role in roles):
+        if not isinstance(roles, list) or not roles or any(not isinstance(role, str) or role not in allowed_roles for role in roles):
             raise HTTPException(status_code=409, detail="The target account has no valid administrator roles")
         if "platform_admin" in roles:
             remaining = 0
