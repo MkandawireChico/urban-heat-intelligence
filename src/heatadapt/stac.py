@@ -166,8 +166,8 @@ def select_comparable_scenes(
         raise ValueError("At least one allowed platform is required")
     if not required_processing_level.strip():
         raise ValueError("required_processing_level must not be empty")
-    if minimum_scenes < 1:
-        raise ValueError("minimum_scenes must be positive")
+    if minimum_scenes < 0:
+        raise ValueError("minimum_scenes must be non-negative")
     months = set(target_months) if target_months is not None else None
     if months is not None and (not months or any(month < 1 or month > 12 for month in months)):
         raise ValueError("target_months must contain calendar months from 1 to 12")
