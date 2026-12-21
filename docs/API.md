@@ -439,3 +439,12 @@ The vegetation routes `GET /api/v1/vegetation-indicators` and `GET /api/v1/veget
 
 
 The cross-indicator evidence alignment workbench reads the existing analytical-screening, WorldCover, Sentinel-2 vegetation and OSM indicator endpoints independently. It reports publication/validation state and checks planning-area identifiers and geometry checksums across available reports. It does not create a new composite score or merge indicator values. A failed or missing report is shown separately. Exact identifier and geometry agreement establishes join compatibility only; it does not establish temporal, resolution or scientific comparability.
+
+
+### Source acquisition provenance
+
+`GET /api/v1/source-provenance` returns one lineage record for every dataset in the source catalogue. Each item includes catalogue acquisition status, provenance completeness, source version, timezone-aware acquisition time, source SHA-256, artifact reference, validation status, validation-report SHA-256, reviewer details and outstanding fields.
+
+The response distinguishes `not_recorded`, `partial` and `complete`. Completeness requires explicit acquisition, integrity, validation and review metadata. The endpoint does not infer a download from a catalogue status and does not verify artifact bytes at request time.
+
+The manifest is `data/source_provenance.json`. Its initial `records` array is empty until an acquisition and review event has been documented. Invalid schema, duplicate or unknown dataset IDs, unsafe artifact references, invalid hashes and incomplete passed-validation metadata are rejected.
