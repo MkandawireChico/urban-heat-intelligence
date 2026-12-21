@@ -595,7 +595,7 @@ class GeoJSONIntakeResponse(BaseModel):
     sha256: str
     source_version: str
     feature_count: int
-    geometry_types: list[str>
+    geometry_types: list[str]
     bounds_wgs84: tuple[float, float, float, float]
     unique_id_count: int
     missing_id_count: int
