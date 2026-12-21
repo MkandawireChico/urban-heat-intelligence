@@ -4,6 +4,7 @@ import BoundaryMap from "./BoundaryMap";
 import OSMContextIndicators from "./OSMContextIndicators";
 import WorldCoverIndicatorsWorkbench from "./WorldCoverIndicatorsWorkbench";
 import VegetationIndicatorsWorkbench from "./VegetationIndicatorsWorkbench";
+import CrossIndicatorEvidenceAlignment from "./CrossIndicatorEvidenceAlignment";
 
 type ScreeningRecord = {
   record_status?: string;
@@ -289,5 +290,6 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       <p>SHA-256 values identify the exact input files used during compilation. The API also compares the report boundary checksum with the active boundary file before returning the report.</p>
     </details>
     <OSMContextIndicators />
+    <CrossIndicatorEvidenceAlignment />
   </section>;
 }
