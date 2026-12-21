@@ -1,8 +1,9 @@
 """Transactional PostgreSQL repository for administrator account governance.
 
-All state transitions and their audit events share one PostgreSQL transaction.
-The module intentionally performs no Supabase Auth Admin API calls: callers
-must coordinate external Auth operations with durable intent/outcome records.
+All local state transitions and audit events share one PostgreSQL transaction.
+Selected transitions accept a caller-supplied Auth callback while holding the
+relevant row lock. Supabase Auth and PostgreSQL remain separate systems, so a
+successful Auth update followed by a failed database commit needs reconciliation.
 """
 from __future__ import annotations
 
