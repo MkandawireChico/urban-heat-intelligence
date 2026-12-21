@@ -712,5 +712,7 @@ def validate_dataset_profile(
         "status": "hold" if issues else "review_required",
         "checks": checks, "blocking_issues": sorted(set(issues)),
         "unverified_declarations": sorted(set(unverified)),
-        "notice": "Raster CRS and extent overlap are checked against the active boundary checksum. The overlap fraction is based on the boundary bounding window, not polygon area. Pixel values, exact pixel-level coverage, grid compatibility, scale semantics, masks and scientific suitability still require independent review.",
+        "pixel_values_inspected": any(item.get("check") == "boundary_valid_data_pixels" for item in checks),
+        "pixel_value_scope": "Band 1 values at pixel centres inside the active boundary; NoData, finite values and profile-specific ranges only." if any(item.get("check") == "boundary_valid_data_pixels" for item in checks) else "No pixel values inspected.",
+        "notice": "Raster CRS, grid, polygon pixel-centre coverage and selected pixel-value domains are screened against the active boundary. Only band 1 cells whose centres fall inside the boundary are read. Pixel screening does not validate calibration, QA masks, source authenticity or scientific suitability.",
     }
