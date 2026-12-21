@@ -623,7 +623,7 @@ def _supabase_identity_from_authorization(
         not isinstance(role, str) or role not in allowed_roles for role in configured_roles
     ):
         raise HTTPException(status_code=403, detail="Supabase reviewer role metadata is invalid")
-    if set(configured_roles) & allowed_roles:
+    if (set(configured_roles) & allowed_roles) or app_metadata.get("heatadapt_account_suspended") is True:
         try:
             account_state = get_account_state(str(subject))
         except AdminGovernanceUnavailable as error:
@@ -2129,6 +2129,22 @@ def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
 
 
 
+
+
+@app.get("/api/v1/admin/accounts/{user_id}/state", tags=["administration"])
+def get_administrator_account_state(
+    user_id: uuid.UUID,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Return durable suspension state and version for an Auth account."""
+    _require_platform_admin(authorization)
+    try:
+        state = get_account_state(str(user_id))
+        return {"account": state}
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator governance storage is unavailable") from error
+
+
 @app.post("/api/v1/admin/accounts/{user_id}/suspend", tags=["administration"])
 def suspend_administrator_account(
     user_id: uuid.UUID,
@@ -2176,7 +2192,7 @@ def suspend_administrator_account(
                 raise HTTPException(status_code=409, detail="The last active platform administrator cannot be suspended")
 
         def update_auth(new_status: str, restored_roles: list[str]) -> None:
-            next_metadata = {**metadata, "heatadapt_roles": restored_roles}
+            next_metadata = {**metadata, "heatadapt_roles": restored_roles, "heatadapt_account_suspended": new_status == "suspended"}
             _supabase_admin_request(
                 "PUT",
                 f"users/{target_subject}",
@@ -2231,7 +2247,7 @@ def reinstate_administrator_account(
                 "PUT",
                 f"users/{target_subject}",
                 payload={
-                    "app_metadata": {**metadata, "heatadapt_roles": restored_roles},
+                    "app_metadata": {**metadata, "heatadapt_roles": restored_roles, "heatadapt_account_suspended": False},
                     "ban_duration": "none",
                 },
             )
