@@ -93,6 +93,12 @@ from heatadapt.monitoring_store import (
     verify_monitoring_history,
 )
 from heatadapt.monitoring_verification import apply_observation_review
+from heatadapt.admin_governance_store import (
+    AdminGovernanceConflict,
+    AdminGovernanceUnavailable,
+    read_reviewer_role_audit,
+    record_reviewer_role_change,
+)
 from heatadapt.postgres_store import DatabaseConnectionError, check_database_connection
 from heatadapt.portfolio import PortfolioError, optimise_portfolios
 from heatadapt.portfolio_stress import PortfolioStressError, stress_test_portfolios
@@ -1989,10 +1995,6 @@ def create_artifact_review(
         raise HTTPException(status_code=500, detail="Unable to validate artifact review target") from error
 
 
-ADMIN_ROLE_AUDIT_PATH = INTAKE_STORAGE_PATH / "admin" / "reviewer_role_audit.jsonl"
-ADMIN_ROLE_AUDIT_LOCK = threading.Lock()
-
-
 def _supabase_admin_request(
     method: str, path: str, *, payload: dict[str, Any] | None = None
 ) -> Any:
@@ -2041,47 +2043,6 @@ def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
     return principal
 
 
-def _record_reviewer_role_change(
-    *, actor: dict[str, Any], target_user_id: str, previous_roles: list[str],
-    new_roles: list[str],
-) -> None:
-    ADMIN_ROLE_AUDIT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with ADMIN_ROLE_AUDIT_LOCK:
-        try:
-            previous_hash = None
-            if ADMIN_ROLE_AUDIT_PATH.is_file():
-                existing = ADMIN_ROLE_AUDIT_PATH.read_text(encoding="utf-8").splitlines()
-                for index, raw_event in enumerate(existing, start=1):
-                    previous_event = json.loads(raw_event)
-                    digest = previous_event.pop("event_sha256", None)
-                    canonical = json.dumps(previous_event, sort_keys=True, separators=(",", ":")).encode()
-                    expected = hashlib.sha256(canonical).hexdigest()
-                    if digest != expected or previous_event.get("previous_event_sha256") != previous_hash:
-                        raise HTTPException(
-                            status_code=409,
-                            detail=f"Reviewer role audit history is invalid at event {index}",
-                        )
-                    previous_hash = digest
-            event = {
-                "schema_version": "1.0",
-                "changed_at_utc": datetime.now(UTC).isoformat(),
-                "actor_subject": actor["subject"],
-                "target_subject": target_user_id,
-                "previous_roles": sorted(previous_roles),
-                "new_roles": sorted(new_roles),
-                "previous_event_sha256": previous_hash,
-            }
-            canonical = json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
-            event["event_sha256"] = hashlib.sha256(canonical).hexdigest()
-            line = json.dumps(event, sort_keys=True, separators=(",", ":")) + "\n"
-            with ADMIN_ROLE_AUDIT_PATH.open("a", encoding="utf-8") as handle:
-                handle.write(line)
-                handle.flush()
-                os.fsync(handle.fileno())
-        except (OSError, ValueError, json.JSONDecodeError) as error:
-            raise HTTPException(status_code=503, detail="Unable to persist reviewer role audit event") from error
-
-
 @app.get("/api/v1/admin/reviewer-role-audit", tags=["administration"])
 def get_reviewer_role_audit(
     authorization: Annotated[str | None, Header()] = None,
@@ -2124,28 +2085,24 @@ def list_reviewer_accounts(
     if page < 1 or page > 1000 or per_page < 1 or per_page > 100:
         raise HTTPException(status_code=422, detail="Invalid pagination values")
     result = _supabase_admin_request("GET", f"users?page={page}&per_page={per_page}")
-    users = result.get("users", []) if isinstance(result, dict) else []
-    if not isinstance(users, list):
-        raise HTTPException(status_code=502, detail="Supabase returned an invalid user list")
-    accounts = []
-    for user in users:
-        if not isinstance(user, dict) or not isinstance(user.get("id"), str):
-            continue
-        metadata = user.get("app_metadata")
-        metadata = metadata if isinstance(metadata, dict) else {}
-        roles = metadata.get("heatadapt_roles", [])
-        if not isinstance(roles, list):
-            roles = []
-        accounts.append({
-            "user_id": user["id"],
-            "email": user.get("email"),
-            "created_at": user.get("created_at"),
-            "last_sign_in_at": user.get("last_sign_in_at"),
-            "disabled": bool(user.get("banned_until")),
-            "roles": sorted(role for role in roles if role in {"artifact_reviewer", "artifact_approver"}),
-        })
-    return {"accounts": accounts, "page": page, "per_page": per_page}
-
+    users = r@app.get("/api/v1/admin/reviewer-role-audit", tags=["administration"])
+def get_reviewer_role_audit(
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Return and verify the durable PostgreSQL reviewer-role audit chain."""
+    _require_platform_admin(authorization)
+    try:
+        return read_reviewer_role_audit()
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Durable reviewer role audit storage is unavailable",
+        ) from error
+    except (OSError, ValueError, TypeError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to read reviewer role audit history",
+        ) from error
 
 @app.put("/api/v1/admin/reviewer-accounts/{user_id}/roles", tags=["administration"])
 def update_reviewer_account_roles(
@@ -2174,15 +2131,67 @@ def update_reviewer_account_roles(
         previous = []
     new_roles = sorted(set(request.roles))
     updated_metadata = {**metadata, "heatadapt_roles": new_roles}
-    _supabase_admin_request(
-        "PUT", f"users/{normalized_user_id}",
-        payload={"app_metadata": updated_metadata},
-    )
-    _record_reviewer_role_change(
-        actor=actor, target_user_id=normalized_user_id,
-        previous_roles=[role for role in previous if role in {"artifact_reviewer", "artifact_approver"}],
-        new_roles=new_roles,
-    )
+    previous_roles = sorted({
+        role for role in previous
+        if role in {"artifact_reviewer", "artifact_approver"}
+    })
+    target_email = user.get("email") if isinstance(user.get("email"), str) else None
+    try:
+        record_reviewer_role_change(
+            actor_subject=actor["subject"],
+            actor_email=actor.get("email"),
+            target_subject=normalized_user_id,
+            target_email=target_email,
+            previous_roles=previous_roles,
+            new_roles=new_roles,
+            phase="requested",
+            outcome="succeeded",
+        )
+    except (AdminGovernanceUnavailable, OSError, ValueError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Reviewer role changes are disabled because durable audit storage is unavailable",
+        ) from error
+    try:
+        _supabase_admin_request(
+            "PUT", f"users/{normalized_user_id}",
+            payload={"app_metadata": updated_metadata},
+        )
+    except HTTPException:
+        try:
+            record_reviewer_role_change(
+                actor_subject=actor["subject"],
+                actor_email=actor.get("email"),
+                target_subject=normalized_user_id,
+                target_email=target_email,
+                previous_roles=previous_roles,
+                new_roles=new_roles,
+                phase="completed",
+                outcome="failed",
+                reason="Supabase Auth role update failed",
+            )
+        except (AdminGovernanceUnavailable, OSError, ValueError):
+            pass
+        raise
+    try:
+        record_reviewer_role_change(
+            actor_subject=actor["subject"],
+            actor_email=actor.get("email"),
+            target_subject=normalized_user_id,
+            target_email=target_email,
+            previous_roles=previous_roles,
+            new_roles=new_roles,
+            phase="completed",
+            outcome="succeeded",
+        )
+    except (AdminGovernanceUnavailable, OSError, ValueError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Supabase accepted the reviewer role update, but the completion audit "
+                "event was not confirmed. Reconcile the account before retrying."
+            ),
+        ) from error
     return {
         "user_id": normalized_user_id,
         "roles": new_roles,
