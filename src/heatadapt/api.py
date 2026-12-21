@@ -1834,6 +1834,10 @@ async def intake_geojson(
             temporary_file.unlink(missing_ok=True)
         if temporary_manifest is not None:
             temporary_manifest.unlink(missing_ok=True)
+        if stored_created:
+            stored_path.unlink(missing_ok=True)
+        if metadata_created:
+            metadata_path.unlink(missing_ok=True)
         raise
     except OSError as error:
         if temporary_file is not None:
