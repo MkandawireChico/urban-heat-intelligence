@@ -499,3 +499,6 @@ Raster profile checks include:
 - ESA WorldCover: one integer classification band, projected metre CRS, finite non-degenerate transform and 10 m resolution within 0.5 m.
 
 The endpoint does not read pixel blocks. It does not validate raster values, calibration, QA mask application, source authenticity, scene-to-band identity, boundary overlap or grid alignment against an approved study boundary. Metadata checks are screening checks, not scientific validation.
+
+
+Raster-profile uploads also compare the declared boundary SHA-256 with the active validated boundary file. The API transforms boundary geometries into the raster CRS and reports extent-window overlap and bounding-window coverage. Raster profiles require a north-up, unrotated, square-pixel grid. Product-specific resolution checks screen WorldPop, Landsat LST, Sentinel-2 NDVI and ESA WorldCover grids. Extent overlap is not pixel-level coverage or proof of exact alignment with other datasets.
