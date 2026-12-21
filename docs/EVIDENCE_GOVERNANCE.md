@@ -95,3 +95,25 @@ Do not calculate a pooled effect or assign a universal quality score until a pro
 9. Revisit records when source versions or local evidence change.
 
 The current API exposes the register as read-only. Record creation, editing, reviewer identity, audit history and systematic-review exports are future capabilities. The initial dataset is deliberately empty.
+
+
+## Dataset acquisition provenance register
+
+The dataset catalogue describes candidate sources and intended uses. It does not prove that a local copy exists. Acquisition lineage is recorded separately in `data/source_provenance.json` and exposed through `GET /api/v1/source-provenance`.
+
+Each source record is keyed to an existing catalogue `dataset_id` and records, where available:
+
+- Exact product or source version.
+- Timezone-aware acquisition timestamp.
+- SHA-256 of the acquired source artifact.
+- Safe relative artifact reference.
+- Validation disposition and validation-report SHA-256.
+- Reviewer identity, review timestamp and review notes.
+
+The API rejects unknown or duplicate dataset IDs, malformed checksums, unsafe artifact references, timezone-naive timestamps and a passed validation without a report checksum. A reviewer and review timestamp must be recorded together.
+
+The API reports each catalogue source as `not_recorded`, `partial` or `complete`. Complete requires the source version, acquisition timestamp, source checksum, artifact reference, validation disposition and review identity/timestamp. `not_applicable` is an explicit validation disposition, not a successful validation. Missing metadata stays missing.
+
+The initial manifest contains no acquisition records. This is intentional. No source version, download date, file checksum, validation result or reviewer is inferred from catalogue status or from the presence of processing code. The Data Sources page displays missing lineage fields and supports a JSON snapshot export.
+
+This register is a traceability control, not independent source authentication, a scientific quality grade or an access-controlled approval workflow. Editing, authenticated reviewer roles, immutable event history and artifact existence/hash verification at read time remain separate implementation requirements.
