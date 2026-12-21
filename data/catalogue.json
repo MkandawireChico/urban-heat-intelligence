@@ -1,15 +1,15 @@
 [
   {
     "dataset_id": "landsat-collection-2-level-2",
-    "title": "Landsat Collection 2 Level-2 surface reflectance and surface temperature",
+    "title": "USGS Landsat 8/9 Collection 2 Level-2 surface reflectance and surface temperature",
     "provider": "United States Geological Survey",
-    "source_url": "https://www.usgs.gov/landsat-missions/landsat-collection-2",
-    "licence": "USGS data policy; confirm product-specific terms and attribution",
-    "spatial_resolution": "Thermal surface-temperature product distributed on a 30 m grid; native thermal measurement resolution differs by sensor",
-    "temporal_coverage": "Archive coverage depends on satellite generation and scene availability",
+    "source_url": "https://www.usgs.gov/landsat-missions/landsat-collection-2-level-2-science-products",
+    "licence": "USGS no-cost open data policy; cite Landsat 8-9 OLI/TIRS Collection 2 Level-2 DOI 10.5066/P9OGBGM6",
+    "spatial_resolution": "30 m delivered grid for Level-2 surface temperature; native thermal measurement resolution is coarser and product is resampled",
+    "temporal_coverage": "Blantyre candidate discovery window configured for 2025-09-01 through 2025-11-30; scene availability and pixel quality not yet verified",
     "intended_use": "Historical land-surface temperature patterns and optical indicators after QA masking",
-    "limitations": "Land-surface temperature is not near-surface air temperature, indoor temperature, personal exposure, or clinical heat risk. Cloud, emissivity, atmospheric correction, overpass time, and resampling affect interpretation.",
-    "status": "planned"
+    "limitations": "Scene cloud cover is whole-scene metadata, not Blantyre pixel cloud fraction. Require L2SP, QA_PIXEL, QA_RADSAT and ST_QA screening. Surface temperature is not near-surface air temperature, indoor temperature, personal exposure or clinical heat risk. Search uses a provisional 2018 World Bank bounding box, not a confirmed current legal/planning boundary.",
+    "status": "discovery_workflow_committed_scene_query_pending"
   },
   {
     "dataset_id": "sentinel-2-level-2a",
