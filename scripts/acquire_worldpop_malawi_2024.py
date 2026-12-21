@@ -148,7 +148,7 @@ def main() -> int:
         }
         temporary_sidecar = sidecar.with_name(f".{sidecar.name}.tmp")
         temporary_sidecar.write_text(
-            json.dumps(metadata, indent=2, sort_keys=True) + "\\n",
+            json.dumps(metadata, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
         os.replace(temporary_path, OUTPUT)
