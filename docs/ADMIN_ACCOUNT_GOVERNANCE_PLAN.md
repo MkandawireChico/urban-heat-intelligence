@@ -65,7 +65,7 @@ The following gaps are confirmed from the current branch:
 | 16 | Build suspension and reinstatement UI | COMPLETE: directory status controls, reason validation, confirmation and version-checked API transitions |
 | 17 | Build recovery and succession UI | Request, approve, reject and status history interfaces |
 | 18 | Complete audit workspace | Durable event timeline, filters, actor/target detail and integrity status |
-| 19 | Update operational and security documentation | Provisioning, MFA, recovery, succession, secrets, retention and incident procedures |
+| 19 | Update operational and security documentation | COMPLETE: operator runbook and security notes cover bootstrap, MFA, invitations, suspension, recovery, succession, audit, backups, incident response, retention, failure handling, and known limitations |
 | 20 | Integrated feature review and handover | Review changed files, reconcile all eight requirements, document remaining external activation needs; tests/builds remain deferred until the user authorizes the integrated run |
 
 ## Operational dependencies
@@ -246,3 +246,12 @@ Prompt 17 is complete: recovery and succession request listings and administrati
 - No live audit records were modified. No tests, builds, migrations or deployments were run.
 
 Prompt 18 is complete: durable administrator audit records are exposed through a protected, hash-verifying endpoint and a read-only searchable workspace.
+
+
+## Prompt 19: operational and security documentation
+
+Completed documentation:
+- `docs/ADMIN_GOVERNANCE_OPERATIONS.md`: operator preconditions, one-time bootstrap, MFA, invitation delivery and expiry, suspension/reinstatement, recovery, succession, audit investigation, backup/restore, failure responses, deployment controls, and sign-off.
+- `docs/ADMIN_GOVERNANCE_SECURITY.md`: assets and trust boundaries, implemented controls, token handling, role/MFA enforcement, audit integrity limits, distributed-operation risks, privacy/retention responsibilities, residual threats, and activation checklist.
+
+The documents distinguish code-enforced controls from external configuration and organizational responsibilities. They explicitly state that Supabase Auth and PostgreSQL changes are not atomic, email delivery is manual, session invalidation is not guaranteed across all services, and the audit hash chain is not an external immutable archive. No migration, live account operation, credential change, test, build, or deployment was performed.
