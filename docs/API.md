@@ -467,3 +467,22 @@ These checks establish byte consistency against the intake manifest only. Upload
 - Profile-specific form fields include `source_product`, `data_year`, `spatial_resolution`, `raster_variable`, `band_asset`, `units`, `nodata_value`, `boundary_sha256`, `population_type`, `scene_id`, `acquired_at`, `platform`, `qa_assets` and `stac_collection`.
 
 The response contains the structural inspection, profile report, blocking issues and unverified uploader declarations. TIFF profile metadata remains unverified until inspected by the raster-processing workflow. These endpoints do not publish files to the catalogue.
+
+
+### File-aware raster and tabular intake
+
+- `POST /api/v1/data-intake/artifacts`: accepts multipart CSV or GeoTIFF uploads, source provenance, a validation profile and profile-specific declarations. Maximum upload size is 50 MiB.
+- `GET /api/v1/data-intake/artifacts`: returns stored manifests, profile reports, and recomputed stored-byte integrity status.
+
+Supported profiles:
+- `generic`
+- `worldpop_population_raster`
+- `worldpop_population_table`
+- `landsat_lst_raster`
+- `landsat_scene_table`
+- `sentinel2_ndvi_raster`
+- `sentinel2_ndvi_table`
+- `worldcover_class_raster`
+- `worldcover_class_table`
+
+Profile reports separate structural checks from uploader declarations. TIFF metadata declarations are not independently verified by this API. A `review_required` result is not an approval and does not promote the dataset catalogue. See `DATA_INTAKE_AND_QUALITY.md` for required fields and scientific limitations.
