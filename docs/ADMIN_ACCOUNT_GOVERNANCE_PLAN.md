@@ -56,7 +56,7 @@ The following gaps are confirmed from the current branch:
 | 7 | Implement invitation acceptance | COMPLETE: verified confirmed-email binding, digest lookup, expiry checks, row-locked one-time consumption, permitted Auth role assignment and durable audit event |
 | 8 | Add invitation expiry, revocation, and resend | COMPLETE: bounded expiry sweeps, scheduler command and protected API, reason-required revocation, token rotation, five-resend cap, one-time token disclosure and transactional audit events |
 | 9 | Add account suspension and reinstatement API | COMPLETE: protected suspension/reinstatement endpoints, durable role snapshots, Supabase ban and role removal/restoration, shared API identity enforcement, last-platform-admin protection, and reconciliation guidance |
-| 10 | Add recovery request and verification workflow | Safe recovery initiation, short-lived one-time proof and audit trail |
+| 10 | Add recovery request and verification workflow | COMPLETE: administrator-initiated 30-minute token, digest-only storage, registered-email proof, password reset, revocation and durable audit trail |
 | 11 | Add administrator succession workflow | Two-person approval, last-admin protection and break-glass documentation |
 | 12 | Enforce privileged-role MFA | API rejects privileged operations below the required assurance level |
 | 13 | Complete API account pagination | Stable page metadata, bounded page sizes and deterministic ordering |
@@ -90,3 +90,18 @@ The shared Supabase identity verifier checks the durable account state for privi
 Supabase access tokens are stateless JWTs. A ban does not retroactively invalidate an access token already issued, and the Auth Admin user-update endpoint does not provide a user-ID-only operation to revoke every existing session. Refresh-token/session revocation therefore is not claimed here. The application-level state check denies requests through the shared API identity verifier immediately; an outstanding JWT can still be accepted by other Supabase services until expiry unless those services independently enforce the account state. See the [Supabase user management guidance](https://supabase.com/docs/guides/auth/managing-user-data) and [session guidance](https://supabase.com/docs/guides/auth/sessions).
 
 The Auth update and PostgreSQL transition are separate systems. If Supabase succeeds but PostgreSQL fails to commit, the account is left in a fail-closed or partially updated state and requires operator reconciliation before retrying. The migration must be applied before enabling these endpoints. No live account changes or migration execution are part of this implementation.
+
+
+## Administrator account recovery
+
+The recovery workflow is administrator-assisted and does not depend on an unauthenticated account lookup:
+
+- `POST /api/v1/admin/recovery-requests` is platform-admin protected. It requires the target Auth user UUID and a reason. The target must exist, have an allowed administrator role, and have a confirmed email. Suspended accounts are not eligible until reinstated.
+- The API creates a cryptographically random token with a 30-minute expiry. PostgreSQL stores only its SHA-256 digest. The raw token is returned once to the initiating platform administrator for delivery to the account's previously confirmed email through a verified out-of-band channel. The API does not claim email delivery.
+- `POST /api/v1/admin/recovery-requests/verify` accepts the token and registered email. The database locks the request, checks expiry and state, and moves it from pending to verified. Reuse is rejected.
+- `POST /api/v1/admin/recovery-requests/complete` accepts the verified token, registered email and a replacement password of at least 12 characters. Supabase Auth receives the password update. The database marks the request completed and records the audit event in the same local transaction.
+- `POST /api/v1/admin/recovery-requests/{recovery_id}/revoke` allows a platform administrator to revoke a pending or verified request with a reason and expected version.
+
+The token is single-use because verification changes its durable state and completion accepts only the verified state. Expired requests are marked expired when used. A password change does not guarantee revocation of existing Supabase sessions; the user must sign in again, and session invalidation must be handled separately. Supabase Auth and PostgreSQL are separate systems. If the Auth password update succeeds but the database commit fails, the request requires operator reconciliation before another completion attempt.
+
+No email provider, recovery token delivery, account password change, live database migration, or production account operation was performed during implementation. The governance migration must be applied before using these endpoints.
