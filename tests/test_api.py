@@ -1582,3 +1582,49 @@ def test_raster_grid_comparison_requires_reprojection_for_different_crs() -> Non
     report = compare_raster_grids(candidate, reference)
     assert report["status"] == "reprojection_required"
     assert report["grid_aligned"] is False
+
+
+def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monkeypatch, tmp_path) -> None:
+    _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    common = {
+        "source_name": "Test data custodian",
+        "source_url": "https://example.org/raster.tif",
+        "licence": "CC BY 4.0",
+        "source_version": "test release",
+    }
+    first = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            **common, "dataset_id": "grid-reference-worldpop",
+            "intended_use": "Population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0, fill_value=2.0), "image/tiff")},
+    )
+    assert first.status_code == 201
+
+    second = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            **common, "dataset_id": "grid-candidate-ndvi",
+            "intended_use": "Vegetation indicator screening",
+            "profile": "sentinel2_ndvi_raster",
+            "source_product": "Sentinel-2", "scene_id": "scene-grid-test",
+            "acquired_at": "2025-10-01", "raster_variable": "ndvi",
+            "red_asset": "B04", "nir_asset": "B08", "cloud_mask_asset": "SCL",
+            "index_definition": "(B08-B04)/(B08+B04)",
+            "boundary_sha256": "a" * 64,
+        },
+        files={"file": ("ndvi.tif", _tiny_geotiff_bytes(resolution=10.0, fill_value=0.25), "image/tiff")},
+    )
+    assert second.status_code == 201
+    comparison = second.json()["grid_compatibility"]
+    assert comparison["compared_dataset_count"] == 1
+    assert comparison["comparisons"][0]["dataset_id"] == "grid-reference-worldpop"
+    assert comparison["comparisons"][0]["status"] == "resampling_required"
+    assert comparison["comparisons"][0]["grid_aligned"] is False
