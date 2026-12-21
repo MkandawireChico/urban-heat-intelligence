@@ -52,7 +52,7 @@ Published service endpoints:
 ### 4. Land Use, Land Cover 2016
 
 - Metadata: https://www.masdap.mw/catalogue/csw_to_extra_format/cd395340-ae21-11e9-a1cd-0242ac160003/Land%20Use%2C%20Land%20Cover%202016.html
-- Resource ID: cd395340-ae21-11e3-a1cd-0242ac160003
+- Resource ID: cd395340-ae21-11e9-a1cd-0242ac160003
 - Publication date: 2019-07-24.
 - Description: 2016 land-cover map clipped from Sentinel-2 global land-cover data; EPSG:4326.
 - Licence: not specified.
