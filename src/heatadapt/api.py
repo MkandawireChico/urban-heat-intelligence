@@ -2382,6 +2382,31 @@ def reject_administrator_succession(
         raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
 
 
+
+
+@app.post("/api/v1/admin/succession-requests/{succession_id}/expire", tags=["administration"])
+def expire_administrator_succession(
+    succession_id: uuid.UUID,
+    request: AdministratorSuccessionDecisionRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Mark an overdue succession proposal expired."""
+    actor = _require_platform_admin(authorization)
+    try:
+        result = transition_succession_request(
+            succession_id, expected_version=request.expected_version,
+            new_status="expired", actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+        )
+        return {"succession": result}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
 @app.post("/api/v1/admin/succession-requests/{succession_id}/cancel", tags=["administration"])
 def cancel_administrator_succession(
     succession_id: uuid.UUID,
