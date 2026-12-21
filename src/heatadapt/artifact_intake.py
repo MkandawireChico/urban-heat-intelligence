@@ -820,6 +820,7 @@ def compare_raster_validity_support(candidate_raw: bytes, reference_raw: bytes) 
     """Compare finite, non-NoData support on the shared native grid; never compare values."""
     import numpy as np
     from rasterio.io import MemoryFile
+    from rasterio.windows import Window
 
     with MemoryFile(candidate_raw) as candidate_memory, MemoryFile(reference_raw) as reference_memory:
         with candidate_memory.open() as candidate, reference_memory.open() as reference:
