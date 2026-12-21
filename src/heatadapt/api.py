@@ -2179,7 +2179,7 @@ def suspend_administrator_account(
                     account_metadata = account.get("app_metadata")
                     account_metadata = account_metadata if isinstance(account_metadata, dict) else {}
                     account_roles = account_metadata.get("heatadapt_roles", [])
-                    if "platform_admin" not in account_roles:
+                    if not isinstance(account_roles, list) or "platform_admin" not in account_roles:
                         continue
                     state = get_account_state(str(account["id"]))
                     if state.get("status") != "suspended" and not account.get("banned_until"):
@@ -2239,7 +2239,7 @@ def reinstate_administrator_account(
         metadata = target.get("app_metadata")
         metadata = metadata if isinstance(metadata, dict) else {}
         current_roles = metadata.get("heatadapt_roles", [])
-        if not isinstance(current_roles, list):
+        if not isinstance(current_roles, list) or any(not isinstance(role, str) for role in current_roles):
             raise HTTPException(status_code=409, detail="The target account role metadata is invalid")
 
         def update_auth(new_status: str, restored_roles: list[str]) -> None:
