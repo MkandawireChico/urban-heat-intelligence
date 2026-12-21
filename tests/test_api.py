@@ -8,7 +8,7 @@ from rasterio.io import MemoryFile
 from rasterio.transform import Affine, from_origin
 from rasterio.warp import transform_geom
 
-from heatadapt.artifact_intake import inspect_artifact, validate_dataset_profile
+from heatadapt.artifact_intake import compare_raster_grids, inspect_artifact, validate_dataset_profile
 
 from heatadapt.api import app
 
@@ -1525,3 +1525,60 @@ def test_worldcover_raster_pixel_screening_rejects_undocumented_class_code() -> 
     assert check["status"] == "fail"
     assert check["observed"]["invalid_pixel_count"] > 0
 
+
+
+def test_raster_grid_comparison_identifies_integer_pixel_origin_offset() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+    }
+    reference = {
+        "crs": "urn:ogc:def:crs:EPSG::32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500100.0, 0.0, -10.0, 7999900.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "grid_aligned"
+    assert report["grid_aligned"] is True
+    assert report["origin_offset_pixels"] == {"columns": 10, "rows": 10}
+
+
+def test_raster_grid_comparison_requires_resampling_for_different_resolution() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+    }
+    reference = {
+        "crs": "EPSG:32736", "resolution": [30.0, 30.0],
+        "transform": [30.0, 0.0, 500000.0, 0.0, -30.0, 8000000.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "resampling_required"
+    assert report["grid_aligned"] is False
+
+
+def test_raster_grid_comparison_detects_fractional_pixel_origin_mismatch() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+    }
+    reference = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500005.0, 0.0, -10.0, 8000000.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "origin_mismatch"
+    assert report["grid_aligned"] is False
+
+
+def test_raster_grid_comparison_requires_reprojection_for_different_crs() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+    }
+    reference = {
+        "crs": "EPSG:4326", "resolution": [0.0001, 0.0001],
+        "transform": [0.0001, 0.0, 35.0, 0.0, -0.0001, -15.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "reprojection_required"
+    assert report["grid_aligned"] is False
