@@ -257,8 +257,10 @@ def validate_dataset_profile(
             reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect)
             allowed = {10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100}
             seen: set[tuple[str, str]] = set()
-            invalid_rows = duplicates = 0
+            invalid_rows = duplicates = row_count = 0
+            class_names = {10: "tree cover", 20: "shrubland", 30: "grassland", 40: "cropland", 50: "built-up", 60: "bare / sparse vegetation", 70: "snow and ice", 80: "permanent water bodies", 90: "herbaceous wetland", 95: "mangroves", 100: "moss and lichen"}
             for row in reader:
+                row_count += 1
                 row = {str(key).strip().casefold(): value for key, value in row.items() if key is not None}
                 key = ((row.get("planning_area_id") or "").strip(), (row.get("class_code") or "").strip())
                 if not key[0] or key in seen:
@@ -269,10 +271,13 @@ def validate_dataset_profile(
                     pixels = int(row.get("pixel_count", ""))
                     area = float(row.get("area_km2", ""))
                     fraction = float(row.get("area_fraction", ""))
-                    if code not in allowed or pixels < 0 or not math.isfinite(area) or area < 0 or not math.isfinite(fraction) or not 0 <= fraction <= 1:
+                    class_name = (row.get("class_name") or "").strip().casefold()
+                    if code not in allowed or class_name != class_names.get(code) or pixels < 0 or not math.isfinite(area) or area < 0 or not math.isfinite(fraction) or not 0 <= fraction <= 1:
                         invalid_rows += 1
                 except (ValueError, TypeError):
                     invalid_rows += 1
+            if row_count == 0:
+                issues.append("WorldCover class table contains no rows")
             for name, count in (("duplicate_area_class_pairs", duplicates), ("invalid_class_or_area_values", invalid_rows)):
                 checks.append({"check": name, "status": "pass" if count == 0 else "fail", "count": count})
                 if count:
