@@ -725,3 +725,65 @@ def validate_dataset_profile(
         "pixel_value_scope": "Band 1 values at pixel centres inside the active boundary; NoData, finite values and profile-specific ranges only." if any(item.get("check") == "boundary_valid_data_pixels" for item in checks) else "No pixel values inspected.",
         "notice": "Raster CRS, grid, polygon pixel-centre coverage and selected pixel-value domains are screened against the active boundary. Only band 1 cells whose centres fall inside the boundary are read. Pixel screening does not validate calibration, QA masks, source authenticity or scientific suitability.",
     }
+
+
+def compare_raster_grids(candidate: dict[str, Any], reference: dict[str, Any]) -> dict[str, Any]:
+    """Compare two north-up raster grids without resampling or changing either raster."""
+    from rasterio.crs import CRS
+
+    candidate_crs = candidate.get("crs")
+    reference_crs = reference.get("crs")
+    base = {
+        "candidate_crs": candidate_crs,
+        "reference_crs": reference_crs,
+        "candidate_resolution": candidate.get("resolution"),
+        "reference_resolution": reference.get("resolution"),
+        "candidate_transform": candidate.get("transform"),
+        "reference_transform": reference.get("transform"),
+    }
+    if not candidate_crs or not reference_crs:
+        return {**base, "status": "hold_missing_crs", "grid_aligned": False,
+                "action": "Resolve and validate both raster coordinate reference systems."}
+    try:
+        same_crs = CRS.from_user_input(candidate_crs) == CRS.from_user_input(reference_crs)
+    except Exception:
+        return {**base, "status": "hold_invalid_crs", "grid_aligned": False,
+                "action": "Repair invalid raster CRS metadata before comparing grids."}
+    if not same_crs:
+        return {**base, "status": "reprojection_required", "grid_aligned": False,
+                "action": "Reproject one dataset to a documented common analysis CRS and grid before cell-wise comparison."}
+
+    candidate_transform = candidate.get("transform")
+    reference_transform = reference.get("transform")
+    if (not isinstance(candidate_transform, list) or len(candidate_transform) != 6
+            or not isinstance(reference_transform, list) or len(reference_transform) != 6
+            or not all(isinstance(value, (int, float)) and math.isfinite(value)
+                       for value in candidate_transform + reference_transform)):
+        return {**base, "status": "hold_invalid_transform", "grid_aligned": False,
+                "action": "Repair affine transform metadata before comparing grids."}
+
+    ca, cb, cc, cd, ce, cf = candidate_transform
+    ra, rb, rc, rd, re, rf = reference_transform
+    scale = max(abs(ca), abs(ce), abs(ra), abs(re), 1.0)
+    tolerance = scale * 1e-8
+    same_pixel_vectors = (
+        abs(ca - ra) <= tolerance and abs(cb - rb) <= tolerance
+        and abs(cd - rd) <= tolerance and abs(ce - re) <= tolerance
+    )
+    if not same_pixel_vectors:
+        return {**base, "status": "resampling_required", "grid_aligned": False,
+                "action": "Choose and document a target resolution, resampling method and common grid before comparing cell values."}
+    if abs(ca) <= 0 or abs(ce) <= 0:
+        return {**base, "status": "hold_invalid_pixel_size", "grid_aligned": False,
+                "action": "Repair zero-sized pixel dimensions."}
+    column_shift = (rc - cc) / ca
+    row_shift = (rf - cf) / ce
+    column_aligned = abs(column_shift - round(column_shift)) <= 1e-6
+    row_aligned = abs(row_shift - round(row_shift)) <= 1e-6
+    if column_aligned and row_aligned:
+        return {**base, "status": "grid_aligned", "grid_aligned": True,
+                "origin_offset_pixels": {"columns": round(column_shift), "rows": round(row_shift)},
+                "action": "Grid cell geometry is aligned. Compare masks, valid-data support and semantics before combining values."}
+    return {**base, "status": "origin_mismatch", "grid_aligned": False,
+            "origin_offset_pixels": {"columns": column_shift, "rows": row_shift},
+            "action": "Snap or resample to a documented common grid before cell-wise comparison."}
