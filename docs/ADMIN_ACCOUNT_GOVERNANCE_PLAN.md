@@ -52,7 +52,7 @@ The following gaps are confirmed from the current branch:
 | 3 | Implement transactional governance repository | COMPLETE: PostgreSQL repository now provides invitation lifecycle, account-state transitions, recovery records, succession approvals, paginated audit reads, and same-transaction audit writes with row locks and version checks |
 | 4 | Move reviewer-role audit to PostgreSQL | COMPLETE: reviewer-role changes write durable requested/completed events, the admin audit endpoint verifies the PostgreSQL chain, and a one-time importer validates and imports the previous JSONL history idempotently |
 | 5 | Add explicit first-platform-admin bootstrap | COMPLETE: trusted operator CLI validates the existing confirmed-email Auth account, checks all Auth pages for an existing platform admin, serializes the one-time database claim, preserves app_metadata, and writes a durable audit event; no automatic promotion or public endpoint |
-| 6 | Implement administrator invitation creation and listing | Admin-only invitation API, email identity binding, role allow-list |
+| 6 | Implement administrator invitation creation and listing | COMPLETE: protected create/list API, strict email and role validation, 72-hour default and 7-day maximum expiry, cryptographically random one-time token disclosure, digest-only PostgreSQL storage, bounded listing and durable audit event |
 | 7 | Implement invitation acceptance | Authenticated, one-time token redemption and role activation |
 | 8 | Add invitation expiry, revocation, and resend | State transitions, token rotation, resend limits and audit events |
 | 9 | Add account suspension and reinstatement API | Protected account status changes, session revocation and reconciliation |
