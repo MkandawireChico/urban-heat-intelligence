@@ -97,16 +97,28 @@ def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
                         (float(value) if math.isfinite(float(value)) else "NaN") if value is not None else None
                         for value in dataset.nodatavals
                     ]
+                    resolution_metres_approx = None
+                    if crs and crs.is_geographic:
+                        geod = crs.get_geod()
+                        centre_col, centre_row = dataset.width / 2, dataset.height / 2
+                        centre_x, centre_y = transform_values[0] * centre_col + transform_values[1] * centre_row + transform_values[2], transform_values[3] * centre_col + transform_values[4] * centre_row + transform_values[5]
+                        next_x = centre_x + transform_values[0]
+                        next_y = centre_y + transform_values[3]
+                        horizontal = abs(geod.inv(centre_x, centre_y, next_x, centre_y)[2])
+                        vertical = abs(geod.inv(centre_x, centre_y, centre_x, centre_y + transform_values[4])[2])
+                        resolution_metres_approx = [horizontal, vertical]
                     metadata = {
                         "driver": dataset.driver,
                         "width": int(dataset.width), "height": int(dataset.height),
                         "band_count": int(dataset.count), "dtypes": list(dataset.dtypes),
                         "crs": crs.to_string() if crs else None,
                         "crs_is_projected": bool(crs.is_projected) if crs else False,
+                        "crs_is_geographic": bool(crs.is_geographic) if crs else False,
                         "crs_linear_units": crs.linear_units if crs and crs.is_projected else None,
                         "bounds": bounds_values,
                         "transform": transform_values,
                         "resolution": resolution_values,
+                        "resolution_metres_approx": resolution_metres_approx,
                         "nodata_values": nodata_values,
                         "scales": scale_values,
                         "offsets": offset_values,
@@ -212,10 +224,12 @@ def validate_dataset_profile(
                               [raster.get("width"), raster.get("height")], "positive width and height")
         check_raster_metadata("numeric_band_types", bool(raster.get("dtypes")) and all(dtype.startswith(("int", "uint", "float")) for dtype in raster.get("dtypes", [])),
                               raster.get("dtypes"), "numeric raster bands")
-        check_raster_metadata("projected_crs_units",
-                              bool(raster.get("crs_is_projected")) and str(raster.get("crs_linear_units", "")).casefold() in {"metre", "meter", "metres", "meters"},
-                              {"projected": raster.get("crs_is_projected"), "linear_units": raster.get("crs_linear_units")},
-                              "a projected CRS with metre units")
+        worldpop_geographic = profile == "worldpop_population_raster" and bool(raster.get("crs_is_geographic"))
+        projected_metres = bool(raster.get("crs_is_projected")) and str(raster.get("crs_linear_units", "")).casefold() in {"metre", "meter", "metres", "meters"}
+        check_raster_metadata("compatible_crs_units", projected_metres or worldpop_geographic,
+                              {"projected": raster.get("crs_is_projected"), "geographic": raster.get("crs_is_geographic"),
+                               "linear_units": raster.get("crs_linear_units")},
+                              "projected metre CRS, or geographic CRS for native WorldPop grids")
         transform = raster.get("transform", [])
         valid_transform = (
             len(transform) == 6 and all(math.isfinite(value) for value in transform)
@@ -273,10 +287,13 @@ def validate_dataset_profile(
             check_raster_metadata("single_population_band", raster.get("band_count") == 1, raster.get("band_count"), "1 band")
             resolution = declarations.get("spatial_resolution", "").strip().casefold()
             target = 100.0 if resolution == "100m" else 1000.0 if resolution == "1km" else None
-            actual = raster.get("resolution", [])
-            if target is not None and len(actual) == 2:
-                check_raster_metadata("declared_spatial_resolution", all(abs(value - target) <= target * 0.05 for value in actual),
-                                      actual, f"{resolution} (±5%)")
+            actual = raster.get("resolution_metres_approx") if raster.get("crs_is_geographic") else raster.get("resolution")
+            tolerance = 0.15 if raster.get("crs_is_geographic") else 0.05
+            if target is not None and isinstance(actual, list) and len(actual) == 2:
+                check_raster_metadata("declared_spatial_resolution",
+                                      all(abs(value - target) <= target * tolerance for value in actual),
+                                      {"metres_approx": actual, "crs_is_geographic": raster.get("crs_is_geographic")},
+                                      f"{resolution} (±{int(tolerance * 100)}%; geodesic estimate for geographic CRS)")
             nodata = declarations.get("nodata_value", "").strip()
             if nodata and raster.get("nodata_values"):
                 try:
