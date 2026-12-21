@@ -1795,6 +1795,7 @@ async def intake_geojson(
     }
     temporary_file: Path | None = None
     temporary_manifest: Path | None = None
+    stored_created = False
     try:
         with tempfile.NamedTemporaryFile(
             mode="wb", dir=INTAKE_STORAGE_PATH, prefix=".intake-", suffix=".tmp", delete=False
@@ -1808,7 +1809,9 @@ async def intake_geojson(
             raise OSError("Stored upload checksum does not match the inspected upload")
         if stored_path.exists():
             raise HTTPException(status_code=409, detail="Identical file content has already been ingested")
-        os.replace(temporary_file, stored_path)
+        os.link(temporary_file, stored_path)
+        stored_created = True
+        temporary_file.unlink()
         temporary_file = None
         with tempfile.NamedTemporaryFile(
             mode="w", encoding="utf-8", dir=INTAKE_STORAGE_PATH,
@@ -1835,7 +1838,8 @@ async def intake_geojson(
             temporary_file.unlink(missing_ok=True)
         if temporary_manifest is not None:
             temporary_manifest.unlink(missing_ok=True)
-        stored_path.unlink(missing_ok=True)
+        if stored_created:
+            stored_path.unlink(missing_ok=True)
         metadata_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=500,
