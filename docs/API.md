@@ -522,3 +522,11 @@ No pixel values are compared, resampled or combined. Different grids and non-ove
 
 
 Raster grid comparison responses include a `validation_evidence` snapshot for each eligible reference. The snapshot captures both artifact hashes, declared source versions, profile screening states and checks, the active-boundary checksum, grid disposition, valid-data support summary and capture timestamp. A canonical JSON SHA-256 digest identifies the captured snapshot content. The status is `screening_evidence_only` and `approval_granted` is false. This is not a digital signature, independent review, source-authenticity check or scientific approval.
+
+
+### Raster comparison reviewer decisions
+
+- `GET /api/v1/data-intake/artifacts/{dataset_id}/reviews`: retrieve and verify the append-only reviewer event history.
+- `POST /api/v1/data-intake/artifacts/{dataset_id}/reviews`: append a decision tied to the exact evidence and candidate-file SHA-256 values. Required JSON fields: `reviewer`, `disposition`, `reason`, `evidence_sha256`, `candidate_sha256`, and `expected_version`.
+
+Allowed dispositions are `approve_screening_evidence`, `reject_screening_evidence` and `request_revision`. Stale versions, altered/missing files, stale evidence and approval attempts against held profiles return conflict responses. The history includes a chained event hash and supports integrity verification. Reviewer names remain caller-supplied, not authenticated. These decisions do not grant scientific approval or promote the dataset catalogue.
