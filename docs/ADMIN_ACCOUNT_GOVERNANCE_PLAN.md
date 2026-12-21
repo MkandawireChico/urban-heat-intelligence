@@ -145,3 +145,24 @@ Enforcement details:
 This change enforces MFA for platform-administrator API actions. It does not implement the client enrollment/challenge screens, force MFA at Supabase project level, or modify existing Auth users. The API relies on Supabase's Auth-validated JWT assurance claim and the documented Auth factors REST endpoint. The current Supabase MFA guide documents `aal1`/`aal2`, verified factor status, and server-side API enforcement.
 
 No live MFA enrollment, account update, project setting change, migration, test, build or deployment was performed.
+
+
+## Administrator account directory pagination
+
+The API now exposes `GET /api/v1/admin/accounts` as the canonical administrator directory. The existing `GET /api/v1/admin/reviewer-accounts` route remains as a backward-compatible alias.
+
+Pagination contract:
+
+- `page` defaults to 1 and is bounded from 1 through 10,000.
+- `per_page` defaults to 50 and is bounded from 1 through 100.
+- The response includes `accounts`, `page`, `per_page`, `returned`, `has_more`, `next_page` and `previous_page`.
+- A nested `pagination` object contains the same navigation metadata. Top-level fields preserve compatibility with the prior reviewer-account response.
+- The API performs a one-record lookahead only when the current page is full. It does not fetch every user to calculate a total.
+- The directory includes all recognized application roles, including `platform_admin`, `artifact_reviewer` and `artifact_approver`. Roles are read only from Supabase `app_metadata`.
+- Account rows include identity, email confirmation, creation and last sign-in timestamps, active ban status and the platform-admin indicator.
+- Unknown role metadata fails closed with a gateway error rather than silently hiding an unexpected privileged role.
+- Both routes require a verified platform-admin identity and the privileged MFA guard.
+
+A total account count is intentionally not returned because the Supabase Auth list response does not provide a trusted total in this integration. The frontend must use `has_more` and the next/previous page fields instead of inferring a total.
+
+No Supabase user records were modified. No tests, builds, migrations or deployments were run.
