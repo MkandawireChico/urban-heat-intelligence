@@ -539,3 +539,12 @@ The artifact upload and reviewer-decision endpoints accept a Supabase access tok
 Reviewer permissions are read only from `app_metadata.heatadapt_roles`. Supported values are `artifact_reviewer` and `artifact_approver`. The API ignores `user_metadata` for authorization. Uploads without a valid access token remain possible for compatibility but are recorded without a verified submitter and cannot enter the reviewer workflow.
 
 Configure `HEATADAPT_SUPABASE_URL` and `HEATADAPT_SUPABASE_PUBLISHABLE_KEY` on the API service. The publishable key is not a service-role credential. Never configure a service-role key in the browser.
+
+
+## Reviewer role administration
+
+- `GET /api/v1/admin/reviewer-accounts?page=1&per_page=100`: list Supabase accounts and current artifact-review roles. Requires a verified platform administrator.
+- `PUT /api/v1/admin/reviewer-accounts/{user_id}/roles`: assign `artifact_reviewer`, `artifact_approver`, both, or an empty list to revoke all artifact-review roles. Requires a verified platform administrator. The caller cannot change their own artifact-review roles.
+- `GET /api/v1/admin/reviewer-role-audit`: verify and retrieve the role-change hash chain. Requires a verified platform administrator.
+
+The backend requires `HEATADAPT_SUPABASE_SERVICE_ROLE_KEY` for Auth Admin API calls. This key is server-only. The API preserves unrelated `app_metadata` values and writes role changes to a local hash-chained JSONL audit file. The audit file is not immutable or multi-worker safe; production deployment requires durable transactional storage.
