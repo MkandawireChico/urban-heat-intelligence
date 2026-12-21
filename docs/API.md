@@ -457,3 +457,13 @@ The manifest is `data/source_provenance.json`. Its initial `records` array is em
 `GET /api/v1/data-intake/geojson` recomputes the stored artifact checksum and returns `integrity_status` as `stored_bytes_match`, `stored_file_missing` or `stored_bytes_mismatch`. The upload response's `stored_bytes_verified` confirms the immediate stored-copy check.
 
 These checks establish byte consistency against the intake manifest only. Uploads remain pending review, do not promote the catalogue and are not authorised for analysis.
+
+
+## Raster and tabular artifact intake
+
+- `POST /api/v1/data-intake/artifacts`: accepts multipart CSV or GeoTIFF uploads up to 50 MiB. Required fields: `file`, `dataset_id`, `source_name`, HTTPS `source_url`, `licence`, `source_version` and `intended_use`.
+- `GET /api/v1/data-intake/artifacts`: returns the persisted inventory and recomputed stored-byte integrity status.
+- Optional `profile`: `generic`, `worldpop_population_raster`, `worldpop_population_table`, `landsat_lst_raster` or `landsat_scene_table`.
+- Profile-specific form fields include `source_product`, `data_year`, `spatial_resolution`, `raster_variable`, `band_asset`, `units`, `nodata_value`, `boundary_sha256`, `population_type`, `scene_id`, `acquired_at`, `platform`, `qa_assets` and `stac_collection`.
+
+The response contains the structural inspection, profile report, blocking issues and unverified uploader declarations. TIFF profile metadata remains unverified until inspected by the raster-processing workflow. These endpoints do not publish files to the catalogue.
