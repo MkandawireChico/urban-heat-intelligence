@@ -10,13 +10,19 @@ type Account = {
   last_sign_in_at: string | null;
   disabled: boolean;
   roles: string[];
+  email_confirmed_at?: string | null;
+  is_platform_admin?: boolean;
 };
+type AccountPagination = { page: number; per_page: number; returned: number; has_more: boolean; next_page: number | null; previous_page: number | null };
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
 export default function ReviewerAccessAdmin() {
   const { session, isPlatformAdmin } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [page, setPage] = useState(1);
+  const perPage = 50;
+  const [pagination, setPagination] = useState<AccountPagination>({ page: 1, per_page: 50, returned: 0, has_more: false, next_page: null, previous_page: null });
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,13 +36,16 @@ export default function ReviewerAccessAdmin() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(API_BASE + "/api/v1/admin/reviewer-accounts?page=1&per_page=100", {
+      const response = await fetch(API_BASE + `/api/v1/admin/accounts?page=${page}&per_page=${perPage}`, {
         headers: { Authorization: "Bearer " + session.access_token },
       });
       if (!response.ok) throw new Error((await response.text()) || "Unable to load accounts.");
       const payload = await response.json();
       const rows: Account[] = Array.isArray(payload.accounts) ? payload.accounts : [];
+      const pageInfo = payload.pagination ?? payload;
+      if (!Number.isInteger(pageInfo.page) || !Number.isInteger(pageInfo.per_page) || !Number.isInteger(pageInfo.returned) || typeof pageInfo.has_more !== "boolean" || !(pageInfo.next_page === null || Number.isInteger(pageInfo.next_page)) || !(pageInfo.previous_page === null || Number.isInteger(pageInfo.previous_page))) throw new Error("Administrator directory returned invalid pagination metadata.");
       setAccounts(rows);
+      setPagination(pageInfo as AccountPagination);
       setSelected(Object.fromEntries(rows.map(account => [account.user_id, account.roles])));
       const auditResponse = await fetch(API_BASE + "/api/v1/admin/reviewer-role-audit", { headers: { Authorization: "Bearer " + session.access_token } });
       if (!auditResponse.ok) throw new Error((await auditResponse.text()) || "Unable to verify role-change audit history.");
@@ -46,7 +55,7 @@ export default function ReviewerAccessAdmin() {
     } finally {
       setBusy(false);
     }
-  }, [session?.access_token, isPlatformAdmin]);
+  }, [session?.access_token, isPlatformAdmin, page]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -94,7 +103,7 @@ export default function ReviewerAccessAdmin() {
     {notice && <div className="reviewer-admin-success" role="status">{notice}</div>}
     <label className="reviewer-admin-search">Filter accounts<input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by email or account ID"/></label>
     {busy && <p>Loading accounts…</p>}
-    {!busy && filtered.length === 0 && <p>No accounts match the filter. The API currently returns the first 100 Supabase accounts.</p>}
+    {!busy && filtered.length === 0 && <p>No accounts on this page match the filter.</p>}
     <div className="reviewer-account-list">
       {filtered.map(account => <article className="reviewer-account-card" key={account.user_id}>
         <div className="reviewer-account-head"><UserRoundCog size={19}/><div><strong>{account.email ?? "No email address"}</strong><span>{account.user_id}</span></div><span className={account.disabled ? "reviewer-state reviewer-state--disabled" : "reviewer-state"}>{account.disabled ? "Suspended" : "Account listed"}</span></div>
@@ -105,5 +114,13 @@ export default function ReviewerAccessAdmin() {
         <div className="reviewer-account-foot"><span>Current roles: {account.roles.length ? account.roles.join(", ") : "None"}</span><button type="button" disabled={saving === account.user_id || JSON.stringify([...(selected[account.user_id] ?? [])].sort()) === JSON.stringify(account.roles)} onClick={() => void save(account)}>{saving === account.user_id ? "Saving…" : "Save roles"}</button></div>
       </article>)}
     </div>
+    <div className="reviewer-pagination" aria-label="Administrator account pages">
+      <span>Page {pagination.page} · {pagination.returned} accounts on this page</span>
+      <div>
+        <button type="button" onClick={() => setPage(current => Math.max(1, current - 1))} disabled={busy || page <= 1}>Previous</button>
+        <button type="button" onClick={() => setPage(current => current + 1)} disabled={busy || !pagination.has_more}>Next</button>
+      </div>
+    </div>
+    <p className="reviewer-pagination-note">Search filters the current page. Move between pages to search the full administrator directory.</p>
   </section>;
 }
