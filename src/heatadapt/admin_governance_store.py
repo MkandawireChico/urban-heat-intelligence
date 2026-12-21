@@ -1186,3 +1186,125 @@ def transition_account_state_with_auth_update(
         )
     return dict(row)
 
+
+
+def get_succession_request(succession_id: UUID) -> dict[str, Any]:
+    """Fetch a succession request without exposing unrelated account data."""
+    _require_storage()
+    with _connect() as connection:
+        row = connection.execute(
+            """
+            SELECT succession_id, outgoing_subject, incoming_subject, requested_by,
+                   reason, status, requested_at, expires_at, first_approver,
+                   first_approved_at, second_approver, second_approved_at,
+                   completed_at, version
+              FROM uhi.admin_succession_requests
+             WHERE succession_id = %s
+            """,
+            (succession_id,),
+        ).fetchone()
+    if row is None:
+        raise AdminGovernanceNotFound("Succession request was not found")
+    return dict(row)
+
+
+def transition_succession_request(
+    succession_id: UUID,
+    *,
+    expected_version: int,
+    new_status: str,
+    actor_subject: str,
+    reason: str,
+    request_id: str | None = None,
+) -> dict[str, Any]:
+    """Reject, cancel or expire a succession request with an audit event."""
+    _require_storage()
+    if new_status not in {"rejected", "cancelled", "expired"}:
+        raise ValueError("Succession transition is invalid")
+    if len(reason.strip()) < 10:
+        raise ValueError("A reason of at least 10 characters is required")
+    with _connect() as connection:
+        current = connection.execute(
+            "SELECT * FROM uhi.admin_succession_requests WHERE succession_id = %s FOR UPDATE",
+            (succession_id,),
+        ).fetchone()
+        if current is None:
+            raise AdminGovernanceNotFound("Succession request was not found")
+        if current["version"] != expected_version or current["status"] not in {"pending", "approved"}:
+            raise AdminGovernanceConflict("Succession request changed or is no longer actionable")
+        if new_status == "expired" and current["expires_at"] > datetime.now(UTC):
+            raise AdminGovernanceConflict("Succession request has not expired")
+        row = connection.execute(
+            """
+            UPDATE uhi.admin_succession_requests
+               SET status = %s, reason = %s, version = version + 1
+             WHERE succession_id = %s
+            RETURNING succession_id, outgoing_subject, incoming_subject, requested_by,
+                      reason, status, requested_at, expires_at, first_approver,
+                      first_approved_at, second_approver, second_approved_at,
+                      completed_at, version
+            """,
+            (new_status, reason.strip(), succession_id),
+        ).fetchone()
+        _insert_audit(
+            connection, actor_subject=actor_subject,
+            action=f"administrator_succession_{new_status}", outcome="succeeded",
+            target_subject=current["incoming_subject"], reason=reason.strip(),
+            request_id=request_id, details={"succession_id": str(succession_id), "version": row["version"]},
+        )
+    return dict(row)
+
+
+def complete_succession_with_auth_update(
+    succession_id: UUID,
+    *,
+    expected_version: int,
+    actor_subject: str,
+    update_auth: Callable[[str, str], None],
+    request_id: str | None = None,
+) -> dict[str, Any]:
+    """Transfer platform-admin authority only after two distinct approvals."""
+    _require_storage()
+    with _connect() as connection:
+        current = connection.execute(
+            "SELECT * FROM uhi.admin_succession_requests WHERE succession_id = %s FOR UPDATE",
+            (succession_id,),
+        ).fetchone()
+        if current is None:
+            raise AdminGovernanceNotFound("Succession request was not found")
+        if current["version"] != expected_version or current["status"] != "approved":
+            raise AdminGovernanceConflict("Succession requires two approvals and the current version")
+        if current["expires_at"] <= datetime.now(UTC):
+            raise AdminGovernanceConflict("Succession request has expired")
+        if not current["first_approver"] or not current["second_approver"] or current["first_approver"] == current["second_approver"]:
+            raise AdminGovernanceConflict("Two distinct approvals are required")
+        if actor_subject not in {current["outgoing_subject"], current["requested_by"]}:
+            raise AdminGovernanceConflict("Only the outgoing administrator or requester may execute the approved transfer")
+        update_auth(current["outgoing_subject"], current["incoming_subject"])
+        row = connection.execute(
+            """
+            UPDATE uhi.admin_succession_requests
+               SET status = 'completed', completed_at = now(), version = version + 1
+             WHERE succession_id = %s
+            RETURNING succession_id, outgoing_subject, incoming_subject, requested_by,
+                      reason, status, requested_at, expires_at, first_approver,
+                      first_approved_at, second_approver, second_approved_at,
+                      completed_at, version
+            """,
+            (succession_id,),
+        ).fetchone()
+        _insert_audit(
+            connection, actor_subject=actor_subject,
+            action="administrator_succession_completed", outcome="succeeded",
+            target_subject=current["incoming_subject"], reason=current["reason"],
+            request_id=request_id,
+            details={
+                "succession_id": str(succession_id),
+                "outgoing_subject": current["outgoing_subject"],
+                "first_approver": current["first_approver"],
+                "second_approver": current["second_approver"],
+                "version": row["version"],
+            },
+        )
+    return dict(row)
+
