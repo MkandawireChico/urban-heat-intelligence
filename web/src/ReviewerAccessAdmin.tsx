@@ -1,0 +1,102 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertCircle, RefreshCw, ShieldCheck, UserRoundCog } from "lucide-react";
+import { useAuth } from "./auth/AuthContext";
+
+type Account = {
+  user_id: string;
+  email: string | null;
+  created_at: string | null;
+  last_sign_in_at: string | null;
+  disabled: boolean;
+  roles: string[];
+};
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+
+export default function ReviewerAccessAdmin() {
+  const { session, isPlatformAdmin } = useAuth();
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [selected, setSelected] = useState<Record<string, string[]>>({});
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    if (!session?.access_token || !isPlatformAdmin) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/admin/reviewer-accounts?page=1&per_page=100", {
+        headers: { Authorization: "Bearer " + session.access_token },
+      });
+      if (!response.ok) throw new Error((await response.text()) || "Unable to load accounts.");
+      const payload = await response.json();
+      const rows: Account[] = Array.isArray(payload.accounts) ? payload.accounts : [];
+      setAccounts(rows);
+      setSelected(Object.fromEntries(rows.map(account => [account.user_id, account.roles])));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load accounts.");
+    } finally {
+      setBusy(false);
+    }
+  }, [session?.access_token, isPlatformAdmin]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const filtered = useMemo(() => accounts.filter(account =>
+    (account.email ?? "").toLowerCase().includes(search.toLowerCase()) ||
+    account.user_id.toLowerCase().includes(search.toLowerCase())
+  ), [accounts, search]);
+
+  async function save(account: Account) {
+    if (!session?.access_token) return;
+    setSaving(account.user_id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/admin/reviewer-accounts/" + account.user_id + "/roles", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ roles: selected[account.user_id] ?? [] }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail ?? "Unable to update reviewer roles.");
+      setNotice("Roles updated for " + (account.email ?? account.user_id) + ". The account should sign out and sign in again to refresh its displayed permissions.");
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to update reviewer roles.");
+    } finally {
+      setSaving("");
+    }
+  }
+
+  if (!isPlatformAdmin) return <section className="reviewer-admin panel">
+    <AlertCircle size={22}/><h2>Administrator access required</h2>
+    <p>This workspace section requires the platform_admin role in trusted Supabase app metadata.</p>
+  </section>;
+
+  return <section className="reviewer-admin">
+    <div className="reviewer-admin-heading">
+      <div><span className="section-eyebrow">ACCESS GOVERNANCE</span><h1>Reviewer access management</h1><p>Assign or revoke evidence-review permissions for registered Supabase accounts.</p></div>
+      <button type="button" onClick={() => void load()} disabled={busy}><RefreshCw size={15}/> Refresh</button>
+    </div>
+    <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Changes update trusted Supabase app metadata. The API verifies every protected request against Supabase Auth.</span></div>
+    {error && <div className="reviewer-admin-error" role="alert">{error}</div>}
+    {notice && <div className="reviewer-admin-success" role="status">{notice}</div>}
+    <label className="reviewer-admin-search">Filter accounts<input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by email or account ID"/></label>
+    {busy && <p>Loading accounts…</p>}
+    {!busy && filtered.length === 0 && <p>No accounts match the filter. The API currently returns the first 100 Supabase accounts.</p>}
+    <div className="reviewer-account-list">
+      {filtered.map(account => <article className="reviewer-account-card" key={account.user_id}>
+        <div className="reviewer-account-head"><UserRoundCog size={19}/><div><strong>{account.email ?? "No email address"}</strong><span>{account.user_id}</span></div><span className={account.disabled ? "reviewer-state reviewer-state--disabled" : "reviewer-state"}>{account.disabled ? "Suspended" : "Account listed"}</span></div>
+        <div className="reviewer-role-options">
+          <label><input type="checkbox" checked={(selected[account.user_id] ?? []).includes("artifact_reviewer")} onChange={event => setSelected(current => ({ ...current, [account.user_id]: event.target.checked ? [...(current[account.user_id] ?? []).filter(role => role !== "artifact_reviewer"), "artifact_reviewer"] : (current[account.user_id] ?? []).filter(role => role !== "artifact_reviewer") }))}/> Artifact reviewer</label>
+          <label><input type="checkbox" checked={(selected[account.user_id] ?? []).includes("artifact_approver")} onChange={event => setSelected(current => ({ ...current, [account.user_id]: event.target.checked ? [...(current[account.user_id] ?? []).filter(role => role !== "artifact_approver"), "artifact_approver"] : (current[account.user_id] ?? []).filter(role => role !== "artifact_approver") }))}/> Artifact approver</label>
+        </div>
+        <div className="reviewer-account-foot"><span>Current roles: {account.roles.length ? account.roles.join(", ") : "None"}</span><button type="button" disabled={saving === account.user_id || JSON.stringify(selected[account.user_id] ?? []) === JSON.stringify(account.roles)} onClick={() => void save(account)}>{saving === account.user_id ? "Saving…" : "Save roles"}</button></div>
+      </article>)}
+    </div>
+  </section>;
+}
