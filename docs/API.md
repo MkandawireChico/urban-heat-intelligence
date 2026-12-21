@@ -519,3 +519,6 @@ Statuses are `grid_aligned`, `resampling_required`, `origin_mismatch`, `reprojec
 The artifact upload response includes `grid_compatibility` for eligible raster candidates. When a checksum-verified reference raster shares the candidate's validated study-boundary checksum and the grids align with overlapping extents, the API adds `validity_support`. This bounded band-1 comparison reports total overlap cells, valid cells per raster, jointly valid and either-valid cells, shared-valid fraction, and Jaccard valid-mask overlap. It is limited to 20 million overlap cells and reads in 512-row chunks.
 
 No pixel values are compared, resampled or combined. Different grids and non-overlapping extents do not receive mask metrics. Matching mask support does not establish scientific comparability.
+
+
+Raster grid comparison responses include a `validation_evidence` snapshot for each eligible reference. The snapshot captures both artifact hashes, declared source versions, profile screening states and checks, the active-boundary checksum, grid disposition, valid-data support summary and capture timestamp. A canonical JSON SHA-256 digest identifies the captured snapshot content. The status is `screening_evidence_only` and `approval_granted` is false. This is not a digital signature, independent review, source-authenticity check or scientific approval.
