@@ -800,3 +800,16 @@ def test_source_provenance_requires_timezone_aware_timestamps_and_safe_paths(mon
     response = client.get("/api/v1/source-provenance")
 
     assert response.status_code == 422
+
+
+def test_source_provenance_rejects_blank_metadata_values(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [{"dataset_id": "worldpop-population", "source_version": "   "}],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 422
