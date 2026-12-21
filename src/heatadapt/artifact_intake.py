@@ -67,10 +67,54 @@ def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
     if suffix in {".tif", ".tiff"}:
         if len(raw) < 8 or raw[:4] not in {b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"}:
             raise ValueError("Raster upload is not a recognised TIFF or BigTIFF container")
+        try:
+            from rasterio.io import MemoryFile
+        except ImportError:
+            return {
+                "format": "geotiff_candidate", "sha256": digest, "file_size_bytes": len(raw),
+                "container_header": "tiff_or_bigtiff", "decision_gate": "review_required",
+                "raster_metadata_status": "unavailable_rasterio_not_installed",
+            }
+        try:
+            with MemoryFile(raw) as memory_file:
+                with memory_file.open() as dataset:
+                    pixel_count = int(dataset.width) * int(dataset.height)
+                    if dataset.width <= 0 or dataset.height <= 0 or dataset.count <= 0:
+                        raise ValueError("GeoTIFF has invalid dimensions or no raster bands")
+                    if pixel_count > 250_000_000 or dataset.count > 64:
+                        raise ValueError("GeoTIFF dimensions or band count exceed intake inspection limits")
+                    bounds = dataset.bounds
+                    crs = dataset.crs
+                    metadata = {
+                        "driver": dataset.driver,
+                        "width": int(dataset.width), "height": int(dataset.height),
+                        "band_count": int(dataset.count), "dtypes": list(dataset.dtypes),
+                        "crs": crs.to_string() if crs else None,
+                        "crs_is_projected": bool(crs.is_projected) if crs else False,
+                        "crs_linear_units": crs.linear_units if crs and crs.is_projected else None,
+                        "bounds": [float(bounds.left), float(bounds.bottom), float(bounds.right), float(bounds.top)],
+                        "transform": [float(value) for value in dataset.transform[:6]],
+                        "resolution": [abs(float(dataset.res[0])), abs(float(dataset.res[1]))],
+                        "nodata_values": [float(value) if value is not None else None for value in dataset.nodatavals],
+                        "scales": [float(value) for value in dataset.scales],
+                        "offsets": [float(value) for value in dataset.offsets],
+                        "descriptions": list(dataset.descriptions),
+                        "band_units": list(dataset.units),
+                        "tags": {key: value for key, value in dataset.tags().items()
+                                 if key.casefold() in {"product_id", "landsat_product_id", "scene_id",
+                                                       "processing_level", "date_acquired", "acquisition_date",
+                                                       "sensor", "platform", "product_version"}},
+                        "pixel_count": pixel_count,
+                    }
+        except ValueError:
+            raise
+        except Exception as error:
+            raise ValueError(f"GeoTIFF metadata inspection failed: {type(error).__name__}") from error
         return {
-            "format": "geotiff_candidate", "sha256": digest, "file_size_bytes": len(raw),
+            "format": "geotiff", "sha256": digest, "file_size_bytes": len(raw),
             "container_header": "tiff_or_bigtiff", "decision_gate": "review_required",
-            "raster_metadata_status": "deferred",
+            "raster_metadata_status": "inspected", "raster_metadata": metadata,
+            "pixel_values_inspected": False,
         }
     raise ValueError("Supported formats are CSV and GeoTIFF (.tif or .tiff)")
 
@@ -93,6 +137,26 @@ def validate_dataset_profile(
     checks: list[dict[str, Any]] = []
     issues: list[str] = []
     unverified: list[str] = []
+    raster = inspection.get("raster_metadata")
+
+    def check_raster_metadata(field: str, passed: bool, observed: Any, expected: str) -> None:
+        checks.append({"check": field, "status": "pass" if passed else "fail",
+                       "observed": observed, "expected": expected})
+        if not passed:
+            issues.append(f"GeoTIFF metadata check failed: {field} (expected {expected})")
+
+    if suffix in {".tif", ".tiff"} and profile != "generic" and raster is None:
+        issues.append("GeoTIFF metadata inspection is unavailable; install the API geospatial dependency set")
+    if raster is not None and profile.endswith("_raster"):
+        check_raster_metadata("valid_crs", bool(raster.get("crs")), raster.get("crs"), "a defined CRS")
+        check_raster_metadata("nonzero_dimensions", raster.get("width", 0) > 0 and raster.get("height", 0) > 0,
+                              [raster.get("width"), raster.get("height")], "positive width and height")
+        check_raster_metadata("numeric_band_types", bool(raster.get("dtypes")) and all(dtype.startswith(("int", "uint", "float")) for dtype in raster.get("dtypes", [])),
+                              raster.get("dtypes"), "numeric raster bands")
+        if raster.get("crs_is_projected"):
+            check_raster_metadata("projected_crs_units", str(raster.get("crs_linear_units", "")).casefold() in {"metre", "meter", "metres", "meters"},
+                                  raster.get("crs_linear_units"), "projected metre units")
+
 
     def require_declaration(field: str, expected: str | None = None) -> None:
         value = declarations.get(field, "").strip()
@@ -128,6 +192,22 @@ def validate_dataset_profile(
                 float(nodata)
             except ValueError:
                 issues.append("WorldPop nodata_value must be numeric")
+        if raster is not None:
+            check_raster_metadata("single_population_band", raster.get("band_count") == 1, raster.get("band_count"), "1 band")
+            resolution = declarations.get("spatial_resolution", "").strip().casefold()
+            target = 100.0 if resolution == "100m" else 1000.0 if resolution == "1km" else None
+            actual = raster.get("resolution", [])
+            if target is not None and len(actual) == 2:
+                check_raster_metadata("declared_spatial_resolution", all(abs(value - target) <= target * 0.05 for value in actual),
+                                      actual, f"{resolution} (±5%)")
+            nodata = declarations.get("nodata_value", "").strip()
+            if nodata and raster.get("nodata_values"):
+                try:
+                    expected_nodata = float(nodata)
+                    check_raster_metadata("declared_nodata", all(value == expected_nodata for value in raster["nodata_values"]),
+                                          raster["nodata_values"], nodata)
+                except ValueError:
+                    pass
         boundary_hash = declarations.get("boundary_sha256", "").strip()
         if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
             issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
@@ -157,6 +237,9 @@ def validate_dataset_profile(
         required_qa = {"qa_pixel", "qa_radsat", "st_qa"}
         if qa_assets and not required_qa.issubset(qa_assets):
             issues.append("Landsat QA assets must include qa_pixel, qa_radsat and st_qa")
+        if raster is not None:
+            check_raster_metadata("single_surface_temperature_band", raster.get("band_count") == 1,
+                                  raster.get("band_count"), "1 derived surface-temperature band")
         boundary_hash = declarations.get("boundary_sha256", "").strip()
         if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
             issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
@@ -178,6 +261,11 @@ def validate_dataset_profile(
                 date.fromisoformat(acquired[:10])
             except ValueError:
                 issues.append("Sentinel-2 acquired_at must begin with an ISO date")
+        if raster is not None:
+            check_raster_metadata("single_ndvi_band", raster.get("band_count") == 1, raster.get("band_count"), "1 NDVI band")
+            if raster.get("dtypes"):
+                check_raster_metadata("floating_ndvi_band", all(dtype.startswith("float") for dtype in raster["dtypes"]),
+                                      raster["dtypes"], "floating-point NDVI")
         boundary_hash = declarations.get("boundary_sha256", "").strip()
         if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
             issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
@@ -192,6 +280,14 @@ def validate_dataset_profile(
         require_declaration("raster_variable", "land_cover_class")
         require_declaration("class_scheme", "ESA_WorldCover_11_class")
         require_declaration("boundary_sha256")
+        if raster is not None:
+            check_raster_metadata("single_classification_band", raster.get("band_count") == 1, raster.get("band_count"), "1 classification band")
+            check_raster_metadata("integer_class_codes", bool(raster.get("dtypes")) and all(dtype.startswith(("int", "uint")) for dtype in raster.get("dtypes", [])),
+                                  raster.get("dtypes"), "integer raster band")
+            actual = raster.get("resolution", [])
+            if len(actual) == 2:
+                check_raster_metadata("worldcover_10m_resolution", all(abs(value - 10.0) <= 0.5 for value in actual),
+                                      actual, "10 m (±0.5 m)")
         boundary_hash = declarations.get("boundary_sha256", "").strip()
         if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
             issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
@@ -399,5 +495,5 @@ def validate_dataset_profile(
         "status": "hold" if issues else "review_required",
         "checks": checks, "blocking_issues": sorted(set(issues)),
         "unverified_declarations": sorted(set(unverified)),
-        "notice": "Declared metadata is not independently confirmed by the raster bytes. CRS, grid, pixel values, scale, masks and NoData still require file-level inspection.",
+        "notice": "GeoTIFF container metadata is inspected, but pixel values, spatial alignment to the approved study boundary, scale semantics, mask correctness and scientific suitability still require independent review.",
     }
