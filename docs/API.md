@@ -512,3 +512,10 @@ Raster-profile validation also reads band 1 values only for pixel centres inside
 On dataset-specific raster upload, the API compares the candidate raster with up to 25 existing raster artifacts. Reference artifacts must have checksum-matching stored bytes and a passed active-boundary checksum check matching the candidate boundary. The response field `grid_compatibility` contains comparison count, excluded-reference count, per-dataset CRS, resolution, affine transform, status and preparation action.
 
 Statuses are `grid_aligned`, `resampling_required`, `origin_mismatch`, `reprojection_required`, and explicit holds for missing or invalid grid metadata. The comparison does not modify data, perform reprojection/resampling, or establish scientific comparability. No matching verified reference is reported explicitly rather than inferred.
+
+
+### Raster grid and valid-data support comparison
+
+The artifact upload response includes `grid_compatibility` for eligible raster candidates. When a checksum-verified reference raster shares the candidate's validated study-boundary checksum and the grids align with overlapping extents, the API adds `validity_support`. This bounded band-1 comparison reports total overlap cells, valid cells per raster, jointly valid and either-valid cells, shared-valid fraction, and Jaccard valid-mask overlap. It is limited to 20 million overlap cells and reads in 512-row chunks.
+
+No pixel values are compared, resampled or combined. Different grids and non-overlapping extents do not receive mask metrics. Matching mask support does not establish scientific comparability.
