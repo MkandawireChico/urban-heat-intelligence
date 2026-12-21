@@ -1936,3 +1936,124 @@ def test_supabase_identity_uses_verified_app_metadata_not_user_metadata(monkeypa
     assert captured["apikey"] == "sb_publishable_test"
     assert captured["timeout"] == 8
 
+
+
+def test_reviewer_admin_role_assignment_preserves_metadata_and_records_audit(monkeypatch, tmp_path) -> None:
+    from heatadapt import api as api_module
+
+    target_id = "55555555-5555-4555-8555-555555555555"
+    actor = {
+        "subject": "66666666-6666-4666-8666-666666666666",
+        "roles": ["platform_admin"],
+    }
+    calls = []
+    account = {
+        "id": target_id,
+        "email": "reviewer@example.org",
+        "app_metadata": {"provider": "email", "providers": ["email"], "other_claim": "preserved"},
+    }
+
+    monkeypatch.setattr(api_module, "_require_platform_admin", lambda authorization: actor)
+
+    def fake_admin_request(method, path, payload=None):
+        calls.append((method, path, payload))
+        if method == "GET" and path == f"users/{target_id}":
+            return account
+        if method == "PUT" and path == f"users/{target_id}":
+            account["app_metadata"] = payload["app_metadata"]
+            return {"user": account}
+        if method == "GET" and path.startswith("users?page="):
+            return {"users": [account]}
+        raise AssertionError(f"Unexpected Supabase Admin request: {method} {path}")
+
+    monkeypatch.setattr(api_module, "_supabase_admin_request", fake_admin_request)
+    monkeypatch.setattr(api_module, "ADMIN_ROLE_AUDIT_PATH", tmp_path / "reviewer_roles.jsonl")
+
+    response = client.put(
+        f"/api/v1/admin/reviewer-accounts/{target_id}/roles",
+        json={"roles": ["artifact_reviewer", "artifact_approver"]},
+        headers={"Authorization": "Bearer platform-admin-session"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["roles"] == ["artifact_approver", "artifact_reviewer"]
+    assert account["app_metadata"]["provider"] == "email"
+    assert account["app_metadata"]["other_claim"] == "preserved"
+    assert account["app_metadata"]["heatadapt_roles"] == ["artifact_approver", "artifact_reviewer"]
+    assert calls[-1][0] == "PUT"
+    assert (tmp_path / "reviewer_roles.jsonl").is_file()
+
+    listing = client.get(
+        "/api/v1/admin/reviewer-accounts?page=1&per_page=100",
+        headers={"Authorization": "Bearer platform-admin-session"},
+    )
+    assert listing.status_code == 200
+    assert listing.json()["accounts"][0]["roles"] == ["artifact_approver", "artifact_reviewer"]
+
+    audit = client.get(
+        "/api/v1/admin/reviewer-role-audit",
+        headers={"Authorization": "Bearer platform-admin-session"},
+    )
+    assert audit.status_code == 200
+    assert audit.json()["verified"] is True
+    assert audit.json()["event_count"] == 1
+
+
+def test_reviewer_admin_rejects_self_role_change(monkeypatch) -> None:
+    from heatadapt import api as api_module
+
+    subject = "77777777-7777-4777-8777-777777777777"
+    monkeypatch.setattr(
+        api_module, "_require_platform_admin",
+        lambda authorization: {"subject": subject, "roles": ["platform_admin"]},
+    )
+    response = client.put(
+        f"/api/v1/admin/reviewer-accounts/{subject}/roles",
+        json={"roles": ["artifact_approver"]},
+        headers={"Authorization": "Bearer platform-admin-session"},
+    )
+    assert response.status_code == 409
+
+
+def test_reviewer_admin_requires_platform_admin(monkeypatch) -> None:
+    from heatadapt import api as api_module
+
+    def deny(authorization):
+        raise HTTPException(status_code=403, detail="Platform administrator role required")
+
+    monkeypatch.setattr(api_module, "_require_platform_admin", deny)
+    response = client.get(
+        "/api/v1/admin/reviewer-accounts",
+        headers={"Authorization": "Bearer ordinary-user-session"},
+    )
+    assert response.status_code == 403
+
+
+def test_reviewer_role_audit_detects_tampering(monkeypatch, tmp_path) -> None:
+    from heatadapt import api as api_module
+
+    monkeypatch.setattr(
+        api_module, "_require_platform_admin",
+        lambda authorization: {"subject": "88888888-8888-4888-8888-888888888888", "roles": ["platform_admin"]},
+    )
+    audit_path = tmp_path / "reviewer_roles.jsonl"
+    audit_path.write_text(json.dumps({
+        "schema_version": "1.0",
+        "changed_at_utc": "2026-12-21T10:00:00+00:00",
+        "actor_subject": "88888888-8888-4888-8888-888888888888",
+        "target_subject": "99999999-9999-4999-8999-999999999999",
+        "previous_roles": [],
+        "new_roles": ["artifact_reviewer"],
+        "previous_event_sha256": None,
+        "event_sha256": "0" * 64,
+    }) + "\\n", encoding="utf-8")
+    monkeypatch.setattr(api_module, "ADMIN_ROLE_AUDIT_PATH", audit_path)
+
+    response = client.get(
+        "/api/v1/admin/reviewer-role-audit",
+        headers={"Authorization": "Bearer platform-admin-session"},
+    )
+    assert response.status_code == 200
+    assert response.json()["verified"] is False
+    assert response.json()["invalid_event_version"] == 1
+
