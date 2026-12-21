@@ -1,0 +1,64 @@
+# Supabase Auth setup for Urban Heat Intelligence
+
+## Project
+
+- Supabase project: `project_curious`
+- Project reference: `vkpurosmomfwuegsjfsz`
+- Region: `eu-west-1`
+- Auth endpoint: `https://vkpurosmomfwuegsjfsz.supabase.co/auth/v1`
+
+The browser uses the project's publishable key. The API validates each user access token by calling Supabase Auth's `/user` endpoint. No service-role key is required for normal sign-in or API identity verification.
+
+## Configuration
+
+Frontend build environment:
+
+- `VITE_SUPABASE_URL=https://vkpurosmomfwuegsjfsz.supabase.co`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`: the project's publishable key
+- `VITE_API_BASE_URL`: optional API origin; leave empty when the frontend and API share an origin or the configured proxy handles `/api`
+
+API service environment:
+
+- `HEATADAPT_SUPABASE_URL=https://vkpurosmomfwuegsjfsz.supabase.co`
+- `HEATADAPT_SUPABASE_PUBLISHABLE_KEY`: the same publishable key
+
+The publishable key is designed for browser exposure. Never put a Supabase secret key or legacy service-role key in a `VITE_*` variable.
+
+## Account and role provisioning
+
+1. Create or invite staff accounts through Supabase Authentication.
+2. Confirm the account is a registered, active user. Anonymous sessions are rejected for reviewer actions.
+3. Assign reviewer permissions only through a trusted server-side Supabase Auth administrative operation.
+4. Store the allowed role list in `app_metadata.heatadapt_roles`:
+   - `["artifact_reviewer"]` for review, rejection and revision requests.
+   - `["artifact_approver"]` for approval, rejection and revision requests.
+   - `["artifact_reviewer", "artifact_approver"]` only when the account is explicitly assigned both roles.
+5. Never grant roles from the browser, `user_metadata`, a user-editable profile, or an unverified request field.
+6. Revoke roles by removing them from `app_metadata.heatadapt_roles` through the same trusted administrative process.
+
+Supabase's Auth Admin API supports updating `app_metadata` through `auth.admin.updateUserById`. This requires a server-side admin client with a secret/service credential. Keep such credentials in a protected administrative service or operator environment. Do not add them to this repository, the Vite build, or the public API runtime merely to support ordinary authentication.
+
+## Runtime behaviour
+
+- The app uses `@supabase/supabase-js` and tab-scoped session storage.
+- The app restores and checks the active user session through Supabase Auth.
+- The API sends the access token to the Auth user endpoint for every authenticated upload or review decision. This allows current session revocation and current `app_metadata` roles to be checked rather than trusting browser state.
+- The API reads roles only from `app_metadata.heatadapt_roles`. It does not authorize from `user_metadata`.
+- Anonymous uploads are still accepted by the API for compatibility, but they have no verified submitter identity and cannot receive review decisions. The UHI interface requires sign-in before upload.
+- Users without a reviewer role can upload data but cannot submit review decisions.
+- An uploader cannot review their own artifact. Approval requires a separate prior review by an independent reviewer, and the approver must differ from that reviewer.
+- If Supabase Auth is unavailable, protected requests fail closed with a service error.
+
+## Operational limits
+
+- The frontend sign-in control currently supports email and password. Enable and configure this provider in Supabase Auth before expecting password sign-in to work.
+- No account or reviewer role has been created or modified by this code change.
+- The repository does not contain an administrative role-grant interface.
+- Review event storage still uses filesystem writes and a process-local lock. Multi-worker production deployment needs durable transactional review storage before the audit workflow is treated as production-grade.
+- The current API performs a network verification request for every protected operation. This favours current revocation and role state over latency.
+
+## References
+
+- [Supabase Auth getUser](https://supabase.com/docs/reference/javascript/auth-getuser)
+- [Supabase JWT guidance](https://supabase.com/docs/guides/auth/jwts)
+- [Supabase Auth Admin updateUserById](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid)
