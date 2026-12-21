@@ -842,3 +842,33 @@
 .quality-auth-state strong{font-size:12px;color:var(--ink)}
 .quality-auth-state span{font-size:11px;line-height:1.5;color:var(--muted)}
 @media(max-width:640px){.auth-account{max-width:105px}.auth-account strong{font-size:9px}.auth-account span{font-size:8px}.auth-button{padding:7px 8px;font-size:10px}}
+
+
+/* Reviewer access administration */
+.reviewer-admin{display:grid;gap:18px;max-width:1120px;margin:0 auto}
+.reviewer-admin-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.reviewer-admin-heading h1{margin:5px 0 7px;font:700 25px Manrope,sans-serif;color:var(--ink)}
+.reviewer-admin-heading p{margin:0;color:var(--muted);font-size:12px}
+.reviewer-admin-heading>button,.reviewer-account-foot button{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:8px;background:var(--blue);color:#fff;padding:9px 13px;font-size:11px;font-weight:700}
+.reviewer-admin-heading>button:disabled,.reviewer-account-foot button:disabled{opacity:.5;cursor:not-allowed}
+.reviewer-admin-notice{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid #d8e5f8;border-radius:9px;background:#f4f8ff;color:#36547f;font-size:11px;line-height:1.5}
+.reviewer-admin-error,.reviewer-admin-success{padding:11px 13px;border-radius:8px;font-size:11px}
+.reviewer-admin-error{background:#fff1f0;color:#a32920;border:1px solid #f3d0cc}
+.reviewer-admin-success{background:#edf8f1;color:#22623b;border:1px solid #cde9d6}
+.reviewer-admin-search{display:grid;gap:6px;max-width:460px;font-size:11px;font-weight:700;color:var(--ink)}
+.reviewer-admin-search input{height:38px;border:1px solid var(--line);border-radius:8px;padding:0 11px;background:#fff;color:var(--ink);font:inherit}
+.reviewer-account-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.reviewer-account-card{display:grid;gap:13px;padding:15px;background:#fff;border:1px solid var(--line);border-radius:11px}
+.reviewer-account-head{display:flex;align-items:center;gap:10px;min-width:0}
+.reviewer-account-head>div{display:grid;gap:3px;min-width:0;flex:1}
+.reviewer-account-head strong{font-size:12px;color:var(--ink);overflow-wrap:anywhere}
+.reviewer-account-head span:not(.reviewer-state){font-size:9px;color:var(--muted);overflow-wrap:anywhere}
+.reviewer-state{font-size:9px;font-weight:700;padding:4px 7px;border-radius:20px;background:#eaf5ee;color:#2b7046;white-space:nowrap}
+.reviewer-state--disabled{background:#fff0ee;color:#a32920}
+.reviewer-role-options{display:flex;gap:18px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.reviewer-role-options label{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--ink)}
+.reviewer-role-options input{accent-color:var(--blue)}
+.reviewer-account-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.reviewer-account-foot>span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.reviewer-account-foot button{padding:7px 10px;white-space:nowrap}
+@media(max-width:760px){.reviewer-account-list{grid-template-columns:1fr}.reviewer-admin-heading{align-items:flex-start;flex-direction:column}.reviewer-account-foot{align-items:flex-start;flex-direction:column}}
