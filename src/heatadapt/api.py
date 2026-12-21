@@ -3116,15 +3116,23 @@ def _list_administrator_accounts(
                 detail="Supabase returned invalid administrator role metadata",
             )
         banned_until = user.get("banned_until")
+        banned_active = False
+        if isinstance(banned_until, str) and banned_until:
+            try:
+                ban_expiry = datetime.fromisoformat(banned_until.replace("Z", "+00:00"))
+                banned_active = ban_expiry.tzinfo is None or ban_expiry > datetime.now(UTC)
+            except ValueError:
+                banned_active = True
         accounts.append({
             "user_id": user["id"],
             "email": user.get("email"),
             "created_at": user.get("created_at"),
             "last_sign_in_at": user.get("last_sign_in_at"),
             "email_confirmed_at": user.get("email_confirmed_at"),
-            "disabled": bool(banned_until),
+            "disabled": banned_active or metadata.get("heatadapt_account_suspended") is True,
             "banned_until": banned_until,
             "roles": sorted(set(roles)),
+            "is_platform_admin": "platform_admin" in roles,
         })
 
     has_more = False
@@ -3137,17 +3145,15 @@ def _list_administrator_accounts(
             raise HTTPException(status_code=502, detail="Supabase returned an invalid pagination response")
         has_more = bool(next_users)
 
-    return {
-        "accounts": accounts,
-        "pagination": {
+    pagination = {
             "page": page,
             "per_page": per_page,
             "returned": len(accounts),
             "has_more": has_more,
             "next_page": page + 1 if has_more else None,
             "previous_page": page - 1 if page > 1 else None,
-        },
-    }
+        }
+    return {"accounts": accounts, **pagination, "pagination": pagination}
 
 
 @app.get("/api/v1/admin/accounts", tags=["administration"])
