@@ -48,7 +48,7 @@ The following gaps are confirmed from the current branch:
 | Prompt | Work package | Completion outcome |
 |---:|---|---|
 | 1 | Inspect current architecture and record this plan | Baseline and security decisions documented |
-| 2 | Define durable administrator governance schema | PostgreSQL migration for invitations, account actions, succession requests, and audit events |
+| 2 | Define durable administrator governance schema | COMPLETE: PostgreSQL migration adds bootstrap state, digest-only invitations, account suspension state, recovery requests, two-person succession requests, and a serialized append-only audit hash chain |
 | 3 | Implement transactional governance repository | Typed persistence operations, row locking, hash-linked audit writes |
 | 4 | Move reviewer-role audit to PostgreSQL | Existing role changes and audit reads use durable storage |
 | 5 | Add explicit first-platform-admin bootstrap | One-time operator command or protected bootstrap endpoint with no automatic promotion |
