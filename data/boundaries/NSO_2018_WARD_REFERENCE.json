@@ -1,0 +1,53 @@
+{
+  "dataset_id": "nso-blantyre-city-census-wards-2018",
+  "title": "Blantyre City 2018 Census Ward Reference",
+  "publisher": "National Statistical Office of Malawi",
+  "report_title": "2018 Malawi Population and Housing Census: Blantyre City Report",
+  "report_publication_date": "2021-02",
+  "source_pdf": "https://cms.nsomalawi.mw/api/download/305/2018-Census-District-Report-Blantyre-City.pdf",
+  "ward_map_page": "viii",
+  "population_table": "Table 1.1, report page 2",
+  "ward_count": 23,
+  "wards": [
+    "Michiru Ward",
+    "Mbayani Ward",
+    "Misesa Ward",
+    "Nkolokoti Ward",
+    "South Lunzu Ward",
+    "Namiyango Ward",
+    "Mapanga Ward",
+    "Mzedi Ward",
+    "Soche West Ward",
+    "Ndirande Gamulani Ward",
+    "Ndirande Matope Ward",
+    "Ndirande Makata Ward",
+    "Chilomoni Ward",
+    "Blantyre South Ward",
+    "Chigumula Ward",
+    "Green Corner Ward",
+    "Blantyre City Centre Ward",
+    "Bangwe Mthandizi Ward",
+    "Bangwe Ward",
+    "Namalimwe Ward",
+    "Nyambadwe Ward",
+    "Soche East Ward",
+    "Limbe Central Ward"
+  ],
+  "geometry_status": "not_obtained",
+  "geometry_source_status": "NSO report provides a ward map and ward-level statistics; no downloadable vector geometry identified in the reviewed report or NSO catalogue page",
+  "reference_csv": "data/reference/blantyre_city_2018_ward_population.csv",
+  "reference_csv_validation": {
+    "rows": 23,
+    "unique_ward_names": 23,
+    "matches_nso_report_ward_names": true,
+    "missing_or_extra_names": []
+  },
+  "comparison": {
+    "world_bank_2018_polygon_count": 26,
+    "difference": 3,
+    "crosswalk_status": "unresolved"
+  },
+  "interpretation": "This register defines the 2018 NSO census ward naming reference only. It is not a polygon dataset and does not establish current ward boundaries or legal planning geography.",
+  "status": "ward_names_and_census_reference_verified_geometry_pending",
+  "next_action": "Request official ward polygons, stable identifiers, effective date, CRS, metadata, legal/administrative basis and crosswalk from Blantyre City Council Directorate of Town Planning and Estates Services / GIS unit and National Spatial Data Centre / Department of Surveys. Request NSO confirmation of the census geography and any vector source used for the report map."
+}
