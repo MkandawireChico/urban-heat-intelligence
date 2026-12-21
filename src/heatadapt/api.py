@@ -2000,7 +2000,7 @@ def _supabase_admin_request(
     project_url = os.getenv(
         "HEATADAPT_SUPABASE_URL", "https://vkpurosmomfwuegsjfsz.supabase.co"
     ).rstrip("/")
-    secret_key = os.getenv("HEATADAPT_SUPABASE_SECRET_KEY", "")
+    secret_key = os.getenv("HEATADAPT_SUPABASE_SERVICE_ROLE_KEY", "")
     parsed = urlparse(project_url)
     if parsed.scheme != "https" or not parsed.netloc or not secret_key:
         raise HTTPException(
@@ -2046,25 +2046,63 @@ def _record_reviewer_role_change(
     new_roles: list[str],
 ) -> None:
     ADMIN_ROLE_AUDIT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    event = {
-        "schema_version": "1.0",
-        "changed_at_utc": datetime.now(UTC).isoformat(),
-        "actor_subject": actor["subject"],
-        "target_subject": target_user_id,
-        "previous_roles": sorted(previous_roles),
-        "new_roles": sorted(new_roles),
-    }
-    canonical = json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
-    event["event_sha256"] = hashlib.sha256(canonical).hexdigest()
-    line = json.dumps(event, sort_keys=True, separators=(",", ":")) + "\\n"
     with ADMIN_ROLE_AUDIT_LOCK:
         try:
+            previous_hash = None
+            if ADMIN_ROLE_AUDIT_PATH.is_file():
+                existing = ADMIN_ROLE_AUDIT_PATH.read_text(encoding="utf-8").splitlines()
+                if existing:
+                    previous_event = json.loads(existing[-1])
+                    previous_hash = previous_event.get("event_sha256")
+            event = {
+                "schema_version": "1.0",
+                "changed_at_utc": datetime.now(UTC).isoformat(),
+                "actor_subject": actor["subject"],
+                "target_subject": target_user_id,
+                "previous_roles": sorted(previous_roles),
+                "new_roles": sorted(new_roles),
+                "previous_event_sha256": previous_hash,
+            }
+            canonical = json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
+            event["event_sha256"] = hashlib.sha256(canonical).hexdigest()
+            line = json.dumps(event, sort_keys=True, separators=(",", ":")) + "\\n"
             with ADMIN_ROLE_AUDIT_PATH.open("a", encoding="utf-8") as handle:
                 handle.write(line)
                 handle.flush()
                 os.fsync(handle.fileno())
-        except OSError as error:
+        except (OSError, ValueError, json.JSONDecodeError) as error:
             raise HTTPException(status_code=503, detail="Unable to persist reviewer role audit event") from error
+
+
+@app.get("/api/v1/admin/reviewer-role-audit", tags=["administration"])
+def get_reviewer_role_audit(
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Return and verify the append-only reviewer role change hash chain."""
+    _require_platform_admin(authorization)
+    with ADMIN_ROLE_AUDIT_LOCK:
+        if not ADMIN_ROLE_AUDIT_PATH.is_file():
+            return {"verified": True, "event_count": 0, "events": []}
+        try:
+            lines = ADMIN_ROLE_AUDIT_PATH.read_text(encoding="utf-8").splitlines()
+            events = []
+            previous_hash = None
+            for index, line in enumerate(lines, start=1):
+                event = json.loads(line)
+                digest = event.pop("event_sha256", None)
+                canonical = json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
+                expected = hashlib.sha256(canonical).hexdigest()
+                if digest != expected or event.get("previous_event_sha256") != previous_hash:
+                    return {
+                        "verified": False, "event_count": len(events),
+                        "events": events, "invalid_event_version": index,
+                    }
+                event["event_sha256"] = digest
+                events.append(event)
+                previous_hash = digest
+            return {"verified": True, "event_count": len(events), "events": events}
+        except (OSError, ValueError, json.JSONDecodeError):
+            raise HTTPException(status_code=409, detail="Reviewer role audit history is unreadable or invalid")
 
 
 @app.get("/api/v1/admin/reviewer-accounts", tags=["administration"])
