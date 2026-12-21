@@ -342,13 +342,17 @@ def transition_invitation(
         ).fetchone()
         if current is None:
             raise AdminGovernanceNotFound("Invitation was not found")
-        if current["version"] != expected_version or current["status"] != "pending":
-            raise AdminGovernanceConflict("Invitation changed or is no longer pending")
+        resend_transition = new_status == "pending"
+        allowed_current_states = {"pending", "expired"} if resend_transition else {"pending"}
+        if current["version"] != expected_version or current["status"] not in allowed_current_states:
+            raise AdminGovernanceConflict("Invitation changed or is no longer eligible for this transition")
         if new_status == "accepted" and current["expires_at"] <= datetime.now(UTC):
             raise AdminGovernanceConflict("Invitation has expired")
         if new_status == "expired" and current["expires_at"] > datetime.now(UTC):
             raise AdminGovernanceConflict("Invitation expiry time has not been reached")
         if new_status == "pending":
+            if current["resend_count"] >= 5:
+                raise AdminGovernanceConflict("Invitation resend limit has been reached")
             if new_token is None or new_expiry is None or new_expiry.tzinfo is None:
                 raise ValueError("Resending requires a new token and timezone-aware expiry")
             if new_expiry <= datetime.now(UTC):
@@ -800,6 +804,51 @@ def import_legacy_reviewer_role_events(events: list[dict[str, Any]]) -> dict[str
             )
             imported += 1
     return {"imported": imported, "skipped": skipped}
+
+
+
+
+def expire_due_invitations(*, limit: int = 200, actor_subject: str = "system:invitation-expiry") -> dict[str, Any]:
+    """Expire due pending invitations in a bounded, audited transaction."""
+    _require_storage()
+    if not 1 <= limit <= 500:
+        raise ValueError("Expiry batch size must be between 1 and 500")
+    expired: list[dict[str, Any]] = []
+    with _connect() as connection:
+        rows = connection.execute(
+            """
+            SELECT invitation_id, normalized_email
+              FROM uhi.admin_invitations
+             WHERE status = 'pending' AND expires_at <= now()
+             ORDER BY expires_at, invitation_id
+             FOR UPDATE SKIP LOCKED
+             LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
+        for current in rows:
+            row = connection.execute(
+                """
+                UPDATE uhi.admin_invitations
+                   SET status = 'expired', version = version + 1
+                 WHERE invitation_id = %s AND status = 'pending'
+                RETURNING invitation_id, email, assigned_roles, status,
+                          expires_at, version
+                """,
+                (current["invitation_id"],),
+            ).fetchone()
+            if row is None:
+                continue
+            _insert_audit(
+                connection,
+                actor_subject=actor_subject,
+                action="administrator_invitation_expired",
+                outcome="succeeded",
+                target_email=current["normalized_email"],
+                details={"invitation_id": str(current["invitation_id"])},
+            )
+            expired.append(dict(row))
+    return {"expired_count": len(expired), "invitations": expired}
 
 
 def list_invitations(*, limit: int = 100, before_created_at: datetime | None = None) -> dict[str, Any]:
