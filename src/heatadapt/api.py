@@ -2051,9 +2051,17 @@ def _record_reviewer_role_change(
             previous_hash = None
             if ADMIN_ROLE_AUDIT_PATH.is_file():
                 existing = ADMIN_ROLE_AUDIT_PATH.read_text(encoding="utf-8").splitlines()
-                if existing:
-                    previous_event = json.loads(existing[-1])
-                    previous_hash = previous_event.get("event_sha256")
+                for index, raw_event in enumerate(existing, start=1):
+                    previous_event = json.loads(raw_event)
+                    digest = previous_event.pop("event_sha256", None)
+                    canonical = json.dumps(previous_event, sort_keys=True, separators=(",", ":")).encode()
+                    expected = hashlib.sha256(canonical).hexdigest()
+                    if digest != expected or previous_event.get("previous_event_sha256") != previous_hash:
+                        raise HTTPException(
+                            status_code=409,
+                            detail=f"Reviewer role audit history is invalid at event {index}",
+                        )
+                    previous_hash = digest
             event = {
                 "schema_version": "1.0",
                 "changed_at_utc": datetime.now(UTC).isoformat(),
@@ -2065,7 +2073,7 @@ def _record_reviewer_role_change(
             }
             canonical = json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
             event["event_sha256"] = hashlib.sha256(canonical).hexdigest()
-            line = json.dumps(event, sort_keys=True, separators=(",", ":")) + "\\n"
+            line = json.dumps(event, sort_keys=True, separators=(",", ":")) + "\n"
             with ADMIN_ROLE_AUDIT_PATH.open("a", encoding="utf-8") as handle:
                 handle.write(line)
                 handle.flush()
@@ -2147,6 +2155,9 @@ def update_reviewer_account_roles(
 ) -> dict[str, Any]:
     """Assign or revoke reviewer roles using the Supabase Auth Admin API."""
     actor = _require_platform_admin(authorization)
+    audit_status = get_reviewer_role_audit(authorization)
+    if not audit_status["verified"]:
+        raise HTTPException(status_code=409, detail="Reviewer role audit history must be repaired before role changes")
     try:
         normalized_user_id = str(uuid.UUID(user_id))
     except (ValueError, TypeError, AttributeError) as error:
