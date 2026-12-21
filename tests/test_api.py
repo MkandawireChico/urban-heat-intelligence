@@ -1628,3 +1628,48 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     assert comparison["comparisons"][0]["dataset_id"] == "grid-reference-worldpop"
     assert comparison["comparisons"][0]["status"] == "resampling_required"
     assert comparison["comparisons"][0]["grid_aligned"] is False
+
+
+def test_artifact_grid_comparison_excludes_rasters_with_different_boundary_hash(monkeypatch, tmp_path) -> None:
+    _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    common = {
+        "source_name": "Test data custodian",
+        "source_url": "https://example.org/raster.tif",
+        "licence": "CC BY 4.0",
+        "source_version": "test release",
+    }
+    first = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            **common, "dataset_id": "boundary-a-raster",
+            "intended_use": "Population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        files={"file": ("population-a.tif", _tiny_geotiff_bytes(resolution=100.0, fill_value=3.0), "image/tiff")},
+    )
+    assert first.status_code == 201
+
+    monkeypatch.setattr("heatadapt.api._file_sha256", lambda path: "b" * 64)
+    second = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            **common, "dataset_id": "boundary-b-raster",
+            "intended_use": "Population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "b" * 64,
+        },
+        files={"file": ("population-b.tif", _tiny_geotiff_bytes(resolution=100.0, fill_value=4.0), "image/tiff")},
+    )
+    assert second.status_code == 201
+    comparison = second.json()["grid_compatibility"]
+    assert comparison["status"] == "no_verified_comparison_available"
+    assert comparison["compared_dataset_count"] == 0
+    assert comparison["excluded_reference_count"] == 1
