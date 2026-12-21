@@ -554,3 +554,122 @@ def approve_succession_request(
             details={"succession_id": str(succession_id), "status": row["status"]},
         )
     return dict(row)
+
+
+
+def record_reviewer_role_change(
+    *,
+    actor_subject: str,
+    actor_email: str | None,
+    target_subject: str,
+    target_email: str | None,
+    previous_roles: list[str],
+    new_roles: list[str],
+    phase: str,
+    outcome: str,
+    reason: str | None = None,
+) -> dict[str, Any]:
+    """Persist a reviewer-role change phase before/after the external Auth operation."""
+    _require_storage()
+    if phase not in {"requested", "completed"}:
+        raise ValueError("Reviewer role audit phase is invalid")
+    if not set(previous_roles).issubset(INVITABLE_ROLES) or not set(new_roles).issubset(INVITABLE_ROLES):
+        raise ValueError("Reviewer role audit contains an unsupported role")
+    with _connect() as connection:
+        return _insert_audit(
+            connection,
+            actor_subject=actor_subject,
+            actor_email=actor_email,
+            action=f"reviewer_roles_{phase}",
+            target_subject=target_subject,
+            target_email=target_email,
+            outcome=outcome,
+            reason=reason,
+            details={
+                "previous_roles": sorted(set(previous_roles)),
+                "new_roles": sorted(set(new_roles)),
+            },
+        )
+
+
+def read_reviewer_role_audit(*, limit: int = 5000) -> dict[str, Any]:
+    """Read the complete reviewer-role audit chain and verify every stored event."""
+    _require_storage()
+    if not 1 <= limit <= 10000:
+        raise ValueError("Audit limit must be between 1 and 10000")
+    with _connect() as connection:
+        rows = connection.execute(
+            """
+            WITH chain AS (
+                SELECT event_id, chain_position, event_uuid, occurred_at,
+                       actor_subject, actor_email, action, target_subject,
+                       target_email, outcome, reason, request_id, details,
+                       previous_event_hash, event_hash,
+                       row_number() OVER (ORDER BY chain_position) AS expected_position,
+                       lag(event_hash) OVER (ORDER BY chain_position) AS expected_previous_hash,
+                       extensions.digest(
+                         convert_to(jsonb_build_object(
+                           'event_uuid', event_uuid,
+                           'occurred_at', occurred_at,
+                           'actor_subject', actor_subject,
+                           'actor_email', actor_email,
+                           'action', action,
+                           'target_subject', target_subject,
+                           'target_email', target_email,
+                           'outcome', outcome,
+                           'reason', reason,
+                           'request_id', request_id,
+                           'details', details,
+                           'previous_event_hash',
+                             CASE WHEN previous_event_hash IS NULL THEN NULL
+                                  ELSE encode(previous_event_hash, 'hex') END
+                         )::text, 'UTF8'),
+                         'sha256'
+                       ) AS calculated_hash
+                  FROM uhi.admin_audit_events
+            )
+            SELECT event_id, chain_position, event_uuid, occurred_at,
+                   actor_subject, actor_email, action, target_subject,
+                   target_email, outcome, reason, request_id, details,
+                   encode(previous_event_hash, 'hex') AS previous_event_hash,
+                   encode(event_hash, 'hex') AS event_hash,
+                   chain_position = expected_position
+                     AND event_hash = calculated_hash
+                     AND previous_event_hash IS NOT DISTINCT FROM expected_previous_hash
+                     AS event_verified
+              FROM chain
+             ORDER BY chain_position
+             LIMIT %s
+            """,
+            (limit,),
+        ).fetchall()
+        total = connection.execute(
+            "SELECT count(*) AS event_count FROM uhi.admin_audit_events"
+        ).fetchone()["event_count"]
+        head = connection.execute(
+            """
+            SELECT last_chain_position,
+                   encode(last_event_hash, 'hex') AS last_event_hash
+              FROM uhi.admin_audit_chain_head
+             WHERE singleton = true
+            """
+        ).fetchone()
+    events = [dict(row) for row in rows]
+    page_complete = len(events) == total
+    verified = page_complete and all(row["event_verified"] for row in events)
+    if total == 0:
+        verified = bool(head and head["last_chain_position"] is None and head["last_event_hash"] is None)
+    elif page_complete and events:
+        last = events[-1]
+        verified = verified and (
+            head is not None
+            and head["last_chain_position"] == last["chain_position"]
+            and head["last_event_hash"] == last["event_hash"]
+        )
+    return {
+        "verified": verified,
+        "event_count": total,
+        "events": events,
+        "truncated": not page_complete,
+        "chain_head": dict(head) if head else None,
+    }
