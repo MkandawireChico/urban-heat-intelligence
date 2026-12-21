@@ -25,7 +25,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
-from heatadapt.artifact_intake import PROFILES, inspect_artifact, validate_dataset_profile
+from heatadapt.artifact_intake import PROFILES, compare_raster_grids, inspect_artifact, validate_dataset_profile
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import (
     UnifiedAssessmentError,
@@ -1767,6 +1767,68 @@ async def intake_data_artifact(
     except ValueError as error:
         raise HTTPException(status_code=422, detail=f"Artifact inspection failed: {error}") from error
 
+    grid_compatibility: dict[str, Any] | None = None
+    if profile.endswith("_raster") and inspection.get("raster_metadata") is not None:
+        candidate_boundary_hash = boundary_sha256.strip().lower()
+        boundary_check = next(
+            (item for item in profile_report.get("checks", [])
+             if item.get("check") == "active_boundary_checksum"),
+            None,
+        )
+        comparisons: list[dict[str, Any]] = []
+        excluded_references = 0
+        if boundary_check and boundary_check.get("status") == "pass" and candidate_boundary_hash:
+            manifests = sorted(ARTIFACT_INTAKE_PATH.glob("*.json")) if ARTIFACT_INTAKE_PATH.is_dir() else []
+            for reference_path in manifests:
+                if len(comparisons) >= 25:
+                    break
+                try:
+                    reference_manifest = json.loads(reference_path.read_text(encoding="utf-8"))
+                    reference_profile = reference_manifest.get("profile", "")
+                    reference_report = reference_manifest.get("profile_report", {})
+                    reference_inspection = reference_manifest.get("inspection", {})
+                    reference_checksum = next(
+                        (item for item in reference_report.get("checks", [])
+                         if item.get("check") == "active_boundary_checksum"),
+                        None,
+                    )
+                    reference_filename = reference_manifest.get("stored_filename")
+                    reference_digest = reference_manifest.get("sha256")
+                    reference_suffix = reference_manifest.get("suffix")
+                    if (not isinstance(reference_profile, str) or not reference_profile.endswith("_raster")
+                            or reference_checksum is None or reference_checksum.get("status") != "pass"
+                            or reference_checksum.get("expected") != candidate_boundary_hash
+                            or not isinstance(reference_filename, str) or not isinstance(reference_digest, str)
+                            or not re.fullmatch(r"[0-9a-f]{64}", reference_digest)
+                            or reference_suffix not in {".tif", ".tiff"}
+                            or reference_filename != f"{reference_digest}{reference_suffix}"):
+                        excluded_references += 1
+                        continue
+                    reference_file = ARTIFACT_INTAKE_PATH / reference_filename
+                    if not reference_file.is_file() or _file_sha256(reference_file) != reference_digest:
+                        excluded_references += 1
+                        continue
+                    reference_metadata = reference_inspection.get("raster_metadata")
+                    if not isinstance(reference_metadata, dict):
+                        excluded_references += 1
+                        continue
+                    comparisons.append({
+                        "dataset_id": reference_manifest.get("dataset_id"),
+                        "profile": reference_profile,
+                        **compare_raster_grids(inspection["raster_metadata"], reference_metadata),
+                    })
+                except (OSError, ValueError, TypeError, AttributeError):
+                    excluded_references += 1
+        grid_compatibility = {
+            "status": "compared" if comparisons else "no_verified_comparison_available",
+            "boundary_sha256": candidate_boundary_hash or None,
+            "compared_dataset_count": len(comparisons),
+            "excluded_reference_count": excluded_references,
+            "comparison_limit": 25,
+            "comparisons": comparisons,
+            "notice": "Only checksum-verified raster artifacts with a matching validated study-boundary checksum are compared. No reprojection, resampling or pixel-value combination is performed.",
+        }
+
     ARTIFACT_INTAKE_PATH.mkdir(parents=True, exist_ok=True)
     manifest_path = ARTIFACT_INTAKE_PATH / f"{dataset_id}.json"
     stored_filename = f"{inspection['sha256']}{suffix}"
@@ -1781,6 +1843,7 @@ async def intake_data_artifact(
         "licence": licence.strip(), "source_version": source_version.strip(),
         "intended_use": intended_use.strip(), "profile": profile,
         "profile_report": profile_report, "inspection": inspection,
+        "grid_compatibility": grid_compatibility,
         "inspected_at_utc": datetime.now(UTC).isoformat(),
         "intake_status": "uploaded_pending_review", "catalogue_promoted": False,
     }
@@ -1833,6 +1896,7 @@ async def intake_data_artifact(
         **manifest, "stored_bytes_verified": True,
         "decision_gate": "hold" if inspection["decision_gate"] == "hold" or profile_report["status"] == "hold" else "review_required",
         "profile_report": profile_report,
+        "grid_compatibility": grid_compatibility,
         "limitations": [
             "CSV checks cover encoding, headers, row widths and blank cells only; units, keys, missing-value codes and geographic joins need dataset-specific review.",
             "GeoTIFF metadata is inspected. Dataset-specific profiles also read band 1 values at pixel centres inside the active boundary to count NoData and non-finite cells and screen selected value domains. Other bands, calibration, QA masks, scene identity and scientific suitability are not validated.",
