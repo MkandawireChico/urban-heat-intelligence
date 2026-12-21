@@ -14,6 +14,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import uuid
 from dataclasses import asdict
 from datetime import UTC, date, datetime
@@ -104,6 +105,8 @@ INTAKE_STORAGE_PATH = Path(os.getenv("HEATADAPT_INTAKE_DIR", str(DEFAULT_INTAKE_
 MAX_GEOJSON_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_ARTIFACT_UPLOAD_BYTES = 50 * 1024 * 1024
 ARTIFACT_INTAKE_PATH = INTAKE_STORAGE_PATH / "artifacts"
+ARTIFACT_REVIEW_PATH = INTAKE_STORAGE_PATH / "artifact_reviews"
+ARTIFACT_REVIEW_LOCK = threading.Lock()
 
 DEFAULT_BOUNDARY_PATH = (
     PROJECT_ROOT / "data" / "boundaries" / "processed" / "blantyre_wards_2018.geojson"
@@ -526,6 +529,21 @@ class UnifiedQualityAssessmentRequest(BaseModel):
     """Seven-category assessment manifest submitted for conservative compilation."""
 
     checks: list[UnifiedQualityCheckInput] = Field(max_length=7)
+
+
+class ArtifactReviewRequest(BaseModel):
+    """Reviewer-attested decision on one immutable raster comparison snapshot."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reviewer: str = Field(min_length=2, max_length=200)
+    disposition: Literal[
+        "approve_screening_evidence", "reject_screening_evidence", "request_revision"
+    ]
+    reason: str = Field(min_length=10, max_length=4000)
+    evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    candidate_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    expected_version: int = Field(ge=0)
 
 
 class DataQualityAssessmentRequest(BaseModel):
@@ -1692,6 +1710,155 @@ def list_artifact_intake() -> dict[str, Any]:
             except (OSError, ValueError, TypeError) as error:
                 raise HTTPException(status_code=500, detail="Unable to read artifact intake manifest") from error
     return {"count": len(records), "records": records, "available_profiles": PROFILES, "notice": "Uploads remain pending independent review. Structural inspection does not validate scientific suitability or promote the catalogue."}
+
+
+def _artifact_review_history(dataset_id: str) -> dict[str, Any]:
+    """Read and verify immutable reviewer events for one artifact."""
+    directory = ARTIFACT_REVIEW_PATH / dataset_id
+    events: list[dict[str, Any]] = []
+    previous_hash = "0" * 64
+    if directory.exists():
+        if not directory.is_dir() or directory.is_symlink():
+            raise HTTPException(status_code=409, detail="Artifact review history path is invalid")
+        for event_path in sorted(directory.glob("*.json")):
+            try:
+                event = json.loads(event_path.read_text(encoding="utf-8"))
+                digest = event.pop("event_sha256")
+                expected_name = f"{event.get('version', 0):08d}-{digest}.json"
+                calculated = hashlib.sha256(
+                    json.dumps(event, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                ).hexdigest()
+                if (event_path.name != expected_name or digest != calculated
+                        or event.get("version") != len(events) + 1
+                        or event.get("previous_event_sha256") != previous_hash
+                        or event.get("dataset_id") != dataset_id):
+                    raise ValueError("Review event hash chain is inconsistent")
+                event["event_sha256"] = digest
+                events.append(event)
+                previous_hash = digest
+            except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
+                raise HTTPException(status_code=409, detail="Artifact review history failed integrity verification") from error
+    return {
+        "dataset_id": dataset_id,
+        "verified": True,
+        "current_version": len(events),
+        "latest_event_sha256": previous_hash if events else None,
+        "events": events,
+        "notice": "Reviewer names are self-attested by the caller. This hash chain detects content changes but does not authenticate identity or provide a digital signature.",
+    }
+
+
+@app.get("/api/v1/data-intake/artifacts/{dataset_id}/reviews", tags=["data"])
+def get_artifact_reviews(dataset_id: str) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
+        raise HTTPException(status_code=422, detail="Invalid dataset_id")
+    manifest_path = ARTIFACT_INTAKE_PATH / f"{dataset_id}.json"
+    if not manifest_path.is_file():
+        raise HTTPException(status_code=404, detail="Artifact dataset not found")
+    with ARTIFACT_REVIEW_LOCK:
+        return _artifact_review_history(dataset_id)
+
+
+@app.post("/api/v1/data-intake/artifacts/{dataset_id}/reviews", status_code=201, tags=["data"])
+def create_artifact_review(dataset_id: str, request: ArtifactReviewRequest) -> dict[str, Any]:
+    """Append a reviewer decision tied to exact artifact and evidence hashes."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
+        raise HTTPException(status_code=422, detail="Invalid dataset_id")
+    manifest_path = ARTIFACT_INTAKE_PATH / f"{dataset_id}.json"
+    if not manifest_path.is_file():
+        raise HTTPException(status_code=404, detail="Artifact dataset not found")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        filename = manifest.get("stored_filename")
+        digest = manifest.get("sha256")
+        if (not isinstance(filename, str) or not isinstance(digest, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or filename != f"{digest}{manifest.get('suffix')}"):
+            raise ValueError("Unsafe artifact reference")
+        stored_path = ARTIFACT_INTAKE_PATH / filename
+        if not stored_path.is_file() or _file_sha256(stored_path) != digest:
+            raise HTTPException(status_code=409, detail="Stored artifact bytes are missing or changed")
+        evidence_items = (
+            manifest.get("grid_compatibility", {}).get("comparisons", [])
+            if isinstance(manifest.get("grid_compatibility"), dict) else []
+        )
+        matching = [
+            item.get("validation_evidence") for item in evidence_items
+            if isinstance(item, dict)
+            and isinstance(item.get("validation_evidence"), dict)
+            and item["validation_evidence"].get("evidence_sha256") == request.evidence_sha256
+        ]
+        if len(matching) != 1:
+            raise HTTPException(status_code=409, detail="Evidence snapshot is missing, stale or ambiguous")
+        evidence = matching[0]
+        if (evidence.get("candidate", {}).get("dataset_id") != dataset_id
+                or evidence.get("candidate", {}).get("sha256") != digest
+                or request.candidate_sha256 != digest
+                or evidence.get("evidence_status") != "screening_evidence_only"
+                or evidence.get("approval_granted") is not False):
+            raise HTTPException(status_code=409, detail="Review request does not match the stored evidence snapshot")
+        if request.disposition == "approve_screening_evidence":
+            profile_report = manifest.get("profile_report", {})
+            if profile_report.get("status") == "hold":
+                raise HTTPException(status_code=409, detail="A held artifact cannot receive an approval disposition")
+        with ARTIFACT_REVIEW_LOCK:
+            history = _artifact_review_history(dataset_id)
+            if request.expected_version != history["current_version"]:
+                raise HTTPException(status_code=409, detail="Review history changed; reload before submitting")
+            version = history["current_version"] + 1
+            event = {
+                "schema_version": "1.0",
+                "dataset_id": dataset_id,
+                "version": version,
+                "reviewed_at_utc": datetime.now(UTC).isoformat(),
+                "reviewer": request.reviewer.strip(),
+                "disposition": request.disposition,
+                "reason": request.reason.strip(),
+                "evidence_sha256": request.evidence_sha256,
+                "candidate_sha256": digest,
+                "reference_dataset_id": evidence.get("reference", {}).get("dataset_id"),
+                "reference_sha256": evidence.get("reference", {}).get("sha256"),
+                "intended_use": manifest.get("intended_use"),
+                "previous_event_sha256": history["latest_event_sha256"] or "0" * 64,
+            }
+            event_digest = hashlib.sha256(
+                json.dumps(event, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()
+            persisted_event = {**event, "event_sha256": event_digest}
+            directory = ARTIFACT_REVIEW_PATH / dataset_id
+            directory.mkdir(parents=True, exist_ok=True)
+            final_path = directory / f"{version:08d}-{event_digest}.json"
+            temporary_path: Path | None = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", dir=directory, prefix=".review-", delete=False
+                ) as handle:
+                    temporary_path = Path(handle.name)
+                    handle.write(json.dumps(persisted_event, indent=2) + "\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.link(temporary_path, final_path)
+            except FileExistsError as error:
+                raise HTTPException(status_code=409, detail="Review event already exists") from error
+            except OSError as error:
+                raise HTTPException(status_code=500, detail="Unable to persist reviewer decision") from error
+            finally:
+                if temporary_path is not None:
+                    temporary_path.unlink(missing_ok=True)
+        return {
+            "dataset_id": dataset_id,
+            "version": version,
+            "disposition": request.disposition,
+            "event_sha256": event_digest,
+            "verified": True,
+            "catalogue_promoted": False,
+            "scientific_approval_granted": False,
+            "notice": "This reviewer disposition applies only to the identified screening-evidence snapshot and declared intended use. It does not authenticate the reviewer, source publisher or scientific validity.",
+        }
+    except HTTPException:
+        raise
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=500, detail="Unable to validate artifact review target") from error
 
 
 @app.post("/api/v1/data-intake/artifacts", status_code=201, tags=["data"])
