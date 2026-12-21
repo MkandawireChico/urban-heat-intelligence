@@ -485,4 +485,17 @@ Supported profiles:
 - `worldcover_class_raster`
 - `worldcover_class_table`
 
-Profile reports separate structural checks from uploader declarations. TIFF metadata declarations are not independently verified by this API. A `review_required` result is not an approval and does not promote the dataset catalogue. See `DATA_INTAKE_AND_QUALITY.md` for required fields and scientific limitations.
+Profile reports separate file-derived metadata checks from uploader declarations. GeoTIFF inspection reads dimensions, CRS, affine transform, band count and types, bounds, resolution, NoData, scale, offset, units and selected identity tags. It does not read pixel values. Profile-specific raster checks compare selected file metadata with declared requirements. A `review_required` result is not an approval and does not promote the dataset catalogue. See `DATA_INTAKE_AND_QUALITY.md` for required fields and scientific limitations.
+
+
+### GeoTIFF metadata fields and limits
+
+The API install extra includes Rasterio. GeoTIFF metadata is read in memory and stored in the artifact inspection report. Reported fields include driver, dimensions, band count, data types, CRS, projected units, bounds, affine transform, resolution, NoData, scale, offset, band descriptions and units, selected identity tags and total grid-cell count.
+
+Raster profile checks include:
+- WorldPop: one numeric band, projected metre CRS, finite non-degenerate transform, declared 100 m or 1 km resolution within 5%, and declared NoData agreement.
+- Landsat LST: one derived surface-temperature band, projected metre CRS and finite non-degenerate transform.
+- Sentinel-2 NDVI: one floating-point NDVI band, projected metre CRS and finite non-degenerate transform.
+- ESA WorldCover: one integer classification band, projected metre CRS, finite non-degenerate transform and 10 m resolution within 0.5 m.
+
+The endpoint does not read pixel blocks. It does not validate raster values, calibration, QA mask application, source authenticity, scene-to-band identity, boundary overlap or grid alignment against an approved study boundary. Metadata checks are screening checks, not scientific validation.
