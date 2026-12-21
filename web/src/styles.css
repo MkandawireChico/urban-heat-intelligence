@@ -902,11 +902,11 @@
 .account-state-controls>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .account-state-controls>div>strong{font-size:10px;color:var(--ink)}
 .account-state-controls>label{display:grid;gap:6px;font-size:10px;font-weight:700;color:var(--ink)}
-.account-state-controls textarea{width:100%;min-height:54px;resize:vertical;border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:#fff;color:var(--ink);font:10px/1.5 inherit}
+.account-state-controls textarea{width:100%;min-height:54px;resize:vertical;border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:#fff;color:var(--ink);font-size:10px;line-height:1.5;font-family:inherit}
 .account-state-controls>button{justify-self:start;border:1px solid transparent;border-radius:7px;padding:8px 11px;font-size:10px;font-weight:700}
 .account-state-controls .account-suspend-button{background:#fff0ee;border-color:#f0cfca;color:#a32920}
 .account-state-controls .account-reinstate-button{background:#eaf7f1;border-color:#cde9db;color:#237451}
-.account-state-controls>button:disabled{opacity:.45;cursor:not-allowed}
+.account-state-controls>button:disabled{opacity:.45;cursor:not-allowed}.account-state-hint{font-size:9px;line-height:1.5;color:var(--muted)}
 .reviewer-account-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .reviewer-account-card{display:grid;gap:13px;padding:15px;background:#fff;border:1px solid var(--line);border-radius:11px}
 .reviewer-account-head{display:flex;align-items:center;gap:10px;min-width:0}
