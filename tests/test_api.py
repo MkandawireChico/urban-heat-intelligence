@@ -936,3 +936,84 @@ def test_artifact_intake_rejects_non_tiff_raster_candidate(monkeypatch, tmp_path
     )
     assert response.status_code == 422
     assert "TIFF" in response.json()["detail"]
+
+
+def test_worldpop_raster_profile_requires_release_grid_and_boundary_provenance(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldpop-profile",
+            "source_name": "WorldPop",
+            "source_url": "https://example.org/population.tif",
+            "licence": "CC BY 4.0",
+            "source_version": "Global2 R2025A",
+            "intended_use": "Modelled population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-99999",
+            "boundary_sha256": "a" * 64,
+        },
+        files={"file": ("population.tif", b"II*\x00" + b"\x00" * 8, "image/tiff")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "review_required"
+    assert report["unverified_declarations"]
+    assert "CRS" in report["notice"]
+
+
+def test_worldpop_table_profile_flags_duplicate_ids_and_invalid_population(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldpop-table-profile",
+            "source_name": "WorldPop",
+            "source_url": "https://example.org/population.csv",
+            "licence": "CC BY 4.0",
+            "source_version": "Global2 R2025A",
+            "intended_use": "Population table review",
+            "profile": "worldpop_population_table",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "population_type": "total population",
+        },
+        files={"file": ("population.csv", b"area_id,population\nA,10\nA,-2\nB,unknown\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    failed = {item["check"] for item in report["checks"] if item["status"] == "fail"}
+    assert "duplicate_area_ids" in failed
+    assert "negative_population_values" in failed
+    assert "invalid_population_values" in failed
+
+
+def test_landsat_scene_profile_checks_scene_dates_and_cloud_cover(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "landsat-scene-profile",
+            "source_name": "Microsoft Planetary Computer",
+            "source_url": "https://example.org/scenes.csv",
+            "licence": "STAC source metadata",
+            "source_version": "Landsat Collection 2 Level-2",
+            "intended_use": "Scene discovery review",
+            "profile": "landsat_scene_table",
+            "source_product": "Landsat Collection 2 Level-2",
+            "stac_collection": "landsat-c2-l2",
+        },
+        files={"file": ("scenes.csv", b"item_id,acquired_at,cloud_cover_percent,platform,collection_id\nscene-1,not-a-date,120,Landsat 8,landsat-c2-l2\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    failed = {item["check"] for item in report["checks"] if item["status"] == "fail"}
+    assert "invalid_acquisition_dates" in failed
+    assert "invalid_cloud_cover_percent" in failed
