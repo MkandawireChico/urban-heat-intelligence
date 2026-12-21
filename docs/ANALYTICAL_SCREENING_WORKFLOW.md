@@ -190,3 +190,10 @@ The API checks the NDVI report's boundary checksum, boundary metadata checksum a
 NDVI is calculated from Sentinel-2 B08 and B04 reflectance after applying the source rasters' per-band GDAL scale and offset metadata. SCL classes 0, 1, 2, 3, 7, 8, 9, 10 and 11 are excluded. SCL is aligned to the reflectance grid with nearest-neighbour resampling. The zonal compiler uses pixel-centre inclusion and preserves missing values.
 
 NDVI is spectral vegetation greenness. It is not canopy cover, species, biomass, shade, cooling, land-cover classification, surface temperature or personal heat exposure. A single scene is not a seasonal baseline. Local acquisition, raster inspection, scene review and integrated validation are still pending.
+
+
+## Cross-indicator evidence alignment
+
+The spatial workbench independently checks the publication state of the Landsat/WorldPop analytical screening report, ESA WorldCover summary, Sentinel-2 NDVI summary and OSM context summary. For each available report it validates the planning-area record identifiers and required provenance structure. It compares planning-area geometry checksums and exact identifier sets before declaring join compatibility. If checksums or identifiers differ, cross-source matching is withheld. Missing reports remain unavailable and are not represented as zero.
+
+The alignment result is not a statistical comparison. Surface temperature, modelled population, historical land-cover classification, spectral greenness and volunteered OSM features have different meanings, dates, resolutions and limitations. Matching planning-area IDs do not establish temporal compatibility, association, causation, cooling effects or health benefits. OSM feature absence does not establish real-world absence. All planning areas remain provisional and are not confirmed NSO census wards.
