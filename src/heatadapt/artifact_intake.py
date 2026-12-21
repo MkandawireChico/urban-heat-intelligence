@@ -217,10 +217,22 @@ def validate_dataset_profile(
                               {"projected": raster.get("crs_is_projected"), "linear_units": raster.get("crs_linear_units")},
                               "a projected CRS with metre units")
         transform = raster.get("transform", [])
-        check_raster_metadata("finite_affine_transform",
-                              len(transform) == 6 and all(math.isfinite(value) for value in transform)
-                              and abs(transform[0] * transform[4] - transform[1] * transform[3]) > 0,
+        valid_transform = (
+            len(transform) == 6 and all(math.isfinite(value) for value in transform)
+            and abs(transform[0] * transform[4] - transform[1] * transform[3]) > 0
+        )
+        check_raster_metadata("finite_affine_transform", valid_transform,
                               transform, "six finite coefficients and a non-zero determinant")
+        resolution = raster.get("resolution", [])
+        north_up_square = (
+            valid_transform and len(resolution) == 2
+            and abs(transform[2]) <= max(resolution) * 1e-9
+            and abs(transform[3]) <= max(resolution) * 1e-9
+            and abs(resolution[0] - resolution[1]) <= max(resolution) * 0.01
+        )
+        check_raster_metadata("north_up_square_pixel_grid", north_up_square,
+                              {"resolution": resolution, "rotation_terms": [transform[2], transform[3]] if len(transform) == 6 else None},
+                              "north-up, unrotated grid with square pixels within 1%")
 
 
     def require_declaration(field: str, expected: str | None = None) -> None:
@@ -305,6 +317,10 @@ def validate_dataset_profile(
         if raster is not None:
             check_raster_metadata("single_surface_temperature_band", raster.get("band_count") == 1,
                                   raster.get("band_count"), "1 derived surface-temperature band")
+            actual = raster.get("resolution", [])
+            if len(actual) == 2:
+                check_raster_metadata("landsat_30m_grid", all(abs(value - 30.0) <= 0.5 for value in actual),
+                                      actual, "30 m (±0.5 m)")
         boundary_hash = declarations.get("boundary_sha256", "").strip()
         if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
             issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
@@ -331,6 +347,10 @@ def validate_dataset_profile(
             if raster.get("dtypes"):
                 check_raster_metadata("floating_ndvi_band", all(dtype.startswith("float") for dtype in raster["dtypes"]),
                                       raster["dtypes"], "floating-point NDVI")
+            actual = raster.get("resolution", [])
+            if len(actual) == 2:
+                check_raster_metadata("sentinel2_10m_grid", all(abs(value - 10.0) <= 0.5 for value in actual),
+                                      actual, "10 m (±0.5 m)")
         boundary_hash = declarations.get("boundary_sha256", "").strip()
         if boundary_hash and not re.fullmatch(r"[0-9a-fA-F]{64}", boundary_hash):
             issues.append("boundary_sha256 must be a 64-character hexadecimal digest")
