@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 
 
@@ -20,7 +21,7 @@ def issue_token(subject: str, roles: list[str], lifetime_seconds: int = 3600) ->
     secret = os.getenv("HEATADAPT_REVIEWER_TOKEN_SECRET", "")
     if len(secret) < 32:
         raise ValueError("HEATADAPT_REVIEWER_TOKEN_SECRET must contain at least 32 characters")
-    if not subject or len(subject) > 200 or not roles:
+    if not isinstance(subject, str) or not re.fullmatch(r"[A-Za-z0-9._@-]{2,200}", subject) or not roles:
         raise ValueError("A subject and at least one role are required")
     allowed = {"artifact_reviewer", "artifact_approver"}
     if any(role not in allowed for role in roles):
