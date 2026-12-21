@@ -25,15 +25,15 @@
   },
   {
     "dataset_id": "worldpop-population",
-    "title": "WorldPop Global2 R2025A population and age-sex estimates",
+    "title": "WorldPop Global2 R2025A v1 Malawi 2024 constrained population counts",
     "provider": "WorldPop, University of Southampton",
-    "source_url": "https://api.worldpop.org/v3/documentation",
-    "licence": "CC BY 4.0 for Global2 R2025A; retain attribution and cite the dataset DOI",
-    "spatial_resolution": "3 arc-seconds, approximately 100 m at the equator",
-    "temporal_coverage": "Annual estimates from 2015 to 2030",
+    "source_url": "https://hub.worldpop.org/geodata/summary?id=74254",
+    "licence": "CC BY 4.0; cite DOI 10.5258/SOTON/WP00839",
+    "spatial_resolution": "3 arc-seconds, approximately 100 m at the equator; EPSG:4326; people per pixel",
+    "temporal_coverage": "2024 estimate; R2025A v1 alpha release",
     "intended_use": "Approximate population distribution for exposure screening",
-    "limitations": "Modelled population estimates, not household counts or real-time population. Record API version, year, estimation method and uncertainty. Do not treat small-area differences as exact.",
-    "status": "assessed"
+    "limitations": "Modelled population estimates, not census counts or real-time population. The selected 2024 product is an alpha release. Preserve release/version, source DOI, retrieval date and file checksum. Do not treat small-area differences as exact. The direct GeoTIFF download has not completed in the current execution environment.",
+    "status": "source_verified_download_pending"
   },
   {
     "dataset_id": "ghsl",
