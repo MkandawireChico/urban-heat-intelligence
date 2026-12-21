@@ -1780,8 +1780,7 @@ async def intake_data_artifact(
         temporary_file = None
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=ARTIFACT_INTAKE_PATH, prefix=".manifest-", delete=False) as handle:
             temporary_manifest = Path(handle.name)
-            handle.write(json.dumps(manifest, indent=2) + "
-")
+            handle.write(json.dumps(manifest, indent=2) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
         with manifest_path.open("x", encoding="utf-8") as handle:
@@ -1983,8 +1982,7 @@ async def intake_geojson(
             prefix=".manifest-", suffix=".tmp", delete=False
         ) as handle:
             temporary_manifest = Path(handle.name)
-            handle.write(json.dumps(manifest, indent=2) + "
-")
+            handle.write(json.dumps(manifest, indent=2) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
         with metadata_path.open("x", encoding="utf-8") as handle:
