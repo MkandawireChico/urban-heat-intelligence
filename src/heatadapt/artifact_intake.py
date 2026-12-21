@@ -213,6 +213,15 @@ def validate_dataset_profile(
                                 raise ValueError("Boundary pixel-centre coverage window exceeds the 20 million cell safety limit")
                             boundary_pixel_count = 0
                             covered_pixel_count = 0
+                            valid_data_pixel_count = 0
+                            nodata_pixel_count = 0
+                            nonfinite_pixel_count = 0
+                            invalid_value_pixel_count = 0
+                            observed_minimum: float | None = None
+                            observed_maximum: float | None = None
+                            profile_nodata = dataset.nodata
+                            if profile_nodata is not None and not math.isfinite(float(profile_nodata)):
+                                profile_nodata = "NaN"
                             raster_col_start = max(0, int(requested.col_off))
                             raster_row_start = max(0, int(requested.row_off))
                             raster_col_end = min(dataset.width, int(requested.col_off + requested.width))
