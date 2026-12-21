@@ -118,5 +118,17 @@
     "intended_use": "Historical land-cover class context and geodesic class-area proportions after clipping, checksum verification and local review",
     "limitations": "2021 is not a current 2026 land-cover survey. ESA reports 76.7% ±0.5% global overall accuracy; Africa estimate is 76.5% ±1.3%, not a Blantyre-specific accuracy result. Local accuracy requires reference data. WorldCover classes are not tree-canopy condition, shade, building quality or measured cooling. The provisional 2018 boundary is not authoritative.",
     "status": "discovery_workflow_committed_query_pending"
+  },
+  {
+    "dataset_id": "masdap-malawi-spatial-data-platform",
+    "title": "MASDAP candidate datasets for Blantyre urban heat context",
+    "provider": "National Spatial Data Center, Department of Surveys, Malawi",
+    "source_url": "https://www.masdap.mw/",
+    "licence": "Dataset-specific licences must be verified; four reviewed candidate records do not specify a licence",
+    "spatial_resolution": "Layer-dependent; candidate records include SRTM described as 90 m and land-cover products described as 30 m or unspecified",
+    "temporal_coverage": "Candidate records published 2013-11-28, 2014-04-01, 2019-01-16 and 2019-07-24; source epochs vary",
+    "intended_use": "Independent boundary comparison, terrain context and historical land-cover reference after direct download and metadata validation",
+    "limitations": "Catalogue metadata confirms candidate records, not successful downloads. Blantyre boundary authority and lineage are unverified. Licences are unspecified on reviewed records. Direct files, service responses, geometry, CRS and Blantyre coverage remain unvalidated.",
+    "status": "catalogue_records_verified_download_pending"
   }
 ]
