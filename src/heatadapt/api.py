@@ -7,6 +7,7 @@ assessments use explicit analyst-supplied evidence and do not invent measurement
 from __future__ import annotations
 
 import asyncio
+import base64
 import csv
 import hashlib
 import io
@@ -2203,11 +2204,101 @@ def _supabase_admin_request(
         raise HTTPException(status_code=503, detail="Supabase account administration is temporarily unavailable") from error
 
 
+
+
+def _admin_mfa_status(authorization: str | None) -> dict[str, Any]:
+    """Read AAL from an Auth-validated JWT and verified factors from Auth REST."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="A Supabase Bearer session is required")
+    token = authorization[7:].strip()
+    segments = token.split(".")
+    if len(segments) != 3:
+        raise HTTPException(status_code=401, detail="Supabase access token is malformed")
+    try:
+        payload_segment = segments[1]
+        payload_bytes = base64.urlsafe_b64decode(payload_segment + "=" * (-len(payload_segment) % 4))
+        claims = json.loads(payload_bytes.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=401, detail="Supabase access token claims are malformed") from error
+    if not isinstance(claims, dict):
+        raise HTTPException(status_code=401, detail="Supabase access token claims are invalid")
+
+    # The identity verifier has already submitted this exact bearer token to
+    # Supabase Auth /user, which validates its signature, expiry and session.
+    aal = claims.get("aal", "aal1")
+    if aal not in {"aal1", "aal2"}:
+        raise HTTPException(status_code=401, detail="Supabase session assurance claim is invalid")
+
+    project_url = os.getenv(
+        "HEATADAPT_SUPABASE_URL", "https://vkpurosmomfwuegsjfsz.supabase.co"
+    ).rstrip("/")
+    publishable_key = os.getenv(
+        "HEATADAPT_SUPABASE_PUBLISHABLE_KEY",
+        "sb_publishable_RGf6r7Qi3KQmki0VkCjHfA_wA56RYbw",
+    )
+    parsed = urlparse(project_url)
+    if parsed.scheme != "https" or not parsed.netloc or not publishable_key.startswith("sb_publishable_"):
+        raise HTTPException(status_code=503, detail="Supabase MFA verification is not configured")
+    request = Request(
+        f"{project_url}/rest/v1/auth/factors",
+        headers={
+            "apikey": publishable_key,
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
+    try:
+        with urlopen(request, timeout=8) as response:
+            factor_payload = json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        if error.code in {400, 401, 403}:
+            raise HTTPException(status_code=401, detail="Supabase MFA factor state could not be verified for this session") from error
+        raise HTTPException(status_code=503, detail="Supabase MFA verification is unavailable") from error
+    except (URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=503, detail="Supabase MFA verification is temporarily unavailable") from error
+
+    factors = factor_payload.get("factors") if isinstance(factor_payload, dict) else factor_payload
+    if not isinstance(factors, list):
+        raise HTTPException(status_code=503, detail="Supabase returned an invalid MFA factor response")
+    verified = [
+        factor for factor in factors
+        if isinstance(factor, dict)
+        and factor.get("status") == "verified"
+        and factor.get("factor_type") in {"totp", "phone"}
+    ]
+    return {
+        "aal": aal,
+        "aal2_verified": aal == "aal2",
+        "has_verified_factor": bool(verified),
+        "verified_factor_types": sorted({factor["factor_type"] for factor in verified}),
+        "factor_count": len(verified),
+    }
+
+
+def _require_admin_mfa(authorization: str | None) -> dict[str, Any]:
+    """Fail closed unless the current platform-admin session has verified MFA."""
+    status = _admin_mfa_status(authorization)
+    if status["aal"] != "aal2" or not status["has_verified_factor"]:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "admin_mfa_required",
+                "message": "Platform administrator actions require a verified MFA factor and an aal2 session.",
+                "aal": status["aal"],
+                "has_verified_factor": status["has_verified_factor"],
+                "next_step": "Enroll and verify an MFA factor, then refresh the Supabase session.",
+            },
+        )
+    return status
+
+
 def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
     principal = _supabase_identity_from_authorization(authorization)
     assert principal is not None
     if "platform_admin" not in principal["roles"]:
         raise HTTPException(status_code=403, detail="Platform administrator role required")
+    principal["mfa"] = _require_admin_mfa(authorization)
     return principal
 
 
@@ -2219,6 +2310,26 @@ def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
 
 
 
+
+
+
+
+@app.get("/api/v1/admin/mfa/status", tags=["administration"])
+def administrator_mfa_status(
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Return MFA readiness without requiring AAL2, so admins can complete setup."""
+    principal = _supabase_identity_from_authorization(authorization)
+    assert principal is not None
+    if "platform_admin" not in principal["roles"]:
+        raise HTTPException(status_code=403, detail="Platform administrator role required")
+    status = _admin_mfa_status(authorization)
+    return {
+        "required": True,
+        **status,
+        "ready": status["aal"] == "aal2" and status["has_verified_factor"],
+        "next_step": None if status["aal"] == "aal2" and status["has_verified_factor"] else "Enroll and verify an MFA factor, then refresh the Supabase session.",
+    }
 
 
 @app.post("/api/v1/admin/succession-requests", tags=["administration"], status_code=201)
