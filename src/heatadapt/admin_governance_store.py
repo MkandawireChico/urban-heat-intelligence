@@ -272,27 +272,30 @@ def create_invitation(
     if expires_at.tzinfo is None or expires_at <= datetime.now(UTC):
         raise ValueError("Invitation expiry must be a future timezone-aware timestamp")
     digest = _digest_token(raw_token)
-    with _connect() as connection:
-        row = connection.execute(
-            """
-            INSERT INTO uhi.admin_invitations
-                (email, assigned_roles, token_digest, created_by, expires_at)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING invitation_id, email, assigned_roles, status,
-                      created_by, created_at, expires_at, last_sent_at,
-                      resend_count, version
-            """,
-            (normalized_email, selected_roles, digest, actor_subject, expires_at),
-        ).fetchone()
-        if row is None:
-            raise AdminGovernanceUnavailable("Invitation insert returned no record")
-        result = dict(row)
-        _insert_audit(
-            connection, actor_subject=actor_subject,
-            action="administrator_invitation_created", outcome="succeeded",
-            target_email=normalized_email, request_id=request_id,
-            details={"invitation_id": str(result["invitation_id"]), "roles": selected_roles},
-        )
+    try:
+        with _connect() as connection:
+            row = connection.execute(
+                """
+                INSERT INTO uhi.admin_invitations
+                    (email, assigned_roles, token_digest, created_by, expires_at)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING invitation_id, email, assigned_roles, status,
+                          created_by, created_at, expires_at, last_sent_at,
+                          resend_count, version
+                """,
+                (normalized_email, selected_roles, digest, actor_subject, expires_at),
+            ).fetchone()
+            if row is None:
+                raise AdminGovernanceUnavailable("Invitation insert returned no record")
+            result = dict(row)
+            _insert_audit(
+                connection, actor_subject=actor_subject,
+                action="administrator_invitation_created", outcome="succeeded",
+                target_email=normalized_email, request_id=request_id,
+                details={"invitation_id": str(result["invitation_id"]), "roles": selected_roles},
+            )
+    except psycopg.errors.UniqueViolation as error:
+        raise AdminGovernanceConflict("A pending invitation already exists for this email") from error
     return result
 
 
