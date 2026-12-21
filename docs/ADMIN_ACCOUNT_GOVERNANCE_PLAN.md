@@ -61,7 +61,7 @@ The following gaps are confirmed from the current branch:
 | 12 | Enforce privileged-role MFA | COMPLETE: platform-admin APIs require verified factor enrollment and an aal2 session; MFA readiness endpoint added |
 | 13 | Complete API account pagination | COMPLETE: bounded directory endpoint, one-record lookahead, navigation metadata and platform-admin role visibility |
 | 14 | Complete frontend account pagination | COMPLETE: API-driven page navigation, validated metadata, loading/error states, current-page filtering and responsive controls |
-| 15 | Build invitation administration UI | Create, list, resend, revoke and expiry states |
+| 15 | Build invitation administration UI | COMPLETE: issue, cursor-list, resend/reissue, reasoned revoke, expiry display and one-time token handling |
 | 16 | Build suspension and reinstatement UI | Account status controls with confirmation and reason capture |
 | 17 | Build recovery and succession UI | Request, approve, reject and status history interfaces |
 | 18 | Complete audit workspace | Durable event timeline, filters, actor/target detail and integrity status |
@@ -181,3 +181,20 @@ The reviewer access administration screen now consumes the canonical `GET /api/v
 - Pagination controls adapt to narrow screens.
 
 No browser session, administrator account, role assignment, test, build or deployment was changed or executed during this work.
+
+
+## Invitation administration interface
+
+The administration navigation now includes a dedicated Invitations workspace.
+
+- Create invitations for a validated email address with one or both permitted roles: `artifact_reviewer` and `artifact_approver`.
+- Configure initial validity from 24 hours through seven days, within the API's 168-hour maximum.
+- List invitation metadata using the API's bounded 50-record timestamp cursor. Previous and Next navigation follows the server-provided cursor.
+- Display pending, accepted, expired and revoked states, assigned roles, creation and expiry timestamps, resend count, acceptance metadata and revocation reason.
+- Replace a pending invitation token or reissue an expired invitation. The UI observes the backend resend limit of five rotations.
+- Revoke only pending invitations and require a reason of at least 10 characters.
+- Show create and replacement tokens in a temporary one-time disclosure panel with a copy action. The token is not included in list state, persisted to browser storage or written into the audit display. Dismissing the panel clears the visible token.
+- Keep authenticated bearer headers on every protected request. Surface session expiry, authorization and privileged MFA errors with actionable messages.
+- The invitation list automatically invokes the backend's due-expiry sweep when loaded.
+
+The UI does not send email. Administrators must deliver the one-time token through an approved channel. No live invitations were created, resent or revoked during implementation. No tests, builds, migrations or deployments were run.
