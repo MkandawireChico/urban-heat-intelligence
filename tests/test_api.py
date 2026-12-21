@@ -1,7 +1,11 @@
 """Contract tests for the read-only project API."""
 
+import base64
 import hashlib
+import hmac
 import json
+import os
+import time
 
 import numpy as np
 from fastapi.testclient import TestClient
@@ -14,6 +18,20 @@ from heatadapt.artifact_intake import compare_raster_grids, compare_raster_valid
 from heatadapt.api import app
 
 client = TestClient(app)
+
+
+def _artifact_identity_token(subject: str, roles: list[str]) -> str:
+    secret = os.environ["HEATADAPT_REVIEWER_TOKEN_SECRET"]
+    encode = lambda value: base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
+    header = encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+    now = int(time.time())
+    payload = encode(json.dumps({
+        "sub": subject, "roles": roles, "aud": "urban-heat-intelligence-review",
+        "iat": now, "exp": now + 3600,
+    }, separators=(",", ":")).encode())
+    signing = f"{header}.{payload}".encode("ascii")
+    signature = encode(hmac.new(secret.encode(), signing, hashlib.sha256).digest())
+    return f"{header}.{payload}.{signature}"
 
 
 def _tiny_geotiff_bytes(
@@ -1591,6 +1609,10 @@ def test_raster_grid_comparison_requires_reprojection_for_different_crs() -> Non
 def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monkeypatch, tmp_path) -> None:
     _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    monkeypatch.setenv("HEATADAPT_REVIEWER_TOKEN_SECRET", "test-secret-value-at-least-32-chars")
+    uploader_headers = {"Authorization": f"Bearer {_artifact_identity_token('uploader-account', ['artifact_reviewer'])}"}
+    reviewer_headers = {"Authorization": f"Bearer {_artifact_identity_token('independent-reviewer', ['artifact_reviewer'])}"}
+    approver_headers = {"Authorization": f"Bearer {_artifact_identity_token('independent-approver', ['artifact_approver'])}"}
     common = {
         "source_name": "Test data custodian",
         "source_url": "https://example.org/raster.tif",
@@ -1609,6 +1631,7 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
             "boundary_sha256": "a" * 64,
         },
         files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0, fill_value=2.0), "image/tiff")},
+        headers=uploader_headers,
     )
     assert first.status_code == 201
 
@@ -1625,6 +1648,7 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
             "boundary_sha256": "a" * 64,
         },
         files={"file": ("ndvi.tif", _tiny_geotiff_bytes(resolution=10.0, fill_value=0.25), "image/tiff")},
+        headers=uploader_headers,
     )
     assert second.status_code == 201
     comparison = second.json()["grid_compatibility"]
@@ -1644,7 +1668,6 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
 
     monkeypatch.setattr("heatadapt.api.ARTIFACT_REVIEW_PATH", tmp_path / "reviews")
     review_payload = {
-        "reviewer": "Independent reviewer",
         "disposition": "approve_screening_evidence",
         "reason": "Reviewed the recorded grid and validity support evidence.",
         "evidence_sha256": evidence_digest,
@@ -1654,11 +1677,13 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     decision = client.post(
         "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
         json=review_payload,
+        headers=approver_headers,
     )
     assert decision.status_code == 201
     assert decision.json()["version"] == 1
     assert decision.json()["catalogue_promoted"] is False
     assert decision.json()["scientific_approval_granted"] is False
+    assert decision.json()["identity_verified"] is True
 
     history = client.get("/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews")
     assert history.status_code == 200
@@ -1669,6 +1694,7 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     stale = client.post(
         "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
         json=review_payload,
+        headers=approver_headers,
     )
     assert stale.status_code == 409
 
