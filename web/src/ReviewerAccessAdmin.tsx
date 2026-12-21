@@ -147,7 +147,8 @@ export default function ReviewerAccessAdmin() {
         <div className="account-state-controls">
           <div><strong>Account status</strong><span className={account.disabled ? "reviewer-state reviewer-state--disabled" : "reviewer-state"}>{account.disabled ? "Suspended / restricted" : "Active"}</span></div>
           <label>Reason for {account.disabled ? "reinstatement" : "suspension"}<textarea rows={2} minLength={10} maxLength={2000} value={stateReason[account.user_id] ?? ""} onChange={event => setStateReason(current => ({ ...current, [account.user_id]: event.target.value }))} placeholder="Provide at least 10 characters"/></label>
-          <button type="button" className={account.disabled ? "account-reinstate-button" : "account-suspend-button"} disabled={stateAction === account.user_id || (stateReason[account.user_id] ?? "").trim().length < 10} onClick={() => void changeAccountState(account, account.disabled ? "reinstate" : "suspend")}>{stateAction === account.user_id ? "Updating…" : account.disabled ? "Reinstate account" : "Suspend account"}</button>
+          {!account.disabled && account.roles.length === 0 && <span className="account-state-hint">This account has no governed administrator roles and is not eligible for suspension through this workspace.</span>}
+          <button type="button" className={account.disabled ? "account-reinstate-button" : "account-suspend-button"} disabled={stateAction === account.user_id || (stateReason[account.user_id] ?? "").trim().length < 10 || (!account.disabled && account.roles.length === 0)} onClick={() => void changeAccountState(account, account.disabled ? "reinstate" : "suspend")}>{stateAction === account.user_id ? "Updating…" : account.disabled ? "Reinstate account" : "Suspend account"}</button>
         </div>
       </article>)}
     </div>
