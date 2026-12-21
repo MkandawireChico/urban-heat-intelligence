@@ -590,7 +590,10 @@ def _supabase_identity_from_authorization(
     banned_until = user.get("banned_until")
     if isinstance(banned_until, str) and banned_until:
         try:
-            if datetime.fromisoformat(banned_until.replace("Z", "+00:00")) > datetime.now(UTC):
+            ban_expiry = datetime.fromisoformat(banned_until.replace("Z", "+00:00"))
+            if ban_expiry.tzinfo is None or ban_expiry.utcoffset() is None:
+                raise ValueError("Supabase ban expiry must be timezone-aware")
+            if ban_expiry > datetime.now(UTC):
                 raise HTTPException(status_code=401, detail="This Supabase account is suspended")
         except ValueError as error:
             raise HTTPException(status_code=401, detail="Supabase account status is invalid") from error
