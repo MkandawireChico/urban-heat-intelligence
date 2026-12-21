@@ -1702,6 +1702,7 @@ async def intake_data_artifact(
     data_year: Annotated[str, Form()] = "",
     spatial_resolution: Annotated[str, Form()] = "",
     raster_variable: Annotated[str, Form()] = "",
+    band_asset: Annotated[str, Form()] = "",
     units: Annotated[str, Form()] = "",
     nodata_value: Annotated[str, Form()] = "",
     boundary_sha256: Annotated[str, Form()] = "",
@@ -1735,7 +1736,7 @@ async def intake_data_artifact(
             {
                 "source_product": source_product, "data_year": data_year,
                 "spatial_resolution": spatial_resolution, "raster_variable": raster_variable,
-                "units": units, "nodata_value": nodata_value,
+                "band_asset": band_asset, "units": units, "nodata_value": nodata_value,
                 "boundary_sha256": boundary_sha256, "population_type": population_type,
                 "scene_id": scene_id, "acquired_at": acquired_at, "platform": platform,
                 "qa_assets": qa_assets, "stac_collection": stac_collection,
