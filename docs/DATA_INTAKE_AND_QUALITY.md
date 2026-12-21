@@ -316,3 +316,23 @@ The Landsat raster profile accepts declared units of scaled DN, Kelvin or degree
 Profile reports distinguish file-structure checks from declarations supplied by the uploader. A declaration is marked `declared_unverified`; the API does not independently inspect raster metadata. The current lightweight API runtime does not open uploaded TIFF pixels. CRS, dimensions, affine transform, pixel size, band count/type, scale and offset tags, masks, NoData semantics, grid alignment, spatial coverage and pixel QA still require the dedicated raster-processing environment and a versioned validation report.
 
 A profile status of `review_required` is not approval. A `hold` status blocks progression within the profile report when required declarations or structural checks fail. Neither status changes catalogue state. Do not use an uploaded file in a Blantyre analysis until the actual source, study-boundary compatibility, licence, product release and relevant scientific checks have been independently reviewed.
+
+
+### Sentinel-2 vegetation indicator profiles
+
+The file intake profiles now include Sentinel-2 NDVI raster and planning-area table candidates.
+
+- `sentinel2_ndvi_raster` requires a Sentinel-2 source declaration, scene ID, acquisition date, NDVI variable, B04 red asset, B08 near-infrared asset, SCL cloud-mask asset and source-boundary SHA-256.
+- `sentinel2_ndvi_table` requires planning-area IDs, mean, median, p10, p90, valid-pixel count, polygon-pixel count and valid fraction. Checks enforce unique non-empty area IDs, finite NDVI values within -1 to 1, ordered quantiles, non-negative pixel counts and valid-pixel counts no greater than polygon-pixel counts.
+- The table profile records the stated index definition `(B08-B04)/(B08+B04)` and SCL mask declaration.
+
+These are intake consistency checks. They do not establish that B04/B08 assets are from the same scene, that SCL classes were masked correctly, that reflectance scaling was applied, or that the raster is aligned to an approved Blantyre boundary. NDVI measures spectral greenness and is not canopy cover, shade, cooling, surface temperature or heat exposure.
+
+### ESA WorldCover profiles
+
+The intake profiles include the historical ESA WorldCover 2021 v200 classification.
+
+- `worldcover_class_raster` requires 2021, v200, 10 m resolution, categorical land-cover variable and the 11-class ESA scheme.
+- `worldcover_class_table` requires planning-area ID, class code/name, pixel count, area in km² and area fraction. Checks reject unsupported class codes, negative counts/areas, invalid fractions and duplicate area/class pairs.
+
+WorldCover 2021 v200 is a historical classification, not a current land-cover survey. A valid class code or summary table does not confirm local classification accuracy, current vegetation, canopy, shade or cooling. Pixel-area summaries require correct projection, boundary clipping, valid-pixel denominator and treatment of NoData. Raster metadata and pixel values remain uninspected by the lightweight intake endpoint.
