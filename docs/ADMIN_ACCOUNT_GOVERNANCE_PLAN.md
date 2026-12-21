@@ -50,7 +50,7 @@ The following gaps are confirmed from the current branch:
 | 1 | Inspect current architecture and record this plan | Baseline and security decisions documented |
 | 2 | Define durable administrator governance schema | COMPLETE: PostgreSQL migration adds bootstrap state, digest-only invitations, account suspension state, recovery requests, two-person succession requests, and a serialized append-only audit hash chain |
 | 3 | Implement transactional governance repository | COMPLETE: PostgreSQL repository now provides invitation lifecycle, account-state transitions, recovery records, succession approvals, paginated audit reads, and same-transaction audit writes with row locks and version checks |
-| 4 | Move reviewer-role audit to PostgreSQL | Existing role changes and audit reads use durable storage |
+| 4 | Move reviewer-role audit to PostgreSQL | COMPLETE: reviewer-role changes write durable requested/completed events, the admin audit endpoint verifies the PostgreSQL chain, and a one-time importer validates and imports the previous JSONL history idempotently |
 | 5 | Add explicit first-platform-admin bootstrap | One-time operator command or protected bootstrap endpoint with no automatic promotion |
 | 6 | Implement administrator invitation creation and listing | Admin-only invitation API, email identity binding, role allow-list |
 | 7 | Implement invitation acceptance | Authenticated, one-time token redemption and role activation |
@@ -70,6 +70,6 @@ The following gaps are confirmed from the current branch:
 
 ## Operational dependencies
 
-The code work does not itself configure production. Activation will still require an operator to configure protected API secrets and a restricted PostgreSQL connection, apply the reviewed database migration, configure Supabase Auth MFA and email templates/redirects, and provision the initial platform administrator through the documented trusted bootstrap procedure.
+The code work does not itself configure production. Activation will still require an operator to configure protected API secrets and a restricted PostgreSQL connection, apply the reviewed database migration, configure Supabase Auth MFA and email templates/redirects, and provision the initial platform administrator through the documented trusted bootstrap procedure. Before enabling reviewer-role changes on the new audit store, preserve the previous `reviewer_role_audit.jsonl` file from the deployed intake directory and run `PYTHONPATH=src python scripts/import_legacy_reviewer_role_audit.py` after applying the migration. The importer verifies the entire legacy hash chain and is idempotent. Retain the source file until the PostgreSQL history has been independently checked. Supabase Auth updates remain external to PostgreSQL transactions; the API records a durable request event before the Auth call and a completion event after the result.
 
 No live account changes, role grants, invitations, suspensions, recovery actions, or secret updates are performed as part of this implementation plan.
