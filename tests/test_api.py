@@ -964,7 +964,7 @@ def test_artifact_intake_rejects_non_tiff_raster_candidate(monkeypatch, tmp_path
 
 
 def test_worldpop_raster_profile_requires_release_grid_and_boundary_provenance(monkeypatch, tmp_path) -> None:
-    _install_test_boundary(monkeypatch, tmp_path, "b" * 64)
+    _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
         "/api/v1/data-intake/artifacts",
@@ -984,7 +984,7 @@ def test_worldpop_raster_profile_requires_release_grid_and_boundary_provenance(m
             "nodata_value": "-99999",
             "boundary_sha256": "a" * 64,
         },
-        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0), "image/tiff")},
+        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0, nodata=-99999.0), "image/tiff")},
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
