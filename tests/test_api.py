@@ -1173,7 +1173,7 @@ def test_worldcover_raster_profile_requires_historical_release_metadata(monkeypa
             "class_scheme": "ESA_WorldCover_11_class",
             "boundary_sha256": "b" * 64,
         },
-        files={"file": ("worldcover.tif", _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0), "image/tiff")},
+        files={"file": ("worldcover.tif", _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0, fill_value=10), "image/tiff")},
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
