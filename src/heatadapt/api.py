@@ -1795,8 +1795,9 @@ async def intake_data_artifact(
                     reference_filename = reference_manifest.get("stored_filename")
                     reference_digest = reference_manifest.get("sha256")
                     reference_suffix = reference_manifest.get("suffix")
-                    if (not isinstance(reference_profile, str) or not reference_profile.endswith("_raster")
-                            or reference_checksum is None or reference_checksum.get("status") != "pass"
+                    if not isinstance(reference_profile, str) or not reference_profile.endswith("_raster"):
+                        continue
+                    if (reference_checksum is None or reference_checksum.get("status") != "pass"
                             or reference_checksum.get("expected") != candidate_boundary_hash
                             or not isinstance(reference_filename, str) or not isinstance(reference_digest, str)
                             or not re.fullmatch(r"[0-9a-f]{64}", reference_digest)
