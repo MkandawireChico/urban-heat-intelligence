@@ -215,3 +215,20 @@ The reviewer access administration directory now exposes account-state controls 
 - Responsive account-card styling is retained.
 
 The interface does not directly modify Supabase Auth metadata. No live account was suspended or reinstated during implementation. No tests, builds, migrations or deployments were run.
+
+
+## Recovery and administrator succession interfaces
+
+The Administration navigation includes a Recovery & succession workspace.
+
+- The protected recovery directory is available from `GET /api/v1/admin/recovery-requests?limit=100`. The endpoint returns bounded request metadata only. Raw tokens and token digests are never returned.
+- Platform administrators initiate recovery using the target Auth UUID and a reason. The one-time token is disclosed only in the creation response and the browser panel. Deliver it only to the target's previously confirmed email through a verified out-of-band channel.
+- The public recovery section verifies the token and registered email, then allows the account holder to set a replacement password of at least 12 characters. The token expires after 30 minutes. A successful password update requires a new sign-in; existing session revocation is not guaranteed.
+- Outstanding pending or verified recovery requests can be revoked with a reason and optimistic version. Completed, expired or revoked requests are read-only.
+- The protected succession directory is available from `GET /api/v1/admin/succession-requests?limit=100`. It returns the latest 100 proposals with version, expiry, requester, principals and approval identities.
+- The workspace supports proposal creation, independent approval, rejection, cancellation and completion. The API remains authoritative for distinct approvers, excluded principals, expiry, current version, role eligibility and the outgoing administrator/requester completion rule.
+- The interface does not offer a direct role-edit shortcut. Completion always calls the two-approval succession endpoint.
+- List endpoints require platform-admin MFA. Recovery token verification and completion are intentionally unauthenticated and require the token plus registered email.
+- The interface does not send email. No live recovery token was issued, no password was changed, and no succession proposal or role transfer was performed.
+
+Prompt 17 is complete: recovery and succession request listings and administration workflows are available in the frontend. No tests, builds, migrations or deployments were run.
