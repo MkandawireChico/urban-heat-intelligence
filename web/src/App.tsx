@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import type { FormEvent, ReactNode } from "react";
 import BoundaryMap from "./BoundaryMap";
 import DatasetRegister from "./DatasetRegister";
 import SourceProvenanceWorkbench from "./SourceProvenanceWorkbench";
@@ -380,7 +380,7 @@ function AuthControls() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleSignIn(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
