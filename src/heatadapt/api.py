@@ -572,7 +572,8 @@ def _artifact_identity_from_authorization(
                 or not isinstance(roles, list)
                 or any(role not in {"artifact_reviewer", "artifact_approver"} for role in roles)
                 or not isinstance(claims.get("exp"), int) or claims["exp"] <= now
-                or not isinstance(claims.get("iat"), int) or claims["iat"] > now + 60):
+                or not isinstance(claims.get("iat"), int) or claims["iat"] > now + 60
+                or claims["exp"] - claims["iat"] > 86400 or claims["exp"] <= claims["iat"]):
             raise ValueError("Invalid identity claims")
         return {"subject": subject, "roles": sorted(set(roles)), "expires_at": claims["exp"]}
     except (ValueError, TypeError, KeyError, json.JSONDecodeError, UnicodeDecodeError) as error:
@@ -1870,7 +1871,9 @@ def create_artifact_review(
                 item for item in history["events"]
                 if item.get("evidence_sha256") == request.evidence_sha256
             ]
-            if (request.disposition == "approve_screening_evidence" and prior_same_evidence
+            if request.disposition == "approve_screening_evidence" and not prior_same_evidence:
+                raise HTTPException(status_code=409, detail="A reviewer must record an independent review before approval")
+            if (request.disposition == "approve_screening_evidence"
                     and prior_same_evidence[-1].get("reviewer_subject") == principal["subject"]):
                 raise HTTPException(status_code=403, detail="The approver must differ from the previous reviewer of this evidence")
             version = history["current_version"] + 1
