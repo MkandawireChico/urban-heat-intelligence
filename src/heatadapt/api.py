@@ -6,8 +6,10 @@ assessments use explicit analyst-supplied evidence and do not invent measurement
 
 from __future__ import annotations
 
+import base64
 import csv
 import hashlib
+import hmac
 import io
 import math
 import json
@@ -22,7 +24,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
@@ -531,12 +533,57 @@ class UnifiedQualityAssessmentRequest(BaseModel):
     checks: list[UnifiedQualityCheckInput] = Field(max_length=7)
 
 
+
+
+def _artifact_identity_from_authorization(
+    authorization: str | None, *, required: bool = True
+) -> dict[str, Any] | None:
+    """Verify a short-lived HS256 identity token issued by the trusted deployment operator."""
+    if not authorization:
+        if required:
+            raise HTTPException(status_code=401, detail="An authenticated identity token is required")
+        return None
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Use a Bearer identity token")
+    secret = os.getenv("HEATADAPT_REVIEWER_TOKEN_SECRET", "")
+    if len(secret) < 32:
+        raise HTTPException(status_code=503, detail="Reviewer identity authentication is not configured")
+    token = authorization[7:].strip()
+    parts = token.split(".")
+    if len(parts) != 3:
+        raise HTTPException(status_code=401, detail="Identity token is malformed")
+    try:
+        header_raw, payload_raw, signature = parts
+        decode = lambda value: base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        header = json.loads(decode(header_raw))
+        claims = json.loads(decode(payload_raw))
+        signed = f"{header_raw}.{payload_raw}".encode("ascii")
+        expected = base64.urlsafe_b64encode(
+            hmac.new(secret.encode("utf-8"), signed, hashlib.sha256).digest()
+        ).rstrip(b"=").decode("ascii")
+        if not hmac.compare_digest(signature, expected):
+            raise ValueError("Invalid signature")
+        now = int(datetime.now(UTC).timestamp())
+        subject = claims.get("sub")
+        roles = claims.get("roles")
+        if (header != {"alg": "HS256", "typ": "JWT"}
+                or claims.get("aud") != "urban-heat-intelligence-review"
+                or not isinstance(subject, str) or not re.fullmatch(r"[A-Za-z0-9._@-]{2,200}", subject)
+                or not isinstance(roles, list)
+                or any(role not in {"artifact_reviewer", "artifact_approver"} for role in roles)
+                or not isinstance(claims.get("exp"), int) or claims["exp"] <= now
+                or not isinstance(claims.get("iat"), int) or claims["iat"] > now + 60):
+            raise ValueError("Invalid identity claims")
+        return {"subject": subject, "roles": sorted(set(roles)), "expires_at": claims["exp"]}
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise HTTPException(status_code=401, detail="Identity token is invalid or expired") from error
+
+
 class ArtifactReviewRequest(BaseModel):
     """Reviewer-attested decision on one immutable raster comparison snapshot."""
 
     model_config = ConfigDict(extra="forbid")
 
-    reviewer: str = Field(min_length=2, max_length=200)
     disposition: Literal[
         "approve_screening_evidence", "reject_screening_evidence", "request_revision"
     ]
@@ -1744,7 +1791,7 @@ def _artifact_review_history(dataset_id: str) -> dict[str, Any]:
         "current_version": len(events),
         "latest_event_sha256": previous_hash if events else None,
         "events": events,
-        "notice": "Reviewer names are self-attested by the caller. This hash chain detects content changes but does not authenticate identity or provide a digital signature.",
+        "notice": "Reviewer identity and roles are verified from a signed, short-lived deployment-issued token. The event hash chain is not a digital signature or trusted timestamp."
     }
 
 
@@ -1760,8 +1807,13 @@ def get_artifact_reviews(dataset_id: str) -> dict[str, Any]:
 
 
 @app.post("/api/v1/data-intake/artifacts/{dataset_id}/reviews", status_code=201, tags=["data"])
-def create_artifact_review(dataset_id: str, request: ArtifactReviewRequest) -> dict[str, Any]:
-    """Append a reviewer decision tied to exact artifact and evidence hashes."""
+def create_artifact_review(
+    dataset_id: str, request: ArtifactReviewRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Append a role-authorized decision tied to exact artifact and evidence hashes."""
+    principal = _artifact_identity_from_authorization(authorization)
+    assert principal is not None
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
         raise HTTPException(status_code=422, detail="Invalid dataset_id")
     manifest_path = ARTIFACT_INTAKE_PATH / f"{dataset_id}.json"
@@ -1797,21 +1849,40 @@ def create_artifact_review(dataset_id: str, request: ArtifactReviewRequest) -> d
                 or evidence.get("evidence_status") != "screening_evidence_only"
                 or evidence.get("approval_granted") is not False):
             raise HTTPException(status_code=409, detail="Review request does not match the stored evidence snapshot")
+        submitter = manifest.get("submitted_by", "not_recorded")
+        if manifest.get("submitter_identity_verified") is not True or submitter == "not_recorded":
+            raise HTTPException(status_code=409, detail="A verified uploader identity is required before reviewer decisions")
+        if principal["subject"] == submitter:
+            raise HTTPException(status_code=403, detail="Separation of duties: the uploader cannot review their own artifact")
         if request.disposition == "approve_screening_evidence":
+            if "artifact_approver" not in principal["roles"]:
+                raise HTTPException(status_code=403, detail="Approval requires the artifact_approver role")
             profile_report = manifest.get("profile_report", {})
             if profile_report.get("status") == "hold":
                 raise HTTPException(status_code=409, detail="A held artifact cannot receive an approval disposition")
+        elif not ({"artifact_reviewer", "artifact_approver"} & set(principal["roles"])):
+            raise HTTPException(status_code=403, detail="Review or revision decisions require the artifact_reviewer role")
         with ARTIFACT_REVIEW_LOCK:
             history = _artifact_review_history(dataset_id)
             if request.expected_version != history["current_version"]:
                 raise HTTPException(status_code=409, detail="Review history changed; reload before submitting")
+            prior_same_evidence = [
+                item for item in history["events"]
+                if item.get("evidence_sha256") == request.evidence_sha256
+            ]
+            if (request.disposition == "approve_screening_evidence" and prior_same_evidence
+                    and prior_same_evidence[-1].get("reviewer_subject") == principal["subject"]):
+                raise HTTPException(status_code=403, detail="The approver must differ from the previous reviewer of this evidence")
             version = history["current_version"] + 1
             event = {
                 "schema_version": "1.0",
                 "dataset_id": dataset_id,
                 "version": version,
                 "reviewed_at_utc": datetime.now(UTC).isoformat(),
-                "reviewer": request.reviewer.strip(),
+                "reviewer": principal["subject"],
+                "reviewer_subject": principal["subject"],
+                "reviewer_roles": principal["roles"],
+                "identity_verified": True,
                 "disposition": request.disposition,
                 "reason": request.reason.strip(),
                 "evidence_sha256": request.evidence_sha256,
@@ -1853,7 +1924,7 @@ def create_artifact_review(dataset_id: str, request: ArtifactReviewRequest) -> d
             "verified": True,
             "catalogue_promoted": False,
             "scientific_approval_granted": False,
-            "notice": "This reviewer disposition applies only to the identified screening-evidence snapshot and declared intended use. It does not authenticate the reviewer, source publisher or scientific validity.",
+            "notice": "The authenticated reviewer identity and assigned role are recorded. The disposition applies only to this screening-evidence snapshot and intended use; it does not establish scientific validity or source authenticity."
         }
     except HTTPException:
         raise
@@ -1892,8 +1963,10 @@ async def intake_data_artifact(
     classification_year: Annotated[str, Form()] = "",
     worldcover_version: Annotated[str, Form()] = "",
     class_scheme: Annotated[str, Form()] = "",
+    authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     """Store a CSV or TIFF candidate with dataset-specific structural checks."""
+    uploader = _artifact_identity_from_authorization(authorization, required=False)
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
         raise HTTPException(status_code=422, detail="Invalid dataset_id")
     parsed_url = urlparse(source_url)
@@ -2088,6 +2161,8 @@ async def intake_data_artifact(
         "source_name": source_name.strip(), "source_url": source_url,
         "licence": licence.strip(), "source_version": source_version.strip(),
         "intended_use": intended_use.strip(), "profile": profile,
+        "submitted_by": uploader["subject"] if uploader else "not_recorded",
+        "submitter_identity_verified": uploader is not None,
         "profile_report": profile_report, "inspection": inspection,
         "grid_compatibility": grid_compatibility,
         "inspected_at_utc": datetime.now(UTC).isoformat(),
