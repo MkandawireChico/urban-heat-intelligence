@@ -872,3 +872,67 @@ def test_geojson_intake_rejects_blank_source_version(monkeypatch, tmp_path) -> N
         data={**_geojson_upload_form(), "source_version": "   "},
     )
     assert response.status_code == 422
+
+
+def test_csv_artifact_intake_persists_and_rechecks_stored_bytes(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "blantyre-population-table",
+            "source_name": "Test custodian",
+            "source_url": "https://example.org/data.csv",
+            "licence": "CC BY 4.0",
+            "source_version": "2026 release 1",
+            "intended_use": "Planning-area population join review",
+        },
+        files={"file": ("population.csv", b"area_id,population\nA,10\nB,\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["stored_bytes_verified"] is True
+    assert payload["inspection"]["column_count"] == 2
+    assert payload["inspection"]["data_rows"] == 2
+    assert payload["inspection"]["blank_cells"] == 1
+    assert payload["catalogue_promoted"] is False
+
+    inventory = client.get("/api/v1/data-intake/artifacts")
+    assert inventory.status_code == 200
+    assert inventory.json()["records"][0]["integrity_status"] == "stored_bytes_match"
+
+
+def test_csv_artifact_intake_holds_malformed_row_width(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "malformed-table",
+            "source_name": "Test custodian",
+            "source_url": "https://example.org/data.csv",
+            "licence": "Unknown",
+            "source_version": "release 1",
+            "intended_use": "Structure review",
+        },
+        files={"file": ("table.csv", b"area_id,value\nA,1,extra\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    assert response.json()["decision_gate"] == "hold"
+    assert response.json()["inspection"]["malformed_rows"] == 1
+
+
+def test_artifact_intake_rejects_non_tiff_raster_candidate(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "invalid-raster",
+            "source_name": "Test custodian",
+            "source_url": "https://example.org/raster.tif",
+            "licence": "Unknown",
+            "source_version": "release 1",
+            "intended_use": "Raster review",
+        },
+        files={"file": ("raster.tif", b"not a tiff", "image/tiff")},
+    )
+    assert response.status_code == 422
+    assert "TIFF" in response.json()["detail"]
