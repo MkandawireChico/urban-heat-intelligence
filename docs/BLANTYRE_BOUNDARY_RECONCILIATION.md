@@ -94,3 +94,24 @@ When official geometry is received:
 ## 8. Interpretation safeguards
 
 A boundary match is not evidence of heat exposure. Census population is not a current population count. A ward name match alone does not establish polygon equivalence. Electoral geography is not a substitute for census or planning geography. Do not publish ward rankings, population-weighted exposure, or intervention priority claims until the boundary and population units are reconciled and the underlying raster products pass their own quality checks.
+
+
+## 9. Uploaded package verification (21 December 2026)
+
+The project received `blantyre_boundary_package.zip` and inspected every listed component. The delivery package SHA-256 is `696718b3a8cd996aade0207bb3a8c446e340c51f22ed65e9c7ea51948cd7bedb`. Its embedded `source_archive_original.zip` SHA-256 is `8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7`, matching the checksum previously recorded in the repository.
+
+Independent checks against the uploaded files confirmed:
+
+- Original shapefile: 26 Polygon features in EPSG:32736.
+- Processed ward GeoJSON: 26 Polygon features in EPSG:4326.
+- Processed city GeoJSON: one Polygon in EPSG:4326.
+- GeoPackage: `wards` and `city_boundary` layers in EPSG:32736.
+- All inspected geometries are valid; no null or empty geometries were found.
+- All 26 ward display names and source identifiers are unique.
+- Processed source identifiers match the original shapefile identifiers.
+- The union of the 26 ward geometries equals the derived city outline exactly; symmetric-difference area is 0 m².
+- Projected ward area sum is 236.3804388 km²; derived city area is 236.3804388 km².
+
+The 26 source display names are listed in `data/boundaries/BOUNDARY_QA_REPORT.json`. The difference from the 23 NSO 2018 census wards is still unresolved. The package has been verified for integrity and internal geometry consistency, not legal authority or census-ward equivalence.
+
+The QA record was updated at `data/boundaries/BOUNDARY_QA_REPORT.json`; acquisition notes were updated in `data/boundaries/README.md`. The uploaded ZIP remains the source delivery in this conversation. Binary ZIP and GeoPackage files have not been committed to Git.
