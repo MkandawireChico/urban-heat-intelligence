@@ -2242,14 +2242,17 @@ def create_administrator_succession(
         incoming_meta = incoming_meta if isinstance(incoming_meta, dict) else {}
         outgoing_roles = outgoing_meta.get("heatadapt_roles", [])
         incoming_roles = incoming_meta.get("heatadapt_roles", [])
-        if not isinstance(outgoing_roles, list) or "platform_admin" not in outgoing_roles:
-            raise HTTPException(status_code=409, detail="Outgoing account is not a platform administrator")
-        if not isinstance(incoming_roles, list) or any(not isinstance(role, str) for role in incoming_roles):
+        allowed_admin_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+        if not isinstance(outgoing_roles, list) or any(not isinstance(role, str) or role not in allowed_admin_roles for role in outgoing_roles) or "platform_admin" not in outgoing_roles:
+            raise HTTPException(status_code=409, detail="Outgoing account is not a valid platform administrator")
+        if not isinstance(incoming_roles, list) or any(not isinstance(role, str) or role not in allowed_admin_roles for role in incoming_roles):
             raise HTTPException(status_code=409, detail="Incoming account role metadata is invalid")
         if "platform_admin" in incoming_roles:
             raise HTTPException(status_code=409, detail="Incoming account is already a platform administrator")
         if not incoming.get("email_confirmed_at"):
             raise HTTPException(status_code=409, detail="Incoming account must have a confirmed email")
+        if incoming.get("banned_until") or outgoing.get("banned_until"):
+            raise HTTPException(status_code=409, detail="Banned accounts cannot participate in succession")
         outgoing_state = get_account_state(outgoing_id)
         incoming_state = get_account_state(incoming_id)
         if outgoing_state.get("status") == "suspended" or incoming_state.get("status") == "suspended":
@@ -2326,12 +2329,17 @@ def complete_administrator_succession(
         incoming_meta = incoming_meta if isinstance(incoming_meta, dict) else {}
         outgoing_roles = outgoing_meta.get("heatadapt_roles", [])
         incoming_roles = incoming_meta.get("heatadapt_roles", [])
-        if not isinstance(outgoing_roles, list) or "platform_admin" not in outgoing_roles:
+        allowed_admin_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+        if not isinstance(outgoing_roles, list) or any(not isinstance(role, str) or role not in allowed_admin_roles for role in outgoing_roles) or "platform_admin" not in outgoing_roles:
             raise HTTPException(status_code=409, detail="Outgoing administrator role changed after proposal")
-        if not isinstance(incoming_roles, list) or any(not isinstance(role, str) for role in incoming_roles):
+        if not isinstance(incoming_roles, list) or any(not isinstance(role, str) or role not in allowed_admin_roles for role in incoming_roles):
             raise HTTPException(status_code=409, detail="Incoming administrator role metadata is invalid")
         if "platform_admin" in incoming_roles:
             raise HTTPException(status_code=409, detail="Incoming account already has platform administrator authority")
+        if incoming.get("banned_until") or outgoing.get("banned_until"):
+            raise HTTPException(status_code=409, detail="Banned accounts cannot complete succession")
+        if not incoming.get("email_confirmed_at"):
+            raise HTTPException(status_code=409, detail="Incoming account email is no longer confirmed")
         if get_account_state(outgoing_id).get("status") == "suspended" or get_account_state(incoming_id).get("status") == "suspended":
             raise HTTPException(status_code=409, detail="Suspended accounts cannot complete succession")
 
