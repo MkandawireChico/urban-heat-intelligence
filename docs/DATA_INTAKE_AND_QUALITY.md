@@ -263,3 +263,19 @@ seven required attestations were supplied as passed and reviewed. It does not
 certify scientific validity, legal boundary authority, data licence compliance,
 or catalogue promotion. Preserve each original diagnostic report alongside
 the manifest and compiled report.
+
+
+### Intake storage integrity and source-version preservation
+
+The GeoJSON upload form now requires a publisher-declared source version or release identifier. The API stores this value alongside the original filename, source URL, licence declaration, intended use, acquisition timestamp and SHA-256 digest. A source version is a declaration supplied by the uploader; the API does not independently authenticate the publisher's release label.
+
+Before storage, the API computes SHA-256 from the uploaded bytes and inspects the GeoJSON content. It writes the artifact to a temporary file, recomputes the digest from the temporary stored bytes, and only then creates the content-addressed artifact and intake manifest. Exclusive file creation prevents a concurrent intake from silently replacing an existing artifact or dataset manifest.
+
+The intake inventory recomputes the digest of each stored artifact on every inventory request. It reports one of:
+- `stored_bytes_match`: current stored bytes match the manifest digest.
+- `stored_file_missing`: the manifest points to an absent artifact.
+- `stored_bytes_mismatch`: the stored bytes differ from the manifest digest.
+
+A matching digest verifies consistency with the upload-time manifest. It does not authenticate the original publisher or prove source authority, licence compliance, CRS correctness, topology or analytical suitability.
+
+Every upload remains `uploaded_pending_review`. Neither successful storage nor a matching checksum promotes the dataset catalogue or authorises analytical use. A separate controlled publication workflow must inspect the artifact, validate its intended use, preserve the validation report and obtain an authorised review before any catalogue status change. The current upload endpoint does not provide a publication or approval action.
