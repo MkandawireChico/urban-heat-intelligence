@@ -388,3 +388,10 @@ Comparison outcomes are deliberately distinct:
 The result records both CRS values, pixel resolutions, affine transforms, origin offsets when relevant, and the next required preparation step. It also records raster dimensions, full bounds, and the intersection of the two raster extents. A matching pixel lattice with disjoint extents is reported separately as `grid_aligned_no_overlap`. The API does not reproject, resample, snap, aggregate or combine raster values. Different native resolutions are not treated as a failed source dataset; they require an explicit target grid and resampling method before cell-wise analysis.
 
 Grid alignment alone does not establish equivalent units, temporal comparability, matching NoData masks, calibration, pixel semantics or scientific validity. The comparison is a preparation gate, not permission to combine indicators.
+
+
+### Shared raster valid-data support
+
+For raster pairs with the same native pixel vectors, aligned origins and overlapping extents, intake also performs a bounded comparison of finite, non-NoData support. It reads band 1 in row chunks, with a 20-million-cell overlap ceiling. The report includes overlap pixel count, valid pixel counts for each raster, pixels valid in both, pixels valid in either, shared-valid fraction, and Jaccard overlap of valid masks.
+
+This comparison evaluates masks only. It never compares or combines pixel values. Different resolutions, CRSs, origin lattices or disjoint extents do not receive a mask comparison. A matching valid-data mask does not establish equivalent units, calibration, time periods, QA policy or scientific meaning.
