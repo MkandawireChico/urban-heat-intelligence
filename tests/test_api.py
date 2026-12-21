@@ -1350,7 +1350,10 @@ def _install_test_boundary(monkeypatch, tmp_path, checksum: str) -> None:
     boundary_path = tmp_path / "active-boundary.geojson"
     boundary_path.write_text("test boundary bytes", encoding="utf-8")
     monkeypatch.setattr("heatadapt.api.get_boundary_path", lambda: boundary_path)
-    monkeypatch.setattr("heatadapt.api._file_sha256", lambda path: checksum)
+    monkeypatch.setattr(
+        "heatadapt.api._file_sha256",
+        lambda path: checksum if path == boundary_path else hashlib.sha256(path.read_bytes()).hexdigest(),
+    )
     from rasterio.warp import transform_geom
 
     small_boundary = transform_geom(
