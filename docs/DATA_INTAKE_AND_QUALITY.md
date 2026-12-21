@@ -279,3 +279,19 @@ The intake inventory recomputes the digest of each stored artifact on every inve
 A matching digest verifies consistency with the upload-time manifest. It does not authenticate the original publisher or prove source authority, licence compliance, CRS correctness, topology or analytical suitability.
 
 Every upload remains `uploaded_pending_review`. Neither successful storage nor a matching checksum promotes the dataset catalogue or authorises analytical use. A separate controlled publication workflow must inspect the artifact, validate its intended use, preserve the validation report and obtain an authorised review before any catalogue status change. The current upload endpoint does not provide a publication or approval action.
+
+
+## File-aware CSV and raster artifact intake
+
+The data workspace accepts CSV and GeoTIFF candidates through:
+
+- `POST /api/v1/data-intake/artifacts` (multipart form data)
+- `GET /api/v1/data-intake/artifacts` (persisted inventory)
+
+Required provenance fields are dataset ID, source or custodian, HTTPS source URL, licence, source version and intended use. Uploads are limited to 50 MiB. Dataset IDs and content hashes are checked for duplicates. Original bytes are stored under a content-addressed filename in the dedicated `artifacts` intake directory. The API verifies the stored checksum before writing the manifest and recomputes stored-file checksums when listing the inventory.
+
+CSV inspection reads UTF-8 or UTF-8-BOM content and reports delimiter, headers, duplicate or empty header rejection, row count, blank rows, malformed row widths and blank cells. Malformed row widths produce a hold decision gate. Blank cells are reported without imputation.
+
+GeoTIFF intake currently checks the TIFF or BigTIFF container signature only. It does not parse raster dimensions, CRS, transform, bounds, bands, pixel type, scale/offset, NoData masks or cell values. A TIFF candidate therefore remains pending review and must pass the existing file-aware raster inspection workflow before analytical use.
+
+Neither intake path authenticates the publisher, establishes licence compliance, interprets units, validates geographic joins or promotes catalogue status. A matching checksum proves only that stored bytes match the inspected upload. Production use still requires authentication, role-based access, malware scanning, quotas, persistent storage, backup and retention controls.
