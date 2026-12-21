@@ -733,11 +733,34 @@ def compare_raster_grids(candidate: dict[str, Any], reference: dict[str, Any]) -
 
     candidate_crs = candidate.get("crs")
     reference_crs = reference.get("crs")
+    candidate_bounds = candidate.get("bounds")
+    reference_bounds = reference.get("bounds")
+    candidate_width, candidate_height = candidate.get("width"), candidate.get("height")
+    reference_width, reference_height = reference.get("width"), reference.get("height")
+    bounds_overlap = None
+    if (isinstance(candidate_bounds, list) and len(candidate_bounds) == 4
+            and isinstance(reference_bounds, list) and len(reference_bounds) == 4
+            and all(isinstance(value, (int, float)) and math.isfinite(value)
+                    for value in candidate_bounds + reference_bounds)):
+        left = max(candidate_bounds[0], reference_bounds[0])
+        bottom = max(candidate_bounds[1], reference_bounds[1])
+        right = min(candidate_bounds[2], reference_bounds[2])
+        top = min(candidate_bounds[3], reference_bounds[3])
+        bounds_overlap = {
+            "intersects": right > left and top > bottom,
+            "bounds": [left, bottom, right, top] if right > left and top > bottom else None,
+        }
     base = {
         "candidate_crs": candidate_crs,
         "reference_crs": reference_crs,
         "candidate_resolution": candidate.get("resolution"),
         "reference_resolution": reference.get("resolution"),
+        "candidate_dimensions": {"width": candidate_width, "height": candidate_height},
+        "reference_dimensions": {"width": reference_width, "height": reference_height},
+        "same_dimensions": candidate_width == reference_width and candidate_height == reference_height,
+        "candidate_bounds": candidate_bounds,
+        "reference_bounds": reference_bounds,
+        "bounds_overlap": bounds_overlap,
         "candidate_transform": candidate.get("transform"),
         "reference_transform": reference.get("transform"),
     }
