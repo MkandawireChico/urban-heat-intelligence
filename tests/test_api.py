@@ -1632,6 +1632,16 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     assert comparison["comparisons"][0]["dataset_id"] == "grid-reference-worldpop"
     assert comparison["comparisons"][0]["status"] == "resampling_required"
     assert comparison["comparisons"][0]["grid_aligned"] is False
+    evidence = comparison["comparisons"][0]["validation_evidence"]
+    assert evidence["evidence_status"] == "screening_evidence_only"
+    assert evidence["approval_granted"] is False
+    assert evidence["candidate"]["sha256"] == hashlib.sha256(
+        _tiny_geotiff_bytes(resolution=10.0, fill_value=0.25)
+    ).hexdigest()
+    evidence_digest = evidence.pop("evidence_sha256")
+    assert evidence_digest == hashlib.sha256(
+        json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
 
 
 def test_artifact_grid_comparison_excludes_rasters_with_different_boundary_hash(monkeypatch, tmp_path) -> None:
