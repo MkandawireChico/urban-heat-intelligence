@@ -1757,7 +1757,8 @@ async def intake_data_artifact(
         "file_size_bytes": len(raw), "sha256": inspection["sha256"],
         "source_name": source_name.strip(), "source_url": source_url,
         "licence": licence.strip(), "source_version": source_version.strip(),
-        "intended_use": intended_use.strip(), "profile": profile,\n        "profile_report": profile_report, "inspection": inspection,
+        "intended_use": intended_use.strip(), "profile": profile,
+        "profile_report": profile_report, "inspection": inspection,
         "inspected_at_utc": datetime.now(UTC).isoformat(),
         "intake_status": "uploaded_pending_review", "catalogue_promoted": False,
     }
@@ -1779,7 +1780,8 @@ async def intake_data_artifact(
         temporary_file = None
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=ARTIFACT_INTAKE_PATH, prefix=".manifest-", delete=False) as handle:
             temporary_manifest = Path(handle.name)
-            handle.write(json.dumps(manifest, indent=2) + "\n")
+            handle.write(json.dumps(manifest, indent=2) + "
+")
             handle.flush()
             os.fsync(handle.fileno())
         with manifest_path.open("x", encoding="utf-8") as handle:
@@ -1808,7 +1810,8 @@ async def intake_data_artifact(
             temporary_manifest.unlink(missing_ok=True)
     return {
         **manifest, "stored_bytes_verified": True,
-        "decision_gate": "hold" if inspection["decision_gate"] == "hold" or profile_report["status"] == "hold" else "review_required",\n        "profile_report": profile_report,
+        "decision_gate": "hold" if inspection["decision_gate"] == "hold" or profile_report["status"] == "hold" else "review_required",
+        "profile_report": profile_report,
         "limitations": [
             "CSV checks cover encoding, headers, row widths and blank cells only; units, keys, missing-value codes and geographic joins need dataset-specific review.",
             "TIFF acceptance checks the container signature only. Raster dimensions, CRS, transform, bands, scale, NoData and pixel values have not been inspected.",
@@ -1980,7 +1983,8 @@ async def intake_geojson(
             prefix=".manifest-", suffix=".tmp", delete=False
         ) as handle:
             temporary_manifest = Path(handle.name)
-            handle.write(json.dumps(manifest, indent=2) + "\n")
+            handle.write(json.dumps(manifest, indent=2) + "
+")
             handle.flush()
             os.fsync(handle.fileno())
         with metadata_path.open("x", encoding="utf-8") as handle:
