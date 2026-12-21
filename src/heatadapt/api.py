@@ -1712,6 +1712,13 @@ async def intake_data_artifact(
     platform: Annotated[str, Form()] = "",
     qa_assets: Annotated[str, Form()] = "",
     stac_collection: Annotated[str, Form()] = "",
+    index_definition: Annotated[str, Form()] = "",
+    red_asset: Annotated[str, Form()] = "",
+    nir_asset: Annotated[str, Form()] = "",
+    cloud_mask_asset: Annotated[str, Form()] = "",
+    classification_year: Annotated[str, Form()] = "",
+    worldcover_version: Annotated[str, Form()] = "",
+    class_scheme: Annotated[str, Form()] = "",
 ) -> dict[str, Any]:
     """Store a CSV or TIFF candidate with dataset-specific structural checks."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
@@ -1739,7 +1746,7 @@ async def intake_data_artifact(
                 "band_asset": band_asset, "units": units, "nodata_value": nodata_value,
                 "boundary_sha256": boundary_sha256, "population_type": population_type,
                 "scene_id": scene_id, "acquired_at": acquired_at, "platform": platform,
-                "qa_assets": qa_assets, "stac_collection": stac_collection,
+                "qa_assets": qa_assets, "stac_collection": stac_collection,\n                "index_definition": index_definition, "red_asset": red_asset,\n                "nir_asset": nir_asset, "cloud_mask_asset": cloud_mask_asset,\n                "classification_year": classification_year,\n                "worldcover_version": worldcover_version, "class_scheme": class_scheme,
             },
             inspection,
         )
