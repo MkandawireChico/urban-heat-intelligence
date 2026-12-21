@@ -37,7 +37,7 @@ The publishable key is designed for browser exposure. Never put a Supabase secre
 5. Never grant roles from the browser, `user_metadata`, a user-editable profile, or an unverified request field.
 6. Revoke roles by removing them from `app_metadata.heatadapt_roles` through the same trusted administrative process.
 
-Supabase's Auth Admin API supports updating `app_metadata` through `auth.admin.updateUserById`. This requires a server-side admin client with a secret/service credential. Keep such credentials in a protected administrative service or operator environment. Do not add them to this repository, the Vite build, or the public API runtime merely to support ordinary authentication.
+Supabase's Auth Admin API supports updating `app_metadata` through `auth.admin.updateUserById`. This requires a server-side admin client with a secret/service credential. Keep such credentials in a protected administrative service or operator environment. Do not add them to this repository, the Vite build, browser storage or client bundle. The protected API runtime uses a service-role credential only for the administrator endpoints described below.
 
 ## Runtime behaviour
 
@@ -54,7 +54,7 @@ Supabase's Auth Admin API supports updating `app_metadata` through `auth.admin.u
 
 - The frontend sign-in control currently supports email and password. Enable and configure this provider in Supabase Auth before expecting password sign-in to work.
 - No account or reviewer role has been created or modified by this code change.
-- The repository does not contain an administrative role-grant interface.
+- The repository includes a platform-admin role management interface at `/admin/reviewers`; access requires a separately provisioned `platform_admin` role.
 - Review event storage still uses filesystem writes and a process-local lock. Multi-worker production deployment needs durable transactional review storage before the audit workflow is treated as production-grade.
 - The current API performs a network verification request for every protected operation. This favours current revocation and role state over latency.
 
@@ -77,7 +77,7 @@ Platform administrators can:
 - Revoke all artifact-review roles by saving an empty role selection.
 - Review the role-change audit hash chain.
 
-The interface currently displays the first 100 accounts. Use API pagination for larger user directories. Role changes preserve unrelated `app_metadata` values. An administrator cannot change their own artifact-review roles through this endpoint. The `platform_admin` role is not assignable or revocable from this workspace; provision platform administrators separately through a trusted Supabase administrative process.
+The interface currently displays the first 100 accounts. Use API pagination for larger user directories. Role changes preserve unrelated `app_metadata` values. An administrator cannot change their own artifact-review roles through this endpoint. The `platform_admin` role is not assignable or revocable from this workspace; provision the first platform administrator separately through a trusted Supabase administrative process. The platform-admin account then manages only artifact reviewer and approver roles for other users.
 
 Each successful role change appends an audit event with actor UUID, target UUID, previous roles, new roles, timestamp and previous-event hash. The API checks the chain before accepting a new role change. The hash chain detects accidental or unauthorized edits to stored events, but it is not an external signature, immutable storage guarantee or protection against an attacker with write access to the API filesystem.
 
