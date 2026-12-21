@@ -1225,3 +1225,33 @@ def test_worldpop_profile_holds_when_declared_resolution_disagrees_with_raster(m
     report = response.json()["profile_report"]
     assert report["status"] == "hold"
     assert any(item["check"] == "declared_spatial_resolution" and item["status"] == "fail" for item in report["checks"])
+
+
+def test_worldpop_raster_profile_holds_for_missing_crs_and_multiple_bands(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldpop-invalid-grid",
+            "source_name": "WorldPop",
+            "source_url": "https://example.org/population.tif",
+            "licence": "CC BY 4.0",
+            "source_version": "Global2 R2025A",
+            "intended_use": "Population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
+            "boundary_sha256": "c" * 64,
+        },
+        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0, count=2, crs=None), "image/tiff")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    failed = {item["check"] for item in report["checks"] if item["status"] == "fail"}
+    assert "valid_crs" in failed
+    assert "single_population_band" in failed
