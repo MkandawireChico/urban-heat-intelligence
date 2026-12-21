@@ -820,7 +820,6 @@ def compare_raster_validity_support(candidate_raw: bytes, reference_raw: bytes) 
     """Compare finite, non-NoData support on the shared native grid; never compare values."""
     import numpy as np
     from rasterio.io import MemoryFile
-    from rasterio.windows import Window
 
     with MemoryFile(candidate_raw) as candidate_memory, MemoryFile(reference_raw) as reference_memory:
         with candidate_memory.open() as candidate, reference_memory.open() as reference:
@@ -851,8 +850,6 @@ def compare_raster_validity_support(candidate_raw: bytes, reference_raw: bytes) 
                 return {"status": "hold_overlap_window_limit",
                         "overlap_pixel_count": max(0, width) * max(0, height),
                         "limit_pixels": 20_000_000}
-            candidate_window = Window(candidate_col, candidate_row, width, height)
-            reference_window = Window(reference_col, reference_row, width, height)
             candidate_valid = reference_valid = both_valid = either_valid = 0
             for row_offset in range(0, height, 512):
                 rows = min(512, height - row_offset)
