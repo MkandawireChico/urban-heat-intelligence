@@ -17,11 +17,13 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 });
 
 export type ArtifactRole = "artifact_reviewer" | "artifact_approver";
+export type PlatformRole = ArtifactRole | "platform_admin";
 
 type AuthContextValue = {
   session: Session | null;
   user: User | null;
   roles: ArtifactRole[];
+  isPlatformAdmin: boolean;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -86,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     user,
     roles: readArtifactRoles(user),
+    isPlatformAdmin: Array.isArray(user?.app_metadata?.heatadapt_roles) && user.app_metadata.heatadapt_roles.includes("platform_admin"),
     loading,
     signIn: async (email, password) => {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
