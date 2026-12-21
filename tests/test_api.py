@@ -1017,3 +1017,59 @@ def test_landsat_scene_profile_checks_scene_dates_and_cloud_cover(monkeypatch, t
     failed = {item["check"] for item in report["checks"] if item["status"] == "fail"}
     assert "invalid_acquisition_dates" in failed
     assert "invalid_cloud_cover_percent" in failed
+
+
+def test_landsat_lst_raster_profile_accepts_complete_declarations_as_unverified(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "landsat-lst-raster-profile",
+            "source_name": "Microsoft Planetary Computer",
+            "source_url": "https://example.org/lwir11.tif",
+            "licence": "Landsat Collection 2 terms",
+            "source_version": "Landsat Collection 2 Level-2",
+            "intended_use": "LST processing review",
+            "profile": "landsat_lst_raster",
+            "source_product": "Landsat Collection 2 Level-2",
+            "scene_id": "LC08_L2SP_167071_20251201_20251208_02_T1",
+            "acquired_at": "2025-12-01",
+            "platform": "Landsat 8",
+            "raster_variable": "surface_temperature",
+            "band_asset": "lwir11",
+            "units": "scaled_dn",
+            "qa_assets": "qa_pixel, qa_radsat, st_qa",
+            "boundary_sha256": "b" * 64,
+        },
+        files={"file": ("lwir11.tif", b"II*\x00" + b"\x00" * 8, "image/tiff")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "review_required"
+    assert "band_asset" in report["unverified_declarations"]
+    assert "qa_assets" in report["unverified_declarations"]
+    assert response.json()["catalogue_promoted"] is False
+
+
+def test_worldpop_table_profile_accepts_valid_rows_without_imputation(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldpop-table-valid",
+            "source_name": "WorldPop",
+            "source_url": "https://example.org/population.csv",
+            "licence": "CC BY 4.0",
+            "source_version": "Global2 R2025A",
+            "intended_use": "Population table review",
+            "profile": "worldpop_population_table",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "population_type": "total population",
+        },
+        files={"file": ("population.csv", b"area_id,population\nA,10\nB,0\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "review_required"
+    assert all(item["status"] != "fail" for item in report["checks"])
