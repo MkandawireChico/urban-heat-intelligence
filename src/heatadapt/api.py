@@ -1796,6 +1796,7 @@ async def intake_geojson(
     temporary_file: Path | None = None
     temporary_manifest: Path | None = None
     stored_created = False
+    metadata_created = False
     try:
         with tempfile.NamedTemporaryFile(
             mode="wb", dir=INTAKE_STORAGE_PATH, prefix=".intake-", suffix=".tmp", delete=False
@@ -1822,6 +1823,7 @@ async def intake_geojson(
             handle.flush()
             os.fsync(handle.fileno())
         with metadata_path.open("x", encoding="utf-8") as handle:
+            metadata_created = True
             handle.write(temporary_manifest.read_text(encoding="utf-8"))
             handle.flush()
             os.fsync(handle.fileno())
@@ -1840,7 +1842,8 @@ async def intake_geojson(
             temporary_manifest.unlink(missing_ok=True)
         if stored_created:
             stored_path.unlink(missing_ok=True)
-        metadata_path.unlink(missing_ok=True)
+        if metadata_created:
+            metadata_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=500,
             detail="Unable to persist and verify the intake record",
