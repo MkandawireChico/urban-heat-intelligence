@@ -804,9 +804,13 @@ def compare_raster_grids(candidate: dict[str, Any], reference: dict[str, Any]) -
     column_aligned = abs(column_shift - round(column_shift)) <= 1e-6
     row_aligned = abs(row_shift - round(row_shift)) <= 1e-6
     if column_aligned and row_aligned:
-        return {**base, "status": "grid_aligned", "grid_aligned": True,
+        no_overlap = bounds_overlap is not None and not bounds_overlap["intersects"]
+        return {**base, "status": "grid_aligned_no_overlap" if no_overlap else "grid_aligned",
+                "grid_aligned": True, "spatial_overlap": not no_overlap,
                 "origin_offset_pixels": {"columns": round(column_shift), "rows": round(row_shift)},
-                "action": "Grid cell geometry is aligned. Compare masks, valid-data support and semantics before combining values."}
+                "action": ("The pixel lattice is aligned, but raster extents do not overlap."
+                           if no_overlap else
+                           "Grid cell geometry is aligned. Compare masks, valid-data support and semantics before combining values.")}
     return {**base, "status": "origin_mismatch", "grid_aligned": False,
             "origin_offset_pixels": {"columns": column_shift, "rows": row_shift},
             "action": "Snap or resample to a documented common grid before cell-wise comparison."}
