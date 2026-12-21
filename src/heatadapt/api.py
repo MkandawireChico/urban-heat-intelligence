@@ -6,10 +6,8 @@ assessments use explicit analyst-supplied evidence and do not invent measurement
 
 from __future__ import annotations
 
-import base64
 import csv
 import hashlib
-import hmac
 import io
 import math
 import json
@@ -22,7 +20,9 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -535,49 +535,77 @@ class UnifiedQualityAssessmentRequest(BaseModel):
 
 
 
-def _artifact_identity_from_authorization(
+def _supabase_identity_from_authorization(
     authorization: str | None, *, required: bool = True
 ) -> dict[str, Any] | None:
-    """Verify a short-lived HS256 identity token issued by the trusted deployment operator."""
+    """Verify a Supabase access token against the project's Auth user endpoint."""
     if not authorization:
         if required:
-            raise HTTPException(status_code=401, detail="An authenticated identity token is required")
+            raise HTTPException(status_code=401, detail="Sign in with the project Supabase account first")
         return None
     if not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Use a Bearer identity token")
-    secret = os.getenv("HEATADAPT_REVIEWER_TOKEN_SECRET", "")
-    if len(secret) < 32:
-        raise HTTPException(status_code=503, detail="Reviewer identity authentication is not configured")
-    token = authorization[7:].strip()
-    parts = token.split(".")
-    if len(parts) != 3:
-        raise HTTPException(status_code=401, detail="Identity token is malformed")
+        raise HTTPException(status_code=401, detail="Use a Supabase Bearer access token")
+    access_token = authorization[7:].strip()
+    if not access_token or len(access_token) > 8192:
+        raise HTTPException(status_code=401, detail="Supabase access token is malformed")
+
+    project_url = os.getenv(
+        "HEATADAPT_SUPABASE_URL", "https://vkpurosmomfwuegsjfsz.supabase.co"
+    ).rstrip("/")
+    publishable_key = os.getenv(
+        "HEATADAPT_SUPABASE_PUBLISHABLE_KEY",
+        "sb_publishable_RGf6r7Qi3KQmki0VkCjHfA_wA56RYbw",
+    )
+    parsed = urlparse(project_url)
+    if parsed.scheme != "https" or not parsed.netloc or not publishable_key.startswith("sb_publishable_"):
+        raise HTTPException(status_code=503, detail="Supabase Auth verification is not configured")
+
+    request = Request(
+        f"{project_url}/auth/v1/user",
+        headers={
+            "apikey": publishable_key,
+            "Authorization": f"Bearer {access_token}",
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
     try:
-        header_raw, payload_raw, signature = parts
-        decode = lambda value: base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
-        header = json.loads(decode(header_raw))
-        claims = json.loads(decode(payload_raw))
-        signed = f"{header_raw}.{payload_raw}".encode("ascii")
-        expected = base64.urlsafe_b64encode(
-            hmac.new(secret.encode("utf-8"), signed, hashlib.sha256).digest()
-        ).rstrip(b"=").decode("ascii")
-        if not hmac.compare_digest(signature, expected):
-            raise ValueError("Invalid signature")
-        now = int(datetime.now(UTC).timestamp())
-        subject = claims.get("sub")
-        roles = claims.get("roles")
-        if (header != {"alg": "HS256", "typ": "JWT"}
-                or claims.get("aud") != "urban-heat-intelligence-review"
-                or not isinstance(subject, str) or not re.fullmatch(r"[A-Za-z0-9._@-]{2,200}", subject)
-                or not isinstance(roles, list)
-                or any(role not in {"artifact_reviewer", "artifact_approver"} for role in roles)
-                or not isinstance(claims.get("exp"), int) or claims["exp"] <= now
-                or not isinstance(claims.get("iat"), int) or claims["iat"] > now + 60
-                or claims["exp"] - claims["iat"] > 86400 or claims["exp"] <= claims["iat"]):
-            raise ValueError("Invalid identity claims")
-        return {"subject": subject, "roles": sorted(set(roles)), "expires_at": claims["exp"]}
-    except (ValueError, TypeError, KeyError, json.JSONDecodeError, UnicodeDecodeError) as error:
-        raise HTTPException(status_code=401, detail="Identity token is invalid or expired") from error
+        with urlopen(request, timeout=8) as response:
+            user = json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        if error.code in {400, 401, 403}:
+            raise HTTPException(status_code=401, detail="Supabase session is invalid, expired or revoked") from error
+        raise HTTPException(status_code=503, detail="Supabase Auth could not verify the session") from error
+    except (URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=503, detail="Supabase Auth verification is temporarily unavailable") from error
+
+    if not isinstance(user, dict) or user.get("is_anonymous") is True:
+        raise HTTPException(status_code=401, detail="A registered Supabase account is required")
+    subject = user.get("id")
+    try:
+        uuid.UUID(subject)
+    except (ValueError, TypeError, AttributeError) as error:
+        raise HTTPException(status_code=401, detail="Supabase returned an invalid account identity") from error
+
+    banned_until = user.get("banned_until")
+    if isinstance(banned_until, str) and banned_until:
+        try:
+            if datetime.fromisoformat(banned_until.replace("Z", "+00:00")) > datetime.now(UTC):
+                raise HTTPException(status_code=401, detail="This Supabase account is suspended")
+        except ValueError as error:
+            raise HTTPException(status_code=401, detail="Supabase account status is invalid") from error
+
+    app_metadata = user.get("app_metadata")
+    app_metadata = app_metadata if isinstance(app_metadata, dict) else {}
+    configured_roles = app_metadata.get("heatadapt_roles", [])
+    allowed_roles = {"artifact_reviewer", "artifact_approver"}
+    if not isinstance(configured_roles, list) or any(
+        not isinstance(role, str) or role not in allowed_roles for role in configured_roles
+    ):
+        raise HTTPException(status_code=403, detail="Supabase reviewer role metadata is invalid")
+    return {"subject": str(subject), "roles": sorted(set(configured_roles))}
+
+
 
 
 class ArtifactReviewRequest(BaseModel):
@@ -1813,7 +1841,7 @@ def create_artifact_review(
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     """Append a role-authorized decision tied to exact artifact and evidence hashes."""
-    principal = _artifact_identity_from_authorization(authorization)
+    principal = _supabase_identity_from_authorization(authorization)
     assert principal is not None
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
         raise HTTPException(status_code=422, detail="Invalid dataset_id")
@@ -1972,7 +2000,7 @@ async def intake_data_artifact(
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     """Store a CSV or TIFF candidate with dataset-specific structural checks."""
-    uploader = _artifact_identity_from_authorization(authorization, required=False)
+    uploader = _supabase_identity_from_authorization(authorization, required=False)
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
         raise HTTPException(status_code=422, detail="Invalid dataset_id")
     parsed_url = urlparse(source_url)
