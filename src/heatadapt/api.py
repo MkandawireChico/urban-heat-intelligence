@@ -1738,6 +1738,14 @@ async def intake_data_artifact(
         raise HTTPException(status_code=413, detail="Artifact upload exceeds the 50 MiB limit")
     try:
         inspection = inspect_artifact(raw, suffix)
+        active_boundary_geojson = None
+        active_boundary_sha256 = None
+        if profile.endswith("_raster"):
+            boundary_response = get_boundary()
+            boundary_path = get_boundary_path()
+            if boundary_response.status == "available" and boundary_response.geojson is not None and boundary_path.is_file():
+                active_boundary_geojson = boundary_response.geojson
+                active_boundary_sha256 = _file_sha256(boundary_path)
         profile_report = validate_dataset_profile(
             raw, suffix, profile,
             {
@@ -1753,6 +1761,8 @@ async def intake_data_artifact(
                 "worldcover_version": worldcover_version, "class_scheme": class_scheme,
             },
             inspection,
+            boundary_geojson=active_boundary_geojson,
+            active_boundary_sha256=active_boundary_sha256,
         )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=f"Artifact inspection failed: {error}") from error
