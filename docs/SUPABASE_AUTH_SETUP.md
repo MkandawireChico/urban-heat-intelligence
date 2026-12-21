@@ -21,6 +21,7 @@ API service environment:
 
 - `HEATADAPT_SUPABASE_URL=https://vkpurosmomfwuegsjfsz.supabase.co`
 - `HEATADAPT_SUPABASE_PUBLISHABLE_KEY`: the same publishable key
+- `HEATADAPT_SUPABASE_SERVICE_ROLE_KEY`: a Supabase service-role credential, stored only in the protected API runtime, required only for administrator role management
 
 The publishable key is designed for browser exposure. Never put a Supabase secret key or legacy service-role key in a `VITE_*` variable.
 
@@ -62,3 +63,26 @@ Supabase's Auth Admin API supports updating `app_metadata` through `auth.admin.u
 - [Supabase Auth getUser](https://supabase.com/docs/reference/javascript/auth-getuser)
 - [Supabase JWT guidance](https://supabase.com/docs/guides/auth/jwts)
 - [Supabase Auth Admin updateUserById](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid)
+
+
+## Administrator-controlled reviewer roles
+
+The administration workspace is available at `/admin/reviewers` only to accounts whose trusted `app_metadata.heatadapt_roles` includes `platform_admin`. The API enforces the same role independently of the frontend route.
+
+The API service needs `HEATADAPT_SUPABASE_SERVICE_ROLE_KEY` to call the Supabase Auth Admin API. This credential must be stored as a protected server environment secret. Never add the value to GitHub source files, frontend environment variables, client bundles, browser storage, or user-visible responses. The existing publishable key is not sufficient for administrative changes.
+
+Platform administrators can:
+- List registered accounts returned by the Supabase Admin API.
+- Assign `artifact_reviewer`, `artifact_approver`, both roles, or no roles.
+- Revoke all artifact-review roles by saving an empty role selection.
+- Review the role-change audit hash chain.
+
+The interface currently displays the first 100 accounts. Use API pagination for larger user directories. Role changes preserve unrelated `app_metadata` values. An administrator cannot change their own artifact-review roles through this endpoint. The `platform_admin` role is not assignable or revocable from this workspace; provision platform administrators separately through a trusted Supabase administrative process.
+
+Each successful role change appends an audit event with actor UUID, target UUID, previous roles, new roles, timestamp and previous-event hash. The API checks the chain before accepting a new role change. The hash chain detects accidental or unauthorized edits to stored events, but it is not an external signature, immutable storage guarantee or protection against an attacker with write access to the API filesystem.
+
+Operational limits:
+- The role audit file uses local filesystem storage and a process-local lock. Multi-worker deployment needs a transactional database-backed audit store.
+- Role updates are performed through Supabase Auth Admin and require the service-role credential. If the credential is absent or rejected, administration fails closed.
+- Role changes are reflected in newly verified API requests. A browser session should sign out and sign in again to refresh the role display.
+- No existing account has been granted `platform_admin`, `artifact_reviewer` or `artifact_approver` by this code change.
