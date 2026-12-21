@@ -406,13 +406,13 @@ The snapshot status is explicitly `screening_evidence_only`; `approval_granted` 
 
 ## Reviewer sign-off for raster comparison evidence
 
-The artifact intake API provides an append-only reviewer-decision history for each uploaded dataset. Review actions require a short-lived signed identity token issued by the deployment operator:
+The artifact intake API provides an append-only reviewer-decision history for each uploaded dataset. Review actions require an active Supabase Auth access token verified against the project's Auth user endpoint:
 
 - `GET /api/v1/data-intake/artifacts/{dataset_id}/reviews` returns the ordered event history and verifies the event hash chain.
 - `POST /api/v1/data-intake/artifacts/{dataset_id}/reviews` records a decision against one exact stored comparison-evidence SHA-256 and candidate artifact SHA-256.
-- Decisions are `approve_screening_evidence`, `reject_screening_evidence` or `request_revision`. A reason and expected history version are required. The API derives the reviewer subject and roles from the signed token, never from browser-supplied role fields.
+- Decisions are `approve_screening_evidence`, `reject_screening_evidence` or `request_revision`. A reason and expected history version are required. The API derives the reviewer subject and roles from the verified Supabase user record, never from browser-supplied role fields.
 - `artifact_reviewer` accounts can reject evidence or request revision. `artifact_approver` accounts can approve, reject or request revision. Approval requires an approver role.
-- The uploader identity is captured from the same signed token when present. Review actions are blocked for legacy or anonymous uploads without a verified submitter. The uploader cannot review their own artifact.
+- The uploader identity is captured from the verified Supabase user record when a session is present. Review actions are blocked for legacy or anonymous uploads without a verified submitter. The uploader cannot review their own artifact.
 - An approver must differ from the most recent reviewer of the same evidence snapshot. Stale review versions remain rejected.
 - A held profile cannot receive an approval disposition. Missing, changed or mismatched artifact bytes and stale evidence snapshots are rejected.
 - Each event records the authenticated subject, resolved roles, verified-identity flag, timestamp, decision, rationale, candidate/reference hashes, intended use, previous event hash and its own event hash. Event files are created exclusively and are not overwritten.
