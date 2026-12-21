@@ -371,3 +371,20 @@ The API transforms validated WGS84 boundary geometries into the raster CRS and r
 Grid checks also require a finite, non-degenerate affine transform and a north-up, unrotated, square-pixel grid. Landsat LST and Sentinel-2 NDVI require projected metre grids and are screened against 30 m and 10 m resolution respectively. Native WorldPop and ESA WorldCover grids are allowed to use geographic CRS. For geographic grids, approximate horizontal and vertical pixel sizes in metres are calculated geodesically at the raster centre. WorldPop is compared with its declared 100 m or 1 km nominal resolution, and WorldCover with 10 m, using a 15% tolerance to account for geographic grid scale variation. Projected grids use tighter product-specific tolerances.
 
 The value checks read only band 1 cells whose centres fall inside the active boundary, using bounded 512 by 512 windows. They do not validate all bands, scale/offset calibration, QA masks, source scene identity, exact alignment with another dataset, or a valid ward/planning-area crosswalk. A valid-pixel count is not a measure of population or land area. These checks do not authorize administrative rankings or publication. Rasters remain pending independent review.
+
+
+## Cross-dataset raster grid compatibility
+
+When a dataset-specific raster is uploaded, the API compares its CRS and affine grid with up to 25 previously stored raster artifacts. A reference is eligible only when its stored bytes still match its SHA-256, its intake profile records a passed active-boundary checksum check, and the checksum matches the candidate's active study boundary.
+
+Comparison outcomes are deliberately distinct:
+
+- `grid_aligned`: equivalent CRS and pixel vectors, with origins separated by whole pixel offsets.
+- `resampling_required`: same CRS but different pixel vectors or pixel size.
+- `origin_mismatch`: same CRS and pixel vectors, but origins do not fall on the same pixel lattice.
+- `reprojection_required`: different CRSs.
+- `hold_*`: missing or invalid CRS/transform metadata.
+
+The result records both CRS values, pixel resolutions, affine transforms, origin offsets when relevant, and the next required preparation step. The API does not reproject, resample, snap, aggregate or combine raster values. Different native resolutions are not treated as a failed source dataset; they require an explicit target grid and resampling method before cell-wise analysis.
+
+Grid alignment alone does not establish equivalent units, temporal comparability, matching NoData masks, calibration, pixel semantics or scientific validity. The comparison is a preparation gate, not permission to combine indicators.
