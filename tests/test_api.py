@@ -964,6 +964,7 @@ def test_artifact_intake_rejects_non_tiff_raster_candidate(monkeypatch, tmp_path
 
 
 def test_worldpop_raster_profile_requires_release_grid_and_boundary_provenance(monkeypatch, tmp_path) -> None:
+    _install_test_boundary(monkeypatch, tmp_path, "b" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
         "/api/v1/data-intake/artifacts",
@@ -1045,6 +1046,7 @@ def test_landsat_scene_profile_checks_scene_dates_and_cloud_cover(monkeypatch, t
 
 
 def test_landsat_lst_raster_profile_accepts_complete_declarations_as_unverified(monkeypatch, tmp_path) -> None:
+    _install_test_boundary(monkeypatch, tmp_path, "b" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
         "/api/v1/data-intake/artifacts",
@@ -1150,6 +1152,7 @@ def test_worldcover_class_table_profile_rejects_unknown_class_code(monkeypatch, 
 
 
 def test_worldcover_raster_profile_requires_historical_release_metadata(monkeypatch, tmp_path) -> None:
+    _install_test_boundary(monkeypatch, tmp_path, "b" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
         "/api/v1/data-intake/artifacts",
@@ -1336,3 +1339,19 @@ def test_raster_alignment_holds_when_boundary_is_outside_raster_extent() -> None
     )
     assert report["status"] == "hold"
     assert any(item["check"] == "study_boundary_extent_overlap" and item["status"] == "fail" for item in report["checks"])
+
+
+def _install_test_boundary(monkeypatch, tmp_path, checksum: str) -> None:
+    """Provide a validated study-boundary response and matching active file hash."""
+    from types import SimpleNamespace
+
+    boundary_path = tmp_path / "active-boundary.geojson"
+    boundary_path.write_text("test boundary bytes", encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.get_boundary_path", lambda: boundary_path)
+    monkeypatch.setattr("heatadapt.api._file_sha256", lambda path: checksum)
+    monkeypatch.setattr(
+        "heatadapt.api.get_boundary",
+        lambda: SimpleNamespace(
+            status="available", geojson=_boundary_geojson_for_test()
+        ),
+    )
