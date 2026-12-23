@@ -6,10 +6,10 @@
     "source_url": "https://www.usgs.gov/landsat-missions/landsat-collection-2-level-2-science-products",
     "licence": "USGS no-cost open data policy; cite Landsat 8-9 OLI/TIRS Collection 2 Level-2 DOI 10.5066/P9OGBGM6",
     "spatial_resolution": "30 m delivered grid for Level-2 surface temperature; native thermal measurement resolution is coarser and product is resampled",
-    "temporal_coverage": "Five candidate scenes discovered and downloaded locally for 2025-09-14 through 2025-11-01; first scene asset checksums and raster alignment validated; remaining four scenes await checksum and raster validation; pixel QA and study-area coverage pending",
+    "temporal_coverage": "Five Landsat 8/9 L2SP scenes downloaded locally for 2025-09-14 through 2025-11-01; all required asset checksums, MTL product levels and within-scene raster alignment validated locally; pixel QA and exact study-area coverage pending",
     "intended_use": "Historical land-surface temperature patterns and optical indicators after QA masking",
     "limitations": "Scene cloud cover is whole-scene metadata, not Blantyre pixel cloud fraction. Require L2SP, QA_PIXEL, QA_RADSAT and ST_QA screening. Surface temperature is not near-surface air temperature, indoor temperature, personal exposure or clinical heat risk. Search uses a provisional 2018 World Bank bounding box, not a confirmed current legal/planning boundary.",
-    "status": "five_scenes_downloaded_first_scene_validated_remaining_four_pending_validation"
+    "status": "five_scenes_downloaded_and_asset_integrity_mtl_and_raster_alignment_validated_locally_pixel_qa_pending"
   },
   {
     "dataset_id": "sentinel-2-level-2a",
