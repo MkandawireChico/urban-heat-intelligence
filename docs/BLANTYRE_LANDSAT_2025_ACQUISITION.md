@@ -79,4 +79,16 @@ Live STAC discovery was run locally on 2026-12-23. It returned five candidate sc
 
 All five records contain the required `lwir11`, `qa_pixel`, `qa_radsat`, `qa` and `mtl.json` assets. The downloader now saves and checksums the MTL JSON alongside the four TIFF assets. The STAC processing-level property was null, but each USGS product identifier contains the `L2SP` token. The selector uses this token as a fallback. Confirm L2SP from downloaded MTL metadata before processing.
 
-No scene assets have been downloaded or pixel-level quality-screened. The discovery result is not a validated LST dataset. The provisional World Bank bounding-box limitation still applies.
+### First-scene acquisition result (2026-12-23)
+
+The user downloaded the first selected scene locally:
+
+`LC09_L2SP_167071_20250914_02_T1`
+
+The five expected assets are present: `lwir11.tif`, `qa_pixel.tif`, `qa_radsat.tif`, `st_qa.tif` and `mtl.json`. The user verified all five SHA-256 values against `scene_metadata.json`. MTL confirms processing level `L2SP`; product generation timestamp reported by the local validation was `2025-09-15T19:48:14Z`.
+
+All four rasters share dimensions 7701 × 7811, CRS EPSG:32636 and matching bounds. The first thermal asset is 71,401,500 bytes with SHA-256 `be578788d3ebdad0b2a481a9473ab5457fe04613074321ead9ce369dd4576892`. Full per-asset hashes are retained in the local `scene_metadata.json`.
+
+Four of the five candidate scenes remain to be downloaded. Pixel-level QA, actual footprint bounds, valid-pixel fraction over the study polygon and study-area coverage have not yet been assessed. The local binary assets are not committed to Git.
+
+The discovery result and one validated scene do not yet constitute a complete validated LST dataset. The provisional World Bank bounding-box limitation still applies.
