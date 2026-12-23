@@ -8,7 +8,7 @@
 - Acquisition window: 1 September 2025 to 30 November 2025 inclusive.
 - Scene cloud cover: no more than 20%.
 - Required processing level: `L2SP` (surface reflectance and surface temperature).
-- Required STAC assets for the existing UHI temperature pipeline: `lwir11`, `qa_pixel`, `qa_radsat`, `qa`. The STAC `qa` asset is ST_QA uncertainty and is stored locally as `st_qa.tif`.
+- Required raster assets for the UHI temperature pipeline: `lwir11`, `qa_pixel`, `qa_radsat`, `qa`. The STAC `qa` asset is ST_QA uncertainty and is stored locally as `st_qa.tif`. The downloader also retains `mtl.json` so the delivered product ID and processing metadata can be checked locally.
 - USGS dataset DOI: https://doi.org/10.5066/P9OGBGM6
 - USGS product documentation: https://www.usgs.gov/landsat-missions/landsat-collection-2-level-2-science-products
 
@@ -77,6 +77,6 @@ Live STAC discovery was run locally on 2026-12-23. It returned five candidate sc
 | `LC08_L2SP_167071_20250922_02_T1` | 2025-09-22 | Landsat 8 | 0.10% |
 | `LC09_L2SP_167071_20250914_02_T1` | 2025-09-14 | Landsat 9 | 0.71% |
 
-All five records contain the required `lwir11`, `qa_pixel`, `qa_radsat` and `qa` assets. The STAC processing-level property was null, but each USGS product identifier contains the `L2SP` token. The selector uses this token as a fallback. Confirm L2SP from downloaded MTL metadata before processing.
+All five records contain the required `lwir11`, `qa_pixel`, `qa_radsat`, `qa` and `mtl.json` assets. The downloader now saves and checksums the MTL JSON alongside the four TIFF assets. The STAC processing-level property was null, but each USGS product identifier contains the `L2SP` token. The selector uses this token as a fallback. Confirm L2SP from downloaded MTL metadata before processing.
 
 No scene assets have been downloaded or pixel-level quality-screened. The discovery result is not a validated LST dataset. The provisional World Bank bounding-box limitation still applies.
