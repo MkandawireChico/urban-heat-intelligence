@@ -30,6 +30,14 @@ def _is_tiff(payload: bytes) -> bool:
     return payload.startswith((b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"))
 
 
+def _progress(message: str) -> None:
+    """Write optional progress without failing a download if the output pipe closes."""
+    try:
+        print(message, file=sys.stderr, flush=True)
+    except BrokenPipeError:
+        pass
+
+
 def download_landsat_scene_assets(
     scene: dict[str, Any],
     output_dir: str | Path,
@@ -123,17 +131,13 @@ def download_landsat_scene_assets(
                             digest.update(chunk)
                             bytes_downloaded += len(chunk)
                             if expected_bytes:
-                                print(
+                                _progress(
                                     f"  {key}: {bytes_downloaded:,}/{expected_bytes:,} bytes "
-                                    f"({bytes_downloaded / expected_bytes:.0%})",
-                                    file=sys.stderr,
-                                    flush=True,
+                                    f"({bytes_downloaded / expected_bytes:.0%})"
                                 )
                             else:
-                                print(
-                                    f"  {key}: {bytes_downloaded:,} bytes received",
-                                    file=sys.stderr,
-                                    flush=True,
+                                _progress(
+                                    f"  {key}: {bytes_downloaded:,} bytes received"
                                 )
                         temporary_file.flush()
                         os.fsync(temporary_file.fileno())
@@ -161,10 +165,8 @@ def download_landsat_scene_assets(
             if os.path.exists(temporary_name):
                 os.unlink(temporary_name)
 
-        print(
-            f"Finished {key}: {bytes_downloaded:,} bytes, SHA-256 {digest.hexdigest()}",
-            file=sys.stderr,
-            flush=True,
+        _progress(
+            f"Finished {key}: {bytes_downloaded:,} bytes, SHA-256 {digest.hexdigest()}"
         )
         downloaded[key] = {
             "file": filename,
