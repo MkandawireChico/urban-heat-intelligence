@@ -15,9 +15,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
-REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat", "qa")
+REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat", "qa", "mtl.json")
 
-ASSET_FILENAMES = {"qa": "st_qa.tif"}
+ASSET_FILENAMES = {"qa": "st_qa.tif", "mtl.json": "mtl.json"}
 
 
 def _unsigned_href(href: str) -> str:
@@ -92,7 +92,14 @@ def download_landsat_scene_assets(
             raise RuntimeError(f"Download failed for asset {key!r}: HTTP {exc.code}") from exc
         except (URLError, TimeoutError, OSError) as exc:
             raise RuntimeError(f"Download failed for asset {key!r}: {exc}") from exc
-        if not _is_tiff(payload):
+        if key == "mtl.json":
+            try:
+                mtl_document = json.loads(payload.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError("Asset 'mtl.json' did not return valid UTF-8 JSON") from exc
+            if not isinstance(mtl_document, dict):
+                raise ValueError("Asset 'mtl.json' must contain a JSON object")
+        elif not _is_tiff(payload):
             raise ValueError(f"Asset {key!r} did not return a valid TIFF signature")
 
         filename = ASSET_FILENAMES.get(key, f"{key}.tif")
@@ -173,7 +180,7 @@ def main() -> int:
         "--assets",
         nargs="+",
         default=list(REQUIRED_ASSETS),
-        help="STAC asset keys to download (default: lwir11 qa_pixel qa_radsat qa; qa is saved as st_qa.tif)",
+        help="STAC asset keys to download (default: lwir11 qa_pixel qa_radsat qa mtl.json; qa is saved as st_qa.tif)",
     )
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument("--force", action="store_true")
