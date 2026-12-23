@@ -92,6 +92,7 @@ def download_landsat_scene_assets(
         file_descriptor, temporary_name = tempfile.mkstemp(
             prefix=f".{key}.", suffix=".tmp", dir=destination
         )
+        os.close(file_descriptor)
         digest = hashlib.sha256()
         bytes_downloaded = 0
         signature = b""
@@ -111,7 +112,7 @@ def download_landsat_scene_assets(
                         file=sys.stderr,
                         flush=True,
                     )
-                    with os.fdopen(file_descriptor, "wb") as temporary_file:
+                    with open(temporary_name, "wb") as temporary_file:
                         while True:
                             chunk = response.read(1024 * 1024)
                             if not chunk:
