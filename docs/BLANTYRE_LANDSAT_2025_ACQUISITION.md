@@ -51,14 +51,14 @@ For each reviewed candidate, use the existing downloader:
 heatadapt-download-landsat --scenes data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json --scene-id SCENE_ITEM_ID --output-dir data/raw/landsat
 ```
 
-Then use the existing Landsat processing workflow. It converts ST_B10 to Celsius with the Collection 2 scale and offset, applies QA_PIXEL and QA_RADSAT masks, and screens ST_QA uncertainty. The processing sidecar records asset checksums and pixel support. Scene-level metadata alone is never sufficient for a composite.
+Then use the existing Landsat processing workflow. It converts ST_B10 to Celsius with the Collection 2 scale and offset, applies QA_PIXEL masks and the QA_RADSAT dropped-pixel (bit 9) and terrain-occlusion (bit 11) flags, and screens ST_QA uncertainty. The processing sidecar records asset checksums and pixel support. Scene-level metadata alone is never sufficient for a composite.
 
 ## Quality and interpretation rules
 
 1. Require L2SP, not L2SR. L2SR does not contain a usable surface-temperature retrieval.
 2. Inspect the scene footprint against the actual study polygon when an authoritative geometry is obtained.
 3. Inspect QA_PIXEL cloud, cirrus, dilated cloud, cloud-shadow, snow and fill flags.
-4. Inspect QA_RADSAT Band 10 saturation.
+4. Exclude QA_RADSAT dropped-pixel (bit 9) and terrain-occlusion (bit 11) flags. These are not Band 10 saturation flags.
 5. Apply and document the ST_QA uncertainty threshold.
 6. Report valid-pixel fraction over the study area, not only the scene-wide cloud percentage.
 7. Compare acquisition dates and overpass conditions before compositing.
@@ -105,3 +105,8 @@ The local binary assets and per-asset manifests remain on the user's machine and
 Pixel-level QA_PIXEL cloud/cirrus/shadow/fill screening, QA_RADSAT screening, ST_QA uncertainty screening, exact scene-footprint intersection, valid-pixel fraction over the study polygon and LST outputs remain pending. The current search geometry is the provisional World Bank 2018 bounding box and does not establish exact study-area coverage.
 
 All five scenes are now downloaded and have passed asset-integrity, MTL processing-level and within-scene raster-alignment validation. The complete validated Blantyre LST dataset is not yet ready.
+
+
+### QA_RADSAT interpretation correction
+
+The processor excludes Landsat 8/9 Collection 2 QA_RADSAT bit 9 (dropped pixel) and bit 11 (terrain occlusion). Neither flag represents Band 10 saturation. Other QA_RADSAT bits identify saturation in specific OLI reflective bands; those are not treated as thermal Band 10 saturation flags in this surface-temperature workflow. Reference: [USGS Landsat Collection 2 Quality Assessment Bands](https://www.usgs.gov/landsat-missions/landsat-collection-2-quality-assessment-bands).
