@@ -91,15 +91,17 @@ All four rasters share dimensions 7701 × 7811, CRS EPSG:32636 and matching boun
 
 ### Remaining-scene acquisition result (2026-12-23)
 
-The user subsequently downloaded the other four selected scenes sequentially. The downloader loop completed successfully, and the user confirmed that each scene directory contains all five required assets plus `scene_metadata.json`:
+The user subsequently downloaded the other four selected scenes sequentially. On 2026-12-23, the user ran a local validation across all five scene directories. The corrected validator selected the L2 product section from the nested MTL JSON structure, which contains duplicate L1/L2 product metadata.
 
-- `LC08_L2SP_167071_20250922_02_T1`
-- `LC09_L2SP_167071_20251016_02_T1`
-- `LC08_L2SP_167071_20251024_02_T1`
-- `LC09_L2SP_167071_20251101_02_T1`
+The reported validation passed for all five scenes:
 
-Their asset checksums, MTL product metadata and raster properties have not yet been independently validated. Do not treat directory presence as proof of file integrity.
+- All five directories contain `lwir11.tif`, `qa_pixel.tif`, `qa_radsat.tif`, `st_qa.tif`, `mtl.json` and `scene_metadata.json`.
+- Every downloaded asset SHA-256 checksum matches its corresponding local manifest.
+- MTL confirms `PROCESSING_LEVEL=L2SP` for every scene.
+- All four rasters within each scene share dimensions 7701 × 7811, CRS EPSG:32636 and matching bounds.
 
-Pixel-level QA, actual footprint bounds, valid-pixel fraction over the study polygon and study-area coverage remain pending. The local binary assets are not committed to Git.
+The local binary assets and per-asset manifests remain on the user's machine and are not committed to Git. Per-scene checksum values are retained in the local `scene_metadata.json` files.
 
-All five candidate scenes are now downloaded, but the complete validated LST dataset is not yet ready. The provisional World Bank bounding-box limitation still applies.
+Pixel-level QA_PIXEL cloud/cirrus/shadow/fill screening, QA_RADSAT screening, ST_QA uncertainty screening, exact scene-footprint intersection, valid-pixel fraction over the study polygon and LST outputs remain pending. The current search geometry is the provisional World Bank 2018 bounding box and does not establish exact study-area coverage.
+
+All five scenes are now downloaded and have passed asset-integrity, MTL processing-level and within-scene raster-alignment validation. The complete validated Blantyre LST dataset is not yet ready.
