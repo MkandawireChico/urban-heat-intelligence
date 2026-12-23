@@ -84,45 +84,91 @@ def download_landsat_scene_assets(
             raise ValueError(f"Asset {key!r} must use an HTTPS URL")
         signed_href = planetary_computer.sign(source_href)
         request = Request(signed_href, headers={"User-Agent": "urban-heat-intelligence/0.1"})
-        try:
-            with urlopen(request, timeout=timeout_seconds) as response:
-                payload = response.read()
-                content_type = response.headers.get("Content-Type")
-        except HTTPError as exc:
-            raise RuntimeError(f"Download failed for asset {key!r}: HTTP {exc.code}") from exc
-        except (URLError, TimeoutError, OSError) as exc:
-            raise RuntimeError(f"Download failed for asset {key!r}: {exc}") from exc
-        if key == "mtl.json":
-            try:
-                mtl_document = json.loads(payload.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                raise ValueError("Asset 'mtl.json' did not return valid UTF-8 JSON") from exc
-            if not isinstance(mtl_document, dict):
-                raise ValueError("Asset 'mtl.json' must contain a JSON object")
-        elif not _is_tiff(payload):
-            raise ValueError(f"Asset {key!r} did not return a valid TIFF signature")
-
         filename = ASSET_FILENAMES.get(key, f"{key}.tif")
         target = destination / filename
         if target.exists() and not force:
             raise FileExistsError(f"Asset already exists: {target}")
-        digest = hashlib.sha256(payload).hexdigest()
+
         file_descriptor, temporary_name = tempfile.mkstemp(
             prefix=f".{key}.", suffix=".tmp", dir=destination
         )
+        digest = hashlib.sha256()
+        bytes_downloaded = 0
+        signature = b""
+        content_type = None
+        expected_bytes = None
         try:
-            with os.fdopen(file_descriptor, "wb") as temporary_file:
-                temporary_file.write(payload)
-                temporary_file.flush()
-                os.fsync(temporary_file.fileno())
+            try:
+                with urlopen(request, timeout=timeout_seconds) as response:
+                    content_type = response.headers.get("Content-Type")
+                    content_length = response.headers.get("Content-Length")
+                    if content_length and content_length.isdigit():
+                        expected_bytes = int(content_length)
+                    print(
+                        f"Downloading {key} for {scene_id} "
+                        f"({expected_bytes:,} bytes expected)" if expected_bytes is not None
+                        else f"Downloading {key} for {scene_id} (size unknown)",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    with os.fdopen(file_descriptor, "wb") as temporary_file:
+                        while True:
+                            chunk = response.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            if len(signature) < 4:
+                                signature += chunk[: 4 - len(signature)]
+                            temporary_file.write(chunk)
+                            digest.update(chunk)
+                            bytes_downloaded += len(chunk)
+                            if expected_bytes:
+                                print(
+                                    f"  {key}: {bytes_downloaded:,}/{expected_bytes:,} bytes "
+                                    f"({bytes_downloaded / expected_bytes:.0%})",
+                                    file=sys.stderr,
+                                    flush=True,
+                                )
+                            else:
+                                print(
+                                    f"  {key}: {bytes_downloaded:,} bytes received",
+                                    file=sys.stderr,
+                                    flush=True,
+                                )
+                        temporary_file.flush()
+                        os.fsync(temporary_file.fileno())
+            except HTTPError as exc:
+                raise RuntimeError(f"Download failed for asset {key!r}: HTTP {exc.code}") from exc
+            except (URLError, TimeoutError, OSError) as exc:
+                raise RuntimeError(f"Download failed for asset {key!r}: {exc}") from exc
+
+            if key == "mtl.json":
+                try:
+                    mtl_document = json.loads(
+                        Path(temporary_name).read_text(encoding="utf-8")
+                    )
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise ValueError(
+                        "Asset 'mtl.json' did not return valid UTF-8 JSON"
+                    ) from exc
+                if not isinstance(mtl_document, dict):
+                    raise ValueError("Asset 'mtl.json' must contain a JSON object")
+            elif not _is_tiff(signature):
+                raise ValueError(f"Asset {key!r} did not return a valid TIFF signature")
+
             os.replace(temporary_name, target)
         finally:
             if os.path.exists(temporary_name):
                 os.unlink(temporary_name)
+
+        print(
+            f"Finished {key}: {bytes_downloaded:,} bytes, SHA-256 {digest.hexdigest()}",
+            file=sys.stderr,
+            flush=True,
+        )
         downloaded[key] = {
             "file": filename,
-            "bytes": len(payload),
-            "sha256": digest,
+            "bytes": bytes_downloaded,
+            "sha256": digest.hexdigest(),
             "content_type": content_type,
             "source_url": _unsigned_href(source_href),
         }
