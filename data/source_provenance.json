@@ -104,7 +104,7 @@
       "licence": "USGS no-cost open data policy",
       "discovery_script": "scripts/discover_blantyre_landsat_2025.py",
       "documentation": "docs/BLANTYRE_LANDSAT_2025_ACQUISITION.md",
-      "discovery_status": "one_scene_downloaded_and_asset_validated_locally",
+      "discovery_status": "five_scenes_downloaded_asset_checksums_mtl_and_raster_alignment_validated_locally",
       "scene_count": 5,
       "scene_ids": [
         "LC09_L2SP_167071_20251101_02_T1",
@@ -147,7 +147,7 @@
           "validation": "sha256_match_verified_locally"
         }
       ],
-      "notes": "Five STAC candidate scenes were discovered locally on 2026-12-23 and all five scene directories were subsequently confirmed to contain lwir11.tif, qa_pixel.tif, qa_radsat.tif, st_qa.tif, mtl.json and scene_metadata.json. The first scene LC09_L2SP_167071_20250914_02_T1 has all five asset SHA-256 values matched against its local manifest; MTL confirms L2SP; four rasters share dimensions 7701 x 7811, EPSG:32636 and matching bounds. The remaining four scenes have successful downloader completion and required filenames confirmed, but their per-asset checksums, MTL product details and raster properties have not yet been independently checked. All binary assets remain on the user's local machine and are not committed to Git. Pixel QA, actual footprint bounds, valid-pixel coverage within Blantyre and pixel QA statistics remain pending. Search geometry is the provisional World Bank 2018 bounding box and does not establish exact study-area coverage.",
+      "notes": "Five STAC candidate scenes were discovered and downloaded locally on 2026-12-23. The user independently validated all five scene directories: lwir11.tif, qa_pixel.tif, qa_radsat.tif, st_qa.tif, mtl.json and scene_metadata.json are present; every downloaded asset SHA-256 checksum matches its local manifest; MTL confirms L2SP for every scene; all four rasters within each scene are 7701 x 7811, EPSG:32636 and share matching bounds. The local validation selected the L2 product section from nested MTL JSON because the file contains duplicate L1/L2 product metadata. The local raster binaries and per-asset manifests remain on the user's machine and are not committed to Git. Actual scene footprint intersection with the study polygon, pixel-level cloud/shadow/saturation screening, ST_QA uncertainty screening, valid-pixel coverage over Blantyre and LST outputs remain pending. Search geometry is the provisional World Bank 2018 bounding box and does not establish exact study-area coverage.",
       "discovery_retrieved_date": "2026-12-23",
       "discovery_file": "data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json",
       "discovery_file_sha256": "c44f71ce782940a621ca2b5dacb5ad714a322cf8b3924f061f08749e3a50e351",
@@ -232,24 +232,24 @@
       ],
       "scene_download_status": [
         {
-          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
-          "status": "downloaded_and_asset_checksums_raster_metadata_validated_locally"
-        },
-        {
-          "scene_id": "LC08_L2SP_167071_20250922_02_T1",
-          "status": "downloaded_local_directory_and_required_filenames_confirmed_checksums_and_raster_metadata_validation_pending"
-        },
-        {
-          "scene_id": "LC09_L2SP_167071_20251016_02_T1",
-          "status": "downloaded_local_directory_and_required_filenames_confirmed_checksums_and_raster_metadata_validation_pending"
+          "scene_id": "LC09_L2SP_167071_20251101_02_T1",
+          "status": "downloaded_all_required_assets_sha256_checksums_matched_mtl_confirms_l2sp_raster_dimensions_crs_and_bounds_validated_locally"
         },
         {
           "scene_id": "LC08_L2SP_167071_20251024_02_T1",
-          "status": "downloaded_local_directory_and_required_filenames_confirmed_checksums_and_raster_metadata_validation_pending"
+          "status": "downloaded_all_required_assets_sha256_checksums_matched_mtl_confirms_l2sp_raster_dimensions_crs_and_bounds_validated_locally"
         },
         {
-          "scene_id": "LC09_L2SP_167071_20251101_02_T1",
-          "status": "downloaded_local_directory_and_required_filenames_confirmed_checksums_and_raster_metadata_validation_pending"
+          "scene_id": "LC09_L2SP_167071_20251016_02_T1",
+          "status": "downloaded_all_required_assets_sha256_checksums_matched_mtl_confirms_l2sp_raster_dimensions_crs_and_bounds_validated_locally"
+        },
+        {
+          "scene_id": "LC08_L2SP_167071_20250922_02_T1",
+          "status": "downloaded_all_required_assets_sha256_checksums_matched_mtl_confirms_l2sp_raster_dimensions_crs_and_bounds_validated_locally"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "status": "downloaded_all_required_assets_sha256_checksums_matched_mtl_confirms_l2sp_raster_dimensions_crs_and_bounds_validated_locally"
         }
       ]
     },
