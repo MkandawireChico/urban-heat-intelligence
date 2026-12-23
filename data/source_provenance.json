@@ -98,12 +98,13 @@
         "lwir11",
         "qa_pixel",
         "qa_radsat",
-        "qa"
+        "qa",
+        "mtl.json"
       ],
       "licence": "USGS no-cost open data policy",
       "discovery_script": "scripts/discover_blantyre_landsat_2025.py",
       "documentation": "docs/BLANTYRE_LANDSAT_2025_ACQUISITION.md",
-      "discovery_status": "scene_discovery_completed_selection_pending",
+      "discovery_status": "one_scene_downloaded_and_asset_validated_locally",
       "scene_count": 5,
       "scene_ids": [
         "LC09_L2SP_167071_20251101_02_T1",
@@ -112,9 +113,41 @@
         "LC08_L2SP_167071_20250922_02_T1",
         "LC09_L2SP_167071_20250914_02_T1"
       ],
-      "selected_scene_count": null,
-      "downloaded_asset_checksums": [],
-      "notes": "Five STAC scene records were discovered locally by the user on 2026-12-23. Discovery file SHA-256 and exact scene IDs, UTC acquisition timestamps, platform, whole-scene cloud percentages and required asset keys are recorded. STAC processing-level properties were null; each USGS product ID contains L2SP. The selector now falls back to the product-ID token, but MTL metadata must confirm L2SP after download. No binary scene assets or pixel-level QA results have been acquired. The search uses the provisional World Bank 2018 bounding box and does not establish exact study-area coverage.",
+      "selected_scene_count": 5,
+      "downloaded_asset_checksums": [
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "asset": "lwir11",
+          "file": "lwir11.tif",
+          "bytes": 71401500,
+          "sha256": "be578788d3ebdad0b2a481a9473ab5457fe04613074321ead9ce369dd4576892"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "asset": "qa_pixel",
+          "file": "qa_pixel.tif",
+          "validation": "sha256_match_verified_locally"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "asset": "qa_radsat",
+          "file": "qa_radsat.tif",
+          "validation": "sha256_match_verified_locally"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "asset": "qa",
+          "file": "st_qa.tif",
+          "validation": "sha256_match_verified_locally"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "asset": "mtl.json",
+          "file": "mtl.json",
+          "validation": "sha256_match_verified_locally"
+        }
+      ],
+      "notes": "Five STAC scene records were discovered locally by the user on 2026-12-23. Discovery file SHA-256 and exact scene IDs, UTC acquisition timestamps, platform, whole-scene cloud percentages and required asset keys are recorded. The first selected scene LC09_L2SP_167071_20250914_02_T1 was downloaded locally and all five asset checksums matched the scene_metadata.json manifest. MTL confirmed L2SP; the local validation reported product generation date 2025-09-15T19:48:14Z. Four rasters share dimensions 7701 x 7811, CRS EPSG:32636 and matching bounds. Actual bounds, valid-pixel coverage within Blantyre and pixel QA statistics have not yet been evaluated. Four remaining scenes have not been downloaded. Binary assets remain on the user's local machine and are not committed to Git. Search uses provisional World Bank 2018 bounding box and does not establish exact study-area coverage.",
       "discovery_retrieved_date": "2026-12-23",
       "discovery_file": "data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json",
       "discovery_file_sha256": "c44f71ce782940a621ca2b5dacb5ad714a322cf8b3924f061f08749e3a50e351",
@@ -189,6 +222,9 @@
             "qa"
           ]
         }
+      ],
+      "downloaded_scene_ids": [
+        "LC09_L2SP_167071_20250914_02_T1"
       ]
     },
     {
