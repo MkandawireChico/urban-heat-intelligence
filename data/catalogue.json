@@ -32,8 +32,8 @@
     "spatial_resolution": "3 arc-seconds, approximately 100 m at the equator; EPSG:4326; people per pixel",
     "temporal_coverage": "2024 estimate; R2025A v1 alpha release",
     "intended_use": "Approximate population distribution for exposure screening",
-    "limitations": "Modelled population estimates, not census counts or real-time population. The selected 2024 product is an alpha release. Preserve release/version, source DOI, retrieval date and file checksum. Do not treat small-area differences as exact. The direct GeoTIFF download has not completed in the current execution environment.",
-    "status": "source_verified_download_pending"
+    "limitations": "Modelled population estimates, not census counts or real-time population. The selected 2024 product is an alpha release. Preserve release/version, source DOI, retrieval date and file checksum. Do not treat small-area differences as exact. Full bounding-box coverage was verified against the provisional World Bank 2018 Blantyre extent only; this does not establish official ward boundaries.",
+    "status": "downloaded_and_raster_validated_locally"
   },
   {
     "dataset_id": "ghsl",
