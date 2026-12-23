@@ -147,7 +147,7 @@
           "validation": "sha256_match_verified_locally"
         }
       ],
-      "notes": "Five STAC scene records were discovered locally by the user on 2026-12-23. Discovery file SHA-256 and exact scene IDs, UTC acquisition timestamps, platform, whole-scene cloud percentages and required asset keys are recorded. The first selected scene LC09_L2SP_167071_20250914_02_T1 was downloaded locally and all five asset checksums matched the scene_metadata.json manifest. MTL confirmed L2SP; the local validation reported product generation date 2025-09-15T19:48:14Z. Four rasters share dimensions 7701 x 7811, CRS EPSG:32636 and matching bounds. Actual bounds, valid-pixel coverage within Blantyre and pixel QA statistics have not yet been evaluated. Four remaining scenes have not been downloaded. Binary assets remain on the user's local machine and are not committed to Git. Search uses provisional World Bank 2018 bounding box and does not establish exact study-area coverage.",
+      "notes": "Five STAC candidate scenes were discovered locally on 2026-12-23 and all five scene directories were subsequently confirmed to contain lwir11.tif, qa_pixel.tif, qa_radsat.tif, st_qa.tif, mtl.json and scene_metadata.json. The first scene LC09_L2SP_167071_20250914_02_T1 has all five asset SHA-256 values matched against its local manifest; MTL confirms L2SP; four rasters share dimensions 7701 x 7811, EPSG:32636 and matching bounds. The remaining four scenes have successful downloader completion and required filenames confirmed, but their per-asset checksums, MTL product details and raster properties have not yet been independently checked. All binary assets remain on the user's local machine and are not committed to Git. Pixel QA, actual footprint bounds, valid-pixel coverage within Blantyre and pixel QA statistics remain pending. Search geometry is the provisional World Bank 2018 bounding box and does not establish exact study-area coverage.",
       "discovery_retrieved_date": "2026-12-23",
       "discovery_file": "data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json",
       "discovery_file_sha256": "c44f71ce782940a621ca2b5dacb5ad714a322cf8b3924f061f08749e3a50e351",
@@ -224,7 +224,33 @@
         }
       ],
       "downloaded_scene_ids": [
-        "LC09_L2SP_167071_20250914_02_T1"
+        "LC09_L2SP_167071_20250914_02_T1",
+        "LC08_L2SP_167071_20250922_02_T1",
+        "LC09_L2SP_167071_20251016_02_T1",
+        "LC08_L2SP_167071_20251024_02_T1",
+        "LC09_L2SP_167071_20251101_02_T1"
+      ],
+      "scene_download_status": [
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "status": "downloaded_and_asset_checksums_raster_metadata_validated_locally"
+        },
+        {
+          "scene_id": "LC08_L2SP_167071_20250922_02_T1",
+          "status": "downloaded_local_directory_and_required_filenames_confirmed_checksums_and_raster_metadata_validation_pending"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20251016_02_T1",
+          "status": "downloaded_local_directory_and_required_filenames_confirmed_checksums_and_raster_metadata_validation_pending"
+        },
+        {
+          "scene_id": "LC08_L2SP_167071_20251024_02_T1",
+          "status": "downloaded_local_directory_and_required_filenames_confirmed_checksums_and_raster_metadata_validation_pending"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20251101_02_T1",
+          "status": "downloaded_local_directory_and_required_filenames_confirmed_checksums_and_raster_metadata_validation_pending"
+        }
       ]
     },
     {
