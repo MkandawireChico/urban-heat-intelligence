@@ -24,9 +24,9 @@ The discovery script uses this bounding rectangle as its STAC `intersects` polyg
 
 From the repository root:
 
-```powershell
-python -m pip install -e ".[geo]"
-python scripts/discover_blantyre_landsat_2025.py
+```bash
+python3 -m pip install -e ".[geo]"
+python3 scripts/discover_blantyre_landsat_2025.py
 ```
 
 The command writes:
@@ -37,7 +37,7 @@ The JSON stores every returned STAC scene record, asset URLs and metadata, the e
 
 ## Select and review candidate scenes
 
-```powershell
+```bash
 heatadapt-select-landsat-scenes --discovery data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json --output data/processed/landsat_scene_selection_2025.json --start-date 2025-09-01 --end-date 2025-11-30 --maximum-cloud-cover 20 --platforms landsat-8 landsat-9 --processing-level L2SP --target-months 9 10 11 --minimum-scenes 2
 ```
 
@@ -47,7 +47,7 @@ A scene is only a candidate if metadata confirms the platform, date, scene cloud
 
 For each reviewed candidate, use the existing downloader:
 
-```powershell
+```bash
 heatadapt-download-landsat --scenes data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json --scene-id SCENE_ITEM_ID --output-dir data/raw/landsat
 ```
 
@@ -67,4 +67,16 @@ Then use the existing Landsat processing workflow. It converts ST_B10 to Celsius
 
 ## Current status
 
-The repository contains the discovery workflow and five locally discovered candidate records. Live STAC discovery was run locally on 2026-12-23 and returned five candidate scene records. The discovery JSON SHA-256 is c44f71ce782940a621ca2b5dacb5ad714a322cf8b3924f061f08749e3a50e351. All five records contain lwir11, qa_pixel, qa_radsat and qa assets. Their USGS product identifiers contain L2SP, although the STAC processing-level property was null. The selector now uses the product identifier as a fallback. Downloaded MTL metadata and raster inspection remain required. No scene assets have been downloaded or pixel-level quality-screened. Do not mark Landsat as acquired until the discovery JSON and downloaded assets have been generated and inspected.
+Live STAC discovery was run locally on 2026-12-23. It returned five candidate scene records. The discovery JSON SHA-256 is `c44f71ce782940a621ca2b5dacb5ad714a322cf8b3924f061f08749e3a50e351`.
+
+| Scene ID | Acquisition date (UTC) | Platform | Whole-scene cloud |
+|---|---|---|---:|
+| `LC09_L2SP_167071_20251101_02_T1` | 2025-11-01 | Landsat 9 | 1.52% |
+| `LC08_L2SP_167071_20251024_02_T1` | 2025-10-24 | Landsat 8 | 0.08% |
+| `LC09_L2SP_167071_20251016_02_T1` | 2025-10-16 | Landsat 9 | 0.09% |
+| `LC08_L2SP_167071_20250922_02_T1` | 2025-09-22 | Landsat 8 | 0.10% |
+| `LC09_L2SP_167071_20250914_02_T1` | 2025-09-14 | Landsat 9 | 0.71% |
+
+All five records contain the required `lwir11`, `qa_pixel`, `qa_radsat` and `qa` assets. The STAC processing-level property was null, but each USGS product identifier contains the `L2SP` token. The selector uses this token as a fallback. Confirm L2SP from downloaded MTL metadata before processing.
+
+No scene assets have been downloaded or pixel-level quality-screened. The discovery result is not a validated LST dataset. The provisional World Bank bounding-box limitation still applies.
