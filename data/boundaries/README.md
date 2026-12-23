@@ -22,3 +22,26 @@ Structural geometry checks were independently reproduced against the uploaded fi
 ## API integration
 
 The read-only API returns this ward GeoJSON only after structural validation. If the extracted file is stored elsewhere, set `HEATADAPT_BOUNDARY_GEOJSON` to its path. The dashboard draws the ward polygons as a boundary-only layer. No heat, population or exposure values are inferred from the boundary file.
+
+## Rebuilding the provisional geometry in a fresh checkout
+
+The full-resolution vector files and source ZIP are intentionally not committed to Git. If the separately supplied boundary delivery package is not present in the working copy, reacquire the original World Bank archive and verify its recorded SHA-256 before processing:
+
+```bash
+mkdir -p data/raw/boundaries data/boundaries/processed
+curl -L --fail --retry 3 \
+  "https://datacatalogfiles.worldbank.org/ddh-published/0042046/1/DR0052566/mwi_blantyrecity.zip" \
+  -o data/raw/boundaries/mwi_blantyrecity.zip
+shasum -a 256 data/raw/boundaries/mwi_blantyrecity.zip
+```
+
+The expected archive SHA-256 is `8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7`. Stop if the checksum differs. If it matches, run:
+
+```bash
+python scripts/prepare_world_bank_boundary.py \
+  --archive data/raw/boundaries/mwi_blantyrecity.zip \
+  --output data/boundaries/processed/blantyre_city_2018.geojson \
+  --planning-areas-output data/boundaries/processed/blantyre_wards_2018.geojson
+```
+
+The preparation script independently checks the archive checksum, source layer name, 26-feature count, EPSG:32736 CRS and geometry validity. It creates a dissolved provisional city outline and preserves the 26 source polygons as separate provisional planning areas. This does not resolve their mismatch with the 23 NSO 2018 census wards or establish current legal boundary status. Do not use the output as an official boundary.
