@@ -103,12 +103,93 @@
       "licence": "USGS no-cost open data policy",
       "discovery_script": "scripts/discover_blantyre_landsat_2025.py",
       "documentation": "docs/BLANTYRE_LANDSAT_2025_ACQUISITION.md",
-      "discovery_status": "workflow_committed_query_not_run",
-      "scene_count": null,
-      "scene_ids": [],
+      "discovery_status": "scene_discovery_completed_selection_pending",
+      "scene_count": 5,
+      "scene_ids": [
+        "LC09_L2SP_167071_20251101_02_T1",
+        "LC08_L2SP_167071_20251024_02_T1",
+        "LC09_L2SP_167071_20251016_02_T1",
+        "LC08_L2SP_167071_20250922_02_T1",
+        "LC09_L2SP_167071_20250914_02_T1"
+      ],
       "selected_scene_count": null,
       "downloaded_asset_checksums": [],
-      "notes": "No live STAC query or scene download completed in this execution environment. Do not claim scenes acquired. Scene-level cloud cover does not replace AOI pixel QA. Search geometry is the provisional World Bank boundary bounding box, not an authoritative current city polygon."
+      "notes": "Five STAC scene records were discovered locally by the user on 2026-12-23. Discovery file SHA-256 and exact scene IDs, UTC acquisition timestamps, platform, whole-scene cloud percentages and required asset keys are recorded. STAC processing-level properties were null; each USGS product ID contains L2SP. The selector now falls back to the product-ID token, but MTL metadata must confirm L2SP after download. No binary scene assets or pixel-level QA results have been acquired. The search uses the provisional World Bank 2018 bounding box and does not establish exact study-area coverage.",
+      "discovery_retrieved_date": "2026-12-23",
+      "discovery_file": "data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json",
+      "discovery_file_sha256": "c44f71ce782940a621ca2b5dacb5ad714a322cf8b3924f061f08749e3a50e351",
+      "scene_metadata": [
+        {
+          "item_id": "LC09_L2SP_167071_20251101_02_T1",
+          "acquired_at": "2025-11-01T07:41:17.348117Z",
+          "platform": "landsat-9",
+          "cloud_cover_percent": 1.52,
+          "processing_level_stac": null,
+          "processing_level_from_product_id": "L2SP",
+          "required_assets_present": [
+            "lwir11",
+            "qa_pixel",
+            "qa_radsat",
+            "qa"
+          ]
+        },
+        {
+          "item_id": "LC08_L2SP_167071_20251024_02_T1",
+          "acquired_at": "2025-10-24T07:41:13.351346Z",
+          "platform": "landsat-8",
+          "cloud_cover_percent": 0.08,
+          "processing_level_stac": null,
+          "processing_level_from_product_id": "L2SP",
+          "required_assets_present": [
+            "lwir11",
+            "qa_pixel",
+            "qa_radsat",
+            "qa"
+          ]
+        },
+        {
+          "item_id": "LC09_L2SP_167071_20251016_02_T1",
+          "acquired_at": "2025-10-16T07:41:22.552613Z",
+          "platform": "landsat-9",
+          "cloud_cover_percent": 0.09,
+          "processing_level_stac": null,
+          "processing_level_from_product_id": "L2SP",
+          "required_assets_present": [
+            "lwir11",
+            "qa_pixel",
+            "qa_radsat",
+            "qa"
+          ]
+        },
+        {
+          "item_id": "LC08_L2SP_167071_20250922_02_T1",
+          "acquired_at": "2025-09-22T07:41:13.705225Z",
+          "platform": "landsat-8",
+          "cloud_cover_percent": 0.1,
+          "processing_level_stac": null,
+          "processing_level_from_product_id": "L2SP",
+          "required_assets_present": [
+            "lwir11",
+            "qa_pixel",
+            "qa_radsat",
+            "qa"
+          ]
+        },
+        {
+          "item_id": "LC09_L2SP_167071_20250914_02_T1",
+          "acquired_at": "2025-09-14T07:41:12.915197Z",
+          "platform": "landsat-9",
+          "cloud_cover_percent": 0.71,
+          "processing_level_stac": null,
+          "processing_level_from_product_id": "L2SP",
+          "required_assets_present": [
+            "lwir11",
+            "qa_pixel",
+            "qa_radsat",
+            "qa"
+          ]
+        }
+      ]
     },
     {
       "dataset_id": "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
