@@ -17,13 +17,26 @@ The WorldPop catalogue lists the file at approximately 27.73 MB. The R2025A prod
 
 ## Acquisition status
 
-Source metadata and the direct 100 m download path were verified against the WorldPop Hub on 21 December 2026. The binary download did not complete in the current execution environment because DNS resolution for data.worldpop.org failed. Therefore:
+The user successfully downloaded and validated the GeoTIFF locally on 23 December 2026 using `scripts/acquire_worldpop_malawi_2024.py`.
 
-- The GeoTIFF is not present in this repository.
-- No file checksum or raster statistics are claimed.
-- The dataset status is source-verified, download-pending.
-- Do not describe the raster as acquired or validated yet.
+Recorded acquisition:
+- Retrieval time: 2026-12-23 13:32:21.864956 UTC.
+- Method: direct HTTP download.
+- File: `data/raw/worldpop/mwi_pop_2024_CN_100m_R2025A_v1.tif`.
+- File size: 29,076,731 bytes.
+- SHA-256: `44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88`.
+- Raster: GeoTIFF, 3,895 columns × 9,314 rows, one band, Float32.
+- CRS: EPSG:4326.
+- Pixel size: 0.00083333333° × 0.00083333333° (3 arc-seconds).
+- Bounds: 32.67333248264, -17.129999595480015, 35.91916580299, -9.368332959860016.
+- NoData: -99999.
+- Valid cells: 4,994,848.
+- Valid population values: 0 to 312.1923828125 people per pixel.
+- Study-area check: full coverage of the provisional World Bank Blantyre bounding box.
 
+The local script also wrote a JSON metadata sidecar. The raster and sidecar remain in the user's local working copy and are not committed to Git. The repository provenance record stores the reported file checksum and validation results.
+
+A passing script run establishes file integrity and technical coverage only. It does not validate population accuracy or boundary authority. The coverage check uses the provisional World Bank extent and does not establish official ward boundaries.
 ## Local acquisition
 
 From the repository root, install the geospatial dependencies and run:
