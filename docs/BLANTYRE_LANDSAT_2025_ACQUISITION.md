@@ -89,6 +89,17 @@ The five expected assets are present: `lwir11.tif`, `qa_pixel.tif`, `qa_radsat.t
 
 All four rasters share dimensions 7701 × 7811, CRS EPSG:32636 and matching bounds. The first thermal asset is 71,401,500 bytes with SHA-256 `be578788d3ebdad0b2a481a9473ab5457fe04613074321ead9ce369dd4576892`. Full per-asset hashes are retained in the local `scene_metadata.json`.
 
-Four of the five candidate scenes remain to be downloaded. Pixel-level QA, actual footprint bounds, valid-pixel fraction over the study polygon and study-area coverage have not yet been assessed. The local binary assets are not committed to Git.
+### Remaining-scene acquisition result (2026-12-23)
 
-The discovery result and one validated scene do not yet constitute a complete validated LST dataset. The provisional World Bank bounding-box limitation still applies.
+The user subsequently downloaded the other four selected scenes sequentially. The downloader loop completed successfully, and the user confirmed that each scene directory contains all five required assets plus `scene_metadata.json`:
+
+- `LC08_L2SP_167071_20250922_02_T1`
+- `LC09_L2SP_167071_20251016_02_T1`
+- `LC08_L2SP_167071_20251024_02_T1`
+- `LC09_L2SP_167071_20251101_02_T1`
+
+Their asset checksums, MTL product metadata and raster properties have not yet been independently validated. Do not treat directory presence as proof of file integrity.
+
+Pixel-level QA, actual footprint bounds, valid-pixel fraction over the study polygon and study-area coverage remain pending. The local binary assets are not committed to Git.
+
+All five candidate scenes are now downloaded, but the complete validated LST dataset is not yet ready. The provisional World Bank bounding-box limitation still applies.
