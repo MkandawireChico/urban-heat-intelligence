@@ -2904,6 +2904,26 @@ def approve_administrator_succession(
 
 
 @app.post("/api/v1/admin/succession-requests/{succession_id}/complete", tags=["administration"])
+def _revalidate_platform_admin_subject(subject: str) -> None:
+    """Refresh an administrator's authority and governance status before a write."""
+    account = _supabase_admin_request("GET", f"users/{subject}")
+    if not isinstance(account, dict) or account.get("id") != subject:
+        raise HTTPException(status_code=409, detail="Administrator account changed before the succession decision")
+    metadata = account.get("app_metadata")
+    roles = metadata.get("heatadapt_roles", []) if isinstance(metadata, dict) else None
+    allowed_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+    if (
+        not isinstance(roles, list)
+        or any(not isinstance(role, str) or role not in allowed_roles for role in roles)
+        or "platform_admin" not in roles
+    ):
+        raise HTTPException(status_code=403, detail="Current platform administrator authority is required")
+    if _supabase_account_is_currently_banned(account):
+        raise HTTPException(status_code=403, detail="Banned accounts cannot make succession decisions")
+    if get_account_state(subject).get("status") == "suspended":
+        raise HTTPException(status_code=403, detail="Suspended accounts cannot make succession decisions")
+
+
 def _validate_current_succession_approvers(
     succession: dict[str, Any],
     allowed_admin_roles: set[str],
@@ -3058,6 +3078,7 @@ def reject_administrator_succession(
         result = transition_succession_request(
             succession_id, expected_version=request.expected_version,
             new_status="rejected", actor_subject=actor["subject"], reason=request.reason.strip(),
+            validate_actor=lambda: _revalidate_platform_admin_subject(actor["subject"]),
         )
         return {"succession": result}
     except AdminGovernanceNotFound as error:
@@ -3083,6 +3104,7 @@ def expire_administrator_succession(
             succession_id, expected_version=request.expected_version,
             new_status="expired", actor_subject=actor["subject"],
             reason=request.reason.strip(),
+            validate_actor=lambda: _revalidate_platform_admin_subject(actor["subject"]),
         )
         return {"succession": result}
     except AdminGovernanceNotFound as error:
@@ -3104,6 +3126,7 @@ def cancel_administrator_succession(
         result = transition_succession_request(
             succession_id, expected_version=request.expected_version,
             new_status="cancelled", actor_subject=actor["subject"], reason=request.reason.strip(),
+            validate_actor=lambda: _revalidate_platform_admin_subject(actor["subject"]),
         )
         return {"succession": result}
     except AdminGovernanceNotFound as error:
