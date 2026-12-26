@@ -122,6 +122,7 @@ from heatadapt.admin_governance_store import (
     transition_account_state_with_auth_update,
     read_reviewer_role_audit,
     record_reviewer_role_change,
+    run_with_governance_lock,
 )
 from heatadapt.postgres_store import DatabaseConnectionError, check_database_connection
 from heatadapt.portfolio import PortfolioError, optimise_portfolios
@@ -3948,7 +3949,7 @@ def update_reviewer_account_roles(
     request: ReviewerRoleAssignmentRequest,
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
-    """Assign or revoke reviewer roles using the Supabase Auth Admin API."""
+    """Assign or revoke reviewer roles under the shared governance lock."""
     actor = _require_platform_admin(authorization)
     audit_status = get_reviewer_role_audit(authorization)
     if not audit_status["verified"]:
@@ -3959,92 +3960,48 @@ def update_reviewer_account_roles(
         raise HTTPException(status_code=422, detail="Invalid Supabase user ID") from error
     if normalized_user_id == actor["subject"]:
         raise HTTPException(status_code=409, detail="Administrators cannot change their own reviewer roles")
-    user = _supabase_admin_request("GET", f"users/{normalized_user_id}")
-    if not isinstance(user, dict) or user.get("id") != normalized_user_id:
-        raise HTTPException(status_code=404, detail="Supabase account not found")
-    metadata = user.get("app_metadata")
-    metadata = metadata if isinstance(metadata, dict) else {}
-    previous = metadata.get("heatadapt_roles", [])
-    allowed_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
-    if not isinstance(previous, list) or any(
-        not isinstance(role, str) or role not in allowed_roles for role in previous
-    ):
-        raise HTTPException(status_code=409, detail="The target account role metadata is invalid")
-    account_state = get_account_state(normalized_user_id)
-    if account_state.get("status") == "suspended":
-        raise HTTPException(status_code=409, detail="Reinstate the account before changing reviewer roles")
-    previous_roles = sorted({
-        role for role in previous
-        if role in {"artifact_reviewer", "artifact_approver"}
-    })
-    new_roles = sorted(set(request.roles))
-    preserved_roles = sorted(
-        set(new_roles) | ({"platform_admin"} if "platform_admin" in previous else set())
-    )
-    updated_metadata = {**metadata, "heatadapt_roles": preserved_roles}
-    target_email = user.get("email") if isinstance(user.get("email"), str) else None
-    try:
-        record_reviewer_role_change(
-            actor_subject=actor["subject"],
-            actor_email=actor.get("email"),
-            target_subject=normalized_user_id,
-            target_email=target_email,
-            previous_roles=previous_roles,
-            new_roles=new_roles,
-            phase="requested",
-            outcome="succeeded",
-        )
-    except (AdminGovernanceUnavailable, OSError, ValueError) as error:
-        raise HTTPException(
-            status_code=503,
-            detail="Reviewer role changes are disabled because durable audit storage is unavailable",
-        ) from error
-    try:
-        _supabase_admin_request(
-            "PUT", f"users/{normalized_user_id}",
-            payload={"app_metadata": updated_metadata},
-        )
-    except HTTPException:
+
+    def apply_role_change() -> dict[str, Any]:
+        _revalidate_platform_admin_subject(actor["subject"])
+        user = _supabase_admin_request("GET", f"users/{normalized_user_id}")
+        if not isinstance(user, dict) or user.get("id") != normalized_user_id:
+            raise HTTPException(status_code=404, detail="Supabase account not found")
+        metadata = user.get("app_metadata")
+        if not isinstance(metadata, dict):
+            raise HTTPException(status_code=409, detail="The target account role metadata is invalid")
+        previous = metadata.get("heatadapt_roles", [])
+        allowed_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+        if not isinstance(previous, list) or any(not isinstance(role, str) or role not in allowed_roles for role in previous):
+            raise HTTPException(status_code=409, detail="The target account role metadata is invalid")
+        if get_account_state(normalized_user_id).get("status") == "suspended":
+            raise HTTPException(status_code=409, detail="Reinstate the account before changing reviewer roles")
+        previous_roles = sorted(set(previous) & {"artifact_reviewer", "artifact_approver"})
+        new_roles = sorted(set(request.roles))
+        preserved_roles = sorted(set(new_roles) | ({"platform_admin"} if "platform_admin" in previous else set()))
+        updated_metadata = {**metadata, "heatadapt_roles": preserved_roles}
+        target_email = user.get("email") if isinstance(user.get("email"), str) else None
         try:
-            record_reviewer_role_change(
-                actor_subject=actor["subject"],
-                actor_email=actor.get("email"),
-                target_subject=normalized_user_id,
-                target_email=target_email,
-                previous_roles=previous_roles,
-                new_roles=new_roles,
-                phase="completed",
-                outcome="failed",
-                reason="Supabase Auth role update failed",
-            )
-        except (AdminGovernanceUnavailable, OSError, ValueError):
-            pass
-        raise
+            record_reviewer_role_change(actor_subject=actor["subject"], actor_email=actor.get("email"), target_subject=normalized_user_id, target_email=target_email, previous_roles=previous_roles, new_roles=new_roles, phase="requested", outcome="succeeded")
+        except (AdminGovernanceUnavailable, OSError, ValueError) as error:
+            raise HTTPException(status_code=503, detail="Reviewer role changes are disabled because durable audit storage is unavailable") from error
+        try:
+            _supabase_admin_request("PUT", f"users/{normalized_user_id}", payload={"app_metadata": updated_metadata})
+        except HTTPException:
+            try:
+                record_reviewer_role_change(actor_subject=actor["subject"], actor_email=actor.get("email"), target_subject=normalized_user_id, target_email=target_email, previous_roles=previous_roles, new_roles=new_roles, phase="completed", outcome="failed", reason="Supabase Auth role update failed")
+            except (AdminGovernanceUnavailable, OSError, ValueError):
+                pass
+            raise
+        try:
+            record_reviewer_role_change(actor_subject=actor["subject"], actor_email=actor.get("email"), target_subject=normalized_user_id, target_email=target_email, previous_roles=previous_roles, new_roles=new_roles, phase="completed", outcome="succeeded")
+        except (AdminGovernanceUnavailable, OSError, ValueError) as error:
+            raise HTTPException(status_code=503, detail="Supabase accepted the reviewer role update, but the completion audit event was not confirmed. Reconcile the account before retrying.") from error
+        return {"user_id": normalized_user_id, "roles": new_roles, "revoked_all_reviewer_roles": not new_roles, "updated": True}
+
     try:
-        record_reviewer_role_change(
-            actor_subject=actor["subject"],
-            actor_email=actor.get("email"),
-            target_subject=normalized_user_id,
-            target_email=target_email,
-            previous_roles=previous_roles,
-            new_roles=new_roles,
-            phase="completed",
-            outcome="succeeded",
-        )
-    except (AdminGovernanceUnavailable, OSError, ValueError) as error:
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "Supabase accepted the reviewer role update, but the completion audit "
-                "event was not confirmed. Reconcile the account before retrying."
-            ),
-        ) from error
-    return {
-        "user_id": normalized_user_id,
-        "roles": new_roles,
-        "revoked_all_reviewer_roles": not new_roles,
-        "updated": True,
-    }
+        return run_with_governance_lock(apply_role_change)
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator governance storage is unavailable") from error
 
 
 @app.post("/api/v1/data-intake/artifacts", status_code=201, tags=["data"])
