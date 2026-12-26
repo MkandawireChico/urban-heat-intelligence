@@ -154,6 +154,6 @@ export default function DatasetRegister() {
         <a className="dataset-source-link" href={record.source_url} target="_blank" rel="noreferrer">Open source record <ExternalLink size={13}/></a>
       </article>)}
     </div>}
-    <div className="dataset-register-footer"><span>Showing {filtered.length} of {records.length} sources</span><span>Downloaded does not mean verified.</span></div>
+    <div className="dataset-register-footer"><span>Showing {filtered.length} of {records.length} sources</span></div>
   </section>;
 }
