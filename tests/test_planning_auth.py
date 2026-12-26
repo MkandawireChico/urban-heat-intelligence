@@ -845,3 +845,72 @@ def test_recovery_rechecks_current_email_and_privileged_roles_before_password_up
     assert error.value.status_code == 409
     assert len(state_reads) == 2
     assert [call[0] for call in auth_calls] == ["GET", "GET"]
+
+
+
+def test_invitation_acceptance_holds_shared_governance_lock_during_auth_update(monkeypatch) -> None:
+    import heatadapt.admin_governance_store as governance_store
+
+    statements = []
+    callback_observations = []
+    invitation_id = uuid.uuid4()
+
+    class FakeCursor:
+        def __init__(self, row):
+            self.row = row
+
+        def fetchone(self):
+            return self.row
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def execute(self, statement, parameters=None):
+            statements.append(statement)
+            if "SELECT pg_advisory_xact_lock" in statement:
+                return FakeCursor(None)
+            if "FROM uhi.admin_invitations" in statement:
+                return FakeCursor({
+                    "invitation_id": invitation_id,
+                    "normalized_email": "reviewer@example.org",
+                    "assigned_roles": ["artifact_reviewer"],
+                    "status": "pending",
+                    "expires_at": datetime.now(UTC) + timedelta(hours=1),
+                    "version": 4,
+                })
+            if "UPDATE uhi.admin_invitations" in statement:
+                return FakeCursor({
+                    "invitation_id": invitation_id,
+                    "email": "reviewer@example.org",
+                    "assigned_roles": ["artifact_reviewer"],
+                    "status": "accepted",
+                    "accepted_by": "auth-subject",
+                    "accepted_at": datetime.now(UTC),
+                    "version": 5,
+                })
+            raise AssertionError(f"Unexpected SQL: {statement}")
+
+    monkeypatch.setattr(governance_store, "_require_storage", lambda: None)
+    monkeypatch.setattr(governance_store, "_connect", lambda: FakeConnection())
+    monkeypatch.setattr(governance_store, "_insert_audit", lambda *args, **kwargs: None)
+
+    def provision_roles(roles):
+        callback_observations.append((roles, list(statements)))
+
+    result = governance_store.accept_invitation(
+        "invitation-token",
+        auth_subject="auth-subject",
+        authenticated_email="reviewer@example.org",
+        provision_auth_roles=provision_roles,
+    )
+
+    assert result["status"] == "accepted"
+    assert "pg_advisory_xact_lock" in statements[0]
+    assert "FROM uhi.admin_invitations" in statements[1]
+    assert callback_observations
+    assert callback_observations[0][0] == ["artifact_reviewer"]
+    assert "pg_advisory_xact_lock" in callback_observations[0][1][0]
