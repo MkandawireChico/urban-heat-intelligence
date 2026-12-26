@@ -731,3 +731,117 @@ def test_platform_admin_suspension_rechecks_last_admin_inside_transition(monkeyp
     assert error.value.status_code == 409
     assert roster_checks == [target_id, target_id]
     assert auth_writes == []
+
+@pytest.mark.auth_boundary
+def test_recovery_rechecks_suspension_inside_password_update(monkeypatch) -> None:
+    subject = "c9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13"
+    recovery_id = uuid.uuid4()
+    state_reads = []
+    auth_calls = []
+
+    monkeypatch.setattr(
+        api, "get_recovery_request_by_token",
+        lambda token: {
+            "recovery_id": recovery_id,
+            "auth_subject": subject,
+            "normalized_email": "admin@example.org",
+            "status": "verified",
+            "expires_at": datetime.now(UTC) + timedelta(minutes=10),
+            "version": 2,
+        },
+    )
+    monkeypatch.setattr(
+        api, "get_account_state",
+        lambda auth_subject: (
+            state_reads.append(auth_subject)
+            or {"status": "active" if len(state_reads) == 1 else "suspended", "version": len(state_reads)}
+        ),
+    )
+
+    def auth_request(method, path, payload=None):
+        auth_calls.append((method, path, payload))
+        if method == "GET":
+            return {
+                "id": subject,
+                "email": "admin@example.org",
+                "email_confirmed_at": "2026-01-01T00:00:00Z",
+                "app_metadata": {"heatadapt_roles": ["platform_admin"]},
+            }
+        return {"id": subject}
+
+    def complete_stub(*args, update_auth, **kwargs):
+        update_auth()
+        return {"recovery_id": recovery_id, "status": "completed", "version": 3}
+
+    monkeypatch.setattr(api, "_supabase_admin_request", auth_request)
+    monkeypatch.setattr(api, "complete_recovery_with_auth_update", complete_stub)
+
+    with pytest.raises(api.HTTPException) as error:
+        api.complete_administrator_recovery(
+            api.AdministratorRecoveryCompleteRequest(
+                recovery_token="r" * 64,
+                email="admin@example.org",
+                new_password="NewSecurePassword123!",
+            )
+        )
+
+    assert error.value.status_code == 403
+    assert state_reads == [subject, subject]
+    assert auth_calls == [
+        ("GET", f"users/{subject}", None),
+    ]
+
+
+@pytest.mark.auth_boundary
+def test_recovery_rechecks_current_email_and_privileged_roles_before_password_update(monkeypatch) -> None:
+    subject = "d9c76f4a-7d9d-4c21-b5c6-c2b3e9a30d13"
+    recovery_id = uuid.uuid4()
+    auth_calls = []
+    state_reads = []
+
+    monkeypatch.setattr(
+        api, "get_recovery_request_by_token",
+        lambda token: {
+            "recovery_id": recovery_id,
+            "auth_subject": subject,
+            "normalized_email": "admin@example.org",
+            "status": "verified",
+            "expires_at": datetime.now(UTC) + timedelta(minutes=10),
+            "version": 2,
+        },
+    )
+    monkeypatch.setattr(
+        api, "get_account_state",
+        lambda auth_subject: state_reads.append(auth_subject) or {"status": "active", "version": 1},
+    )
+
+    def auth_request(method, path, payload=None):
+        auth_calls.append((method, path, payload))
+        if method == "GET":
+            return {
+                "id": subject,
+                "email": "admin@example.org",
+                "email_confirmed_at": "2026-01-01T00:00:00Z",
+                "app_metadata": {"heatadapt_roles": ["artifact_reviewer"]},
+            }
+        return {"id": subject}
+
+    def complete_stub(*args, update_auth, **kwargs):
+        update_auth()
+        return {"recovery_id": recovery_id, "status": "completed", "version": 3}
+
+    monkeypatch.setattr(api, "_supabase_admin_request", auth_request)
+    monkeypatch.setattr(api, "complete_recovery_with_auth_update", complete_stub)
+
+    with pytest.raises(api.HTTPException) as error:
+        api.complete_administrator_recovery(
+            api.AdministratorRecoveryCompleteRequest(
+                recovery_token="r" * 64,
+                email="admin@example.org",
+                new_password="NewSecurePassword123!",
+            )
+        )
+
+    assert error.value.status_code == 409
+    assert len(state_reads) == 2
+    assert [call[0] for call in auth_calls] == ["GET", "GET"]
