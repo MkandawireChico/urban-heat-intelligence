@@ -124,3 +124,22 @@ This closes the identified selector gaps in the reviewed intervention, ward-prof
 Latest analytical collection styling commit: `903039ec1ae8f4308a6a13d012fe8b59f9444f40`.
 
 Verification remains source-level. Browser visual review and automated checks are still outstanding.
+
+
+## Implementation log: typography and keyboard access
+
+Updated: 2026-12-26
+
+The shared application shell now includes:
+- A keyboard-accessible skip link to the main content landmark.
+- An identified sidebar navigation region.
+- An expanded/collapsed state on the mobile navigation trigger.
+- A consistent Manrope heading hierarchy with DM Sans body text.
+- Clearer focus indicators, visible placeholders and reduced-motion handling.
+- Improved mobile navigation target sizing and responsive page-title scale.
+
+No analytical or authorization logic changed. Source-level review only; browser, screen-reader and keyboard-flow verification remain outstanding.
+
+Latest commits:
+- `bbb5a75` Skip navigation and mobile menu state.
+- `589db46` Typography and keyboard-accessibility styling.
