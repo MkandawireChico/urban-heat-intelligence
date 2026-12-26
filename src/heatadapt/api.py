@@ -2869,11 +2869,30 @@ def approve_administrator_succession(
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     actor = _require_platform_admin(authorization)
+
+    def validate_current_approver() -> None:
+        account = _supabase_admin_request("GET", f"users/{actor['subject']}")
+        if not isinstance(account, dict) or account.get("id") != actor["subject"]:
+            raise HTTPException(status_code=502, detail="Supabase returned an invalid approver account")
+        metadata = account.get("app_metadata")
+        roles = metadata.get("heatadapt_roles", []) if isinstance(metadata, dict) else None
+        allowed_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+        if not isinstance(roles, list) or any(
+            not isinstance(role, str) or role not in allowed_roles for role in roles
+        ) or "platform_admin" not in roles:
+            raise HTTPException(status_code=403, detail="Current platform administrator authority is required to approve succession")
+        if _supabase_account_is_currently_banned(account):
+            raise HTTPException(status_code=403, detail="Banned accounts cannot approve succession")
+        current_state = get_account_state(actor["subject"])
+        if current_state.get("status") == "suspended":
+            raise HTTPException(status_code=403, detail="Suspended accounts cannot approve succession")
+
     try:
         approved = approve_succession_request(
             succession_id,
             expected_version=request.expected_version,
             approver_subject=actor["subject"],
+            validate_approver=validate_current_approver,
         )
         return {"succession": approved, "message": "Approval recorded. A second distinct administrator approval is required." if approved["status"] != "approved" else "Two independent approvals recorded. The outgoing administrator or requester must execute the transfer."}
     except AdminGovernanceNotFound as error:
