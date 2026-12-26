@@ -429,7 +429,7 @@ export default function ScenarioWorkbench() {
     anchor.href = url;
     anchor.download = "urban-heat-scenario-sensitivity-report.json";
     anchor.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function downloadScenarioCsv() {
@@ -461,7 +461,7 @@ export default function ScenarioWorkbench() {
     anchor.href = url;
     anchor.download = "urban-heat-scenario-sensitivity-results.csv";
     anchor.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function attachScenarioToDecision() {
