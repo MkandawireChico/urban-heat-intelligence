@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "./auth/authenticatedFetch";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, History, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 
@@ -503,7 +504,7 @@ function ObservationEvidencePanel({
   const refresh = useCallback(async () => {
     const requestId = ++attachmentRequestId.current;
     try {
-      const response = await fetch(endpoint);
+      const response = await authenticatedFetch(endpoint);
       if (!response.ok) throw new Error("Unable to load observation attachments.");
       const items = validateAttachmentList(await response.json() as unknown);
       if (requestId === attachmentRequestId.current) {
@@ -536,7 +537,7 @@ function ObservationEvidencePanel({
     body.append("expected_version", String(planVersion));
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch(endpoint, {method: "POST", body});
+      const response = await authenticatedFetch(endpoint, {method: "POST", body});
       const payload = await response.json() as unknown;
       if (!response.ok) {
         const detail = typeof payload === "object" && payload !== null
@@ -561,7 +562,7 @@ function ObservationEvidencePanel({
   async function download(attachment: Attachment) {
     setBusy(true); setError("");
     try {
-      const response = await fetch(`${API_BASE}/api/v1/monitoring-evidence/${encodeURIComponent(attachment.attachment_id)}/content`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-evidence/${encodeURIComponent(attachment.attachment_id)}/content`);
       if (!response.ok) throw new Error("Attachment download or checksum verification failed.");
       const blob = await response.blob();
       await verifyDownloadedAttachment(blob, attachment.sha256, response.headers.get("X-Content-SHA256"));
@@ -641,7 +642,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
   const refresh = useCallback(async () => {
     const requestId = ++recordsRequestId.current;
     try {
-      const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`);
       if (!response.ok) throw new Error("Saved monitoring plans are unavailable.");
       const loadedRecords = validateObservationRecords(await response.json() as unknown);
       if (requestId === recordsRequestId.current) {
@@ -659,7 +660,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
   const refreshIntegrity = useCallback(async () => {
     const requestId = ++integrityRequestId.current;
     try {
-      const response = await fetch(`${API_BASE}/api/v1/monitoring-evidence/integrity`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-evidence/integrity`);
       if (!response.ok) throw new Error("Evidence integrity report is unavailable.");
       const loadedReport = validateIntegrityReport(await response.json() as unknown);
       if (requestId === integrityRequestId.current) {
@@ -687,7 +688,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
   async function downloadAuditPackage(planId: string) {
     setExportBusy(planId); setExportError(""); setExportNotice("");
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/audit-export`,
       );
       if (!response.ok) {
@@ -757,7 +758,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
     }
     setBusy(key); setError(""); setNotice("");
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(record.plan_id)}/observations/${encodeURIComponent(indicator.indicator_id)}/${observation.date}/review`,
         {
           method: "POST",
