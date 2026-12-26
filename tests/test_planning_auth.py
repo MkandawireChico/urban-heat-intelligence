@@ -422,6 +422,10 @@ def test_invitation_acceptance_provisions_only_confirmed_authenticated_identity(
         api, "_supabase_identity_from_authorization",
         lambda authorization: principal,
     )
+    monkeypatch.setattr(
+        api, "get_account_state",
+        lambda auth_subject: {"status": "active", "version": 0},
+    )
 
     def auth_request(method, path, payload=None):
         updates.append((method, path, payload))
@@ -508,6 +512,10 @@ def test_invitation_acceptance_propagates_auth_role_update_failure(monkeypatch) 
     monkeypatch.setattr(
         api, "_supabase_identity_from_authorization",
         lambda authorization: principal,
+    )
+    monkeypatch.setattr(
+        api, "get_account_state",
+        lambda auth_subject: {"status": "active", "version": 0},
     )
 
     def auth_request(method, path, payload=None):
