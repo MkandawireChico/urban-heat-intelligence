@@ -2904,6 +2904,35 @@ def approve_administrator_succession(
 
 
 @app.post("/api/v1/admin/succession-requests/{succession_id}/complete", tags=["administration"])
+def _validate_current_succession_approvers(
+    succession: dict[str, Any],
+    allowed_admin_roles: set[str],
+) -> None:
+    """Require both recorded approvers to retain active platform-admin authority."""
+    approvers = {
+        succession.get("first_approver"),
+        succession.get("second_approver"),
+    }
+    if len(approvers) != 2 or any(not isinstance(subject, str) or not subject for subject in approvers):
+        raise HTTPException(status_code=409, detail="Succession approval records are incomplete")
+    for approver_subject in approvers:
+        approver = _supabase_admin_request("GET", f"users/{approver_subject}")
+        if not isinstance(approver, dict) or approver.get("id") != approver_subject:
+            raise HTTPException(status_code=409, detail="A succession approver account is unavailable")
+        metadata = approver.get("app_metadata")
+        roles = metadata.get("heatadapt_roles", []) if isinstance(metadata, dict) else None
+        if (
+            not isinstance(roles, list)
+            or any(not isinstance(role, str) or role not in allowed_admin_roles for role in roles)
+            or "platform_admin" not in roles
+        ):
+            raise HTTPException(status_code=409, detail="A succession approver no longer has platform administrator authority")
+        if _supabase_account_is_currently_banned(approver):
+            raise HTTPException(status_code=409, detail="Banned accounts cannot validate succession approvals")
+        if get_account_state(approver_subject).get("status") == "suspended":
+            raise HTTPException(status_code=409, detail="Suspended accounts cannot validate succession approvals")
+
+
 def complete_administrator_succession(
     succession_id: uuid.UUID,
     request: AdministratorSuccessionCompleteRequest,
@@ -2982,32 +3011,7 @@ def complete_administrator_succession(
                 or get_account_state(incoming_subject).get("status") == "suspended"
             ):
                 raise HTTPException(status_code=409, detail="Suspended accounts cannot complete succession")
-            # The two approvals must still come from active platform administrators
-            # at execution time, not only when each approval was recorded.
-            for approver_subject in {
-                succession.get("first_approver"),
-                succession.get("second_approver"),
-            }:
-                if not isinstance(approver_subject, str) or not approver_subject:
-                    raise HTTPException(status_code=409, detail="Succession approval records are incomplete")
-                approver = _supabase_admin_request("GET", f"users/{approver_subject}")
-                if not isinstance(approver, dict) or approver.get("id") != approver_subject:
-                    raise HTTPException(status_code=409, detail="A succession approver account is unavailable")
-                approver_metadata = approver.get("app_metadata")
-                approver_roles = (
-                    approver_metadata.get("heatadapt_roles", [])
-                    if isinstance(approver_metadata, dict) else None
-                )
-                if (
-                    not isinstance(approver_roles, list)
-                    or any(not isinstance(role, str) or role not in allowed_admin_roles for role in approver_roles)
-                    or "platform_admin" not in approver_roles
-                ):
-                    raise HTTPException(status_code=409, detail="A succession approver no longer has platform administrator authority")
-                if _supabase_account_is_currently_banned(approver):
-                    raise HTTPException(status_code=409, detail="Banned accounts cannot validate succession approvals")
-                if get_account_state(approver_subject).get("status") == "suspended":
-                    raise HTTPException(status_code=409, detail="Suspended accounts cannot validate succession approvals")
+            _validate_current_succession_approvers(succession, allowed_admin_roles)
             # Grant first to avoid leaving the service without an administrator.
             _supabase_admin_request(
                 "PUT", f"users/{incoming_subject}",
