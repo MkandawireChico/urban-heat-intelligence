@@ -189,7 +189,7 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   const statusMap = {
     planned: "pending",
@@ -323,7 +323,7 @@ function Dashboard() {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return <>
     <div className="welcome-row"><div><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">Explore Blantyre’s urban heat evidence, population context and adaptation planning readiness.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report with provenance and limitations" : "A validated analytical report is not published"}><Download size={15}/> Export report</button></div>
