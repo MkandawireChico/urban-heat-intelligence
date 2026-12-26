@@ -1,0 +1,134 @@
+"""Server-side authentication boundary tests for planning APIs."""
+
+import json
+from datetime import UTC, datetime, timedelta
+from urllib.error import HTTPError
+
+import pytest
+from fastapi.testclient import TestClient
+
+import heatadapt.api as api
+
+
+@pytest.mark.auth_boundary
+@pytest.mark.parametrize(
+    "path,method",
+    [
+        ("/api/v1/equity/metrics/calculate", "post"),
+        ("/api/v1/scenarios/rank-sensitivity", "post"),
+        ("/api/v1/decisions", "get"),
+        ("/api/v1/decisions/example", "get"),
+        ("/api/v1/decisions/example/history", "get"),
+        ("/api/v1/monitoring-plans", "get"),
+        ("/api/v1/monitoring-plans/example", "get"),
+        ("/api/v1/monitoring-imports/example", "get"),
+        ("/api/v1/monitoring-imports/preview", "post"),
+        ("/api/v1/monitoring-alerts", "get"),
+        ("/api/v1/monitoring-alert-reviews", "get"),
+        ("/api/v1/monitoring-evidence/integrity", "get"),
+        ("/api/v1/monitoring-evidence/example/content", "get"),
+        ("/api/v1/interventions/monitoring-assess", "post"),
+        ("/api/v1/interventions/feasibility-assess", "post"),
+        ("/api/v1/interventions/portfolio-optimise", "post"),
+        ("/api/v1/interventions/portfolio-stress-test", "post"),
+    ],
+)
+def test_planning_routes_reject_missing_session(path: str, method: str) -> None:
+    response = getattr(TestClient(api.app), method)(path)
+    assert response.status_code == 401
+
+
+@pytest.mark.auth_boundary
+def test_planning_route_rejects_malformed_authorization_header() -> None:
+    response = TestClient(api.app).get(
+        "/api/v1/decisions", headers={"Authorization": "Basic invalid"}
+    )
+    assert response.status_code == 401
+    assert "Bearer" in response.json()["detail"]
+
+
+@pytest.mark.auth_boundary
+def test_planning_route_rejects_invalid_or_revoked_supabase_token(monkeypatch) -> None:
+    def reject_token(request, timeout):
+        raise HTTPError(request.full_url, 401, "Unauthorized", {}, None)
+
+    monkeypatch.setattr(api, "urlopen", reject_token)
+    response = TestClient(api.app).get(
+        "/api/v1/decisions", headers={"Authorization": "Bearer expired-token"}
+    )
+    assert response.status_code == 401
+    assert "invalid, expired or revoked" in response.json()["detail"]
+
+
+@pytest.mark.auth_boundary
+def test_planning_route_rejects_anonymous_supabase_account(monkeypatch) -> None:
+    class AuthResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "id": "b9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13",
+                "is_anonymous": True,
+                "app_metadata": {},
+            }).encode()
+
+    monkeypatch.setattr(api, "urlopen", lambda request, timeout: AuthResponse())
+    response = TestClient(api.app).get(
+        "/api/v1/decisions", headers={"Authorization": "Bearer anonymous-token"}
+    )
+    assert response.status_code == 401
+    assert "registered Supabase account" in response.json()["detail"]
+
+
+@pytest.mark.auth_boundary
+def test_planning_route_rejects_suspended_supabase_account(monkeypatch) -> None:
+    class AuthResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "id": "b9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13",
+                "is_anonymous": False,
+                "banned_until": (datetime.now(UTC) + timedelta(days=1)).isoformat(),
+                "app_metadata": {},
+            }).encode()
+
+    monkeypatch.setattr(api, "urlopen", lambda request, timeout: AuthResponse())
+    response = TestClient(api.app).get(
+        "/api/v1/decisions", headers={"Authorization": "Bearer suspended-token"}
+    )
+    assert response.status_code == 401
+    assert "suspended" in response.json()["detail"]
+
+
+@pytest.mark.auth_boundary
+def test_valid_supabase_session_reaches_planning_handler(monkeypatch) -> None:
+    monkeypatch.setattr(
+        api,
+        "_supabase_identity_from_authorization",
+        lambda authorization, required=True: {
+            "subject": "b9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13",
+            "email": "planner@example.org",
+            "email_confirmed_at": "2026-01-01T00:00:00Z",
+            "app_metadata": {},
+            "roles": [],
+        },
+    )
+    response = TestClient(api.app).get(
+        "/api/v1/decisions", headers={"Authorization": "Bearer valid-session"}
+    )
+    assert response.status_code == 200
+
+
+@pytest.mark.auth_boundary
+def test_public_scientific_project_endpoint_stays_anonymous() -> None:
+    response = TestClient(api.app).get("/api/v1/project")
+    assert response.status_code == 200
