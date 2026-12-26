@@ -1,5 +1,5 @@
 import { authenticatedFetch } from "./auth/authenticatedFetch";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, FileSpreadsheet, UploadCloud } from "lucide-react";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -113,16 +113,19 @@ export default function MonitoringImportWorkbench({
   const [reviewer, setReviewer] = useState("");
   const [approvalNote, setApprovalNote] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
+  const previewRequestId = useRef(0);
 
   async function createPreview() {
     if (!file) {
       setError("Choose a CSV file first.");
       return;
     }
+    const requestId = ++previewRequestId.current;
+    const selectedFile = file;
     setBusy(true); setError(""); setSuccess(""); setPreview(null); setSelected([]);
     try {
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", selectedFile);
       const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-imports/preview`, {
         method: "POST", body: form,
       });
@@ -134,13 +137,16 @@ export default function MonitoringImportWorkbench({
         throw new Error(typeof detail === "string" ? detail : "CSV preview failed.");
       }
       const result = validatePreview(payload);
+      if (requestId !== previewRequestId.current) return;
       setPreview(result);
       setSelected(result.rows.filter(row => row.status === "valid").map(row => row.row_number));
       if (!result.batch_id) setError("No valid rows are ready for import. Correct the rejected rows and upload a revised CSV.");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to preview CSV.");
+      if (requestId === previewRequestId.current) {
+        setError(reason instanceof Error ? reason.message : "Unable to preview CSV.");
+      }
     } finally {
-      setBusy(false);
+      if (requestId === previewRequestId.current) setBusy(false);
     }
   }
 
@@ -203,7 +209,9 @@ export default function MonitoringImportWorkbench({
     <div className="monitoring-import-upload">
       <label className="monitoring-import-file">
         <span>CSV file</span>
-        <input key={fileInputKey} type="file" accept=".csv,text/csv" onChange={event => {
+        <input key={fileInputKey} type="file" accept=".csv,text/csv" disabled={busy} onChange={event => {
+          previewRequestId.current += 1;
+          setBusy(false);
           setFile(event.target.files?.[0] ?? null); setPreview(null);
           setSelected([]); setError(""); setSuccess("");
         }}/>
