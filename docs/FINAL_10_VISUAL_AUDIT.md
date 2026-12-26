@@ -1,0 +1,42 @@
+# Final 10 Visual Programme: Prompt 1 Audit
+
+Date: 2026-12-26
+Branch reviewed: `redesign/blue-interface-foundation`
+
+## Scope reviewed
+Source review covered the application shell and route table in `web/src/App.tsx`, global styling in `web/src/styles.css`, the HTML document shell, and representative map, area-profile, integrated-indicator and data-quality workspaces.
+
+The deployed preview could not be retrieved during this review. Findings below are source-based, not claims from a live browser inspection.
+
+## Existing structure
+- The application has a shared sidebar, sticky top bar, content region and footer.
+- Navigation is grouped into Workspace, Planning, Governance and Administration.
+- The sidebar contains 17 declared destinations. The route table includes the matching overview, workspace and admin routes. Administrative navigation is role-gated.
+- The application already has reusable metric cards, panels, status pills, section headings, map controls, empty states, data tables and responsive breakpoints.
+- The map, area-profile and integrated-indicator workspaces contain real API integration and data validation. Preserve those behaviours.
+- Several analytical sections intentionally withhold results until data is validated. Preserve those states and do not replace them with fabricated sample values.
+
+## Priority visual findings
+1. **Dark navigation conflicts with the requested direction.** The sidebar, city selector, support card and mobile backdrop use deep navy. Convert these surfaces to white and pale blue, with medium-blue active states.
+2. **The document browser theme is still dark.** `web/index.html` sets a navy theme colour. Align browser chrome with the light-blue identity.
+3. **The visual system is concentrated in one oversized stylesheet.** `web/src/styles.css` is approximately 123 KB and contains 52 responsive media blocks. Add a separately maintained design-system layer rather than rewriting analytical component styles wholesale.
+4. **The application shell needs stronger surface hierarchy.** Distinguish the sidebar, top bar, page canvas and content panels through subtle blue-grey borders and restrained elevation.
+5. **Navigation states need a lighter treatment.** Keep labels and icons legible on a light sidebar. Use a pale-blue active row and a clear blue indicator.
+6. **The current interface uses compact type in several shell elements.** Improve navigation, metadata, table and helper-text legibility without making dense research screens oversized.
+7. **Responsive behaviour already exists.** Preserve the existing mobile drawer and breakpoints. Refine contrast and spacing rather than replacing the responsive layout.
+8. **Empty and review states are intentional product states.** Improve their presentation while retaining truthful messages and workflow gates.
+9. **Do not remove scientific limitations.** Keep provenance, validation, uncertainty and review status available in the relevant data and methodology views.
+10. **Live visual verification is still outstanding.** Both the previously recorded preview host and the repository homepage host were inaccessible during this review.
+
+## Implementation order
+1. Establish light blue and white design tokens and shared shell styling.
+2. Refine navigation, top bar, page headers, cards, controls and status treatments.
+3. Review each analytical workspace for component consistency.
+4. Refine maps, tables, forms and responsive states.
+5. Perform a full route and visual review when a preview is accessible.
+
+## Guardrails
+- No backend, database, authentication or analytical calculation changes as part of the visual foundation.
+- No invented metrics, data or intervention outcomes.
+- No merge or deployment without explicit approval.
+- No tests, builds or deployment commands were run for this audit.
