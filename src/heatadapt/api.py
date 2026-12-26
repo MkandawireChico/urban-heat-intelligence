@@ -2703,6 +2703,26 @@ def _require_admin_mfa(authorization: str | None) -> dict[str, Any]:
     return status
 
 
+def _validated_administrator_recovery_email(account: Any) -> str:
+    """Validate the current privileged account before issuing or completing recovery."""
+    if not isinstance(account, dict):
+        raise HTTPException(status_code=502, detail="Supabase returned an invalid account record")
+    metadata = account.get("app_metadata")
+    metadata = metadata if isinstance(metadata, dict) else {}
+    roles = metadata.get("heatadapt_roles", [])
+    allowed_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+    if not isinstance(roles, list) or not roles or any(
+        not isinstance(role, str) or role not in allowed_roles for role in roles
+    ):
+        raise HTTPException(status_code=409, detail="The account no longer has an eligible administrator role")
+    email = account.get("email")
+    if not isinstance(email, str) or not email.strip() or not account.get("email_confirmed_at"):
+        raise HTTPException(status_code=409, detail="The administrator account has no confirmed recovery email")
+    if _supabase_account_is_currently_banned(account):
+        raise HTTPException(status_code=409, detail="Suspended accounts must be reinstated before recovery")
+    return email.strip().lower()
+
+
 def _supabase_account_is_currently_banned(account: dict[str, Any]) -> bool:
     """Return whether a Supabase account ban is still active; reject malformed status."""
     banned_until = account.get("banned_until")
@@ -3016,17 +3036,7 @@ def initiate_administrator_recovery(
         target = _supabase_admin_request("GET", f"users/{request.user_id}")
         if not isinstance(target, dict):
             raise HTTPException(status_code=502, detail="Supabase returned an invalid account record")
-        metadata = target.get("app_metadata")
-        metadata = metadata if isinstance(metadata, dict) else {}
-        roles = metadata.get("heatadapt_roles", [])
-        allowed_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
-        if not isinstance(roles, list) or not roles or any(
-            not isinstance(role, str) or role not in allowed_roles for role in roles
-        ):
-            raise HTTPException(status_code=404, detail="Administrator account was not found")
-        email = target.get("email")
-        if not isinstance(email, str) or not email.strip() or not target.get("email_confirmed_at"):
-            raise HTTPException(status_code=409, detail="The administrator account has no confirmed recovery email")
+        email = _validated_administrator_recovery_email(target)
         state = get_account_state(str(request.user_id))
         if state.get("status") == "suspended":
             raise HTTPException(status_code=409, detail="Suspended accounts must be reinstated before recovery")
@@ -3121,7 +3131,8 @@ def complete_administrator_recovery(
         if state.get("status") == "suspended":
             raise HTTPException(status_code=403, detail="Suspended administrator accounts cannot complete recovery")
         target = _supabase_admin_request("GET", f"users/{subject}")
-        if not isinstance(target, dict) or str(target.get("email", "")).strip().lower() != recovery["normalized_email"]:
+        current_email = _validated_administrator_recovery_email(target)
+        if current_email != recovery["normalized_email"]:
             raise HTTPException(status_code=409, detail="The registered account identity no longer matches the recovery request")
 
         def update_password() -> None:
