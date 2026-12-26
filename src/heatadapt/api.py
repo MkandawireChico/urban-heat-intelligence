@@ -3471,8 +3471,27 @@ def accept_administrator_invitation(
         raise HTTPException(status_code=403, detail="Confirm the Supabase account email before accepting an invitation")
 
     def provision_roles(roles: list[str]) -> None:
-        current_metadata = principal.get("app_metadata")
-        current_metadata = current_metadata if isinstance(current_metadata, dict) else {}
+        subject = principal["subject"]
+        account_state = get_account_state(subject)
+        if account_state.get("status") == "suspended":
+            raise HTTPException(status_code=409, detail="Suspended accounts cannot accept administrator invitations")
+
+        current_account = _supabase_admin_request("GET", f"users/{subject}")
+        if not isinstance(current_account, dict) or current_account.get("id") != subject:
+            raise HTTPException(status_code=502, detail="Supabase returned an invalid invitation account")
+        current_email = current_account.get("email")
+        if (
+            not isinstance(current_email, str)
+            or current_email.strip().lower() != email.strip().lower()
+            or not current_account.get("email_confirmed_at")
+        ):
+            raise HTTPException(status_code=409, detail="The confirmed account email changed before invitation acceptance")
+        if _supabase_account_is_currently_banned(current_account):
+            raise HTTPException(status_code=409, detail="Suspended accounts cannot accept administrator invitations")
+
+        current_metadata = current_account.get("app_metadata")
+        if not isinstance(current_metadata, dict):
+            raise HTTPException(status_code=403, detail="Supabase role metadata is invalid")
         existing_roles = current_metadata.get("heatadapt_roles", [])
         if not isinstance(existing_roles, list) or any(
             not isinstance(role, str)
@@ -3483,7 +3502,7 @@ def accept_administrator_invitation(
         merged_roles = sorted(set(existing_roles) | set(roles))
         _supabase_admin_request(
             "PUT",
-            f"users/{principal['subject']}",
+            f"users/{subject}",
             payload={"app_metadata": {**current_metadata, "heatadapt_roles": merged_roles}},
         )
 
