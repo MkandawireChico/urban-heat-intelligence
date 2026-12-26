@@ -279,7 +279,6 @@ export default function EquityAssessmentWorkbench() {
       <p>{result.explanation}</p>
       <div className="equity-result-formula"><strong>Formula</strong><span>{result.formula}</span></div>
       <div className="equity-result-meta"><span>Geography<strong>{result.geography}</strong></span><span>Boundary<strong>{result.boundary_version}</strong></span><span>Period<strong>{result.reference_period}</strong></span></div>
-      <ul>{result.limitations.map(item => <li key={item}>{item}</li>)}</ul>
       {result.status === "calculated_provisional" && <div className="equity-provisional-note"><CheckCircle2 size={15}/> Calculation complete · review status pending</div>}
       <div className="equity-attach-panel">
         <div><h4>Preserve this assessment in a decision record</h4><p>Stores the exact metric inputs, calculation status, result and declared review gates as a new audit version.</p></div>
