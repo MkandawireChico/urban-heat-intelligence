@@ -1,7 +1,7 @@
 import { authenticatedFetch } from "./auth/authenticatedFetch";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { AlertCircle, Calculator, CheckCircle2, ShieldAlert } from "lucide-react";
+import { AlertCircle, Calculator, CheckCircle2 } from "lucide-react";
 
 type MetricId = "EQ-01" | "EQ-02" | "EQ-03" | "EQ-04" | "EQ-05" | "EQ-06" | "EQ-07";
 type MetricResponse = {
