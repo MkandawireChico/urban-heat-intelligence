@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "./auth/authenticatedFetch";
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Download, FileJson, Plus, Play, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
 
@@ -265,7 +266,7 @@ export default function ScenarioWorkbench() {
     setDecisionRegisterLoading(true);
     setDecisionRegisterError("");
     try {
-      const response = await fetch(`${API_BASE}/api/v1/decisions`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions`);
       if (!response.ok) throw new Error("Decision register unavailable. Retry after the API recovers.");
       const body = await response.json() as unknown;
       const loadedRecords = validateDecisionRegister(body);
@@ -365,7 +366,7 @@ export default function ScenarioWorkbench() {
         maintenance_years: years,
         cost_unit: costUnit.trim() || "user-defined units",
       };
-      const response = await fetch(`${API_BASE}/api/v1/scenarios/rank-sensitivity`, {
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/scenarios/rank-sensitivity`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
       const body = await response.json() as unknown;
@@ -509,7 +510,7 @@ export default function ScenarioWorkbench() {
       ],
     };
     try {
-      const response = await fetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(selectedDecisionId)}`, {
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(selectedDecisionId)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expected_version: selectedDecision.version, record: updatedRecord }),
