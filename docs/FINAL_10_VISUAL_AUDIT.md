@@ -312,3 +312,21 @@ Latest commits:
 - `4b1248e` Decision, evidence and monitoring visual refinement.
 
 Source-level review only. No build, automated tests, browser inspection, merge or deployment was performed.
+
+
+## Implementation log: remove repeated disclaimer banners
+
+Updated: 2026-12-26
+
+Removed repeated explanatory warning paragraphs from the dashboard, map, source register, evidence library, feasibility and equity forms, spatial screening, data-quality workspaces, file intake and intervention monitoring.
+
+- Removed generic caveat banners and repeated footer warnings from primary workspace views.
+- Moved detailed assessment limitations behind collapsed detail disclosures where users still need access to the underlying review record.
+- Kept source attribution, source identifiers, acquisition metadata, validation outcomes, workflow states and evidence records.
+- Kept the dedicated Methodology page as the location for analytical definitions and material scientific constraints.
+- Kept export metadata and server-side validation logic unchanged.
+- Replaced the empty-workspace disclaimer with a concise data availability status.
+
+This pass changes presentation copy and disclosure placement. It does not change analytical calculations, source data, API contracts, permissions or workflow decisions.
+
+Verification remains source-level. No build, automated tests, browser inspection, merge or deployment was performed.
