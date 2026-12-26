@@ -1362,3 +1362,33 @@ def test_governance_callback_runs_after_shared_lock(monkeypatch) -> None:
     assert run_with_governance_lock(operation) == "completed"
     assert len(statements) == 1
 
+def test_invitation_transition_revalidates_actor_after_shared_lock(monkeypatch) -> None:
+    from heatadapt.admin_governance_store import transition_invitation
+
+    statements = []
+    callbacks = []
+    class FakeCursor:
+        def execute(self, query, params=None): statements.append(query.strip())
+        def fetchone(self):
+            return {"invitation_id": uuid.uuid4(), "version": 2, "status": "revoked", "expires_at": datetime.now(UTC) + timedelta(hours=1), "resend_count": 0}
+    class FakeConnection:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def execute(self, query, params=None):
+            cursor = FakeCursor()
+            cursor.execute(query, params)
+            return cursor
+    monkeypatch.setattr("heatadapt.admin_governance_store._require_storage", lambda: None)
+    monkeypatch.setattr("heatadapt.admin_governance_store._connect", lambda: FakeConnection())
+    monkeypatch.setattr("heatadapt.admin_governance_store._insert_audit", lambda *args, **kwargs: {})
+    def validate_actor():
+        assert statements[0] == "SELECT pg_advisory_xact_lock(%s)"
+        callbacks.append(True)
+    transition_invitation(
+        uuid.uuid4(), expected_version=1, new_status="revoked",
+        actor_subject=str(uuid.uuid4()), reason="Administrative request confirmed",
+        validate_actor=validate_actor,
+    )
+    assert callbacks == [True]
+    assert statements[1].startswith("SELECT * FROM uhi.admin_invitations")
+
