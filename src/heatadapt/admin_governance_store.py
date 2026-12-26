@@ -1143,6 +1143,9 @@ def transition_account_state_with_auth_update(
         raise ValueError("Suspension requires at least one existing administrator role")
 
     with _connect() as connection:
+        # Serialize this Auth-changing transition with invitation acceptance
+        # and recovery completion before reading state or invoking Auth.
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
         current = connection.execute(
             "SELECT * FROM uhi.admin_account_states WHERE auth_subject = %s FOR UPDATE",
             (subject,),
