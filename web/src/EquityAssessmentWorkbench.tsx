@@ -200,8 +200,8 @@ export default function EquityAssessmentWorkbench() {
   }
 
   return <div className="equity-workbench">
-    <div className="equity-intro"><div><h2>Equity metric calculator</h2><p>Calculate one declared indicator from sourced inputs. Results remain provisional until independently reviewed.</p></div><span className="equity-mode"><Calculator size={14}/> Calculation workspace</span></div>
-    <div className="equity-notice"><ShieldAlert size={16}/><span>No Blantyre equity values are preloaded. The figures below are user-entered examples until replaced with verified, compatible local data. Do not use illustrative inputs for planning decisions.</span></div>
+    <div className="equity-intro"><div><h2>Equity metric calculator</h2><p>Calculate distributional indicators using documented sources and compatible geographies.</p></div><span className="equity-mode"><Calculator size={14}/> Calculation workspace</span></div>
+    <div className="equity-notice"><ShieldAlert size={16}/><span>Enter sourced local values, matching dataset versions and the analysis boundary to calculate an indicator.</span></div>
     <form className="equity-form" onSubmit={calculate}>
       <section className="equity-form-section">
         <h3>01 · Indicator</h3>
@@ -229,14 +229,14 @@ export default function EquityAssessmentWorkbench() {
       </section>
       <section className="equity-form-section">
         <h3>03 · Review gates</h3>
-        <p>Tick each item only after the corresponding review has taken place. These are declarations, not automatic verification.</p>
+        <p>Record the completed source, privacy and spatial-compatibility checks.</p>
         <div className="equity-gates">
           <label><input type="checkbox" checked={qualityGatePassed} onChange={event => setQualityGatePassed(event.target.checked)}/> Source quality checks passed</label>
           <label><input type="checkbox" checked={privacyReviewed} onChange={event => setPrivacyReviewed(event.target.checked)}/> Privacy and disclosure review completed</label>
           <label><input type="checkbox" checked={compatibilityConfirmed} onChange={event => setCompatibilityConfirmed(event.target.checked)}/> Spatial and temporal compatibility confirmed</label>
         </div>
       </section>
-      <div className="equity-submit"><button type="submit" disabled={loading}>{loading ? "Calculating…" : "Calculate provisional metric"}</button><span>Calculation does not certify the underlying data.</span></div>
+      <div className="equity-submit"><button type="submit" disabled={loading}>{loading ? "Calculating…" : "Calculate provisional metric"}</button><span>Review the source and declared checks before interpretation.</span></div>
     </form>
     {error && <div className="equity-error" role="alert"><AlertCircle size={15}/>{error}</div>}
     {result && <section className="equity-result" aria-live="polite">
@@ -246,7 +246,7 @@ export default function EquityAssessmentWorkbench() {
       <div className="equity-result-formula"><strong>Formula</strong><span>{result.formula}</span></div>
       <div className="equity-result-meta"><span>Geography<strong>{result.geography}</strong></span><span>Boundary<strong>{result.boundary_version}</strong></span><span>Period<strong>{result.reference_period}</strong></span></div>
       <ul>{result.limitations.map(item => <li key={item}>{item}</li>)}</ul>
-      {result.status === "calculated_provisional" && <div className="equity-provisional-note"><CheckCircle2 size={15}/> Arithmetic completed. Independent review is still required.</div>}
+      {result.status === "calculated_provisional" && <div className="equity-provisional-note"><CheckCircle2 size={15}/> Calculation complete · review status pending</div>}
       <div className="equity-attach-panel">
         <div><h4>Preserve this assessment in a decision record</h4><p>Stores the exact metric inputs, calculation status, result and declared review gates as a new audit version.</p></div>
         {attachableDecisions.length > 0 ? <div className="equity-attach-controls">
