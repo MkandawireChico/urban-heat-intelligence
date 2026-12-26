@@ -190,7 +190,7 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
     typeof record.population_weighted_lst_celsius === "number" && Number.isFinite(record.population_weighted_lst_celsius)
   ).length;
 
-  return <section className="panel spatial-screening-workbench">
+  return <section className="panel spatial-screening-workbench" aria-busy={!payload}>
     <div className="spatial-screening-heading">
       <div>
         <h2>{mode === "heat" ? "Surface temperature indicators" : "Population and exposure indicators"}</h2>
@@ -201,7 +201,7 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       {payload && <a className="spatial-screening-export" href={`${API_BASE}/api/v1/analytical-screening.csv`}><Download size={14}/> Export CSV</a>}
     </div>
     {!payload ? <>
-      <div className="spatial-screening-state spatial-screening-state--inline">
+      <div className="spatial-screening-state spatial-screening-state--inline" role="status" aria-live="polite">
         <AlertCircle size={19}/>
         <div><strong>Area statistics not loaded</strong><p>{message}</p>
           <button type="button" className="readiness-export" onClick={() => setRetryKey(current => current + 1)}>Retry data connection</button>
@@ -213,17 +213,17 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       <OSMContextIndicators/>
       <CrossIndicatorEvidenceAlignment/>
     </> : <>
-    <div className="spatial-screening-status"><ShieldCheck size={15}/><span>{payload.area_count} areas · {payload.overall_status.replaceAll("_", " ")} · screening indicators</span></div>
+    <div className="spatial-screening-status" role="status"><ShieldCheck size={15}/><span>{payload.area_count} areas · {payload.overall_status.replaceAll("_", " ")} · screening indicators</span></div>
     <BoundaryMap initialMetric={mode === "heat" ? "lst_mean_celsius" : "population_estimate_people"}/>
     <WorldCoverIndicatorsWorkbench/>
     <VegetationIndicatorsWorkbench/>
-    <div className="spatial-screening-summary">
+    <div className="spatial-screening-summary" aria-live="polite">
       <div><small>Areas in report</small><strong>{numberText(payload.area_count)}</strong></div>
       <div><small>Areas with valid LST</small><strong>{numberText(withTemperature)}</strong></div>
       <div><small>{mode === "heat" ? "Areas with population-weighted LST" : "Areas with modelled population"}</small><strong>{numberText(mode === "heat" ? withWeighted : withPopulation)}</strong></div>
     </div>
     <label className="spatial-screening-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Filter by area ID" aria-label="Filter areas by identifier"/></label>
-    <div className="spatial-screening-table-wrap">
+    <div className="spatial-screening-table-wrap" aria-busy={!payload}>
       <table className="spatial-screening-table">
         <thead><tr>
           <th>Area ID</th>
