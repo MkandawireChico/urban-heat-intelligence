@@ -19,12 +19,24 @@ import heatadapt.api as api
         ("/api/v1/decisions", "get"),
         ("/api/v1/decisions/example", "get"),
         ("/api/v1/decisions/example/history", "get"),
+        ("/api/v1/decisions", "post"),
+        ("/api/v1/decisions/example", "put"),
         ("/api/v1/monitoring-plans", "get"),
         ("/api/v1/monitoring-plans/example", "get"),
+        ("/api/v1/monitoring-plans/example", "put"),
+        ("/api/v1/monitoring-plans/example/history", "get"),
+        ("/api/v1/monitoring-plans/example/report.pdf", "get"),
+        ("/api/v1/monitoring-plans/example/report-consistency", "get"),
+        ("/api/v1/monitoring-plans/example/audit-export", "get"),
+        ("/api/v1/monitoring-plans/example/observations/OUT-1/2026-01-01/evidence", "post"),
+        ("/api/v1/monitoring-plans/example/observations/OUT-1/2026-01-01/review", "post"),
         ("/api/v1/monitoring-imports/example", "get"),
+        ("/api/v1/monitoring-imports/example/cancel", "post"),
+        ("/api/v1/monitoring-imports/example/commit", "post"),
         ("/api/v1/monitoring-imports/preview", "post"),
         ("/api/v1/monitoring-alerts", "get"),
         ("/api/v1/monitoring-alert-reviews", "get"),
+        ("/api/v1/monitoring-alert-reviews", "post"),
         ("/api/v1/monitoring-evidence/integrity", "get"),
         ("/api/v1/monitoring-evidence/example/content", "get"),
         ("/api/v1/interventions/monitoring-assess", "post"),
@@ -130,5 +142,8 @@ def test_valid_supabase_session_reaches_planning_handler(monkeypatch) -> None:
 
 @pytest.mark.auth_boundary
 def test_public_scientific_project_endpoint_stays_anonymous() -> None:
-    response = TestClient(api.app).get("/api/v1/project")
+    client = TestClient(api.app)
+    response = client.get("/api/v1/project")
     assert response.status_code == 200
+    evidence = client.get("/api/v1/evidence")
+    assert evidence.status_code == 200
