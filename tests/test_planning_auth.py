@@ -1073,3 +1073,67 @@ def test_succession_proposal_rejects_supabase_account_id_mismatch(monkeypatch, m
     assert error.value.status_code == 502
     assert calls == [f"users/{outgoing_id}", f"users/{incoming_id}"]
 
+
+@pytest.mark.auth_boundary
+def test_succession_approval_revalidates_approver_inside_shared_governance_lock(monkeypatch) -> None:
+    import heatadapt.admin_governance_store as governance_store
+
+    statements = []
+    observations = []
+    succession_id = uuid.uuid4()
+    approver_id = str(uuid.uuid4())
+
+    class FakeCursor:
+        def __init__(self, row):
+            self.row = row
+        def fetchone(self):
+            return self.row
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+        def execute(self, statement, parameters=None):
+            statements.append(statement)
+            if "pg_advisory_xact_lock" in statement:
+                return FakeCursor(None)
+            if "SELECT * FROM uhi.admin_succession_requests" in statement:
+                return FakeCursor({
+                    "succession_id": succession_id,
+                    "version": 1,
+                    "status": "pending",
+                    "expires_at": datetime.now(UTC) + timedelta(minutes=10),
+                    "first_approver": None,
+                    "second_approver": None,
+                    "requested_by": "requester",
+                    "outgoing_subject": "outgoing",
+                    "incoming_subject": "incoming",
+                    "reason": "Approved administrator succession transfer",
+                })
+            if "UPDATE uhi.admin_succession_requests" in statement:
+                return FakeCursor({
+                    "succession_id": succession_id,
+                    "status": "pending",
+                    "first_approver": approver_id,
+                    "second_approver": None,
+                    "version": 2,
+                })
+            raise AssertionError("Unexpected SQL: " + statement)
+
+    def validate_approver():
+        observations.append(list(statements))
+
+    monkeypatch.setattr(governance_store, "_require_storage", lambda: None)
+    monkeypatch.setattr(governance_store, "_connect", lambda: FakeConnection())
+    monkeypatch.setattr(governance_store, "_insert_audit", lambda *args, **kwargs: None)
+    result = governance_store.approve_succession_request(
+        succession_id,
+        expected_version=1,
+        approver_subject=approver_id,
+        validate_approver=validate_approver,
+    )
+    assert result["version"] == 2
+    assert statements[0].find("pg_advisory_xact_lock") >= 0
+    assert observations == [[statements[0]]]
+
