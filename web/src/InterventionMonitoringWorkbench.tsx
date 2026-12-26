@@ -867,7 +867,6 @@ export default function InterventionMonitoringWorkbench() {
           </div>
         </article>;
       })}</div> : <p className="monitoring-empty">No active monitoring alerts. Unsupported collection schedules are not assigned inferred due dates.</p>}
-      <p className="monitoring-analytics-note">Review dispositions are appended to the monitoring database. An alert remains active until its underlying data changes or the condition no longer applies. Reviewer names are operator-entered declarations and are not identity-verified.</p>
     </section>
     <MonitoringImportWorkbench onImported={async planIdToRefresh => {
       await loadSavedPlan(planIdToRefresh);
