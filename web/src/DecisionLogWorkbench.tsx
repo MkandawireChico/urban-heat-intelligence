@@ -500,8 +500,8 @@ export default function DecisionLogWorkbench() {
   }
 
   return <div className="decision-workbench">
-    <div className="decision-intro"><div><h2>Decision register</h2><p>Record the question, geography and review trail before a planning choice is made.</p></div><button type="button" className="decision-refresh" onClick={() => void loadRecords()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
-    <div className="decision-warning"><ShieldCheck size={16}/><span>Development ledger. Records are schema-validated and versioned, but user authentication, role permissions and production backups are not yet implemented. Do not enter confidential or personal information.</span></div>
+    <div className="decision-intro"><div><h2>Decision register</h2><p>Record the question, geography, evidence and review trail for each planning choice.</p></div><button type="button" className="decision-refresh" onClick={() => void loadRecords()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
+    <div className="decision-warning"><ShieldCheck size={16}/><span>Records are versioned and auditable. Access controls are not enforced by this workspace. Do not enter personal or confidential information.</span></div>
     <form className="decision-create-form" onSubmit={createRecord}>
       <h3><FilePlus2 size={15}/> Create a proposed decision</h3>
       <label className="decision-field"><span>Decision title</span><input required maxLength={180} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Appraise shaded public waiting areas"/></label>
