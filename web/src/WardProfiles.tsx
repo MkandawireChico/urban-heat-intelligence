@@ -167,6 +167,5 @@ export default function WardProfiles() {
       </article>;
     })}</div>
     {filtered.length === 0 && <div className="ward-empty">No ward names match your search.</div>}
-    <div className="ward-authority-note">{boundary.authority_note} {boundary.validation_note} {screening?.limitations.join(" ")}</div>
   </section>;
 }
