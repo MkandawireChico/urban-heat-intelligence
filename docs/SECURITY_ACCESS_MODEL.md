@@ -42,23 +42,21 @@ Restricting every planning action to `platform_admin` would block ordinary plann
 
 None of those choices is supported by the current product or governance model. No role or database migration has been made in this audit.
 
-## Required access-model decisions before implementation
+## Interim access-model decision
 
-1. Confirm whether the planning workspace is intentionally shared across all approved project users or whether records must be organisation-scoped.
-2. Define the planning roles and their exact permissions for reading, creating, revising, reviewing, importing, attaching evidence, and exporting.
-3. Define whether record ownership is required. If so, add immutable creator/owner and organisation identifiers to decision, monitoring, import, alert-review, and evidence records. Enforce ownership in the service layer and storage queries, not only in the browser.
-4. Define who is allowed to provision and revoke planning roles, and how role changes take effect for existing sessions.
-5. Decide whether anonymous public access to read-only scientific datasets stays available while planning records require sign-in.
+Proceed with one shared Blantyre project workspace for registered, invited Supabase accounts. Organisation-level separation is not introduced because the current project has no organisation membership model, tenant identifiers, or record ownership fields. This is an interim project-workspace model, not a claim of multi-tenant isolation.
 
-## Implementation sequence after the policy is approved
+The current backend role contract does not define planning permissions. The existing artifact reviewer, artifact approver, and platform administrator roles must not be repurposed for planning. Until a planning permission matrix is approved, the API must not treat browser-supplied role labels as authority or infer organisation membership.
 
-1. Add a shared frontend request helper which obtains the current Supabase access token and sends it as a Bearer token to protected API routes.
-2. Add server-side authentication dependencies to every protected read and write route. Continue verifying the token with Supabase Auth or a supported cryptographic verifier. Never trust browser-supplied role names or user metadata.
-3. Add server-side permission checks for each operation using only the approved role matrix.
-4. Add record ownership and organisation scoping if required by the approved model.
-5. Add tests for missing, malformed, expired, suspended and valid sessions; each role's allowed and denied operations; cross-user and cross-organisation access; and audit attribution.
-6. Remove the temporary security warning only after the route matrix and access-boundary tests pass.
+## Implementation sequence
+
+1. Require a valid, non-anonymous Supabase session for planning-workspace reads and writes. Preserve anonymous access to public scientific datasets and other explicitly public endpoints.
+2. Use the verified Supabase subject as the authenticated actor for request-level audit attribution where the existing record contract supports it. Do not accept actor identity from editable form fields as proof of identity.
+3. Do not add organisation scoping until organisation membership and ownership are designed together.
+4. Define planning roles and operation permissions before introducing role-specific restrictions. Until then, the shared workspace is available to registered, invited project accounts; this limitation must be documented.
+5. Add tests for missing, malformed, expired, suspended and valid sessions across each protected route, plus public-route regression tests.
+6. Remove the temporary UI security warning only after all route guards and tests pass.
 
 ## Current status
 
-Audit complete. Implementation is deliberately held at the policy boundary. The existing UI warning in the decision workspace is accurate and should stay until the API routes enforce the approved access model. No production deployment or database mutation was performed as part of this audit.
+The interim shared-workspace direction is selected as the least disruptive model supported by the current schema and invitation-led account setup. The API remains unprotected pending implementation. This is not a production security sign-off. No production deployment or database mutation was performed as part of this decision.
