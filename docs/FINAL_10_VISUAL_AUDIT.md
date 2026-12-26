@@ -330,3 +330,16 @@ Removed repeated explanatory warning paragraphs from the dashboard, map, source 
 This pass changes presentation copy and disclosure placement. It does not change analytical calculations, source data, API contracts, permissions or workflow decisions.
 
 Verification remains source-level. No build, automated tests, browser inspection, merge or deployment was performed.
+
+
+## Follow-up: remove remaining visible disclaimer footers
+
+Updated: 2026-12-26
+
+- Removed the source-register footer warning about downloaded versus verified status. The actual status remains visible in each source record.
+- Removed repeated checksum, identity and source-authenticity warnings from the observation review and audit export views.
+- Removed the generic reviewer-attestation warning from the evidence checklist.
+- Moved import limitations and scenario method notices into collapsed details.
+- Removed the repeated audit-page scope banner. The page-specific integrity result and expandable verification scope remain available.
+
+Detailed file checks, validation outcomes, approval states, provenance metadata and methodology documentation remain available where they describe actual records or workflow results. These were not deleted or altered.
