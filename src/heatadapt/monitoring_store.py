@@ -900,7 +900,7 @@ def commit_monitoring_import_record(
                     "collection": "monitoring_import_batches", "record_id": batch_id,
                     "expected_version": batch_record["version"],
                     "payload": updated_batch, "event": batch_event,
-                    "action": "committed",
+                    "action": "updated",
                 },
             ])
         except ValueError as error:
