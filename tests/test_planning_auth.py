@@ -425,6 +425,17 @@ def test_invitation_acceptance_provisions_only_confirmed_authenticated_identity(
 
     def auth_request(method, path, payload=None):
         updates.append((method, path, payload))
+        if method == "GET":
+            return {
+                "id": subject,
+                "email": "reviewer@example.org",
+                "email_confirmed_at": "2026-01-01T00:00:00Z",
+                "app_metadata": {
+                    "heatadapt_roles": ["platform_admin"],
+                    "custom_metadata": "fresh-value",
+                    "concurrent_setting": "preserve-me",
+                },
+            }
         return {"id": subject}
 
     def accept_stub(token, *, auth_subject, authenticated_email, provision_auth_roles):
@@ -447,10 +458,12 @@ def test_invitation_acceptance_provisions_only_confirmed_authenticated_identity(
     assert accepted_calls == [
         ("x" * 64, subject, "reviewer@example.org")
     ]
-    assert updates[0][0:2] == ("PUT", f"users/{subject}")
-    metadata = updates[0][2]["app_metadata"]
+    assert updates[0][0:2] == ("GET", f"users/{subject}")
+    assert updates[1][0:2] == ("PUT", f"users/{subject}")
+    metadata = updates[1][2]["app_metadata"]
     assert metadata["heatadapt_roles"] == ["artifact_reviewer", "platform_admin"]
-    assert metadata["custom_metadata"] == "preserve"
+    assert metadata["custom_metadata"] == "fresh-value"
+    assert metadata["concurrent_setting"] == "preserve-me"
     assert result["assigned_roles"] == ["artifact_reviewer"]
 
 
@@ -514,3 +527,42 @@ def test_invitation_acceptance_propagates_auth_role_update_failure(monkeypatch) 
         )
 
     assert error.value.status_code == 503
+
+@pytest.mark.auth_boundary
+def test_invitation_acceptance_rechecks_suspension_before_role_provisioning(monkeypatch) -> None:
+    subject = "b9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13"
+    principal = {
+        "subject": subject,
+        "email": "reviewer@example.org",
+        "email_confirmed_at": "2026-01-01T00:00:00Z",
+        "app_metadata": {},
+        "roles": [],
+    }
+    auth_updates = []
+    monkeypatch.setattr(
+        api, "_supabase_identity_from_authorization",
+        lambda authorization: principal,
+    )
+    monkeypatch.setattr(
+        api, "get_account_state",
+        lambda auth_subject: {"status": "suspended", "version": 2},
+    )
+    monkeypatch.setattr(
+        api, "_supabase_admin_request",
+        lambda method, path, payload=None: auth_updates.append((method, path, payload)),
+    )
+    monkeypatch.setattr(
+        api, "accept_invitation",
+        lambda token, *, auth_subject, authenticated_email, provision_auth_roles: (
+            provision_auth_roles(["artifact_reviewer"])
+        ),
+    )
+
+    with pytest.raises(api.HTTPException) as error:
+        api.accept_administrator_invitation(
+            api.AdministratorInvitationAcceptRequest(invitation_token="x" * 64),
+            authorization="Bearer suspended-session",
+        )
+
+    assert error.value.status_code == 409
+    assert auth_updates == []
