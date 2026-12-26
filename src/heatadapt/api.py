@@ -2109,7 +2109,15 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "OPTIONS"],
     allow_headers=["*"],
-    expose_headers=["X-Content-SHA256", "X-Evidence-Status"],
+    expose_headers=[
+        "X-Content-SHA256",
+        "X-Evidence-Status",
+        "X-Monitoring-Snapshot-ID",
+        "X-Monitoring-Record-Version",
+        "X-Monitoring-Record-Hash",
+        "X-Monitoring-Evidence-Snapshot-ID",
+        "X-Monitoring-Report-Snapshot-ID",
+    ],
 )
 
 
