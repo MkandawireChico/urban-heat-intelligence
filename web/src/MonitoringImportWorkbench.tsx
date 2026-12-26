@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "./auth/authenticatedFetch";
 import { useState } from "react";
 import { AlertCircle, CheckCircle2, FileSpreadsheet, UploadCloud } from "lucide-react";
 
@@ -122,7 +123,7 @@ export default function MonitoringImportWorkbench({
     try {
       const form = new FormData();
       form.append("file", file);
-      const response = await fetch(`${API_BASE}/api/v1/monitoring-imports/preview`, {
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-imports/preview`, {
         method: "POST", body: form,
       });
       const payload = await response.json() as unknown;
@@ -151,7 +152,7 @@ export default function MonitoringImportWorkbench({
     }
     setBusy(true); setError(""); setSuccess("");
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${API_BASE}/api/v1/monitoring-imports/${encodeURIComponent(preview.batch_id)}/commit`,
         {
           method: "POST", headers: {"Content-Type":"application/json"},
