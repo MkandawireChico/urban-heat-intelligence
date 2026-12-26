@@ -2917,14 +2917,68 @@ def complete_administrator_succession(
             raise HTTPException(status_code=409, detail="Suspended accounts cannot complete succession")
 
         def update_auth(outgoing_subject: str, incoming_subject: str) -> None:
+            # Refresh both Auth records inside the governance transaction. The
+            # shared database lock prevents concurrent account-state changes.
+            current_outgoing = _supabase_admin_request(
+                "GET", f"users/{outgoing_subject}"
+            )
+            current_incoming = _supabase_admin_request(
+                "GET", f"users/{incoming_subject}"
+            )
+            if (
+                not isinstance(current_outgoing, dict)
+                or current_outgoing.get("id") != outgoing_subject
+                or not isinstance(current_incoming, dict)
+                or current_incoming.get("id") != incoming_subject
+            ):
+                raise HTTPException(status_code=409, detail="Succession account records changed before execution")
+            outgoing_latest_meta = current_outgoing.get("app_metadata")
+            incoming_latest_meta = current_incoming.get("app_metadata")
+            if not isinstance(outgoing_latest_meta, dict) or not isinstance(incoming_latest_meta, dict):
+                raise HTTPException(status_code=409, detail="Succession role metadata is invalid")
+            outgoing_latest_roles = outgoing_latest_meta.get("heatadapt_roles", [])
+            incoming_latest_roles = incoming_latest_meta.get("heatadapt_roles", [])
+            if (
+                not isinstance(outgoing_latest_roles, list)
+                or any(not isinstance(role, str) or role not in allowed_admin_roles for role in outgoing_latest_roles)
+                or set(outgoing_latest_roles) != set(outgoing_roles)
+                or "platform_admin" not in outgoing_latest_roles
+            ):
+                raise HTTPException(status_code=409, detail="Outgoing administrator roles changed before execution")
+            if (
+                not isinstance(incoming_latest_roles, list)
+                or any(not isinstance(role, str) or role not in allowed_admin_roles for role in incoming_latest_roles)
+                or set(incoming_latest_roles) != set(incoming_roles)
+                or "platform_admin" in incoming_latest_roles
+            ):
+                raise HTTPException(status_code=409, detail="Incoming account roles changed before execution")
+            if not current_incoming.get("email_confirmed_at"):
+                raise HTTPException(status_code=409, detail="Incoming account email is no longer confirmed")
+            if _supabase_account_is_currently_banned(current_incoming) or _supabase_account_is_currently_banned(current_outgoing):
+                raise HTTPException(status_code=409, detail="Banned accounts cannot complete succession")
+            if (
+                get_account_state(outgoing_subject).get("status") == "suspended"
+                or get_account_state(incoming_subject).get("status") == "suspended"
+            ):
+                raise HTTPException(status_code=409, detail="Suspended accounts cannot complete succession")
             # Grant first to avoid leaving the service without an administrator.
             _supabase_admin_request(
                 "PUT", f"users/{incoming_subject}",
-                payload={"app_metadata": {**incoming_meta, "heatadapt_roles": sorted(set(incoming_roles) | {"platform_admin"})}},
+                payload={
+                    "app_metadata": {
+                        **incoming_latest_meta,
+                        "heatadapt_roles": sorted(set(incoming_latest_roles) | {"platform_admin"}),
+                    }
+                },
             )
             _supabase_admin_request(
                 "PUT", f"users/{outgoing_subject}",
-                payload={"app_metadata": {**outgoing_meta, "heatadapt_roles": sorted(set(outgoing_roles) - {"platform_admin"})}},
+                payload={
+                    "app_metadata": {
+                        **outgoing_latest_meta,
+                        "heatadapt_roles": sorted(set(outgoing_latest_roles) - {"platform_admin"}),
+                    }
+                },
             )
 
         completed = complete_succession_with_auth_update(
