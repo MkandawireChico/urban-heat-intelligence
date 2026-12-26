@@ -350,3 +350,16 @@ Detailed file checks, validation outcomes, approval states, provenance metadata 
 Updated: 2026-12-26
 
 Removed the repeated interpretation/disclaimer list from the dashboard's JSON export metadata and simplified the export control tooltip. The export continues to include the original screening report and its API-provided record fields. The dedicated Methodology workspace retains core indicator definitions and the geographic comparability note so the analytical context remains documented in one appropriate location.
+
+
+## Dashboard first-screen correction
+
+Updated: 2026-12-26
+
+- Replaced raw network exception text in dashboard and source-readiness error states with clear, retryable messages.
+- Removed a literal escaped newline from the dashboard JSX boundary so the metric grid follows the error state as normal markup.
+- Replaced repeated “Not available” metric values with a neutral dash and explicit awaiting-report labels. No values are inferred when the API is unavailable.
+- Simplified the spatial map connection message for visitors while retaining the distinction between service failure and unpublished boundary data.
+- Increased dashboard, navigation, heading, card, helper and map-state type sizes. Added compact-screen adjustments.
+
+Source-level changes only. No build, tests, browser verification, merge or deployment were run.
