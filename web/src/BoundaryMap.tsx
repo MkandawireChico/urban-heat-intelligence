@@ -312,11 +312,13 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
   const [osmMessage, setOsmMessage] = useState("OSM geometry is not published.");
   const [metric, setMetric] = useState<MetricKey>(initialMetric);
   const [failed, setFailed] = useState(false);
+  const [boundaryLoading, setBoundaryLoading] = useState(true);
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
     setFailed(false);
+    setBoundaryLoading(true);
     setBoundary(null);
     setScreening(null);
     setVegetation(null);
@@ -327,7 +329,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         return response.json() as Promise<unknown>;
       })
       .then(payload => { if (active) setBoundary(validateBoundaryPayload(payload)); })
-      .catch(() => { if (active) setFailed(true); });
+      .catch(() => { if (active) setFailed(true); })
+      .finally(() => { if (active) setBoundaryLoading(false); });
     fetch(`${API_BASE}/api/v1/vegetation-indicators`)
       .then(async response => {
         if (response.status === 503) {
@@ -507,8 +510,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
   return <div className="map-panel">
     <div className="map-toolbar">
       <div className="map-toolbar-title"><Globe2 size={16}/><span>Blantyre spatial overview</span>
-        <span className={available ? "status status--provisional" : "status status--pending"}>
-          <span className="status-dot"/>{available ? "Provisional boundary" : "Geometry unavailable"}
+        <span className={available ? "status status--provisional" : failed ? "status status--error" : "status status--pending"} role="status" aria-live="polite">
+          <span className="status-dot"/>{available ? "Provisional boundary" : boundaryLoading ? "Loading spatial data" : failed ? "Spatial service unavailable" : "Boundary not published"}
         </span>
       </div>
       <label className="map-layer-select"><Layers3 size={14}/><select value={osmLayer} onChange={event => setOsmLayer(event.target.value as OSMKind)} aria-label="Select OpenStreetMap overlay layer">
@@ -557,8 +560,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       <div className="map-grid"/>
       <div className="map-empty-content">
         <div className="map-empty-icon"><MapIcon size={24}/></div>
-        <h3>{failed ? "Spatial service unavailable" : boundary?.status === "invalid" ? "Boundary validation failed" : "Spatial data is not connected yet"}</h3>
-        <p>{failed ? "The API did not return boundary metadata. No geometry is displayed." : boundary?.validation_note ?? "Checking for a locally configured and validated boundary file."}</p>
+        <h3>{boundaryLoading ? "Loading Blantyre spatial data" : failed ? "Spatial service unavailable" : boundary?.status === "invalid" ? "Boundary validation failed" : "Boundary data not published"}</h3>
+        <p>{boundaryLoading ? "Checking boundary metadata and validating the source geometry." : failed ? "The API did not return boundary metadata. No geometry is displayed." : boundary?.validation_note ?? "No validated boundary geometry is currently published."}</p>
         {boundary && <p className="boundary-source-note">Source: {boundary.source_name} · {boundary.licence}</p>}
         {boundary?.status === "invalid" && <div className="boundary-warning"><AlertCircle size={14}/> The boundary file must pass structural validation before rendering.</div>}
         <button type="button" className="button button--secondary" onClick={() => setRetryKey(current => current + 1)}>Retry spatial services</button>
