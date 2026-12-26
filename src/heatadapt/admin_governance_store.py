@@ -355,6 +355,7 @@ def transition_invitation(
     new_token: str | None = None,
     new_expiry: datetime | None = None,
     request_id: str | None = None,
+    validate_actor: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     """Perform a version-checked invitation lifecycle transition and audit it."""
     _require_storage()
@@ -365,6 +366,9 @@ def transition_invitation(
     if new_status == "revoked" and not (reason and len(reason.strip()) >= 10):
         raise ValueError("Revocation requires a reason of at least 10 characters")
     with _connect() as connection:
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
+        if validate_actor is not None:
+            validate_actor()
         current = connection.execute(
             "SELECT * FROM uhi.admin_invitations WHERE invitation_id = %s FOR UPDATE",
             (invitation_id,),
