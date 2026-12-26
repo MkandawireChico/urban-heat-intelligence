@@ -2703,6 +2703,22 @@ def _require_admin_mfa(authorization: str | None) -> dict[str, Any]:
     return status
 
 
+def _supabase_account_is_currently_banned(account: dict[str, Any]) -> bool:
+    """Return whether a Supabase account ban is still active; reject malformed status."""
+    banned_until = account.get("banned_until")
+    if banned_until is None:
+        return False
+    if not isinstance(banned_until, str) or not banned_until.strip():
+        raise HTTPException(status_code=502, detail="Supabase returned an invalid account ban expiry")
+    try:
+        expiry = datetime.fromisoformat(banned_until.replace("Z", "+00:00"))
+        if expiry.tzinfo is None or expiry.utcoffset() is None:
+            raise ValueError("Ban expiry must include a timezone")
+    except ValueError as error:
+        raise HTTPException(status_code=502, detail="Supabase returned an invalid account ban expiry") from error
+    return expiry > datetime.now(UTC)
+
+
 def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
     principal = _supabase_identity_from_authorization(authorization)
     assert principal is not None
@@ -3210,7 +3226,7 @@ def suspend_administrator_account(
                     if not isinstance(account_roles, list) or "platform_admin" not in account_roles:
                         continue
                     state = get_account_state(str(account["id"]))
-                    if state.get("status") != "suspended" and not account.get("banned_until"):
+                    if state.get("status") != "suspended" and not _supabase_account_is_currently_banned(account):
                         remaining += 1
                 if len(page_users) < 100:
                     break
