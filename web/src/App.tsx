@@ -165,8 +165,8 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
       });
     return () => { active = false; };
   }, [retryKey]);
-  if (failed) return <div className="api-empty"><AlertCircle size={16}/><div><strong>Data service unavailable</strong><span>{error || "No readiness values are inferred in the browser."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Retry</button></div></div>;
-  if (!payload) return <div className="api-loading"><span className="loading-dot"/> Loading source register…</div>;
+  if (failed) return <div className="api-empty" role="alert"><AlertCircle size={16}/><div><strong>Data service unavailable</strong><span>{error || "No readiness values are inferred in the browser."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Retry</button></div></div>;
+  if (!payload) return <div className="api-loading" role="status" aria-live="polite"><span className="loading-dot"/> Loading source register…</div>;
   const priority = ["world-bank-malawi-city-extents", "worldpop-population", "landsat-collection-2-level-2", "malawi-administrative-boundaries"];
   const ordered = [...payload.items].sort((a, b) => {
     const rank = (id: string) => { const index = priority.indexOf(id); return index < 0 ? priority.length : index; };
@@ -326,12 +326,12 @@ function Dashboard() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return <>
-    <div className="welcome-row"><div><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">Explore Blantyre’s urban heat evidence, population context and adaptation planning readiness.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report with provenance and limitations" : "A validated analytical report is not published"}><Download size={15}/> Export report</button></div>
-    {!screening && !screeningLoading && <div className="api-empty"><AlertCircle size={16}/><div><strong>Screening summary unavailable</strong><span>{screeningError || "No validated report is published."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Retry analytical report</button></div></div>}\n    <div className="metric-grid">
-      <MetricCard label="Areas with LST" value={areasWithLST === null ? "Not available" : String(areasWithLST)} unit="Valid area summaries" note="Satellite surface temperature" icon={ThermometerSun}/>
-      <MetricCard label="Areas with population" value={areasWithPopulation === null ? "Not available" : String(areasWithPopulation)} unit="Modelled estimates" note="Population coverage" icon={Users}/>
-      <MetricCard label="Areas with weighted LST" value={areasWithWeightedLST === null ? "Not available" : String(areasWithWeightedLST)} unit="Screening indicators" note="Area summaries" icon={Map}/>
-      <MetricCard label="Analytical status" value={reportStatus} unit={screening ? `${screening.area_count} source areas` : "No compiled report"} note="Publication status" icon={ShieldCheck}/>
+    <div className="welcome-row"><div className="welcome-copy"><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">Explore Blantyre’s urban heat evidence, population context and adaptation planning readiness.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report with provenance and limitations" : "A validated analytical report is not published"}><Download size={15}/> Export report</button></div>
+    {!screening && !screeningLoading && <div className="api-empty" role="alert"><AlertCircle size={16}/><div><strong>Screening summary unavailable</strong><span>{screeningError || "No validated report is published."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Retry analytical report</button></div></div>}\n    <div className="metric-grid" aria-busy={screeningLoading}>
+      <MetricCard label="Areas with LST" value={screeningLoading ? "Loading…" : areasWithLST === null ? "Not available" : String(areasWithLST)} unit="Valid area summaries" note="Satellite surface temperature" icon={ThermometerSun}/>
+      <MetricCard label="Areas with population" value={screeningLoading ? "Loading…" : areasWithPopulation === null ? "Not available" : String(areasWithPopulation)} unit="Modelled estimates" note="Population coverage" icon={Users}/>
+      <MetricCard label="Areas with weighted LST" value={screeningLoading ? "Loading…" : areasWithWeightedLST === null ? "Not available" : String(areasWithWeightedLST)} unit="Screening indicators" note="Area summaries" icon={Map}/>
+      <MetricCard label="Analytical status" value={screeningLoading ? "Loading…" : reportStatus} unit={screening ? `${screening.area_count} source areas` : screeningLoading ? "Checking publication" : "No compiled report"} note="Publication status" icon={ShieldCheck}/>
     </div>
     <div className="dashboard-grid">
       <section className="panel map-section"><SectionHeading title="Spatial overview" detail="Explore the geography and layers behind the analysis." action={<NavLink className="text-button" to="/heat-exposure">Open map <ChevronRight size={14}/></NavLink>}/><EmptyMap/></section>
