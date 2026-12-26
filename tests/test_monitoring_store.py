@@ -276,3 +276,80 @@ def test_postgres_monitoring_snapshot_includes_alert_reviews_and_import_batches(
     assert snapshot["import_batches"][0]["batch_id"] == "batch-001"
     assert snapshot["import_batches"][0]["committed_by"] == "Reviewer A"
 
+def test_postgres_import_commit_updates_plan_and_batch_atomically(
+    database, monkeypatch,
+) -> None:
+    created = create_monitoring_record(sample())
+    manifest = created["manifest"]
+    manifest["indicators"][0]["observations"].append({
+        "date": "2026-02-10", "value": 12,
+        "verification_status": "recorded_unverified",
+        "source_reference": "site-register-2026-02",
+        "verification_method": "CSV import; site register review",
+        "verified_by": None, "notes": "Approved by Reviewer A.",
+    })
+    csv_hash = "a" * 64
+    preview = {
+        "record_type": "monitoring_csv_import_preview",
+        "plan_id": "persistent-001", "plan_version": 1,
+        "csv_sha256": csv_hash, "status": "ready_for_review",
+        "row_count": 1, "valid_row_count": 1, "rejected_row_count": 0,
+        "rows": [{
+            "row_number": 2, "plan_id": "persistent-001",
+            "indicator_id": "OUT-01", "date": "2026-02-10", "value": 12,
+            "source_reference": "site-register-2026-02",
+            "verification_method": "site register review",
+            "status": "valid", "errors": [],
+        }],
+    }
+    plan_record = {
+        "version": 1,
+        "payload": {
+            "manifest": created["manifest"], "assessment": created["assessment"],
+            "current_hash": created["record_hash"],
+        },
+    }
+    batch_record = {
+        "version": 1,
+        "payload": {
+            "batch_id": "batch-001", "plan_id": "persistent-001",
+            "csv_sha256": csv_hash, "preview": preview,
+            "status": "ready_for_review",
+            "created_at": "2026-02-01T09:00:00+00:00",
+            "expires_at": "2027-02-01T09:00:00+00:00",
+            "committed_at": None, "committed_by": None, "commit_note": None,
+            "cancelled_at": None, "cancelled_by": None, "cancellation_reason": None,
+        },
+    }
+    updates = []
+    monkeypatch.setattr(monitoring_store, "postgres_enabled", lambda: True)
+
+    def get_record(collection: str, record_id: str):
+        if collection == "monitoring_plans":
+            return plan_record
+        if collection == "monitoring_import_batches":
+            return batch_record
+        return None
+
+    monkeypatch.setattr(monitoring_store, "pg_get_record", get_record)
+    monkeypatch.setattr(
+        monitoring_store, "pg_update_records_atomically",
+        lambda records: updates.extend(records),
+    )
+
+    saved = monitoring_store.commit_monitoring_import_record(
+        "persistent-001", manifest, 1, "batch-001",
+        "Reviewer A", "Approved for import.", [2],
+    )
+
+    assert saved["version"] == 2
+    assert len(updates) == 2
+    assert {item["collection"] for item in updates} == {
+        "monitoring_plans", "monitoring_import_batches",
+    }
+    batch_update = next(
+        item for item in updates if item["collection"] == "monitoring_import_batches"
+    )
+    assert batch_update["payload"]["status"] == "committed"
+    assert batch_update["payload"]["preview"]["commit_receipt"]["selected_row_numbers"] == [2]
+
