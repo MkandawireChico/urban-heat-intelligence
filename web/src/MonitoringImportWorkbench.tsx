@@ -211,7 +211,7 @@ export default function MonitoringImportWorkbench({
       <button type="button" className="button button--secondary" disabled={!file || busy} onClick={() => void createPreview()}>
         <UploadCloud size={15}/>{busy ? "Working…" : "Preview CSV"}
       </button>
-      <a href="data:text/csv;charset=utf-8,plan_id%2Cindicator_id%2Cdate%2Cvalue%2Csource_reference%2Cverification_method%2Cnotes%0Amonitoring-plan-id%2COUT-01%2C2026-11-20%2C12%2Cfield-register%2CManual%20count%2CField%20visit" download="monitoring-observation-template.csv">Download CSV template</a>
+      
     </div>
     <p className="monitoring-import-format">Required columns: plan_id, indicator_id, date, value, source_reference, verification_method. Optional: notes. One existing plan per CSV. Maximum 1,000 rows and 5 MiB.</p>
     {error && <div className="quality-error" role="alert"><AlertCircle size={15}/>{error}</div>}
