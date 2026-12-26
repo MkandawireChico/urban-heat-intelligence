@@ -115,9 +115,9 @@ export default function EvidenceLibrary() {
     const haystack = [record.title, record.publisher, record.findings_summary, ...record.authors, ...record.linked_decisions].join(" ").toLowerCase();
     return (!query || haystack.includes(query.toLowerCase())) && (type === "all" || record.evidence_type === type) && (relevance === "all" || record.relevance_to_blantyre === relevance);
   }), [records, query, type, relevance]);
-  if (failed) return <div className="evidence-state"><AlertCircle size={20}/><strong>Evidence service unavailable</strong><span>{error || "No source records are inferred in the browser."}</span><button type="button" onClick={() => setRetryKey(value => value + 1)}>Retry evidence register</button></div>;
-  if (!payload) return <div className="api-loading">Loading evidence register…</div>;
-  return <section className="evidence-library">
+  if (failed) return <div className="evidence-state" role="alert"><AlertCircle size={20}/><strong>Evidence service unavailable</strong><span>{error || "No source records are inferred in the browser."}</span><button type="button" onClick={() => setRetryKey(value => value + 1)}>Retry evidence register</button></div>;
+  if (!payload) return <div className="api-loading" role="status" aria-live="polite">Loading evidence register…</div>;
+  return <section className="evidence-library" aria-busy={!payload}>
     <div className="evidence-summary">
       <div><span className="evidence-kicker">REGISTERED SOURCES</span><strong>{records.length}</strong><small>Records with traceable source metadata</small></div>
       <div><span className="evidence-kicker">APPRAISED</span><strong>{records.filter(record => record.review_status === "appraised").length}</strong><small>Completed critical appraisals</small></div>
@@ -130,7 +130,7 @@ export default function EvidenceLibrary() {
       <label className="evidence-filter"><Filter size={14}/><select aria-label="Filter by evidence type" value={type} onChange={event => setType(event.target.value)}><option value="all">All evidence types</option>{types.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
       <label className="evidence-filter"><select aria-label="Filter by local relevance" value={relevance} onChange={event => setRelevance(event.target.value)}><option value="all">All local relevance</option><option value="direct">Direct</option><option value="contextual">Contextual</option><option value="uncertain">Uncertain</option><option value="not_assessed">Not assessed</option></select></label>
     </div>
-    {visible.length === 0 ? <div className="evidence-empty"><div><BookOpen size={24}/></div><h2>{records.length ? "No matching evidence" : "The evidence register is ready"}</h2><p>{records.length ? "Change the search or filters to view other records." : "No publications have been entered yet. This avoids presenting unverified citations or assumed findings as established evidence."}</p><span>{records.length ? "Try a broader search." : "Source intake and critical appraisal workflows are the next steps."}</span></div> : <div className="evidence-record-list">{visible.map(record => <article className="evidence-record" key={record.evidence_id}>
+    {visible.length === 0 ? <div className="evidence-empty"><div><BookOpen size={24}/></div><h2>{records.length ? "No matching evidence" : "The evidence register is ready"}</h2><p>{records.length ? "Change the search or filters to view other records." : "No publications have been entered yet. This avoids presenting unverified citations or assumed findings as established evidence."}</p><span>{records.length ? "Try a broader search." : "Source intake and critical appraisal workflows are the next steps."}</span></div> : <div className="evidence-record-list" aria-label="Evidence records">{visible.map(record => <article className="evidence-record" key={record.evidence_id}>
       <div className="evidence-record-top"><span>{record.evidence_type}</span><span className={`evidence-review evidence-review--${record.review_status}`}>{record.review_status.replace("_", " ")}</span></div>
       <h3>{record.title}</h3><p className="evidence-byline">{record.authors.join(", ")}{record.publication_year ? ` · ${record.publication_year}` : ""}{record.publisher ? ` · ${record.publisher}` : ""}</p>
       <p className="evidence-finding">{record.findings_summary}</p>
