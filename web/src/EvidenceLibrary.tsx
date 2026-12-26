@@ -159,8 +159,6 @@ export default function EvidenceLibrary() {
         <li><strong>Transferability</strong><span>Assess climate, urban form, population, intervention design, spatial scale and implementation context.</span></li>
         <li><strong>Decision linkage</strong><span>Record the exact indicator, intervention or planning decision informed by the source, including limits.</span></li>
       </ol>
-      <p>“Appraised” means a documented critical appraisal was completed. It does not mean the study is high quality, locally transferable or endorsed. Record those judgements separately.</p>
     </section>
-    <p className="evidence-footnote">Evidence type, methodological quality and local relevance are separate judgements. Review status does not imply endorsement. A study from another city or climate zone must not be treated as direct evidence for Blantyre.</p>
   </section>;
 }
