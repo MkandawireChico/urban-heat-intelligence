@@ -73,7 +73,7 @@ function StatusPill({ status, children }: { status: "pending" | "provisional" | 
 function MetricCard({ label, value, unit, note, icon: Icon }: { label: string; value: string; unit: string; note: string; icon: typeof Activity }) {
   return <article className="metric-card">
     <div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon size={17} /></span></div>
-    <div className={value === "Not available" ? "metric-value metric-value--empty" : "metric-value"}>{value}</div>
+    <div className={value === "—" ? "metric-value metric-value--empty" : "metric-value"}>{value}</div>
     <div className="metric-bottom"><span>{unit}</span><span className="muted">{note}</span></div>
   </article>;
 }
@@ -160,12 +160,12 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
       .catch(reason => {
         if (active) {
           setFailed(true);
-          setError(reason instanceof Error ? reason.message : "Unable to validate source readiness.");
+          setError("The source register is temporarily unavailable. Please try again.");
         }
       });
     return () => { active = false; };
   }, [retryKey]);
-  if (failed) return <div className="api-empty" role="alert"><AlertCircle size={16}/><div><strong>Data service unavailable</strong><span>{error || "No readiness values are inferred in the browser."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Retry</button></div></div>;
+  if (failed) return <div className="api-empty" role="alert"><AlertCircle size={16}/><div><strong>Source data could not be loaded</strong><span>{error || "Please try again in a moment."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Retry</button></div></div>;
   if (!payload) return <div className="api-loading" role="status" aria-live="polite"><span className="loading-dot"/> Loading source register…</div>;
   const priority = ["world-bank-malawi-city-extents", "worldpop-population", "landsat-collection-2-level-2", "malawi-administrative-boundaries"];
   const ordered = [...payload.items].sort((a, b) => {
@@ -281,12 +281,12 @@ function Dashboard() {
     setScreening(null);
     fetch(`${API_BASE}/api/v1/analytical-screening`)
       .then(response => {
-        if (!response.ok) throw new Error("Analytical screening is unavailable");
+        if (!response.ok) throw new Error("The analytical report is temporarily unavailable.");
         return response.json() as Promise<unknown>;
       })
       .then(data => { if (active) setScreening(validateDashboardScreening(data)); })
       .catch(reason => {
-        if (active) setScreeningError(reason instanceof Error ? reason.message : "Unable to validate analytical screening.");
+        if (active) setScreeningError("The analytical report could not be loaded. Please try again.");
       })
       .finally(() => { if (active) setScreeningLoading(false); });
     return () => { active = false; };
@@ -300,7 +300,7 @@ function Dashboard() {
   const areasWithWeightedLST = screening?.records.filter(record =>
     typeof record.population_weighted_lst_celsius === "number" && Number.isFinite(record.population_weighted_lst_celsius)
   ).length ?? null;
-  const reportStatus = screening?.overall_status.replaceAll("_", " ") ?? "Not available";
+  const reportStatus = screening?.overall_status.replaceAll("_", " ") ?? "Unavailable";
   function exportScreeningReport() {
     if (!screening) return;
     const snapshot = {
@@ -321,10 +321,10 @@ function Dashboard() {
   return <>
     <div className="welcome-row"><div className="welcome-copy"><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">Explore Blantyre’s urban heat evidence, population context and adaptation planning readiness.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report" : "No published report is available"}><Download size={15}/> Export report</button></div>
     {!screening && !screeningLoading && <div className="api-empty" role="alert"><AlertCircle size={16}/><div><strong>Screening summary unavailable</strong><span>{screeningError || "No validated report is published."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Retry analytical report</button></div></div>}\n    <div className="metric-grid" aria-busy={screeningLoading}>
-      <MetricCard label="Areas with LST" value={screeningLoading ? "Loading…" : areasWithLST === null ? "Not available" : String(areasWithLST)} unit="Valid area summaries" note="Satellite surface temperature" icon={ThermometerSun}/>
-      <MetricCard label="Areas with population" value={screeningLoading ? "Loading…" : areasWithPopulation === null ? "Not available" : String(areasWithPopulation)} unit="Modelled estimates" note="Population coverage" icon={Users}/>
-      <MetricCard label="Areas with weighted LST" value={screeningLoading ? "Loading…" : areasWithWeightedLST === null ? "Not available" : String(areasWithWeightedLST)} unit="Screening indicators" note="Area summaries" icon={Map}/>
-      <MetricCard label="Analytical status" value={screeningLoading ? "Loading…" : reportStatus} unit={screening ? `${screening.area_count} source areas` : screeningLoading ? "Checking publication" : "No compiled report"} note="Publication status" icon={ShieldCheck}/>
+      <MetricCard label="Areas with LST" value={screeningLoading ? "Loading…" : areasWithLST === null ? "—" : String(areasWithLST)} unit={screening ? "Areas with valid summaries" : screeningLoading ? "Checking data" : "Awaiting report"} note="Satellite surface temperature" icon={ThermometerSun}/>
+      <MetricCard label="Areas with population" value={screeningLoading ? "Loading…" : areasWithPopulation === null ? "—" : String(areasWithPopulation)} unit={screening ? "Areas with estimates" : screeningLoading ? "Checking data" : "Awaiting report"} note="Modelled population data" icon={Users}/>
+      <MetricCard label="Areas with weighted LST" value={screeningLoading ? "Loading…" : areasWithWeightedLST === null ? "—" : String(areasWithWeightedLST)} unit={screening ? "Areas with summaries" : screeningLoading ? "Checking data" : "Awaiting report"} note="Population-weighted surface temperature" icon={Map}/>
+      <MetricCard label="Analytical status" value={screeningLoading ? "Loading…" : screening ? reportStatus : "—"} unit={screening ? `${screening.area_count} source areas` : screeningLoading ? "Checking report" : "Report not published"} note="Review status" icon={ShieldCheck}/>
     </div>
     <div className="dashboard-grid">
       <section className="panel map-section"><SectionHeading title="Spatial overview" detail="Explore the geography and layers behind the analysis." action={<NavLink className="text-button" to="/heat-exposure">Open map <ChevronRight size={14}/></NavLink>}/><EmptyMap/></section>
