@@ -370,7 +370,7 @@ export default function IntegratedIndicatorsWorkspace() {
         <span><small>Review</small><strong>{indicator.review_status}</strong></span>
       </div>
       <p className="integrated-method"><strong>Spatial method</strong> {indicator.spatial_method}</p>
-      {indicator.limitations.map((limitation, index) => <p className="integrated-limit" key={index}>{limitation}</p>)}
+      <details className="integrated-limit-details"><summary>Method notes</summary>{indicator.limitations.map((limitation, index) => <p className="integrated-limit" key={index}>{limitation}</p>)}</details>
     </section>}
   </section>;
 }
