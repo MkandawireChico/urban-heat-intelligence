@@ -158,7 +158,7 @@ export default function ReviewerAccessAdmin() {
         <button type="button" onClick={() => setPage(pagination.previous_page ?? 1)} disabled={busy || page <= 1}>Previous</button>
         <button type="button" onClick={() => setPage(pagination.next_page ?? page)} disabled={busy || !pagination.has_more}>Next</button>
       </div>
-    </div>
+    </nav>
     <p className="reviewer-pagination-note">Search filters the current page. Move between pages to search the full administrator directory.</p>
   </section>;
 }
