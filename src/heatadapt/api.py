@@ -2053,6 +2053,43 @@ app = FastAPI(
     description="Read-only project metadata, provenance and validated spatial inputs.",
 )
 
+ 
+PLANNING_AUTH_PATHS = (
+    "/api/v1/equity/metrics",
+    "/api/v1/scenarios",
+    "/api/v1/decisions",
+    "/api/v1/monitoring-plans",
+    "/api/v1/monitoring-imports",
+    "/api/v1/monitoring-alerts",
+    "/api/v1/monitoring-alert-reviews",
+    "/api/v1/monitoring-evidence",
+    "/api/v1/interventions/monitoring-assess",
+    "/api/v1/interventions/feasibility-assess",
+    "/api/v1/interventions/portfolio-optimise",
+    "/api/v1/interventions/portfolio-stress-test",
+)
+
+
+@app.middleware("http")
+async def require_planning_workspace_session(request, call_next):
+    """Require a verified Supabase account for shared planning-workspace APIs."""
+    path = request.url.path
+    protected = any(
+        path == prefix or path.startswith(prefix + "/")
+        for prefix in PLANNING_AUTH_PATHS
+    )
+    if protected and request.method != "OPTIONS" and not getattr(
+        request.app.state, "test_auth_bypass", False
+    ):
+        from starlette.concurrency import run_in_threadpool
+
+        await run_in_threadpool(
+            _supabase_identity_from_authorization,
+            request.headers.get("authorization"),
+        )
+    return await call_next(request)
+
+
 allowed_origins = [
     origin.strip()
     for origin in os.getenv("HEATADAPT_CORS_ORIGINS", "http://localhost:5173").split(",")
