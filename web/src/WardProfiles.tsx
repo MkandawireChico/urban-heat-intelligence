@@ -135,21 +135,21 @@ export default function WardProfiles() {
     return text.includes(query.trim().toLowerCase());
   });
 
-  if (failed) return <section className="panel ward-state"><AlertCircle size={20}/><h2>Area profiles could not load</h2><p>The spatial service did not return the Blantyre boundary.</p><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry area profiles</button></section>;
-  if (!boundary) return <section className="panel ward-state">Loading validated ward boundary…</section>;
-  if (boundary.status !== "available" || !boundary.geojson) return <section className="panel ward-state"><MapIcon size={22}/><h2>Area geometry is not ready</h2><p>{boundary.validation_note}</p><span className="ward-authority-note">{boundary.authority_note}</span><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry area profiles</button></section>;
+  if (failed) return <section className="panel ward-state" role="alert"><AlertCircle size={20}/><h2>Area profiles could not load</h2><p>The spatial service did not return the Blantyre boundary.</p><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry area profiles</button></section>;
+  if (!boundary) return <section className="panel ward-state" role="status" aria-live="polite">Loading validated ward boundary…</section>;
+  if (boundary.status !== "available" || !boundary.geojson) return <section className="panel ward-state" role="status"><MapIcon size={22}/><h2>Area geometry is not ready</h2><p>{boundary.validation_note}</p><span className="ward-authority-note">{boundary.authority_note}</span><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry area profiles</button></section>;
 
-  return <section className="panel ward-workspace">
+  return <section className="panel ward-workspace" aria-busy={!boundary}>
     <div className="ward-workspace-heading"><div><h2>Source-area inventory</h2><p>Browse source geography, area attributes and available analytical records.</p></div><span className="ward-count"><MapIcon size={14}/>{wards.length} source features</span></div>
-    <div className={screening ? "ward-analytics-note ward-analytics-note--available" : "ward-analytics-note"}>
+    <div className={screening ? "ward-analytics-note ward-analytics-note--available" : "ward-analytics-note"} role="status" aria-live="polite">
       <ShieldCheck size={15}/>
       <span>{screening
         ? `Analytical screening report loaded · ${screening.area_count} areas · ${screening.overall_status.replaceAll("_", " ")}`
         : screeningMessage}
       </span>
     </div>
-    <div className="ward-toolbar"><label className="ward-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search source-area name or ID" aria-label="Search source areas"/></label><span>{filtered.length} shown</span></div>
-    <div className="ward-grid">{filtered.map(ward => {
+    <div className="ward-toolbar" aria-live="polite"><label className="ward-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search source-area name or ID" aria-label="Search source areas"/></label><span>{filtered.length} shown</span></div>
+    <div className="ward-grid" aria-label="Source-area records">{filtered.map(ward => {
       const record = ward.areaId ? recordsByArea.get(ward.areaId) : undefined;
       return <article className="ward-card" key={ward.sourceId ?? ward.index}>
         <div className="ward-card-top"><span className="ward-number">{String(ward.index + 1).padStart(2, "0")}</span><span className="ward-source-id">{ward.sourceId ? `Source ID ${ward.sourceId}` : "Source ID unavailable"}</span></div>
