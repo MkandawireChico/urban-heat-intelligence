@@ -420,7 +420,7 @@ function AuthControls() {
 
   if (loading) return <span className="auth-loading">Checking account…</span>;
   if (session) return <div className="auth-controls">
-    <div className="auth-account"><strong>{user?.email ?? "Signed in"}</strong><span>{isPlatformAdmin ? "Platform administrator" : roles.length ? roles.join(" · ") : "No artifact review role"}</span></div>
+    <div className="auth-account"><strong>{user?.email ?? "Signed in"}</strong><span>{isPlatformAdmin ? "Platform administrator" : roles.length ? roles.join(" · ") : "Project workspace access"}</span></div>
     <button type="button" className="auth-button" onClick={handleSignOut}>Sign out</button>
     {error && <span className="auth-inline-error" role="alert">{error}</span>}
   </div>;
@@ -428,7 +428,7 @@ function AuthControls() {
   return <div className="auth-controls">
     <button type="button" className="auth-button" onClick={() => { setOpen(value => !value); setError(""); }}>Sign in</button>
     {open && <form className="auth-popover" onSubmit={handleSignIn}>
-      <strong>UHI account sign-in</strong>
+      <strong>Project account sign-in</strong><p className="auth-help">Use the email address linked to your project invitation.</p>
       <label>Email<input type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)}/></label>
       <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)}/></label>
       {error && <p role="alert">{error}</p>}
