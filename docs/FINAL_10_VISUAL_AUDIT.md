@@ -143,3 +143,24 @@ No analytical or authorization logic changed. Source-level review only; browser,
 Latest commits:
 - `bbb5a75` Skip navigation and mobile menu state.
 - `589db46` Typography and keyboard-accessibility styling.
+
+
+## Implementation log: dashboard hierarchy and loading states
+
+Updated: 2026-12-26
+
+Reviewed the dashboard component composition and adjusted the first-screen experience:
+- Clearer title, subtitle and report-export hierarchy.
+- More consistent metric-card sizing, typography and alignment.
+- Better spacing across the spatial overview, readiness and decision-principle panels.
+- Explicit loading labels while the analytical screening request is pending, rather than displaying unavailable values during the request.
+- Accessible live status and alert semantics for readiness and screening service states.
+- Responsive action placement and compact-screen panel headings.
+
+The dashboard continues to use API-validated values. No sample metrics, fabricated map values or substitute data were introduced. The boundary map and source-readiness components remain connected to their existing data paths.
+
+Latest commits:
+- `53120b3` Dashboard loading and service-state clarity.
+- `f824b59` Dashboard hierarchy and loading-state styling.
+
+Source review only. No build, automated tests, browser inspection, merge or deployment was performed.
