@@ -677,6 +677,7 @@ def create_succession_request(
     actor_subject: str,
     reason: str,
     expires_at: datetime,
+    validate_participants: Callable[[], None] | None = None,
     request_id: str | None = None,
 ) -> dict[str, Any]:
     """Create a two-person succession request without changing Auth roles."""
@@ -686,6 +687,11 @@ def create_succession_request(
     if expires_at.tzinfo is None or expires_at <= datetime.now(UTC):
         raise ValueError("Succession expiry must be a future timezone-aware timestamp")
     with _connect() as connection:
+        # Keep participant validation and proposal creation in the shared
+        # governance critical section used by account-state and succession writes.
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
+        if validate_participants is not None:
+            validate_participants()
         row = connection.execute(
             """
             INSERT INTO uhi.admin_succession_requests
