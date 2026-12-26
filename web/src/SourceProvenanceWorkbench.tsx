@@ -118,8 +118,8 @@ export default function SourceProvenanceWorkbench() {
         <button className="dataset-export-button" type="button" onClick={exportSnapshot} disabled={!payload}><Download size={14}/> Export lineage JSON</button>
       </div>
     </div>
-    {error && <div className="dataset-state dataset-state--error"><AlertCircle size={16}/><span>{error}</span><button type="button" onClick={() => setRetry(value => value + 1)}><RefreshCw size={14}/> Retry</button></div>}
-    {!payload && !error && <div className="dataset-state">Loading acquisition and review history…</div>}
+    {error && <div className="dataset-state dataset-state--error" role="alert"><AlertCircle size={16}/><span>{error}</span><button type="button" onClick={() => setRetry(value => value + 1)}><RefreshCw size={14}/> Retry</button></div>}
+    {!payload && !error && <div className="dataset-state" role="status" aria-live="polite">Loading acquisition and review history…</div>}
     {payload && <>
       <div className="dataset-status-summary">
         <span><strong>{payload.total_sources}</strong> catalogue sources</span>
@@ -131,8 +131,8 @@ export default function SourceProvenanceWorkbench() {
       <div className="dataset-toolbar">
         <label className="dataset-filter"><span>Lineage status</span><select value={filter} onChange={event => setFilter(event.target.value as "all" | ProvenanceStatus)}><option value="all">All sources</option><option value="not_recorded">Not recorded</option><option value="partial">Partial</option><option value="complete">Complete</option></select></label>
       </div>
-      <div className="dataset-list">
-        {visible.map(item => <article className="dataset-card" key={item.dataset_id}>
+      <div className="dataset-list" aria-busy={!payload}>
+        {visible.length === 0 ? <div className="dataset-state dataset-state--empty"><ClipboardCheck size={18}/><strong>No sources match this filter</strong><span>Choose another lineage status to view the registered sources.</span><button type="button" onClick={() => setFilter("all")}>Show all sources</button></div> : visible.map(item => <article className="dataset-card" key={item.dataset_id}>
           <div className="dataset-card-top"><div><span className="dataset-provider">{item.dataset_id} · catalogue: {item.catalogue_status}</span><h3>{item.title}</h3></div><span className={`status status--${item.provenance_status === "complete" ? "available" : item.provenance_status === "partial" ? "provisional" : "pending"}`}><span className="status-dot"/>{item.provenance_status.replace("_", " ")}</span></div>
           <div className="dataset-metadata">
             <span><small>Source version</small><strong>{item.source_version ?? "Not recorded"}</strong></span>
