@@ -1032,3 +1032,44 @@ def test_invitation_acceptance_holds_shared_governance_lock_during_auth_update(m
     assert callback_observations
     assert callback_observations[0][0] == ["artifact_reviewer"]
     assert "pg_advisory_xact_lock" in callback_observations[0][1][0]
+
+
+@pytest.mark.auth_boundary
+@pytest.mark.parametrize("mismatched_account", ["outgoing", "incoming"])
+def test_succession_proposal_rejects_supabase_account_id_mismatch(monkeypatch, mismatched_account) -> None:
+    outgoing_id = str(uuid.uuid4())
+    incoming_id = str(uuid.uuid4())
+    calls = []
+
+    monkeypatch.setattr(
+        api, "_require_platform_admin",
+        lambda authorization: {"subject": str(uuid.uuid4()), "roles": ["platform_admin"]},
+    )
+
+    def fake_supabase_request(method, path, payload=None):
+        calls.append(path)
+        if path == f"users/{outgoing_id}":
+            returned_id = str(uuid.uuid4()) if mismatched_account == "outgoing" else outgoing_id
+            return {
+                "id": returned_id,
+                "app_metadata": {"heatadapt_roles": ["platform_admin"]},
+            }
+        returned_id = str(uuid.uuid4()) if mismatched_account == "incoming" else incoming_id
+        return {
+            "id": returned_id,
+            "email_confirmed_at": "2026-01-01T00:00:00Z",
+            "app_metadata": {"heatadapt_roles": ["artifact_reviewer"]},
+        }
+
+    monkeypatch.setattr(api, "_supabase_admin_request", fake_supabase_request)
+
+    request = api.AdministratorSuccessionCreateRequest(
+        outgoing_user_id=outgoing_id,
+        incoming_user_id=incoming_id,
+        reason="Transfer administrator responsibility",
+    )
+    with pytest.raises(api.HTTPException) as error:
+        api.create_administrator_succession(request, authorization="Bearer test")
+    assert error.value.status_code == 502
+    assert calls == [f"users/{outgoing_id}", f"users/{incoming_id}"]
+
