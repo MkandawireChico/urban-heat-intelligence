@@ -190,27 +190,30 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
     typeof record.population_weighted_lst_celsius === "number" && Number.isFinite(record.population_weighted_lst_celsius)
   ).length;
 
-  if (!payload) {
-    return <section className="panel spatial-screening-state">
-      <AlertCircle size={20}/>
-      <h2>Analytical records unavailable</h2>
-      <p>{message}</p>
-      <p>Source readiness does not imply processed measurements. No values are estimated in the browser.</p>
-      <button type="button" className="button button--secondary" onClick={() => setRetryKey(current => current + 1)}>Retry report loading</button>
-    </section>;
-  }
-
   return <section className="panel spatial-screening-workbench">
     <div className="spatial-screening-heading">
       <div>
         <h2>{mode === "heat" ? "Surface temperature indicators" : "Population and exposure indicators"}</h2>
         <p>{mode === "heat"
-          ? "Descriptive Landsat surface-temperature statistics by supplied planning area."
-          : "Modelled population estimates and population-weighted satellite surface temperature by supplied planning area."}</p>
+          ? "Explore satellite surface-temperature patterns and supporting spatial evidence."
+          : "Explore modelled population patterns and supporting spatial evidence."}</p>
       </div>
-      <a className="spatial-screening-export" href={`${API_BASE}/api/v1/analytical-screening.csv`}><Download size={14}/> Export CSV</a>
+      {payload && <a className="spatial-screening-export" href={`${API_BASE}/api/v1/analytical-screening.csv`}><Download size={14}/> Export CSV</a>}
     </div>
-    <div className="spatial-screening-status"><ShieldCheck size={15}/><span>{payload.area_count} areas · {payload.overall_status.replaceAll("_", " ")} · values are screening indicators</span></div>
+    {!payload ? <>
+      <div className="spatial-screening-state spatial-screening-state--inline">
+        <AlertCircle size={19}/>
+        <div><strong>Area statistics are being prepared</strong><p>{message}</p>
+          <button type="button" className="readiness-export" onClick={() => setRetryKey(current => current + 1)}>Retry data connection</button>
+        </div>
+      </div>
+      <BoundaryMap initialMetric={mode === "heat" ? "lst_mean_celsius" : "population_estimate_people"}/>
+      <WorldCoverIndicatorsWorkbench/>
+      <VegetationIndicatorsWorkbench/>
+      <OSMContextIndicators/>
+      <CrossIndicatorEvidenceAlignment/>
+    </> : <>
+    <div className="spatial-screening-status"><ShieldCheck size={15}/><span>{payload.area_count} areas · {payload.overall_status.replaceAll("_", " ")} · screening indicators</span></div>
     <BoundaryMap initialMetric={mode === "heat" ? "lst_mean_celsius" : "population_estimate_people"}/>
     <WorldCoverIndicatorsWorkbench/>
     <VegetationIndicatorsWorkbench/>
@@ -291,5 +294,6 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
     </details>
     <OSMContextIndicators />
     <CrossIndicatorEvidenceAlignment />
+    </>}
   </section>;
 }
