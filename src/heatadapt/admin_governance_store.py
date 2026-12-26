@@ -269,6 +269,7 @@ def create_invitation(
     actor_subject: str,
     expires_at: datetime,
     request_id: str | None = None,
+    validate_actor: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     """Create a pending invitation; return only its non-secret metadata."""
     _require_storage()
@@ -283,6 +284,9 @@ def create_invitation(
     digest = _digest_token(raw_token)
     try:
         with _connect() as connection:
+            connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
+            if validate_actor is not None:
+                validate_actor()
             row = connection.execute(
                 """
                 INSERT INTO uhi.admin_invitations
