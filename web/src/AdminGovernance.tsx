@@ -155,9 +155,11 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
     {!recoveryOnly && <>
     <header className="reviewer-admin-heading"><div><span className="section-eyebrow">IDENTITY GOVERNANCE</span><h1>Recovery & administrator succession</h1><p>Manage verified account recovery and two-person platform administrator transfers.</p></div>{isPlatformAdmin && <button type="button" onClick={() => void load()} disabled={busy}><RefreshCw size={15}/> Refresh</button>}</header>
     <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Every privileged action requires a current platform administrator session with verified MFA. Recovery tokens are single-use and never appear in request history.</span></div>
+    </>}
     {error && <div className="reviewer-admin-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {notice && <div className="reviewer-admin-success" role="status"><CheckCircle2 size={16}/>{notice}</div>}
 
+    {!recoveryOnly && <>
     {isPlatformAdmin ? <>
       <div className="admin-governance-grid">
         <form className="admin-governance-card" onSubmit={issueRecovery}>
