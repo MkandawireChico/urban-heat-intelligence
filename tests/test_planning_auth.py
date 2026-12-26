@@ -332,3 +332,33 @@ def test_platform_admin_roster_rejects_malformed_ban_expiry(ban_value) -> None:
     with pytest.raises(api.HTTPException) as error:
         api._supabase_account_is_currently_banned({"banned_until": ban_value})
     assert error.value.status_code == 502
+
+
+@pytest.mark.auth_boundary
+@pytest.mark.parametrize(
+    "ban_value,expected",
+    [
+        (None, False),
+        ("", None),
+        ("not-a-timestamp", None),
+    ],
+)
+def test_succession_account_ban_status_uses_expiry_validation(ban_value, expected) -> None:
+    if expected is None:
+        with pytest.raises(api.HTTPException) as error:
+            api._supabase_account_is_currently_banned({"banned_until": ban_value})
+        assert error.value.status_code == 502
+    else:
+        assert api._supabase_account_is_currently_banned({"banned_until": ban_value}) is expected
+
+
+@pytest.mark.auth_boundary
+def test_succession_account_with_expired_ban_is_eligible_for_transfer_check() -> None:
+    expired = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
+    assert api._supabase_account_is_currently_banned({"banned_until": expired}) is False
+
+
+@pytest.mark.auth_boundary
+def test_succession_account_with_current_ban_is_ineligible_for_transfer_check() -> None:
+    active = (datetime.now(UTC) + timedelta(minutes=5)).isoformat()
+    assert api._supabase_account_is_currently_banned({"banned_until": active}) is True
