@@ -147,3 +147,17 @@ def test_public_scientific_project_endpoint_stays_anonymous() -> None:
     assert response.status_code == 200
     evidence = client.get("/api/v1/evidence")
     assert evidence.status_code == 200
+
+@pytest.mark.auth_boundary
+def test_cors_preflight_allows_authorized_put_requests() -> None:
+    response = TestClient(api.app).options(
+        "/api/v1/decisions/example",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+    assert "PUT" in response.headers["access-control-allow-methods"]
