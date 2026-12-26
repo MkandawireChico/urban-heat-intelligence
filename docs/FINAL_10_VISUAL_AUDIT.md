@@ -40,3 +40,27 @@ The deployed preview could not be retrieved during this review. Findings below a
 - No invented metrics, data or intervention outcomes.
 - No merge or deployment without explicit approval.
 - No tests, builds or deployment commands were run for this audit.
+
+
+## Implementation log: blue visual foundation
+
+Updated: 2026-12-26
+
+The source-level styling pass now includes:
+- Light browser theme colour and a separate design-system stylesheet loaded after the legacy stylesheet.
+- White sidebar, pale-blue navigation selection, refined city selector and support card.
+- Consistent page canvas, top bar, content width, typography and footer surfaces.
+- Dashboard metric cards, section panels, readiness list, activity state and responsive dashboard grid.
+- Map canvas, map toolbar, legend, layer controls and table surfaces.
+- Shared form controls, focus indicators, button states, reduced-motion handling and responsive form/table layouts.
+- Integrated indicator map and detail panels, indicator metadata, scenario forms and results, equity metric forms and results, spatial screening tables, intervention cards and area-profile states.
+
+Latest recorded styling commit: `847a3deb60a37c63f32965bb6ccb55640bc739cc`.
+
+The redesign branch is 174 commits ahead of `delivery/analytical-screening-api-ui` and 0 commits behind at the time of comparison. This comparison includes pre-existing analytical and governance work as well as the visual changes. It is not a measure of styling-only commits.
+
+Verification status:
+- Source files reviewed and updated through GitHub.
+- No local build, automated test suite or browser test was run in this pass.
+- Live preview verification remains outstanding.
+- No merge or deployment performed.
