@@ -619,7 +619,9 @@ def _supabase_identity_from_authorization(
         raise HTTPException(status_code=401, detail="Supabase returned an invalid account identity") from error
 
     banned_until = user.get("banned_until")
-    if isinstance(banned_until, str) and banned_until:
+    if banned_until is not None:
+        if not isinstance(banned_until, str) or not banned_until.strip():
+            raise HTTPException(status_code=401, detail="Supabase account status is invalid")
         try:
             ban_expiry = datetime.fromisoformat(banned_until.replace("Z", "+00:00"))
             if ban_expiry.tzinfo is None or ban_expiry.utcoffset() is None:
