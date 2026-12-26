@@ -984,6 +984,8 @@ def expire_due_invitations(*, limit: int = 200, actor_subject: str = "system:inv
         raise ValueError("Expiry batch size must be between 1 and 500")
     expired: list[dict[str, Any]] = []
     with _connect() as connection:
+        # Use the same lock as invitation acceptance and administrator changes.
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
         rows = connection.execute(
             """
             SELECT invitation_id, normalized_email
