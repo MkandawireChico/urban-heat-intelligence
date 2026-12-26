@@ -3663,6 +3663,7 @@ def revoke_administrator_invitation(
             new_status="revoked",
             actor_subject=actor["subject"],
             reason=request.reason.strip(),
+            validate_actor=lambda: _revalidate_platform_admin_subject(actor["subject"]),
         )
         return {"invitation": revoked}
     except AdminGovernanceNotFound as error:
@@ -3697,6 +3698,7 @@ def resend_administrator_invitation(
             actor_subject=actor["subject"],
             new_token=token,
             new_expiry=expires_at,
+            validate_actor=lambda: _revalidate_platform_admin_subject(actor["subject"]),
         )
     except AdminGovernanceNotFound as error:
         raise HTTPException(status_code=404, detail="Invitation was not found") from error
