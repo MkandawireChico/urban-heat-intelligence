@@ -2907,6 +2907,23 @@ def approve_administrator_succession(
 
 
 @app.post("/api/v1/admin/succession-requests/{succession_id}/complete", tags=["administration"])
+def _validate_recovery_issuance(
+    actor_subject: str,
+    target_subject: str,
+    expected_email: str,
+) -> None:
+    """Revalidate recovery issuer and target while the governance lock is held."""
+    _revalidate_platform_admin_subject(actor_subject)
+    target = _supabase_admin_request("GET", f"users/{target_subject}")
+    if not isinstance(target, dict) or target.get("id") != target_subject:
+        raise HTTPException(status_code=409, detail="Recovery target account changed before token issuance")
+    current_email = _validated_administrator_recovery_email(target)
+    if current_email != expected_email:
+        raise HTTPException(status_code=409, detail="Recovery target email changed before token issuance")
+    if get_account_state(target_subject).get("status") == "suspended":
+        raise HTTPException(status_code=409, detail="Suspended accounts must be reinstated before recovery")
+
+
 def _validate_succession_participants(
     outgoing_subject: str,
     incoming_subject: str,
@@ -3225,6 +3242,9 @@ def initiate_administrator_recovery(
                 "reason": request.reason.strip(),
                 "delivery": "manual_verified_out_of_band",
             },
+            validate_request=lambda: _validate_recovery_issuance(
+                actor["subject"], str(request.user_id), email
+            ),
         )
         return {
             "recovery": recovery,
