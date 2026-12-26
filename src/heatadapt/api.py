@@ -3660,14 +3660,23 @@ def update_reviewer_account_roles(
     metadata = user.get("app_metadata")
     metadata = metadata if isinstance(metadata, dict) else {}
     previous = metadata.get("heatadapt_roles", [])
-    if not isinstance(previous, list):
-        previous = []
-    new_roles = sorted(set(request.roles))
-    updated_metadata = {**metadata, "heatadapt_roles": new_roles}
+    allowed_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+    if not isinstance(previous, list) or any(
+        not isinstance(role, str) or role not in allowed_roles for role in previous
+    ):
+        raise HTTPException(status_code=409, detail="The target account role metadata is invalid")
+    account_state = get_account_state(normalized_user_id)
+    if account_state.get("status") == "suspended":
+        raise HTTPException(status_code=409, detail="Reinstate the account before changing reviewer roles")
     previous_roles = sorted({
         role for role in previous
         if role in {"artifact_reviewer", "artifact_approver"}
     })
+    new_roles = sorted(set(request.roles))
+    preserved_roles = sorted(
+        set(new_roles) | ({"platform_admin"} if "platform_admin" in previous else set())
+    )
+    updated_metadata = {**metadata, "heatadapt_roles": preserved_roles}
     target_email = user.get("email") if isinstance(user.get("email"), str) else None
     try:
         record_reviewer_role_change(
