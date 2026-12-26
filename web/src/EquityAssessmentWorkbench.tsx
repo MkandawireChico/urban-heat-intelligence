@@ -235,7 +235,6 @@ export default function EquityAssessmentWorkbench() {
 
   return <div className="equity-workbench" aria-busy={loading || attaching}>
     <div className="equity-intro"><div><h2>Equity metric calculator</h2><p>Calculate distributional indicators using documented sources and compatible geographies.</p></div><span className="equity-mode"><Calculator size={14}/> Calculation workspace</span></div>
-    <div className="equity-notice"><ShieldAlert size={16}/><span>Enter sourced local values, matching dataset versions and the analysis boundary to calculate an indicator.</span></div>
     <form className="equity-form" onSubmit={calculate} aria-busy={loading}>
       <section className="equity-form-section">
         <h3>01 · Indicator</h3>
