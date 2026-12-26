@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, BookOpen, ExternalLink, Filter, Search, ShieldCheck } from "lucide-react";
+import { AlertCircle, BookOpen, ExternalLink, Filter, Search } from "lucide-react";
 
 type EvidenceRecord = {
   evidence_id: string;
