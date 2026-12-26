@@ -741,10 +741,16 @@ def test_observation_evidence_upload_list_download_and_checksum(tmp_path, monkey
     assert listed.status_code == 200
     assert listed.json()[0]["sha256"] == metadata["sha256"]
     assert listed.json()[0]["metadata_integrity_status"] == "intact"
-    downloaded = client.get(f"/api/v1/monitoring-evidence/{metadata['attachment_id']}/content")
+    downloaded = client.get(
+        f"/api/v1/monitoring-evidence/{metadata['attachment_id']}/content",
+        headers={"Origin": "http://localhost:5173"},
+    )
     assert downloaded.status_code == 200
     assert downloaded.content == content
     assert downloaded.headers["x-content-sha256"] == metadata["sha256"]
+    exposed_headers = downloaded.headers["access-control-expose-headers"].lower()
+    assert "x-content-sha256" in exposed_headers
+    assert "x-evidence-status" in exposed_headers
     assert "attachment;" in downloaded.headers["content-disposition"]
 
 

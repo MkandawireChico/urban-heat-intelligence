@@ -5,11 +5,23 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
+import re
 from typing import Any
 
 from pystac_client import Client
 
 DEFAULT_STAC_ENDPOINT = "https://planetarycomputer.microsoft.com/api/stac/v1"
+
+
+def infer_landsat_processing_level(item_id: str) -> str | None:
+    """Read the L2SP/L2SR token from a USGS Landsat product identifier.
+
+    This fallback is used only when the STAC item omits its processing-level
+    property. The product identifier is a metadata clue; downloaded MTL
+    metadata remains the authoritative local verification step.
+    """
+    match = re.search(r"_(L2SP|L2SR)_", item_id)
+    return match.group(1) if match else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +124,7 @@ def search_stac_scenes(
                 processing_level=(
                     properties.get("landsat:processing_level")
                     or properties.get("processing:level")
+                    or infer_landsat_processing_level(str(item.get("id", "")))
                 ),
                 epsg=int(epsg_value) if epsg_value is not None else None,
                 ground_sample_distance_meters=(
@@ -166,8 +179,8 @@ def select_comparable_scenes(
         raise ValueError("At least one allowed platform is required")
     if not required_processing_level.strip():
         raise ValueError("required_processing_level must not be empty")
-    if minimum_scenes < 1:
-        raise ValueError("minimum_scenes must be positive")
+    if minimum_scenes < 0:
+        raise ValueError("minimum_scenes must be non-negative")
     months = set(target_months) if target_months is not None else None
     if months is not None and (not months or any(month < 1 or month > 12 for month in months)):
         raise ValueError("target_months must contain calendar months from 1 to 12")

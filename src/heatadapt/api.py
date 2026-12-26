@@ -6,21 +6,38 @@ assessments use explicit analyst-supplied evidence and do not invent measurement
 
 from __future__ import annotations
 
+import asyncio
+import base64
+import csv
+import hashlib
+import io
+import math
 import json
 import os
 import re
+import secrets
 import tempfile
+import threading
 import uuid
 from dataclasses import asdict
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
-from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
+from heatadapt.artifact_intake import (
+    PROFILES,
+    compare_raster_grids,
+    compare_raster_validity_support,
+    inspect_artifact,
+    validate_dataset_profile,
+)
 from heatadapt.catalogue import load_catalogue
 from heatadapt.data_quality import (
     UnifiedAssessmentError,
@@ -78,6 +95,33 @@ from heatadapt.monitoring_store import (
     verify_monitoring_history,
 )
 from heatadapt.monitoring_verification import apply_observation_review
+from heatadapt.admin_governance_store import (
+    AdminGovernanceConflict,
+    AdminGovernanceNotFound,
+    AdminGovernanceUnavailable,
+    accept_invitation,
+    create_invitation,
+    expire_due_invitations,
+    get_invitation,
+    get_account_state,
+    get_recovery_request_by_token,
+    complete_recovery_with_auth_update,
+    transition_recovery_request,
+    create_succession_request,
+    approve_succession_request,
+    get_succession_request,
+    transition_succession_request,
+    complete_succession_with_auth_update,
+    create_recovery_request,
+    list_invitations,
+    list_recovery_requests,
+    list_succession_requests,
+    list_admin_audit_events,
+    transition_invitation,
+    transition_account_state_with_auth_update,
+    read_reviewer_role_audit,
+    record_reviewer_role_change,
+)
 from heatadapt.postgres_store import DatabaseConnectionError, check_database_connection
 from heatadapt.portfolio import PortfolioError, optimise_portfolios
 from heatadapt.portfolio_stress import PortfolioStressError, stress_test_portfolios
@@ -87,9 +131,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue.json"
 INTERVENTIONS_PATH = PROJECT_ROOT / "data" / "interventions.json"
 EVIDENCE_PATH = PROJECT_ROOT / "data" / "evidence_register.json"
+SOURCE_PROVENANCE_PATH = PROJECT_ROOT / "data" / "source_provenance.json"
 DEFAULT_INTAKE_DIR = PROJECT_ROOT / "data" / "intake" / "uploads"
 INTAKE_STORAGE_PATH = Path(os.getenv("HEATADAPT_INTAKE_DIR", str(DEFAULT_INTAKE_DIR)))
 MAX_GEOJSON_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_ARTIFACT_UPLOAD_BYTES = 50 * 1024 * 1024
+ARTIFACT_INTAKE_PATH = INTAKE_STORAGE_PATH / "artifacts"
+ARTIFACT_REVIEW_PATH = INTAKE_STORAGE_PATH / "artifact_reviews"
+ARTIFACT_REVIEW_LOCK = threading.Lock()
 
 DEFAULT_BOUNDARY_PATH = (
     PROJECT_ROOT / "data" / "boundaries" / "processed" / "blantyre_wards_2018.geojson"
@@ -133,6 +182,68 @@ class DatasetResponse(BaseModel):
     intended_use: str
     limitations: str
     status: Status
+
+
+class SourceProvenanceEntry(BaseModel):
+    """One explicitly recorded acquisition and review event for a catalogue source."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    dataset_id: str = Field(min_length=1, max_length=120)
+    source_version: str | None = Field(default=None, min_length=1, max_length=200)
+    acquired_at: datetime | None = None
+    source_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    artifact_reference: str | None = Field(default=None, min_length=1, max_length=500)
+    validation_status: Literal["not_started", "passed", "failed", "not_applicable"] = "not_started"
+    validation_report_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    reviewed_at: datetime | None = None
+    reviewer: str | None = Field(default=None, min_length=1, max_length=200)
+    review_notes: str | None = Field(default=None, min_length=1, max_length=4000)
+
+    @model_validator(mode="after")
+    def validate_provenance_event(self) -> SourceProvenanceEntry:
+        for field_name in ("acquired_at", "reviewed_at"):
+            value = getattr(self, field_name)
+            if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+                raise ValueError(f"{field_name} must include a timezone")
+        if self.artifact_reference:
+            path = Path(self.artifact_reference)
+            if path.is_absolute() or ".." in path.parts or not self.artifact_reference.strip():
+                raise ValueError("artifact_reference must be a safe relative repository or storage reference")
+        if self.validation_status == "passed" and not self.validation_report_sha256:
+            raise ValueError("A passed validation requires a validation report SHA-256")
+        if self.reviewed_at and not self.reviewer:
+            raise ValueError("A review timestamp requires a reviewer")
+        if self.reviewer and not self.reviewed_at:
+            raise ValueError("A reviewer requires a review timestamp")
+        return self
+
+
+class SourceProvenanceItem(BaseModel):
+    dataset_id: str
+    title: str
+    catalogue_status: Status
+    provenance_status: Literal["not_recorded", "partial", "complete"]
+    source_version: str | None
+    acquired_at: datetime | None
+    source_sha256: str | None
+    artifact_reference: str | None
+    validation_status: Literal["not_started", "passed", "failed", "not_applicable"]
+    validation_report_sha256: str | None
+    reviewed_at: datetime | None
+    reviewer: str | None
+    review_notes: str | None
+    missing_fields: list[str]
+
+
+class SourceProvenanceResponse(BaseModel):
+    schema_version: Literal["1.0.0"]
+    status: Literal["source_provenance_register"]
+    notice: str
+    total_sources: int
+    recorded_sources: int
+    complete_sources: int
+    items: list[SourceProvenanceItem]
 
 
 class ReadinessItem(BaseModel):
@@ -452,6 +563,266 @@ class UnifiedQualityAssessmentRequest(BaseModel):
     checks: list[UnifiedQualityCheckInput] = Field(max_length=7)
 
 
+
+
+def _supabase_identity_from_authorization(
+    authorization: str | None, *, required: bool = True
+) -> dict[str, Any] | None:
+    """Verify a Supabase access token against the project's Auth user endpoint."""
+    if not authorization:
+        if required:
+            raise HTTPException(status_code=401, detail="Sign in with the project Supabase account first")
+        return None
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Use a Supabase Bearer access token")
+    access_token = authorization[7:].strip()
+    if not access_token or len(access_token) > 8192:
+        raise HTTPException(status_code=401, detail="Supabase access token is malformed")
+
+    project_url = os.getenv(
+        "HEATADAPT_SUPABASE_URL", "https://vkpurosmomfwuegsjfsz.supabase.co"
+    ).rstrip("/")
+    publishable_key = os.getenv(
+        "HEATADAPT_SUPABASE_PUBLISHABLE_KEY",
+        "sb_publishable_RGf6r7Qi3KQmki0VkCjHfA_wA56RYbw",
+    )
+    parsed = urlparse(project_url)
+    if parsed.scheme != "https" or not parsed.netloc or not publishable_key.startswith("sb_publishable_"):
+        raise HTTPException(status_code=503, detail="Supabase Auth verification is not configured")
+
+    request = Request(
+        f"{project_url}/auth/v1/user",
+        headers={
+            "apikey": publishable_key,
+            "Authorization": f"Bearer {access_token}",
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
+    try:
+        with urlopen(request, timeout=8) as response:
+            user = json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        if error.code in {400, 401, 403}:
+            raise HTTPException(status_code=401, detail="Supabase session is invalid, expired or revoked") from error
+        raise HTTPException(status_code=503, detail="Supabase Auth could not verify the session") from error
+    except (URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=503, detail="Supabase Auth verification is temporarily unavailable") from error
+
+    if not isinstance(user, dict) or user.get("is_anonymous") is True:
+        raise HTTPException(status_code=401, detail="A registered Supabase account is required")
+    subject = user.get("id")
+    try:
+        uuid.UUID(subject)
+    except (ValueError, TypeError, AttributeError) as error:
+        raise HTTPException(status_code=401, detail="Supabase returned an invalid account identity") from error
+
+    banned_until = user.get("banned_until")
+    if isinstance(banned_until, str) and banned_until:
+        try:
+            ban_expiry = datetime.fromisoformat(banned_until.replace("Z", "+00:00"))
+            if ban_expiry.tzinfo is None or ban_expiry.utcoffset() is None:
+                raise ValueError("Supabase ban expiry must be timezone-aware")
+            if ban_expiry > datetime.now(UTC):
+                raise HTTPException(status_code=401, detail="This Supabase account is suspended")
+        except ValueError as error:
+            raise HTTPException(status_code=401, detail="Supabase account status is invalid") from error
+
+    app_metadata = user.get("app_metadata")
+    app_metadata = app_metadata if isinstance(app_metadata, dict) else {}
+    configured_roles = app_metadata.get("heatadapt_roles", [])
+    allowed_roles = {"artifact_reviewer", "artifact_approver", "platform_admin"}
+    if not isinstance(configured_roles, list) or any(
+        not isinstance(role, str) or role not in allowed_roles for role in configured_roles
+    ):
+        raise HTTPException(status_code=403, detail="Supabase reviewer role metadata is invalid")
+    if (set(configured_roles) & allowed_roles) or app_metadata.get("heatadapt_account_suspended") is True:
+        try:
+            account_state = get_account_state(str(subject))
+        except AdminGovernanceUnavailable as error:
+            raise HTTPException(status_code=503, detail="Administrator account state could not be verified") from error
+        if account_state.get("status") == "suspended":
+            raise HTTPException(status_code=403, detail="This administrator account is suspended")
+    return {"subject": str(subject), "email": user.get("email"), "email_confirmed_at": user.get("email_confirmed_at"), "app_metadata": app_metadata, "roles": sorted(set(configured_roles))}
+
+
+
+
+
+
+class AdministratorInvitationCreateRequest(BaseModel):
+    """Invitation request restricted to non-privileged artifact roles."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=5, max_length=320)
+    roles: list[Literal["artifact_reviewer", "artifact_approver"]] = Field(min_length=1, max_length=2)
+    expires_in_hours: int = Field(default=72, ge=1, le=168)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email_address(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", normalized):
+            raise ValueError("A valid email address is required")
+        return normalized
+
+    @field_validator("roles")
+    @classmethod
+    def validate_unique_roles(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("Invitation roles must be unique")
+        return value
+
+
+
+
+
+
+
+
+
+
+
+
+class AdministratorSuccessionCreateRequest(BaseModel):
+    """Create a platform administrator succession proposal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    outgoing_user_id: uuid.UUID
+    incoming_user_id: uuid.UUID
+    reason: str = Field(min_length=10, max_length=2000)
+    expires_in_hours: int = Field(default=72, ge=1, le=168)
+
+
+class AdministratorSuccessionApproveRequest(BaseModel):
+    """Record one independent approval against a versioned proposal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+
+
+class AdministratorSuccessionDecisionRequest(BaseModel):
+    """Reject or cancel a succession proposal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+class AdministratorSuccessionCompleteRequest(BaseModel):
+    """Execute a fully approved succession proposal."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+
+
+class AdministratorRecoveryInitiateRequest(BaseModel):
+    """Platform-admin initiated recovery for an existing privileged account."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    user_id: uuid.UUID
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+class AdministratorRecoveryVerifyRequest(BaseModel):
+    """One-time email proof submitted by the account holder."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    recovery_token: str = Field(min_length=32, max_length=512)
+    email: str = Field(min_length=5, max_length=320)
+
+
+class AdministratorRecoveryCompleteRequest(BaseModel):
+    """Verified recovery token and replacement password."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    recovery_token: str = Field(min_length=32, max_length=512)
+    email: str = Field(min_length=5, max_length=320)
+    new_password: str = Field(min_length=12, max_length=256)
+
+
+class AdministratorRecoveryRevokeRequest(BaseModel):
+    """Reasoned cancellation of an outstanding recovery request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int = Field(ge=1)
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+class AdministratorAccountStateRequest(BaseModel):
+    """Reasoned account suspension or reinstatement with optimistic versioning."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=10, max_length=2000)
+    expected_version: int = Field(ge=0)
+
+
+class AdministratorInvitationRevokeRequest(BaseModel):
+    """Reason required to revoke an outstanding invitation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=10, max_length=2000)
+
+
+class AdministratorInvitationResendRequest(BaseModel):
+    """Expiry window for issuing a replacement invitation token."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expires_in_hours: int = Field(default=72, ge=1, le=168)
+
+class AdministratorInvitationAcceptRequest(BaseModel):
+    """One-time invitation token submitted by an authenticated account."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    invitation_token: str = Field(min_length=32, max_length=512)
+
+
+class ReviewerRoleAssignmentRequest(BaseModel):
+    """Administrative assignment or revocation of artifact-review roles."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    roles: list[Literal["artifact_reviewer", "artifact_approver"]] = Field(
+        max_length=2
+    )
+
+    @field_validator("roles")
+    @classmethod
+    def validate_roles(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("Reviewer roles must be unique")
+        return value
+
+
+
+
+class ArtifactReviewRequest(BaseModel):
+    """Role-authorized decision on one immutable raster comparison snapshot."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    disposition: Literal[
+        "approve_screening_evidence", "reject_screening_evidence", "request_revision"
+    ]
+    reason: str = Field(min_length=10, max_length=4000)
+    evidence_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    candidate_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    expected_version: int = Field(ge=0)
+
+
 class DataQualityAssessmentRequest(BaseModel):
     """User-submitted file metadata and quality summary; not a file upload."""
 
@@ -492,13 +863,14 @@ class DataQualityAssessmentResponse(BaseModel):
 
 
 class GeoJSONIntakeListItem(BaseModel):
-    """Persisted upload manifest summary; no claim of verification or approval."""
+    """Persisted upload manifest and current stored-byte integrity result."""
 
     dataset_id: str
     original_filename: str
     stored_filename: str
     file_size_bytes: int
     sha256: str
+    source_version: str = "not_recorded"
     source_name: str
     source_url: str
     licence: str
@@ -506,6 +878,7 @@ class GeoJSONIntakeListItem(BaseModel):
     inspected_at_utc: str
     intake_status: Literal["uploaded_pending_review"]
     catalogue_promoted: Literal[False]
+    integrity_status: Literal["stored_bytes_match", "stored_file_missing", "stored_bytes_mismatch"]
 
 
 class GeoJSONIntakeListResponse(BaseModel):
@@ -524,6 +897,7 @@ class GeoJSONIntakeResponse(BaseModel):
     stored_filename: str
     file_size_bytes: int
     sha256: str
+    source_version: str
     feature_count: int
     geometry_types: list[str]
     bounds_wgs84: tuple[float, float, float, float]
@@ -538,6 +912,7 @@ class GeoJSONIntakeResponse(BaseModel):
     licence: str
     intended_use: str
     inspected_at_utc: str
+    stored_bytes_verified: Literal[True] = True
     authority_confirmed: Literal[False] = False
     catalogue_promoted: Literal[False] = False
     limitations: list[str]
@@ -637,10 +1012,120 @@ class BoundaryResponse(BaseModel):
     geojson: dict[str, object] | None = None
 
 
+class AnalyticalScreeningResponse(BaseModel):
+    """Published descriptive spatial indicators with traceable source hashes."""
+
+    record_type: Literal["planning_area_analytical_screening_dataset"]
+    geographic_unit: Literal["planning_area"]
+    ward_equivalence_confirmed: Literal[False]
+    schema_version: str
+    overall_status: Literal["ready_for_review", "review_required", "hold"]
+    area_count: int = Field(ge=0)
+    area_id_field: str = Field(min_length=1, max_length=100)
+    grid: dict[str, Any]
+    provenance: dict[str, str]
+    records: list[dict[str, Any]]
+    readiness_assessment: dict[str, Any] | None = None
+    limitations: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_screening_records(self) -> AnalyticalScreeningResponse:
+        if len(self.records) != self.area_count:
+            raise ValueError("Area count does not match screening record count")
+        identifiers = [record.get(self.area_id_field) for record in self.records]
+        if any(not isinstance(value, str) or not value for value in identifiers):
+            raise ValueError("Every screening record must contain a non-empty area identifier")
+        if len(identifiers) != len(set(identifiers)):
+            raise ValueError("Screening area identifiers must be unique")
+        for key in (
+            "grid_sha256",
+            "boundary_sha256",
+            "population_sha256",
+            "population_sidecar_sha256",
+            "lst_sha256",
+            "lst_sidecar_sha256",
+            "lst_coverage_sha256",
+        ):
+            digest = self.provenance.get(key)
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError(f"Screening provenance is missing a valid {key}")
+        return self
+
+
 def get_catalogue() -> list[DatasetResponse]:
     """Load the current source register from the repository catalogue."""
     records = load_catalogue(CATALOGUE_PATH)
     return [DatasetResponse(**asdict(record)) for record in records]
+
+
+def get_source_provenance() -> SourceProvenanceResponse:
+    """Join explicit acquisition records to the catalogue without inventing metadata."""
+    try:
+        payload = json.loads(SOURCE_PROVENANCE_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail="Source provenance manifest is unavailable") from error
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=503, detail="Source provenance manifest cannot be read") from error
+    if not isinstance(payload, dict) or payload.get("schema_version") != "1.0.0" or not isinstance(payload.get("records"), list):
+        raise HTTPException(status_code=422, detail="Source provenance manifest envelope is invalid")
+    try:
+        entries = [SourceProvenanceEntry.model_validate(item) for item in payload["records"]]
+    except Exception as error:
+        raise HTTPException(status_code=422, detail=f"Source provenance record is invalid: {error}") from error
+    ids = [entry.dataset_id for entry in entries]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(status_code=422, detail="Source provenance contains duplicate dataset IDs")
+    catalogue = get_catalogue()
+    catalogue_ids = {record.dataset_id for record in catalogue}
+    unknown = set(ids) - catalogue_ids
+    if unknown:
+        raise HTTPException(status_code=422, detail="Source provenance references unknown catalogue dataset IDs")
+    by_id = {entry.dataset_id: entry for entry in entries}
+    required = (
+        "source_version", "acquired_at", "source_sha256", "artifact_reference",
+        "validation_status", "reviewed_at", "reviewer", "review_notes",
+    )
+    items: list[SourceProvenanceItem] = []
+    for record in catalogue:
+        entry = by_id.get(record.dataset_id)
+        values = entry.model_dump() if entry else {}
+        missing = [
+            field_name for field_name in required
+            if values.get(field_name) is None or (
+                field_name == "validation_status" and values.get(field_name) == "not_started"
+            )
+        ]
+        complete = not missing and values.get("validation_status") in {"passed", "not_applicable"}
+        items.append(SourceProvenanceItem(
+            dataset_id=record.dataset_id,
+            title=record.title,
+            catalogue_status=record.status,
+            provenance_status="complete" if complete else ("partial" if entry else "not_recorded"),
+            source_version=values.get("source_version"),
+            acquired_at=values.get("acquired_at"),
+            source_sha256=values.get("source_sha256"),
+            artifact_reference=values.get("artifact_reference"),
+            validation_status=values.get("validation_status", "not_started"),
+            validation_report_sha256=values.get("validation_report_sha256"),
+            reviewed_at=values.get("reviewed_at"),
+            reviewer=values.get("reviewer"),
+            review_notes=values.get("review_notes"),
+            missing_fields=missing,
+        ))
+    complete_count = sum(item.provenance_status == "complete" for item in items)
+    return SourceProvenanceResponse(
+        schema_version="1.0.0",
+        status="source_provenance_register",
+        notice=(
+            "Catalogue status is not acquisition proof. A source is complete only when version, "
+            "timezone-aware acquisition time, SHA-256, artifact reference, validation disposition "
+            "and reviewer history are recorded. No missing field is inferred."
+        ),
+        total_sources=len(items),
+        recorded_sources=sum(item.provenance_status != "not_recorded" for item in items),
+        complete_sources=complete_count,
+        items=items,
+    )
 
 
 def readiness_label(status: Status) -> tuple[str, str]:
@@ -734,6 +1219,765 @@ def get_boundary_path() -> Path:
     return Path(configured).expanduser() if configured else DEFAULT_BOUNDARY_PATH
 
 
+def get_analytical_screening_path() -> Path:
+    """Resolve the published analytical-screening report path."""
+    configured = os.getenv("HEATADAPT_ANALYTICAL_SCREENING_PATH")
+    return (
+        Path(configured).expanduser()
+        if configured
+        else PROJECT_ROOT / "data" / "processed" / "planning_area_analytical_screening.json"
+    )
+
+
+def get_integrated_dataset_path() -> Path:
+    """Resolve the canonical 26-area integrated dataset JSON."""
+    configured = os.getenv("HEATADAPT_INTEGRATED_DATASET_PATH")
+    return (
+        Path(configured).expanduser()
+        if configured
+        else PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "blantyre_26_area_integrated_dataset.json"
+    )
+
+
+def get_indicator_profile_path() -> Path:
+    configured = os.getenv("HEATADAPT_INDICATOR_PROFILE_PATH")
+    return (
+        Path(configured).expanduser()
+        if configured
+        else PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "indicators"
+        / "indicator_profile.json"
+    )
+
+
+def get_indicator_review_path() -> Path:
+    configured = os.getenv("HEATADAPT_INDICATOR_REVIEW_PATH")
+    return (
+        Path(configured).expanduser()
+        if configured
+        else PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "indicators"
+        / "indicator_review_report.json"
+    )
+
+
+def get_indicator_readiness_path() -> Path:
+    configured = os.getenv("HEATADAPT_INDICATOR_READINESS_PATH")
+    return (
+        Path(configured).expanduser()
+        if configured
+        else PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "indicators"
+        / "analytical_readiness.json"
+    )
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def get_analytical_screening() -> AnalyticalScreeningResponse:
+    """Return a compiled report only when its boundary matches the active boundary."""
+    report_path = get_analytical_screening_path()
+    boundary_path = get_boundary_path()
+    if not report_path.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="No compiled analytical screening report is published",
+        )
+    if not boundary_path.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="The configured boundary required to verify screening provenance is unavailable",
+        )
+    try:
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+        report = AnalyticalScreeningResponse.model_validate(payload)
+    except (OSError, json.JSONDecodeError, ValueError) as error:
+        raise HTTPException(
+            status_code=422,
+            detail="The published analytical screening report failed validation",
+        ) from error
+    if report.provenance["boundary_sha256"] != _file_sha256(boundary_path):
+        raise HTTPException(
+            status_code=409,
+            detail="Published screening report uses a different boundary version",
+        )
+    return report
+
+
+def get_integrated_dataset() -> dict[str, Any]:
+    """Return the canonical 26-area integrated analytical dataset."""
+    path = get_integrated_dataset_path()
+    boundary_path = get_boundary_path()
+    if not path.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="No canonical integrated planning-area dataset is published",
+        )
+    if not boundary_path.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="Active boundary unavailable for integrated dataset validation",
+        )
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(
+            status_code=422,
+            detail="Integrated planning-area dataset failed JSON validation",
+        ) from error
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="Integrated dataset must be a JSON object")
+    if payload.get("record_type") != "blantyre_planning_area_integrated_dataset":
+        raise HTTPException(status_code=422, detail="Unsupported integrated dataset record type")
+    if payload.get("area_id_field") != "ID_" or payload.get("area_count") != 26:
+        raise HTTPException(status_code=422, detail="Integrated dataset must contain 26 ID_ records")
+    records = payload.get("records")
+    if not isinstance(records, list) or len(records) != 26:
+        raise HTTPException(status_code=422, detail="Integrated dataset record count is invalid")
+    identifiers = [row.get("ID_") for row in records if isinstance(row, dict)]
+    if (
+        any(not isinstance(identifier, str) or not identifier.strip() for identifier in identifiers)
+        or len(identifiers) != 26
+        or len(set(identifiers)) != 26
+    ):
+        raise HTTPException(status_code=422, detail="Integrated dataset IDs are missing or duplicated")
+    if payload.get("overall_status") != "review_required":
+        raise HTTPException(status_code=422, detail="Integrated dataset has an unsupported overall status")
+
+    for row in records:
+        if not isinstance(row, dict):
+            raise HTTPException(status_code=422, detail="Integrated dataset contains an invalid record")
+        for key, value in row.items():
+            if isinstance(value, bool):
+                continue
+            if isinstance(value, (int, float)) and (
+                not math.isfinite(value)
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Integrated dataset contains a non-finite numeric value: {key}",
+                )
+            if isinstance(value, dict):
+                for nested_key, nested_value in value.items():
+                    if isinstance(nested_value, (int, float)) and not math.isfinite(nested_value):
+                        raise HTTPException(
+                            status_code=422,
+                            detail=(
+                                "Integrated dataset contains a non-finite nested "
+                                f"numeric value: {key}.{nested_key}"
+                            ),
+                        )
+
+    csv_path = path.with_suffix(".csv")
+    if csv_path.is_file():
+        try:
+            with csv_path.open(newline="", encoding="utf-8") as stream:
+                csv_rows = list(csv.DictReader(stream))
+        except (OSError, csv.Error) as error:
+            raise HTTPException(
+                status_code=422,
+                detail="Integrated dataset CSV failed validation",
+            ) from error
+        csv_ids = [row.get("ID_") for row in csv_rows]
+        if (
+            len(csv_rows) != 26
+            or len(csv_ids) != len(set(csv_ids))
+            or set(csv_ids) != set(identifiers)
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Integrated JSON and CSV planning-area IDs do not reconcile",
+            )
+
+    public_sources: dict[str, Any] = {}
+    sources = payload.get("sources")
+    if isinstance(sources, dict):
+        for name, source in sources.items():
+            if not isinstance(source, dict):
+                continue
+            source_path = source.get("path")
+            source_sha256 = source.get("sha256")
+            if (
+                isinstance(source_path, str)
+                and source_path
+                and isinstance(source_sha256, str)
+                and re.fullmatch(r"[a-f0-9]{64}", source_sha256)
+            ):
+                resolved_source = PROJECT_ROOT / source_path
+                if not resolved_source.is_file():
+                    raise HTTPException(
+                        status_code=503,
+                        detail=f"Integrated source file is unavailable: {name}",
+                    )
+                if _file_sha256(resolved_source) != source_sha256:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Integrated source checksum mismatch: {name}",
+                    )
+            public_sources[str(name)] = {
+                "sha256": source.get("sha256"),
+                "metadata": source.get("metadata"),
+            }
+    response = dict(payload)
+    response["sources"] = public_sources
+    return response
+
+
+def get_integrated_planning_area(area_id: str) -> dict[str, Any]:
+    """Return one integrated planning-area record with an exact ID match."""
+    report = get_integrated_dataset()
+    clean_id = area_id.strip()
+    if not clean_id:
+        raise HTTPException(status_code=422, detail="Planning-area ID must not be blank")
+    matches = [
+        row for row in report["records"]
+        if isinstance(row, dict) and row.get("ID_") == clean_id
+    ]
+    if len(matches) != 1:
+        raise HTTPException(status_code=404, detail="Planning area not found")
+    return {
+        "record_type": "blantyre_integrated_planning_area_detail",
+        "schema_version": "1.0",
+        "area_id": clean_id,
+        "record": matches[0],
+        "overall_status": report["overall_status"],
+        "limitations": report["limitations"],
+        "sources": report["sources"],
+    }
+
+
+def get_indicator_profile() -> dict[str, Any]:
+    """Return the published indicator profile and preserve its checksum-bound structure."""
+    path = get_indicator_profile_path()
+    if not path.is_file():
+        raise HTTPException(status_code=503, detail="No indicator profile is published")
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Indicator profile failed JSON validation") from error
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="Indicator profile must be a JSON object")
+    if payload.get("record_type") != "multi_source_heat_vulnerability_profile":
+        raise HTTPException(status_code=422, detail="Unsupported indicator profile record type")
+    if payload.get("indicator_count") != 15 or not isinstance(payload.get("indicators"), list):
+        raise HTTPException(status_code=422, detail="Indicator profile must contain 15 indicators")
+    if payload.get("composite_score") is not None:
+        raise HTTPException(status_code=422, detail="Composite indicator scores are not permitted")
+    records = payload.get("records")
+    if not isinstance(records, list) or len(records) != 26:
+        raise HTTPException(status_code=422, detail="Indicator profile record count is invalid")
+    indicators = payload["indicators"]
+    indicator_ids = [item.get("indicator_id") for item in indicators if isinstance(item, dict)]
+    if (
+        len(indicator_ids) != 15
+        or len(set(indicator_ids)) != 15
+        or any(not isinstance(identifier, str) or not identifier.strip() for identifier in indicator_ids)
+    ):
+        raise HTTPException(status_code=422, detail="Indicator profile contains missing or duplicate indicators")
+    profile_ids = [
+        row.get(payload["boundary"]["id_field"])
+        for row in records
+        if isinstance(row, dict)
+    ]
+    if (
+        len(profile_ids) != 26
+        or len(set(profile_ids)) != 26
+        or any(not isinstance(identifier, str) or not identifier.strip() for identifier in profile_ids)
+    ):
+        raise HTTPException(status_code=422, detail="Indicator profile planning-area IDs are invalid")
+    boundary = payload.get("boundary")
+    if not isinstance(boundary, dict):
+        raise HTTPException(status_code=422, detail="Indicator profile boundary metadata is missing")
+    boundary_hash = boundary.get("sha256")
+    boundary_path = get_boundary_path()
+    if (
+        not isinstance(boundary_hash, str)
+        or not re.fullmatch(r"[a-f0-9]{64}", boundary_hash)
+        or not boundary_path.is_file()
+        or _file_sha256(boundary_path) != boundary_hash
+    ):
+        raise HTTPException(status_code=409, detail="Indicator profile uses a stale or invalid boundary")
+    for indicator in indicators:
+        source_sha256 = indicator.get("source_sha256")
+        if not isinstance(source_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", source_sha256):
+            raise HTTPException(status_code=422, detail="Indicator source checksum is invalid")
+        source_file = indicator.get("source_file")
+        if not isinstance(source_file, str) or not source_file.strip():
+            raise HTTPException(status_code=422, detail="Indicator source file is missing")
+        source_path = path.parent / source_file
+        if not source_path.is_file():
+            raise HTTPException(status_code=503, detail="Indicator source CSV is unavailable")
+        if _file_sha256(source_path) != source_sha256:
+            raise HTTPException(status_code=409, detail="Indicator source checksum mismatch")
+    return payload
+
+
+def get_indicator_review() -> dict[str, Any]:
+    """Return the published indicator review assessment."""
+    path = get_indicator_review_path()
+    if not path.is_file():
+        raise HTTPException(status_code=503, detail="No indicator review assessment is published")
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Indicator review failed JSON validation") from error
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="Indicator review must be a JSON object")
+    if payload.get("record_type") != "indicator_review_assessment":
+        raise HTTPException(status_code=422, detail="Unsupported indicator review record type")
+    if payload.get("indicator_count") != 15:
+        raise HTTPException(status_code=422, detail="Indicator review must contain 15 indicators")
+    review_items = payload.get("indicators")
+    if not isinstance(review_items, list) or len(review_items) != 15:
+        raise HTTPException(status_code=422, detail="Indicator review item count is invalid")
+    review_ids = [
+        item.get("indicator_id")
+        for item in review_items
+        if isinstance(item, dict)
+    ]
+    if len(review_ids) != 15 or len(set(review_ids)) != 15:
+        raise HTTPException(status_code=422, detail="Indicator review IDs are missing or duplicated")
+    allowed_statuses = {"approved_for_screening", "review_required", "rejected"}
+    if any(item.get("status") not in allowed_statuses for item in review_items):
+        raise HTTPException(status_code=422, detail="Indicator review contains an invalid status")
+    summary = payload.get("summary")
+    if not isinstance(summary, dict):
+        raise HTTPException(status_code=422, detail="Indicator review summary is missing")
+    if sum(summary.get(key, 0) for key in ("approved_for_screening", "review_required", "rejected")) != 15:
+        raise HTTPException(status_code=422, detail="Indicator review summary does not reconcile")
+    profile_path = get_indicator_profile_path()
+    if not profile_path.is_file():
+        raise HTTPException(status_code=503, detail="Indicator review profile snapshot is unavailable")
+    if payload.get("profile_sha256") != _file_sha256(profile_path):
+        raise HTTPException(status_code=409, detail="Indicator review is not bound to the published profile")
+    return payload
+
+
+def get_indicator_readiness() -> dict[str, Any]:
+    """Return the published categorical indicator analytical-readiness report."""
+    path = get_indicator_readiness_path()
+    if not path.is_file():
+        raise HTTPException(status_code=503, detail="No indicator analytical-readiness report is published")
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Indicator readiness failed JSON validation") from error
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="Indicator readiness must be a JSON object")
+    if payload.get("record_type") != "blantyre_indicator_analytical_readiness":
+        raise HTTPException(status_code=422, detail="Unsupported indicator readiness record type")
+    if payload.get("indicator_count") != 15 or payload.get("area_count") != 26:
+        raise HTTPException(status_code=422, detail="Indicator readiness counts are invalid")
+    audit_items = payload.get("indicators")
+    if not isinstance(audit_items, list) or len(audit_items) != 15:
+        raise HTTPException(status_code=422, detail="Indicator readiness audit item count is invalid")
+    audit_ids = [
+        item.get("indicator_id")
+        for item in audit_items
+        if isinstance(item, dict)
+    ]
+    if len(audit_ids) != 15 or len(set(audit_ids)) != 15:
+        raise HTTPException(status_code=422, detail="Indicator readiness IDs are missing or duplicated")
+    if payload.get("status") != "review_required":
+        raise HTTPException(status_code=422, detail="Indicator readiness has an unsupported overall status")
+    provenance = payload.get("provenance")
+    if not isinstance(provenance, dict):
+        raise HTTPException(status_code=422, detail="Indicator readiness provenance is missing")
+    profile_path = get_indicator_profile_path()
+    review_path = get_indicator_review_path()
+    integrated_path = get_integrated_dataset_path()
+    boundary_path = get_boundary_path()
+    expected = {
+        "profile_sha256": profile_path,
+        "review_sha256": review_path,
+        "integrated_csv_sha256": integrated_path.with_suffix(".csv"),
+        "boundary_sha256": boundary_path,
+    }
+    for key, source_path in expected.items():
+        value = provenance.get(key)
+        if not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value):
+            raise HTTPException(status_code=422, detail=f"Indicator readiness provenance is invalid: {key}")
+        if not source_path.is_file():
+            raise HTTPException(status_code=503, detail=f"Indicator readiness source unavailable: {key}")
+        if _file_sha256(source_path) != value:
+            raise HTTPException(status_code=409, detail=f"Indicator readiness checksum mismatch: {key}")
+    return payload
+
+
+class OSMAreaIndicatorsResponse(BaseModel):
+    """Mapped OSM context indicators, always held for independent review."""
+
+    record_type: Literal["planning_area_osm_context_indicators"]
+    schema_version: Literal["1.0"]
+    geographic_unit: Literal["planning_area"]
+    area_id_field: str = Field(min_length=1, max_length=100)
+    area_count: int = Field(gt=0)
+    planning_area_coverage_fraction: float | None = Field(default=None, ge=0, le=1)
+    planning_area_coverage_status: Literal[
+        "complete_within_osm_study_boundary", "partial_or_gapped_within_osm_study_boundary"
+    ]
+    overall_status: Literal["review_required"]
+    provenance: dict[str, Any]
+    records: list[dict[str, Any]]
+    method: dict[str, Any]
+    limitations: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_osm_indicator_records(self) -> OSMAreaIndicatorsResponse:
+        if len(self.records) != self.area_count:
+            raise ValueError("OSM area count does not match record count")
+        identifiers = [row.get(self.area_id_field) for row in self.records]
+        if any(not isinstance(value, str) or not value.strip() for value in identifiers):
+            raise ValueError("Every OSM indicator record needs a planning-area identifier")
+        if len(identifiers) != len(set(identifiers)):
+            raise ValueError("OSM indicator area identifiers must be unique")
+        for key in ("osm_geojson_sha256", "osm_metadata_sha256", "planning_areas_sha256",
+                    "planning_areas_metadata_sha256", "osm_study_boundary_sha256"):
+            value = self.provenance.get(key)
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                raise ValueError(f"OSM indicator provenance is missing valid {key}")
+        if self.provenance.get("osm_attribution") != "© OpenStreetMap contributors":
+            raise ValueError("OSM attribution is missing")
+        if self.provenance.get("osm_licence") != "Open Database License (ODbL)":
+            raise ValueError("OSM licence declaration is missing")
+        if any(row.get("osm_completeness_status") != "unknown_volunteered_geographic_information"
+               for row in self.records):
+            raise ValueError("OSM completeness must remain explicitly unknown")
+        return self
+
+
+def get_vegetation_indicators_path() -> Path:
+    configured = os.getenv("HEATADAPT_VEGETATION_INDICATORS_PATH")
+    return Path(configured).expanduser() if configured else (
+        PROJECT_ROOT / "data" / "processed" / "sentinel2_planning_area_ndvi_summary.json"
+    )
+
+
+def get_vegetation_indicators() -> dict[str, Any]:
+    """Serve reviewed NDVI summaries only when their source boundary is current."""
+    report_path = get_vegetation_indicators_path()
+    boundary_path = get_boundary_path()
+    if not report_path.is_file():
+        raise HTTPException(status_code=503, detail="No Sentinel-2 vegetation indicator report is published")
+    if not boundary_path.is_file():
+        raise HTTPException(status_code=503, detail="Active boundary is unavailable for vegetation provenance")
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Vegetation indicator report is unreadable") from error
+    if (
+        not isinstance(report, dict)
+        or report.get("record_type") != "sentinel2_planning_area_ndvi_summary"
+        or report.get("schema_version") != "1.0"
+        or report.get("status") != "review_required"
+        or report.get("geographic_unit") != "planning_area"
+        or not isinstance(report.get("records"), list)
+        or report.get("area_count") != len(report.get("records", []))
+        or not isinstance(report.get("area_id_field"), str)
+        or not isinstance(report.get("provenance"), dict)
+    ):
+        raise HTTPException(status_code=422, detail="Vegetation report structure failed validation")
+    provenance = report["provenance"]
+    for key in ("ndvi_raster_sha256", "ndvi_processing_report_sha256",
+                "planning_areas_sha256", "planning_areas_metadata_sha256",
+                "boundary_sha256", "boundary_metadata_sha256"):
+        value = provenance.get(key)
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise HTTPException(status_code=422, detail="Vegetation report provenance hashes are invalid")
+    if provenance["boundary_sha256"] != _file_sha256(boundary_path):
+        raise HTTPException(status_code=409, detail="Vegetation indicators use a different active boundary version")
+    boundary_sidecar = boundary_path.with_suffix(boundary_path.suffix + ".json")
+    if not boundary_sidecar.is_file():
+        raise HTTPException(status_code=503, detail="Active boundary metadata is unavailable for vegetation provenance")
+    try:
+        boundary_metadata = json.loads(boundary_sidecar.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Active boundary metadata is unreadable") from error
+    if not isinstance(boundary_metadata, dict):
+        raise HTTPException(status_code=422, detail="Active boundary metadata must be a JSON object")
+    planning_area_metadata = boundary_metadata.get("planning_areas")
+    if not isinstance(planning_area_metadata, dict):
+        raise HTTPException(status_code=503, detail="Active boundary metadata does not register planning areas")
+    registered_areas_hash = planning_area_metadata.get("output_sha256")
+    if not isinstance(registered_areas_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", registered_areas_hash):
+        raise HTTPException(status_code=503, detail="Active boundary metadata does not register a valid planning-area checksum")
+    if provenance["planning_areas_sha256"] != registered_areas_hash:
+        raise HTTPException(status_code=409, detail="Vegetation indicators use a different planning-area geometry version")
+    if provenance["boundary_metadata_sha256"] != _file_sha256(boundary_sidecar):
+        raise HTTPException(status_code=409, detail="Vegetation indicators use stale boundary metadata")
+    identifiers: list[str] = []
+    for row in report["records"]:
+        if not isinstance(row, dict):
+            raise HTTPException(status_code=422, detail="Vegetation report contains an invalid record")
+        identifier = row.get(report["area_id_field"])
+        if not isinstance(identifier, str) or not identifier.strip():
+            raise HTTPException(status_code=422, detail="Vegetation report contains a missing planning-area ID")
+        if row.get("status") not in {"review_required", "no_valid_ndvi_pixels"}:
+            raise HTTPException(status_code=422, detail="Vegetation record has an unsupported review state")
+        valid_count, polygon_count = row.get("valid_pixel_count"), row.get("polygon_pixel_count")
+        if type(valid_count) is not int or type(polygon_count) is not int or valid_count < 0 or polygon_count < 0 or valid_count > polygon_count:
+            raise HTTPException(status_code=422, detail="Vegetation pixel support counts are invalid")
+        support = row.get("valid_pixel_fraction")
+        expected_support = valid_count / polygon_count if polygon_count else None
+        if support is not None and (not isinstance(support, (int, float)) or not math.isfinite(support) or not 0 <= support <= 1):
+            raise HTTPException(status_code=422, detail="Vegetation valid-pixel fraction is invalid")
+        if (support is None and expected_support is not None) or (
+            support is not None and (expected_support is None or not math.isclose(support, expected_support, rel_tol=1e-6, abs_tol=1e-6))
+        ):
+            raise HTTPException(status_code=422, detail="Vegetation valid-pixel fraction does not reconcile")
+        statistics: dict[str, float | None] = {}
+        for key in ("ndvi_mean", "ndvi_median", "ndvi_p10", "ndvi_p90"):
+            value = row.get(key)
+            if value is not None and (not isinstance(value, (int, float)) or not math.isfinite(value) or not -1 <= value <= 1):
+                raise HTTPException(status_code=422, detail="Vegetation report contains an invalid NDVI statistic")
+            statistics[key] = float(value) if value is not None else None
+        if valid_count == 0:
+            if row.get("status") != "no_valid_ndvi_pixels" or any(value is not None for value in statistics.values()):
+                raise HTTPException(status_code=422, detail="Empty vegetation records need a consistent no-data state")
+        elif (
+            row.get("status") != "review_required"
+            or any(value is None for value in statistics.values())
+            or not (
+                float(statistics["ndvi_p10"])
+                <= float(statistics["ndvi_median"])
+                <= float(statistics["ndvi_p90"])
+            )
+        ):
+            raise HTTPException(status_code=422, detail="Vegetation statistics or pixel support do not reconcile")
+        identifiers.append(identifier)
+    if len(identifiers) != len(set(identifiers)):
+        raise HTTPException(status_code=422, detail="Vegetation report contains duplicate planning-area IDs")
+    return report
+
+
+def get_worldcover_indicators_path() -> Path:
+    configured = os.getenv("HEATADAPT_WORLDCOVER_INDICATORS_PATH")
+    return Path(configured).expanduser() if configured else (
+        PROJECT_ROOT / "data" / "processed" / "worldcover_planning_area_summary.json"
+    )
+
+
+def get_worldcover_indicators() -> dict[str, Any]:
+    """Serve class-area proportions only when raster and boundary lineage validate."""
+    report_path = get_worldcover_indicators_path()
+    boundary_path = get_boundary_path()
+    if not report_path.is_file():
+        raise HTTPException(status_code=503, detail="No ESA WorldCover planning-area summary is published")
+    if not boundary_path.is_file():
+        raise HTTPException(status_code=503, detail="Active boundary is unavailable for WorldCover provenance")
+    boundary_metadata_path = boundary_path.with_suffix(boundary_path.suffix + ".json")
+    if not boundary_metadata_path.is_file():
+        raise HTTPException(status_code=503, detail="Active boundary metadata is unavailable for WorldCover provenance")
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="WorldCover summary is unreadable") from error
+    if (
+        not isinstance(report, dict)
+        or report.get("record_type") != "esa_worldcover_planning_area_summary"
+        or report.get("schema_version") != "1.0"
+        or report.get("status") != "review_required"
+        or report.get("geographic_unit") != "planning_area"
+        or not isinstance(report.get("records"), list)
+        or report.get("area_count") != len(report.get("records", []))
+        or not isinstance(report.get("area_id_field"), str)
+        or not isinstance(report.get("class_legend"), dict)
+        or report.get("reference_year") != 2021
+        or report.get("product_version") != "v200"
+        or not isinstance(report.get("provenance"), dict)
+    ):
+        raise HTTPException(status_code=422, detail="WorldCover summary structure failed validation")
+    provenance = report["provenance"]
+    for key in ("clipped_raster_sha256", "clipped_report_sha256", "planning_areas_sha256",
+                "planning_areas_metadata_sha256", "boundary_sha256", "boundary_metadata_sha256"):
+        value = provenance.get(key)
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+            raise HTTPException(status_code=422, detail="WorldCover summary provenance hashes are invalid")
+    if provenance["boundary_sha256"] != _file_sha256(boundary_path):
+        raise HTTPException(status_code=409, detail="WorldCover summary uses a different active boundary version")
+    if provenance["boundary_metadata_sha256"] != _file_sha256(boundary_metadata_path):
+        raise HTTPException(status_code=409, detail="WorldCover summary uses different boundary metadata")
+    try:
+        boundary_metadata = json.loads(boundary_metadata_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Active boundary metadata is unreadable") from error
+    if not isinstance(boundary_metadata, dict):
+        raise HTTPException(status_code=422, detail="Active boundary metadata must be a JSON object")
+    planning_area_metadata = boundary_metadata.get("planning_areas")
+    if not isinstance(planning_area_metadata, dict):
+        raise HTTPException(status_code=503, detail="Active boundary metadata does not register a planning-area dataset")
+    registered_areas_hash = planning_area_metadata.get("output_sha256")
+    if not isinstance(registered_areas_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", registered_areas_hash):
+        raise HTTPException(status_code=503, detail="Active boundary metadata does not register a valid planning-area checksum")
+    if provenance["planning_areas_sha256"] != registered_areas_hash:
+        raise HTTPException(status_code=409, detail="WorldCover summary uses a different planning-area geometry version")
+    if report["area_count"] < 1 or not report["area_id_field"].strip():
+        raise HTTPException(status_code=422, detail="WorldCover summary must contain identified planning areas")
+    legend = {str(code) for code in (10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100)}
+    if set(report["class_legend"]) != legend or any(
+        not isinstance(label, str) or not label.strip()
+        for label in report["class_legend"].values()
+    ):
+        raise HTTPException(status_code=422, detail="WorldCover class legend is incomplete or unsupported")
+    identifiers: list[str] = []
+    for row in report["records"]:
+        if not isinstance(row, dict):
+            raise HTTPException(status_code=422, detail="WorldCover summary contains an invalid record")
+        identifier = row.get(report["area_id_field"])
+        if not isinstance(identifier, str) or not identifier.strip():
+            raise HTTPException(status_code=422, detail="WorldCover record lacks a planning-area identifier")
+        fractions = row.get("class_fraction")
+        areas = row.get("class_area_km2")
+        if not isinstance(fractions, dict) or not isinstance(areas, dict) or set(fractions) != legend or set(areas) != legend:
+            raise HTTPException(status_code=422, detail="WorldCover class-area fields do not match the class legend")
+        for count_key in ("valid_pixel_count", "nodata_pixel_count", "unsupported_class_pixel_count", "polygon_pixel_count"):
+            count = row.get(count_key)
+            if type(count) is not int or count < 0:
+                raise HTTPException(status_code=422, detail="WorldCover pixel support counts are invalid")
+        if (
+            row["valid_pixel_count"] + row["nodata_pixel_count"] + row["unsupported_class_pixel_count"]
+            != row["polygon_pixel_count"]
+        ):
+            raise HTTPException(status_code=422, detail="WorldCover pixel support counts do not reconcile")
+        support = row.get("valid_pixel_fraction")
+        if support is not None and (not isinstance(support, (int, float)) or not math.isfinite(support) or not 0 <= support <= 1):
+            raise HTTPException(status_code=422, detail="WorldCover valid-pixel fraction is invalid")
+        expected_support = row["valid_pixel_count"] / row["polygon_pixel_count"] if row["polygon_pixel_count"] else None
+        if (support is None and expected_support is not None) or (
+            support is not None and (expected_support is None or not math.isclose(support, expected_support, rel_tol=1e-6, abs_tol=1e-6))
+        ):
+            raise HTTPException(status_code=422, detail="WorldCover valid-pixel fraction does not match pixel counts")
+        for code in legend:
+            fraction, area = fractions[code], areas[code]
+            if fraction is not None and (not isinstance(fraction, (int, float)) or not math.isfinite(fraction) or not 0 <= fraction <= 1):
+                raise HTTPException(status_code=422, detail="WorldCover class fraction is invalid")
+            if not isinstance(area, (int, float)) or not math.isfinite(area) or area < 0:
+                raise HTTPException(status_code=422, detail="WorldCover class area is invalid")
+        valid_area = row.get("valid_classified_area_km2")
+        if not isinstance(valid_area, (int, float)) or not math.isfinite(valid_area) or valid_area < 0:
+            raise HTTPException(status_code=422, detail="WorldCover valid classified area is invalid")
+        if not math.isclose(sum(areas.values()), valid_area, rel_tol=1e-5, abs_tol=1e-8):
+            raise HTTPException(status_code=422, detail="WorldCover class areas do not reconcile with valid classified area")
+        fraction_values = [fractions[code] for code in legend]
+        if all(value is None for value in fraction_values):
+            if row.get("status") != "no_valid_land_cover_pixels" or row["valid_pixel_count"] != 0 or valid_area != 0:
+                raise HTTPException(status_code=422, detail="Empty WorldCover fractions need a consistent no-data state")
+        elif (
+            any(value is None for value in fraction_values)
+            or row.get("status") != "review_required"
+            or row["valid_pixel_count"] == 0
+            or not math.isclose(sum(fraction_values), 1.0, rel_tol=1e-5, abs_tol=1e-5)
+        ):
+            raise HTTPException(status_code=422, detail="WorldCover class fractions must sum to one for valid pixels")
+        if valid_area > 0:
+            for code in legend:
+                if not math.isclose(areas[code] / valid_area, fractions[code], rel_tol=1e-5, abs_tol=1e-5):
+                    raise HTTPException(status_code=422, detail="WorldCover class area and fraction values do not reconcile")
+        identifiers.append(identifier)
+    if len(identifiers) != len(set(identifiers)):
+        raise HTTPException(status_code=422, detail="WorldCover summary contains duplicate planning-area IDs")
+    return report
+
+
+def get_osm_context_extract_path() -> Path:
+    """Resolve the separately acquired, clipped OSM GeoJSON extract."""
+    configured = os.getenv("HEATADAPT_OSM_CONTEXT_EXTRACT_PATH")
+    return Path(configured).expanduser() if configured else PROJECT_ROOT / "data" / "raw" / "blantyre_osm_context.geojson"
+
+
+def get_osm_context_extract() -> dict[str, Any]:
+    """Return OSM geometries only after sidecar, file and active-boundary checks."""
+    path = get_osm_context_extract_path()
+    sidecar_path = path.with_suffix(path.suffix + ".json")
+    boundary_path = get_boundary_path()
+    if not path.is_file() or not sidecar_path.is_file():
+        raise HTTPException(status_code=503, detail="No acquired OSM geometry extract is published")
+    if not boundary_path.is_file():
+        raise HTTPException(status_code=503, detail="Active boundary is unavailable for OSM provenance")
+    try:
+        metadata = json.loads(sidecar_path.read_text(encoding="utf-8"))
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="OSM extract or metadata is unreadable") from error
+    if (
+        metadata.get("record_type") != "openstreetmap_context_extract"
+        or metadata.get("status") != "downloaded_spatially_clipped_pending_source_and_completeness_review"
+        or metadata.get("source", {}).get("attribution") != "© OpenStreetMap contributors"
+        or metadata.get("source", {}).get("licence") != "Open Database License (ODbL)"
+        or metadata.get("source", {}).get("boundary_status") != "provisional_not_authoritative"
+        or metadata.get("results", {}).get("output_sha256") != _file_sha256(path)
+    ):
+        raise HTTPException(status_code=422, detail="OSM extract provenance or checksum failed validation")
+    if metadata.get("source", {}).get("boundary_sha256") != _file_sha256(boundary_path):
+        raise HTTPException(status_code=409, detail="OSM extract uses a different active boundary version")
+    if (
+        not isinstance(document, dict)
+        or document.get("type") != "FeatureCollection"
+        or not isinstance(document.get("features"), list)
+        or len(document["features"]) != metadata.get("results", {}).get("features_written")
+    ):
+        raise HTTPException(status_code=422, detail="OSM extract geometry structure failed validation")
+    return {
+        "record_type": "openstreetmap_context_geometry",
+        "status": "review_required",
+        "type": "FeatureCollection",
+        "features": document["features"],
+        "feature_count": len(document["features"]),
+        "provenance": {
+            "osm_extract_sha256": _file_sha256(path),
+            "osm_metadata_sha256": _file_sha256(sidecar_path),
+            "boundary_sha256": metadata["source"]["boundary_sha256"],
+            "osm_base_timestamp": metadata["source"].get("osm_base_timestamp"),
+            "attribution": metadata["source"]["attribution"],
+            "licence": metadata["source"]["licence"],
+            "retrieved_at_utc": metadata.get("retrieved_at_utc"),
+            "category_feature_counts": metadata.get("results", {}).get("category_feature_counts", {}),
+        },
+        "limitations": metadata.get("limitations", []),
+    }
+
+
+def get_osm_area_indicators_path() -> Path:
+    """Resolve the separately published OSM context indicator report."""
+    configured = os.getenv("HEATADAPT_OSM_AREA_INDICATORS_PATH")
+    return Path(configured).expanduser() if configured else (
+        PROJECT_ROOT / "data" / "processed" / "planning_area_osm_context_indicators.json"
+    )
+
+
+def get_osm_area_indicators() -> OSMAreaIndicatorsResponse:
+    """Read OSM indicators only when their acquisition boundary matches the active boundary."""
+    report_path = get_osm_area_indicators_path()
+    boundary_path = get_boundary_path()
+    if not report_path.is_file():
+        raise HTTPException(status_code=503, detail="No OSM context indicator report is published")
+    if not boundary_path.is_file():
+        raise HTTPException(status_code=503, detail="The active boundary required for OSM provenance is unavailable")
+    try:
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+        report = OSMAreaIndicatorsResponse.model_validate(payload)
+    except (OSError, json.JSONDecodeError, ValueError) as error:
+        raise HTTPException(status_code=422, detail="The OSM context indicator report failed validation") from error
+    if report.provenance["osm_study_boundary_sha256"] != _file_sha256(boundary_path):
+        raise HTTPException(status_code=409, detail="OSM indicators use a different study-boundary version")
+    return report
+
+
 def get_boundary() -> BoundaryResponse:
     """Return validated ward geometry when present, otherwise an honest empty state."""
     path = get_boundary_path()
@@ -820,6 +2064,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
+    expose_headers=["X-Content-SHA256", "X-Evidence-Status"],
 )
 
 
@@ -872,6 +2117,12 @@ def project() -> ProjectResponse:
 def datasets() -> list[DatasetResponse]:
     """Return the source catalogue, including limitations and acquisition status."""
     return get_catalogue()
+
+
+@app.get("/api/v1/source-provenance", response_model=SourceProvenanceResponse, tags=["data"])
+def source_provenance() -> SourceProvenanceResponse:
+    """Return acquisition lineage and review completeness for every catalogue source."""
+    return get_source_provenance()
 
 
 @app.get("/api/v1/data-readiness", response_model=ReadinessResponse, tags=["data"])
@@ -1062,6 +2313,1670 @@ def compile_unified_data_quality(
 
 
 
+@app.get("/api/v1/data-intake/artifacts", tags=["data"])
+def list_artifact_intake() -> dict[str, Any]:
+    """List CSV and raster artifact manifests and recheck stored bytes."""
+    records: list[dict[str, Any]] = []
+    if ARTIFACT_INTAKE_PATH.is_dir():
+        for manifest_path in sorted(ARTIFACT_INTAKE_PATH.glob("*.json")):
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                filename = manifest.get("stored_filename")
+                digest = manifest.get("sha256")
+                suffix = manifest.get("suffix")
+                if (not isinstance(filename, str) or not isinstance(digest, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                    or suffix not in {".csv", ".tif", ".tiff"}
+                    or filename != f"{digest}{suffix}"):
+                    raise ValueError("Unsafe artifact manifest reference")
+                stored_path = ARTIFACT_INTAKE_PATH / filename
+                if not stored_path.is_file():
+                    integrity = "stored_file_missing"
+                else:
+                    integrity = ("stored_bytes_match" if hashlib.sha256(stored_path.read_bytes()).hexdigest() == digest else "stored_bytes_mismatch")
+                manifest["integrity_status"] = integrity
+                records.append(manifest)
+            except (OSError, ValueError, TypeError) as error:
+                raise HTTPException(status_code=500, detail="Unable to read artifact intake manifest") from error
+    return {"count": len(records), "records": records, "available_profiles": PROFILES, "notice": "Uploads remain pending independent review. Structural inspection does not validate scientific suitability or promote the catalogue."}
+
+
+def _artifact_review_history(dataset_id: str) -> dict[str, Any]:
+    """Read and verify immutable reviewer events for one artifact."""
+    directory = ARTIFACT_REVIEW_PATH / dataset_id
+    events: list[dict[str, Any]] = []
+    previous_hash = "0" * 64
+    if directory.exists():
+        if not directory.is_dir() or directory.is_symlink():
+            raise HTTPException(status_code=409, detail="Artifact review history path is invalid")
+        for event_path in sorted(directory.glob("*.json")):
+            try:
+                event = json.loads(event_path.read_text(encoding="utf-8"))
+                digest = event.pop("event_sha256")
+                expected_name = f"{event.get('version', 0):08d}-{digest}.json"
+                calculated = hashlib.sha256(
+                    json.dumps(event, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                ).hexdigest()
+                if (event_path.name != expected_name or digest != calculated
+                        or event.get("version") != len(events) + 1
+                        or event.get("previous_event_sha256") != previous_hash
+                        or event.get("dataset_id") != dataset_id):
+                    raise ValueError("Review event hash chain is inconsistent")
+                event["event_sha256"] = digest
+                events.append(event)
+                previous_hash = digest
+            except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
+                raise HTTPException(status_code=409, detail="Artifact review history failed integrity verification") from error
+    return {
+        "dataset_id": dataset_id,
+        "verified": True,
+        "current_version": len(events),
+        "latest_event_sha256": previous_hash if events else None,
+        "events": events,
+        "notice": "Reviewer identity and roles are verified from a signed, short-lived deployment-issued token. The event hash chain is not a digital signature or trusted timestamp."
+    }
+
+
+@app.get("/api/v1/data-intake/artifacts/{dataset_id}/reviews", tags=["data"])
+def get_artifact_reviews(dataset_id: str) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
+        raise HTTPException(status_code=422, detail="Invalid dataset_id")
+    manifest_path = ARTIFACT_INTAKE_PATH / f"{dataset_id}.json"
+    if not manifest_path.is_file():
+        raise HTTPException(status_code=404, detail="Artifact dataset not found")
+    with ARTIFACT_REVIEW_LOCK:
+        return _artifact_review_history(dataset_id)
+
+
+@app.post("/api/v1/data-intake/artifacts/{dataset_id}/reviews", status_code=201, tags=["data"])
+def create_artifact_review(
+    dataset_id: str, request: ArtifactReviewRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Append a role-authorized decision tied to exact artifact and evidence hashes."""
+    principal = _supabase_identity_from_authorization(authorization)
+    assert principal is not None
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
+        raise HTTPException(status_code=422, detail="Invalid dataset_id")
+    manifest_path = ARTIFACT_INTAKE_PATH / f"{dataset_id}.json"
+    if not manifest_path.is_file():
+        raise HTTPException(status_code=404, detail="Artifact dataset not found")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        filename = manifest.get("stored_filename")
+        digest = manifest.get("sha256")
+        if (not isinstance(filename, str) or not isinstance(digest, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or filename != f"{digest}{manifest.get('suffix')}"):
+            raise ValueError("Unsafe artifact reference")
+        stored_path = ARTIFACT_INTAKE_PATH / filename
+        if not stored_path.is_file() or _file_sha256(stored_path) != digest:
+            raise HTTPException(status_code=409, detail="Stored artifact bytes are missing or changed")
+        evidence_items = (
+            manifest.get("grid_compatibility", {}).get("comparisons", [])
+            if isinstance(manifest.get("grid_compatibility"), dict) else []
+        )
+        matching = [
+            item.get("validation_evidence") for item in evidence_items
+            if isinstance(item, dict)
+            and isinstance(item.get("validation_evidence"), dict)
+            and item["validation_evidence"].get("evidence_sha256") == request.evidence_sha256
+        ]
+        if len(matching) != 1:
+            raise HTTPException(status_code=409, detail="Evidence snapshot is missing, stale or ambiguous")
+        evidence = matching[0]
+        if (evidence.get("candidate", {}).get("dataset_id") != dataset_id
+                or evidence.get("candidate", {}).get("sha256") != digest
+                or request.candidate_sha256 != digest
+                or evidence.get("evidence_status") != "screening_evidence_only"
+                or evidence.get("approval_granted") is not False):
+            raise HTTPException(status_code=409, detail="Review request does not match the stored evidence snapshot")
+        submitter = manifest.get("submitted_by", "not_recorded")
+        if manifest.get("submitter_identity_verified") is not True or submitter == "not_recorded":
+            raise HTTPException(status_code=409, detail="A verified uploader identity is required before reviewer decisions")
+        if principal["subject"] == submitter:
+            raise HTTPException(status_code=403, detail="Separation of duties: the uploader cannot review their own artifact")
+        if request.disposition == "approve_screening_evidence":
+            if "artifact_approver" not in principal["roles"]:
+                raise HTTPException(status_code=403, detail="Approval requires the artifact_approver role")
+            profile_report = manifest.get("profile_report", {})
+            if profile_report.get("status") == "hold":
+                raise HTTPException(status_code=409, detail="A held artifact cannot receive an approval disposition")
+        elif not ({"artifact_reviewer", "artifact_approver"} & set(principal["roles"])):
+            raise HTTPException(status_code=403, detail="Review or revision decisions require the artifact_reviewer role")
+        with ARTIFACT_REVIEW_LOCK:
+            history = _artifact_review_history(dataset_id)
+            if request.expected_version != history["current_version"]:
+                raise HTTPException(status_code=409, detail="Review history changed; reload before submitting")
+            prior_same_evidence = [
+                item for item in history["events"]
+                if item.get("evidence_sha256") == request.evidence_sha256
+            ]
+            if request.disposition == "approve_screening_evidence" and not prior_same_evidence:
+                raise HTTPException(status_code=409, detail="A reviewer must record an independent review before approval")
+            if (request.disposition == "approve_screening_evidence"
+                    and prior_same_evidence[-1].get("reviewer_subject") == principal["subject"]):
+                raise HTTPException(status_code=403, detail="The approver must differ from the previous reviewer of this evidence")
+            version = history["current_version"] + 1
+            event = {
+                "schema_version": "1.0",
+                "dataset_id": dataset_id,
+                "version": version,
+                "reviewed_at_utc": datetime.now(UTC).isoformat(),
+                "reviewer": principal["subject"],
+                "reviewer_subject": principal["subject"],
+                "reviewer_roles": principal["roles"],
+                "identity_verified": True,
+                "disposition": request.disposition,
+                "reason": request.reason.strip(),
+                "evidence_sha256": request.evidence_sha256,
+                "candidate_sha256": digest,
+                "reference_dataset_id": evidence.get("reference", {}).get("dataset_id"),
+                "reference_sha256": evidence.get("reference", {}).get("sha256"),
+                "intended_use": manifest.get("intended_use"),
+                "previous_event_sha256": history["latest_event_sha256"] or "0" * 64,
+            }
+            event_digest = hashlib.sha256(
+                json.dumps(event, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()
+            persisted_event = {**event, "event_sha256": event_digest}
+            directory = ARTIFACT_REVIEW_PATH / dataset_id
+            directory.mkdir(parents=True, exist_ok=True)
+            final_path = directory / f"{version:08d}-{event_digest}.json"
+            temporary_path: Path | None = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", dir=directory, prefix=".review-", delete=False
+                ) as handle:
+                    temporary_path = Path(handle.name)
+                    handle.write(json.dumps(persisted_event, indent=2) + "\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.link(temporary_path, final_path)
+            except FileExistsError as error:
+                raise HTTPException(status_code=409, detail="Review event already exists") from error
+            except OSError as error:
+                raise HTTPException(status_code=500, detail="Unable to persist reviewer decision") from error
+            finally:
+                if temporary_path is not None:
+                    temporary_path.unlink(missing_ok=True)
+        return {
+            "dataset_id": dataset_id,
+            "version": version,
+            "disposition": request.disposition,
+            "event_sha256": event_digest,
+            "verified": True,
+            "catalogue_promoted": False,
+            "scientific_approval_granted": False,
+            "identity_verified": True,
+            "reviewer_subject": principal["subject"],
+            "reviewer_roles": principal["roles"],
+            "notice": "The authenticated reviewer identity and assigned role are recorded. The disposition applies only to this screening-evidence snapshot and intended use; it does not establish scientific validity or source authenticity."
+        }
+    except HTTPException:
+        raise
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=500, detail="Unable to validate artifact review target") from error
+
+
+def _supabase_admin_request(
+    method: str, path: str, *, payload: dict[str, Any] | None = None
+) -> Any:
+    """Call Supabase Auth Admin API with a server-only secret key."""
+    project_url = os.getenv(
+        "HEATADAPT_SUPABASE_URL", "https://vkpurosmomfwuegsjfsz.supabase.co"
+    ).rstrip("/")
+    secret_key = os.getenv("HEATADAPT_SUPABASE_SERVICE_ROLE_KEY", "")
+    parsed = urlparse(project_url)
+    if parsed.scheme != "https" or not parsed.netloc or not secret_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Reviewer administration is not configured on the API service",
+        )
+    body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode()
+    request = Request(
+        f"{project_url}/auth/v1/admin/{path.lstrip('/')}",
+        data=body,
+        headers={
+            "apikey": secret_key,
+            "Authorization": f"Bearer {secret_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method=method,
+    )
+    try:
+        with urlopen(request, timeout=10) as response:
+            raw = response.read()
+            return json.loads(raw.decode("utf-8")) if raw else {}
+    except HTTPError as error:
+        if error.code in {400, 404}:
+            raise HTTPException(status_code=error.code, detail="Supabase account request was rejected") from error
+        if error.code in {401, 403}:
+            raise HTTPException(status_code=503, detail="Supabase administrative credentials were rejected") from error
+        raise HTTPException(status_code=503, detail="Supabase account administration is unavailable") from error
+    except (URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=503, detail="Supabase account administration is temporarily unavailable") from error
+
+
+
+
+def _admin_mfa_status(authorization: str | None) -> dict[str, Any]:
+    """Read AAL from an Auth-validated JWT and verified factors from Auth REST."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="A Supabase Bearer session is required")
+    token = authorization[7:].strip()
+    segments = token.split(".")
+    if len(segments) != 3:
+        raise HTTPException(status_code=401, detail="Supabase access token is malformed")
+    try:
+        payload_segment = segments[1]
+        payload_bytes = base64.urlsafe_b64decode(payload_segment + "=" * (-len(payload_segment) % 4))
+        claims = json.loads(payload_bytes.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=401, detail="Supabase access token claims are malformed") from error
+    if not isinstance(claims, dict):
+        raise HTTPException(status_code=401, detail="Supabase access token claims are invalid")
+
+    # The identity verifier has already submitted this exact bearer token to
+    # Supabase Auth /user, which validates its signature, expiry and session.
+    aal = claims.get("aal", "aal1")
+    if aal not in {"aal1", "aal2"}:
+        raise HTTPException(status_code=401, detail="Supabase session assurance claim is invalid")
+
+    project_url = os.getenv(
+        "HEATADAPT_SUPABASE_URL", "https://vkpurosmomfwuegsjfsz.supabase.co"
+    ).rstrip("/")
+    publishable_key = os.getenv(
+        "HEATADAPT_SUPABASE_PUBLISHABLE_KEY",
+        "sb_publishable_RGf6r7Qi3KQmki0VkCjHfA_wA56RYbw",
+    )
+    parsed = urlparse(project_url)
+    if parsed.scheme != "https" or not parsed.netloc or not publishable_key.startswith("sb_publishable_"):
+        raise HTTPException(status_code=503, detail="Supabase MFA verification is not configured")
+    request = Request(
+        f"{project_url}/rest/v1/auth/factors",
+        headers={
+            "apikey": publishable_key,
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+        },
+        method="GET",
+    )
+    try:
+        with urlopen(request, timeout=8) as response:
+            factor_payload = json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        if error.code in {400, 401, 403}:
+            raise HTTPException(status_code=401, detail="Supabase MFA factor state could not be verified for this session") from error
+        raise HTTPException(status_code=503, detail="Supabase MFA verification is unavailable") from error
+    except (URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=503, detail="Supabase MFA verification is temporarily unavailable") from error
+
+    factors = factor_payload.get("factors") if isinstance(factor_payload, dict) else factor_payload
+    if not isinstance(factors, list):
+        raise HTTPException(status_code=503, detail="Supabase returned an invalid MFA factor response")
+    verified = [
+        factor for factor in factors
+        if isinstance(factor, dict)
+        and factor.get("status") == "verified"
+        and factor.get("factor_type") in {"totp", "phone"}
+    ]
+    return {
+        "aal": aal,
+        "aal2_verified": aal == "aal2",
+        "has_verified_factor": bool(verified),
+        "verified_factor_types": sorted({factor["factor_type"] for factor in verified}),
+        "factor_count": len(verified),
+    }
+
+
+def _require_admin_mfa(authorization: str | None) -> dict[str, Any]:
+    """Fail closed unless the current platform-admin session has verified MFA."""
+    status = _admin_mfa_status(authorization)
+    if status["aal"] != "aal2" or not status["has_verified_factor"]:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "admin_mfa_required",
+                "message": "Platform administrator actions require a verified MFA factor and an aal2 session.",
+                "aal": status["aal"],
+                "has_verified_factor": status["has_verified_factor"],
+                "next_step": "Enroll and verify an MFA factor, then refresh the Supabase session.",
+            },
+        )
+    return status
+
+
+def _require_platform_admin(authorization: str | None) -> dict[str, Any]:
+    principal = _supabase_identity_from_authorization(authorization)
+    assert principal is not None
+    if "platform_admin" not in principal["roles"]:
+        raise HTTPException(status_code=403, detail="Platform administrator role required")
+    principal["mfa"] = _require_admin_mfa(authorization)
+    return principal
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@app.get("/api/v1/admin/mfa/status", tags=["administration"])
+def administrator_mfa_status(
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Return MFA readiness without requiring AAL2, so admins can complete setup."""
+    principal = _supabase_identity_from_authorization(authorization)
+    assert principal is not None
+    if "platform_admin" not in principal["roles"]:
+        raise HTTPException(status_code=403, detail="Platform administrator role required")
+    status = _admin_mfa_status(authorization)
+    return {
+        "required": True,
+        **status,
+        "ready": status["aal"] == "aal2" and status["has_verified_factor"],
+        "next_step": None if status["aal"] == "aal2" and status["has_verified_factor"] else "Enroll and verify an MFA factor, then refresh the Supabase session.",
+    }
+
+
+@app.get("/api/v1/admin/succession-requests", tags=["administration"])
+def list_administrator_succession_requests(
+    limit: int = 100,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """List recent succession proposals and their approval state."""
+    _require_platform_admin(authorization)
+    try:
+        rows = list_succession_requests(limit=limit)
+        return {"requests": rows, "returned": len(rows), "limit": limit}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/succession-requests", tags=["administration"], status_code=201)
+def create_administrator_succession(
+    request: AdministratorSuccessionCreateRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Propose a transfer from one current platform administrator to another account."""
+    actor = _require_platform_admin(authorization)
+    outgoing_id, incoming_id = str(request.outgoing_user_id), str(request.incoming_user_id)
+    if outgoing_id == incoming_id:
+        raise HTTPException(status_code=422, detail="Outgoing and incoming accounts must differ")
+    try:
+        outgoing = _supabase_admin_request("GET", f"users/{outgoing_id}")
+        incoming = _supabase_admin_request("GET", f"users/{incoming_id}")
+        if not isinstance(outgoing, dict) or not isinstance(incoming, dict):
+            raise HTTPException(status_code=404, detail="A succession account was not found")
+        outgoing_meta = outgoing.get("app_metadata")
+        incoming_meta = incoming.get("app_metadata")
+        outgoing_meta = outgoing_meta if isinstance(outgoing_meta, dict) else {}
+        incoming_meta = incoming_meta if isinstance(incoming_meta, dict) else {}
+        outgoing_roles = outgoing_meta.get("heatadapt_roles", [])
+        incoming_roles = incoming_meta.get("heatadapt_roles", [])
+        allowed_admin_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+        if not isinstance(outgoing_roles, list) or any(not isinstance(role, str) or role not in allowed_admin_roles for role in outgoing_roles) or "platform_admin" not in outgoing_roles:
+            raise HTTPException(status_code=409, detail="Outgoing account is not a valid platform administrator")
+        if not isinstance(incoming_roles, list) or any(not isinstance(role, str) or role not in allowed_admin_roles for role in incoming_roles):
+            raise HTTPException(status_code=409, detail="Incoming account role metadata is invalid")
+        if "platform_admin" in incoming_roles:
+            raise HTTPException(status_code=409, detail="Incoming account is already a platform administrator")
+        if not incoming.get("email_confirmed_at"):
+            raise HTTPException(status_code=409, detail="Incoming account must have a confirmed email")
+        if incoming.get("banned_until") or outgoing.get("banned_until"):
+            raise HTTPException(status_code=409, detail="Banned accounts cannot participate in succession")
+        outgoing_state = get_account_state(outgoing_id)
+        incoming_state = get_account_state(incoming_id)
+        if outgoing_state.get("status") == "suspended" or incoming_state.get("status") == "suspended":
+            raise HTTPException(status_code=409, detail="Suspended accounts cannot participate in succession")
+        created = create_succession_request(
+            outgoing_subject=outgoing_id,
+            incoming_subject=incoming_id,
+            actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+            expires_at=datetime.now(UTC) + timedelta(hours=request.expires_in_hours),
+        )
+        return {"succession": created, "message": "Succession proposed. Two independent platform administrators must approve before execution."}
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/api/v1/admin/succession-requests/{succession_id}", tags=["administration"])
+def read_administrator_succession(
+    succession_id: uuid.UUID,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    _require_platform_admin(authorization)
+    try:
+        return {"succession": get_succession_request(succession_id)}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/succession-requests/{succession_id}/approve", tags=["administration"])
+def approve_administrator_succession(
+    succession_id: uuid.UUID,
+    request: AdministratorSuccessionApproveRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    actor = _require_platform_admin(authorization)
+    try:
+        approved = approve_succession_request(
+            succession_id,
+            expected_version=request.expected_version,
+            approver_subject=actor["subject"],
+        )
+        return {"succession": approved, "message": "Approval recorded. A second distinct administrator approval is required." if approved["status"] != "approved" else "Two independent approvals recorded. The outgoing administrator or requester must execute the transfer."}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/succession-requests/{succession_id}/complete", tags=["administration"])
+def complete_administrator_succession(
+    succession_id: uuid.UUID,
+    request: AdministratorSuccessionCompleteRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    actor = _require_platform_admin(authorization)
+    try:
+        succession = get_succession_request(succession_id)
+        outgoing_id, incoming_id = succession["outgoing_subject"], succession["incoming_subject"]
+        outgoing = _supabase_admin_request("GET", f"users/{outgoing_id}")
+        incoming = _supabase_admin_request("GET", f"users/{incoming_id}")
+        if not isinstance(outgoing, dict) or not isinstance(incoming, dict):
+            raise HTTPException(status_code=404, detail="A succession account was not found")
+        outgoing_meta = outgoing.get("app_metadata")
+        incoming_meta = incoming.get("app_metadata")
+        outgoing_meta = outgoing_meta if isinstance(outgoing_meta, dict) else {}
+        incoming_meta = incoming_meta if isinstance(incoming_meta, dict) else {}
+        outgoing_roles = outgoing_meta.get("heatadapt_roles", [])
+        incoming_roles = incoming_meta.get("heatadapt_roles", [])
+        allowed_admin_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+        if not isinstance(outgoing_roles, list) or any(not isinstance(role, str) or role not in allowed_admin_roles for role in outgoing_roles) or "platform_admin" not in outgoing_roles:
+            raise HTTPException(status_code=409, detail="Outgoing administrator role changed after proposal")
+        if not isinstance(incoming_roles, list) or any(not isinstance(role, str) or role not in allowed_admin_roles for role in incoming_roles):
+            raise HTTPException(status_code=409, detail="Incoming administrator role metadata is invalid")
+        if "platform_admin" in incoming_roles:
+            raise HTTPException(status_code=409, detail="Incoming account already has platform administrator authority")
+        if incoming.get("banned_until") or outgoing.get("banned_until"):
+            raise HTTPException(status_code=409, detail="Banned accounts cannot complete succession")
+        if not incoming.get("email_confirmed_at"):
+            raise HTTPException(status_code=409, detail="Incoming account email is no longer confirmed")
+        if get_account_state(outgoing_id).get("status") == "suspended" or get_account_state(incoming_id).get("status") == "suspended":
+            raise HTTPException(status_code=409, detail="Suspended accounts cannot complete succession")
+
+        def update_auth(outgoing_subject: str, incoming_subject: str) -> None:
+            # Grant first to avoid leaving the service without an administrator.
+            _supabase_admin_request(
+                "PUT", f"users/{incoming_subject}",
+                payload={"app_metadata": {**incoming_meta, "heatadapt_roles": sorted(set(incoming_roles) | {"platform_admin"})}},
+            )
+            _supabase_admin_request(
+                "PUT", f"users/{outgoing_subject}",
+                payload={"app_metadata": {**outgoing_meta, "heatadapt_roles": sorted(set(outgoing_roles) - {"platform_admin"})}},
+            )
+
+        completed = complete_succession_with_auth_update(
+            succession_id,
+            expected_version=request.expected_version,
+            actor_subject=actor["subject"],
+            update_auth=update_auth,
+        )
+        return {"succession": completed, "message": "Administrator authority transferred. Both users should refresh their sessions."}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/succession-requests/{succession_id}/reject", tags=["administration"])
+def reject_administrator_succession(
+    succession_id: uuid.UUID,
+    request: AdministratorSuccessionDecisionRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    actor = _require_platform_admin(authorization)
+    try:
+        result = transition_succession_request(
+            succession_id, expected_version=request.expected_version,
+            new_status="rejected", actor_subject=actor["subject"], reason=request.reason.strip(),
+        )
+        return {"succession": result}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+
+
+@app.post("/api/v1/admin/succession-requests/{succession_id}/expire", tags=["administration"])
+def expire_administrator_succession(
+    succession_id: uuid.UUID,
+    request: AdministratorSuccessionDecisionRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Mark an overdue succession proposal expired."""
+    actor = _require_platform_admin(authorization)
+    try:
+        result = transition_succession_request(
+            succession_id, expected_version=request.expected_version,
+            new_status="expired", actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+        )
+        return {"succession": result}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/succession-requests/{succession_id}/cancel", tags=["administration"])
+def cancel_administrator_succession(
+    succession_id: uuid.UUID,
+    request: AdministratorSuccessionDecisionRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    actor = _require_platform_admin(authorization)
+    try:
+        result = transition_succession_request(
+            succession_id, expected_version=request.expected_version,
+            new_status="cancelled", actor_subject=actor["subject"], reason=request.reason.strip(),
+        )
+        return {"succession": result}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Succession request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator succession storage is unavailable") from error
+
+
+@app.get("/api/v1/admin/recovery-requests", tags=["administration"])
+def list_administrator_recovery_requests(
+    limit: int = 100,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """List recent recovery request metadata; token material is never returned."""
+    _require_platform_admin(authorization)
+    try:
+        rows = list_recovery_requests(limit=limit)
+        return {"requests": rows, "returned": len(rows), "limit": limit}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator recovery storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/recovery-requests", tags=["administration"], status_code=201)
+def initiate_administrator_recovery(
+    request: AdministratorRecoveryInitiateRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Create a short-lived recovery token for an existing administrator account."""
+    actor = _require_platform_admin(authorization)
+    try:
+        target = _supabase_admin_request("GET", f"users/{request.user_id}")
+        if not isinstance(target, dict):
+            raise HTTPException(status_code=502, detail="Supabase returned an invalid account record")
+        metadata = target.get("app_metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        roles = metadata.get("heatadapt_roles", [])
+        allowed_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+        if not isinstance(roles, list) or not roles or any(
+            not isinstance(role, str) or role not in allowed_roles for role in roles
+        ):
+            raise HTTPException(status_code=404, detail="Administrator account was not found")
+        email = target.get("email")
+        if not isinstance(email, str) or not email.strip() or not target.get("email_confirmed_at"):
+            raise HTTPException(status_code=409, detail="The administrator account has no confirmed recovery email")
+        state = get_account_state(str(request.user_id))
+        if state.get("status") == "suspended":
+            raise HTTPException(status_code=409, detail="Suspended accounts must be reinstated before recovery")
+        raw_token = secrets.token_urlsafe(48)
+        expires_at = datetime.now(UTC) + timedelta(minutes=30)
+        recovery = create_recovery_request(
+            auth_subject=str(request.user_id),
+            email=email,
+            raw_token=raw_token,
+            expires_at=expires_at,
+            request_context={
+                "created_by": actor["subject"],
+                "reason": request.reason.strip(),
+                "delivery": "manual_verified_out_of_band",
+            },
+        )
+        return {
+            "recovery": recovery,
+            "recovery_token": raw_token,
+            "token_disclosure": "Shown once. Deliver only to the account's previously confirmed email through a verified out-of-band channel.",
+            "expires_at": expires_at.isoformat(),
+        }
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator recovery storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/api/v1/admin/recovery-requests/verify", tags=["administration"])
+def verify_administrator_recovery(
+    request: AdministratorRecoveryVerifyRequest,
+) -> dict[str, Any]:
+    """Verify possession of the one-time recovery token and registered email."""
+    try:
+        recovery = get_recovery_request_by_token(request.recovery_token)
+        if recovery["normalized_email"] != request.email.strip().lower():
+            raise HTTPException(status_code=404, detail="Recovery proof is invalid")
+        if recovery["status"] != "pending":
+            raise HTTPException(status_code=409, detail="Recovery proof has already been used or revoked")
+        if recovery["expires_at"] <= datetime.now(UTC):
+            transition_recovery_request(
+                recovery["recovery_id"],
+                expected_version=recovery["version"],
+                new_status="expired",
+                actor_subject="system:recovery-expiry",
+                reason="Recovery verification token expired",
+            )
+            raise HTTPException(status_code=410, detail="Recovery proof has expired")
+        verified = transition_recovery_request(
+            recovery["recovery_id"],
+            expected_version=recovery["version"],
+            new_status="verified",
+            actor_subject=f"recovery-email-proof:{recovery['auth_subject']}",
+            reason="One-time recovery token and registered email verified",
+        )
+        return {
+            "recovery": verified,
+            "message": "Email proof verified. Submit the same token and registered email with a new password to complete recovery.",
+        }
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Recovery proof is invalid") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator recovery storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/recovery-requests/complete", tags=["administration"])
+def complete_administrator_recovery(
+    request: AdministratorRecoveryCompleteRequest,
+) -> dict[str, Any]:
+    """Set a new password after one-time recovery proof has been verified."""
+    try:
+        recovery = get_recovery_request_by_token(request.recovery_token)
+        if recovery["normalized_email"] != request.email.strip().lower():
+            raise HTTPException(status_code=404, detail="Recovery proof is invalid")
+        if recovery["status"] != "verified":
+            raise HTTPException(status_code=409, detail="Recovery proof has not been verified or is no longer actionable")
+        if recovery["expires_at"] <= datetime.now(UTC):
+            transition_recovery_request(
+                recovery["recovery_id"],
+                expected_version=recovery["version"],
+                new_status="expired",
+                actor_subject="system:recovery-expiry",
+                reason="Verified recovery token expired before completion",
+            )
+            raise HTTPException(status_code=410, detail="Recovery proof has expired")
+        subject = recovery["auth_subject"]
+        state = get_account_state(subject)
+        if state.get("status") == "suspended":
+            raise HTTPException(status_code=403, detail="Suspended administrator accounts cannot complete recovery")
+        target = _supabase_admin_request("GET", f"users/{subject}")
+        if not isinstance(target, dict) or str(target.get("email", "")).strip().lower() != recovery["normalized_email"]:
+            raise HTTPException(status_code=409, detail="The registered account identity no longer matches the recovery request")
+
+        def update_password() -> None:
+            _supabase_admin_request(
+                "PUT",
+                f"users/{subject}",
+                payload={"password": request.new_password},
+            )
+
+        completed = complete_recovery_with_auth_update(
+            recovery["recovery_id"],
+            expected_version=recovery["version"],
+            actor_subject=f"recovery:{subject}",
+            reason="Account password reset after verified one-time recovery proof",
+            update_auth=update_password,
+        )
+        return {
+            "recovery": completed,
+            "message": "Password updated. Sign in again. Existing sessions are not guaranteed to be revoked by the password update.",
+        }
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Recovery proof is invalid") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator recovery storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/recovery-requests/{recovery_id}/revoke", tags=["administration"])
+def revoke_administrator_recovery(
+    recovery_id: uuid.UUID,
+    request: AdministratorRecoveryRevokeRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Revoke a pending or verified recovery request."""
+    actor = _require_platform_admin(authorization)
+    try:
+        recovery = transition_recovery_request(
+            recovery_id,
+            expected_version=request.expected_version,
+            new_status="revoked",
+            actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+        )
+        return {"recovery": recovery}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Recovery request was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator recovery storage is unavailable") from error
+
+
+@app.get("/api/v1/admin/accounts/{user_id}/state", tags=["administration"])
+def get_administrator_account_state(
+    user_id: uuid.UUID,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Return durable suspension state and version for an Auth account."""
+    _require_platform_admin(authorization)
+    try:
+        state = get_account_state(str(user_id))
+        return {"account": state}
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator governance storage is unavailable") from error
+
+
+@app.post("/api/v1/admin/accounts/{user_id}/suspend", tags=["administration"])
+def suspend_administrator_account(
+    user_id: uuid.UUID,
+    request: AdministratorAccountStateRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Suspend an administrator account, remove roles and apply a Supabase ban."""
+    actor = _require_platform_admin(authorization)
+    target_subject = str(user_id)
+    if target_subject == actor["subject"]:
+        raise HTTPException(status_code=409, detail="You cannot suspend your own platform administrator account")
+    try:
+        target = _supabase_admin_request("GET", f"users/{target_subject}")
+        if not isinstance(target, dict):
+            raise HTTPException(status_code=502, detail="Supabase returned an invalid account record")
+        metadata = target.get("app_metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        roles = metadata.get("heatadapt_roles", [])
+        allowed_roles = {"artifact_reviewer", "artifact_approver", "platform_admin"}
+        if not isinstance(roles, list) or not roles or any(not isinstance(role, str) or role not in allowed_roles for role in roles):
+            raise HTTPException(status_code=409, detail="The target account has no valid administrator roles")
+        if "platform_admin" in roles:
+            remaining = 0
+            for page in range(1, 1001):
+                page_result = _supabase_admin_request("GET", f"users?page={page}&per_page=100")
+                page_users = page_result.get("users", []) if isinstance(page_result, dict) else []
+                if not isinstance(page_users, list):
+                    raise HTTPException(status_code=502, detail="Supabase returned an invalid account list")
+                for account in page_users:
+                    if not isinstance(account, dict) or account.get("id") == target_subject:
+                        continue
+                    account_metadata = account.get("app_metadata")
+                    account_metadata = account_metadata if isinstance(account_metadata, dict) else {}
+                    account_roles = account_metadata.get("heatadapt_roles", [])
+                    if not isinstance(account_roles, list) or "platform_admin" not in account_roles:
+                        continue
+                    state = get_account_state(str(account["id"]))
+                    if state.get("status") != "suspended" and not account.get("banned_until"):
+                        remaining += 1
+                if len(page_users) < 100:
+                    break
+            else:
+                raise HTTPException(status_code=503, detail="Unable to verify the complete platform administrator roster")
+            if remaining < 1:
+                raise HTTPException(status_code=409, detail="The last active platform administrator cannot be suspended")
+
+        def update_auth(new_status: str, restored_roles: list[str]) -> None:
+            next_metadata = {**metadata, "heatadapt_roles": restored_roles, "heatadapt_account_suspended": new_status == "suspended"}
+            _supabase_admin_request(
+                "PUT",
+                f"users/{target_subject}",
+                payload={
+                    "app_metadata": next_metadata,
+                    "ban_duration": "876000h" if new_status == "suspended" else "none",
+                },
+            )
+
+        state = transition_account_state_with_auth_update(
+            target_subject,
+            email=str(target.get("email") or ""),
+            status="suspended",
+            actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+            roles_before_suspension=roles,
+            update_auth=update_auth,
+            expected_version=request.expected_version,
+        )
+        return {"account": state, "message": "Account suspended. Existing access tokens remain valid until expiry, but authenticated API requests are denied by the account-state check."}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Administrator account was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator governance storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/api/v1/admin/accounts/{user_id}/reinstate", tags=["administration"])
+def reinstate_administrator_account(
+    user_id: uuid.UUID,
+    request: AdministratorAccountStateRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Reinstate an account and restore its saved roles and Supabase sign-in."""
+    actor = _require_platform_admin(authorization)
+    target_subject = str(user_id)
+    try:
+        target = _supabase_admin_request("GET", f"users/{target_subject}")
+        if not isinstance(target, dict):
+            raise HTTPException(status_code=502, detail="Supabase returned an invalid account record")
+        metadata = target.get("app_metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        current_roles = metadata.get("heatadapt_roles", [])
+        if not isinstance(current_roles, list) or any(not isinstance(role, str) for role in current_roles):
+            raise HTTPException(status_code=409, detail="The target account role metadata is invalid")
+
+        def update_auth(new_status: str, restored_roles: list[str]) -> None:
+            _supabase_admin_request(
+                "PUT",
+                f"users/{target_subject}",
+                payload={
+                    "app_metadata": {**metadata, "heatadapt_roles": restored_roles, "heatadapt_account_suspended": False},
+                    "ban_duration": "none",
+                },
+            )
+
+        state = transition_account_state_with_auth_update(
+            target_subject,
+            email=str(target.get("email") or ""),
+            status="active",
+            actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+            roles_before_suspension=current_roles,
+            update_auth=update_auth,
+            expected_version=request.expected_version,
+        )
+        return {"account": state, "message": "Account reinstated. The user must refresh or sign in again to receive restored roles."}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Administrator account was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator governance storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+
+@app.post("/api/v1/admin/invitations", tags=["administration"], status_code=201)
+def create_administrator_invitation(
+    request: AdministratorInvitationCreateRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Create a digest-only, time-limited invitation for permitted artifact roles."""
+    actor = _require_platform_admin(authorization)
+    try:
+        expire_due_invitations(limit=200, actor_subject="system:invitation-expiry")
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    audit_status = read_reviewer_role_audit()
+    if not audit_status["verified"]:
+        raise HTTPException(status_code=409, detail="Administrator audit history must be repaired before invitations are created")
+    token = secrets.token_urlsafe(48)
+    expires_at = datetime.now(UTC) + timedelta(hours=request.expires_in_hours)
+    try:
+        invitation = create_invitation(
+            email=request.email,
+            roles=request.roles,
+            raw_token=token,
+            actor_subject=actor["subject"],
+            expires_at=expires_at,
+        )
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "invitation": invitation,
+        "invitation_token": token,
+        "token_disclosure": "This token is shown once. Copy it into the approved invitation delivery channel.",
+        "acceptance_path": "/admin/invitations/accept",
+    }
+
+
+
+
+
+
+@app.post("/api/v1/admin/invitations/expire-due", tags=["administration"])
+def expire_due_administrator_invitations(
+    authorization: Annotated[str | None, Header()] = None,
+    limit: int = 200,
+) -> dict[str, Any]:
+    """Run a bounded expiry sweep; also suitable for a protected scheduler call."""
+    actor = _require_platform_admin(authorization)
+    try:
+        return expire_due_invitations(limit=limit, actor_subject=actor["subject"])
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/api/v1/admin/invitations/{invitation_id}/revoke", tags=["administration"])
+def revoke_administrator_invitation(
+    invitation_id: uuid.UUID,
+    request: AdministratorInvitationRevokeRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Revoke a pending invitation and record the administrator's reason."""
+    actor = _require_platform_admin(authorization)
+    try:
+        expire_due_invitations(limit=200, actor_subject="system:invitation-expiry")
+        current = get_invitation(invitation_id)
+        if current is None:
+            raise AdminGovernanceNotFound("Invitation was not found")
+        revoked = transition_invitation(
+            invitation_id,
+            expected_version=current["version"],
+            new_status="revoked",
+            actor_subject=actor["subject"],
+            reason=request.reason.strip(),
+        )
+        return {"invitation": revoked}
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Invitation was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.post("/api/v1/admin/invitations/{invitation_id}/resend", tags=["administration"])
+def resend_administrator_invitation(
+    invitation_id: uuid.UUID,
+    request: AdministratorInvitationResendRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Rotate the invitation token and return the replacement token once."""
+    actor = _require_platform_admin(authorization)
+    token = secrets.token_urlsafe(48)
+    expires_at = datetime.now(UTC) + timedelta(hours=request.expires_in_hours)
+    try:
+        expire_due_invitations(limit=200, actor_subject="system:invitation-expiry")
+        current = get_invitation(invitation_id)
+        if current is None:
+            raise AdminGovernanceNotFound("Invitation was not found")
+        resent = transition_invitation(
+            invitation_id,
+            expected_version=current["version"],
+            new_status="pending",
+            actor_subject=actor["subject"],
+            new_token=token,
+            new_expiry=expires_at,
+        )
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Invitation was not found") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "invitation": resent,
+        "invitation_token": token,
+        "token_disclosure": "The replacement token is shown once. The previous token is invalid.",
+    }
+
+
+
+@app.post("/api/v1/admin/invitations/accept", tags=["administration"])
+def accept_administrator_invitation(
+    request: AdministratorInvitationAcceptRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Accept a one-time invitation for the authenticated, confirmed email identity."""
+    principal = _supabase_identity_from_authorization(authorization)
+    assert principal is not None
+    email = principal.get("email")
+    if not isinstance(email, str) or not email.strip():
+        raise HTTPException(status_code=403, detail="A verified email address is required")
+    if not principal.get("email_confirmed_at"):
+        raise HTTPException(status_code=403, detail="Confirm the Supabase account email before accepting an invitation")
+
+    def provision_roles(roles: list[str]) -> None:
+        current_metadata = principal.get("app_metadata")
+        current_metadata = current_metadata if isinstance(current_metadata, dict) else {}
+        existing_roles = current_metadata.get("heatadapt_roles", [])
+        if not isinstance(existing_roles, list) or any(
+            not isinstance(role, str)
+            or role not in {"artifact_reviewer", "artifact_approver", "platform_admin"}
+            for role in existing_roles
+        ):
+            raise HTTPException(status_code=403, detail="Supabase role metadata is invalid")
+        merged_roles = sorted(set(existing_roles) | set(roles))
+        _supabase_admin_request(
+            "PUT",
+            f"users/{principal['subject']}",
+            payload={"app_metadata": {**current_metadata, "heatadapt_roles": merged_roles}},
+        )
+
+    try:
+        accepted = accept_invitation(
+            request.invitation_token,
+            auth_subject=principal["subject"],
+            authenticated_email=email,
+            provision_auth_roles=provision_roles,
+        )
+    except AdminGovernanceNotFound as error:
+        raise HTTPException(status_code=404, detail="Invitation token is invalid") from error
+    except AdminGovernanceConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {
+        "invitation": accepted,
+        "assigned_roles": accepted["assigned_roles"],
+        "message": "Invitation accepted. Sign out and sign in again if the current session does not reflect the updated roles.",
+    }
+
+
+@app.get("/api/v1/admin/invitations", tags=["administration"])
+def get_administrator_invitations(
+    authorization: Annotated[str | None, Header()] = None,
+    limit: int = 100,
+    before_created_at: datetime | None = None,
+) -> dict[str, Any]:
+    """List invitation metadata with a bounded timestamp cursor."""
+    _require_platform_admin(authorization)
+    try:
+        expire_due_invitations(limit=200, actor_subject="system:invitation-expiry")
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    if before_created_at is not None and (
+        before_created_at.tzinfo is None or before_created_at.utcoffset() is None
+    ):
+        raise HTTPException(status_code=422, detail="before_created_at must include a timezone")
+    try:
+        return list_invitations(limit=limit, before_created_at=before_created_at)
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator invitation storage is unavailable") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/api/v1/admin/audit-events", tags=["administration"])
+def get_administrator_audit_events(
+    limit: int = 100,
+    before_event_id: int | None = None,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Return a bounded, hash-verified page from the durable governance audit chain."""
+    _require_platform_admin(authorization)
+    try:
+        result = list_admin_audit_events(limit=limit, before_event_id=before_event_id)
+        result["returned"] = len(result["events"])
+        result["limit"] = limit
+        return result
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(status_code=503, detail="Administrator audit storage is unavailable") from error
+
+
+@app.get("/api/v1/admin/reviewer-role-audit", tags=["administration"])
+def get_reviewer_role_audit(
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Return and verify the durable PostgreSQL reviewer-role audit chain."""
+    _require_platform_admin(authorization)
+    try:
+        return read_reviewer_role_audit()
+    except AdminGovernanceUnavailable as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Durable reviewer role audit storage is unavailable",
+        ) from error
+    except (OSError, ValueError, TypeError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to read reviewer role audit history",
+        ) from error
+
+
+
+def _list_administrator_accounts(
+    *,
+    page: int,
+    per_page: int,
+) -> dict[str, Any]:
+    """Return one bounded Supabase Auth page and a one-record lookahead."""
+    if page < 1 or page > 10000 or per_page < 1 or per_page > 100:
+        raise HTTPException(
+            status_code=422,
+            detail="page must be between 1 and 10000; per_page must be between 1 and 100",
+        )
+    result = _supabase_admin_request("GET", f"users?page={page}&per_page={per_page}")
+    users = result.get("users", []) if isinstance(result, dict) else []
+    if not isinstance(users, list):
+        raise HTTPException(status_code=502, detail="Supabase returned an invalid user list")
+    accounts = []
+    allowed_roles = {"artifact_reviewer", "artifact_approver", "platform_admin"}
+    for user in users:
+        if not isinstance(user, dict) or not isinstance(user.get("id"), str):
+            continue
+        metadata = user.get("app_metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        roles = metadata.get("heatadapt_roles", [])
+        if not isinstance(roles, list) or any(
+            not isinstance(role, str) or role not in allowed_roles for role in roles
+        ):
+            raise HTTPException(
+                status_code=502,
+                detail="Supabase returned invalid administrator role metadata",
+            )
+        banned_until = user.get("banned_until")
+        banned_active = False
+        if isinstance(banned_until, str) and banned_until:
+            try:
+                ban_expiry = datetime.fromisoformat(banned_until.replace("Z", "+00:00"))
+                banned_active = ban_expiry.tzinfo is None or ban_expiry > datetime.now(UTC)
+            except ValueError:
+                banned_active = True
+        accounts.append({
+            "user_id": user["id"],
+            "email": user.get("email"),
+            "created_at": user.get("created_at"),
+            "last_sign_in_at": user.get("last_sign_in_at"),
+            "email_confirmed_at": user.get("email_confirmed_at"),
+            "disabled": banned_active or metadata.get("heatadapt_account_suspended") is True,
+            "banned_until": banned_until,
+            "roles": sorted(set(roles)),
+            "is_platform_admin": "platform_admin" in roles,
+        })
+
+    has_more = False
+    if len(users) >= per_page and page < 10000:
+        lookahead = _supabase_admin_request(
+            "GET", f"users?page={page + 1}&per_page=1"
+        )
+        next_users = lookahead.get("users", []) if isinstance(lookahead, dict) else []
+        if not isinstance(next_users, list):
+            raise HTTPException(status_code=502, detail="Supabase returned an invalid pagination response")
+        has_more = bool(next_users)
+
+    pagination = {
+            "page": page,
+            "per_page": per_page,
+            "returned": len(accounts),
+            "has_more": has_more,
+            "next_page": page + 1 if has_more else None,
+            "previous_page": page - 1 if page > 1 else None,
+        }
+    return {"accounts": accounts, **pagination, "pagination": pagination}
+
+
+@app.get("/api/v1/admin/accounts", tags=["administration"])
+def list_administrator_accounts(
+    authorization: Annotated[str | None, Header()] = None,
+    page: int = 1,
+    per_page: int = 50,
+) -> dict[str, Any]:
+    """List all administrator and reviewer accounts with bounded pagination."""
+    _require_platform_admin(authorization)
+    return _list_administrator_accounts(page=page, per_page=per_page)
+
+
+@app.get("/api/v1/admin/reviewer-accounts", tags=["administration"])
+def list_reviewer_accounts(
+    authorization: Annotated[str | None, Header()] = None,
+    page: int = 1,
+    per_page: int = 50,
+) -> dict[str, Any]:
+    """Backward-compatible alias for the paginated administrator directory."""
+    _require_platform_admin(authorization)
+    return _list_administrator_accounts(page=page, per_page=per_page)
+
+
+@app.put("/api/v1/admin/reviewer-accounts/{user_id}/roles", tags=["administration"])
+def update_reviewer_account_roles(
+    user_id: str,
+    request: ReviewerRoleAssignmentRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Assign or revoke reviewer roles using the Supabase Auth Admin API."""
+    actor = _require_platform_admin(authorization)
+    audit_status = get_reviewer_role_audit(authorization)
+    if not audit_status["verified"]:
+        raise HTTPException(status_code=409, detail="Reviewer role audit history must be repaired before role changes")
+    try:
+        normalized_user_id = str(uuid.UUID(user_id))
+    except (ValueError, TypeError, AttributeError) as error:
+        raise HTTPException(status_code=422, detail="Invalid Supabase user ID") from error
+    if normalized_user_id == actor["subject"]:
+        raise HTTPException(status_code=409, detail="Administrators cannot change their own reviewer roles")
+    user = _supabase_admin_request("GET", f"users/{normalized_user_id}")
+    if not isinstance(user, dict) or user.get("id") != normalized_user_id:
+        raise HTTPException(status_code=404, detail="Supabase account not found")
+    metadata = user.get("app_metadata")
+    metadata = metadata if isinstance(metadata, dict) else {}
+    previous = metadata.get("heatadapt_roles", [])
+    if not isinstance(previous, list):
+        previous = []
+    new_roles = sorted(set(request.roles))
+    updated_metadata = {**metadata, "heatadapt_roles": new_roles}
+    previous_roles = sorted({
+        role for role in previous
+        if role in {"artifact_reviewer", "artifact_approver"}
+    })
+    target_email = user.get("email") if isinstance(user.get("email"), str) else None
+    try:
+        record_reviewer_role_change(
+            actor_subject=actor["subject"],
+            actor_email=actor.get("email"),
+            target_subject=normalized_user_id,
+            target_email=target_email,
+            previous_roles=previous_roles,
+            new_roles=new_roles,
+            phase="requested",
+            outcome="succeeded",
+        )
+    except (AdminGovernanceUnavailable, OSError, ValueError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Reviewer role changes are disabled because durable audit storage is unavailable",
+        ) from error
+    try:
+        _supabase_admin_request(
+            "PUT", f"users/{normalized_user_id}",
+            payload={"app_metadata": updated_metadata},
+        )
+    except HTTPException:
+        try:
+            record_reviewer_role_change(
+                actor_subject=actor["subject"],
+                actor_email=actor.get("email"),
+                target_subject=normalized_user_id,
+                target_email=target_email,
+                previous_roles=previous_roles,
+                new_roles=new_roles,
+                phase="completed",
+                outcome="failed",
+                reason="Supabase Auth role update failed",
+            )
+        except (AdminGovernanceUnavailable, OSError, ValueError):
+            pass
+        raise
+    try:
+        record_reviewer_role_change(
+            actor_subject=actor["subject"],
+            actor_email=actor.get("email"),
+            target_subject=normalized_user_id,
+            target_email=target_email,
+            previous_roles=previous_roles,
+            new_roles=new_roles,
+            phase="completed",
+            outcome="succeeded",
+        )
+    except (AdminGovernanceUnavailable, OSError, ValueError) as error:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Supabase accepted the reviewer role update, but the completion audit "
+                "event was not confirmed. Reconcile the account before retrying."
+            ),
+        ) from error
+    return {
+        "user_id": normalized_user_id,
+        "roles": new_roles,
+        "revoked_all_reviewer_roles": not new_roles,
+        "updated": True,
+    }
+
+
+@app.post("/api/v1/data-intake/artifacts", status_code=201, tags=["data"])
+async def intake_data_artifact(
+    file: Annotated[UploadFile, File()],
+    dataset_id: Annotated[str, Form(min_length=1, max_length=120)],
+    source_name: Annotated[str, Form(min_length=1, max_length=200)],
+    source_url: Annotated[str, Form(min_length=12, max_length=2048)],
+    licence: Annotated[str, Form(min_length=1, max_length=120)],
+    source_version: Annotated[str, Form(min_length=1, max_length=200)],
+    intended_use: Annotated[str, Form(min_length=1, max_length=500)],
+    profile: Annotated[str, Form()] = "generic",
+    source_product: Annotated[str, Form()] = "",
+    data_year: Annotated[str, Form()] = "",
+    spatial_resolution: Annotated[str, Form()] = "",
+    raster_variable: Annotated[str, Form()] = "",
+    band_asset: Annotated[str, Form()] = "",
+    units: Annotated[str, Form()] = "",
+    nodata_value: Annotated[str, Form()] = "",
+    boundary_sha256: Annotated[str, Form()] = "",
+    population_type: Annotated[str, Form()] = "",
+    scene_id: Annotated[str, Form()] = "",
+    acquired_at: Annotated[str, Form()] = "",
+    platform: Annotated[str, Form()] = "",
+    qa_assets: Annotated[str, Form()] = "",
+    stac_collection: Annotated[str, Form()] = "",
+    index_definition: Annotated[str, Form()] = "",
+    red_asset: Annotated[str, Form()] = "",
+    nir_asset: Annotated[str, Form()] = "",
+    cloud_mask_asset: Annotated[str, Form()] = "",
+    classification_year: Annotated[str, Form()] = "",
+    worldcover_version: Annotated[str, Form()] = "",
+    class_scheme: Annotated[str, Form()] = "",
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Store a CSV or TIFF candidate with dataset-specific structural checks."""
+    uploader = await asyncio.to_thread(
+        _supabase_identity_from_authorization, authorization, required=False
+    )
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
+        raise HTTPException(status_code=422, detail="Invalid dataset_id")
+    parsed_url = urlparse(source_url)
+    if parsed_url.scheme != "https" or not parsed_url.netloc:
+        raise HTTPException(status_code=422, detail="source_url must be a valid HTTPS URL")
+    original_name = (file.filename or "upload").split("/")[-1].split("\\")[-1]
+    suffix = Path(original_name).suffix.casefold()
+    if suffix not in {".csv", ".tif", ".tiff"}:
+        raise HTTPException(status_code=415, detail="Only CSV and GeoTIFF files are accepted")
+    raw = await file.read(MAX_ARTIFACT_UPLOAD_BYTES + 1)
+    await file.close()
+    if not raw:
+        raise HTTPException(status_code=422, detail="Uploaded file is empty")
+    if len(raw) > MAX_ARTIFACT_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Artifact upload exceeds the 50 MiB limit")
+    try:
+        inspection = inspect_artifact(raw, suffix)
+        active_boundary_geojson = None
+        active_boundary_sha256 = None
+        if profile.endswith("_raster"):
+            boundary_response = get_boundary()
+            boundary_path = get_boundary_path()
+            if boundary_response.status == "available" and boundary_response.geojson is not None and boundary_path.is_file():
+                active_boundary_geojson = boundary_response.geojson
+                active_boundary_sha256 = _file_sha256(boundary_path)
+        profile_report = validate_dataset_profile(
+            raw, suffix, profile,
+            {
+                "source_product": source_product, "data_year": data_year,
+                "spatial_resolution": spatial_resolution, "raster_variable": raster_variable,
+                "band_asset": band_asset, "units": units, "nodata_value": nodata_value,
+                "boundary_sha256": boundary_sha256, "population_type": population_type,
+                "scene_id": scene_id, "acquired_at": acquired_at, "platform": platform,
+                "qa_assets": qa_assets, "stac_collection": stac_collection,
+                "index_definition": index_definition, "red_asset": red_asset,
+                "nir_asset": nir_asset, "cloud_mask_asset": cloud_mask_asset,
+                "classification_year": classification_year,
+                "worldcover_version": worldcover_version, "class_scheme": class_scheme,
+            },
+            inspection,
+            boundary_geojson=active_boundary_geojson,
+            active_boundary_sha256=active_boundary_sha256,
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=f"Artifact inspection failed: {error}") from error
+
+    grid_compatibility: dict[str, Any] | None = None
+    if profile.endswith("_raster") and inspection.get("raster_metadata") is not None:
+        candidate_boundary_hash = boundary_sha256.strip().lower()
+        boundary_check = next(
+            (item for item in profile_report.get("checks", [])
+             if item.get("check") == "active_boundary_checksum"),
+            None,
+        )
+        comparisons: list[dict[str, Any]] = []
+        excluded_references = 0
+        candidate_checks = {
+            item.get("check"): item.get("status")
+            for item in profile_report.get("checks", [])
+        }
+        candidate_grid_valid = (
+            candidate_checks.get("finite_affine_transform") == "pass"
+            and candidate_checks.get("north_up_square_pixel_grid") == "pass"
+        )
+        if (boundary_check and boundary_check.get("status") == "pass"
+                and candidate_boundary_hash and candidate_grid_valid):
+            manifests = sorted(ARTIFACT_INTAKE_PATH.glob("*.json")) if ARTIFACT_INTAKE_PATH.is_dir() else []
+            for reference_path in manifests[:100]:
+                if len(comparisons) >= 25:
+                    break
+                try:
+                    reference_manifest = json.loads(reference_path.read_text(encoding="utf-8"))
+                    reference_profile = reference_manifest.get("profile", "")
+                    reference_report = reference_manifest.get("profile_report", {})
+                    reference_inspection = reference_manifest.get("inspection", {})
+                    reference_checksum = next(
+                        (item for item in reference_report.get("checks", [])
+                         if item.get("check") == "active_boundary_checksum"),
+                        None,
+                    )
+                    reference_grid_checks = {
+                        item.get("check"): item.get("status")
+                        for item in reference_report.get("checks", [])
+                    }
+                    reference_grid_valid = (
+                        reference_grid_checks.get("finite_affine_transform") == "pass"
+                        and reference_grid_checks.get("north_up_square_pixel_grid") == "pass"
+                    )
+                    reference_filename = reference_manifest.get("stored_filename")
+                    reference_digest = reference_manifest.get("sha256")
+                    reference_suffix = reference_manifest.get("suffix")
+                    if not isinstance(reference_profile, str) or not reference_profile.endswith("_raster"):
+                        continue
+                    if (reference_checksum is None or reference_checksum.get("status") != "pass"
+                            or not reference_grid_valid
+                            or reference_checksum.get("expected") != candidate_boundary_hash
+                            or not isinstance(reference_filename, str) or not isinstance(reference_digest, str)
+                            or not re.fullmatch(r"[0-9a-f]{64}", reference_digest)
+                            or reference_suffix not in {".tif", ".tiff"}
+                            or reference_filename != f"{reference_digest}{reference_suffix}"):
+                        excluded_references += 1
+                        continue
+                    reference_file = ARTIFACT_INTAKE_PATH / reference_filename
+                    if not reference_file.is_file() or _file_sha256(reference_file) != reference_digest:
+                        excluded_references += 1
+                        continue
+                    reference_metadata = reference_inspection.get("raster_metadata")
+                    if not isinstance(reference_metadata, dict):
+                        excluded_references += 1
+                        continue
+                    comparison = compare_raster_grids(inspection["raster_metadata"], reference_metadata)
+                    if comparison.get("grid_aligned") and comparison.get("spatial_overlap", True):
+                        try:
+                            comparison["validity_support"] = compare_raster_validity_support(
+                                raw, reference_file.read_bytes()
+                            )
+                        except Exception as error:
+                            comparison["validity_support"] = {
+                                "status": "hold_comparison_error",
+                                "reason": type(error).__name__,
+                            }
+                    evidence_snapshot = {
+                        "schema_version": "1.0",
+                        "captured_at_utc": datetime.now(UTC).isoformat(),
+                        "evidence_status": "screening_evidence_only",
+                        "approval_granted": False,
+                        "candidate": {
+                            "dataset_id": dataset_id,
+                            "sha256": inspection["sha256"],
+                            "source_version": source_version.strip(),
+                            "profile": profile,
+                            "profile_status": profile_report.get("status"),
+                            "raster_metadata_status": inspection.get("raster_metadata_status"),
+                            "boundary_sha256": candidate_boundary_hash,
+                            "checks": profile_report.get("checks", []),
+                        },
+                        "reference": {
+                            "dataset_id": reference_manifest.get("dataset_id"),
+                            "sha256": reference_digest,
+                            "source_version": reference_manifest.get("source_version"),
+                            "profile": reference_profile,
+                            "profile_status": reference_report.get("status"),
+                            "raster_metadata_status": reference_inspection.get("raster_metadata_status"),
+                            "boundary_sha256": reference_checksum.get("expected"),
+                            "checks": reference_report.get("checks", []),
+                        },
+                        "grid_comparison": {
+                            "status": comparison.get("status"),
+                            "grid_aligned": comparison.get("grid_aligned"),
+                            "spatial_overlap": comparison.get("spatial_overlap"),
+                        },
+                        "validity_support": comparison.get("validity_support"),
+                        "limitations": [
+                            "The evidence snapshot records file-derived screening and manifest declarations only.",
+                            "A matching checksum does not establish publisher authenticity or scientific suitability.",
+                            "Grid and valid-data-mask agreement do not establish temporal or semantic comparability.",
+                            "No independent reviewer approval is represented by this snapshot.",
+                        ],
+                    }
+                    evidence_snapshot["evidence_sha256"] = hashlib.sha256(
+                        json.dumps(evidence_snapshot, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                    ).hexdigest()
+                    comparisons.append({
+                        "dataset_id": reference_manifest.get("dataset_id"),
+                        "profile": reference_profile,
+                        "validation_evidence": evidence_snapshot,
+                        **comparison,
+                    })
+                except (OSError, ValueError, TypeError, AttributeError):
+                    excluded_references += 1
+        grid_compatibility = {
+            "status": "compared" if comparisons else "no_verified_comparison_available" if candidate_grid_valid else "candidate_grid_metadata_invalid",
+            "boundary_sha256": candidate_boundary_hash or None,
+            "compared_dataset_count": len(comparisons),
+            "excluded_reference_count": excluded_references,
+            "comparison_limit": 25,
+            "reference_scan_limit": 100,
+            "comparisons": comparisons,
+            "notice": "Only checksum-verified raster artifacts with a matching validated study-boundary checksum are compared. No reprojection, resampling or pixel-value combination is performed.",
+        }
+
+    ARTIFACT_INTAKE_PATH.mkdir(parents=True, exist_ok=True)
+    manifest_path = ARTIFACT_INTAKE_PATH / f"{dataset_id}.json"
+    stored_filename = f"{inspection['sha256']}{suffix}"
+    stored_path = ARTIFACT_INTAKE_PATH / stored_filename
+    if manifest_path.exists() or stored_path.exists():
+        raise HTTPException(status_code=409, detail="Dataset ID or identical artifact content already exists")
+    manifest = {
+        "dataset_id": dataset_id, "original_filename": original_name,
+        "stored_filename": stored_filename, "suffix": suffix,
+        "file_size_bytes": len(raw), "sha256": inspection["sha256"],
+        "source_name": source_name.strip(), "source_url": source_url,
+        "licence": licence.strip(), "source_version": source_version.strip(),
+        "intended_use": intended_use.strip(), "profile": profile,
+        "submitted_by": uploader["subject"] if uploader else "not_recorded",
+        "submitter_identity_verified": uploader is not None,
+        "profile_report": profile_report, "inspection": inspection,
+        "grid_compatibility": grid_compatibility,
+        "inspected_at_utc": datetime.now(UTC).isoformat(),
+        "intake_status": "uploaded_pending_review", "catalogue_promoted": False,
+    }
+    temporary_file: Path | None = None
+    temporary_manifest: Path | None = None
+    stored_created = False
+    manifest_created = False
+    try:
+        with tempfile.NamedTemporaryFile(mode="wb", dir=ARTIFACT_INTAKE_PATH, prefix=".artifact-", delete=False) as handle:
+            temporary_file = Path(handle.name)
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if hashlib.sha256(temporary_file.read_bytes()).hexdigest() != inspection["sha256"]:
+            raise OSError("Stored artifact checksum differs from inspected bytes")
+        os.link(temporary_file, stored_path)
+        stored_created = True
+        temporary_file.unlink()
+        temporary_file = None
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=ARTIFACT_INTAKE_PATH, prefix=".manifest-", delete=False) as handle:
+            temporary_manifest = Path(handle.name)
+            handle.write(json.dumps(manifest, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        with manifest_path.open("x", encoding="utf-8") as handle:
+            manifest_created = True
+            handle.write(temporary_manifest.read_text(encoding="utf-8"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary_manifest.unlink(missing_ok=True)
+        temporary_manifest = None
+    except FileExistsError as error:
+        if stored_created:
+            stored_path.unlink(missing_ok=True)
+        if manifest_created:
+            manifest_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=409, detail="Dataset ID or identical artifact content already exists") from error
+    except OSError as error:
+        if stored_created:
+            stored_path.unlink(missing_ok=True)
+        if manifest_created:
+            manifest_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail="Unable to persist and verify artifact") from error
+    finally:
+        if temporary_file is not None:
+            temporary_file.unlink(missing_ok=True)
+        if temporary_manifest is not None:
+            temporary_manifest.unlink(missing_ok=True)
+    return {
+        **manifest, "stored_bytes_verified": True,
+        "decision_gate": "hold" if inspection["decision_gate"] == "hold" or profile_report["status"] == "hold" else "review_required",
+        "profile_report": profile_report,
+        "grid_compatibility": grid_compatibility,
+        "limitations": [
+            "CSV checks cover encoding, headers, row widths and blank cells only; units, keys, missing-value codes and geographic joins need dataset-specific review.",
+            "GeoTIFF metadata is inspected. Dataset-specific profiles also read band 1 values at pixel centres inside the active boundary to count NoData and non-finite cells and screen selected value domains. Other bands, calibration, QA masks, scene identity and scientific suitability are not validated.",
+            "Checksum agreement confirms stored-byte consistency, not publisher authenticity.",
+            "Catalogue status remains unchanged and independent review is required before analytical use.",
+        ],
+    }
+
+
 @app.get(
     "/api/v1/data-intake/geojson",
     response_model=GeoJSONIntakeListResponse,
@@ -1076,6 +3991,29 @@ def list_geojson_intake() -> GeoJSONIntakeListResponse:
         for manifest_path in sorted(INTAKE_STORAGE_PATH.glob("*.json")):
             try:
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                if not isinstance(manifest, dict):
+                    raise ValueError("Intake manifest must be an object")
+                stored_filename = manifest.get("stored_filename")
+                expected_digest = manifest.get("sha256")
+                if (
+                    not isinstance(stored_filename, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}\\.geojson", stored_filename)
+                    or not isinstance(expected_digest, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", expected_digest)
+                    or stored_filename != f"{expected_digest}.geojson"
+                ):
+                    raise ValueError("Intake manifest contains an unsafe stored-file reference")
+                stored_path = INTAKE_STORAGE_PATH / stored_filename
+                if not stored_path.is_file():
+                    integrity_status = "stored_file_missing"
+                else:
+                    actual_digest = hashlib.sha256(stored_path.read_bytes()).hexdigest()
+                    integrity_status = (
+                        "stored_bytes_match" if actual_digest == expected_digest
+                        else "stored_bytes_mismatch"
+                    )
+                manifest.setdefault("source_version", "not_recorded")
+                manifest["integrity_status"] = integrity_status
                 records.append(GeoJSONIntakeListItem.model_validate(manifest))
             except (OSError, ValueError) as error:
                 raise HTTPException(
@@ -1103,6 +4041,7 @@ async def intake_geojson(
     source_name: Annotated[str, Form(min_length=1, max_length=200)],
     source_url: Annotated[str, Form(min_length=12, max_length=2048)],
     licence: Annotated[str, Form(min_length=1, max_length=120)],
+    source_version: Annotated[str, Form(min_length=1, max_length=200)],
     intended_use: Annotated[str, Form(min_length=1, max_length=500)],
     id_field: Annotated[str, Form(max_length=120)] = "source_id",
     name_field: Annotated[str, Form(max_length=120)] = "ward_name",
@@ -1163,6 +4102,7 @@ async def intake_geojson(
         "stored_filename": stored_filename,
         "file_size_bytes": inspection.file_size_bytes,
         "sha256": inspection.sha256,
+        "source_version": source_version.strip(),
         "source_name": source_name.strip(),
         "source_url": source_url,
         "licence": licence.strip(),
@@ -1173,15 +4113,64 @@ async def intake_geojson(
         "intake_status": "uploaded_pending_review",
         "catalogue_promoted": False,
     }
+    temporary_file: Path | None = None
+    temporary_manifest: Path | None = None
+    stored_created = False
+    metadata_created = False
     try:
-        stored_path.write_bytes(raw)
-        metadata_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=INTAKE_STORAGE_PATH, prefix=".intake-", suffix=".tmp", delete=False
+        ) as handle:
+            temporary_file = Path(handle.name)
+            handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+        stored_digest = hashlib.sha256(temporary_file.read_bytes()).hexdigest()
+        if stored_digest != inspection.sha256:
+            raise OSError("Stored upload checksum does not match the inspected upload")
+        if stored_path.exists():
+            raise HTTPException(status_code=409, detail="Identical file content has already been ingested")
+        os.link(temporary_file, stored_path)
+        stored_created = True
+        temporary_file.unlink()
+        temporary_file = None
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=INTAKE_STORAGE_PATH,
+            prefix=".manifest-", suffix=".tmp", delete=False
+        ) as handle:
+            temporary_manifest = Path(handle.name)
+            handle.write(json.dumps(manifest, indent=2) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        with metadata_path.open("x", encoding="utf-8") as handle:
+            metadata_created = True
+            handle.write(temporary_manifest.read_text(encoding="utf-8"))
+            handle.flush()
+            os.fsync(handle.fileno())
+        temporary_manifest.unlink(missing_ok=True)
+        temporary_manifest = None
+    except HTTPException:
+        if temporary_file is not None:
+            temporary_file.unlink(missing_ok=True)
+        if temporary_manifest is not None:
+            temporary_manifest.unlink(missing_ok=True)
+        if stored_created:
+            stored_path.unlink(missing_ok=True)
+        if metadata_created:
+            metadata_path.unlink(missing_ok=True)
+        raise
     except OSError as error:
-        stored_path.unlink(missing_ok=True)
-        metadata_path.unlink(missing_ok=True)
+        if temporary_file is not None:
+            temporary_file.unlink(missing_ok=True)
+        if temporary_manifest is not None:
+            temporary_manifest.unlink(missing_ok=True)
+        if stored_created:
+            stored_path.unlink(missing_ok=True)
+        if metadata_created:
+            metadata_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=500,
-            detail="Unable to persist the intake record",
+            detail="Unable to persist and verify the intake record",
         ) from error
 
     has_identifier_issues = bool(
@@ -1214,6 +4203,7 @@ async def intake_geojson(
         stored_filename=stored_filename,
         file_size_bytes=inspection.file_size_bytes,
         sha256=inspection.sha256,
+        source_version=source_version.strip(),
         feature_count=inspection.feature_count,
         geometry_types=list(inspection.geometry_types),
         bounds_wgs84=inspection.bounds_wgs84,
@@ -2057,6 +5047,266 @@ def evidence() -> EvidenceRegisterResponse:
 def boundary() -> BoundaryResponse:
     """Return Blantyre ward geometry only after structural validation."""
     return get_boundary()
+
+
+@app.get("/api/v1/integrated-dataset", tags=["integrated"])
+def integrated_dataset() -> dict[str, Any]:
+    """Return the canonical 26-area cross-source analytical dataset."""
+    return get_integrated_dataset()
+
+
+@app.get("/api/v1/planning-areas/{area_id}", tags=["integrated"])
+def integrated_planning_area(area_id: str) -> dict[str, Any]:
+    """Return one exact planning-area record from the integrated dataset."""
+    return get_integrated_planning_area(area_id)
+
+
+@app.get("/api/v1/indicator-catalogue", tags=["indicators"])
+def indicator_catalogue() -> dict[str, Any]:
+    """Return the 15 registered indicator definitions and review statuses."""
+    profile = get_indicator_profile()
+    review = get_indicator_review()
+    review_by_id = {
+        item["indicator_id"]: item
+        for item in review["indicators"]
+        if isinstance(item, dict)
+    }
+    return {
+        "record_type": "blantyre_indicator_catalogue",
+        "schema_version": "1.0",
+        "area_count": profile["boundary"]["area_count"],
+        "indicator_count": profile["indicator_count"],
+        "overall_review_status": review["status"],
+        "indicators": [
+            {
+                **indicator,
+                "review_status": (
+                    review_by_id.get(indicator["indicator_id"], {}).get("status")
+                    or "review_required"
+                ),
+            }
+            for indicator in profile["indicators"]
+        ],
+        "limitations": profile["limitations"],
+    }
+
+
+@app.get("/api/v1/indicator-review", tags=["indicators"])
+def indicator_review() -> dict[str, Any]:
+    """Return the evidence-gated indicator review assessment."""
+    return get_indicator_review()
+
+
+@app.get("/api/v1/indicator-readiness", tags=["indicators"])
+def indicator_readiness() -> dict[str, Any]:
+    """Return analytical readiness and comparison eligibility."""
+    return get_indicator_readiness()
+
+
+@app.get("/api/v1/integrated-dataset.csv", tags=["integrated"])
+def download_integrated_dataset_csv() -> Response:
+    """Export the validated integrated planning-area CSV."""
+    report = get_integrated_dataset()
+    buffer = io.StringIO(newline="")
+    records = report["records"]
+    fields = list(records[0].keys()) if records else ["ID_"]
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for row in records:
+        writer.writerow({
+            key: json.dumps(value, sort_keys=True)
+            if isinstance(value, (dict, list))
+            else value
+            for key, value in row.items()
+        })
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="blantyre_26_area_integrated_dataset.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Integrated-Status": "review_required",
+        },
+    )
+
+
+@app.get(
+    "/api/v1/analytical-screening",
+    response_model=AnalyticalScreeningResponse,
+    tags=["spatial"],
+)
+def analytical_screening() -> AnalyticalScreeningResponse:
+    """Return the published ward screening dataset when provenance checks pass."""
+    return get_analytical_screening()
+
+
+@app.get("/api/v1/worldcover-indicators", tags=["spatial"])
+def worldcover_indicators() -> dict[str, Any]:
+    """Return boundary-checked ESA WorldCover class-area proportions."""
+    return get_worldcover_indicators()
+
+
+@app.get("/api/v1/worldcover-indicators.csv", tags=["spatial"])
+def download_worldcover_indicators_csv() -> Response:
+    """Export class areas and fractions in a spreadsheet-safe long-form CSV."""
+    report = get_worldcover_indicators()
+    fields = [
+        report["area_id_field"], "reference_year", "product_version",
+        "class_code", "class_name", "class_area_km2", "class_fraction",
+        "valid_classified_area_km2", "valid_pixel_count",
+        "nodata_pixel_count", "unsupported_class_pixel_count", "polygon_pixel_count",
+        "valid_pixel_fraction", "status",
+    ]
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for record in report["records"]:
+        raw_identifier = str(record[report["area_id_field"]])
+        safe_identifier = "'" + raw_identifier if raw_identifier.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) else raw_identifier
+        for code, class_name in report["class_legend"].items():
+            writer.writerow({
+                report["area_id_field"]: safe_identifier,
+                "reference_year": report["reference_year"],
+                "product_version": report["product_version"],
+                "class_code": code,
+                "class_name": class_name,
+                "class_area_km2": record["class_area_km2"][code],
+                "class_fraction": record["class_fraction"][code],
+                "valid_classified_area_km2": record["valid_classified_area_km2"],
+                "valid_pixel_count": record["valid_pixel_count"],
+                "nodata_pixel_count": record["nodata_pixel_count"],
+                "unsupported_class_pixel_count": record["unsupported_class_pixel_count"],
+                "polygon_pixel_count": record["polygon_pixel_count"],
+                "valid_pixel_fraction": record["valid_pixel_fraction"],
+                "status": record["status"],
+            })
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="blantyre_worldcover_2021_class_areas.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Screening-Boundary-SHA256": report["provenance"]["boundary_sha256"],
+            "X-Data-Attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+            "X-Data-Licence": "CC BY 4.0",
+        },
+    )
+
+
+@app.get("/api/v1/vegetation-indicators", tags=["spatial"])
+def vegetation_indicators() -> dict[str, Any]:
+    """Return boundary-checked Sentinel-2 NDVI planning-area summaries."""
+    return get_vegetation_indicators()
+
+
+@app.get("/api/v1/vegetation-indicators.csv", tags=["spatial"])
+def download_vegetation_indicators_csv() -> Response:
+    """Export NDVI planning-area statistics with pixel support and scene provenance."""
+    report = get_vegetation_indicators()
+    fields = [
+        report["area_id_field"], "ndvi_mean", "ndvi_median", "ndvi_p10", "ndvi_p90",
+        "valid_pixel_count", "polygon_pixel_count", "valid_pixel_fraction", "status",
+        "scene_id", "acquired_at", "boundary_sha256",
+    ]
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for record in report["records"]:
+        raw_identifier = str(record[report["area_id_field"]])
+        safe_identifier = "'" + raw_identifier if raw_identifier.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) else raw_identifier
+        writer.writerow({
+            report["area_id_field"]: safe_identifier,
+            "ndvi_mean": record["ndvi_mean"],
+            "ndvi_median": record["ndvi_median"],
+            "ndvi_p10": record["ndvi_p10"],
+            "ndvi_p90": record["ndvi_p90"],
+            "valid_pixel_count": record["valid_pixel_count"],
+            "polygon_pixel_count": record["polygon_pixel_count"],
+            "valid_pixel_fraction": record["valid_pixel_fraction"],
+            "status": record["status"],
+            "scene_id": report["provenance"].get("scene_id"),
+            "acquired_at": report["provenance"].get("acquired_at"),
+            "boundary_sha256": report["provenance"]["boundary_sha256"],
+        })
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="blantyre_sentinel2_ndvi_planning_areas.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Screening-Boundary-SHA256": report["provenance"]["boundary_sha256"],
+            "X-Data-Source": "Sentinel-2 Level-2A",
+            "X-Index-Definition": "(B08 - B04) / (B08 + B04)",
+            "X-Interpretation-Limit": "Spectral vegetation greenness; not canopy, shade, cooling or heat risk",
+        },
+    )
+
+
+@app.get("/api/v1/osm-context-geometry", tags=["spatial"])
+def osm_context_geometry() -> dict[str, Any]:
+    """Return the clipped OSM feature geometry for optional map overlays."""
+    return get_osm_context_extract()
+
+
+@app.get("/api/v1/osm-area-indicators", response_model=OSMAreaIndicatorsResponse, tags=["spatial"])
+def osm_area_indicators() -> OSMAreaIndicatorsResponse:
+    """Return mapped OSM context indicators with boundary and provenance checks."""
+    return get_osm_area_indicators()
+
+
+@app.get("/api/v1/osm-area-indicators.csv", tags=["spatial"])
+def download_osm_area_indicators_csv() -> Response:
+    """Export the same boundary-checked OSM indicator records as CSV."""
+    report = get_osm_area_indicators()
+    fields = list(report.records[0]) if report.records else [report.area_id_field]
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for row in report.records:
+        writer.writerow({
+            key: json.dumps(value, sort_keys=True) if isinstance(value, (dict, list)) else value
+            for key, value in row.items()
+        })
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="blantyre_osm_context_indicators.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Screening-Boundary-SHA256": report.provenance["osm_study_boundary_sha256"],
+            "X-OSM-Attribution": "© OpenStreetMap contributors",
+        },
+    )
+
+
+@app.get("/api/v1/analytical-screening.csv", tags=["spatial"])
+def download_analytical_screening_csv() -> Response:
+    """Export the same provenance-checked screening records as a CSV download."""
+    report = get_analytical_screening()
+    fields = (
+        list(report.records[0])
+        if report.records
+        else [report.area_id_field]
+    )
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    writer.writerows(report.records)
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="blantyre_analytical_screening.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Screening-Boundary-SHA256": report.provenance["boundary_sha256"],
+            "X-Null-Value-Semantics": "empty CSV cells; use JSON for explicit null values",
+        },
+    )
 
 
 def main() -> None:

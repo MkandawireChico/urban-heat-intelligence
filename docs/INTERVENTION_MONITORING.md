@@ -5,6 +5,50 @@ assessment, optional decision record, evidence references and multiple
 indicators. Each indicator has its own baseline, target, collection method,
 responsible party and dated observation log.
 
+## Evidence integrity report and attachment verification
+
+The observation review workspace validates the integrity report type, generated timestamp, scope counts, attachment categories and observation coverage totals before showing summary figures. The attachment detail count must match the declared attachment scope, and attachment IDs and SHA-256 digests must be unique and well-formed. The report distinguishes file-byte integrity from metadata-event integrity and observation review state.
+
+Before a source attachment is downloaded, the browser compares the response checksum header with the registered digest and computes SHA-256 over the downloaded bytes. A mismatch blocks the download. This establishes byte equality with the registered digest, not publisher authenticity, measurement validity or reviewer identity. Retry controls allow operators to reload the report and saved monitoring records after a service failure.
+
+
+
+
+## Cross-register decision and evidence references
+
+### Immutable cross-register reference snapshots
+
+When a monitoring plan is saved with a resolved decision ID, its manifest now pins the decision record version and record hash. The manifest also stores matched evidence reference IDs, source versions, appraisal states, Blantyre relevance states and reciprocal decision-link status observed at save time. These fields form part of the monitoring record's immutable version and hash chain.
+
+Each matched evidence snapshot preserves both the decision-record source version and the evidence-register source version. A mismatch is retained as a mismatch rather than being treated as a match. When a saved monitoring plan is reopened, the workspace compares its pinned decision version/hash with the current decision record and reports later changes without rewriting the historical plan.
+
+The monitoring validator checks the paired decision version/hash, digest format, unique evidence IDs, membership in the manifest evidence-reference list, allowed appraisal/relevance states and reciprocal-link boolean. Existing records without these optional snapshot fields remain readable. CSV and JSON exports preserve the pinned snapshot. Later decision or evidence-register updates do not silently rewrite historical monitoring records.
+
+
+
+Monitoring plans with a decision ID now resolve the latest decision-register envelope before save and when a saved plan is reopened. The workspace checks decision ID, version, record-hash format, record identity and boundary-version consistency. A boundary mismatch blocks saving a new or revised monitoring record against the selected decision.
+
+When monitoring evidence references are supplied, the workspace also reads the evidence register. It compares each reference against the decision's evidence links and the evidence register's current source version. The cross-reference summary identifies references absent from the decision, references absent from the evidence register, version mismatches, and missing reciprocal links in the evidence record's linked_decisions field. It also identifies matched evidence records not yet appraised.
+
+A resolved cross-reference is not a cryptographic verification of the decision envelope, an appraisal of the evidence source, or proof of intervention effectiveness. The decision record hash is captured as a version identifier; the decision API's audit history is the source for hash-chain verification. Feasibility assessment IDs remain operator-supplied references because no persistent versioned feasibility lookup endpoint is available.
+
+## Monitoring report snapshots and register validation
+
+The monitoring workspace validates saved plan envelopes before display and export. It checks plan identity, version, record hash, manifest identity, indicator IDs, indicator types and assessment summary totals. Indicator counts, output/outcome counts, indicators with observations and verified-observation counts must reconcile with the returned detail records. Duplicate plan and indicator IDs are rejected.
+
+Audit history is checked for contiguous versions, supported actions, chronological timestamps, unique event hashes, previous-hash continuity and matching plan identity. The final event version and hash must match the selected current record. The API supplies the cryptographic verification result; the browser does not independently recompute canonical event hashes.
+
+The CSV report now uses spreadsheet-safe cell escaping, UTF-8 BOM and CRLF line endings. The JSON snapshot includes currently loaded monitoring plans, alert records and alert reviews, plus the selected plan's loaded audit events, current version and record hash, and API-reported chain verification status. Its scope statement identifies the loaded data included. The export does not infer impact, target attainment or health benefits.
+
+
+## Decision, evidence and feasibility cross-links
+
+When a monitoring plan includes a decision ID, the monitoring workspace resolves the current decision-register envelope before saving. It checks decision identity, version, SHA-256 record hash, geography boundary version and evidence-link structure. A boundary-version mismatch blocks the save. Evidence references are compared with the decision's evidence IDs; matched source versions and unmatched references are preserved in the monitoring JSON snapshot. Unmatched references are reported rather than silently treated as linked.
+
+The decision register also lists monitoring plans whose manifest carries its decision ID. The list shows plan ID, current version, site, indicator count and record-hash prefix. The link is a live lookup of the current monitoring register, not a new decision audit event.
+
+Feasibility assessment IDs are retained as operator-supplied references. The current feasibility assessment API returns a calculated result but does not expose a persistent lookup or versioned audit endpoint. The JSON export therefore labels the feasibility reference as operator_supplied_unverified; it must not be interpreted as a verified assessment record.
+
 ## Indicator design
 
 Each indicator is classified as an output or an outcome. An output records
@@ -17,6 +61,13 @@ Every indicator declares its unit, measurement method, data source, collection
 frequency, responsible party and target direction. The target is a dated,
 documented planning value. The compiler does not determine whether a target
 is appropriate.
+
+## CSV import response integrity
+
+The browser validates the monitoring CSV preview before presenting selectable rows. It reconciles total, valid and rejected row counts; checks unique row numbers; validates source references and row statuses; and checks capacity-warning fields. A preview with inconsistent metadata is rejected.
+
+After commit, the browser checks the returned batch ID, plan ID, version increment, imported row count, record hash and `recorded_unverified` state against the selected preview. A successful import appends observations as unverified. Import approval does not establish observation verification or measurement accuracy.
+
 
 ## Baselines and observations
 
@@ -495,7 +546,7 @@ The registration service retains its server-side fingerprint checks before and d
 
 ## Increment 51: evidence storage recovery and cleanup
 
-The evidence store now has a conservative cleanup utility for content-addressed objects left behind when an upload writes a file but its metadata transaction later rolls back, plus stale temporary upload files left by interrupted writes. The utility inventories only unreferenced objects under the managed `objects` directory and temporary files matching the internal upload naming convention. It never removes an object referenced by an attachment metadata row.
+The evidence store now has a conservative cleanup utility for content-addressed objects left behind when an upload writes a file but its metadata transaction later rolls back, plus stale temporary upload files left by interrupted writes. The utility inventories only unreferenced objects under the managed `objects` directory and temporary files matching the exact internal upload pattern (`.<sha256>.<random-hex>.tmp`). Other hidden or temporary-looking files are left untouched. It never removes an object referenced by an attachment metadata row.
 
 Run `heatadapt-cleanup-monitoring-evidence` for a dry-run inventory. The default minimum age is 24 hours, and the utility refuses a lower threshold. Review the candidate paths and byte counts, then add `--apply` to delete them. The evidence database is held under an immediate write transaction during inventory and deletion so concurrent metadata registration cannot commit against an object being removed. The age threshold protects ordinary uploads that have written an object but have not yet registered metadata.
 
@@ -805,3 +856,111 @@ Staged restoration repeats the snapshot comparison against the copied monitoring
 `heatadapt-backup-monitoring --verify` returns a machine-readable `recovery_report` alongside the detailed component assessments. The report provides an overall `verified` or `hold` decision, a pass/hold count, individual checks for the package inventory, evidence store, monitoring SQLite integrity and schema, event/reviewer/import history, and per-plan snapshot identity. Failure details retain missing, unexpected and checksum-mismatched files plus evidence, history and snapshot errors.
 
 A verified backup is eligible for a separate staged-restore drill. It is not proof of production recoverability. Staged restore produces its own consolidated report, adds cross-store observation and reviewed-attachment checks, and refuses publication if any check is held. Service startup, application/API integration, permissions and production cutover are not performed.
+
+
+## Observation workspace response and audit-package checks
+
+The browser observation workspace validates the monitoring-plan list before using it. It rejects duplicate plan and indicator IDs, invalid plan versions, missing site/indicator metadata, malformed calendar dates, non-finite observation values, missing source/method text and unsupported verification states. Duplicate observation dates within an indicator are rejected rather than silently rendered as separate measurements. These checks validate response structure and internal consistency; they do not authenticate the source or measurement.
+
+Before offering an audit package as a ZIP download, the browser checks that the response is non-empty and begins with a recognised ZIP local-file, empty-archive or spanning signature. This is a format sanity check only. The package's manifest and integrity report still require the documented independent verifier; a ZIP signature does not establish archive integrity or evidence authenticity.
+
+
+### Browser validation of review history metadata
+
+The observation workspace now validates the nested review record before displaying it. Verified and rejected observations must include the reviewer fields required by the monitoring service. Timezone-aware timestamps, exact evidence-checklist keys, reviewed attachment references, SHA-256 digests, unique attachment IDs and correction-history fields are checked. Correction history is bounded to the service limit and its prior verification status must be recognised.
+
+These browser checks reject malformed response structures. They do not independently verify the server's event hash chain, authenticate reviewer identities, or prove source authenticity or measurement accuracy. The server-side monitoring and audit-package verifiers remain authoritative for persisted history integrity.
+
+
+### Correction-history continuity checks
+
+The observation workspace now reconciles correction entries as an ordered chain. Each correction after the first must name the preceding corrected value, source reference and measurement method as its previous state. Later corrections must record the prior state as unverified. The latest correction must match the observation's current value, source, method and unverified status. Correction timestamps must increase, and the current review timestamp must not precede the latest correction.
+
+These checks detect inconsistent snapshots and broken links between correction entries. They do not recompute server-side canonical hashes or prove who entered the correction. The API's persisted audit history remains the source for cryptographic integrity verification.
+
+### Refresh consistency in observation review
+
+Monitoring-plan records, the global evidence-integrity report and each observation's attachment list now use request sequencing. Only the most recent request for a given view is allowed to update its data or error state. A slower response from an earlier refresh cannot replace newer records or clear a newer error.
+
+The observation attachment panel also has a manual list refresh control. This reloads the attachment register for the selected observation without changing the monitoring plan version. Upload and review actions continue to refresh the relevant records after the API confirms the operation.
+
+These controls address browser request ordering and recovery from transient service failures. They do not provide database-level locking, authenticated user identity or proof of source authenticity.
+
+### Actionable evidence-integrity findings
+
+The observation review workspace now exposes the attachment-level rows behind the global integrity counts. Reviewers can inspect the attachment ID, plan, indicator, observation date, filename, content-integrity state, metadata-chain state, observation-link status and repeated-checksum flag. A separate expandable list identifies observations with no registered attachment.
+
+Before displaying these details, the browser validates required identifiers, calendar dates, file metadata, checksum formats, allowed integrity states and unique IDs. It also reconciles metadata-chain failure counts and orphan-attachment counts against the returned attachment rows. Missing-attachment references must be unique and reconcile with the reported coverage total.
+
+The lists are diagnostic aids for triage. An attachment without a linked observation is an orphan reference, not proof of misconduct. Repeated checksums mean identical file bytes, not necessarily duplicate evidence. The report remains a point-in-time screening result with status `review_required`.
+
+For cross-origin deployments, the API exposes the `X-Content-SHA256` and `X-Evidence-Status` response headers through CORS. Browser clients need this explicit exposure to read the checksum and evidence state before accepting a downloaded file. The checksum comparison remains a byte-integrity check, not source authentication.
+
+
+### Evidence-integrity summary-to-detail reconciliation
+
+The browser now recomputes the four mutually exclusive content-integrity totals from attachment detail rows and checks them against the report summary. It also recomputes repeated-checksum counts using the backend rule of counting each occurrence after the first, and verifies every row's duplicate-checksum flag against the checksum frequencies. Metadata-chain issue counts and orphan-attachment counts continue to be reconciled against the same rows. These checks detect disagreement between a report summary and its detail inventory. They do not independently verify server-side storage or evidence authenticity. Runtime validation remains deferred.
+
+The browser also requires the report capture timestamp to include an explicit UTC marker or numeric timezone offset. This matches the API's timezone-aware UTC timestamp and avoids treating a timezone-less date-time as an unambiguous capture time.
+
+
+### Recovery inventory for unreferenced evidence objects
+
+The evidence-backup recovery assessment now inventories files under the content-addressed object store that have no matching attachment metadata row. The report lists each unreferenced relative storage path and its total byte size, and carries the count into the recovery summary. The staged-restore result repeats the same inventory after copying and verifying the staged directory. These files are not treated as required attachment objects, so their presence does not by itself block a staged restore. Review them before cleanup. The cleanup command remains dry-run by default and only considers eligible unreferenced hash paths or stale temporary uploads after the configured minimum age.
+
+This inventory helps distinguish recoverable attachment content from leftover files created by interrupted or concurrent storage operations. A clean attachment inventory does not establish application-level recovery or production durability.
+
+
+### Strict evidence-backup manifest validation
+
+Backup verification now validates the manifest creation timestamp as timezone-aware, checks the declared file count against the manifest entries, and restricts entries to the evidence SQLite database and canonical content-addressed object paths. The manifest must explicitly include the evidence database. Unexpected files, missing objects, unsafe paths, symbolic links, checksum mismatches and SQLite integrity failures keep the backup on hold. These checks validate the backup inventory and structure; they do not authenticate the manifest or establish off-site durability.
+
+
+### Coordinated recovery package compatibility gates
+
+The coordinated backup verifier now checks its own manifest before trusting the package inventory. The capture timestamp must include a timezone, the declared file count must match the entries, and snapshot records must have unique plan IDs, positive integer versions and valid SHA-256 identifiers. Inventory paths are restricted to the monitoring database, the evidence-store manifest, the evidence database and canonical content-addressed evidence objects. All three required database/manifest entries must be declared. The monitoring schema gate explicitly requires the import-batch table as well as records, events and alert reviews. A package with a missing table, unsafe path, missing required file or malformed capture metadata is held even if its SQLite file checksum is rebuilt. These checks establish structural compatibility with the current recovery workflow, not forward or backward compatibility across arbitrary application releases.
+
+
+### Post-copy restore inventory reconciliation
+
+After both stores are copied into the isolated restore directory, the recovery routine now rebuilds the staged file inventory and compares every relative path, byte size and SHA-256 digest with the verified coordinated backup manifest. The destination is published only after this post-copy inventory matches and the existing SQLite, history, snapshot, evidence-object and cross-store reference checks pass. A mismatch aborts the restore and removes the temporary staging directory. This narrows the verification-to-copy gap; the operator must still keep application writes paused and protect the backup directory from concurrent modification.
+
+
+### Legacy monitoring import-batch schema migration
+
+The SQLite monitoring-store initializer retains its additive migration path for older import-batch tables. A regression test now starts from a legacy table definition, migrates the existing row, checks expiry backfill from its original timezone-aware creation timestamp, confirms the newer commit/cancellation fields exist, and invokes initialization twice to cover repeat startup. This test is authored but has not been executed. The migration does not claim to upgrade arbitrary unknown schemas; recovery verification continues to hold packages missing required columns.
+
+
+### Coordinated verification: schema columns and missing evidence stores
+
+The coordinated verifier now checks the required columns in all four monitoring tables before declaring the monitoring schema valid. A table-name-only match is insufficient. When required columns are absent, the report records the missing table or column and holds history verification. Missing, unreadable or invalid evidence-store backups are also converted into an explicit evidence verification hold, while the outer inventory records missing package files. This gives operators a structured recovery report for incomplete packages instead of an unhandled evidence-verification exception. These checks do not establish authenticity of the backup manifest or prove a successful production restore.
+
+
+### Unreadable coordinated database handling
+
+Coordinated verification now treats SQLite open/read failures as a structured hold. The monitoring-store report marks the database unreadable and records the schema failure; history verification remains held. Evidence-store verification exceptions from missing, unreadable or malformed backup contents are likewise reported as an evidence-store hold, while the outer inventory continues to report missing or changed files. Operators receive a consolidated report instead of an uncaught SQLite or filesystem exception. This is a reporting safeguard, not a repair operation: damaged backups are not modified.
+
+
+### Coordinated backup publication gate
+
+A coordinated backup is now verified before its staging directory is renamed to the requested destination. The evidence-store backup receives its own immediate manifest, object-inventory, checksum and SQLite integrity verification. After the monitoring database snapshot and coordinated manifest are written, the complete package passes the coordinated verifier, including cross-store references and snapshot identity, before publication. If either verification holds or raises an error, the temporary package is removed and the requested destination is not published. The destination guard also rejects a pre-existing symbolic link. The caller must still pause writes across both stores; this attestation is not independently enforced, and verification does not provide off-site durability or manifest authenticity.
+
+
+### Coordinated cross-store attachment verification
+
+The coordinated backup verifier now reconciles reviewed attachment references in every monitoring history snapshot against the evidence database included in the same package. The check covers current reviewed attachments and prior attachments retained in correction history. It compares attachment identity and associated plan, indicator, observation date, filename, media type and checksum metadata. A missing attachment, metadata mismatch or reconciliation error holds the complete coordinated backup. This check complements file-level hashes: matching package bytes alone do not prove that monitoring history points to the correct evidence records. The staged restore repeats cross-store checks after copying.
+
+
+### Restore destination and recovery failure detail safeguards
+
+Backup and staged-restore destination paths are checked for existing files, directories and symbolic links before path resolution. This preserves the original path identity during the safety check and prevents a symlink destination from being mistaken for a new resolved path. The coordinated recovery report also retains detailed cross-store reviewed-attachment failures under its failure details, rather than exposing only a held check count. These controls do not eliminate filesystem races from an attacker with concurrent write access to the destination parent; run recovery in a controlled directory with restricted permissions.
+
+
+### Live-store drift gate for coordinated backups
+
+Coordinated backup creation now recomputes the monitoring snapshot identity from the live source database after the database copy. The snapshot is compared with the copied database at the same declared capture time. If the live monitoring state changes during the backup window, creation aborts and removes the unpublished staging package. This detects monitoring-store drift; it does not independently enforce the operator's write-pause attestation or provide a cross-database transaction. Regression coverage is added and remains unexecuted under the deferred validation plan.
+
+
+### Evidence database and object-store snapshot lock
+
+Evidence backup creation now finalizes schema setup, acquires an SQLite immediate writer reservation, and holds the reservation while it takes the database snapshot and copies content-addressed objects. A separate read connection performs the SQLite online backup while the lock connection blocks metadata writers and cleanup. This closes the gap where metadata could change after the database snapshot but before the object inventory was copied. The lock is released only after the backup manifest is written and the staged backup is ready for publication. A regression test attempts a competing metadata write during object copying and expects SQLite to reject the write. Tests remain deferred.

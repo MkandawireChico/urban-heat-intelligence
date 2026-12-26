@@ -57,6 +57,24 @@ def test_boundary_preparation_checks_hash_feature_count_and_dissolves(tmp_path, 
     assert metadata["status"].startswith("provisional")
     assert len(metadata["processing"]["output_sha256"]) == 64
 
+    planning_areas_path = tmp_path / "boundary_planning_areas.geojson"
+    planning_areas = gpd.read_file(planning_areas_path)
+    planning_metadata = json.loads(
+        planning_areas_path.with_suffix(".geojson.json").read_text()
+    )
+    assert len(planning_areas) == 26
+    assert planning_areas.crs.to_epsg() == 4326
+    assert "TA_NAME" in planning_areas.columns
+    assert planning_metadata["processing"]["feature_count"] == 26
+    assert planning_metadata["processing"]["output_sha256"] == hashlib.sha256(
+        planning_areas_path.read_bytes()
+    ).hexdigest()
+    assert result["planning_areas"]["feature_count"] == 26
+    assert (
+        metadata["planning_areas"]["output_sha256"]
+        == planning_metadata["processing"]["output_sha256"]
+    )
+
 
 def test_boundary_preparation_rejects_checksum_mismatch(tmp_path, monkeypatch):
     archive = tmp_path / "source.zip"

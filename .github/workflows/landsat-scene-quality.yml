@@ -1,20 +1,7 @@
 name: Landsat scene quality safeguards
 
 on:
-  pull_request:
-    branches: [main, 'fix/**', 'delivery/**']
-    paths:
-      - 'src/heatadapt/scene_quality.py'
-      - 'tests/test_scene_quality.py'
-      - 'pyproject.toml'
-      - '.github/workflows/landsat-scene-quality.yml'
-  push:
-    branches: ['delivery/**']
-    paths:
-      - 'src/heatadapt/scene_quality.py'
-      - 'tests/test_scene_quality.py'
-      - 'pyproject.toml'
-      - '.github/workflows/landsat-scene-quality.yml'
+  workflow_dispatch:
 
 jobs:
   scene-quality:

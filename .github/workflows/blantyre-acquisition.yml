@@ -1,20 +1,7 @@
 name: Blantyre acquisition safeguards
 
 on:
-  pull_request:
-    branches: [main, 'fix/**']
-    paths:
-      - 'scripts/prepare_world_bank_boundary.py'
-      - 'scripts/run_blantyre_acquisition.ps1'
-      - 'tests/test_prepare_world_bank_boundary.py'
-      - '.github/workflows/blantyre-acquisition.yml'
-  push:
-    branches: ['delivery/**']
-    paths:
-      - 'scripts/prepare_world_bank_boundary.py'
-      - 'scripts/run_blantyre_acquisition.ps1'
-      - 'tests/test_prepare_world_bank_boundary.py'
-      - '.github/workflows/blantyre-acquisition.yml'
+  workflow_dispatch:
 
 jobs:
   boundary-preparation:

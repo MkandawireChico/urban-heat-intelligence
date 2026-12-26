@@ -1,0 +1,102 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertCircle, RefreshCw, ShieldCheck } from "lucide-react";
+import { useAuth } from "./auth/AuthContext";
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+type AuditEvent = {
+  event_id: number; chain_position: number; event_uuid: string; occurred_at: string;
+  actor_subject: string; actor_email?: string | null; action: string;
+  target_subject?: string | null; target_email?: string | null; outcome: string;
+  reason?: string | null; request_id?: string | null; details?: Record<string, unknown>;
+  previous_event_hash?: string | null; event_hash: string; calculated_event_hash: string;
+};
+type AuditPage = { verified: boolean; events: AuditEvent[]; next_before_event_id: number | null; chain_head?: { last_chain_position: number; last_event_hash: string } | null; verification_scope: string; returned: number; limit: number };
+
+export default function AdminAuditWorkspace() {
+  const { session, isPlatformAdmin } = useAuth();
+  const [page, setPage] = useState<AuditPage | null>(null);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [history, setHistory] = useState<Array<number | null>>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const [outcome, setOutcome] = useState("all");
+  const [action, setAction] = useState("all");
+  const [selected, setSelected] = useState<AuditEvent | null>(null);
+
+  const load = useCallback(async (before: number | null) => {
+    if (!session?.access_token || !isPlatformAdmin) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const params = new URLSearchParams({ limit: "100" });
+      if (before !== null) params.set("before_event_id", String(before));
+      const response = await fetch(API_BASE + "/api/v1/admin/audit-events?" + params.toString(), {
+        headers: { Authorization: "Bearer " + session.access_token },
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail ?? "Unable to retrieve administrator audit events.");
+      if (!Array.isArray(payload.events) || typeof payload.verified !== "boolean") throw new Error("The audit API returned an invalid response.");
+      setPage(payload as AuditPage);
+      if (!payload.verified) setNotice("Integrity verification failed for this page. Treat the records as untrusted until investigated.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to retrieve audit events."); }
+    finally { setBusy(false); }
+  }, [session?.access_token, isPlatformAdmin]);
+
+  useEffect(() => { void load(cursor); }, [load, cursor]);
+
+  const actions = useMemo(() => [...new Set((page?.events ?? []).map(event => event.action))].sort(), [page]);
+  const filtered = useMemo(() => (page?.events ?? []).filter(event => {
+    const text = [event.actor_subject, event.actor_email, event.action, event.target_subject, event.target_email, event.reason, event.request_id].filter(Boolean).join(" ").toLowerCase();
+    return (outcome === "all" || event.outcome === outcome)
+      && (action === "all" || event.action === action)
+      && (!search.trim() || text.includes(search.trim().toLowerCase()));
+  }), [page, outcome, action, search]);
+
+  function nextPage() {
+    if (page?.next_before_event_id) {
+      setHistory(current => [...current, cursor]);
+      setCursor(page.next_before_event_id);
+      setSelected(null);
+    }
+  }
+  function previousPage() {
+    if (!history.length) return;
+    const previous = history[history.length - 1];
+    setHistory(current => current.slice(0, -1));
+    setCursor(previous);
+    setSelected(null);
+  }
+
+  if (!isPlatformAdmin) return <section className="reviewer-admin panel"><AlertCircle size={22}/><h2>Administrator access required</h2><p>This workspace requires the platform_admin role and verified MFA.</p></section>;
+
+  return <section className="admin-audit">
+    <header className="reviewer-admin-heading"><div><span className="section-eyebrow">SECURITY & ACCOUNTABILITY</span><h1>Administrator audit workspace</h1><p>Review durable governance events and inspect integrity evidence.</p></div><button type="button" onClick={() => void load(cursor)} disabled={busy}><RefreshCw size={15}/> Refresh</button></header>
+    <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Read-only audit access. Event records are retained in PostgreSQL and linked by SHA-256 hashes. Viewing a page does not establish integrity of omitted historical pages.</span></div>
+    {error && <div className="reviewer-admin-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+    {notice && <div className={page?.verified ? "reviewer-admin-notice" : "reviewer-admin-error"} role="status"><AlertCircle size={16}/>{notice}</div>}
+    <div className="admin-audit-summary">
+      <div><span>Page integrity</span><strong className={page?.verified ? "audit-verified" : "audit-unverified"}>{page ? (page.verified ? "Verified" : "Verification failed") : "Not checked"}</strong></div>
+      <div><span>Events on page</span><strong>{page?.returned ?? 0}</strong></div>
+      <div><span>Chain head position</span><strong>{page?.chain_head?.last_chain_position ?? "Unavailable"}</strong></div>
+      <div><span>Page size</span><strong>{page?.limit ?? 100}</strong></div>
+    </div>
+    <div className="admin-audit-filters">
+      <input aria-label="Search current audit page" placeholder="Search actor, target, action, reason or request ID" value={search} onChange={e => setSearch(e.target.value)}/>
+      <select aria-label="Filter by outcome" value={outcome} onChange={e => setOutcome(e.target.value)}><option value="all">All outcomes</option><option value="succeeded">Succeeded</option><option value="rejected">Rejected</option><option value="failed">Failed</option></select>
+      <select aria-label="Filter by action" value={action} onChange={e => setAction(e.target.value)}><option value="all">All actions</option>{actions.map(value => <option key={value} value={value}>{value}</option>)}</select>
+    </div>
+    <div className="admin-audit-table-wrap"><table className="admin-audit-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Outcome</th><th>Chain position</th></tr></thead><tbody>
+      {filtered.map(event => <tr key={event.event_uuid} onClick={() => setSelected(event)} tabIndex={0} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setSelected(event); }}>
+        <td>{new Date(event.occurred_at).toLocaleString()}</td><td>{event.actor_email ?? event.actor_subject}</td><td>{event.action}</td><td>{event.target_email ?? event.target_subject ?? "—"}</td><td><span className={"audit-outcome audit-" + event.outcome}>{event.outcome}</span></td><td>{event.chain_position}</td>
+      </tr>)}
+      {!busy && filtered.length === 0 && <tr><td colSpan={6}>No events match the current page filters.</td></tr>}
+    </tbody></table></div>
+    <div className="admin-audit-pagination"><span>Showing {filtered.length} of {page?.returned ?? 0} events on this page</span><div><button type="button" onClick={previousPage} disabled={busy || history.length === 0}>Newer events</button><button type="button" onClick={nextPage} disabled={busy || !page?.next_before_event_id}>Older events</button></div></div>
+    {page && <details className="admin-audit-scope"><summary>Integrity verification scope</summary><p>{page.verification_scope}</p><p>Current page events are hash-checked. Adjacent records inside this page are chain-checked. A page beginning after the first event does not prove the integrity of omitted earlier events.</p></details>}
+    {selected && <div className="admin-audit-detail" role="dialog" aria-modal="true" aria-label="Audit event details"><div className="admin-audit-detail-head"><h2>Audit event details</h2><button type="button" onClick={() => setSelected(null)}>Close</button></div>
+      <dl><dt>Event UUID</dt><dd>{selected.event_uuid}</dd><dt>Actor</dt><dd>{selected.actor_email ?? selected.actor_subject}</dd><dt>Target</dt><dd>{selected.target_email ?? selected.target_subject ?? "Not recorded"}</dd><dt>Action / outcome</dt><dd>{selected.action} / {selected.outcome}</dd><dt>Reason</dt><dd>{selected.reason ?? "Not recorded"}</dd><dt>Request ID</dt><dd>{selected.request_id ?? "Not recorded"}</dd><dt>Previous hash</dt><dd>{selected.previous_event_hash ?? "Genesis event"}</dd><dt>Stored hash</dt><dd>{selected.event_hash}</dd><dt>Calculated hash</dt><dd>{selected.calculated_event_hash}</dd></dl>
+      <h3>Event details</h3><pre>{JSON.stringify(selected.details ?? {}, null, 2)}</pre>
+    </div>}
+  </section>;
+}

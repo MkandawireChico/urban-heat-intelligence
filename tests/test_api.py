@@ -1,12 +1,40 @@
 """Contract tests for the read-only project API."""
 
+import hashlib
 import json
 
+import numpy as np
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from rasterio.io import MemoryFile
+from rasterio.transform import Affine, from_origin
+from rasterio.warp import transform_geom
+
+from heatadapt.artifact_intake import compare_raster_grids, compare_raster_validity_support, inspect_artifact, validate_dataset_profile
 
 from heatadapt.api import app
 
 client = TestClient(app)
+
+
+def _tiny_geotiff_bytes(
+    *, resolution: float = 100.0, dtype: str = "float32", count: int = 1,
+    crs: str | None = "EPSG:32736", nodata: float = -9999.0, fill_value: float = 1.0,
+    rotation: float = 0.0,
+) -> bytes:
+    """Build a small in-memory GeoTIFF fixture for metadata-only intake tests."""
+    profile = {
+        "driver": "GTiff", "width": 10, "height": 10, "count": count,
+        "dtype": dtype, "transform": Affine(resolution, rotation, 500000, 0, -resolution, 8000000),
+        "nodata": nodata,
+    }
+    if crs:
+        profile["crs"] = crs
+    with MemoryFile() as memory_file:
+        with memory_file.open(**profile) as dataset:
+            for band in range(1, count + 1):
+                dataset.write(np.full((10, 10), fill_value, dtype=dtype), band)
+        return memory_file.read()
 
 
 def test_health_endpoint_reports_service_only() -> None:
@@ -67,6 +95,166 @@ def test_project_endpoint_includes_scientific_notice() -> None:
     payload = response.json()
     assert payload["study_area"] == "Blantyre"
     assert "land-surface temperature is not air temperature" in payload["scientific_notice"]
+
+
+def test_integrated_dataset_and_detail_endpoints() -> None:
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["record_type"] == "blantyre_planning_area_integrated_dataset"
+    assert payload["area_count"] == 26
+    assert payload["area_id_field"] == "ID_"
+    assert payload["overall_status"] == "review_required"
+    assert len(payload["records"]) == 26
+    identifiers = [record["ID_"] for record in payload["records"]]
+    assert len(set(identifiers)) == 26
+
+    detail = client.get("/api/v1/planning-areas/AFRMWI31531")
+    assert detail.status_code == 200
+    detail_payload = detail.json()
+    assert detail_payload["area_id"] == "AFRMWI31531"
+    assert detail_payload["record"]["ID_"] == "AFRMWI31531"
+
+    missing = client.get("/api/v1/planning-areas/NOT-A-PLANNING-AREA")
+    assert missing.status_code == 404
+
+
+def test_integrated_indicator_catalogue_and_readiness_endpoints() -> None:
+    catalogue = client.get("/api/v1/indicator-catalogue")
+    assert catalogue.status_code == 200
+    payload = catalogue.json()
+    assert payload["indicator_count"] == 15
+    assert payload["overall_review_status"] == "review_required"
+    assert len(payload["indicators"]) == 15
+    assert all(item["review_status"] == "review_required" for item in payload["indicators"])
+
+    review = client.get("/api/v1/indicator-review")
+    assert review.status_code == 200
+    review_payload = review.json()
+    assert review_payload["indicator_count"] == 15
+    assert review_payload["status"] == "review_required"
+    assert review_payload["summary"]["approved_for_screening"] == 0
+
+    readiness = client.get("/api/v1/indicator-readiness")
+    assert readiness.status_code == 200
+    readiness_payload = readiness.json()
+    assert readiness_payload["indicator_count"] == 15
+    assert readiness_payload["area_count"] == 26
+    assert readiness_payload["comparison_readiness"]["approved_comparisons"] == 0
+
+
+def test_integrated_dataset_csv_export() -> None:
+    response = client.get("/api/v1/integrated-dataset.csv")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "blantyre_26_area_integrated_dataset.csv" in response.headers["content-disposition"]
+
+
+def test_integrated_endpoints_are_public_without_auth() -> None:
+    for path in (
+        "/api/v1/integrated-dataset",
+        "/api/v1/indicator-catalogue",
+        "/api/v1/indicator-review",
+        "/api/v1/indicator-readiness",
+    ):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "authorization" not in response.headers
+
+
+def test_integrated_dataset_missing_file_is_503(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv(
+        "HEATADAPT_INTEGRATED_DATASET_PATH",
+        str(tmp_path / "missing-integrated.json"),
+    )
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 503
+    assert "No canonical integrated" in response.json()["detail"]
+
+
+def test_integrated_dataset_malformed_json_is_422(monkeypatch, tmp_path) -> None:
+    path = tmp_path / "malformed.json"
+    path.write_text("{not json", encoding="utf-8")
+    monkeypatch.setenv("HEATADAPT_INTEGRATED_DATASET_PATH", str(path))
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 422
+    assert "failed JSON validation" in response.json()["detail"]
+
+
+def test_integrated_dataset_rejects_nonfinite_value(monkeypatch, tmp_path) -> None:
+    path = tmp_path / "integrated.json"
+    payload = json.loads(
+        __import__("pathlib").Path(
+            "data/processed/blantyre_26_area_integrated_dataset.json"
+        ).read_text()
+    )
+    payload["records"][0]["worldpop_population_estimate_people"] = float("inf")
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("HEATADAPT_INTEGRATED_DATASET_PATH", str(path))
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 422
+    assert "non-finite" in response.json()["detail"]
+
+
+def test_integrated_dataset_source_checksum_mismatch_is_409(monkeypatch, tmp_path) -> None:
+    path = tmp_path / "integrated.json"
+    payload = json.loads(
+        __import__("pathlib").Path(
+            "data/processed/blantyre_26_area_integrated_dataset.json"
+        ).read_text()
+    )
+    payload["sources"]["worldpop"]["sha256"] = "0" * 64
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("HEATADAPT_INTEGRATED_DATASET_PATH", str(path))
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 409
+    assert "checksum mismatch" in response.json()["detail"]
+
+
+def test_integrated_dataset_json_csv_id_mismatch_is_422(monkeypatch, tmp_path) -> None:
+    path = tmp_path / "integrated.json"
+    payload = json.loads(
+        __import__("pathlib").Path(
+            "data/processed/blantyre_26_area_integrated_dataset.json"
+        ).read_text()
+    )
+    csv_path = tmp_path / "integrated.csv"
+    csv_path.write_text("ID_\nUNKNOWN\n", encoding="utf-8")
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("HEATADAPT_INTEGRATED_DATASET_PATH", str(path))
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 422
+    assert "JSON and CSV" in response.json()["detail"]
+
+
+def test_indicator_profile_missing_file_is_503(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv(
+        "HEATADAPT_INDICATOR_PROFILE_PATH",
+        str(tmp_path / "missing-profile.json"),
+    )
+    response = client.get("/api/v1/indicator-catalogue")
+    assert response.status_code == 503
+    assert "No indicator profile" in response.json()["detail"]
+
+
+def test_indicator_review_missing_file_is_503(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv(
+        "HEATADAPT_INDICATOR_REVIEW_PATH",
+        str(tmp_path / "missing-review.json"),
+    )
+    response = client.get("/api/v1/indicator-review")
+    assert response.status_code == 503
+    assert "No indicator review" in response.json()["detail"]
+
+
+def test_indicator_readiness_missing_file_is_503(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv(
+        "HEATADAPT_INDICATOR_READINESS_PATH",
+        str(tmp_path / "missing-readiness.json"),
+    )
+    response = client.get("/api/v1/indicator-readiness")
+    assert response.status_code == 503
+    assert "No indicator analytical-readiness" in response.json()["detail"]
 
 
 def test_dataset_catalogue_exposes_provenance_and_limits() -> None:
@@ -407,6 +595,7 @@ def _geojson_upload_form(dataset_id: str = "blantyre-wards-test") -> dict[str, s
         "source_name": "Illustrative test source",
         "source_url": "https://example.org/boundaries",
         "licence": "CC BY 4.0",
+        "source_version": "2026-12-01 release 1",
         "intended_use": "Structural intake test only",
         "id_field": "source_id",
         "name_field": "ward_name",
@@ -449,10 +638,13 @@ def test_geojson_intake_stores_file_and_provenance_without_promoting_catalogue(
     assert payload["sha256"]
     assert payload["authority_confirmed"] is False
     assert payload["catalogue_promoted"] is False
+    assert payload["source_version"] == "2026-12-01 release 1"
+    assert payload["stored_bytes_verified"] is True
     assert (tmp_path / "intake" / payload["stored_filename"]).is_file()
     manifest = json.loads((tmp_path / "intake" / "blantyre-wards-test.json").read_text())
     assert manifest["sha256"] == payload["sha256"]
     assert manifest["catalogue_promoted"] is False
+    assert manifest["source_version"] == "2026-12-01 release 1"
 
 
 def test_geojson_intake_rejects_invalid_geometry_and_unsafe_dataset_id(
@@ -554,6 +746,8 @@ def test_geojson_intake_inventory_lists_pending_records_only(monkeypatch, tmp_pa
     assert payload["records"][0]["dataset_id"] == "blantyre-wards-test"
     assert payload["records"][0]["intake_status"] == "uploaded_pending_review"
     assert payload["records"][0]["catalogue_promoted"] is False
+    assert payload["records"][0]["integrity_status"] == "stored_bytes_match"
+    assert payload["records"][0]["source_version"] == "2026-12-01 release 1"
 
 
 def test_unified_data_quality_api_requires_all_seven_reviewed_categories() -> None:
@@ -690,3 +884,1365 @@ def test_database_connection_classifies_postgres_sqlstates() -> None:
     for error_class, expected in cases:
         error = error_class("database operation failed")
         assert _database_error_reason(error) == expected
+
+
+def test_source_provenance_register_exposes_missing_lineage_without_inference() -> None:
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "source_provenance_register"
+    assert payload["total_sources"] == len(payload["items"])
+    assert payload["recorded_sources"] == 0
+    assert payload["complete_sources"] == 0
+    assert all(item["provenance_status"] == "not_recorded" for item in payload["items"])
+    assert all("source_sha256" in item["missing_fields"] for item in payload["items"])
+
+
+def test_source_provenance_reports_partial_records_and_missing_fields(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [{
+            "dataset_id": "worldpop-population",
+            "source_version": "Global2 R2025A",
+            "validation_status": "not_started",
+        }],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 200
+    item = next(row for row in response.json()["items"] if row["dataset_id"] == "worldpop-population")
+    assert item["provenance_status"] == "partial"
+    assert item["source_version"] == "Global2 R2025A"
+    assert "source_sha256" in item["missing_fields"]
+    assert "reviewer" in item["missing_fields"]
+
+
+def test_source_provenance_marks_fully_documented_record_complete(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    digest = "a" * 64
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [{
+            "dataset_id": "worldpop-population",
+            "source_version": "Global2 R2025A",
+            "acquired_at": "2026-12-21T09:00:00+02:00",
+            "source_sha256": digest,
+            "artifact_reference": "data/intake/worldpop/blantyre.tif",
+            "validation_status": "passed",
+            "validation_report_sha256": "b" * 64,
+            "reviewed_at": "2026-12-21T10:00:00+02:00",
+            "reviewer": "Data reviewer",
+            "review_notes": "Checksum and raster metadata reviewed.",
+        }],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 200
+    item = next(row for row in response.json()["items"] if row["dataset_id"] == "worldpop-population")
+    assert item["provenance_status"] == "complete"
+    assert item["missing_fields"] == []
+    assert response.json()["complete_sources"] == 1
+
+
+def test_source_provenance_rejects_unknown_dataset_ids(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [{"dataset_id": "unknown-source"}],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 422
+
+
+def test_source_provenance_rejects_duplicate_dataset_ids(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [
+            {"dataset_id": "worldpop-population"},
+            {"dataset_id": "worldpop-population"},
+        ],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 422
+
+
+def test_source_provenance_requires_timezone_aware_timestamps_and_safe_paths(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [{
+            "dataset_id": "worldpop-population",
+            "acquired_at": "2026-12-21T09:00:00",
+            "artifact_reference": "../outside.tif",
+        }],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 422
+
+
+def test_source_provenance_rejects_blank_metadata_values(monkeypatch, tmp_path) -> None:
+    manifest = tmp_path / "source_provenance.json"
+    manifest.write_text(json.dumps({
+        "schema_version": "1.0.0",
+        "records": [{"dataset_id": "worldpop-population", "source_version": "   "}],
+    }), encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
+
+    response = client.get("/api/v1/source-provenance")
+
+    assert response.status_code == 422
+
+
+def test_geojson_intake_inventory_recomputes_stored_checksum(monkeypatch, tmp_path) -> None:
+    from heatadapt import api
+
+    intake_dir = tmp_path / "intake"
+    monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", intake_dir)
+    uploaded = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("wards.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        data=_geojson_upload_form(),
+    )
+    assert uploaded.status_code == 200
+    stored = intake_dir / uploaded.json()["stored_filename"]
+    stored.write_bytes(b"tampered bytes")
+
+    inventory = client.get("/api/v1/data-intake/geojson")
+
+    assert inventory.status_code == 200
+    item = inventory.json()["records"][0]
+    assert item["integrity_status"] == "stored_bytes_mismatch"
+    assert item["catalogue_promoted"] is False
+
+
+def test_geojson_intake_inventory_reports_missing_stored_file(monkeypatch, tmp_path) -> None:
+    from heatadapt import api
+
+    intake_dir = tmp_path / "intake"
+    monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", intake_dir)
+    uploaded = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("wards.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        data=_geojson_upload_form(),
+    )
+    assert uploaded.status_code == 200
+    (intake_dir / uploaded.json()["stored_filename"]).unlink()
+
+    inventory = client.get("/api/v1/data-intake/geojson")
+
+    assert inventory.status_code == 200
+    assert inventory.json()["records"][0]["integrity_status"] == "stored_file_missing"
+
+
+def test_geojson_intake_rejects_blank_source_version(monkeypatch, tmp_path) -> None:
+    from heatadapt import api
+
+    monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", tmp_path / "intake")
+    response = client.post(
+        "/api/v1/data-intake/geojson",
+        files={"file": ("wards.geojson", _geojson_upload_bytes(), "application/geo+json")},
+        data={**_geojson_upload_form(), "source_version": "   "},
+    )
+    assert response.status_code == 422
+
+
+def test_csv_artifact_intake_persists_and_rechecks_stored_bytes(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "blantyre-population-table",
+            "source_name": "Test custodian",
+            "source_url": "https://example.org/data.csv",
+            "licence": "CC BY 4.0",
+            "source_version": "2026 release 1",
+            "intended_use": "Planning-area population join review",
+        },
+        files={"file": ("population.csv", b"area_id,population\nA,10\nB,\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["stored_bytes_verified"] is True
+    assert payload["inspection"]["column_count"] == 2
+    assert payload["inspection"]["data_rows"] == 2
+    assert payload["inspection"]["blank_cells"] == 1
+    assert payload["catalogue_promoted"] is False
+
+    inventory = client.get("/api/v1/data-intake/artifacts")
+    assert inventory.status_code == 200
+    assert inventory.json()["records"][0]["integrity_status"] == "stored_bytes_match"
+
+
+def test_csv_artifact_intake_holds_malformed_row_width(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "malformed-table",
+            "source_name": "Test custodian",
+            "source_url": "https://example.org/data.csv",
+            "licence": "Unknown",
+            "source_version": "release 1",
+            "intended_use": "Structure review",
+        },
+        files={"file": ("table.csv", b"area_id,value\nA,1,extra\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    assert response.json()["decision_gate"] == "hold"
+    assert response.json()["inspection"]["malformed_rows"] == 1
+
+
+def test_artifact_intake_rejects_non_tiff_raster_candidate(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "invalid-raster",
+            "source_name": "Test custodian",
+            "source_url": "https://example.org/raster.tif",
+            "licence": "Unknown",
+            "source_version": "release 1",
+            "intended_use": "Raster review",
+        },
+        files={"file": ("raster.tif", b"not a tiff", "image/tiff")},
+    )
+    assert response.status_code == 422
+    assert "TIFF" in response.json()["detail"]
+
+
+def test_worldpop_raster_profile_requires_release_grid_and_boundary_provenance(monkeypatch, tmp_path) -> None:
+    _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldpop-profile",
+            "source_name": "WorldPop",
+            "source_url": "https://example.org/population.tif",
+            "licence": "CC BY 4.0",
+            "source_version": "Global2 R2025A",
+            "intended_use": "Modelled population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-99999",
+            "boundary_sha256": "a" * 64,
+        },
+        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0, nodata=-99999.0), "image/tiff")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "review_required"
+    assert report["unverified_declarations"]
+    assert "CRS" in report["notice"]
+
+
+def test_worldpop_table_profile_flags_duplicate_ids_and_invalid_population(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldpop-table-profile",
+            "source_name": "WorldPop",
+            "source_url": "https://example.org/population.csv",
+            "licence": "CC BY 4.0",
+            "source_version": "Global2 R2025A",
+            "intended_use": "Population table review",
+            "profile": "worldpop_population_table",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "population_type": "total population",
+        },
+        files={"file": ("population.csv", b"area_id,population\nA,10\nA,-2\nB,unknown\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    failed = {item["check"] for item in report["checks"] if item["status"] == "fail"}
+    assert "duplicate_area_ids" in failed
+    assert "negative_population_values" in failed
+    assert "invalid_population_values" in failed
+
+
+def test_landsat_scene_profile_checks_scene_dates_and_cloud_cover(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "landsat-scene-profile",
+            "source_name": "Microsoft Planetary Computer",
+            "source_url": "https://example.org/scenes.csv",
+            "licence": "STAC source metadata",
+            "source_version": "Landsat Collection 2 Level-2",
+            "intended_use": "Scene discovery review",
+            "profile": "landsat_scene_table",
+            "source_product": "Landsat Collection 2 Level-2",
+            "stac_collection": "landsat-c2-l2",
+        },
+        files={"file": ("scenes.csv", b"item_id,acquired_at,cloud_cover_percent,platform,collection_id\nscene-1,not-a-date,120,Landsat 8,landsat-c2-l2\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    failed = {item["check"] for item in report["checks"] if item["status"] == "fail"}
+    assert "invalid_acquisition_dates" in failed
+    assert "invalid_cloud_cover_percent" in failed
+
+
+def test_landsat_lst_raster_profile_accepts_complete_declarations_as_unverified(monkeypatch, tmp_path) -> None:
+    _install_test_boundary(monkeypatch, tmp_path, "b" * 64)
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "landsat-lst-raster-profile",
+            "source_name": "Microsoft Planetary Computer",
+            "source_url": "https://example.org/lwir11.tif",
+            "licence": "Landsat Collection 2 terms",
+            "source_version": "Landsat Collection 2 Level-2",
+            "intended_use": "LST processing review",
+            "profile": "landsat_lst_raster",
+            "source_product": "Landsat Collection 2 Level-2",
+            "scene_id": "LC08_L2SP_167071_20251201_20251208_02_T1",
+            "acquired_at": "2025-12-01",
+            "platform": "Landsat 8",
+            "raster_variable": "surface_temperature",
+            "band_asset": "lwir11",
+            "units": "scaled_dn",
+            "qa_assets": "qa_pixel, qa_radsat, st_qa",
+            "boundary_sha256": "b" * 64,
+        },
+        files={"file": ("lwir11.tif", _tiny_geotiff_bytes(resolution=30.0), "image/tiff")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "review_required"
+    assert "band_asset" in report["unverified_declarations"]
+    assert "qa_assets" in report["unverified_declarations"]
+    assert response.json()["catalogue_promoted"] is False
+
+
+def test_worldpop_table_profile_accepts_valid_rows_without_imputation(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldpop-table-valid",
+            "source_name": "WorldPop",
+            "source_url": "https://example.org/population.csv",
+            "licence": "CC BY 4.0",
+            "source_version": "Global2 R2025A",
+            "intended_use": "Population table review",
+            "profile": "worldpop_population_table",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "population_type": "total population",
+        },
+        files={"file": ("population.csv", b"area_id,population\nA,10\nB,0\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "review_required"
+    assert all(item["status"] != "fail" for item in report["checks"])
+
+
+def test_sentinel2_ndvi_table_profile_checks_ranges_and_pixel_support(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "sentinel-ndvi-summary",
+            "source_name": "Sentinel-2 processing pipeline",
+            "source_url": "https://example.org/ndvi.csv",
+            "licence": "Copernicus data terms",
+            "source_version": "Sentinel-2 L2A scene",
+            "intended_use": "Planning-area vegetation indicator review",
+            "profile": "sentinel2_ndvi_table",
+            "source_product": "Sentinel-2",
+            "index_definition": "(B08-B04)/(B08+B04)",
+            "cloud_mask_asset": "SCL",
+        },
+        files={"file": ("ndvi.csv", b"planning_area_id,mean,median,p10,p90,valid_pixel_count,polygon_pixel_count,valid_fraction\nA,0.4,0.5,0.2,0.8,80,100,0.8\nB,1.4,0.5,0.2,0.8,80,100,0.8\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    failed = {item["check"] for item in report["checks"] if item["status"] == "fail"}
+    assert "invalid_ndvi_values_or_counts" in failed
+
+
+def test_worldcover_class_table_profile_rejects_unknown_class_code(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldcover-summary",
+            "source_name": "ESA WorldCover",
+            "source_url": "https://example.org/worldcover.csv",
+            "licence": "CC BY 4.0",
+            "source_version": "2021 v200",
+            "intended_use": "Planning-area land-cover summary review",
+            "profile": "worldcover_class_table",
+            "source_product": "ESA WorldCover",
+            "classification_year": "2021",
+            "worldcover_version": "v200",
+        },
+        files={"file": ("worldcover.csv", b"planning_area_id,class_code,class_name,pixel_count,area_km2,area_fraction\nA,999,Unknown,100,1.2,0.5\n", "text/csv")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    assert any(item["check"] == "invalid_class_or_area_values" and item["status"] == "fail" for item in report["checks"])
+
+
+def test_worldcover_raster_profile_requires_historical_release_metadata(monkeypatch, tmp_path) -> None:
+    _install_test_boundary(monkeypatch, tmp_path, "b" * 64)
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldcover-2021",
+            "source_name": "ESA WorldCover",
+            "source_url": "https://example.org/worldcover.tif",
+            "licence": "CC BY 4.0",
+            "source_version": "2021 v200",
+            "intended_use": "Historical land-cover context review",
+            "profile": "worldcover_class_raster",
+            "source_product": "ESA WorldCover",
+            "classification_year": "2021",
+            "worldcover_version": "v200",
+            "spatial_resolution": "10m",
+            "raster_variable": "land_cover_class",
+            "class_scheme": "ESA_WorldCover_11_class",
+            "boundary_sha256": "b" * 64,
+        },
+        files={"file": ("worldcover.tif", _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0, fill_value=10), "image/tiff")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "review_required"
+    assert "CRS" in report["notice"]
+
+
+def test_geotiff_inspection_records_actual_raster_metadata() -> None:
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "metadata-geotiff",
+            "source_name": "Test raster",
+            "source_url": "https://example.org/raster.tif",
+            "licence": "Test licence",
+            "source_version": "fixture-1",
+            "intended_use": "Metadata inspection test",
+            "profile": "generic",
+        },
+        files={"file": ("raster.tif", _tiny_geotiff_bytes(resolution=30.0), "image/tiff")},
+    )
+    assert response.status_code == 201
+    metadata = response.json()["inspection"]["raster_metadata"]
+    assert metadata["width"] == 10
+    assert metadata["height"] == 10
+    assert metadata["band_count"] == 1
+    assert metadata["crs"] == "EPSG:32736"
+    assert metadata["resolution"] == [30.0, 30.0]
+    assert metadata["nodata_values"] == [-9999.0]
+    assert response.json()["inspection"]["pixel_values_inspected"] is False
+
+
+def test_worldpop_profile_holds_when_declared_resolution_disagrees_with_raster(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldpop-resolution-mismatch",
+            "source_name": "WorldPop",
+            "source_url": "https://example.org/population.tif",
+            "licence": "CC BY 4.0",
+            "source_version": "Global2 R2025A",
+            "intended_use": "Population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=30.0), "image/tiff")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    assert any(item["check"] == "declared_spatial_resolution" and item["status"] == "fail" for item in report["checks"])
+
+
+def test_worldpop_raster_profile_holds_for_missing_crs_and_multiple_bands(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    response = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            "dataset_id": "worldpop-invalid-grid",
+            "source_name": "WorldPop",
+            "source_url": "https://example.org/population.tif",
+            "licence": "CC BY 4.0",
+            "source_version": "Global2 R2025A",
+            "intended_use": "Population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
+            "boundary_sha256": "c" * 64,
+        },
+        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0, count=2, crs=None), "image/tiff")},
+    )
+    assert response.status_code == 201
+    report = response.json()["profile_report"]
+    assert report["status"] == "hold"
+    failed = {item["check"] for item in report["checks"] if item["status"] == "fail"}
+    assert "valid_crs" in failed
+    assert "single_population_band" in failed
+
+
+def _boundary_geojson_for_test(*, overlaps: bool = True) -> dict:
+    """Return a WGS84 polygon inside or outside the small fixture raster."""
+    if overlaps:
+        coordinates = [[
+            [500010, 7999990], [500090, 7999990],
+            [500090, 7999910], [500010, 7999910], [500010, 7999990],
+        ]]
+    else:
+        coordinates = [[
+            [600000, 7999900], [600900, 7999900],
+            [600900, 7999100], [600000, 7999100], [600000, 7999900],
+        ]]
+    geometry = transform_geom(
+        "EPSG:32736", "EPSG:4326",
+        {"type": "Polygon", "coordinates": coordinates},
+    )
+    return {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"area_id": "test-area"}, "geometry": geometry}
+    ]}
+
+
+def test_raster_alignment_checks_active_boundary_checksum_and_overlap() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0)
+    inspection = inspect_artifact(raw, ".tif")
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        inspection,
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    checks = {item["check"]: item for item in report["checks"]}
+    assert checks["active_boundary_checksum"]["status"] == "pass"
+    assert checks["study_boundary_pixel_coverage"]["status"] == "pass"
+    assert checks["study_boundary_pixel_coverage"]["observed"]["coverage_fraction"] > 0
+
+
+def test_raster_alignment_holds_for_boundary_checksum_mismatch() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0)
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "b" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    assert report["status"] == "hold"
+    assert any(item["check"] == "active_boundary_checksum" and item["status"] == "fail" for item in report["checks"])
+
+
+def test_raster_alignment_holds_when_boundary_is_outside_raster_extent() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0)
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(overlaps=False),
+        active_boundary_sha256="a" * 64,
+    )
+    assert report["status"] == "hold"
+    assert any(item["check"] == "study_boundary_pixel_coverage" and item["status"] == "fail" for item in report["checks"])
+
+
+def _install_test_boundary(monkeypatch, tmp_path, checksum: str) -> None:
+    """Provide a validated study-boundary response and matching active file hash."""
+    from types import SimpleNamespace
+
+    boundary_path = tmp_path / "active-boundary.geojson"
+    boundary_path.write_text("test boundary bytes", encoding="utf-8")
+    monkeypatch.setattr("heatadapt.api.get_boundary_path", lambda: boundary_path)
+    monkeypatch.setattr(
+        "heatadapt.api._file_sha256",
+        lambda path: checksum if path == boundary_path else hashlib.sha256(path.read_bytes()).hexdigest(),
+    )
+    from rasterio.warp import transform_geom
+
+    small_boundary = transform_geom(
+        "EPSG:32736", "EPSG:4326",
+        {"type": "Polygon", "coordinates": [[
+            [500010, 7999910], [500090, 7999910],
+            [500090, 7999990], [500010, 7999990], [500010, 7999910],
+        ]]},
+    )
+    monkeypatch.setattr(
+        "heatadapt.api.get_boundary",
+        lambda: SimpleNamespace(
+            status="available",
+            geojson={"type": "FeatureCollection", "features": [
+                {"type": "Feature", "properties": {"area_id": "api-test-area"}, "geometry": small_boundary}
+            ]},
+        ),
+    )
+
+
+def test_raster_alignment_holds_for_rotated_pixel_grid() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0, rotation=5.0)
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    assert report["status"] == "hold"
+    assert any(item["check"] == "north_up_square_pixel_grid" and item["status"] == "fail" for item in report["checks"])
+
+
+def test_raster_alignment_holds_when_boundary_pixel_coverage_is_below_threshold() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0)
+    # The test boundary extends beyond the raster footprint while retaining overlap.
+    partial = {
+        "type": "FeatureCollection",
+        "features": [{
+            "type": "Feature",
+            "properties": {"area_id": "partial-area"},
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[
+                    [499500, 7999900], [500900, 7999900],
+                    [500900, 7999100], [499500, 7999100], [499500, 7999900],
+                ]],
+            },
+        }],
+    }
+    from rasterio.warp import transform_geom
+    partial["features"][0]["geometry"] = transform_geom(
+        "EPSG:32736", "EPSG:4326", partial["features"][0]["geometry"]
+    )
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=partial,
+        active_boundary_sha256="a" * 64,
+    )
+    check = next(item for item in report["checks"] if item["check"] == "study_boundary_pixel_coverage")
+    assert check["status"] == "fail"
+    assert check["observed"]["coverage_fraction"] < 0.99
+
+
+def test_worldpop_raster_pixel_screening_rejects_negative_population() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0, fill_value=-2.0)
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    check = next(item for item in report["checks"] if item["check"] == "profile_pixel_value_domain")
+    assert check["status"] == "fail"
+    assert check["observed"]["invalid_pixel_count"] > 0
+    assert report["pixel_values_inspected"] is True
+
+
+def test_ndvi_raster_pixel_screening_rejects_values_outside_unit_interval() -> None:
+    raw = _tiny_geotiff_bytes(resolution=10.0, fill_value=1.2)
+    from rasterio.warp import transform_geom
+    ndvi_boundary_geometry = transform_geom(
+        "EPSG:32736", "EPSG:4326",
+        {"type": "Polygon", "coordinates": [[
+            [500010, 7999910], [500090, 7999910],
+            [500090, 7999990], [500010, 7999990], [500010, 7999910],
+        ]]},
+    )
+    ndvi_boundary = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"area_id": "ndvi-area"}, "geometry": ndvi_boundary_geometry}
+    ]}
+    report = validate_dataset_profile(
+        raw, ".tif", "sentinel2_ndvi_raster",
+        {
+            "source_product": "Sentinel-2", "scene_id": "scene-1",
+            "acquired_at": "2025-10-01", "raster_variable": "ndvi",
+            "red_asset": "B04", "nir_asset": "B08", "cloud_mask_asset": "SCL",
+            "index_definition": "(B08-B04)/(B08+B04)", "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=ndvi_boundary,
+        active_boundary_sha256="a" * 64,
+    )
+    check = next(item for item in report["checks"] if item["check"] == "profile_pixel_value_domain")
+    assert check["status"] == "fail"
+    assert check["observed"]["invalid_pixel_count"] > 0
+
+
+def test_raster_pixel_screening_holds_when_all_boundary_pixels_are_nodata() -> None:
+    raw = _tiny_geotiff_bytes(resolution=100.0, nodata=1.0, fill_value=1.0)
+    report = validate_dataset_profile(
+        raw, ".tif", "worldpop_population_raster",
+        {
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "1",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=_boundary_geojson_for_test(),
+        active_boundary_sha256="a" * 64,
+    )
+    check = next(item for item in report["checks"] if item["check"] == "boundary_valid_data_pixels")
+    assert check["status"] == "fail"
+    assert check["observed"]["valid_data_pixel_count"] == 0
+    assert check["observed"]["nodata_pixel_count"] > 0
+
+
+def test_worldcover_raster_pixel_screening_rejects_undocumented_class_code() -> None:
+    raw = _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0, fill_value=999)
+    from rasterio.warp import transform_geom
+    class_boundary_geometry = transform_geom(
+        "EPSG:32736", "EPSG:4326",
+        {"type": "Polygon", "coordinates": [[
+            [500010, 7999910], [500090, 7999910],
+            [500090, 7999990], [500010, 7999990], [500010, 7999910],
+        ]]},
+    )
+    class_boundary = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"area_id": "class-area"}, "geometry": class_boundary_geometry}
+    ]}
+    report = validate_dataset_profile(
+        raw, ".tif", "worldcover_class_raster",
+        {
+            "source_product": "ESA WorldCover", "classification_year": "2021",
+            "worldcover_version": "v200", "spatial_resolution": "10m",
+            "raster_variable": "land_cover_class", "class_scheme": "ESA_WorldCover_11_class",
+            "boundary_sha256": "a" * 64,
+        },
+        inspect_artifact(raw, ".tif"),
+        boundary_geojson=class_boundary,
+        active_boundary_sha256="a" * 64,
+    )
+    check = next(item for item in report["checks"] if item["check"] == "profile_pixel_value_domain")
+    assert check["status"] == "fail"
+    assert check["observed"]["invalid_pixel_count"] > 0
+
+
+
+def test_raster_grid_comparison_identifies_integer_pixel_origin_offset() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+    }
+    reference = {
+        "crs": "urn:ogc:def:crs:EPSG::32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500100.0, 0.0, -10.0, 7999900.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "grid_aligned"
+    assert report["grid_aligned"] is True
+    assert report["origin_offset_pixels"] == {"columns": 10, "rows": 10}
+
+
+def test_raster_grid_comparison_requires_resampling_for_different_resolution() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+    }
+    reference = {
+        "crs": "EPSG:32736", "resolution": [30.0, 30.0],
+        "transform": [30.0, 0.0, 500000.0, 0.0, -30.0, 8000000.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "resampling_required"
+    assert report["grid_aligned"] is False
+
+
+def test_raster_grid_comparison_detects_fractional_pixel_origin_mismatch() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+    }
+    reference = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500005.0, 0.0, -10.0, 8000000.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "origin_mismatch"
+    assert report["grid_aligned"] is False
+
+
+def test_raster_grid_comparison_requires_reprojection_for_different_crs() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+    }
+    reference = {
+        "crs": "EPSG:4326", "resolution": [0.0001, 0.0001],
+        "transform": [0.0001, 0.0, 35.0, 0.0, -0.0001, -15.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "reprojection_required"
+    assert report["grid_aligned"] is False
+
+
+def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monkeypatch, tmp_path) -> None:
+    _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    test_identities = {
+        "uploader-session": {
+            "subject": "11111111-1111-4111-8111-111111111111",
+            "roles": ["artifact_reviewer", "artifact_approver"],
+        },
+        "reviewer-session": {
+            "subject": "22222222-2222-4222-8222-222222222222",
+            "roles": ["artifact_reviewer"],
+        },
+        "same-reviewer-approver-session": {
+            "subject": "22222222-2222-4222-8222-222222222222",
+            "roles": ["artifact_approver"],
+        },
+        "approver-session": {
+            "subject": "33333333-3333-4333-8333-333333333333",
+            "roles": ["artifact_approver"],
+        },
+    }
+
+    def fake_supabase_identity(authorization, *, required=True):
+        if not authorization:
+            if required:
+                raise HTTPException(status_code=401, detail="Sign in required")
+            return None
+        token = authorization.removeprefix("Bearer ")
+        return test_identities[token]
+
+    monkeypatch.setattr("heatadapt.api._supabase_identity_from_authorization", fake_supabase_identity)
+    uploader_headers = {"Authorization": "Bearer uploader-session"}
+    reviewer_headers = {"Authorization": "Bearer reviewer-session"}
+    same_reviewer_approver_headers = {"Authorization": "Bearer same-reviewer-approver-session"}
+    approver_headers = {"Authorization": "Bearer approver-session"}
+    common = {
+        "source_name": "Test data custodian",
+        "source_url": "https://example.org/raster.tif",
+        "licence": "CC BY 4.0",
+        "source_version": "test release",
+    }
+    first = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            **common, "dataset_id": "grid-reference-worldpop",
+            "intended_use": "Population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0, fill_value=2.0), "image/tiff")},
+        headers=uploader_headers,
+    )
+    assert first.status_code == 201
+
+    second = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            **common, "dataset_id": "grid-candidate-ndvi",
+            "intended_use": "Vegetation indicator screening",
+            "profile": "sentinel2_ndvi_raster",
+            "source_product": "Sentinel-2", "scene_id": "scene-grid-test",
+            "acquired_at": "2025-10-01", "raster_variable": "ndvi",
+            "red_asset": "B04", "nir_asset": "B08", "cloud_mask_asset": "SCL",
+            "index_definition": "(B08-B04)/(B08+B04)",
+            "boundary_sha256": "a" * 64,
+        },
+        files={"file": ("ndvi.tif", _tiny_geotiff_bytes(resolution=10.0, fill_value=0.25), "image/tiff")},
+        headers=uploader_headers,
+    )
+    assert second.status_code == 201
+    comparison = second.json()["grid_compatibility"]
+    assert comparison["compared_dataset_count"] == 1
+    assert comparison["comparisons"][0]["dataset_id"] == "grid-reference-worldpop"
+    assert comparison["comparisons"][0]["status"] == "resampling_required"
+    assert comparison["comparisons"][0]["grid_aligned"] is False
+    evidence = comparison["comparisons"][0]["validation_evidence"]
+    assert evidence["evidence_status"] == "screening_evidence_only"
+    assert evidence["approval_granted"] is False
+    assert evidence["candidate"]["sha256"] == second.json()["sha256"]
+    assert len(evidence["reference"]["sha256"]) == 64
+    evidence_digest = evidence.pop("evidence_sha256")
+    assert evidence_digest == hashlib.sha256(
+        json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_REVIEW_PATH", tmp_path / "reviews")
+    review_payload = {
+        "disposition": "approve_screening_evidence",
+        "reason": "Reviewed the recorded grid and validity support evidence.",
+        "evidence_sha256": evidence_digest,
+        "candidate_sha256": second.json()["sha256"],
+        "expected_version": 0,
+    }
+    no_identity = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=review_payload,
+    )
+    assert no_identity.status_code == 401
+
+    self_review = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=review_payload,
+        headers=uploader_headers,
+    )
+    assert self_review.status_code == 403
+
+    approval_before_review = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=review_payload,
+        headers=approver_headers,
+    )
+    assert approval_before_review.status_code == 409
+
+    reviewer_approval = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=review_payload,
+        headers=reviewer_headers,
+    )
+    assert reviewer_approval.status_code == 403
+
+    revision_payload = {
+        **review_payload,
+        "disposition": "request_revision",
+        "reason": "Request a second independent review of the screening evidence.",
+    }
+    first_review = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=revision_payload,
+        headers=reviewer_headers,
+    )
+    assert first_review.status_code == 201
+    assert first_review.json()["version"] == 1
+
+    same_person_approval = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json={**review_payload, "expected_version": 1},
+        headers=same_reviewer_approver_headers,
+    )
+    assert same_person_approval.status_code == 403
+
+    decision = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json={**review_payload, "expected_version": 1},
+        headers=approver_headers,
+    )
+    assert decision.status_code == 201
+    assert decision.json()["version"] == 2
+    assert decision.json()["catalogue_promoted"] is False
+    assert decision.json()["scientific_approval_granted"] is False
+    assert decision.json()["identity_verified"] is True
+    assert decision.json()["reviewer_subject"] == "33333333-3333-4333-8333-333333333333"
+    assert decision.json()["reviewer_roles"] == ["artifact_approver"]
+
+    history = client.get("/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews")
+    assert history.status_code == 200
+    assert history.json()["verified"] is True
+    assert history.json()["current_version"] == 2
+    assert history.json()["events"][0]["evidence_sha256"] == evidence_digest
+    assert history.json()["events"][0]["reviewer_subject"] == "22222222-2222-4222-8222-222222222222"
+    assert history.json()["events"][1]["reviewer_subject"] == "independent-approver"
+
+    stale = client.post(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
+        json=review_payload,
+        headers=approver_headers,
+    )
+    assert stale.status_code == 409
+
+    event_path = next((tmp_path / "reviews" / "grid-candidate-ndvi").glob("*.json"))
+    event = json.loads(event_path.read_text(encoding="utf-8"))
+    event["reason"] = "tampered reviewer rationale"
+    event_path.write_text(json.dumps(event), encoding="utf-8")
+    tampered_history = client.get(
+        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews"
+    )
+    assert tampered_history.status_code == 409
+
+
+def test_artifact_grid_comparison_excludes_rasters_with_different_boundary_hash(monkeypatch, tmp_path) -> None:
+    _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
+    common = {
+        "source_name": "Test data custodian",
+        "source_url": "https://example.org/raster.tif",
+        "licence": "CC BY 4.0",
+        "source_version": "test release",
+    }
+    first = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            **common, "dataset_id": "boundary-a-raster",
+            "intended_use": "Population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "a" * 64,
+        },
+        files={"file": ("population-a.tif", _tiny_geotiff_bytes(resolution=100.0, fill_value=3.0), "image/tiff")},
+    )
+    assert first.status_code == 201
+
+    monkeypatch.setattr(
+        "heatadapt.api._file_sha256",
+        lambda path: "b" * 64 if path.name == "active-boundary.geojson" else hashlib.sha256(path.read_bytes()).hexdigest(),
+    )
+    second = client.post(
+        "/api/v1/data-intake/artifacts",
+        data={
+            **common, "dataset_id": "boundary-b-raster",
+            "intended_use": "Population screening",
+            "profile": "worldpop_population_raster",
+            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
+            "spatial_resolution": "100m", "raster_variable": "population",
+            "units": "people_per_cell", "nodata_value": "-9999",
+            "boundary_sha256": "b" * 64,
+        },
+        files={"file": ("population-b.tif", _tiny_geotiff_bytes(resolution=100.0, fill_value=4.0), "image/tiff")},
+    )
+    assert second.status_code == 201
+    comparison = second.json()["grid_compatibility"]
+    assert comparison["status"] == "no_verified_comparison_available"
+    assert comparison["compared_dataset_count"] == 0
+    assert comparison["excluded_reference_count"] == 1
+
+
+def test_raster_grid_comparison_reports_dimensions_and_extent_overlap() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+        "width": 100, "height": 80, "bounds": [500000.0, 7999200.0, 501000.0, 8000000.0],
+    }
+    reference = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500100.0, 0.0, -10.0, 7999900.0],
+        "width": 40, "height": 30, "bounds": [500100.0, 7999600.0, 500500.0, 7999900.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "grid_aligned"
+    assert report["same_dimensions"] is False
+    assert report["bounds_overlap"]["intersects"] is True
+    assert report["bounds_overlap"]["bounds"] == [500100.0, 7999600.0, 500500.0, 7999900.0]
+
+
+def test_raster_grid_comparison_flags_aligned_but_disjoint_extents() -> None:
+    candidate = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
+        "width": 10, "height": 10, "bounds": [500000.0, 7999900.0, 500100.0, 8000000.0],
+    }
+    reference = {
+        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "transform": [10.0, 0.0, 501000.0, 0.0, -10.0, 7999000.0],
+        "width": 10, "height": 10, "bounds": [501000.0, 7998900.0, 501100.0, 7999000.0],
+    }
+    report = compare_raster_grids(candidate, reference)
+    assert report["status"] == "grid_aligned_no_overlap"
+    assert report["grid_aligned"] is True
+    assert report["spatial_overlap"] is False
+
+
+def _masked_test_raster_bytes(values: np.ndarray, *, origin_x: float = 500000.0) -> bytes:
+    profile = {
+        "driver": "GTiff", "width": int(values.shape[1]), "height": int(values.shape[0]),
+        "count": 1, "dtype": "float32", "crs": "EPSG:32736",
+        "transform": from_origin(origin_x, 8000000.0, 10.0, 10.0), "nodata": -9999.0,
+    }
+    with MemoryFile() as memory_file:
+        with memory_file.open(**profile) as dataset:
+            dataset.write(values.astype("float32"), 1)
+        return memory_file.read()
+
+
+def test_raster_validity_support_compares_shared_nodata_masks_only() -> None:
+    candidate = np.ones((4, 4), dtype="float32")
+    reference = np.full((4, 4), 2.0, dtype="float32")
+    candidate[0, 0] = -9999.0
+    candidate[0, 1] = -9999.0
+    reference[0, 1] = -9999.0
+    reference[1, 1] = -9999.0
+
+    report = compare_raster_validity_support(
+        _masked_test_raster_bytes(candidate),
+        _masked_test_raster_bytes(reference),
+    )
+    assert report["status"] == "compared"
+    assert report["overlap_pixel_count"] == 16
+    assert report["candidate_valid_pixel_count"] == 14
+    assert report["reference_valid_pixel_count"] == 14
+    assert report["both_valid_pixel_count"] == 13
+    assert report["either_valid_pixel_count"] == 15
+    assert report["shared_valid_fraction"] == 0.8125
+    assert report["jaccard_valid_support"] == round(13 / 15, 6)
+
+
+def test_raster_validity_support_reports_non_overlapping_extents() -> None:
+    values = np.ones((4, 4), dtype="float32")
+    report = compare_raster_validity_support(
+        _masked_test_raster_bytes(values),
+        _masked_test_raster_bytes(values, origin_x=501000.0),
+    )
+    assert report == {"status": "no_spatial_overlap", "overlap_pixel_count": 0}
+
+
+def test_supabase_identity_uses_verified_app_metadata_not_user_metadata(monkeypatch) -> None:
+    from heatadapt.api import _supabase_identity_from_authorization
+
+    monkeypatch.setenv("HEATADAPT_SUPABASE_URL", "https://uhi-test.supabase.co")
+    monkeypatch.setenv("HEATADAPT_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
+    captured = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "id": "44444444-4444-4444-8444-444444444444",
+                "app_metadata": {"heatadapt_roles": ["artifact_reviewer"]},
+                "user_metadata": {"heatadapt_roles": ["artifact_approver"]},
+            }).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["authorization"] = request.get_header("Authorization")
+        captured["apikey"] = request.get_header("Apikey")
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr("heatadapt.api.urlopen", fake_urlopen)
+    identity = _supabase_identity_from_authorization("Bearer supabase-user-access-token")
+
+    assert identity == {
+        "subject": "44444444-4444-4444-8444-444444444444",
+        "roles": ["artifact_reviewer"],
+    }
+    assert captured["url"] == "https://uhi-test.supabase.co/auth/v1/user"
+    assert captured["authorization"] == "Bearer supabase-user-access-token"
+    assert captured["apikey"] == "sb_publishable_test"
+    assert captured["timeout"] == 8
+
+
+
+def test_reviewer_admin_role_assignment_preserves_metadata_and_records_audit(monkeypatch, tmp_path) -> None:
+    from heatadapt import api as api_module
+
+    target_id = "55555555-5555-4555-8555-555555555555"
+    actor = {
+        "subject": "66666666-6666-4666-8666-666666666666",
+        "roles": ["platform_admin"],
+    }
+    calls = []
+    account = {
+        "id": target_id,
+        "email": "reviewer@example.org",
+        "app_metadata": {"provider": "email", "providers": ["email"], "other_claim": "preserved"},
+    }
+
+    monkeypatch.setattr(api_module, "_require_platform_admin", lambda authorization: actor)
+
+    def fake_admin_request(method, path, payload=None):
+        calls.append((method, path, payload))
+        if method == "GET" and path == f"users/{target_id}":
+            return account
+        if method == "PUT" and path == f"users/{target_id}":
+            account["app_metadata"] = payload["app_metadata"]
+            return {"user": account}
+        if method == "GET" and path.startswith("users?page="):
+            return {"users": [account]}
+        raise AssertionError(f"Unexpected Supabase Admin request: {method} {path}")
+
+    monkeypatch.setattr(api_module, "_supabase_admin_request", fake_admin_request)
+    monkeypatch.setattr(api_module, "ADMIN_ROLE_AUDIT_PATH", tmp_path / "reviewer_roles.jsonl")
+
+    response = client.put(
+        f"/api/v1/admin/reviewer-accounts/{target_id}/roles",
+        json={"roles": ["artifact_reviewer", "artifact_approver"]},
+        headers={"Authorization": "Bearer platform-admin-session"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["roles"] == ["artifact_approver", "artifact_reviewer"]
+    assert account["app_metadata"]["provider"] == "email"
+    assert account["app_metadata"]["other_claim"] == "preserved"
+    assert account["app_metadata"]["heatadapt_roles"] == ["artifact_approver", "artifact_reviewer"]
+    assert calls[-1][0] == "PUT"
+    assert (tmp_path / "reviewer_roles.jsonl").is_file()
+
+    listing = client.get(
+        "/api/v1/admin/reviewer-accounts?page=1&per_page=100",
+        headers={"Authorization": "Bearer platform-admin-session"},
+    )
+    assert listing.status_code == 200
+    assert listing.json()["accounts"][0]["roles"] == ["artifact_approver", "artifact_reviewer"]
+
+    audit = client.get(
+        "/api/v1/admin/reviewer-role-audit",
+        headers={"Authorization": "Bearer platform-admin-session"},
+    )
+    assert audit.status_code == 200
+    assert audit.json()["verified"] is True
+    assert audit.json()["event_count"] == 1
+
+
+def test_reviewer_admin_rejects_self_role_change(monkeypatch) -> None:
+    from heatadapt import api as api_module
+
+    subject = "77777777-7777-4777-8777-777777777777"
+    monkeypatch.setattr(
+        api_module, "_require_platform_admin",
+        lambda authorization: {"subject": subject, "roles": ["platform_admin"]},
+    )
+    response = client.put(
+        f"/api/v1/admin/reviewer-accounts/{subject}/roles",
+        json={"roles": ["artifact_approver"]},
+        headers={"Authorization": "Bearer platform-admin-session"},
+    )
+    assert response.status_code == 409
+
+
+def test_reviewer_admin_requires_platform_admin(monkeypatch) -> None:
+    from heatadapt import api as api_module
+
+    def deny(authorization):
+        raise HTTPException(status_code=403, detail="Platform administrator role required")
+
+    monkeypatch.setattr(api_module, "_require_platform_admin", deny)
+    response = client.get(
+        "/api/v1/admin/reviewer-accounts",
+        headers={"Authorization": "Bearer ordinary-user-session"},
+    )
+    assert response.status_code == 403
+
+
+def test_reviewer_role_audit_detects_tampering(monkeypatch, tmp_path) -> None:
+    from heatadapt import api as api_module
+
+    monkeypatch.setattr(
+        api_module, "_require_platform_admin",
+        lambda authorization: {"subject": "88888888-8888-4888-8888-888888888888", "roles": ["platform_admin"]},
+    )
+    audit_path = tmp_path / "reviewer_roles.jsonl"
+    audit_path.write_text(json.dumps({
+        "schema_version": "1.0",
+        "changed_at_utc": "2026-12-21T10:00:00+00:00",
+        "actor_subject": "88888888-8888-4888-8888-888888888888",
+        "target_subject": "99999999-9999-4999-8999-999999999999",
+        "previous_roles": [],
+        "new_roles": ["artifact_reviewer"],
+        "previous_event_sha256": None,
+        "event_sha256": "0" * 64,
+    }) + "\n", encoding="utf-8")
+    monkeypatch.setattr(api_module, "ADMIN_ROLE_AUDIT_PATH", audit_path)
+
+    response = client.get(
+        "/api/v1/admin/reviewer-role-audit",
+        headers={"Authorization": "Bearer platform-admin-session"},
+    )
+    assert response.status_code == 200
+    assert response.json()["verified"] is False
+    assert response.json()["invalid_event_version"] == 1
+
+
+
+def test_supabase_identity_recognizes_platform_admin_only_from_app_metadata(monkeypatch) -> None:
+    from heatadapt.api import _supabase_identity_from_authorization
+
+    monkeypatch.setenv("HEATADAPT_SUPABASE_URL", "https://uhi-test.supabase.co")
+    monkeypatch.setenv("HEATADAPT_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "app_metadata": {"heatadapt_roles": ["platform_admin"]},
+                "user_metadata": {"heatadapt_roles": []},
+            }).encode("utf-8")
+
+    monkeypatch.setattr("heatadapt.api.urlopen", lambda request, timeout: FakeResponse())
+    identity = _supabase_identity_from_authorization("Bearer verified-admin-session")
+    assert identity == {
+        "subject": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "roles": ["platform_admin"],
+    }
+

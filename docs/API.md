@@ -21,7 +21,9 @@ The local service listens on `http://127.0.0.1:8000`. Interactive API documentat
 | GET | `/api/v1/project` | Project identity and scientific notice |
 | GET | `/api/v1/datasets` | Full dataset provenance register |
 | GET | `/api/v1/data-readiness` | Acquisition-status summary and source-level readiness notes |
-| GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON |
+| GET | `/api/v1/boundary` | Provisional ward boundary metadata and validated GeoJSON | 
+| GET | `/api/v1/analytical-screening` | Published analytical screening records after report and active-boundary provenance checks | 
+| GET | `/api/v1/analytical-screening.csv` | Download the same validated records as a CSV file |
 | GET | `/api/v1/interventions` | Generic intervention reference catalogue with planning, lifecycle, equity and evidence considerations |
 | POST | `/api/v1/scenarios/rank-sensitivity` | Compare rankings across at least two user-defined weight scenarios |
 
@@ -37,11 +39,24 @@ The endpoint returns one of three explicit states:
 
 A successful structural check does not certify administrative authority, positional accuracy, topology or completeness. The World Bank city extent is a provisional study boundary derived from a 2016 source dataset published in 2018. It is not a legally authoritative or current administrative boundary. Compare it with current Blantyre City Council and National Statistical Office records before policy-facing use.
 
+## Analytical screening publication
+See [the analytical screening workflow](ANALYTICAL_SCREENING_WORKFLOW.md) for the compiler command, required inputs, persistent-storage configuration and interpretation gates.
+
+The read-only endpoint `GET /api/v1/analytical-screening` serves a compiled `planning_area_analytical_screening_dataset` JSON report. It does not run geospatial processing during an HTTP request.
+
+The default report path is `data/processed/planning_area_analytical_screening.json`. Set `HEATADAPT_ANALYTICAL_SCREENING_PATH` to the deployed report path. The report must declare `geographic_unit=planning_area` and `ward_equivalence_confirmed=false`. It includes its area identifier field, records, limitations, SHA-256 provenance for the grid, boundary, population raster, population sidecar, LST raster, LST sidecar and LST coverage raster, plus the full spatial readiness assessment when present. The readiness assessment records exact raster-grid compatibility and per-area valid-cell support; it is a technical screening, not source-authority approval.
+
+Before returning the report, the API validates the report structure, area count, unique area identifiers and required checksum formats. It also compares the report's boundary SHA-256 with the currently configured `HEATADAPT_BOUNDARY_GEOJSON` file. A stale boundary version returns HTTP 409. A missing report or boundary returns HTTP 503. A malformed report returns HTTP 422.
+
+For deployment, store the report and matching boundary on a persistent mounted volume. Do not rely on an ephemeral application filesystem. The endpoint remains unavailable until a compiled report exists and matches the active boundary. The frontend planning-area profiles workspace displays population and LST fields only when the endpoint returns a validated record. Missing values remain labelled as unavailable.
+
+The CSV endpoint applies the same report and boundary checks. Null values appear as empty CSV cells; use the JSON endpoint when explicit null values are required. The endpoint does not certify source authority, validate the original raster bytes at request time, or approve the indicators for policy use. The report's `ready_for_review` state is not scientific approval. Population values are modelled estimates and Landsat values are satellite land-surface temperature.
+
 ## Data semantics
 
 Catalogue status describes source acquisition and review state. A downloaded dataset is not automatically verified, authoritative, complete, or suitable for a specific analysis. The readiness endpoint preserves that distinction.
 
-The service does not return heat measurements, population totals, ward rankings, cooling benefits, or health outcomes. Those endpoints will be added only after reproducible processing and validation workflows produce the required outputs.
+When a compiled screening report is published, the API returns descriptive area-level raster summaries and their provenance. It does not calculate city-wide population totals, census-ward rankings, cooling benefits or health outcomes.
 
 ## CORS
 
@@ -392,3 +407,144 @@ Cancel a pending CSV preview with `POST /api/v1/monitoring-imports/{batch_id}/ca
 
 
 A pending import preview is returned with status `superseded` when its captured `preview.plan_version` no longer matches the current monitoring plan version. This state is derived at read time and retained in frozen audit snapshots. Committing a superseded preview returns HTTP 409; upload a new preview against the current plan version.
+
+
+## Satellite vegetation indicators
+
+`GET /api/v1/vegetation-indicators` returns a separately compiled Sentinel-2 planning-area NDVI summary. The default report path is `data/processed/sentinel2_planning_area_ndvi_summary.json`; override it with `HEATADAPT_VEGETATION_INDICATORS_PATH`.
+
+The API validates report type, schema version, record count, unique planning-area IDs, NDVI statistic ranges, source checksum formats and the active boundary checksum. Missing reports return 503, stale boundary versions return 409, and malformed reports return 422. The map uses `ndvi_mean` as an optional relative-colour layer and shows the source scene identifier and acquisition date where available.
+
+NDVI remains a spectral greenness indicator, not canopy, shade, biomass or cooling. It is not merged into the LST or population screening report. Outputs remain review-required.
+
+
+## ESA WorldCover planning-area indicators
+
+`GET /api/v1/worldcover-indicators` returns the ESA WorldCover 2021 v200 class-area summary. The default report path is `data/processed/worldcover_planning_area_summary.json`; override it with `HEATADAPT_WORLDCOVER_INDICATORS_PATH`.
+
+The API checks the 2021 v200 product declaration, all 11 class codes, unique planning-area identifiers, class area and fraction ranges, fraction totals, provenance hash formats and the active boundary checksum. Missing report returns 503, stale boundary returns 409 and malformed report returns 422. The map offers a separate layer for each class.
+
+Class fractions describe the valid classified pixel area in a provisional planning polygon. They do not represent verified current ground conditions or local classification accuracy.
+
+
+The matching long-form CSV export is available at `GET /api/v1/worldcover-indicators.csv`. It emits one row per planning area and class, includes product edition, area, fraction, valid-pixel support and status, and returns ESA attribution and CC BY 4.0 headers. Formula-like planning-area identifiers are escaped for spreadsheet use.
+
+
+The matching NDVI CSV export is available at `GET /api/v1/vegetation-indicators.csv`. It includes mean, median, p10 and p90 NDVI, valid-pixel counts and fractions, scene ID, acquisition time and boundary checksum. Formula-like planning-area identifiers are escaped for spreadsheet use. Response headers identify Sentinel-2 Level-2A and state the index interpretation limit.
+
+The WorldCover route `GET /api/v1/worldcover-indicators` validates the 2021 v200 class legend, per-area pixel support, class-area totals and fractions, boundary checksum, boundary metadata checksum, and the planning-area checksum registered in the active boundary sidecar. A report tied to a different planning-area geometry version returns 409. A boundary sidecar without a registered planning-area checksum returns 503. The companion `GET /api/v1/worldcover-indicators.csv` returns one row per planning area and class with ESA attribution and CC BY 4.0 licence headers.
+
+
+The vegetation routes `GET /api/v1/vegetation-indicators` and `GET /api/v1/vegetation-indicators.csv` publish Sentinel-2 planning-area NDVI summaries. The JSON route checks the NDVI and processing-report hashes, planning-area and planning-area-sidecar hashes, boundary hash and boundary-sidecar hash. It compares the report's planning-area checksum and boundary metadata checksum with the active boundary sidecar. Stale boundary or planning-area versions return 409; missing boundary or planning-area registration returns 503; malformed report or sidecar metadata returns 422. The CSV includes per-area NDVI statistics, valid-pixel support, scene ID, acquisition timestamp and boundary checksum, with spreadsheet-formula protection for area identifiers.
+
+
+The cross-indicator evidence alignment workbench reads the existing analytical-screening, WorldCover, Sentinel-2 vegetation and OSM indicator endpoints independently. It reports publication/validation state and checks planning-area identifiers and geometry checksums across available reports. It does not create a new composite score or merge indicator values. A failed or missing report is shown separately. Exact identifier and geometry agreement establishes join compatibility only; it does not establish temporal, resolution or scientific comparability.
+
+
+### Source acquisition provenance
+
+`GET /api/v1/source-provenance` returns one lineage record for every dataset in the source catalogue. Each item includes catalogue acquisition status, provenance completeness, source version, timezone-aware acquisition time, source SHA-256, artifact reference, validation status, validation-report SHA-256, reviewer details and outstanding fields.
+
+The response distinguishes `not_recorded`, `partial` and `complete`. Completeness requires explicit acquisition, integrity, validation and review metadata. The endpoint does not infer a download from a catalogue status and does not verify artifact bytes at request time.
+
+The manifest is `data/source_provenance.json`. Its initial `records` array is empty until an acquisition and review event has been documented. Invalid schema, duplicate or unknown dataset IDs, unsafe artifact references, invalid hashes and incomplete passed-validation metadata are rejected.
+
+
+### File-aware GeoJSON intake integrity
+
+`POST /api/v1/data-intake/geojson` requires a publisher-declared `source_version` in addition to the file, dataset ID, source/custodian, HTTPS source URL, licence and intended use. The API inspects the actual GeoJSON bytes, computes SHA-256, verifies the digest again from a temporary stored copy, and records the version declaration in the intake manifest.
+
+`GET /api/v1/data-intake/geojson` recomputes the stored artifact checksum and returns `integrity_status` as `stored_bytes_match`, `stored_file_missing` or `stored_bytes_mismatch`. The upload response's `stored_bytes_verified` confirms the immediate stored-copy check.
+
+These checks establish byte consistency against the intake manifest only. Uploads remain pending review, do not promote the catalogue and are not authorised for analysis.
+
+
+## Raster and tabular artifact intake
+
+- `POST /api/v1/data-intake/artifacts`: accepts multipart CSV or GeoTIFF uploads up to 50 MiB. Required fields: `file`, `dataset_id`, `source_name`, HTTPS `source_url`, `licence`, `source_version` and `intended_use`.
+- `GET /api/v1/data-intake/artifacts`: returns the persisted inventory and recomputed stored-byte integrity status.
+- Optional `profile`: `generic`, `worldpop_population_raster`, `worldpop_population_table`, `landsat_lst_raster` or `landsat_scene_table`.
+- Profile-specific form fields include `source_product`, `data_year`, `spatial_resolution`, `raster_variable`, `band_asset`, `units`, `nodata_value`, `boundary_sha256`, `population_type`, `scene_id`, `acquired_at`, `platform`, `qa_assets` and `stac_collection`.
+
+The response contains the structural inspection, profile report, blocking issues and unverified uploader declarations. TIFF profile metadata remains unverified until inspected by the raster-processing workflow. These endpoints do not publish files to the catalogue.
+
+
+### File-aware raster and tabular intake
+
+- `POST /api/v1/data-intake/artifacts`: accepts multipart CSV or GeoTIFF uploads, source provenance, a validation profile and profile-specific declarations. Maximum upload size is 50 MiB.
+- `GET /api/v1/data-intake/artifacts`: returns stored manifests, profile reports, and recomputed stored-byte integrity status.
+
+Supported profiles:
+- `generic`
+- `worldpop_population_raster`
+- `worldpop_population_table`
+- `landsat_lst_raster`
+- `landsat_scene_table`
+- `sentinel2_ndvi_raster`
+- `sentinel2_ndvi_table`
+- `worldcover_class_raster`
+- `worldcover_class_table`
+
+Profile reports separate file-derived metadata checks from uploader declarations. GeoTIFF inspection reads dimensions, CRS, affine transform, band count and types, bounds, resolution, NoData, scale, offset, units and selected identity tags. It does not read pixel values. Profile-specific raster checks compare selected file metadata with declared requirements. A `review_required` result is not an approval and does not promote the dataset catalogue. See `DATA_INTAKE_AND_QUALITY.md` for required fields and scientific limitations.
+
+
+### GeoTIFF metadata fields and limits
+
+The API install extra includes Rasterio. GeoTIFF metadata is read in memory and stored in the artifact inspection report. Reported fields include driver, dimensions, band count, data types, CRS, projected units, bounds, affine transform, resolution, NoData, scale, offset, band descriptions and units, selected identity tags and total grid-cell count.
+
+Raster profile checks include:
+- WorldPop: one numeric band, projected metre CRS, finite non-degenerate transform, declared 100 m or 1 km resolution within 5%, and declared NoData agreement.
+- Landsat LST: one derived surface-temperature band, projected metre CRS and finite non-degenerate transform.
+- Sentinel-2 NDVI: one floating-point NDVI band, projected metre CRS and finite non-degenerate transform.
+- ESA WorldCover: one integer classification band, projected metre CRS, finite non-degenerate transform and 10 m resolution within 0.5 m.
+
+The endpoint does not read pixel blocks. It does not validate raster values, calibration, QA mask application, source authenticity, scene-to-band identity, boundary overlap or grid alignment against an approved study boundary. Metadata checks are screening checks, not scientific validation.
+
+
+Raster-profile uploads also compare the declared boundary SHA-256 with the active validated boundary file. The API transforms boundary geometries into the raster CRS and rasterizes the boundary in bounded windows, counts pixel centres inside the polygon and reports the fraction covered by the raster extent. Coverage below 99% places the profile on hold. Raster profiles require a north-up, unrotated, square-pixel grid. Product-specific resolution checks screen WorldPop, Landsat LST, Sentinel-2 NDVI and ESA WorldCover grids. Extent overlap is not pixel-level coverage or proof of exact alignment with other datasets.
+
+
+Raster-profile validation also reads band 1 values only for pixel centres inside the active study boundary. The report includes valid-data, NoData and non-finite pixel counts, observed minimum and maximum, and profile-specific domain checks: non-negative WorldPop values, NDVI within -1 to 1, official WorldCover class codes, and broad Celsius/Kelvin bounds for Landsat LST. The scan uses bounded windows. It does not validate all bands, calibration, QA masks, source identity or scientific suitability. Generic TIFF intake remains metadata-only.
+
+
+### Cross-dataset raster grid compatibility
+
+On dataset-specific raster upload, the API compares the candidate raster with up to 25 existing raster artifacts. Reference artifacts must have checksum-matching stored bytes and a passed active-boundary checksum check matching the candidate boundary. The response field `grid_compatibility` contains comparison count, excluded-reference count, per-dataset CRS, resolution, affine transform, status and preparation action.
+
+Statuses are `grid_aligned`, `resampling_required`, `origin_mismatch`, `reprojection_required`, and explicit holds for missing or invalid grid metadata. The comparison does not modify data, perform reprojection/resampling, or establish scientific comparability. No matching verified reference is reported explicitly rather than inferred.
+
+
+### Raster grid and valid-data support comparison
+
+The artifact upload response includes `grid_compatibility` for eligible raster candidates. When a checksum-verified reference raster shares the candidate's validated study-boundary checksum and the grids align with overlapping extents, the API adds `validity_support`. This bounded band-1 comparison reports total overlap cells, valid cells per raster, jointly valid and either-valid cells, shared-valid fraction, and Jaccard valid-mask overlap. It is limited to 20 million overlap cells and reads in 512-row chunks.
+
+No pixel values are compared, resampled or combined. Different grids and non-overlapping extents do not receive mask metrics. Matching mask support does not establish scientific comparability.
+
+
+Raster grid comparison responses include a `validation_evidence` snapshot for each eligible reference. The snapshot captures both artifact hashes, declared source versions, profile screening states and checks, the active-boundary checksum, grid disposition, valid-data support summary and capture timestamp. A canonical JSON SHA-256 digest identifies the captured snapshot content. The status is `screening_evidence_only` and `approval_granted` is false. This is not a digital signature, independent review, source-authenticity check or scientific approval.
+
+
+### Raster comparison reviewer decisions
+
+- `GET /api/v1/data-intake/artifacts/{dataset_id}/reviews`: retrieve and verify the append-only reviewer event history.
+- `POST /api/v1/data-intake/artifacts/{dataset_id}/reviews`: append a decision tied to the exact evidence and candidate-file SHA-256 values. Required JSON fields: `reviewer`, `disposition`, `reason`, `evidence_sha256`, `candidate_sha256`, and `expected_version`.
+
+Allowed dispositions are `approve_screening_evidence`, `reject_screening_evidence` and `request_revision`. Stale versions, altered/missing files, stale evidence and approval attempts against held profiles return conflict responses. The history includes a chained event hash and supports integrity verification. Reviewer names remain caller-supplied, not authenticated. These decisions do not grant scientific approval or promote the dataset catalogue.
+
+
+## Artifact intake reviewer authentication
+
+The artifact upload and reviewer-decision endpoints accept a Supabase access token in the `Authorization: Bearer` header. The API validates the token against the configured Supabase Auth `/auth/v1/user` endpoint. The verified Supabase user UUID is stored as the submitter or reviewer identity.
+
+Reviewer permissions are read only from `app_metadata.heatadapt_roles`. Supported values are `artifact_reviewer` and `artifact_approver`. The API ignores `user_metadata` for authorization. Uploads without a valid access token remain possible for compatibility but are recorded without a verified submitter and cannot enter the reviewer workflow.
+
+Configure `HEATADAPT_SUPABASE_URL` and `HEATADAPT_SUPABASE_PUBLISHABLE_KEY` on the API service. The publishable key is not a service-role credential. Never configure a service-role key in the browser.
+
+
+## Reviewer role administration
+
+- `GET /api/v1/admin/reviewer-accounts?page=1&per_page=100`: list Supabase accounts and current artifact-review roles. Requires a verified platform administrator.
+- `PUT /api/v1/admin/reviewer-accounts/{user_id}/roles`: assign `artifact_reviewer`, `artifact_approver`, both, or an empty list to revoke all artifact-review roles. Requires a verified platform administrator. The caller cannot change their own artifact-review roles.
+- `GET /api/v1/admin/reviewer-role-audit`: verify and retrieve the role-change hash chain. Requires a verified platform administrator.
+
+The backend requires `HEATADAPT_SUPABASE_SERVICE_ROLE_KEY` for Auth Admin API calls. This key is server-only. The API preserves unrelated `app_metadata` values and writes role changes to a local hash-chained JSONL audit file. The audit file is not immutable or multi-worker safe; production deployment requires durable transactional storage.

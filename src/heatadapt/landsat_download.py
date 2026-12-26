@@ -15,9 +15,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
-REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat", "qa")
+REQUIRED_ASSETS = ("lwir11", "qa_pixel", "qa_radsat", "qa", "mtl.json")
 
-ASSET_FILENAMES = {"qa": "st_qa.tif"}
+ASSET_FILENAMES = {"qa": "st_qa.tif", "mtl.json": "mtl.json"}
 
 
 def _unsigned_href(href: str) -> str:
@@ -28,6 +28,14 @@ def _unsigned_href(href: str) -> str:
 
 def _is_tiff(payload: bytes) -> bool:
     return payload.startswith((b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"))
+
+
+def _progress(message: str) -> None:
+    """Write optional progress without failing a download if the output pipe closes."""
+    try:
+        print(message, file=sys.stderr, flush=True)
+    except BrokenPipeError:
+        pass
 
 
 def download_landsat_scene_assets(
@@ -84,38 +92,86 @@ def download_landsat_scene_assets(
             raise ValueError(f"Asset {key!r} must use an HTTPS URL")
         signed_href = planetary_computer.sign(source_href)
         request = Request(signed_href, headers={"User-Agent": "urban-heat-intelligence/0.1"})
-        try:
-            with urlopen(request, timeout=timeout_seconds) as response:
-                payload = response.read()
-                content_type = response.headers.get("Content-Type")
-        except HTTPError as exc:
-            raise RuntimeError(f"Download failed for asset {key!r}: HTTP {exc.code}") from exc
-        except (URLError, TimeoutError, OSError) as exc:
-            raise RuntimeError(f"Download failed for asset {key!r}: {exc}") from exc
-        if not _is_tiff(payload):
-            raise ValueError(f"Asset {key!r} did not return a valid TIFF signature")
-
         filename = ASSET_FILENAMES.get(key, f"{key}.tif")
         target = destination / filename
         if target.exists() and not force:
             raise FileExistsError(f"Asset already exists: {target}")
-        digest = hashlib.sha256(payload).hexdigest()
+
         file_descriptor, temporary_name = tempfile.mkstemp(
             prefix=f".{key}.", suffix=".tmp", dir=destination
         )
+        os.close(file_descriptor)
+        digest = hashlib.sha256()
+        bytes_downloaded = 0
+        signature = b""
+        content_type = None
+        expected_bytes = None
         try:
-            with os.fdopen(file_descriptor, "wb") as temporary_file:
-                temporary_file.write(payload)
-                temporary_file.flush()
-                os.fsync(temporary_file.fileno())
+            try:
+                with urlopen(request, timeout=timeout_seconds) as response:
+                    content_type = response.headers.get("Content-Type")
+                    content_length = response.headers.get("Content-Length")
+                    if content_length and content_length.isdigit():
+                        expected_bytes = int(content_length)
+                    print(
+                        f"Downloading {key} for {scene_id} "
+                        f"({expected_bytes:,} bytes expected)" if expected_bytes is not None
+                        else f"Downloading {key} for {scene_id} (size unknown)",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    with open(temporary_name, "wb") as temporary_file:
+                        while True:
+                            chunk = response.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            if len(signature) < 4:
+                                signature += chunk[: 4 - len(signature)]
+                            temporary_file.write(chunk)
+                            digest.update(chunk)
+                            bytes_downloaded += len(chunk)
+                            if expected_bytes:
+                                _progress(
+                                    f"  {key}: {bytes_downloaded:,}/{expected_bytes:,} bytes "
+                                    f"({bytes_downloaded / expected_bytes:.0%})"
+                                )
+                            else:
+                                _progress(
+                                    f"  {key}: {bytes_downloaded:,} bytes received"
+                                )
+                        temporary_file.flush()
+                        os.fsync(temporary_file.fileno())
+            except HTTPError as exc:
+                raise RuntimeError(f"Download failed for asset {key!r}: HTTP {exc.code}") from exc
+            except (URLError, TimeoutError, OSError) as exc:
+                raise RuntimeError(f"Download failed for asset {key!r}: {exc}") from exc
+
+            if key == "mtl.json":
+                try:
+                    mtl_document = json.loads(
+                        Path(temporary_name).read_text(encoding="utf-8")
+                    )
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise ValueError(
+                        "Asset 'mtl.json' did not return valid UTF-8 JSON"
+                    ) from exc
+                if not isinstance(mtl_document, dict):
+                    raise ValueError("Asset 'mtl.json' must contain a JSON object")
+            elif not _is_tiff(signature):
+                raise ValueError(f"Asset {key!r} did not return a valid TIFF signature")
+
             os.replace(temporary_name, target)
         finally:
             if os.path.exists(temporary_name):
                 os.unlink(temporary_name)
+
+        _progress(
+            f"Finished {key}: {bytes_downloaded:,} bytes, SHA-256 {digest.hexdigest()}"
+        )
         downloaded[key] = {
             "file": filename,
-            "bytes": len(payload),
-            "sha256": digest,
+            "bytes": bytes_downloaded,
+            "sha256": digest.hexdigest(),
             "content_type": content_type,
             "source_url": _unsigned_href(source_href),
         }
@@ -173,7 +229,7 @@ def main() -> int:
         "--assets",
         nargs="+",
         default=list(REQUIRED_ASSETS),
-        help="STAC asset keys to download (default: lwir11 qa_pixel qa_radsat qa; qa is saved as st_qa.tif)",
+        help="STAC asset keys to download (default: lwir11 qa_pixel qa_radsat qa mtl.json; qa is saved as st_qa.tif)",
     )
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument("--force", action="store_true")

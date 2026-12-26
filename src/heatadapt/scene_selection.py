@@ -10,7 +10,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from heatadapt.stac import SceneRecord, select_comparable_scenes
+from heatadapt.stac import (
+    SceneRecord,
+    infer_landsat_processing_level,
+    select_comparable_scenes,
+)
 
 
 def _scene_record(value: Any, index: int) -> SceneRecord:
@@ -31,7 +35,10 @@ def _scene_record(value: Any, index: int) -> SceneRecord:
         instruments=tuple(value.get("instruments") or ()),
         assets={str(key): str(href) for key, href in assets.items()},
         geometry=value.get("geometry"),
-        processing_level=value.get("processing_level"),
+        processing_level=(
+            value.get("processing_level")
+            or infer_landsat_processing_level(str(value["item_id"]))
+        ),
         epsg=value.get("epsg"),
         ground_sample_distance_meters=value.get("ground_sample_distance_meters"),
         bbox=tuple(value["bbox"]) if isinstance(value.get("bbox"), list) else None,

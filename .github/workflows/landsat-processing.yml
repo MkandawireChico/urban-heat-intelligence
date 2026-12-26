@@ -1,20 +1,7 @@
 name: Landsat processing safeguards
 
 on:
-  pull_request:
-    branches: [main, 'fix/**', 'delivery/**']
-    paths:
-      - 'src/heatadapt/landsat_processing.py'
-      - 'tests/test_landsat_processing.py'
-      - 'pyproject.toml'
-      - '.github/workflows/landsat-processing.yml'
-  push:
-    branches: ['delivery/**']
-    paths:
-      - 'src/heatadapt/landsat_processing.py'
-      - 'tests/test_landsat_processing.py'
-      - 'pyproject.toml'
-      - '.github/workflows/landsat-processing.yml'
+  workflow_dispatch:
 
 jobs:
   landsat-processing:

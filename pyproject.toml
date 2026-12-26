@@ -13,14 +13,29 @@ authors = [{ name = "Urban Heat Intelligence contributors" }]
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.10", "fastapi>=0.115,<1", "httpx>=0.27,<1", "uvicorn>=0.30,<1", "jsonschema>=4.22,<5", "types-jsonschema>=4.22", "python-multipart>=0.0.20,<1", "reportlab>=4.2,<5", "psycopg[binary]>=3.2,<4"]
+dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.10", "fastapi>=0.115,<1", "httpx>=0.27,<1", "uvicorn>=0.30,<1", "jsonschema>=4.22,<5", "types-jsonschema>=4.22", "python-multipart>=0.0.20,<1", "reportlab>=4.2,<5", "psycopg[binary]>=3.2,<4", "rasterio>=1.4.4,<1.5"]
 geo = ["geopandas>=1.1,<1.3", "numpy>=2.0,<3", "planetary-computer>=1.0,<2", "pystac-client>=0.8,<0.10", "rasterio>=1.4.4,<1.5"]
-api = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "jsonschema>=4.22,<5", "python-multipart>=0.0.20,<1", "reportlab>=4.2,<5", "psycopg[binary]>=3.2,<4"]
+api = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "jsonschema>=4.22,<5", "python-multipart>=0.0.20,<1", "reportlab>=4.2,<5", "psycopg[binary]>=3.2,<4", "rasterio>=1.4.4,<1.5"]
 
 [project.scripts]
 heatadapt-validate = "heatadapt.validation:main"
 heatadapt-prepare-boundary = "heatadapt.boundary:main"
 heatadapt-data-intake = "heatadapt.data_intake:main"
+heatadapt-acquire-residential-locations = "heatadapt.residential_locations:main"
+heatadapt-review-residential-geography = "heatadapt.residential_geography:main"
+heatadapt-discover-masdap = "heatadapt.masdap_catalogue:main"
+heatadapt-discover-sentinel2 = "heatadapt.sentinel2:main"
+heatadapt-download-sentinel2 = "heatadapt.sentinel2_download:main"
+heatadapt-process-sentinel2-ndvi = "heatadapt.sentinel2_processing:main"
+heatadapt-compile-sentinel2-ndvi = "heatadapt.sentinel2_zonal:main"
+heatadapt-discover-worldcover = "heatadapt.worldcover:main"
+heatadapt-download-worldcover = "heatadapt.worldcover_processing:download_main"
+heatadapt-clip-worldcover = "heatadapt.worldcover_processing:clip_main"
+heatadapt-compile-worldcover = "heatadapt.worldcover_processing:summary_main"
+heatadapt-acquire-osm-context = "heatadapt.osm_context:main"
+heatadapt-compile-osm-area-indicators = "heatadapt.osm_area_indicators:main"
+heatadapt-compile-integrated-dataset = "heatadapt.planning_area_integration:main"
+heatadapt-build-indicator-registry = "heatadapt.integrated_indicator_registry:main"
 heatadapt-download-landsat = "heatadapt.landsat_download:main"
 heatadapt-process-landsat = "heatadapt.landsat_processing:main"
 heatadapt-select-landsat-scenes = "heatadapt.scene_selection:main"
@@ -30,13 +45,14 @@ heatadapt-build-reviewed-landsat-composite = "heatadapt.landsat_composite:main"
 heatadapt-screen-population-weighted-lst = "heatadapt.population_screening:main"
 heatadapt-create-analysis-grid = "heatadapt.analysis_grid:main"
 heatadapt-assess-analysis-readiness = "heatadapt.analysis_readiness:main"
-heatadapt-compile-ward-dataset = "heatadapt.ward_dataset:main"
+heatadapt-compile-planning-area-dataset = "heatadapt.ward_dataset:main"
 heatadapt-compare-lst-periods = "heatadapt.temporal:main"
 heatadapt-trend-lst = "heatadapt.trend:main"
 heatadapt-summarise-lst-trends = "heatadapt.trend_zonal:main"
 heatadapt-compile-indicator-profile = "heatadapt.indicator_profile:main"
 heatadapt-review-indicators = "heatadapt.indicator_review:main"
 heatadapt-compare-indicator-profiles = "heatadapt.indicator_comparison:main"
+heatadapt-assess-indicator-readiness = "heatadapt.indicator_analytical_readiness:main"
 heatadapt-assess-intervention-feasibility = "heatadapt.feasibility:main"
 heatadapt-optimise-portfolios = "heatadapt.portfolio:main"
 heatadapt-stress-test-portfolios = "heatadapt.portfolio_stress:main"

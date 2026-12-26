@@ -17,7 +17,7 @@ All four rasters must have one band and exactly matching CRS, dimensions and aff
 - Converts ST_B10 digital numbers using Kelvin = DN × 0.00341802 + 149.
 - Converts Kelvin to degrees Celsius.
 - Masks fill, dilated cloud, cirrus, cloud, cloud shadow and snow using QA_PIXEL bits 0 through 5.
-- Masks Band 10 saturation using QA_RADSAT bit 9.
+- Masks dropped pixels using QA_RADSAT bit 9 and terrain-occluded pixels using bit 11. Neither flag represents Band 10 saturation.
 - Masks pixels where ST_QA × 0.01 K exceeds the configured uncertainty threshold.
 - Preserves the source raster grid and writes NoData as -9999.
 - Processes raster blocks to limit memory use.
@@ -55,3 +55,7 @@ The GeoTIFF contains one float32 band with tags identifying degrees Celsius and 
 - Keep raw scenes and derived rasters local. Do not commit them to the public repository.
 
 Review acquisition date, scene footprint, valid-pixel fraction, uncertainty threshold and seasonal comparability before temporal analysis or population-weighted screening.
+
+## QA_RADSAT bit interpretation
+
+For Landsat 8/9 Collection 2, QA_RADSAT bit 9 flags dropped pixels and bit 11 flags terrain occlusion. These are not Band 10 saturation flags. The processor excludes both flags. See the [USGS Landsat Collection 2 Quality Assessment Bands](https://www.usgs.gov/landsat-missions/landsat-collection-2-quality-assessment-bands).

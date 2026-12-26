@@ -11,9 +11,13 @@ def test_evidence_storage_cleanup_is_dry_run_by_default(tmp_path, monkeypatch):
     orphan = root / "objects" / "ab" / ("ab" * 32)
     orphan.parent.mkdir(parents=True)
     orphan.write_bytes(b"orphaned-content")
-    stale_temp = root / "objects" / "cd" / ".upload.tmp"
+    stale_temp = root / "objects" / "cd" / (
+        "." + ("cd" * 32) + "." + ("ab" * 16) + ".tmp"
+    )
     stale_temp.parent.mkdir(parents=True)
     stale_temp.write_bytes(b"partial")
+    unrelated_temp = root / "objects" / "cd" / ".operator-notes.tmp"
+    unrelated_temp.write_bytes(b"keep this file")
     old = (datetime.now(UTC) - timedelta(hours=30)).timestamp()
     import os
     os.utime(orphan, (old, old))
@@ -24,6 +28,11 @@ def test_evidence_storage_cleanup_is_dry_run_by_default(tmp_path, monkeypatch):
     assert report["candidate_count"] == 2
     assert report["removed_count"] == 0
     assert orphan.exists() and stale_temp.exists()
+    assert unrelated_temp.exists()
+    assert all(
+        item["storage_path"] != "objects/cd/.operator-notes.tmp"
+        for item in report["candidates"]
+    )
 
 
 def test_evidence_storage_cleanup_apply_removes_only_old_orphans(tmp_path, monkeypatch):
@@ -109,6 +118,46 @@ def test_evidence_backup_creation_and_verification(tmp_path, monkeypatch):
     verified = verify_evidence_backup(tmp_path / "backup")
     assert verified["status"] == "verified"
     assert verified["sqlite_integrity_check"] == "ok"
+
+
+def test_backup_verification_rejects_manifest_paths_outside_store(tmp_path, monkeypatch):
+    import json
+    import pytest
+    from heatadapt.monitoring_evidence import (
+        MonitoringEvidenceError, create_evidence_backup, verify_evidence_backup,
+    )
+
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "live-evidence"))
+    create_evidence_backup(tmp_path / "backup")
+    manifest_path = tmp_path / "backup" / "BACKUP-MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"].append({
+        "path": "operator-notes.txt", "sha256": "0" * 64, "byte_size": 0,
+    })
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(MonitoringEvidenceError, match="unsafe or invalid path"):
+        verify_evidence_backup(tmp_path / "backup")
+
+
+def test_backup_verification_requires_database_in_manifest(tmp_path, monkeypatch):
+    import json
+    from heatadapt.monitoring_evidence import create_evidence_backup, verify_evidence_backup
+
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "live-evidence"))
+    create_evidence_backup(tmp_path / "backup")
+    manifest_path = tmp_path / "backup" / "BACKUP-MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"] = [
+        item for item in manifest["files"] if item["path"] != "evidence.sqlite3"
+    ]
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    report = verify_evidence_backup(tmp_path / "backup")
+    assert report["status"] == "hold"
+    assert "evidence.sqlite3" in report["missing_files"]
 
 
 def test_evidence_backup_verification_detects_tampering_and_missing_files(
@@ -299,6 +348,40 @@ def test_backup_recovery_assessment_checks_objects_and_metadata_chains(tmp_path,
     assert report["recovery_summary"]["overall_status"] == "ready_for_staged_restore"
     assert report["recovery_summary"]["monitoring_link_status"] == "consistent"
 
+
+
+
+def test_backup_recovery_reports_unreferenced_object_files(tmp_path, monkeypatch):
+    from heatadapt.monitoring_evidence import (
+        assess_evidence_backup_recovery, create_evidence_backup,
+        restore_evidence_backup_to_staging,
+    )
+
+    root = tmp_path / "live-evidence"
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(root))
+    orphan = root / "objects" / "aa" / ("aa" * 32)
+    orphan.parent.mkdir(parents=True)
+    orphan.write_bytes(b"leftover object without metadata")
+
+    create_evidence_backup(tmp_path / "backup")
+    report = assess_evidence_backup_recovery(tmp_path / "backup")
+
+    assert report["status"] == "ready_for_staged_restore"
+    assert report["attachment_count"] == 0
+    assert report["unreferenced_object_files"] == [
+        "aa/" + ("aa" * 32)
+    ]
+    assert report["unreferenced_object_bytes"] == len(
+        b"leftover object without metadata"
+    )
+    assert report["recovery_summary"]["unreferenced_object_count"] == 1
+
+    restored = restore_evidence_backup_to_staging(
+        tmp_path / "backup", tmp_path / "staged-evidence",
+    )
+    assert restored["unreferenced_object_files"] == report["unreferenced_object_files"]
+    assert restored["unreferenced_object_bytes"] == report["unreferenced_object_bytes"]
+    assert restored["recovery_summary"]["unreferenced_object_count"] == 1
 
 
 def test_restore_rejects_database_missing_metadata_event_table_even_with_valid_backup_manifest(

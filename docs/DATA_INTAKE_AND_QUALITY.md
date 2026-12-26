@@ -4,6 +4,13 @@
 
 The intake pipeline separates source discovery, file acquisition, structural validation, quality screening and analytical approval. These are different states. A file being downloaded or having a well-formed checksum string does not establish that the file is authentic, authoritative, complete or suitable for a specific analysis.
 
+## Frontend response validation and assessment export
+
+The source-readiness dashboard validates the API response before showing counts. The listed source count must match the total, dataset identifiers must be unique, and the verified, downloaded, assessed and planned counts must reconcile with the corresponding records. These states describe acquisition and review progress; they do not independently establish source authority or analytical fitness.
+
+The unified quality workbench validates the compiled assessment envelope, check count, unique check identifiers, check status values, per-status totals, source-report SHA-256 digests and optional manifest digest. The JSON export includes the compiled report, export timestamp and a statement of its limits. The compiler aggregates reviewer-supplied attestations and does not inspect source files.
+
+
 ## Acquisition states
 
 | State | Meaning |
@@ -256,3 +263,169 @@ seven required attestations were supplied as passed and reviewed. It does not
 certify scientific validity, legal boundary authority, data licence compliance,
 or catalogue promotion. Preserve each original diagnostic report alongside
 the manifest and compiled report.
+
+
+### Intake storage integrity and source-version preservation
+
+The GeoJSON upload form now requires a publisher-declared source version or release identifier. The API stores this value alongside the original filename, source URL, licence declaration, intended use, acquisition timestamp and SHA-256 digest. A source version is a declaration supplied by the uploader; the API does not independently authenticate the publisher's release label.
+
+Before storage, the API computes SHA-256 from the uploaded bytes and inspects the GeoJSON content. It writes the artifact to a temporary file, recomputes the digest from the temporary stored bytes, and only then creates the content-addressed artifact and intake manifest. Exclusive file creation prevents a concurrent intake from silently replacing an existing artifact or dataset manifest.
+
+The intake inventory recomputes the digest of each stored artifact on every inventory request. It reports one of:
+- `stored_bytes_match`: current stored bytes match the manifest digest.
+- `stored_file_missing`: the manifest points to an absent artifact.
+- `stored_bytes_mismatch`: the stored bytes differ from the manifest digest.
+
+A matching digest verifies consistency with the upload-time manifest. It does not authenticate the original publisher or prove source authority, licence compliance, CRS correctness, topology or analytical suitability.
+
+Every upload remains `uploaded_pending_review`. Neither successful storage nor a matching checksum promotes the dataset catalogue or authorises analytical use. A separate controlled publication workflow must inspect the artifact, validate its intended use, preserve the validation report and obtain an authorised review before any catalogue status change. The current upload endpoint does not provide a publication or approval action.
+
+
+## File-aware CSV and raster artifact intake
+
+The data workspace accepts CSV and GeoTIFF candidates through:
+
+- `POST /api/v1/data-intake/artifacts` (multipart form data)
+- `GET /api/v1/data-intake/artifacts` (persisted inventory)
+
+Required provenance fields are dataset ID, source or custodian, HTTPS source URL, licence, source version and intended use. Uploads are limited to 50 MiB. Dataset IDs and content hashes are checked for duplicates. Original bytes are stored under a content-addressed filename in the dedicated `artifacts` intake directory. The API verifies the stored checksum before writing the manifest and recomputes stored-file checksums when listing the inventory.
+
+CSV inspection reads UTF-8 or UTF-8-BOM content and reports delimiter, headers, duplicate or empty header rejection, row count, blank rows, malformed row widths and blank cells. Malformed row widths produce a hold decision gate. Blank cells are reported without imputation.
+
+GeoTIFF intake currently checks the TIFF or BigTIFF container signature only. It does not parse raster dimensions, CRS, transform, bounds, bands, pixel type, scale/offset, NoData masks or cell values. A TIFF candidate therefore remains pending review and must pass the existing file-aware raster inspection workflow before analytical use.
+
+Neither intake path authenticates the publisher, establishes licence compliance, interprets units, validates geographic joins or promotes catalogue status. A matching checksum proves only that stored bytes match the inspected upload. Production use still requires authentication, role-based access, malware scanning, quotas, persistent storage, backup and retention controls.
+
+
+## Dataset-specific WorldPop and Landsat intake profiles
+
+The artifact intake endpoint accepts an optional `profile` value. The web intake form exposes five choices:
+
+| Profile | File | Checks |
+| --- | --- | --- |
+| `generic` | CSV or TIFF | Basic file structure only |
+| `worldpop_population_raster` | GeoTIFF | Product release, year, resolution, population variable, people-per-cell units, NoData declaration and source-boundary hash |
+| `worldpop_population_table` | CSV | Area-key and population columns, duplicate area IDs, missing key/value cells, numeric population values, finite values and non-negative values |
+| `landsat_lst_raster` | GeoTIFF | Collection/product, scene ID, acquisition date, platform, surface-temperature variable, declared units, QA asset declaration and source-boundary hash |
+| `landsat_scene_table` | CSV | Required STAC scene columns, unique non-empty item IDs, ISO acquisition dates and cloud-cover percentages between 0 and 100 |
+
+WorldPop raster declarations must identify Global2 R2025A, a supported year from 2015 to 2030, and 100 m or 1 km resolution. Population table profiles require a source population type declaration. Missing population values are reported as failures and are never converted to zero.
+
+The Landsat raster profile accepts declared units of scaled DN, Kelvin or degrees Celsius. The uploader must identify the STAC band asset as `lwir11` and list all three QA assets: `qa_pixel`, `qa_radsat` and `st_qa`. The declarations do not apply scaling or QA masks. The existing processing workflow uses the Collection 2 Level-2 ST_B10 surface-temperature asset, QA_PIXEL, QA_RADSAT and ST_QA. A raw band, processed LST output and uncertainty layer are different artifacts and must be identified correctly.
+
+Profile reports distinguish file-structure checks from declarations supplied by the uploader. A declaration is marked `declared_unverified`; the API does not independently inspect raster metadata. The current lightweight API runtime does not open uploaded TIFF pixels. CRS, dimensions, affine transform, pixel size, band count/type, scale and offset tags, masks, NoData semantics, grid alignment, spatial coverage and pixel QA still require the dedicated raster-processing environment and a versioned validation report.
+
+A profile status of `review_required` is not approval. A `hold` status blocks progression within the profile report when required declarations or structural checks fail. Neither status changes catalogue state. Do not use an uploaded file in a Blantyre analysis until the actual source, study-boundary compatibility, licence, product release and relevant scientific checks have been independently reviewed.
+
+
+### Sentinel-2 vegetation indicator profiles
+
+The file intake profiles now include Sentinel-2 NDVI raster and planning-area table candidates.
+
+- `sentinel2_ndvi_raster` requires a Sentinel-2 source declaration, scene ID, acquisition date, NDVI variable, B04 red asset, B08 near-infrared asset, SCL cloud-mask asset and source-boundary SHA-256.
+- `sentinel2_ndvi_table` requires planning-area IDs, mean, median, p10, p90, valid-pixel count, polygon-pixel count and valid fraction. Checks enforce unique non-empty area IDs, finite NDVI values within -1 to 1, ordered quantiles, non-negative pixel counts and valid-pixel counts no greater than polygon-pixel counts.
+- The table profile records the stated index definition `(B08-B04)/(B08+B04)` and SCL mask declaration.
+
+These are intake consistency checks. They do not establish that B04/B08 assets are from the same scene, that SCL classes were masked correctly, that reflectance scaling was applied, or that the raster is aligned to an approved Blantyre boundary. NDVI measures spectral greenness and is not canopy cover, shade, cooling, surface temperature or heat exposure.
+
+### ESA WorldCover profiles
+
+The intake profiles include the historical ESA WorldCover 2021 v200 classification.
+
+- `worldcover_class_raster` requires 2021, v200, 10 m resolution, categorical land-cover variable and the 11-class ESA scheme.
+- `worldcover_class_table` requires planning-area ID, class code/name, pixel count, area in km² and area fraction. Checks reject unsupported class codes, negative counts/areas, invalid fractions and duplicate area/class pairs.
+
+WorldCover 2021 v200 is a historical classification, not a current land-cover survey. A valid class code or summary table does not confirm local classification accuracy, current vegetation, canopy, shade or cooling. Pixel-area summaries require correct projection, boundary clipping, valid-pixel denominator and treatment of NoData. Raster metadata and pixel values remain uninspected by the lightweight intake endpoint.
+
+
+## GeoTIFF metadata inspection
+
+The artifact intake endpoint now opens TIFF uploads with Rasterio's in-memory reader. The API dependency profile installs Rasterio, so the inspection does not need to write a temporary raster copy. The 50 MiB upload limit remains in force. Intake rejects invalid raster dimensions, zero-band files, more than 64 bands, and rasters exceeding 250 million grid cells.
+
+The stored inspection report records:
+- Driver, width, height, band count and band data types.
+- CRS identifier, whether the CRS is projected, and projected linear units.
+- Bounds and six affine transform coefficients.
+- Pixel resolution in the raster CRS units.
+- Per-band NoData values, scale, offset, descriptions and units.
+- A small allowlist of source identity tags when present.
+- Explicit confirmation that pixel values were not inspected.
+
+Dataset profile checks compare selected metadata against declarations:
+- WorldPop raster: one band, numeric data, declared 100 m or 1 km resolution within 5%, and declared NoData agreement.
+- Landsat surface-temperature raster: one derived surface-temperature band.
+- Sentinel-2 NDVI raster: one floating-point NDVI band.
+- WorldCover raster: one integer classification band and 10 m resolution within 0.5 m.
+
+A mismatch places the profile on hold. Passing metadata checks does not prove correct source provenance, pixel values, calibration, mask application, boundary overlap, grid alignment or analytical suitability. CRS and resolution are expressed in the raster's own coordinate units. Geographic degree grids do not pass projected-metre checks. No pixel blocks are read and no values are rewritten.
+
+If Rasterio is unavailable in a runtime, generic TIFF intake records metadata inspection as unavailable. Dataset-specific raster profiles are held rather than treated as verified. The API install extra includes Rasterio to provide the supported inspection path.
+
+
+## Raster-to-boundary alignment screening
+
+Every dataset-specific raster intake now requires a validated active boundary. The API reads the configured boundary through the existing boundary validation path and hashes the exact active GeoJSON file. The uploaded raster declaration must carry the same boundary SHA-256. A missing boundary or checksum mismatch places the profile on hold.
+
+The API transforms validated WGS84 boundary geometries into the raster CRS and rasterizes the polygon geometry in bounded 512 by 512 windows. It counts pixel centres inside the actual study boundary and determines how many of those centres fall within the raster extent. The report records both counts, the coverage fraction and the overlap window. A profile is held when fewer than 99% of boundary pixel centres fall within the raster grid. The API also reads band 1 in the same bounded windows. Within the boundary, it counts valid, NoData and non-finite pixels and records the observed minimum and maximum. It screens WorldPop values for non-negative counts, Sentinel-2 NDVI for the -1 to 1 range, WorldCover for the 11 documented class codes, and Landsat LST against broad physical bounds when units are Celsius or Kelvin. At least one finite, non-NoData pixel must be present.
+
+Grid checks also require a finite, non-degenerate affine transform and a north-up, unrotated, square-pixel grid. Landsat LST and Sentinel-2 NDVI require projected metre grids and are screened against 30 m and 10 m resolution respectively. Native WorldPop and ESA WorldCover grids are allowed to use geographic CRS. For geographic grids, approximate horizontal and vertical pixel sizes in metres are calculated geodesically at the raster centre. WorldPop is compared with its declared 100 m or 1 km nominal resolution, and WorldCover with 10 m, using a 15% tolerance to account for geographic grid scale variation. Projected grids use tighter product-specific tolerances.
+
+The value checks read only band 1 cells whose centres fall inside the active boundary, using bounded 512 by 512 windows. They do not validate all bands, scale/offset calibration, QA masks, source scene identity, exact alignment with another dataset, or a valid ward/planning-area crosswalk. A valid-pixel count is not a measure of population or land area. These checks do not authorize administrative rankings or publication. Rasters remain pending independent review.
+
+
+## Cross-dataset raster grid compatibility
+
+When a dataset-specific raster is uploaded, the API compares its CRS and affine grid with up to 25 previously stored raster artifacts. A reference is eligible only when its stored bytes still match its SHA-256, its intake profile records a passed active-boundary checksum check, and the checksum matches the candidate's active study boundary.
+
+Comparison outcomes are deliberately distinct:
+
+- `grid_aligned`: equivalent CRS and pixel vectors, with origins separated by whole pixel offsets.
+- `resampling_required`: same CRS but different pixel vectors or pixel size.
+- `origin_mismatch`: same CRS and pixel vectors, but origins do not fall on the same pixel lattice.
+- `reprojection_required`: different CRSs.
+- `hold_*`: missing or invalid CRS/transform metadata.
+
+The result records both CRS values, pixel resolutions, affine transforms, origin offsets when relevant, and the next required preparation step. It also records raster dimensions, full bounds, and the intersection of the two raster extents. A matching pixel lattice with disjoint extents is reported separately as `grid_aligned_no_overlap`. The API does not reproject, resample, snap, aggregate or combine raster values. Different native resolutions are not treated as a failed source dataset; they require an explicit target grid and resampling method before cell-wise analysis.
+
+Grid alignment alone does not establish equivalent units, temporal comparability, matching NoData masks, calibration, pixel semantics or scientific validity. The comparison is a preparation gate, not permission to combine indicators.
+
+
+### Shared raster valid-data support
+
+For raster pairs with the same native pixel vectors, aligned origins and overlapping extents, intake also performs a bounded comparison of finite, non-NoData support. It reads band 1 in row chunks, with a 20-million-cell overlap ceiling. The report includes overlap pixel count, valid pixel counts for each raster, pixels valid in both, pixels valid in either, shared-valid fraction, and Jaccard overlap of valid masks.
+
+This comparison evaluates masks only. It never compares or combines pixel values. Different resolutions, CRSs, origin lattices or disjoint extents do not receive a mask comparison. A matching valid-data mask does not establish equivalent units, calibration, time periods, QA policy or scientific meaning.
+
+
+## Raster comparison validation evidence snapshots
+
+Each eligible cross-dataset raster comparison now includes a versioned validation-evidence snapshot. The snapshot records both artifact IDs and SHA-256 values, source-version declarations, profile screening states, active-boundary checksum, file-derived profile checks, grid-comparison disposition and valid-data support metrics when available. It includes a capture timestamp and a canonical JSON SHA-256 digest.
+
+The snapshot status is explicitly `screening_evidence_only`; `approval_granted` is always false. The digest detects later changes to the snapshot content but is not a digital signature, trusted timestamp, reviewer identity or proof of source authenticity. Profile checks and declarations remain screening evidence. A human reviewer must assess source authority, licence, temporal alignment, scientific suitability and intended analytical use before approval.
+
+
+## Reviewer sign-off for raster comparison evidence
+
+The artifact intake API provides an append-only reviewer-decision history for each uploaded dataset. Review actions require an active Supabase Auth access token verified against the project's Auth user endpoint:
+
+- `GET /api/v1/data-intake/artifacts/{dataset_id}/reviews` returns the ordered event history and verifies the event hash chain.
+- `POST /api/v1/data-intake/artifacts/{dataset_id}/reviews` records a decision against one exact stored comparison-evidence SHA-256 and candidate artifact SHA-256.
+- Decisions are `approve_screening_evidence`, `reject_screening_evidence` or `request_revision`. A reason and expected history version are required. The API derives the reviewer subject and roles from the verified Supabase user record, never from browser-supplied role fields.
+- `artifact_reviewer` accounts can reject evidence or request revision. `artifact_approver` accounts can approve, reject or request revision. Approval requires an approver role.
+- The uploader identity is captured from the verified Supabase user record when a session is present. Review actions are blocked for legacy or anonymous uploads without a verified submitter. The uploader cannot review their own artifact.
+- An approver must differ from the most recent reviewer of the same evidence snapshot. Stale review versions remain rejected.
+- A held profile cannot receive an approval disposition. Missing, changed or mismatched artifact bytes and stale evidence snapshots are rejected.
+- Each event records the authenticated subject, resolved roles, verified-identity flag, timestamp, decision, rationale, candidate/reference hashes, intended use, previous event hash and its own event hash. Event files are created exclusively and are not overwritten.
+- The expected-version check rejects stale submissions. The event chain detects altered, removed, reordered or inconsistent records.
+
+The browser signs in through the project's Supabase Auth service using the pinned `@supabase/supabase-js` client. The browser forwards the current Supabase access token to the API. The API calls the project's `/auth/v1/user` endpoint with the publishable key and bearer token on every protected upload or review request. It does not accept the old project-minted HS256 reviewer tokens.
+
+- Frontend configuration uses `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. The current project URL and publishable key are public client configuration, not service credentials.
+- Backend configuration uses `HEATADAPT_SUPABASE_URL` and `HEATADAPT_SUPABASE_PUBLISHABLE_KEY`. The API never uses a service-role key to verify an end-user session.
+- The API records the verified Supabase user UUID as the submitter or reviewer. It reads permissions only from `user.app_metadata.heatadapt_roles`, an array containing `artifact_reviewer` and/or `artifact_approver`. It ignores `user_metadata` for authorization.
+- Assign or revoke roles only through a trusted Supabase Auth administrative process. Never let the browser update `app_metadata` or grant its own roles. Do not add these roles to public user-editable profile fields.
+- The frontend stores the session in tab-scoped `sessionStorage`, refreshes access tokens through the Supabase SDK, and validates the restored account through Supabase Auth.
+- Auth verification calls the Auth user endpoint for each protected request. Invalid, expired, revoked or suspended sessions are rejected. If Supabase Auth is unavailable, the API fails closed.
+- The repository does not expose a service-role key or provide a self-service role-grant interface. An administrator must provision the account roles before reviewers can act.
+
+The hash chain is not a digital signature or trusted timestamp. Approval applies only to the identified screening-evidence snapshot and intended use. It does not approve scientific validity, certify source authority, promote the catalogue or authorize policy rankings. Durable transactional storage and operational key/session management remain production requirements.

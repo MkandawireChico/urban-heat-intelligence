@@ -810,19 +810,22 @@ def create_evidence_backup(destination: str | Path) -> dict[str, Any]:
     temporary.mkdir()
     connection = _connect()
     try:
-        # SQLite's online backup API must run before this connection starts a
-        # write transaction. Holding BEGIN IMMEDIATE during backup can cause
-        # the backup API to wait indefinitely for its own source lock.
+        # Finalize any schema initialization before taking the writer lock.
+        connection.commit()
+        # Reserve the evidence database for this complete snapshot window.
+        # A separate read connection performs the online backup while this
+        # connection prevents metadata writers and cleanup from changing the
+        # object inventory.
+        connection.execute("BEGIN IMMEDIATE")
         backup_db = temporary / "evidence.sqlite3"
+        snapshot_connection = sqlite3.connect(database, timeout=10)
         backup_connection = sqlite3.connect(backup_db)
         try:
-            connection.backup(backup_connection)
+            snapshot_connection.backup(backup_connection)
         finally:
             backup_connection.close()
+            snapshot_connection.close()
 
-        # Lock metadata writers and cleanup while the matching object store is
-        # copied. The database snapshot is already complete at this point.
-        connection.execute("BEGIN IMMEDIATE")
         objects = root / "objects"
         if objects.exists():
             shutil.copytree(objects, temporary / "objects", symlinks=True)
@@ -890,6 +893,21 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
         or not isinstance(manifest.get("files"), list)
     ):
         raise MonitoringEvidenceError("Backup manifest schema or backup type is invalid")
+    created_at = manifest.get("created_at")
+    if (
+        not isinstance(created_at, str)
+        or not created_at
+        or not isinstance(manifest.get("file_count"), int)
+        or isinstance(manifest.get("file_count"), bool)
+        or manifest.get("file_count") != len(manifest["files"])
+    ):
+        raise MonitoringEvidenceError("Backup manifest metadata is invalid")
+    try:
+        created_timestamp = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise MonitoringEvidenceError("Backup manifest creation time is invalid") from error
+    if created_timestamp.tzinfo is None or created_timestamp.utcoffset() is None:
+        raise MonitoringEvidenceError("Backup manifest creation time must include a timezone")
     expected: dict[str, dict[str, Any]] = {}
     for entry in manifest["files"]:
         if not isinstance(entry, dict):
@@ -900,6 +918,10 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
             or relative.startswith("/") or "\\\\" in relative
             or any(part in {"", ".", ".."} for part in relative.split("/"))
             or relative in expected
+            or not (
+                relative == "evidence.sqlite3"
+                or re.fullmatch(r"objects/[0-9a-f]{2}/[0-9a-f]{64}", relative)
+            )
             or not isinstance(entry.get("sha256"), str)
             or not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
             or not isinstance(entry.get("byte_size"), int)
@@ -917,6 +939,8 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
         if path.is_file() and path.name != "BACKUP-MANIFEST.json" and not path.is_symlink()
     }
     missing = sorted(set(expected) - actual)
+    if "evidence.sqlite3" not in expected:
+        missing.append("evidence.sqlite3")
     unexpected = sorted((actual - set(expected)) | set(symlinks))
     mismatches: list[dict[str, Any]] = []
     for relative in sorted(set(expected) & actual):
@@ -1178,6 +1202,8 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
         "orphan_metadata_event_attachments": [],
         "objects_intact": 0,
         "object_failures": [],
+        "unreferenced_object_files": [],
+        "unreferenced_object_bytes": 0,
     }
     if inventory["status"] != "verified":
         report["status"] = "hold"
@@ -1217,6 +1243,16 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
     orphan_ids = sorted(set(grouped) - row_ids)
     report["attachment_count"] = len(rows)
     report["orphan_metadata_event_attachments"] = orphan_ids
+    referenced_storage_keys = {row["storage_key"] for row in rows}
+    objects_root = root / "objects"
+    if objects_root.is_dir():
+        for object_path in sorted(objects_root.rglob("*")):
+            if object_path.is_symlink() or not object_path.is_file():
+                continue
+            storage_key = object_path.relative_to(objects_root).as_posix()
+            if storage_key not in referenced_storage_keys:
+                report["unreferenced_object_files"].append(storage_key)
+                report["unreferenced_object_bytes"] += object_path.stat().st_size
     for row in rows:
         chain_status = _metadata_chain_status(row, grouped.get(row["attachment_id"], []))
         if chain_status == "intact":
@@ -1268,6 +1304,8 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
         "attachment_count": report["attachment_count"],
         "attachment_objects_intact": report["objects_intact"],
         "attachment_metadata_chains_intact": report["metadata_chains_intact"],
+        "unreferenced_object_count": len(report["unreferenced_object_files"]),
+        "unreferenced_object_bytes": report["unreferenced_object_bytes"],
         "monitoring_link_status": report["observation_link_assessment"]["status"],
         "monitoring_plans_checked": report["observation_link_assessment"]["monitoring_plans_checked"],
         "monitoring_events_checked": report["observation_link_assessment"]["monitoring_events_checked"],
@@ -1279,6 +1317,7 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
         "The separate monitoring-plan database is read-only and is not included in the evidence backup.",
         "The monitoring snapshot digest identifies checked records and events; it is not a digital signature.",
         "The evidence backup and monitoring database snapshot are captured separately, not as one atomic cross-database transaction.",
+        "Unreferenced object files are reported separately. They are not required by an attachment record and should be reviewed before cleanup.",
         "Concurrent writes between the two captures can create timing differences; repeat assessment during a controlled write freeze before recovery.",
         "A ready status does not prove authenticity, off-site durability or application-level recovery.",
     ]
@@ -1358,6 +1397,18 @@ def restore_evidence_backup_to_staging(
             ).fetchall()
         finally:
             connection.close()
+        referenced_storage_keys = {row["storage_key"] for row in rows}
+        unreferenced_object_files: list[str] = []
+        unreferenced_object_bytes = 0
+        objects_root = temporary / "objects"
+        if objects_root.is_dir():
+            for object_path in sorted(objects_root.rglob("*")):
+                if object_path.is_symlink() or not object_path.is_file():
+                    continue
+                storage_key = object_path.relative_to(objects_root).as_posix()
+                if storage_key not in referenced_storage_keys:
+                    unreferenced_object_files.append(storage_key)
+                    unreferenced_object_bytes += object_path.stat().st_size
         events_by_attachment: dict[str, list[Any]] = {}
         for event in events:
             events_by_attachment.setdefault(event["attachment_id"], []).append(event)
@@ -1413,12 +1464,16 @@ def restore_evidence_backup_to_staging(
         "attachment_objects_checked": checked_objects,
         "attachment_metadata_chains_verified": checked_objects,
         "orphan_metadata_event_attachments": orphan_event_ids,
+        "unreferenced_object_files": unreferenced_object_files,
+        "unreferenced_object_bytes": unreferenced_object_bytes,
         "observation_link_assessment": observation_link_assessment,
         "recovery_summary": {
             "overall_status": "staged_restore_verified",
             "evidence_backup_status": staged_verification["status"],
             "attachment_objects_checked": checked_objects,
             "attachment_metadata_chains_verified": checked_objects,
+            "unreferenced_object_count": len(unreferenced_object_files),
+            "unreferenced_object_bytes": unreferenced_object_bytes,
             "monitoring_link_status": observation_link_assessment["status"],
             "monitoring_plans_checked": observation_link_assessment["monitoring_plans_checked"],
             "monitoring_events_checked": observation_link_assessment["monitoring_events_checked"],
@@ -1462,7 +1517,9 @@ def inspect_and_cleanup_evidence_storage(
             if path.is_symlink() or not path.is_file():
                 continue
             relative = path.relative_to(objects_root).as_posix()
-            is_temporary = path.name.endswith(".tmp") and path.name.startswith(".")
+            is_temporary = re.fullmatch(
+                r"\\.[0-9a-f]{64}\\.[0-9a-f]{32}\\.tmp", path.name
+            ) is not None
             is_unreferenced_object = relative not in referenced and re.fullmatch(
                 r"[0-9a-f]{2}/[0-9a-f]{64}", relative
             ) is not None

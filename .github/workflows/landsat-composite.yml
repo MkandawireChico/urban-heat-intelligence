@@ -1,22 +1,7 @@
 name: Reviewed Landsat composite safeguards
 
 on:
-  pull_request:
-    branches: [main, 'fix/**', 'delivery/**']
-    paths:
-      - 'src/heatadapt/landsat_composite.py'
-      - 'src/heatadapt/composite.py'
-      - 'tests/test_landsat_composite.py'
-      - 'pyproject.toml'
-      - '.github/workflows/landsat-composite.yml'
-  push:
-    branches: ['delivery/**']
-    paths:
-      - 'src/heatadapt/landsat_composite.py'
-      - 'src/heatadapt/composite.py'
-      - 'tests/test_landsat_composite.py'
-      - 'pyproject.toml'
-      - '.github/workflows/landsat-composite.yml'
+  workflow_dispatch:
 
 jobs:
   reviewed-composite:

@@ -64,6 +64,7 @@ def test_worldpop_cli_writes_provenance_and_aggregates(tmp_path, monkeypatch, ca
 
     payload = json.loads(output.read_text())
     assert payload["feature_count"] == 2
+    assert payload["source_version"] == "Global2 R2025A"
     assert len(payload["boundary_sha256"]) == 64
     assert payload["result"]["areas"][0]["area_id"] == "W01"
     assert captured["kwargs"]["year"] == 2025
@@ -110,6 +111,7 @@ def test_landsat_cli_uses_single_city_geometry_and_redacts_asset_queries(
 
     payload = json.loads(output.read_text())
     assert payload["scene_count"] == 1
+    assert payload["source_version"] == "Landsat Collection 2 Level-2"
     assert payload["scenes"][0]["item_id"] == "LC08_TEST"
     assert payload["scenes"][0]["assets"]["ST_B10"] == "https://example.org/data.tif"
     assert "secret" not in output.read_text()

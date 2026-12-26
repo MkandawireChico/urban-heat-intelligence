@@ -47,6 +47,67 @@ def database(tmp_path, monkeypatch):
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "monitoring.sqlite3"))
 
 
+def test_legacy_import_batch_schema_migrates_without_losing_records(tmp_path: Path) -> None:
+    from datetime import datetime, timedelta
+    from heatadapt.monitoring_store import IMPORT_BATCH_TTL_DAYS, _initialise
+
+    database_path = tmp_path / "legacy-monitoring.sqlite3"
+    created_at = "2026-01-15T10:30:00+00:00"
+    connection = sqlite3.connect(database_path)
+    connection.row_factory = sqlite3.Row
+    try:
+        connection.execute(
+            """CREATE TABLE monitoring_import_batches (
+                batch_id TEXT PRIMARY KEY,
+                plan_id TEXT NOT NULL,
+                csv_sha256 TEXT NOT NULL,
+                preview_json TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('ready_for_review', 'committed')),
+                created_at TEXT NOT NULL,
+                committed_at TEXT
+            )"""
+        )
+        connection.execute(
+            """INSERT INTO monitoring_import_batches
+            (batch_id, plan_id, csv_sha256, preview_json, status, created_at, committed_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                "legacy-batch", "legacy-plan", "a" * 64, '{"plan_id":"legacy-plan"}',
+                "ready_for_review", created_at, None,
+            ),
+        )
+        _initialise(connection)
+        _initialise(connection)
+        columns = {
+            row[1] for row in connection.execute(
+                "PRAGMA table_info(monitoring_import_batches)"
+            ).fetchall()
+        }
+        row = connection.execute(
+            """SELECT batch_id, plan_id, csv_sha256, preview_json, status,
+                      created_at, expires_at, committed_by, commit_note,
+                      cancelled_at, cancelled_by, cancellation_reason
+               FROM monitoring_import_batches WHERE batch_id = ?""",
+            ("legacy-batch",),
+        ).fetchone()
+        row = tuple(row) if row is not None else None
+    finally:
+        connection.close()
+
+    expected_expiry = (
+        datetime.fromisoformat(created_at)
+        + timedelta(days=IMPORT_BATCH_TTL_DAYS)
+    ).isoformat()
+    assert {
+        "expires_at", "committed_by", "commit_note",
+        "cancelled_at", "cancelled_by", "cancellation_reason",
+    }.issubset(columns)
+    assert row == (
+        "legacy-batch", "legacy-plan", "a" * 64, '{"plan_id":"legacy-plan"}',
+        "ready_for_review", created_at, expected_expiry, None, None, None, None, None,
+    )
+
+
 def test_create_persists_version_one_and_hash_chain(database) -> None:
     created = create_monitoring_record(sample())
     assert created["version"] == 1

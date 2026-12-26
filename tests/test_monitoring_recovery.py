@@ -83,6 +83,304 @@ def test_coordinated_backup_captures_and_verifies_both_stores(
     assert all(item["status"] == "passed" for item in report["checks"])
 
 
+def test_coordinated_manifest_rejects_paths_outside_recovery_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"].append({
+        "path": "../outside.txt", "sha256": "0" * 64, "byte_size": 0,
+    })
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(CoordinatedBackupError, match="Unsafe or invalid"):
+        verify_coordinated_backup(backup)
+
+
+def test_coordinated_manifest_requires_timezone_aware_capture_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["created_at"] = "2026-12-20T10:00:00"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(CoordinatedBackupError, match="must include a timezone"):
+        verify_coordinated_backup(backup)
+
+
+def test_coordinated_manifest_requires_monitoring_database_inventory_entry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"] = [
+        item for item in manifest["files"] if item["path"] != "monitoring.sqlite3"
+    ]
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    assert "monitoring.sqlite3" in result["outer_inventory"]["missing_files"]
+    assert "monitoring.sqlite3" in result["outer_inventory"]["unexpected_files"]
+
+
+def test_coordinated_backup_holds_when_import_batch_schema_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from heatadapt.monitoring_recovery import _inventory
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    connection = sqlite3.connect(backup / "monitoring.sqlite3")
+    connection.execute("DROP TABLE monitoring_import_batches")
+    connection.commit()
+    connection.close()
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"] = _inventory(backup)
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    checks = {item["check"]: item["status"] for item in result["recovery_report"]["checks"]}
+    assert checks["monitoring_schema"] == "hold"
+    assert checks["monitoring_history_and_reviews"] == "hold"
+
+
+def test_coordinated_backup_is_not_published_when_preflight_verification_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import heatadapt.monitoring_recovery as recovery
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    destination = tmp_path / "coordinated-backup"
+    monkeypatch.setattr(
+        recovery, "verify_coordinated_backup",
+        lambda _path: {
+            "status": "hold",
+            "recovery_report": {"status": "hold", "failure_details": {"test": True}},
+        },
+    )
+
+    with pytest.raises(CoordinatedBackupError, match="pre-publication verification"):
+        recovery.create_coordinated_backup(
+            destination, writes_paused=True, monitoring_database=monitoring,
+        )
+
+    assert not destination.exists()
+    assert not list(tmp_path.glob(".coordinated-backup.*.tmp"))
+
+
+def test_coordinated_verification_holds_on_cross_store_attachment_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import heatadapt.monitoring_recovery as recovery
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    recovery.create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    monkeypatch.setattr(
+        recovery, "_verify_reviewed_attachment_objects",
+        lambda *_args: {
+            "status": "hold",
+            "reviewed_attachment_references_checked": 0,
+            "correction_attachment_references_checked": 1,
+            "history_snapshots_checked": 1,
+            "failures": [{
+                "type": "correction_attachment_missing_from_evidence_store",
+                "detail": "plan-1:v2:attachment-1",
+            }],
+        },
+    )
+
+    result = recovery.verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    assert result["cross_store_reviewed_attachment_assessment"]["status"] == "hold"
+    assert result["recovery_report"]["failure_details"]["cross_store_reviewed_attachments"][0][
+        "type"
+    ] == "correction_attachment_missing_from_evidence_store"
+    checks = {item["check"]: item["status"] for item in result["recovery_report"]["checks"]}
+    assert checks["cross_store_reviewed_attachment_references"] == "hold"
+
+
+def test_coordinated_backup_rejects_symlink_destination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    real_directory = tmp_path / "real-backup-location"
+    real_directory.mkdir()
+    link = tmp_path / "backup-link"
+    link.symlink_to(real_directory, target_is_directory=True)
+
+    with pytest.raises(CoordinatedBackupError, match="symbolic link"):
+        create_coordinated_backup(
+            link, writes_paused=True, monitoring_database=monitoring,
+        )
+    assert link.is_symlink()
+    assert not list(tmp_path.glob(".backup-link.*.tmp"))
+
+
+def test_coordinated_restore_rejects_symlink_destination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    real_directory = tmp_path / "real-restore-location"
+    real_directory.mkdir()
+    link = tmp_path / "restore-link"
+    link.symlink_to(real_directory, target_is_directory=True)
+
+    with pytest.raises(CoordinatedBackupError, match="symbolic link"):
+        restore_coordinated_backup_to_staging(
+            backup, link, writes_paused=True,
+        )
+    assert link.is_symlink()
+    assert not list(tmp_path.glob(".restore-link.*.restore"))
+
+
+def test_coordinated_backup_reports_hold_when_evidence_store_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    import shutil
+    shutil.rmtree(backup / "evidence-store")
+
+    result = verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    assert result["evidence_store"]["status"] == "hold"
+    checks = {item["check"]: item["status"] for item in result["recovery_report"]["checks"]}
+    assert checks["evidence_store_backup"] == "hold"
+    assert "evidence-store/BACKUP-MANIFEST.json" in result["outer_inventory"]["missing_files"]
+
+
+def test_coordinated_backup_holds_when_required_monitoring_column_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from heatadapt.monitoring_recovery import _inventory
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    connection = sqlite3.connect(backup / "monitoring.sqlite3")
+    connection.execute(
+        "ALTER TABLE monitoring_import_batches DROP COLUMN committed_by"
+    )
+    connection.commit()
+    connection.close()
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"] = _inventory(backup)
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    checks = {item["check"]: item["status"] for item in result["recovery_report"]["checks"]}
+    assert checks["monitoring_schema"] == "hold"
+    assert checks["monitoring_history_and_reviews"] == "hold"
+    assert any(
+        "missing_columns:monitoring_import_batches:committed_by" in failure["detail"]
+        for failure in result["monitoring_store"]["history_assessment"]["failures"]
+    )
+
+
+def test_coordinated_backup_reports_hold_for_unreadable_monitoring_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from heatadapt.monitoring_recovery import _inventory
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+    (backup / "monitoring.sqlite3").write_bytes(b"not-a-sqlite-database")
+    manifest_path = backup / "COORDINATED-BACKUP.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["files"] = _inventory(backup)
+    manifest["file_count"] = len(manifest["files"])
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    result = verify_coordinated_backup(backup)
+    assert result["status"] == "hold"
+    assert result["monitoring_store"]["sqlite_integrity_check"] == "unreadable"
+    checks = {item["check"]: item["status"] for item in result["recovery_report"]["checks"]}
+    assert checks["monitoring_schema"] == "hold"
+    assert checks["monitoring_history_and_reviews"] == "hold"
+
+
 def test_coordinated_backup_detects_monitoring_database_tampering(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -136,6 +434,40 @@ def test_coordinated_restore_stages_both_stores(
         check["status"] == "passed"
         for check in result["recovery_report"]["checks"]
     )
+
+
+def test_coordinated_restore_rechecks_copied_inventory_before_publish(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import heatadapt.monitoring_recovery as recovery
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    backup = tmp_path / "coordinated-backup"
+    create_coordinated_backup(
+        backup, writes_paused=True, monitoring_database=monitoring,
+    )
+
+    original_inventory = recovery._inventory
+
+    def tamper_staged_monitoring_database(root: Path) -> list[dict[str, object]]:
+        staged_database = root / "monitoring.sqlite3"
+        if root.name.endswith(".restore") or root.name.startswith(".restored."):
+            with staged_database.open("ab") as stream:
+                stream.write(b"post-copy-change")
+        return original_inventory(root)
+
+    monkeypatch.setattr(recovery, "_inventory", tamper_staged_monitoring_database)
+    destination = tmp_path / "restored"
+    with pytest.raises(CoordinatedBackupError, match="inventory differs"):
+        recovery.restore_coordinated_backup_to_staging(
+            backup, destination, writes_paused=True,
+        )
+
+    assert not destination.exists()
+    assert not list(tmp_path.glob(".restored.*.restore"))
 
 
 def test_coordinated_restore_requires_write_pause(
@@ -1624,3 +1956,44 @@ def test_consolidated_recovery_report_explains_hold_conditions() -> None:
     )
     assert "Do not rely on this backup" in report["decision"]
     assert report["limitations"] == ["Application cutover has not been tested."]
+
+
+def test_coordinated_backup_aborts_if_live_monitoring_changes_during_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import heatadapt.monitoring_recovery as recovery
+
+    evidence_root = tmp_path / "live-evidence"
+    monitoring = tmp_path / "monitoring.sqlite3"
+    _monitoring_database(monitoring)
+    monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
+    original_snapshot = recovery._monitoring_snapshot_inventory
+
+    def change_live_database_before_recheck(
+        database_path: str | Path, captured_at: str,
+    ) -> list[dict[str, object]]:
+        if Path(database_path).resolve() == monitoring.resolve():
+            connection = sqlite3.connect(monitoring)
+            try:
+                connection.execute(
+                    "UPDATE monitoring_records SET current_hash = ?",
+                    ("f" * 64,),
+                )
+                connection.commit()
+            finally:
+                connection.close()
+        return original_snapshot(database_path, captured_at)
+
+    monkeypatch.setattr(
+        recovery, "_monitoring_snapshot_inventory",
+        change_live_database_before_recheck,
+    )
+    destination = tmp_path / "coordinated-backup"
+
+    with pytest.raises(CoordinatedBackupError, match="changed while"):
+        recovery.create_coordinated_backup(
+            destination, writes_paused=True, monitoring_database=monitoring,
+        )
+
+    assert not destination.exists()
+    assert not list(tmp_path.glob(".coordinated-backup.*.tmp"))

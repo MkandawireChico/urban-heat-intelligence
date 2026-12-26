@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import sqlite3
 from datetime import UTC, datetime
@@ -772,13 +773,14 @@ def create_coordinated_backup(
     source_db = _monitoring_path(monitoring_database)
     if not source_db.is_file():
         raise CoordinatedBackupError(f"Monitoring database does not exist: {source_db}")
-    target = Path(destination).expanduser().resolve()
+    requested_target = Path(destination).expanduser()
+    if requested_target.exists() or requested_target.is_symlink():
+        raise CoordinatedBackupError("Backup destination already exists or is a symbolic link")
+    target = requested_target.resolve()
     evidence_root = Path(os.getenv(
         "HEATADAPT_EVIDENCE_DIR",
         str(PROJECT_ROOT / "data" / "monitoring_evidence"),
     )).expanduser().resolve()
-    if target.exists():
-        raise CoordinatedBackupError("Backup destination already exists")
     if target == source_db or source_db in target.parents or target in source_db.parents:
         raise CoordinatedBackupError("Backup destination must not overlap the monitoring database")
     if target == evidence_root or evidence_root in target.parents or target in evidence_root.parents:
@@ -789,6 +791,12 @@ def create_coordinated_backup(
     try:
         evidence_backup_path = staging / "evidence-store"
         evidence_result = create_evidence_backup(evidence_backup_path)
+        evidence_verification = verify_evidence_backup(evidence_backup_path)
+        if evidence_verification.get("status") != "verified":
+            raise CoordinatedBackupError(
+                "Evidence-store backup failed immediate verification: "
+                + json.dumps(evidence_verification, ensure_ascii=False)
+            )
         monitoring_backup_path = staging / "monitoring.sqlite3"
         source = sqlite3.connect(f"file:{source_db}?mode=ro", uri=True, timeout=10)
         try:
@@ -821,6 +829,13 @@ def create_coordinated_backup(
         snapshot_inventory = _monitoring_snapshot_inventory(
             monitoring_backup_path, snapshot_captured_at,
         )
+        live_snapshot_inventory = _monitoring_snapshot_inventory(
+            source_db, snapshot_captured_at,
+        )
+        if live_snapshot_inventory != snapshot_inventory:
+            raise CoordinatedBackupError(
+                "Live monitoring database changed while the coordinated backup was being created"
+            )
         manifest = {
             "schema_version": "1.0",
             "backup_type": "urban_heat_intelligence_coordinated_monitoring_recovery",
@@ -847,6 +862,12 @@ def create_coordinated_backup(
             json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
+        package_verification = verify_coordinated_backup(staging)
+        if package_verification.get("status") != "verified":
+            raise CoordinatedBackupError(
+                "Coordinated backup failed pre-publication verification: "
+                + json.dumps(package_verification.get("recovery_report", {}), ensure_ascii=False)
+            )
         os.replace(staging, target)
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
@@ -873,6 +894,7 @@ def _build_recovery_verification_report(
     snapshot_inventory_check: dict[str, Any],
     limitations: list[str],
     additional_checks: list[dict[str, str]] | None = None,
+    additional_failure_details: dict[str, list[dict[str, str]]] | None = None,
 ) -> dict[str, Any]:
     """Return a compact, machine-readable recovery decision with explicit gates."""
     checks = [
@@ -897,8 +919,8 @@ def _build_recovery_verification_report(
         {
             "check": "monitoring_schema",
             "status": "passed" if schema_valid else "hold",
-            "detail": "Required monitoring tables are present."
-            if schema_valid else "One or more required monitoring tables are missing.",
+            "detail": "Required monitoring tables and columns are present."
+            if schema_valid else "One or more required monitoring tables or columns are missing.",
         },
         {
             "check": "monitoring_history_and_reviews",
@@ -940,6 +962,7 @@ def _build_recovery_verification_report(
             "snapshot_identity": snapshot_inventory_check.get("failures", []),
             "evidence_store": evidence_result.get("failures", []),
             "outer_inventory": outer_inventory_failures,
+            **(additional_failure_details or {}),
         },
         "limitations": limitations,
     }
@@ -963,6 +986,45 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         or not isinstance(manifest.get("files"), list)
     ):
         raise CoordinatedBackupError("Coordinated backup manifest is invalid")
+    created_at = manifest.get("created_at")
+    declared_count = manifest.get("file_count")
+    if (
+        not isinstance(created_at, str) or not created_at
+        or not isinstance(declared_count, int) or isinstance(declared_count, bool)
+        or declared_count != len(manifest["files"])
+        or manifest.get("monitoring_database_backup") != "monitoring.sqlite3"
+        or manifest.get("evidence_backup") != "evidence-store"
+        or manifest.get("evidence_backup_status") != "backup_created"
+        or not isinstance(manifest.get("monitoring_snapshot_inventory"), list)
+    ):
+        raise CoordinatedBackupError("Coordinated backup manifest metadata is invalid")
+    try:
+        created_timestamp = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise CoordinatedBackupError("Coordinated backup creation time is invalid") from error
+    if created_timestamp.tzinfo is None or created_timestamp.utcoffset() is None:
+        raise CoordinatedBackupError("Coordinated backup creation time must include a timezone")
+    snapshot_rows = manifest["monitoring_snapshot_inventory"]
+    snapshot_ids: set[str] = set()
+    for snapshot in snapshot_rows:
+        if not isinstance(snapshot, dict):
+            raise CoordinatedBackupError("Coordinated snapshot inventory entry is invalid")
+        plan_id = snapshot.get("plan_id")
+        snapshot_id = snapshot.get("snapshot_id")
+        version = snapshot.get("version")
+        record_hash = snapshot.get("record_hash")
+        if (
+            not isinstance(plan_id, str) or not plan_id.strip()
+            or plan_id in snapshot_ids
+            or snapshot.get("captured_at") != created_at
+            or not isinstance(snapshot_id, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", snapshot_id)
+            or not isinstance(record_hash, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", record_hash)
+            or not isinstance(version, int) or isinstance(version, bool) or version < 1
+        ):
+            raise CoordinatedBackupError("Coordinated snapshot inventory entry is invalid")
+        snapshot_ids.add(plan_id)
     expected: dict[str, dict[str, Any]] = {}
     for item in manifest["files"]:
         if not isinstance(item, dict):
@@ -973,9 +1035,19 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         if (
             not isinstance(relative, str) or not relative or relative.startswith("/")
             or "\\" in relative or any(part in {"", ".", ".."} for part in relative.split("/"))
-            or relative in expected or not isinstance(digest, str) or len(digest) != 64
-            or any(char not in "0123456789abcdef" for char in digest)
-            or not isinstance(size, int) or size < 0
+            or relative in expected
+            or not (
+                relative in {
+                    "monitoring.sqlite3",
+                    "evidence-store/BACKUP-MANIFEST.json",
+                    "evidence-store/evidence.sqlite3",
+                }
+                or re.fullmatch(
+                    r"evidence-store/objects/[0-9a-f]{2}/[0-9a-f]{64}", relative
+                )
+            )
+            or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            or not isinstance(size, int) or isinstance(size, bool) or size < 0
         ):
             raise CoordinatedBackupError("Unsafe or invalid file inventory entry")
         expected[relative] = item
@@ -989,19 +1061,53 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         if path.is_file() and path.name != "COORDINATED-BACKUP.json" and not path.is_symlink()
     }
     missing = sorted(set(expected) - actual)
+    for required_path in (
+        "monitoring.sqlite3",
+        "evidence-store/BACKUP-MANIFEST.json",
+        "evidence-store/evidence.sqlite3",
+    ):
+        if required_path not in expected and required_path not in missing:
+            missing.append(required_path)
+    missing.sort()
     unexpected = sorted((actual - set(expected)) | set(symlinks))
     mismatches = []
     for relative in sorted(set(expected) & actual):
         digest, size = _sha256_file(root / relative)
         if digest != expected[relative]["sha256"] or size != expected[relative]["byte_size"]:
             mismatches.append(relative)
-    evidence_result = verify_evidence_backup(root / "evidence-store")
+    try:
+        evidence_result = verify_evidence_backup(root / "evidence-store")
+    except (MonitoringEvidenceError, OSError, sqlite3.Error, ValueError) as error:
+        evidence_result = {
+            "status": "hold",
+            "failures": [{"type": "evidence_backup_verification", "detail": str(error)}],
+        }
     monitoring_path = root / "monitoring.sqlite3"
     monitoring_integrity = "missing"
     monitoring_tables: list[str] = []
+    required_monitoring_columns = {
+        "monitoring_records": {
+            "plan_id", "current_version", "current_hash", "manifest_json", "assessment_json",
+        },
+        "monitoring_events": {
+            "plan_id", "version", "action", "manifest_json", "assessment_json",
+            "previous_hash", "event_hash", "recorded_at",
+        },
+        "monitoring_alert_reviews": {
+            "review_id", "alert_id", "plan_id", "indicator_id", "disposition",
+            "reviewer", "notes", "reviewed_at",
+        },
+        "monitoring_import_batches": {
+            "batch_id", "plan_id", "csv_sha256", "preview_json", "status",
+            "created_at", "expires_at", "committed_at", "committed_by", "commit_note",
+            "cancelled_at", "cancelled_by", "cancellation_reason",
+        },
+    }
+    schema_errors: list[str] = []
     if monitoring_path.is_file():
-        connection = sqlite3.connect(f"file:{monitoring_path}?mode=ro", uri=True)
+        connection = None
         try:
+            connection = sqlite3.connect(f"file:{monitoring_path}?mode=ro", uri=True)
             row = connection.execute("PRAGMA integrity_check").fetchone()
             monitoring_integrity = str(row[0]) if row else "no_result"
             monitoring_tables = sorted(
@@ -1009,15 +1115,37 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 ).fetchall()
             )
+            for table, required_columns in required_monitoring_columns.items():
+                if table not in monitoring_tables:
+                    schema_errors.append(f"missing_table:{table}")
+                    continue
+                actual_columns = {
+                    item[1] for item in connection.execute(f"PRAGMA table_info({table})")
+                }
+                missing_columns = sorted(required_columns - actual_columns)
+                if missing_columns:
+                    schema_errors.append(
+                        f"missing_columns:{table}:{','.join(missing_columns)}"
+                    )
+        except sqlite3.Error as error:
+            monitoring_integrity = "unreadable"
+            schema_errors.append(f"database_unreadable:{error}")
         finally:
-            connection.close()
-    schema_valid = {
-        "monitoring_records", "monitoring_events", "monitoring_alert_reviews"
-    }.issubset(monitoring_tables)
+            if connection is not None:
+                connection.close()
+    else:
+        schema_errors.append("missing_database:monitoring.sqlite3")
+    schema_valid = not schema_errors
     history_check = (
         verify_monitoring_database_history(monitoring_path)
         if monitoring_integrity == "ok" and schema_valid
-        else {"status": "hold", "failures": [{"type": "schema_or_integrity"}]}
+        else {
+            "status": "hold",
+            "failures": [
+                {"type": "schema_or_integrity", "detail": item}
+                for item in schema_errors
+            ] or [{"type": "schema_or_integrity", "detail": monitoring_integrity}],
+        }
     )
     snapshot_inventory_check: dict[str, Any] = {
         "status": "hold", "plans_checked": 0, "failures": [],
@@ -1047,11 +1175,38 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         not missing and not unexpected and not mismatches
         and manifest.get("file_count") == len(expected)
     )
+    cross_store_assessment: dict[str, Any] = {
+        "status": "hold",
+        "reviewed_attachment_references_checked": 0,
+        "correction_attachment_references_checked": 0,
+        "history_snapshots_checked": 0,
+        "failures": [{"type": "prerequisite_verification", "detail": (
+            "Both monitoring schema and evidence-store backup must verify before "
+            "cross-store attachment reconciliation."
+        )}],
+    }
+    if (
+        monitoring_integrity == "ok" and schema_valid
+        and evidence_result.get("status") == "verified"
+    ):
+        try:
+            cross_store_assessment = _verify_reviewed_attachment_objects(
+                monitoring_path, root / "evidence-store" / "evidence.sqlite3",
+            )
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError) as error:
+            cross_store_assessment = {
+                "status": "hold",
+                "reviewed_attachment_references_checked": 0,
+                "correction_attachment_references_checked": 0,
+                "history_snapshots_checked": 0,
+                "failures": [{"type": "cross_store_verification_error", "detail": str(error)}],
+            }
     valid = (
         inventory_valid and evidence_result["status"] == "verified"
         and monitoring_integrity == "ok" and schema_valid
         and history_check["status"] == "verified"
         and snapshot_inventory_check["status"] == "verified"
+        and cross_store_assessment["status"] == "consistent"
     )
     recovery_limitations = [
         "Verification checks package bytes, evidence objects and SQLite structural integrity.",
@@ -1072,6 +1227,19 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         history_check=history_check,
         snapshot_inventory_check=snapshot_inventory_check,
         limitations=recovery_limitations,
+        additional_failure_details={
+            "cross_store_reviewed_attachments": cross_store_assessment.get("failures", []),
+        },
+        additional_checks=[{
+            "check": "cross_store_reviewed_attachment_references",
+            "status": "passed" if cross_store_assessment["status"] == "consistent" else "hold",
+            "detail": (
+                f"Reviewed references: {cross_store_assessment.get('reviewed_attachment_references_checked', 0)}; "
+                f"correction references: {cross_store_assessment.get('correction_attachment_references_checked', 0)}; "
+                f"history snapshots: {cross_store_assessment.get('history_snapshots_checked', 0)}; "
+                f"failures: {len(cross_store_assessment.get('failures', []))}."
+            ),
+        }],
     )
     return {
         "status": "verified" if valid else "hold",
@@ -1083,6 +1251,7 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
             "checksum_or_size_mismatches": mismatches,
         },
         "evidence_store": evidence_result,
+        "cross_store_reviewed_attachment_assessment": cross_store_assessment,
         "monitoring_store": {
             "sqlite_integrity_check": monitoring_integrity,
             "required_schema_present": schema_valid,
@@ -1725,9 +1894,10 @@ def restore_coordinated_backup_to_staging(
             "Coordinated restore requires explicit confirmation that application writes are paused"
         )
     source = Path(backup_path).expanduser().resolve()
-    target = Path(destination).expanduser().resolve()
-    if target.exists():
-        raise CoordinatedBackupError("Restore destination already exists")
+    requested_target = Path(destination).expanduser()
+    if requested_target.exists() or requested_target.is_symlink():
+        raise CoordinatedBackupError("Restore destination already exists or is a symbolic link")
+    target = requested_target.resolve()
     if target == source or source in target.parents or target in source.parents:
         raise CoordinatedBackupError("Restore source and destination must be separate")
     backup_check = verify_coordinated_backup(source)
@@ -1792,6 +1962,14 @@ def restore_coordinated_backup_to_staging(
                 + json.dumps(reviewed_attachment_assessment["failures"], ensure_ascii=False)
             )
         staged_package_inventory = _inventory(staging)
+        expected_staged_inventory = sorted(
+            backup_manifest["files"],
+            key=lambda item: item["path"],
+        )
+        if staged_package_inventory != expected_staged_inventory:
+            raise CoordinatedBackupError(
+                "Staged restore file inventory differs from the verified backup manifest"
+            )
         staged_recovery_report = _build_recovery_verification_report(
             outer_inventory_valid=backup_check["outer_inventory"]["valid"],
             outer_inventory_failures={
@@ -1806,7 +1984,10 @@ def restore_coordinated_backup_to_staging(
                 "failures": evidence_result.get("failures", []),
             },
             monitoring_integrity="ok" if integrity and integrity[0] == "ok" else "hold",
-            schema_valid={"monitoring_records", "monitoring_events", "monitoring_alert_reviews"}.issubset(tables),
+            schema_valid={
+                "monitoring_records", "monitoring_events",
+                "monitoring_alert_reviews", "monitoring_import_batches",
+            }.issubset(tables),
             history_check=history_check,
             snapshot_inventory_check=snapshot_assessment,
             limitations=[

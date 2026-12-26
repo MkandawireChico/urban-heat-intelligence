@@ -6,6 +6,13 @@ Every planning recommendation, shortlist, exclusion or scenario selection should
 
 The decision log is an auditable record. It does not turn an unverified assumption into evidence or replace statutory, engineering, environmental or community approval.
 
+
+## Monitoring cross-link controls
+
+A monitoring plan linked to a decision record resolves the current decision envelope and records its version and record hash in the monitoring JSON snapshot. The workspace checks boundary-version consistency and compares entered evidence references with the decision's evidence-link IDs. The decision register displays current monitoring plans that point back to the decision, including plan version, site, indicator count and record-hash prefix. These are live cross-references, not reciprocal immutable audit events.
+
+Feasibility IDs are explicitly marked operator-supplied and unverified because feasibility results are not yet stored in a versioned assessment register. Do not treat an ID alone as evidence of a completed or approved assessment.
+
 ## Decision lifecycle
 
 1. Proposed: a question or option is entered with an owner and intended decision date.
@@ -42,6 +49,28 @@ A decision may remain on hold. A missing approval is not approval.
 | decision | Outcome, decision-maker, rationale and conditions |
 | monitoring | Indicator, owner, cadence and review trigger |
 | supersedes | Prior decision record, if applicable |
+
+
+### Monitoring evidence in decision traceability
+
+Monitoring snapshots preserve plan IDs, versions, record hashes, observations, alert records and reviewer dispositions. The monitoring JSON export includes the selected plan's audit events and API-reported hash-chain verification state when loaded. These records provide operational traceability, but a monitoring record or reviewer disposition is not evidence of causal intervention impact. Decision records should cite the exact monitoring plan version and record hash used, rather than relying on an unversioned summary.
+
+
+## Monitoring cross-register links
+
+### Immutable monitoring-to-decision pins
+
+New monitoring records preserve the linked decision's version and record hash in the monitoring manifest. Matched evidence references also preserve the source version, appraisal state, Blantyre relevance state and reciprocal decision-link state observed when the monitoring record was saved. The monitoring API validates these optional snapshot fields and includes them in the record's canonical hash and audit history.
+
+Evidence snapshots retain both the source version referenced by the decision and the current evidence-register source version. Version conflicts remain visible. When a decision changes after a monitoring plan was saved, the workspace reports the pinned historical version alongside the current decision version and hash comparison.
+
+Decision Register cards compare the pinned decision version and hash with the current decision envelope. A monitoring plan linked to an older decision version stays linked to that historical version; the record is not silently rewritten when the decision changes. Older monitoring records without version pins remain visible and are labelled as unpinned.
+
+
+
+Decision Register cards now display linked monitoring plan IDs, plan versions, site IDs, indicator counts, boundary-version comparison, feasibility assessment references, evidence-reference counts and record-hash prefixes. The workspace validates monitoring envelope identity, manifest identity, site and geography metadata, boundary version, feasibility reference and unique evidence references before showing these links.
+
+Monitoring evidence links should be interpreted as cross-register references, not proof that an intervention was implemented or effective. A boundary-version mismatch is displayed for review. Monitoring record hashes identify a saved version; they do not independently establish the truth of the record contents.
 
 ## Evidence and source linkage
 
@@ -92,6 +121,11 @@ Updates require an expected version. A stale version returns a conflict instead 
 The database location is configured with `HEATADAPT_DECISION_DB`. The default path is inside the repository data directory and is suitable only for local development. Production deployment must mount persistent storage, restrict database access, back up the ledger, and protect write endpoints with authenticated role-based permissions. The hash chain is tamper-evident, not a substitute for access control, digital signatures, external audit anchoring or backups. The current API does not yet implement user authentication or role permissions.
 
 
+
+## Browser-side audit history reconciliation
+
+The decision workbench validates the audit event sequence before display or export. Event versions must be contiguous from version 1, each event's previous hash must match the preceding event hash, event hashes must be unique and well-formed, timestamps must be chronological, and every event must belong to the selected decision. When the current decision register envelope is available, the final history version and event hash must also match the current snapshot version and record hash. The API remains responsible for cryptographic chain verification; browser-side structural checks do not recompute the canonical event hash and do not establish author identity or factual accuracy.
+
 ### Scenario-analysis linkage
 
 The scenario workbench can append a completed ranking sensitivity comparison to an eligible decision record. The appended version preserves:
@@ -105,3 +139,19 @@ The linkage is stored under `method.parameters.scenario_sensitivity`. A correspo
 Approved, rejected and superseded records are terminal. The API rejects edits which preserve a terminal status. A new decision record or an allowed superseding transition is required instead.
 
 Equity assessment results can also be attached from the equity workbench. The complete request and response are appended under `method.parameters.equity_assessments`. The corresponding assumption is marked `user_supplied` and `unvalidated`, because provenance and quality-gate declarations are not independently checked by the calculation endpoint. Blocked and non-calculable assessments are retained too, so missing evidence and failed gates remain visible in the decision trail.
+
+
+## Decision register cross-register exports
+
+The Decision Register now exports CSV and JSON snapshots with linked monitoring-plan references. The CSV emits one row per linked plan and preserves a decision with an empty monitoring-link row when no plan is linked. It includes decision and monitoring versions and hashes, site, boundary comparison, operator-supplied feasibility reference, evidence IDs, evidence-version conflict count and whether the monitoring plan's pinned decision version matches the current decision envelope.
+
+The JSON export retains the full decision envelopes and adds the matching monitoring-plan metadata. Both formats identify when the monitoring register was unavailable at export time. The export includes interpretation limits: these are current cross-register lookups, not reciprocal immutable audit events; feasibility IDs are not proof of an approved assessment; evidence links do not prove source authenticity or scientific validity; and hashes do not authenticate users or decision authority. CSV cells are quoted, formula-prefixed text is neutralised, UTF-8 BOM is included and records use CRLF line endings.
+
+### Decision Register monitoring-link refresh and export status
+
+The Decision Register now treats monitoring-link refreshes as versioned requests. When a refresh starts, the previous link snapshot is cleared. Only the latest request is allowed to update the displayed links or loading/error state, so a slower earlier response cannot overwrite a newer refresh.
+
+Linked decision exports now use one explicit monitoring-register status in both JSON and CSV: `loading`, `unavailable` or `loaded`. A refresh in progress no longer appears as a successfully loaded empty register, and a failed refresh does not leave stale links presented as current. The export remains a snapshot of the client state at export time; use the status field to interpret whether monitoring links were available.
+
+These changes improve interface consistency and prevent stale cross-register data from being presented as current. They do not create reciprocal immutable audit events or verify the truth of the referenced monitoring records.
+

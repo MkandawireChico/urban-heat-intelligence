@@ -20,13 +20,19 @@ This is not intended to reproduce existing global heat-mapping platforms. The pr
 
 Satellite land-surface temperature is not the same as air temperature, indoor temperature, personal heat exposure, or clinical heat risk. A spatial association between vegetation and surface temperature does not prove the cooling effect of a proposed intervention. Early versions will label screening indicators and scenario assumptions clearly. Claims about real-world cooling require suitable local validation.
 
+## Methodology and interpretation
+
+The detailed spatial, temporal and measurement assumptions for the current integrated screening release are documented in [Methodology and Interpretation](docs/METHODOLOGY_AND_INTERPRETATION.md). This reference covers the study geography, population estimates, satellite vegetation, land cover, OpenStreetMap context, thermal evidence and indicator comparison rules.
+
 ## Project status
 
-The platform foundation is deployed. The React + TypeScript frontend is live on Vercel, the FastAPI service is live on Render, the project metadata endpoint responds, and the configured PostgreSQL connection has passed a database health check. These checks confirm the deployment foundation, not end-to-end persistence or validated analytical results.
+The platform supports a local React + TypeScript frontend and FastAPI service. Package 3/4 delivery includes a 26-area integrated planning dataset, a 15-indicator registered profile, review and readiness reports, and a read-only integrated-indicator workspace. These outputs are exploratory and remain review-required. The project should not be presented as a validated heat-risk or vulnerability prediction system.
 
-The repository contains substantial data intake, geospatial processing, decision-support, evidence governance, equity, scenario, portfolio, decision-log and monitoring foundations. The World Bank Blantyre boundary remains provisional: its 26 polygons have not been reconciled to the 23 NSO 2018 census wards. No approved Blantyre Landsat composite, validated ward-level population result or evidence-based ward ranking is currently claimed. The next major milestones are boundary reconciliation, Landsat and WorldPop acquisition, file-level quality review, reproducible spatial outputs, and full API/database workflow testing.
+The repository contains substantial data intake, geospatial processing, decision-support, evidence governance, equity, scenario, portfolio, decision-log and monitoring foundations. The World Bank Blantyre boundary remains provisional: its 26 polygons have not been reconciled to the 23 NSO 2018 census wards. No approved Blantyre Landsat composite, validated ward-level population result or evidence-based ward ranking is currently claimed. WorldPop 2024, Sentinel-2 September/October NDVI, ESA WorldCover 2021 and a clipped OSM extract have been acquired or compiled for exploratory planning-area analysis. Independent validation and boundary reconciliation remain outstanding.
 
 See [the project status, roadmap and deliverables register](docs/PROJECT_STATUS_AND_ROADMAP.md) for the complete achievement record, deployment state, remaining work, acceptance criteria, risks and definition of done. The roadmap is the authoritative project-level delivery tracker.
+
+The decision register workspace includes validated record loading, audit-history integrity checks, searchable and status-filtered records, and CSV export. Exports apply spreadsheet-formula safeguards and preserve the distinction between record integrity and approval or factual validity. These workflows are implemented but still require integrated testing.
 
 ## Repository guide
 
@@ -136,7 +142,13 @@ npm run dev
 
 The web application runs at `http://localhost:5173`. The API runs at `http://127.0.0.1:8000`.
 
-The current frontend is an application foundation. It includes the main navigation and module workspaces, and reads data-readiness information from the API. It does not yet display spatial measurements or intervention results. See [the API contract](docs/API.md).
+The frontend includes data-readiness, planning-area screening, heat and exposure, population, scenario, equity, decision and monitoring workspaces. Published spatial indicators appear only after a compiled report passes API provenance checks. Intervention scenario outputs remain user-assumption-based and are not measured cooling or health effects. See [the API contract](docs/API.md) and [the analytical screening workflow](docs/ANALYTICAL_SCREENING_WORKFLOW.md).
+
+The integrated indicator workspace is available at
+`http://localhost:5173/integrated-indicators`. It displays 26 provisional
+planning areas and 15 registered indicators with review, coverage and scientific
+limitations. It does not provide approved comparisons, composite vulnerability
+scores or heat-risk rankings.
 
 
 ## Planning and scenario workspaces
@@ -289,12 +301,12 @@ heatadapt-assess-analysis-readiness \
 The assessment requires exact grid equality across the template, population, LST and LST support-fraction rasters. It verifies sidecar checksums and target-grid provenance, then reports per-area valid population cells, valid LST cells and source-pixel support. `ready_for_review` is not scientific approval. Missing support triggers review or hold. See [the analysis readiness specification](docs/ANALYSIS_READINESS.md).
 
 
-### Ward-level analytical screening dataset
+### Planning-area analytical screening dataset
 
-After preparing the shared analysis grid and running the spatial readiness assessment, compile the descriptive ward dataset:
+After preparing the shared analysis grid and running the spatial readiness assessment, compile the descriptive planning-area dataset:
 
 ```bash
-heatadapt-compile-ward-dataset \
+heatadapt-compile-planning-area-dataset \
   data/processed/analysis_grid.tif \
   data/boundaries/approved_wards.geojson \
   data/processed/population_aligned.tif \
@@ -303,11 +315,11 @@ heatadapt-compile-ward-dataset \
   data/processed/lst_aggregated.tif.json \
   data/processed/lst_aggregated_valid_fraction.tif \
   --id-field ward_code \
-  --json-output reports/ward-screening.json \
-  --csv-output reports/ward-screening.csv
+  --json-output reports/planning-area-screening.json \
+  --csv-output reports/planning-area-screening.csv
 ```
 
-The compiler joins ward-level modelled population, satellite LST and population-weighted LST summaries by the declared unique area identifier. It preserves missingness, valid-cell support, source year, units and checksums. A spatial hold stops compilation. Review-required datasets are retained but the command exits non-zero. See [the ward dataset specification](docs/WARD_ANALYTICAL_DATASET.md).
+The compiler joins modelled population, satellite LST and population-weighted LST summaries by the declared unique planning-area identifier. Polygon labels and feature counts do not establish census-ward equivalence. It preserves missingness, valid-cell support, source year, units and checksums. A spatial hold stops compilation. Review-required datasets are retained but the command exits non-zero. See [the planning-area dataset specification](docs/WARD_ANALYTICAL_DATASET.md).
 
 
 ### Season-matched temporal comparison

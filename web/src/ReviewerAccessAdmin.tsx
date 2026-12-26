@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertCircle, RefreshCw, ShieldCheck, UserRoundCog } from "lucide-react";
+import { useAuth } from "./auth/AuthContext";
+
+type RoleAuditEvent = { changed_at_utc: string; actor_subject: string; target_subject: string; previous_roles: string[]; new_roles: string[]; event_sha256: string };
+type Account = {
+  user_id: string;
+  email: string | null;
+  created_at: string | null;
+  last_sign_in_at: string | null;
+  disabled: boolean;
+  roles: string[];
+  email_confirmed_at?: string | null;
+  is_platform_admin?: boolean;
+};
+type AccountPagination = { page: number; per_page: number; returned: number; has_more: boolean; next_page: number | null; previous_page: number | null };
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+
+export default function ReviewerAccessAdmin() {
+  const { session, isPlatformAdmin } = useAuth();
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [page, setPage] = useState(1);
+  const perPage = 50;
+  const [pagination, setPagination] = useState<AccountPagination>({ page: 1, per_page: 50, returned: 0, has_more: false, next_page: null, previous_page: null });
+  const [selected, setSelected] = useState<Record<string, string[]>>({});
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState("");
+  const [stateReason, setStateReason] = useState<Record<string, string>>({});
+  const [stateAction, setStateAction] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [audit, setAudit] = useState<{ verified: boolean; event_count: number; events: RoleAuditEvent[] } | null>(null);
+
+  const load = useCallback(async () => {
+    if (!session?.access_token || !isPlatformAdmin) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(API_BASE + `/api/v1/admin/accounts?page=${page}&per_page=${perPage}`, {
+        headers: { Authorization: "Bearer " + session.access_token },
+      });
+      if (!response.ok) throw new Error((await response.text()) || "Unable to load accounts.");
+      const payload = await response.json();
+      const rows: Account[] = Array.isArray(payload.accounts) ? payload.accounts : [];
+      const pageInfo = payload.pagination ?? payload;
+      if (!Number.isInteger(pageInfo.page) || !Number.isInteger(pageInfo.per_page) || !Number.isInteger(pageInfo.returned) || typeof pageInfo.has_more !== "boolean" || !(pageInfo.next_page === null || Number.isInteger(pageInfo.next_page)) || !(pageInfo.previous_page === null || Number.isInteger(pageInfo.previous_page))) throw new Error("Administrator directory returned invalid pagination metadata.");
+      setAccounts(rows);
+      setPagination(pageInfo as AccountPagination);
+      setSelected(Object.fromEntries(rows.map(account => [account.user_id, account.roles])));
+      const auditResponse = await fetch(API_BASE + "/api/v1/admin/reviewer-role-audit", { headers: { Authorization: "Bearer " + session.access_token } });
+      if (!auditResponse.ok) throw new Error((await auditResponse.text()) || "Unable to verify role-change audit history.");
+      setAudit(await auditResponse.json());
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load accounts.");
+    } finally {
+      setBusy(false);
+    }
+  }, [session?.access_token, isPlatformAdmin, page]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const filtered = useMemo(() => accounts.filter(account =>
+    (account.email ?? "").toLowerCase().includes(search.toLowerCase()) ||
+    account.user_id.toLowerCase().includes(search.toLowerCase())
+  ), [accounts, search]);
+
+  async function changeAccountState(account: Account, action: "suspend" | "reinstate") {
+    if (!session?.access_token) return;
+    const reason = (stateReason[account.user_id] ?? "").trim();
+    if (reason.length < 10) { setError("Enter a reason of at least 10 characters before changing account status."); return; }
+    const actionLabel = action === "suspend" ? "suspend" : "reinstate";
+    if (!window.confirm("Confirm " + actionLabel + " for " + (account.email ?? account.user_id) + "? This changes Supabase sign-in access and administrator roles.")) return;
+    setStateAction(account.user_id); setError(""); setNotice("");
+    try {
+      const headers = { Authorization: "Bearer " + session.access_token };
+      const stateResponse = await fetch(API_BASE + "/api/v1/admin/accounts/" + encodeURIComponent(account.user_id) + "/state", { headers });
+      const statePayload = await stateResponse.json();
+      if (!stateResponse.ok) throw new Error(statePayload.detail ?? "Unable to retrieve the latest account state.");
+      const currentState = statePayload.account;
+      if (!currentState || !Number.isInteger(currentState.version) || !["active", "suspended"].includes(currentState.status)) throw new Error("Account state service returned an invalid version or status.");
+      if ((action === "suspend" && currentState.status !== "active") || (action === "reinstate" && currentState.status !== "suspended")) throw new Error("The account state changed. Refresh the directory before trying again.");
+      const response = await fetch(API_BASE + "/api/v1/admin/accounts/" + encodeURIComponent(account.user_id) + "/" + action, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ reason, expected_version: currentState.version }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail ?? (action === "suspend" ? "Unable to suspend account." : "Unable to reinstate account."));
+      setNotice(payload.message ?? (action === "suspend" ? "Account suspended." : "Account reinstated."));
+      setStateReason(current => ({ ...current, [account.user_id]: "" }));
+      await load();
+    } catch (reasonValue) {
+      setError(reasonValue instanceof Error ? reasonValue.message : "Account status change failed.");
+    } finally { setStateAction(""); }
+  }
+
+  async function save(account: Account) {
+    if (!session?.access_token) return;
+    setSaving(account.user_id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/admin/reviewer-accounts/" + account.user_id + "/roles", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ roles: [...(selected[account.user_id] ?? [])].sort() }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail ?? "Unable to update reviewer roles.");
+      setNotice("Roles updated for " + (account.email ?? account.user_id) + ". The account should sign out and sign in again to refresh its displayed permissions.");
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to update reviewer roles.");
+    } finally {
+      setSaving("");
+    }
+  }
+
+  if (!isPlatformAdmin) return <section className="reviewer-admin panel">
+    <AlertCircle size={22}/><h2>Administrator access required</h2>
+    <p>This workspace section requires the platform_admin role in trusted Supabase app metadata.</p>
+  </section>;
+
+  return <section className="reviewer-admin">
+    <div className="reviewer-admin-heading">
+      <div><span className="section-eyebrow">ACCESS GOVERNANCE</span><h1>Reviewer access management</h1><p>Assign or revoke evidence-review permissions for registered Supabase accounts.</p></div>
+      <button type="button" onClick={() => void load()} disabled={busy}><RefreshCw size={15}/> Refresh</button>
+    </div>
+    <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Changes update trusted Supabase app metadata. The API verifies every protected request against Supabase Auth.</span></div>
+    {error && <div className="reviewer-admin-error" role="alert">{error}</div>}
+    {audit && <div className={audit.verified ? "reviewer-admin-notice" : "reviewer-admin-error"} role="status"><ShieldCheck size={17}/><span>Role-change audit: {audit.verified ? "verified" : "integrity check failed"} · {audit.event_count} events. {audit.verified ? "Latest events appear below." : "Stop role changes and investigate the audit file."}</span></div>}
+    {audit?.verified && audit.events.length > 0 && <section className="reviewer-audit-panel"><h2>Recent role changes</h2>{audit.events.slice(-10).reverse().map(event => <div className="reviewer-audit-row" key={event.event_sha256}><div><strong>{event.new_roles.length ? event.new_roles.join(", ") : "All reviewer roles revoked"}</strong><span>Account {event.target_subject} · changed by {event.actor_subject}</span><span>{new Date(event.changed_at_utc).toLocaleString()}</span></div><code>{event.event_sha256.slice(0, 16)}…</code></div>)}</section>}
+    {notice && <div className="reviewer-admin-success" role="status">{notice}</div>}
+    <label className="reviewer-admin-search">Filter accounts<input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by email or account ID"/></label>
+    {busy && <p>Loading accounts…</p>}
+    {!busy && filtered.length === 0 && <p>No accounts on this page match the filter.</p>}
+    <div className="reviewer-account-list">
+      {filtered.map(account => <article className="reviewer-account-card" key={account.user_id}>
+        <div className="reviewer-account-head"><UserRoundCog size={19}/><div><strong>{account.email ?? "No email address"}</strong><span>{account.user_id}</span></div><span className={account.disabled ? "reviewer-state reviewer-state--disabled" : "reviewer-state"}>{account.disabled ? "Suspended" : "Account listed"}</span></div>
+        <div className="reviewer-role-options">
+          <label><input type="checkbox" checked={(selected[account.user_id] ?? []).includes("artifact_reviewer")} onChange={event => setSelected(current => ({ ...current, [account.user_id]: event.target.checked ? [...(current[account.user_id] ?? []).filter(role => role !== "artifact_reviewer"), "artifact_reviewer"] : (current[account.user_id] ?? []).filter(role => role !== "artifact_reviewer") }))}/> Artifact reviewer</label>
+          <label><input type="checkbox" checked={(selected[account.user_id] ?? []).includes("artifact_approver")} onChange={event => setSelected(current => ({ ...current, [account.user_id]: event.target.checked ? [...(current[account.user_id] ?? []).filter(role => role !== "artifact_approver"), "artifact_approver"] : (current[account.user_id] ?? []).filter(role => role !== "artifact_approver") }))}/> Artifact approver</label>
+        </div>
+        <div className="reviewer-account-foot"><span>Current roles: {account.roles.length ? account.roles.join(", ") : "None"}</span><button type="button" disabled={saving === account.user_id || JSON.stringify([...(selected[account.user_id] ?? [])].sort()) === JSON.stringify(account.roles)} onClick={() => void save(account)}>{saving === account.user_id ? "Saving…" : "Save roles"}</button></div>
+        <div className="account-state-controls">
+          <div><strong>Account status</strong><span className={account.disabled ? "reviewer-state reviewer-state--disabled" : "reviewer-state"}>{account.disabled ? "Suspended / restricted" : "Active"}</span></div>
+          <label>Reason for {account.disabled ? "reinstatement" : "suspension"}<textarea rows={2} minLength={10} maxLength={2000} value={stateReason[account.user_id] ?? ""} onChange={event => setStateReason(current => ({ ...current, [account.user_id]: event.target.value }))} placeholder="Provide at least 10 characters"/></label>
+          {!account.disabled && account.roles.length === 0 && <span className="account-state-hint">This account has no governed administrator roles and is not eligible for suspension through this workspace.</span>}
+          <button type="button" className={account.disabled ? "account-reinstate-button" : "account-suspend-button"} disabled={stateAction === account.user_id || (stateReason[account.user_id] ?? "").trim().length < 10 || (!account.disabled && account.roles.length === 0)} onClick={() => void changeAccountState(account, account.disabled ? "reinstate" : "suspend")}>{stateAction === account.user_id ? "Updating…" : account.disabled ? "Reinstate account" : "Suspend account"}</button>
+        </div>
+      </article>)}
+    </div>
+    <div className="reviewer-pagination" aria-label="Administrator account pages">
+      <span>Page {pagination.page} · {pagination.returned} accounts on this page</span>
+      <div>
+        <button type="button" onClick={() => setPage(pagination.previous_page ?? 1)} disabled={busy || page <= 1}>Previous</button>
+        <button type="button" onClick={() => setPage(pagination.next_page ?? page)} disabled={busy || !pagination.has_more}>Next</button>
+      </div>
+    </div>
+    <p className="reviewer-pagination-note">Search filters the current page. Move between pages to search the full administrator directory.</p>
+  </section>;
+}

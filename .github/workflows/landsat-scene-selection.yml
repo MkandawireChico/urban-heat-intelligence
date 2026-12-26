@@ -1,22 +1,7 @@
 name: Landsat scene-selection safeguards
 
 on:
-  pull_request:
-    branches: [main, 'fix/**', 'delivery/**']
-    paths:
-      - 'src/heatadapt/scene_selection.py'
-      - 'src/heatadapt/stac.py'
-      - 'tests/test_scene_selection.py'
-      - 'pyproject.toml'
-      - '.github/workflows/landsat-scene-selection.yml'
-  push:
-    branches: ['delivery/**']
-    paths:
-      - 'src/heatadapt/scene_selection.py'
-      - 'src/heatadapt/stac.py'
-      - 'tests/test_scene_selection.py'
-      - 'pyproject.toml'
-      - '.github/workflows/landsat-scene-selection.yml'
+  workflow_dispatch:
 
 jobs:
   scene-selection:

@@ -179,6 +179,53 @@ def test_worldpop_population_aggregation_rejects_mismatched_sidecar_hash(tmp_pat
         )
 
 
+def test_worldpop_population_aggregation_accepts_flat_sidecar(tmp_path):
+    import hashlib
+    import json
+
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    from heatadapt.zonal import summarise_worldpop_population_by_area
+
+    raster = tmp_path / "worldpop.tif"
+    sidecar = tmp_path / "worldpop.tif.json"
+    _write_worldpop_raster(raster, [[10, 0], [5, -99999]])
+    sidecar.write_text(
+        json.dumps({
+            "file_sha256": hashlib.sha256(raster.read_bytes()).hexdigest(),
+            "data_year": 2024,
+            "nominal_resolution": "3 arc-seconds (~100 m at the equator)",
+            "population_layer": "constrained population count",
+            "provider": "WorldPop",
+            "release": "R2025A",
+            "dataset_id": "worldpop-malawi-2024",
+        }),
+        encoding="utf-8",
+    )
+    areas = gpd.GeoDataFrame(
+        {"ward_code": ["A"]},
+        geometry=[box(33.701, -15.802, 33.702, -15.8)],
+        crs="EPSG:4326",
+    )
+    boundary = tmp_path / "boundary.geojson"
+    areas.to_file(boundary, driver="GeoJSON")
+
+    result = summarise_worldpop_population_by_area(
+        raster,
+        areas,
+        "ward_code",
+        metadata_path=sidecar,
+        boundary_file=boundary,
+    )
+
+    assert result[0]["status"] == "review_required"
+    assert result[0]["raster_sha256"] == hashlib.sha256(raster.read_bytes()).hexdigest()
+    assert result[0]["data_year"] == 2024
+    assert result[0]["resolution"] == "100m"
+    assert result[0]["source_product"] == "WorldPop R2025A"
+
+
 def test_worldpop_population_aggregation_requires_worldpop_geographic_grid(tmp_path):
     import pytest
 

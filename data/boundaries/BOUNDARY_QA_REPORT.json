@@ -28,7 +28,12 @@
     "ward_area_min_km2": 2.512,
     "ward_area_median_km2": 6.529,
     "ward_area_max_km2": 25.356,
-    "bounds_wgs84": [34.963576, -15.891652, 35.125586, -15.697246],
+    "bounds_wgs84": [
+      34.963576,
+      -15.891652,
+      35.125586,
+      -15.697246
+    ],
     "city_outline_supplied_separately": false,
     "city_outline_derivation": "Union of all 26 ward polygons"
   },
@@ -38,5 +43,76 @@
     "A zero positive-area overlap result does not prove absence of gaps or boundary misalignment.",
     "Structural validity does not establish legal authority, positional accuracy, completeness or current planning status."
   ],
-  "next_validation_gate": "Compare the 2018 geometry with current Blantyre City Council and National Spatial Data Centre boundary records before policy-facing use."
+  "next_validation_gate": "Compare the 2018 geometry with current Blantyre City Council and National Spatial Data Centre boundary records before policy-facing use.",
+  "acquisition_verification": {
+    "verified_on": "2026-12-21",
+    "delivery_package": "blantyre_boundary_package.zip",
+    "delivery_package_sha256": "696718b3a8cd996aade0207bb3a8c446e340c51f22ed65e9c7ea51948cd7bedb",
+    "delivery_package_size_bytes": 538547,
+    "original_source_archive_sha256_verified": true,
+    "verification_method": "SHA-256 of source_archive_original.zip extracted from the uploaded delivery package matched the recorded source archive checksum exactly.",
+    "files_inspected": [
+      "README.txt",
+      "BOUNDARY_QA_REPORT.json",
+      "source/MWI_BlantyreCity.shp",
+      "source/MWI_BlantyreCity.shx",
+      "source/MWI_BlantyreCity.dbf",
+      "source/MWI_BlantyreCity.prj",
+      "processed/blantyre_wards_2018.geojson",
+      "processed/blantyre_city_2018.geojson",
+      "processed/blantyre_boundaries_2018.gpkg"
+    ],
+    "observed_checks": {
+      "source_shapefile_features": 26,
+      "source_crs": "EPSG:32736",
+      "processed_wards_features": 26,
+      "processed_wards_crs": "EPSG:4326",
+      "processed_city_features": 1,
+      "processed_city_crs": "EPSG:4326",
+      "geopackage_layers": [
+        "wards",
+        "city_boundary"
+      ],
+      "geopackage_crs": "EPSG:32736",
+      "all_source_and_processed_geometries_valid": true,
+      "null_or_empty_geometries": 0,
+      "unique_ward_display_names": 26,
+      "unique_source_ids": 26,
+      "source_ids_match_processed_ids": true,
+      "ward_union_equals_city_outline": true,
+      "ward_union_city_symmetric_difference_area_m2": 0,
+      "ward_area_sum_km2": 236.3804388281245,
+      "city_outline_area_km2": 236.38043882812389,
+      "source_archive_sha256": "8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7"
+    },
+    "named_features": [
+      "Bangwe Ward",
+      "Blantyre Central Ward",
+      "Blantyre East Ward",
+      "Blantyre West Ward",
+      "Chichiri Ward",
+      "Chigumula Ward",
+      "Chilomoni Ward",
+      "Likhubula Ward",
+      "Limbe Central Ward",
+      "Limbe East Ward",
+      "Limbe West Ward",
+      "Mapanga Ward",
+      "Michiru Ward",
+      "Misesa Ward",
+      "Msamba Ward",
+      "Mzedi Ward",
+      "Namiyango Ward",
+      "Nancholi Ward",
+      "Ndirande North Ward",
+      "Ndirande South Ward",
+      "Ndirande West Ward",
+      "Nkolokoti Ward",
+      "Nyambadwe Ward",
+      "Soche East Ward",
+      "Soche West Ward",
+      "South Lunzu Ward"
+    ],
+    "interpretation": "These checks establish package integrity and internal structural consistency only. They do not establish legal authority, positional accuracy, absence of gaps, or equivalence with NSO census wards."
+  }
 }

@@ -1,4 +1,4 @@
-"""Compile a provenance-linked ward-level analytical screening dataset."""
+"""Compile a provenance-linked planning-area analytical screening dataset."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def _sha256(path: str | Path) -> str:
     return digest.hexdigest()
 
 
-def compile_ward_dataset(
+def compile_planning_area_dataset(
     grid_path: str | Path,
     boundary_path: str | Path,
     population_path: str | Path,
@@ -29,7 +29,7 @@ def compile_ward_dataset(
     *,
     id_field: str,
 ) -> dict[str, Any]:
-    """Join ward summaries only after spatial/provenance readiness checks.
+    """Join planning-area summaries only after spatial/provenance readiness checks.
 
     The output contains descriptive spatial indicators, not heat-risk or
     intervention-effect estimates. Missing metrics remain null.
@@ -50,7 +50,7 @@ def compile_ward_dataset(
         lst_path, lst_sidecar_path, lst_coverage_path, id_field=id_field,
     )
     if readiness["overall_status"] == "hold":
-        raise ValueError("Spatial readiness returned hold; ward dataset compilation stopped")
+        raise ValueError("Spatial readiness returned hold; planning-area dataset compilation stopped")
 
     areas = gpd.read_file(boundary_path)
     population = summarise_worldpop_population_by_area(
@@ -136,10 +136,13 @@ def compile_ward_dataset(
         })
 
     return {
-        "record_type": "ward_level_analytical_screening_dataset",
+        "record_type": "planning_area_analytical_screening_dataset",
+        "geographic_unit": "planning_area",
+        "ward_equivalence_confirmed": False,
         "schema_version": "1.0",
         "overall_status": readiness["overall_status"],
         "area_count": len(records),
+        "area_id_field": id_field,
         "grid": readiness["grid"],
         "provenance": {
             "grid_sha256": _sha256(grid_path),
@@ -156,9 +159,10 @@ def compile_ward_dataset(
             "Population values are modelled estimates, not census counts.",
             "Landsat values are satellite land-surface temperature, not air temperature, indoor temperature or personal exposure.",
             "Population-weighted LST is a spatial screening indicator, not an individual exposure or health-risk estimate.",
-            "Ward summaries use cell-centre inclusion and do not allocate partial cells.",
+            "Planning-area summaries use cell-centre inclusion and do not allocate partial cells.",
             "NoData remains distinct from valid zero population; unavailable values remain null.",
             "Missingness and raster support can be spatially uneven and require review.",
+            "Supplied polygons are treated as planning areas; ward status is not inferred from labels or feature count.",
             "A ready_for_review status is not scientific approval or policy endorsement.",
             "No causal cooling, intervention effectiveness, health outcome or equity conclusion is calculated.",
         ],
@@ -213,13 +217,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     try:
-        dataset = compile_ward_dataset(
+        dataset = compile_planning_area_dataset(
             args.grid, args.boundary, args.population, args.population_sidecar,
             args.lst, args.lst_sidecar, args.lst_coverage, id_field=args.id_field,
         )
         write_dataset(dataset, args.json_output, args.csv_output, force=args.force)
     except (OSError, ValueError, json.JSONDecodeError) as error:
-        parser.exit(1, f"Ward dataset compilation failed: {error}\n")
+        parser.exit(1, f"Planning-area dataset compilation failed: {error}\n")
     print(json.dumps({
         "record_type": dataset["record_type"],
         "overall_status": dataset["overall_status"],

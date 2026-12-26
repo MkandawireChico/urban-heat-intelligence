@@ -1,12 +1,95 @@
 # Urban Heat Intelligence: Project Status, Roadmap and Deliverables
 
-**Status date:** 12 December 2026  
+**Status date:** 20 December 2026  
 **Project version:** 0.1.0  
 **Study area:** Blantyre, Malawi  
-**Current development branch:** `fix/mypy-and-spatial-compatibility`  
+**Current development branch:** `delivery/analytical-screening-api-ui`  
 **Repository:** https://github.com/MkandawireChico/urban-heat-intelligence
 
 > This document is the project-level source of truth for delivery status and remaining work. It distinguishes implemented code, deployed infrastructure, verified behaviour, pending data acquisition and future deliverables. A feature appearing in the repository does not mean its outputs have been validated for Blantyre.
+
+
+### Monitoring and decision cross-links
+
+Monitoring plans now resolve an optional decision ID against the current decision-register record. Save-time checks include identity, record version/hash, boundary-version consistency and evidence-link IDs. Decision-register cards display monitoring plans referencing each decision. Monitoring JSON snapshots preserve the resolved decision version/hash and distinguish matched from unmatched evidence references. Feasibility assessment IDs remain operator-supplied references and are explicitly marked unverified because no persistent feasibility lookup or audit endpoint exists yet. Runtime checks remain pending.
+
+
+### Decision, monitoring and evidence cross-register integration
+
+### Immutable decision and evidence snapshots
+
+The saved monitoring manifest stores both source-version values for each matched evidence ID. Reopening a plan compares its pinned decision version/hash with the current decision record and surfaces subsequent changes without mutating the saved monitoring version.
+
+Monitoring manifests now preserve the linked decision version and record hash plus matched evidence source versions, appraisal states, Blantyre relevance and reciprocal-link state. Backend validation checks snapshot structure and reference membership. Decision Register cards compare the pinned decision version/hash against the current record and identify unpinned legacy plans. Focused unit tests were added for valid snapshots and invalid version, hash and evidence-reference cases. Tests have not been run, per the deferred verification plan.
+
+
+
+Monitoring plans resolve linked decision records and compare boundary versions before save. Evidence references are checked against both the decision evidence links and the evidence register source versions, with missing references, version conflicts, absent reciprocal links and unappraised sources reported separately. Decision Register cards display the linked plan version, site, boundary comparison, feasibility reference, evidence-reference count and record-hash prefix. A resolved cross-reference does not establish evidence validity or intervention impact. Runtime verification remains pending.
+
+## Delivery update: 20 December 2026
+### Monitoring report and audit validation
+
+The monitoring workspace now validates saved record identity, hashes, indicator identifiers and summary counts against observation detail. Audit events are checked for sequence, hash-link continuity, unique hashes, chronology and final snapshot reconciliation. CSV export uses spreadsheet-safe escaping, UTF-8 BOM and CRLF. JSON export records loaded plans, alerts, alert reviews and selected-plan audit evidence with its API-reported verification state and interpretation limits. These frontend controls are committed; runtime verification remains pending.
+
+
+## Browser-side audit history reconciliation
+
+The decision workbench validates the audit event sequence before display or export. Event versions must be contiguous from version 1, each event's previous hash must match the preceding event hash, event hashes must be unique and well-formed, timestamps must be chronological, and every event must belong to the selected decision. When the current decision register envelope is available, the final history version and event hash must also match the current snapshot version and record hash. The API remains responsible for cryptographic chain verification; browser-side structural checks do not recompute the canonical event hash and do not establish author identity or factual accuracy.
+
+
+The evidence library now validates citation and appraisal metadata before rendering, rejects duplicate evidence IDs and invalid source links, provides a retry action and exports a timestamped JSON register snapshot. The observation review workspace validates integrity-report scope and category totals, validates attachment metadata and checks downloaded attachment bytes against the registered SHA-256 digest before saving. Integrity and monitoring-record panels now provide recovery controls. These controls have been committed to the delivery branch; runtime validation remains pending.
+
+
+The dashboard now validates analytical report metadata, area identifiers, metric values, provenance hashes and record counts before calculating overview metrics. Source readiness checks reconcile each summary count against the listed catalogue records and reject duplicate IDs. Both services expose retry controls after API or validation failures. Decision-register CSV export now uses a UTF-8 BOM, CRLF rows and a working spreadsheet-formula guard.
+
+The unified data-quality workspace validates compiled attestations, unique check IDs, status totals, source digests and manifest digest before display. It exports the validated assessment with interpretation limits. Monitoring CSV import now validates preview row totals, unique row numbers, capacity warnings and the commit response against the selected batch, plan version and unverified-observation state.
+
+
+
+The active delivery branch contains an open draft pull request: [PR #21](https://github.com/MkandawireChico/urban-heat-intelligence/pull/21). The branch adds a provenance-checked planning-area screening API and connects published indicators to the frontend workspaces. It also adds JSON and CSV exports, per-area readiness evidence, source-register exports, scenario provenance capture and an analytical publication runbook.
+
+The screening API serves a compiled report. It does not process raw satellite or population rasters during an HTTP request. Publication requires a compiled report and the exact matching boundary on persistent storage. The provisional 2018 geography is labelled as planning areas, not confirmed NSO census wards.
+
+Documentation and frontend changes are still under integrated validation. The pull request remains draft and has not been merged. Data acquisition, raster processing, boundary reconciliation, report compilation, persistent-storage verification, end-to-end testing and production acceptance remain delivery gates. No validated Blantyre heat or population result is claimed by this update.
+
+The Decision Register now validates record envelopes and audit-history structure before use. Its interface supports text search across decision IDs, titles, questions and geography, status filtering, and a spreadsheet-safe CSV export of the current register. Audit-history exports retain explicit integrity and interpretation limitations. These are implemented frontend safeguards; automated verification and production security controls remain pending.
+
+The Scenario Workbench now validates decision-register records and attachment responses, ignores superseded analysis responses, and invalidates displayed results whenever submitted assumptions change. Resetting the form also invalidates in-flight analysis. The source register now validates dataset metadata and unique IDs before display, and its filtered CSV export applies spreadsheet-formula protection and standard CRLF row endings. These are frontend integrity controls awaiting integrated tests.
+
+The spatial map now validates boundary FeatureCollections, feature counts, WGS84 bounds, polygon rings and coordinate ranges before rendering. Indicator joins use only the report-declared area identifier; duplicate or missing identifiers block map-layer joins. The analytical screening workspace validates report metadata, area counts, unique IDs, readiness structure and SHA-256 provenance before display. Map and indicator workspaces now expose retry actions for transient service failures. These browser-side safeguards are committed but await the deferred integrated test and deployment cycle.
+
+### OpenStreetMap planning-area indicators
+The boundary-preparation command now writes the 26 original World Bank polygons as a separate WGS84 planning-area GeoJSON with preserved source attributes and its own checksum sidecar. The acquisition workflow reports this companion output. An operator must inspect the preserved fields and select a unique identifier; no ward crosswalk is inferred.
+
+
+
+Added a standalone compiler for descriptive OSM building, road and amenity indicators. It verifies the OSM extract checksum, ODbL attribution/licence, planning-area sidecar checksum, and the exact study-boundary checksum recorded during OSM acquisition. It requires planning areas to lie within that source boundary, rejects material overlaps, and reports geographic coverage of the supplied planning areas.
+
+Metrics include mapped building counts and footprint area/coverage, road-way counts and clipped road length, amenity counts by type, mapped land-use and natural polygon areas by tag value, and density measures per square kilometre. The report records OSM completeness as unknown rather than treating zero mapped features as physical absence. Area and road-length calculations use local UTM zone 36S (EPSG:32736) for metric measurements in Blantyre. Nested OSM tags are parsed directly from GeoJSON. JSON and CSV outputs retain provenance; CSV export serialises amenity-type counts and guards against spreadsheet formula injection.
+
+All records remain `review_required`. Mapped counts do not establish completeness, absence, population, occupancy, service capacity, accessibility, heat exposure, health risk or intervention benefit. No rankings are calculated. The compiler, CLI, tests and documentation are committed but tests and real-data compilation have not been run.
+
+### OpenStreetMap contextual geography integration
+
+Added a separate Overpass acquisition command for tagged building footprints, roads, amenities, land-use and natural features. It requires the provisional boundary sidecar, validates the expected World Bank source layer and boundary checksum, queries a padded bounding box, then clips returned node and way geometries to the exact study boundary. A provenance sidecar records the OSM base timestamp, retrieval time, boundary hash, feature/category counts, attribution and ODbL licence. The output remains pending source and completeness review.
+
+The acquisition is intentionally separate from the core Blantyre data workflow so Overpass availability and rate limits do not block population or satellite discovery. OSM coverage is volunteered and incomplete by nature. The query excludes relations and may miss long ways with no vertices in its padded query box. No live Overpass request, download, test execution or deployment has been performed. The integration is implemented but operationally unverified.
+
+### MASDAP and Sentinel-2 discovery integrations
+
+Added a metadata-only MASDAP GeoNode catalogue discovery command with same-host pagination, record normalisation, duplicate suppression, bounded page retrieval and explicit unverified catalogue status. Resource links are recorded but not downloaded or trusted. The API schema is guarded: unknown response structures fail visibly.
+
+Added Sentinel-2 Level-2A STAC scene discovery using the existing STAC client. The workflow verifies the provisional boundary sidecar and SHA-256, records acquisition metadata and asset names, identifies candidate B04/B08 pairs for later NDVI work, and removes URL query strings before writing asset references. It is included in the Blantyre acquisition orchestration alongside Landsat discovery.
+
+These additions do not download Sentinel-2 assets, calculate NDVI, perform pixel-level cloud/shadow masking, or certify comparability. MASDAP catalogue records do not establish dataset availability, authority, CRS, licence or Blantyre coverage. No tests, live catalogue queries, scene searches, data downloads or deployments were run for this code change. Both integrations remain pending execution and review.
+
+### Residential-location data integration
+
+The Blantyre acquisition workflow now includes the published Zenodo residential-location CSV and GeoJSON. Acquisition checks the record DOI, publisher file checksums, byte sizes, WGS84 coordinate ranges, GeoJSON Point structure and CSV/GeoJSON feature-count agreement. A provenance manifest records source identifiers, retrieval time, publisher checksums and locally calculated SHA-256 digests.
+
+A separate geographic review classifies source points against the dissolved 2018 World Bank Blantyre extent only after verifying the source manifest, boundary sidecar, boundary checksum, expected source layer, 26 source polygons and one dissolved WGS84 feature. The review preserves the original district-wide files and writes all-point and provisional city-only extracts with a reconciliation report. Boundary-edge points are included.
+
+This does not establish an authoritative current city boundary, official settlement status, settlement completeness, ward membership, population totals or heat exposure. No dataset download, spatial processing, tests or deployment has been run as part of this code change. The new acquisition and geographic-review code remains pending integrated execution and validation.
 
 ## 1. Executive status
 
@@ -651,6 +734,18 @@ Urban Heat Intelligence is ready for its first substantive Blantyre decision-sup
 **Current overall assessment:** the software foundation and deployment milestone have been achieved. The project is now in the transition from platform construction to data acquisition, validated analysis and end-to-end operational integration. The first substantive research release is not complete.
 
 
+
+
+
+
+## Observation and audit-package validation update (20 December 2026)
+
+The observation review workspace now validates monitoring-plan list responses before rendering, including plan and indicator uniqueness, version identity, required metadata, calendar dates, finite observation values, source/method fields and verification states. Duplicate observation dates within one indicator are rejected. Audit-package downloads receive a non-empty ZIP-signature check before download. The signature check is not a substitute for full archive and manifest verification. These are client-side integrity and usability safeguards; runtime validation remains deferred.
+
+## Decision and monitoring export update (20 December 2026)
+
+The Decision Register now provides linked CSV and JSON exports. Exports preserve decision versions and hashes alongside current linked monitoring-plan versions, record hashes, boundary comparisons, feasibility references, evidence IDs and pinned-decision comparisons. The export records monitoring-register availability and carries explicit limits on what cross-register references and hashes establish. This is an interface/export improvement only. It does not add immutable reciprocal events, feasibility assessment persistence, authentication or approval controls. Changes were committed on the analytical-screening delivery branch; integrated validation remains deferred.
+
 ## 13. Persistence and security audit update (12 December 2026)
 
 A source-code and deployed-service configuration audit has now been completed. The detailed findings, storage inventory, target architecture, implementation sequence and acceptance criteria are documented in [PERSISTENCE_AND_SECURITY_AUDIT.md](PERSISTENCE_AND_SECURITY_AUDIT.md).
@@ -675,3 +770,153 @@ Next execution order:
 5. Enable PostgreSQL application persistence only after the security and persistence acceptance criteria pass.
 
 Do not enable `UHI_ENABLE_PERSISTENCE` before authentication and authorisation are in place. Do not store real operational records or irreplaceable uploads in the current deployment until durable storage is verified.
+
+
+### Observation review response integrity
+
+The observation workspace now validates review metadata before rendering monitoring records. The validation covers reviewer identity fields as entered by operators, timezone-aware timestamps, complete evidence checklists for verified observations and post-correction unverified observations, reviewed attachment references, checksum syntax, duplicate attachment IDs, and correction-history structure. Verified and rejected states without their required review metadata are rejected at the presentation boundary.
+
+This is a client-side structure and consistency gate. It does not replace server-side event-chain verification or authenticate reviewers and source material. Integrated runtime validation remains deferred to the planned project verification run.
+
+
+### Correction-history continuity update (20 December 2026)
+
+The browser now validates correction history as a connected sequence rather than a set of independent entries. Previous values, source references and methods must reconcile with the preceding correction. Subsequent corrections must identify the prior state as unverified. The last correction must match the current observation snapshot and its review timestamp. This improves detection of inconsistent correction records but does not replace server-side cryptographic audit verification. Runtime checks remain scheduled for the integrated verification stage.
+
+### 20 December 2026 delivery note: observation refresh consistency
+
+The observation-review workspace now guards monitoring-plan, evidence-integrity and per-observation attachment refreshes against stale asynchronous responses. Successful current responses clear their corresponding error state; failed current responses surface a visible error. Observation attachment lists include a manual refresh control. This is frontend request-order protection, not database transaction isolation or user authentication. Automated tests, browser verification and deployment remain deferred until the feature-development phase is complete.
+
+### 20 December 2026 delivery note: actionable evidence findings
+
+The observation-review integrity panel now exposes expandable attachment exceptions and observations without registered attachments. Attachment rows are validated for identity, date, file metadata, checksum format, content and metadata integrity states, duplicate IDs and observation linkage. Metadata-chain and orphan counts are reconciled against detail rows before display. These findings support operational triage; they do not establish source authenticity, misconduct or measurement validity. Automated tests, browser verification and deployment remain deferred.
+
+### 20 December 2026: Cross-origin evidence download integrity
+- Exposed the evidence download SHA-256 and evidence-state response headers through the API CORS middleware so browser clients can read them across configured origins.
+- Extended the monitoring API download contract test to request the file with an allowed browser Origin and assert both headers are exposed.
+- Documented the CORS requirement. The test has been added but not run; integrated validation remains deferred.
+
+
+### 20 December 2026: Evidence-integrity detail reconciliation
+- The observation workspace now recomputes content-integrity category totals and repeated-checksum counts from attachment rows before rendering the global report.
+- Per-row duplicate-checksum flags are checked against the full checksum frequency inventory. Summary/detail mismatches stop report acceptance.
+- Backend and frontend contracts were inspected together. Automated tests, browser verification and deployment remain deferred until the feature-development phase is complete.
+
+
+### 20 December 2026: Evidence recovery object inventory
+
+- The evidence-backup recovery assessment now lists unreferenced content-addressed object files and their combined byte size.
+- Recovery summaries include the unreferenced-object count and bytes. These files are reported separately and do not count as attachment records or block staging by themselves.
+- Added regression coverage for a backup containing an object without a metadata row. The test has not been run.
+- Review the inventory before any cleanup. Cleanup remains explicit and age-gated. Backup verification and staged restore still do not establish production recovery or durable deployment storage.
+
+- The isolated staged-restore result now repeats the unreferenced-object paths, byte total and summary count after the staged copy passes its inventory checks. Regression coverage checks both the pre-restore assessment and staged result. The test remains unrun by agreement.
+
+- Tightened evidence cleanup eligibility to the exact temporary-upload filename pattern generated by the registration service. Added regression coverage ensuring unrelated hidden temporary-looking files remain untouched. Test execution remains deferred.
+
+- Evidence backup verification now enforces a timezone-aware creation timestamp, exact manifest file count, canonical object-store paths and an explicit evidence database entry. Regression cases cover an unexpected manifest path and omission of the database from the manifest. Tests remain deferred.
+
+- Coordinated recovery verification now validates timezone-aware capture metadata, declared inventory counts, unique and well-formed per-plan snapshot identities, canonical package paths and all required database/manifest entries. The monitoring schema gate explicitly includes import batches. Regression coverage includes unsafe paths, timezone-naive timestamps, omitted database inventory and missing import-batch schema. Tests remain deferred.
+
+- Coordinated staged restore now recomputes the complete staged file inventory after copying both stores and compares paths, sizes and SHA-256 hashes with the verified backup manifest before publishing the restore directory. Added regression coverage for a post-copy database change and staging cleanup. Tests remain deferred.
+
+- Added a legacy SQLite import-batch migration regression case covering expiry backfill, retention of an existing preview record, additive commit/cancellation columns and repeated initializer execution. Also added a staged-restore regression case for post-copy file alteration. Both remain unexecuted pending the project's deferred validation phase.
+
+- Coordinated backup verification now checks required monitoring columns, not only table names, and reports missing or unreadable evidence-store backups as explicit hold conditions. Regression cases cover a missing evidence store and a missing monitoring import-batch column. Tests remain deferred.
+
+- Coordinated backup verification now converts unreadable monitoring SQLite files and evidence backup verification errors into explicit hold reports. Added regression coverage for a non-SQLite monitoring database. No repair is attempted and tests remain deferred.
+
+- Coordinated backup creation now verifies the evidence store immediately and verifies the complete coordinated package before publishing the destination. A failed pre-publication check removes the temporary package. Existing or symbolic-link destinations are rejected. Regression coverage confirms a held preflight prevents publication. Tests remain deferred.
+
+- Coordinated backup verification now cross-checks reviewed attachment references and correction-history attachment references against the evidence database in the same package. Missing records or metadata mismatches hold verification. A regression test covers the cross-store hold gate. Tests remain deferred.
+
+- Backup and staged-restore destination checks now reject symbolic links before resolving paths. Coordinated recovery reports retain the specific cross-store attachment failure details. Added regression coverage for backup and restore symlink destinations and detailed failure reporting. Tests remain deferred.
+
+
+### 20 December 2026: Coordinated backup live-drift gate
+
+- Before publication, backup creation now recomputes per-plan snapshot identities from the live monitoring database and compares them with the copied database at the same capture timestamp.
+- A changed live monitoring state aborts publication and removes the temporary package.
+- Added regression coverage for a monitoring database change during the copy window. Tests remain deferred.
+- The guard detects monitoring-store drift only. It does not independently pause application writes or establish an atomic transaction across the monitoring and evidence databases.
+
+
+### 20 December 2026: Evidence snapshot lock
+
+- Evidence backup creation now holds an SQLite immediate writer reservation across database snapshotting and object-store copying.
+- A separate read connection performs the online backup while the reservation blocks competing metadata writes and cleanup.
+- Added regression coverage proving a concurrent writer is blocked during object copying. Tests remain deferred.
+
+
+## Satellite vegetation and land-cover integration (20 December 2026)
+
+Implemented on the analytical-screening delivery branch:
+
+- Sentinel-2 B04/B08/SCL asset downloader with signed URL handling, bounded TIFF downloads, checksums and unsigned source references.
+- Windowed Sentinel-2 NDVI processing using the 10,000 reflectance scale, nearest-neighbour SCL alignment, explicit excluded SCL classes, NoData preservation and valid-pixel reporting.
+- Planning-area NDVI summary compiler with mean, median, p10, p90, valid pixel count/fraction, boundary and planning-area lineage checks.
+- Read-only `GET /api/v1/vegetation-indicators` endpoint with checksum, boundary, record and NDVI-range validation.
+- Optional NDVI layer in the spatial map, independent of LST and population layers.
+- ESA WorldCover 2021 STAC tile discovery with the 11-class legend, CC BY 4.0 attribution and product-version limitations.
+- Integrated WorldCover metadata discovery into the Blantyre acquisition orchestration.
+
+Not yet complete or verified:
+
+- No Sentinel-2 assets have been downloaded; no NDVI raster or planning-area NDVI summaries exist as verified project outputs.
+- No ESA WorldCover tile has been downloaded or clipped; no land-cover class-area summary or map layer is published.
+- WorldCover 2021 is a historical reference product, not a current 2026 observation. Its global validation metrics do not establish local Blantyre accuracy.
+- No tests, live provider calls, processing commands, builds or deployments were run during this implementation batch.
+- Satellite outputs require visual review, source review and geographic approval before policy-facing use.
+
+The NDVI and WorldCover products are separate evidence layers. Neither is a substitute for Landsat LST, near-surface air temperature, personal heat exposure or health-risk observations.
+
+
+## ESA WorldCover land-cover processing and map integration (20 December 2026)
+
+Added after the initial tile-discovery work:
+
+- HTTPS map-tile downloader with bounded per-tile size, safe item IDs, redirect checks, raster structure checks, class-code validation in raster windows and SHA-256 receipts.
+- Disk-backed, bounded-memory tile mosaic and clipping to the provisional Blantyre boundary.
+- Geodesic pixel-area-weighted planning-area summaries for all 11 ESA WorldCover classes, with class area in km², valid classified area and class fractions.
+- Read-only `GET /api/v1/worldcover-indicators` endpoint. It validates product edition, class legend, fractions, identifiers, hashes and active boundary version.
+- Interactive map options for tree cover, shrubland, grassland, cropland, built-up, bare/sparse vegetation, snow/ice, permanent water, herbaceous wetland, mangroves, and moss/lichen.
+- Acquisition orchestration now includes tile discovery, download, clipping and planning-area summary compilation.
+- Documentation and API contract tests updated.
+
+Not yet complete or verified:
+
+- No WorldCover tile has been downloaded in this development session.
+- No clipped raster or planning-area class-area summary has been generated from live Blantyre data.
+- The default planning-area identifier field `ID_` must be checked against the downloaded source attributes before acquisition.
+- No tests, provider calls, raster processing, frontend build or deployment were run.
+- Local classification accuracy and ground validation remain outstanding.
+
+The WorldCover layer is a historical 2021 classification. It must not be represented as current 2026 land cover or as a direct measurement of shade, cooling or heat exposure.
+
+
+Additional delivery update: added a long-form, attributed `/api/v1/worldcover-indicators.csv` export with formula-safe area identifiers and a map download link. The export preserves class codes, class labels, areas, fractions, and pixel-support counts.
+
+
+WorldCover hardening update:
+- Optimised row-wise class-area accumulation to avoid repeated full-index scans.
+- Separated NoData pixels from unsupported class-code pixels. The API reconciles valid, NoData and unsupported counts against all polygon pixels.
+- Added valid-pixel support to map polygon tooltips.
+- Added a refresh control which remains available when some, but not all, indicator services load.
+- Expanded API and processing contract tests for the new count fields. Tests remain unexecuted by request.
+
+
+Sentinel-2 quality and export update:
+- NDVI now applies each B04/B08 raster's declared GDAL scale and offset before computing the index. The report records both values.
+- Added a contract test using non-zero reflectance offsets.
+- The vegetation API now validates pixel support counts, valid-pixel fraction, no-data states and percentile ordering.
+- Added a formula-safe NDVI CSV export with scene and boundary provenance headers.
+- Added the NDVI CSV link to the spatial map.
+- Updated the SCL mask documentation.
+- Tests and data processing remain deferred. No Blantyre Sentinel-2 scene has been acquired or reviewed in this phase.
+
+Additional delivery update: added a dedicated WorldCover planning-area composition table to the Heat and Population workspaces. The table exposes all 11 class fractions, classified area, valid-pixel coverage and pixel-support counts, with area filtering and attributed CSV export. API publication now checks the planning-area checksum registered in the active boundary sidecar before serving the report.
+
+Additional delivery update: integrated a Sentinel-2 NDVI planning-area workbench into the Heat and Population workspaces. It displays mean, median, p10/p90, valid-pixel coverage, pixel support and scene provenance, with filtering and CSV export. API publication now verifies the planning-area and boundary metadata lineage. Automated contract tests were added but remain unexecuted during the feature-development phase. No Blantyre Sentinel-2 scene has been confirmed as acquired or processed.
+
+
+Additional delivery update: added a cross-indicator evidence alignment workbench. It independently checks publication state for analytical screening, WorldCover, Sentinel-2 NDVI and OSM summaries, then compares planning-area identifier sets and geometry checksums across available reports. The interface withholds matching when lineage differs and explicitly separates join compatibility from scientific comparability. It does not combine values or create a composite score. Tests and builds remain deferred; no new source acquisition or raster processing was performed in this batch.

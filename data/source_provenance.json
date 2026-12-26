@@ -1,0 +1,411 @@
+{
+  "schema_version": "1.0.0",
+  "records": [
+    {
+      "dataset_id": "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+      "provider": "WorldPop, University of Southampton",
+      "source_catalogue_url": "https://hub.worldpop.org/geodata/summary?id=74254",
+      "direct_download_url": "https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2024/MWI/v1/100m/constrained/mwi_pop_2024_CN_100m_R2025A_v1.tif",
+      "doi": "10.5258/SOTON/WP00839",
+      "data_year": 2024,
+      "release": "R2025A",
+      "version": "v1",
+      "release_status": "alpha",
+      "resolution": "3 arc-seconds (~100 m at equator)",
+      "crs": "EPSG:4326",
+      "units": "estimated people per pixel",
+      "licence": "CC BY 4.0",
+      "source_metadata_verified_date": "2026-12-21",
+      "binary_download_status": "downloaded",
+      "file_sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+      "raster_validation_status": "passed_local_validation",
+      "notes": "The user ran scripts/acquire_worldpop_malawi_2024.py locally on 2026-12-23. The script reported a successful direct HTTP download and passed technical raster validation. File SHA-256, byte size, raster dimensions, CRS, grid, valid-cell count and value range are recorded from the local script output. The raster binary and JSON sidecar remain on the user's local machine and are not committed to Git. Coverage is against the provisional World Bank bounding box only. Population values are modelled estimates; the R2025A v1 product is alpha. No ward-level allocation or census reconciliation has been performed.",
+      "discovery_status": "downloaded_and_raster_validated_locally",
+      "acquisition_script": "scripts/acquire_worldpop_malawi_2024.py",
+      "documentation": "docs/WORLDPOP_2024_ACQUISITION.md",
+      "retrieved_at_utc": "2026-12-23T13:32:21.864956+00:00",
+      "acquisition_method": "direct_http_download",
+      "http_content_type": "image/tiff",
+      "file_name": "mwi_pop_2024_CN_100m_R2025A_v1.tif",
+      "file_bytes": 29076731,
+      "raster_validation": {
+        "driver": "GTiff",
+        "width": 3895,
+        "height": 9314,
+        "band_count": 1,
+        "crs": "EPSG:4326",
+        "bounds": [
+          32.67333248264,
+          -17.129999595480015,
+          35.91916580299,
+          -9.368332959860016
+        ],
+        "transform": [
+          0.00083333333,
+          0,
+          32.67333248264,
+          0,
+          -0.00083333333,
+          -9.368332959860016
+        ],
+        "pixel_size_degrees": [
+          0.00083333333,
+          0.00083333333
+        ],
+        "nodata": -99999,
+        "dtype": "float32",
+        "valid_cell_count": 4994848,
+        "minimum_population_per_pixel": 0,
+        "maximum_population_per_pixel": 312.1923828125
+      },
+      "study_area_check": {
+        "boundary_reference": "World Bank Blantyre 2018 provisional extent",
+        "boundary_bounds_epsg4326": [
+          34.963576,
+          -15.891652,
+          35.125586,
+          -15.697246
+        ],
+        "coverage": "full bounding-box coverage verified",
+        "authority_warning": "This check uses the provisional 26-polygon World Bank extent. It does not establish official ward boundaries."
+      }
+    },
+    {
+      "dataset_id": "usgs-landsat-8-9-c2-l2-blantyre-2025-09-01_2025-11-30",
+      "provider": "USGS Landsat; accessed via Microsoft Planetary Computer STAC",
+      "source_catalogue_url": "https://www.usgs.gov/landsat-missions/landsat-collection-2-level-2-science-products",
+      "stac_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
+      "stac_collection": "landsat-c2-l2",
+      "dataset_doi": "10.5066/P9OGBGM6",
+      "acquisition_window_utc": [
+        "2025-09-01T00:00:00Z",
+        "2025-11-30T23:59:59Z"
+      ],
+      "platform_filter": [
+        "landsat-8",
+        "landsat-9"
+      ],
+      "processing_level_required": "L2SP",
+      "maximum_scene_cloud_cover_percent": 20,
+      "search_geometry": "Bounding box polygon from provisional World Bank 2018 Blantyre extent; EPSG:4326",
+      "search_bounds_epsg4326": [
+        34.963576,
+        -15.891652,
+        35.125586,
+        -15.697246
+      ],
+      "required_stac_assets": [
+        "lwir11",
+        "qa_pixel",
+        "qa_radsat",
+        "qa",
+        "mtl.json"
+      ],
+      "licence": "USGS no-cost open data policy",
+      "discovery_script": "scripts/discover_blantyre_landsat_2025.py",
+      "documentation": "docs/BLANTYRE_LANDSAT_2025_ACQUISITION.md",
+      "discovery_status": "five_scenes_downloaded_asset_checksums_mtl_and_raster_alignment_validated_locally",
+      "scene_count": 5,
+      "scene_ids": [
+        "LC09_L2SP_167071_20251101_02_T1",
+        "LC08_L2SP_167071_20251024_02_T1",
+        "LC09_L2SP_167071_20251016_02_T1",
+        "LC08_L2SP_167071_20250922_02_T1",
+        "LC09_L2SP_167071_20250914_02_T1"
+      ],
+      "selected_scene_count": 5,
+      "downloaded_asset_checksums": [
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "asset": "lwir11",
+          "file": "lwir11.tif",
+          "bytes": 71401500,
+          "sha256": "be578788d3ebdad0b2a481a9473ab5457fe04613074321ead9ce369dd4576892"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "asset": "qa_pixel",
+          "file": "qa_pixel.tif",
+          "validation": "sha256_match_verified_locally"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "asset": "qa_radsat",
+          "file": "qa_radsat.tif",
+          "validation": "sha256_match_verified_locally"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "asset": "qa",
+          "file": "st_qa.tif",
+          "validation": "sha256_match_verified_locally"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "asset": "mtl.json",
+          "file": "mtl.json",
+          "validation": "sha256_match_verified_locally"
+        }
+      ],
+      "notes": "Five STAC candidate scenes were discovered and downloaded locally on 2026-12-23. The user independently validated all five scene directories: lwir11.tif, qa_pixel.tif, qa_radsat.tif, st_qa.tif, mtl.json and scene_metadata.json are present; every downloaded asset SHA-256 checksum matches its local manifest; MTL confirms L2SP for every scene; all four rasters within each scene are 7701 x 7811, EPSG:32636 and share matching bounds. The local validation selected the L2 product section from nested MTL JSON because the file contains duplicate L1/L2 product metadata. The local raster binaries and per-asset manifests remain on the user's machine and are not committed to Git. Actual scene footprint intersection with the study polygon, pixel-level cloud/shadow/saturation screening, ST_QA uncertainty screening, valid-pixel coverage over Blantyre and LST outputs remain pending. Search geometry is the provisional World Bank 2018 bounding box and does not establish exact study-area coverage.",
+      "discovery_retrieved_date": "2026-12-23",
+      "discovery_file": "data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json",
+      "discovery_file_sha256": "c44f71ce782940a621ca2b5dacb5ad714a322cf8b3924f061f08749e3a50e351",
+      "scene_metadata": [
+        {
+          "item_id": "LC09_L2SP_167071_20251101_02_T1",
+          "acquired_at": "2025-11-01T07:41:17.348117Z",
+          "platform": "landsat-9",
+          "cloud_cover_percent": 1.52,
+          "processing_level_stac": null,
+          "processing_level_from_product_id": "L2SP",
+          "required_assets_present": [
+            "lwir11",
+            "qa_pixel",
+            "qa_radsat",
+            "qa"
+          ]
+        },
+        {
+          "item_id": "LC08_L2SP_167071_20251024_02_T1",
+          "acquired_at": "2025-10-24T07:41:13.351346Z",
+          "platform": "landsat-8",
+          "cloud_cover_percent": 0.08,
+          "processing_level_stac": null,
+          "processing_level_from_product_id": "L2SP",
+          "required_assets_present": [
+            "lwir11",
+            "qa_pixel",
+            "qa_radsat",
+            "qa"
+          ]
+        },
+        {
+          "item_id": "LC09_L2SP_167071_20251016_02_T1",
+          "acquired_at": "2025-10-16T07:41:22.552613Z",
+          "platform": "landsat-9",
+          "cloud_cover_percent": 0.09,
+          "processing_level_stac": null,
+          "processing_level_from_product_id": "L2SP",
+          "required_assets_present": [
+            "lwir11",
+            "qa_pixel",
+            "qa_radsat",
+            "qa"
+          ]
+        },
+        {
+          "item_id": "LC08_L2SP_167071_20250922_02_T1",
+          "acquired_at": "2025-09-22T07:41:13.705225Z",
+          "platform": "landsat-8",
+          "cloud_cover_percent": 0.1,
+          "processing_level_stac": null,
+          "processing_level_from_product_id": "L2SP",
+          "required_assets_present": [
+            "lwir11",
+            "qa_pixel",
+            "qa_radsat",
+            "qa"
+          ]
+        },
+        {
+          "item_id": "LC09_L2SP_167071_20250914_02_T1",
+          "acquired_at": "2025-09-14T07:41:12.915197Z",
+          "platform": "landsat-9",
+          "cloud_cover_percent": 0.71,
+          "processing_level_stac": null,
+          "processing_level_from_product_id": "L2SP",
+          "required_assets_present": [
+            "lwir11",
+            "qa_pixel",
+            "qa_radsat",
+            "qa"
+          ]
+        }
+      ],
+      "downloaded_scene_ids": [
+        "LC09_L2SP_167071_20250914_02_T1",
+        "LC08_L2SP_167071_20250922_02_T1",
+        "LC09_L2SP_167071_20251016_02_T1",
+        "LC08_L2SP_167071_20251024_02_T1",
+        "LC09_L2SP_167071_20251101_02_T1"
+      ],
+      "scene_download_status": [
+        {
+          "scene_id": "LC09_L2SP_167071_20251101_02_T1",
+          "status": "downloaded_all_required_assets_sha256_checksums_matched_mtl_confirms_l2sp_raster_dimensions_crs_and_bounds_validated_locally"
+        },
+        {
+          "scene_id": "LC08_L2SP_167071_20251024_02_T1",
+          "status": "downloaded_all_required_assets_sha256_checksums_matched_mtl_confirms_l2sp_raster_dimensions_crs_and_bounds_validated_locally"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20251016_02_T1",
+          "status": "downloaded_all_required_assets_sha256_checksums_matched_mtl_confirms_l2sp_raster_dimensions_crs_and_bounds_validated_locally"
+        },
+        {
+          "scene_id": "LC08_L2SP_167071_20250922_02_T1",
+          "status": "downloaded_all_required_assets_sha256_checksums_matched_mtl_confirms_l2sp_raster_dimensions_crs_and_bounds_validated_locally"
+        },
+        {
+          "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+          "status": "downloaded_all_required_assets_sha256_checksums_matched_mtl_confirms_l2sp_raster_dimensions_crs_and_bounds_validated_locally"
+        }
+      ]
+    },
+    {
+      "dataset_id": "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+      "provider": "Copernicus Sentinel-2; accessed via Microsoft Planetary Computer",
+      "source_catalogue_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
+      "stac_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
+      "stac_collection": "sentinel-2-l2a",
+      "acquisition_window_utc": [
+        "2025-09-01T00:00:00Z",
+        "2025-11-30T23:59:59Z"
+      ],
+      "search_geometry": "Dissolved World Bank 2018 Blantyre city polygon in EPSG:4326, provisional and not authoritative",
+      "boundary_file": "data/boundaries/processed/blantyre_city_2018.geojson",
+      "maximum_scene_cloud_cover_percent": 20,
+      "required_assets": [
+        "B04",
+        "B08",
+        "SCL"
+      ],
+      "intended_processing": "NDVI from B08 and B04 after Sentinel-2 SCL pixel masking",
+      "licence": "Copernicus Sentinel data terms; retain attribution and verify applicable conditions",
+      "discovery_script": "scripts/discover_sentinel2_scenes.py",
+      "download_command": "heatadapt-download-sentinel2",
+      "processing_command": "heatadapt-process-sentinel2-ndvi",
+      "discovery_status": "workflow_committed_query_not_run",
+      "scene_count": null,
+      "scene_ids": [],
+      "downloaded_asset_checksums": [],
+      "notes": "The repository discovery workflow uses the Microsoft Planetary Computer STAC endpoint and its asset signing library. No live scene query or binary download has been completed in this execution environment. Scene cloud percentage is not AOI pixel QA. No NDVI has been calculated. Re-resolve asset links through the STAC query before downloading. Boundary is provisional pending official reconciliation."
+    },
+    {
+      "dataset_id": "esa-worldcover-2021-blantyre",
+      "provider": "European Space Agency WorldCover consortium; tile metadata via Microsoft Planetary Computer STAC and COGs from the official ESA WorldCover S3 bucket",
+      "source_catalogue_url": "https://esa-worldcover.org/en/data-access",
+      "stac_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
+      "stac_collection": "esa-worldcover",
+      "reference_year": 2021,
+      "product_version": "v200",
+      "doi": "10.5281/zenodo.7254221",
+      "resolution_meters": 10,
+      "crs": "EPSG:4326",
+      "licence": "CC BY 4.0",
+      "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+      "boundary_file": "data/boundaries/processed/blantyre_city_2018.geojson",
+      "boundary_status": "provisional_not_authoritative",
+      "discovery_script": "scripts/discover_worldcover.py",
+      "discovery_status": "workflow_exists_query_not_run",
+      "tile_count": null,
+      "tile_ids": [],
+      "downloaded_tile_checksums": [],
+      "clipped_raster_sha256": null,
+      "local_accuracy_assessment": "not_performed",
+      "notes": "Repository modules for STAC tile discovery, download, clipping and class-area summaries already exist. No live STAC query, tile download, raster clipping or local accuracy assessment has been completed in this execution environment. Do not claim the dataset is acquired. ESA reports global overall accuracy 76.7% ±0.5% and Africa 76.5% ±1.3%; neither figure is a Blantyre-specific accuracy estimate. Boundary remains provisional."
+    },
+    {
+      "dataset_id": "openstreetmap-malawi-blantyre-context",
+      "provider": "OpenStreetMap contributors; public Malawi extract distributed by Geofabrik",
+      "source_catalogue_url": "https://download.geofabrik.de/africa/malawi.html",
+      "technical_documentation_url": "https://download.geofabrik.de/technical.html",
+      "licence": "Open Database License (ODbL) 1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "country_extract_format": "OSM PBF",
+      "planned_local_extraction_boundary": "data/boundaries/processed/blantyre_city_2018.geojson",
+      "boundary_status": "provisional_not_authoritative",
+      "existing_alternative_workflow": "scripts/acquire_blantyre_osm_context.py",
+      "existing_alternative_endpoint": "https://overpass-api.de/api/interpreter",
+      "acquisition_status": "source_verified_download_pending",
+      "retrieved_at_utc": null,
+      "geofabrik_file_modified_at": null,
+      "osm_replication_timestamp": null,
+      "source_file_bytes": null,
+      "source_file_sha256": null,
+      "clipped_output_sha256": null,
+      "osm_feature_count": null,
+      "category_counts": null,
+      "notes": "Geofabrik's public Malawi PBF source and ODbL terms were checked on 2026-12-21. No PBF or Blantyre extract was downloaded in this work session. Existing Overpass workflow is a limited tagged-node/way query and excludes relations. Record exact file metadata, checksum, extraction tool/version and validation results at acquisition. Do not treat missing OSM features as real-world absence."
+    },
+    {
+      "provider": "National Spatial Data Center / MASDAP GeoNode catalogue",
+      "licence": "Not specified in catalogue metadata; obtain custodian clarification before reuse or redistribution",
+      "acquisition_status": "catalogue_metadata_verified_binary_and_service_validation_pending",
+      "retrieved_at_utc": null,
+      "file_sha256": null,
+      "local_coverage_validation": "not_run",
+      "dataset_id": "masdap-blantyre-boundary-2019",
+      "title": "blantyre_boundary",
+      "resource_id": "c874a25e-52a1-4fd0-b1a3-49dee9031ce7",
+      "metadata_url": "https://www.masdap.mw/catalogue/csw_to_extra_format/c874a25e-52a1-4fd0-b1a3-49dee9031ce7/blantyre_boundary.html",
+      "publication_date": "2019-01-16",
+      "crs": "EPSG:32736",
+      "extent": [
+        684256.0625,
+        8228404,
+        729506.0625,
+        8302343.5
+      ],
+      "intended_use": "Independent comparison against provisional World Bank boundary; not adopted",
+      "notes": "Metadata does not establish legal authority, currency, ward structure, lineage or positional accuracy. Direct geometry not downloaded."
+    },
+    {
+      "provider": "National Spatial Data Center / MASDAP GeoNode catalogue",
+      "licence": "Not specified in catalogue metadata; obtain custodian clarification before reuse or redistribution",
+      "acquisition_status": "catalogue_metadata_verified_binary_and_service_validation_pending",
+      "retrieved_at_utc": null,
+      "file_sha256": null,
+      "local_coverage_validation": "not_run",
+      "dataset_id": "masdap-srtm-color-relief",
+      "title": "SRTM Color Relief",
+      "resource_id": "4bf92f18-584a-11e3-b58b-12313d0244c1",
+      "metadata_url": "https://www.masdap.mw/catalogue/csw_to_extra_format/4bf92f18-584a-11e3-b58b-12313d0244c1/SRTM%20Color%20Relief.html",
+      "publication_date": "2013-11-28",
+      "resolution": "90 m described in metadata",
+      "crs": "EPSG:4326",
+      "intended_use": "Potential regional terrain context only",
+      "notes": "Metadata describes processed SRTM; original raster, vertical units, void filling and local coverage not verified. Licence unspecified."
+    },
+    {
+      "provider": "National Spatial Data Center / MASDAP GeoNode catalogue",
+      "licence": "Not specified in catalogue metadata; obtain custodian clarification before reuse or redistribution",
+      "acquisition_status": "catalogue_metadata_verified_binary_and_service_validation_pending",
+      "retrieved_at_utc": null,
+      "file_sha256": null,
+      "local_coverage_validation": "not_run",
+      "dataset_id": "masdap-malawi-landcover-2010-scheme-i",
+      "title": "Malawi Landcover 2010 Scheme I",
+      "resource_id": "acf10dec-b97d-11e3-95bc-12313d0244c1",
+      "metadata_url": "https://www.masdap.mw/catalogue/csw_to_extra_format/acf10dec-b97d-11e3-95bc-12313d0244c1/Malawi%20Landcover%202010%20Scheme%20I.html",
+      "publication_date": "2014-04-01",
+      "temporal_extent": "2009-2011 for 2010 epoch",
+      "resolution": "30 m",
+      "crs": "EPSG:32736",
+      "reported_accuracy": {
+        "overall_accuracy_percent": 83.0937,
+        "kappa": 0.7744
+      },
+      "intended_use": "Historical land-cover comparison only",
+      "notes": "Metadata reports product-level accuracy, not Blantyre-specific validation. Raster, class schema, validation sample and licence not verified."
+    },
+    {
+      "provider": "National Spatial Data Center / MASDAP GeoNode catalogue",
+      "licence": "Not specified in catalogue metadata; obtain custodian clarification before reuse or redistribution",
+      "acquisition_status": "catalogue_metadata_verified_binary_and_service_validation_pending",
+      "retrieved_at_utc": null,
+      "file_sha256": null,
+      "local_coverage_validation": "not_run",
+      "dataset_id": "masdap-land-use-land-cover-2016",
+      "title": "Land Use, Land Cover 2016",
+      "resource_id": "cd395340-ae21-11e9-a1cd-0242ac160003",
+      "metadata_url": "https://www.masdap.mw/catalogue/csw_to_extra_format/cd395340-ae21-11e9-a1cd-0242ac160003/Land%20Use%2C%20Land%20Cover%202016.html",
+      "publication_date": "2019-07-24",
+      "reference_year": 2016,
+      "crs": "EPSG:4326",
+      "intended_use": "Historical land-cover comparison only",
+      "notes": "Metadata describes a Sentinel-2 global land-cover-derived layer. Exact source product/version, classification schema, local validation and licence not verified."
+    }
+  ]
+}
