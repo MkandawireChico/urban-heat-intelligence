@@ -107,3 +107,20 @@ These additions are presentation-only CSS. No React component logic, API contrac
 Latest shared-tool styling commit: `4ca1c8d87b5ba56220843c80a112a7b61e9bcd4e`.
 
 Verification remains source-level. A browser review, responsive-device check, build and automated tests have not been run. The redesign has not been merged or deployed.
+
+
+## Implementation log: analytical collections and spatial tables
+
+Updated: 2026-12-26
+
+A source-to-style audit found six collection selectors without explicit design-system rules. Added styling for:
+- Intervention option cards, category labels, summary facts and expanded details.
+- Planning-area cards, attribute grids, indicator summaries and empty states.
+- Spatial screening summary metrics, searchable table, record statuses and provenance details.
+- Responsive stacking for intervention and planning-area collections, filters and spatial tables.
+
+This closes the identified selector gaps in the reviewed intervention, ward-profile and spatial-screening components. The changes are presentation-only.
+
+Latest analytical collection styling commit: `903039ec1ae8f4308a6a13d012fe8b59f9444f40`.
+
+Verification remains source-level. Browser visual review and automated checks are still outstanding.
