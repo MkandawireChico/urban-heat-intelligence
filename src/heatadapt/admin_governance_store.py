@@ -49,6 +49,14 @@ def _require_storage() -> None:
         )
 
 
+def run_with_governance_lock(operation: Callable[[], Any]) -> Any:
+    """Run an Auth governance operation while holding the shared transaction lock."""
+    _require_storage()
+    with _connect() as connection:
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
+        return operation()
+
+
 def bootstrap_first_platform_admin(
     *,
     auth_subject: str,
