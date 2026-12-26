@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "./auth/authenticatedFetch";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, Clock3, FilePlus2, History, RefreshCw, ShieldCheck } from "lucide-react";
@@ -255,7 +256,7 @@ export default function DecisionLogWorkbench() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/api/v1/decisions`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions`);
       if (!response.ok) throw new Error("Decision register is unavailable.");
       const body = await response.json() as unknown;
       const loadedRecords = validateDecisionRegister(body);
@@ -275,7 +276,7 @@ export default function DecisionLogWorkbench() {
     setMonitoringLinksError("");
     setMonitoringLinks([]);
     try {
-      const response = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`);
       if (!response.ok) throw new Error(`Monitoring register unavailable (HTTP ${response.status}).`);
       const loadedLinks = validateMonitoringLinks(await response.json() as unknown);
       if (requestId === monitoringLinksRequestId.current) setMonitoringLinks(loadedLinks);
@@ -404,7 +405,7 @@ export default function DecisionLogWorkbench() {
     setSaving(true);
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/api/v1/decisions`, {
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ record: makeRecord(title.trim(), question.trim(), unit.trim(), boundaryId.trim(), boundaryVersion.trim()) }),
@@ -435,7 +436,7 @@ export default function DecisionLogWorkbench() {
     setHistoryLoading(true);
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}/history`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}/history`);
       if (!response.ok) throw new Error("Decision history is unavailable.");
       const body = await response.json() as unknown;
       const currentEnvelope = records.find(item => item.decision_id === decisionId);
