@@ -2838,6 +2838,9 @@ def create_administrator_succession(
             actor_subject=actor["subject"],
             reason=request.reason.strip(),
             expires_at=datetime.now(UTC) + timedelta(hours=request.expires_in_hours),
+            validate_participants=lambda: _validate_succession_participants(
+                outgoing_id, incoming_id, actor["subject"]
+            ),
         )
         return {"succession": created, "message": "Succession proposed. Two independent platform administrators must approve before execution."}
     except AdminGovernanceConflict as error:
@@ -2904,6 +2907,48 @@ def approve_administrator_succession(
 
 
 @app.post("/api/v1/admin/succession-requests/{succession_id}/complete", tags=["administration"])
+def _validate_succession_participants(
+    outgoing_subject: str,
+    incoming_subject: str,
+    actor_subject: str,
+) -> None:
+    """Recheck all succession participants while the governance lock is held."""
+    _revalidate_platform_admin_subject(actor_subject)
+    outgoing = _supabase_admin_request("GET", f"users/{outgoing_subject}")
+    incoming = _supabase_admin_request("GET", f"users/{incoming_subject}")
+    if (
+        not isinstance(outgoing, dict) or outgoing.get("id") != outgoing_subject
+        or not isinstance(incoming, dict) or incoming.get("id") != incoming_subject
+    ):
+        raise HTTPException(status_code=409, detail="Succession account records changed before proposal creation")
+    allowed_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+    outgoing_metadata = outgoing.get("app_metadata")
+    incoming_metadata = incoming.get("app_metadata")
+    outgoing_roles = outgoing_metadata.get("heatadapt_roles", []) if isinstance(outgoing_metadata, dict) else None
+    incoming_roles = incoming_metadata.get("heatadapt_roles", []) if isinstance(incoming_metadata, dict) else None
+    if (
+        not isinstance(outgoing_roles, list)
+        or any(not isinstance(role, str) or role not in allowed_roles for role in outgoing_roles)
+        or "platform_admin" not in outgoing_roles
+    ):
+        raise HTTPException(status_code=409, detail="Outgoing account is no longer a valid platform administrator")
+    if (
+        not isinstance(incoming_roles, list)
+        or any(not isinstance(role, str) or role not in allowed_roles for role in incoming_roles)
+        or "platform_admin" in incoming_roles
+    ):
+        raise HTTPException(status_code=409, detail="Incoming account role metadata is no longer eligible")
+    if not incoming.get("email_confirmed_at"):
+        raise HTTPException(status_code=409, detail="Incoming account email is no longer confirmed")
+    if _supabase_account_is_currently_banned(outgoing) or _supabase_account_is_currently_banned(incoming):
+        raise HTTPException(status_code=409, detail="Banned accounts cannot participate in succession")
+    if (
+        get_account_state(outgoing_subject).get("status") == "suspended"
+        or get_account_state(incoming_subject).get("status") == "suspended"
+    ):
+        raise HTTPException(status_code=409, detail="Suspended accounts cannot participate in succession")
+
+
 def _revalidate_platform_admin_subject(subject: str) -> None:
     """Refresh an administrator's authority and governance status before a write."""
     account = _supabase_admin_request("GET", f"users/{subject}")
