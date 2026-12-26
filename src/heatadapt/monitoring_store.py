@@ -6,6 +6,7 @@ import json
 import math
 import os
 import sqlite3
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
@@ -17,9 +18,11 @@ from heatadapt.postgres_store import (
     create_record as pg_create_record,
     get_events as pg_get_events,
     get_record as pg_get_record,
+    get_related_records_snapshot as pg_get_related_records_snapshot,
     list_records as pg_list_records,
     postgres_enabled,
     update_record as pg_update_record,
+    update_records_atomically as pg_update_records_atomically,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -457,26 +460,51 @@ def record_monitoring_alert_review(
     if disposition not in {"reviewed", "action_required", "not_applicable"}:
         raise MonitoringError("disposition must be reviewed, action_required or not_applicable")
     reviewed_at = datetime.now(UTC).isoformat()
+    payload = {
+        "alert_id": alert_id.strip(), "plan_id": plan_id.strip(),
+        "indicator_id": indicator_id.strip(), "disposition": disposition,
+        "reviewer": reviewer.strip(), "notes": notes.strip(),
+        "reviewed_at": reviewed_at,
+    }
+    if postgres_enabled():
+        review_id = str(uuid.uuid4())
+        pg_create_record(
+            "monitoring_alert_reviews", review_id, payload,
+            {"review_id": review_id, **payload}, action="created",
+        )
+        return {"review_id": review_id, **payload}
     with _connect() as connection:
         _initialise(connection)
         connection.execute(
             """INSERT INTO monitoring_alert_reviews
             (alert_id, plan_id, indicator_id, disposition, reviewer, notes, reviewed_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (alert_id.strip(), plan_id.strip(), indicator_id.strip(), disposition,
-             reviewer.strip(), notes.strip(), reviewed_at),
+            (payload["alert_id"], payload["plan_id"], payload["indicator_id"],
+             disposition, payload["reviewer"], payload["notes"], reviewed_at),
         )
         review_id = connection.execute("SELECT last_insert_rowid()").fetchone()[0]
-    return {
-        "review_id": review_id, "alert_id": alert_id.strip(),
-        "plan_id": plan_id.strip(), "indicator_id": indicator_id.strip(),
-        "disposition": disposition, "reviewer": reviewer.strip(),
-        "notes": notes.strip(), "reviewed_at": reviewed_at,
-    }
+    return {"review_id": review_id, **payload}
 
 
 def list_monitoring_alert_reviews() -> list[dict[str, Any]]:
     """Return the latest recorded reviewer disposition for each alert."""
+    if postgres_enabled():
+        latest: dict[str, dict[str, Any]] = {}
+        for item in pg_list_records("monitoring_alert_reviews"):
+            payload = item["payload"]
+            alert_id = payload.get("alert_id")
+            if not isinstance(alert_id, str):
+                continue
+            current = latest.get(alert_id)
+            if current is None or (
+                str(payload.get("reviewed_at", "")), item["record_id"]
+            ) > (
+                str(current.get("reviewed_at", "")), str(current.get("review_id", ""))
+            ):
+                latest[alert_id] = {"review_id": item["record_id"], **payload}
+        return sorted(
+            latest.values(), key=lambda item: str(item.get("reviewed_at", "")), reverse=True
+        )
     with _connect() as connection:
         _initialise(connection)
         rows = connection.execute(
@@ -492,6 +520,44 @@ def list_monitoring_alert_reviews() -> list[dict[str, Any]]:
         ).fetchall()
     return [dict(row) for row in rows]
 
+
+def _monitoring_import_payload(
+    batch_id: str, plan_id: str, csv_sha256: str, preview: dict[str, Any],
+    created_at: str, expires_at: str,
+) -> dict[str, Any]:
+    return {
+        "batch_id": batch_id, "plan_id": plan_id, "csv_sha256": csv_sha256,
+        "preview": preview, "status": "ready_for_review",
+        "created_at": created_at, "expires_at": expires_at,
+        "committed_at": None, "committed_by": None, "commit_note": None,
+        "cancelled_at": None, "cancelled_by": None, "cancellation_reason": None,
+    }
+
+
+def _monitoring_import_status(
+    payload: dict[str, Any], current_version: int | None,
+) -> str:
+    status = str(payload.get("status", "unavailable"))
+    if payload.get("cancelled_at") is not None:
+        return "cancelled"
+    if status == "ready_for_review":
+        expires_at = payload.get("expires_at")
+        if not isinstance(expires_at, str):
+            return "unavailable"
+        try:
+            if datetime.fromisoformat(expires_at.replace("Z", "+00:00")) <= datetime.now(UTC):
+                return "expired"
+        except ValueError:
+            return "unavailable"
+        preview = payload.get("preview")
+        if (
+            current_version is None or not isinstance(preview, dict)
+            or preview.get("plan_version") != current_version
+        ):
+            return "superseded"
+    return status
+
+
 def stage_monitoring_import(
     batch_id: str, plan_id: str, csv_sha256: str, preview: dict[str, Any],
 ) -> dict[str, Any]:
@@ -499,15 +565,23 @@ def stage_monitoring_import(
     created = datetime.now(UTC)
     created_at = created.isoformat()
     expires_at = (created + timedelta(days=IMPORT_BATCH_TTL_DAYS)).isoformat()
-    preview_json = _canonical(preview)
-    with _connect() as connection:
-        _initialise(connection)
-        connection.execute(
-            """INSERT INTO monitoring_import_batches
-            (batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at)
-            VALUES (?, ?, ?, ?, 'ready_for_review', ?, ?)""",
-            (batch_id, plan_id, csv_sha256, preview_json, created_at, expires_at),
+    payload = _monitoring_import_payload(
+        batch_id, plan_id, csv_sha256, preview, created_at, expires_at,
+    )
+    if postgres_enabled():
+        pg_create_record(
+            "monitoring_import_batches", batch_id, payload,
+            {"batch_id": batch_id, "action": "staged", **payload}, action="created",
         )
+    else:
+        with _connect() as connection:
+            _initialise(connection)
+            connection.execute(
+                """INSERT INTO monitoring_import_batches
+                (batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at)
+                VALUES (?, ?, ?, ?, 'ready_for_review', ?, ?)""",
+                (batch_id, plan_id, csv_sha256, _canonical(preview), created_at, expires_at),
+            )
     return {
         "batch_id": batch_id, "plan_id": plan_id, "csv_sha256": csv_sha256,
         "status": "ready_for_review", "created_at": created_at,
@@ -517,6 +591,17 @@ def stage_monitoring_import(
 
 def get_monitoring_import(batch_id: str) -> dict[str, Any] | None:
     """Retrieve a persisted import preview and its current review state."""
+    if postgres_enabled():
+        stored = pg_get_record("monitoring_import_batches", batch_id)
+        if stored is None:
+            return None
+        payload = stored["payload"]
+        plan = pg_get_record("monitoring_plans", str(payload.get("plan_id", "")))
+        current_version = plan["version"] if plan is not None else None
+        return {
+            **payload,
+            "status": _monitoring_import_status(payload, current_version),
+        }
     with _connect() as connection:
         _initialise(connection)
         row = connection.execute(
@@ -543,17 +628,13 @@ def get_monitoring_import(batch_id: str) -> dict[str, Any] | None:
             status = "superseded"
     return {
         "batch_id": row["batch_id"], "plan_id": row["plan_id"],
-        "csv_sha256": row["csv_sha256"],
-        "preview": preview,
-        "status": status,
-        "created_at": row["created_at"], "expires_at": row["expires_at"],
-        "committed_at": row["committed_at"],
+        "csv_sha256": row["csv_sha256"], "preview": preview,
+        "status": status, "created_at": row["created_at"],
+        "expires_at": row["expires_at"], "committed_at": row["committed_at"],
         "committed_by": row["committed_by"], "commit_note": row["commit_note"],
         "cancelled_at": row["cancelled_at"], "cancelled_by": row["cancelled_by"],
         "cancellation_reason": row["cancellation_reason"],
     }
-
-
 
 
 def cancel_monitoring_import(
@@ -563,6 +644,35 @@ def cancel_monitoring_import(
     if not reviewer.strip() or not reason.strip():
         raise MonitoringError("reviewer and cancellation reason are required")
     cancelled_at = datetime.now(UTC).isoformat()
+    if postgres_enabled():
+        stored = pg_get_record("monitoring_import_batches", batch_id)
+        if stored is None:
+            raise KeyError(batch_id)
+        payload = stored["payload"]
+        status = _monitoring_import_status(
+            payload,
+            (pg_get_record("monitoring_plans", str(payload.get("plan_id", ""))) or {}).get("version"),
+        )
+        if payload.get("committed_at") is not None or payload.get("status") == "committed":
+            raise MonitoringRecordConflict("Committed import batches cannot be cancelled")
+        if payload.get("cancelled_at") is not None:
+            raise MonitoringRecordConflict("Import batch has already been cancelled")
+        if status == "expired":
+            raise MonitoringRecordConflict("Expired import batches cannot be cancelled")
+        if status != "ready_for_review":
+            raise MonitoringRecordConflict("Import batch is not pending review")
+        updated = {
+            **payload, "cancelled_at": cancelled_at,
+            "cancelled_by": reviewer.strip(), "cancellation_reason": reason.strip(),
+        }
+        event = {"batch_id": batch_id, "action": "cancelled", **updated}
+        try:
+            pg_update_record(
+                "monitoring_import_batches", batch_id, stored["version"], updated, event,
+            )
+        except ValueError as error:
+            raise MonitoringRecordConflict(str(error)) from error
+        return {**updated, "status": "cancelled"}
     with _connect() as connection:
         _initialise(connection)
         connection.execute("BEGIN IMMEDIATE")
