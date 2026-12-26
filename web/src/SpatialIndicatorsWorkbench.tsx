@@ -203,7 +203,7 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
     {!payload ? <>
       <div className="spatial-screening-state spatial-screening-state--inline">
         <AlertCircle size={19}/>
-        <div><strong>Area statistics are being prepared</strong><p>{message}</p>
+        <div><strong>Area statistics not loaded</strong><p>{message}</p>
           <button type="button" className="readiness-export" onClick={() => setRetryKey(current => current + 1)}>Retry data connection</button>
         </div>
       </div>
