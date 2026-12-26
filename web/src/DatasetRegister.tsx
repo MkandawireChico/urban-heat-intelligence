@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Database, Download, ExternalLink, Search } from "lucide-react";
+import { AlertCircle, Database, Download, ExternalLink, RefreshCw, Search } from "lucide-react";
 
 type DatasetStatus = "planned" | "assessed" | "downloaded" | "verified" | "rejected";
 type DatasetRecord = {
@@ -66,9 +66,12 @@ export default function DatasetRegister() {
   const [status, setStatus] = useState<"all" | DatasetStatus>("all");
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setFailed(false);
     fetch(`${API_BASE}/api/v1/datasets`)
       .then(response => {
         if (!response.ok) throw new Error("Dataset request failed");
@@ -78,7 +81,7 @@ export default function DatasetRegister() {
       .catch(() => { if (active) setFailed(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [retryKey]);
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -140,8 +143,8 @@ export default function DatasetRegister() {
       <label className="dataset-filter"><span>Status</span><select value={status} onChange={event => setStatus(event.target.value as "all" | DatasetStatus)} aria-label="Filter datasets by status"><option value="all">All statuses</option><option value="planned">Not retrieved</option><option value="assessed">Assessed</option><option value="downloaded">Downloaded</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label>
     </div>
     {loading && <div className="dataset-state">Loading the source register…</div>}
-    {failed && <div className="dataset-state dataset-state--error"><AlertCircle size={16}/> Data service unavailable. The register was not loaded.</div>}
-    {!loading && !failed && filtered.length === 0 && <div className="dataset-state">No sources match the current search and status filter.</div>}
+    {failed && <div className="dataset-state dataset-state--error"><AlertCircle size={16}/><span>Data service unavailable. The register was not loaded.</span><button type="button" onClick={() => setRetryKey(value => value + 1)}><RefreshCw size={14}/> Retry source register</button></div>}
+    {!loading && !failed && filtered.length === 0 && <div className="dataset-state">{records.length === 0 ? "No datasets are registered yet." : "No sources match the current search and status filter."}</div>}
     {!loading && !failed && filtered.length > 0 && <div className="dataset-list">
       {filtered.map(record => <article className="dataset-card" key={record.dataset_id}>
         <div className="dataset-card-top"><div><span className="dataset-provider">{record.provider}</span><h3>{record.title}</h3></div><span className={`status status--${statusClass[record.status]}`}><span className="status-dot"/>{statusLabels[record.status]}</span></div>
