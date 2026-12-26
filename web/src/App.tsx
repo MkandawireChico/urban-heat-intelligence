@@ -433,6 +433,7 @@ function AuthControls() {
       <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)}/></label>
       {error && <p role="alert">{error}</p>}
       <div><button type="button" onClick={() => setOpen(false)}>Cancel</button><button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button></div>
+      <NavLink className="auth-recovery-link" to="/account/recovery" onClick={() => setOpen(false)}>Forgot password or need account recovery?</NavLink>
     </form>}
   </div>;
 }
@@ -471,7 +472,7 @@ function App() {
     <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)}/>
     <main className="main-area">
       <header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><AuthControls/></div></header>
-      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<AdminRoute><ReviewerAccessAdmin/></AdminRoute>}/><Route path="/admin/invitations" element={<AdminRoute><InvitationAdmin/></AdminRoute>}/><Route path="/admin/governance" element={<AdminRoute><AdminGovernance/></AdminRoute>}/><Route path="/admin/audit" element={<AdminRoute><AdminAuditWorkspace/></AdminRoute>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={["/adaptation", "/scenarios", "/equity", "/decisions", "/monitoring"].includes(path) ? <PlanningRoute><WorkspacePage path={path}/></PlanningRoute> : <WorkspacePage path={path}/>}/>)}<Route path="*" element={<NotFoundPage/>}/></Routes></div>
+      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<AdminRoute><ReviewerAccessAdmin/></AdminRoute>}/><Route path="/admin/invitations" element={<AdminRoute><InvitationAdmin/></AdminRoute>}/><Route path="/admin/governance" element={<AdminRoute><AdminGovernance/></AdminRoute>}/><Route path="/account/recovery" element={<AdminGovernance recoveryOnly/>}/><Route path="/admin/audit" element={<AdminRoute><AdminAuditWorkspace/></AdminRoute>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={["/adaptation", "/scenarios", "/equity", "/decisions", "/monitoring"].includes(path) ? <PlanningRoute><WorkspacePage path={path}/></PlanningRoute> : <WorkspacePage path={path}/>}/>)}<Route path="*" element={<NotFoundPage/>}/></Routes></div>
       <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> BLANTYRE, MALAWI</span><span><span className="footer-status-dot"/> Research workspace</span></footer>
     </main>
   </div>;
