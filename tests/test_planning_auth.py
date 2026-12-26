@@ -1238,3 +1238,59 @@ def test_succession_transition_revalidates_actor_after_shared_lock(monkeypatch) 
     assert actor_checks == ["validated"]
     assert statements[0] == "SELECT pg_advisory_xact_lock(%s)"
 
+
+def test_succession_creation_validates_participants_after_shared_lock(monkeypatch) -> None:
+    from heatadapt.admin_governance_store import create_succession_request
+
+    statements = []
+    participant_checks = []
+
+    class FakeCursor:
+        def execute(self, query, params=None):
+            statements.append(query.strip())
+
+        def fetchone(self):
+            return {
+                "succession_id": uuid.uuid4(),
+                "outgoing_subject": "outgoing",
+                "incoming_subject": "incoming",
+                "requested_by": "actor",
+                "reason": "Administrative succession proposal review",
+                "status": "pending",
+                "requested_at": datetime.now(UTC),
+                "expires_at": datetime.now(UTC) + timedelta(hours=1),
+                "version": 1,
+            }
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, query, params=None):
+            cursor = FakeCursor()
+            cursor.execute(query, params)
+            return cursor
+
+    monkeypatch.setattr("heatadapt.admin_governance_store._require_storage", lambda: None)
+    monkeypatch.setattr("heatadapt.admin_governance_store._connect", lambda: FakeConnection())
+    monkeypatch.setattr("heatadapt.admin_governance_store._insert_audit", lambda *args, **kwargs: {})
+
+    def validate_participants():
+        assert statements == ["SELECT pg_advisory_xact_lock(%s)"]
+        participant_checks.append("validated")
+
+    create_succession_request(
+        outgoing_subject="outgoing",
+        incoming_subject="incoming",
+        actor_subject="actor",
+        reason="Administrative succession proposal review",
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+        validate_participants=validate_participants,
+    )
+    assert participant_checks == ["validated"]
+    assert statements[0] == "SELECT pg_advisory_xact_lock(%s)"
+    assert statements[1].startswith("INSERT INTO uhi.admin_succession_requests")
+
