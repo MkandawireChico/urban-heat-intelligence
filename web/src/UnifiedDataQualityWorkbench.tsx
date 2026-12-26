@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { AlertCircle, ClipboardCheck, ShieldAlert } from "lucide-react";
+import { AlertCircle, ClipboardCheck } from "lucide-react";
 
 type UnifiedCheck = {
   check_id: string;
