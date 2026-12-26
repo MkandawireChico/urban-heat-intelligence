@@ -1060,3 +1060,60 @@ button,input,select,textarea{color:inherit}
 .support-card a{color:#2163bf}
 .profile-row{background:transparent}
 @media(max-width:900px){.sidebar{box-shadow:10px 0 35px rgba(25,61,111,.12)}}
+
+/* Dashboard hierarchy */
+.welcome-row{
+  align-items:center;
+  padding:24px 26px;
+  margin-bottom:18px;
+  border:1px solid #dce9f8;
+  border-radius:16px;
+  background:linear-gradient(112deg,#eaf3ff 0%,#f6faff 48%,#ffffff 100%);
+}
+.welcome-row .eyebrow{color:#4775ad}
+.welcome-row .eyebrow-line{background:#8eb5e6}
+.welcome-row h1{font-size:30px;letter-spacing:-1px;color:#173c70}
+.welcome-row .page-subtitle{color:#627d9f;font-size:12px}
+.welcome-row>.button{
+  min-height:38px;height:38px;
+  padding:0 15px;
+  border:1px solid #2563eb;
+  background:#2563eb;
+  color:#fff;
+  border-radius:8px;
+  box-shadow:0 4px 12px rgba(37,99,235,.16);
+}
+.welcome-row>.button:hover{background:#1d55c7;border-color:#1d55c7}
+.metric-card{
+  min-height:132px;
+  transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+}
+.metric-card:hover{
+  transform:translateY(-2px);
+  border-color:#c7dcf6;
+  box-shadow:0 8px 22px rgba(37,83,143,.08);
+}
+.metric-top{color:#536e92;font-size:11px}
+.metric-value{font-size:25px;color:#173c70}
+.metric-bottom{font-size:9px}
+.dashboard-grid>.panel,.bottom-grid>.panel{padding:19px}
+.dashboard-grid .section-heading h2,.bottom-grid .section-heading h2{font-size:14px;color:#214675}
+.dashboard-grid .section-heading p,.bottom-grid .section-heading p{font-size:10px;color:#7890af}
+.map-panel{border-color:#dce8f7}
+.map-toolbar{background:#fbfdff}
+.map-footer{background:#fbfdff;color:#7188a8}
+.readiness-row{padding:13px 2px}
+.readiness-copy strong{font-size:10px;color:#34577f}
+.readiness-copy span{font-size:9px;color:#7890ae}
+.readiness-symbol{width:32px;height:32px;background:#eaf3ff;color:#3978ca}
+.readiness-count{color:#617d9f}
+.progress-track{height:5px}
+.bottom-grid{margin-top:16px}
+@media(max-width:600px){
+  .welcome-row{padding:18px 16px;align-items:flex-start;border-radius:12px}
+  .welcome-row h1{font-size:24px}
+  .welcome-row .page-subtitle{max-width:260px;line-height:1.55}
+  .welcome-row>.button{margin-top:3px;min-width:38px}
+  .metric-card{min-height:118px}
+  .metric-value{font-size:21px}
+}
