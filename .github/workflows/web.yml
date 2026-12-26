@@ -1,6 +1,9 @@
 name: Web application
 
 on:
+  push:
+    branches:
+      - redesign/blue-interface-foundation
   workflow_dispatch:
 
 permissions:
