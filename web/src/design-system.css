@@ -696,3 +696,224 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
   .intervention-toolbar { flex-direction: column; align-items: stretch; }
   .intervention-category select { width: 100%; }
 }
+
+
+/* Governance, evidence and monitoring workspaces */
+.admin-governance, .decision-workbench, .monitoring-workbench,
+.monitoring-import, .observation-review-workbench, .reviewer-admin,
+.data-table-panel, .evidence-library, .quality-workbench {
+  color: #365674;
+}
+.reviewer-admin-heading, .decision-intro, .decision-list-heading,
+.monitoring-section-title, .dataset-register-heading,
+.evidence-toolbar, .quality-heading, .observation-evidence-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.section-eyebrow, .quality-eyebrow, .evidence-kicker {
+  color: #4380bf;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.reviewer-admin-notice, .decision-warning, .quality-caveat,
+.monitoring-review-notice, .observation-evidence-unverified,
+.evidence-notice {
+  padding: 11px 13px;
+  border: 1px solid #dce9f7;
+  border-radius: 9px;
+  background: #f2f7fe;
+  color: #5f7d9b;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.reviewer-admin-error, .reviewer-admin-success, .quality-error {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 10px;
+}
+.reviewer-admin-error, .quality-error { border: 1px solid #f0d6d6; background: #fff7f7; color: #a64d55; }
+.reviewer-admin-success { border: 1px solid #d7ebe2; background: #f1faf5; color: #34785f; }
+.admin-governance-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.admin-governance-card, .admin-governance-section, .reviewer-audit-panel,
+.decision-create-form, .decision-list-section, .monitoring-alert-card,
+.monitoring-analytics-card, .quality-form-section, .quality-report,
+.observation-evidence-panel, .observation-review-card, .evidence-integrity-dashboard {
+  min-width: 0;
+  border: 1px solid #e0eaf5;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 2px 9px rgba(30,76,126,.035);
+}
+.admin-governance-card, .admin-governance-section, .reviewer-audit-panel,
+.decision-create-form, .decision-list-section, .quality-form-section,
+.quality-report, .observation-evidence-panel, .evidence-integrity-dashboard { padding: 15px; }
+.admin-governance-card h3, .admin-governance-section h3,
+.decision-list-heading h3, .monitoring-section-title h3,
+.quality-form-section h3, .quality-report-title,
+.evidence-integrity-title, .observation-review-heading h3 {
+  color: #294d70;
+  font-size: 12px;
+}
+.admin-governance-list, .decision-record-list, .evidence-record-list,
+.observation-evidence-list, .observation-review-card {
+  display: grid;
+  gap: 10px;
+}
+.admin-governance-record, .decision-record-main, .reviewer-audit-row,
+.reviewer-account-card, .evidence-record, .observation-review-card {
+  padding: 13px;
+  border: 1px solid #e4edf6;
+  border-radius: 9px;
+  background: #fbfdff;
+}
+.admin-governance-record-head, .reviewer-account-head,
+.observation-review-heading, .evidence-record-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.admin-approval-track { display: flex; flex-wrap: wrap; gap: 7px; }
+.admin-approval-track > * { padding: 5px 8px; border-radius: 99px; background: #f0f6fd; color: #5b7c9d; font-size: 9px; }
+.admin-governance-actions, .decision-history-actions,
+.monitoring-header-actions, .monitoring-record-actions,
+.observation-review-actions, .reviewer-role-options,
+.account-state-controls, .reviewer-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.admin-token-disclosure { padding: 10px 12px; border: 1px solid #e1eaf5; border-radius: 8px; background: #f8fbff; }
+.admin-text-button { color: #286bbd; font-size: 10px; font-weight: 700; }
+.admin-danger-button, .observation-reject { border: 1px solid #efd7d7; border-radius: 8px; background: #fff7f7; color: #a34e55; }
+.admin-recovery-portal { padding: 12px; border: 1px solid #dce8f5; border-radius: 9px; background: #f6faff; }
+.decision-fields, .quality-fields, .observation-correction-fields {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+.decision-field, .quality-field { display: grid; gap: 6px; min-width: 0; }
+.decision-field label, .quality-field label { color: #6c86a1; font-size: 10px; font-weight: 700; }
+.decision-field input, .decision-field select, .decision-field textarea,
+.quality-field input, .quality-field select, .quality-field textarea,
+.observation-review-form input, .observation-review-form textarea {
+  width: 100%; min-width: 0; border: 1px solid #dce6f1; border-radius: 8px; background: #fff; color: #365674;
+}
+.decision-create-footer, .quality-submit-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.decision-count, .monitoring-count, .dataset-total { color: #7892ad; font-size: 10px; }
+.decision-empty, .monitoring-empty, .monitoring-not-assessed,
+.monitoring-result, .monitoring-analytics-note, .quality-limitations,
+.observation-review-footnote, .evidence-footnote {
+  color: #7189a4;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.decision-monitoring-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.decision-monitoring-links a { color: #286bbd; font-size: 10px; font-weight: 700; }
+.decision-history { display: grid; gap: 8px; padding-left: 13px; border-left: 2px solid #d9e8f7; }
+.decision-event { padding: 10px 12px; border-radius: 8px; background: #f7faff; color: #64809d; font-size: 10px; }
+.decision-event-attachment { color: #3477c7; font-size: 9px; }
+.monitoring-alerts, .monitoring-analytics, .monitoring-history { display: grid; gap: 12px; }
+.monitoring-alert-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap: 10px; }
+.monitoring-alert-card { padding: 13px; }
+.monitoring-alert-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.monitoring-alert-action, .monitoring-alert-review-status { color: #6c86a1; font-size: 9px; }
+.monitoring-alert-review-form { display: grid; gap: 8px; padding-top: 10px; }
+.alert-review-notes { width: 100%; min-height: 70px; border: 1px solid #dce6f1; border-radius: 8px; padding: 9px; }
+.monitoring-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 10px; }
+.monitoring-analytics-card { padding: 13px; }
+.monitoring-analytics-card h3 { color: #315575; font-size: 11px; }
+.monitoring-analytics-grid { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(220px,.8fr); gap: 12px; }
+.monitoring-trend-select { max-width: 220px; }
+.monitoring-chart-meta, .monitoring-chart-legend { display: flex; flex-wrap: wrap; gap: 8px 13px; color: #7a91a9; font-size: 9px; }
+.monitoring-trend-chart { width: 100%; overflow: visible; }
+.monitoring-chart-grid { stroke: #e8eff7; stroke-width: 1; }
+.monitoring-chart-target { stroke: #8db4df; stroke-dasharray: 4 4; }
+.monitoring-chart-label { fill: #7890a9; font-size: 9px; }
+.monitoring-chart-line { fill: none; stroke: #3982cf; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.monitoring-quality-stat { color: #557895; font-size: 10px; }
+.monitoring-quality-track { overflow: hidden; height: 7px; border-radius: 99px; background: #eaf1f8; }
+.monitoring-quality-track > span { display: block; height: 100%; border-radius: inherit; background: #4b91d5; }
+.monitoring-table-wrap, .monitoring-import-table-wrap, .table-scroll { overflow-x: auto; border: 1px solid #e1eaf4; border-radius: 9px; }
+.monitoring-analytics-table, .monitoring-import-table { width: 100%; border-collapse: collapse; }
+.monitoring-analytics-table th, .monitoring-import-table th { background: #f1f6fd; color: #5b7897; text-align: left; font-size: 9px; }
+.monitoring-analytics-table td, .monitoring-import-table td { color: #496783; font-size: 10px; }
+.monitoring-analytics-table th, .monitoring-analytics-table td,
+.monitoring-import-table th, .monitoring-import-table td { padding: 10px 12px; border-bottom: 1px solid #eaf0f7; white-space: nowrap; }
+.quality-form { display: grid; gap: 13px; }
+.quality-fields { align-items: start; }
+.quality-field-wide { grid-column: 1 / -1; }
+.field-optional { color: #94a6b8; font-size: 9px; font-weight: 400; }
+.quality-check-list { display: grid; gap: 8px; }
+.quality-check { display: flex; align-items: flex-start; gap: 9px; padding: 10px 11px; border: 1px solid #e4edf6; border-radius: 8px; background: #fbfdff; color: #5d7894; font-size: 10px; }
+.quality-check-icon { flex: none; color: #3477c7; }
+.quality-check-icon--fail { color: #b45c62; }
+.quality-check-icon--pass { color: #36846c; }
+.monitoring-import-upload { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 13px; border: 1px dashed #bcd2e9; border-radius: 10px; background: #f7faff; }
+.monitoring-import-file { max-width: 100%; color: #557895; font-size: 10px; }
+.monitoring-import-format, .monitoring-import-limitations { color: #7189a4; font-size: 10px; line-height: 1.6; }
+.monitoring-import-success { padding: 10px 12px; border: 1px solid #d7ebe2; border-radius: 8px; background: #f1faf5; color: #34785f; font-size: 10px; }
+.monitoring-import-preview, .monitoring-import-summary, .monitoring-import-capacity { display: flex; flex-wrap: wrap; gap: 8px; }
+.monitoring-import-summary > span, .monitoring-import-capacity > span { padding: 8px 10px; border: 1px solid #e1eaf5; border-radius: 8px; background: #f8fbff; color: #5b7897; font-size: 9px; }
+.monitoring-import-approval, .monitoring-import-commit { padding: 13px; border: 1px solid #e0eaf5; border-radius: 9px; background: #fbfdff; }
+.observation-evidence-select { width: 100%; max-width: 430px; }
+.observation-evidence-upload { padding: 12px; border: 1px dashed #bfd3e9; border-radius: 9px; background: #f8fbff; }
+.observation-evidence-note, .observation-correction-help { color: #7a91a9; font-size: 9px; line-height: 1.6; }
+.observation-review-summary, .evidence-integrity-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 9px; }
+.observation-review-summary > *, .evidence-integrity-metrics > * { padding: 10px; border: 1px solid #e2ebf5; border-radius: 8px; background: #f9fbfe; color: #5d7894; font-size: 9px; }
+.evidence-integrity-details, .evidence-integrity-findings { display: grid; gap: 8px; color: #6c86a1; font-size: 10px; }
+.observation-review-value { color: #315575; font-size: 12px; font-weight: 750; }
+.observation-review-source { color: #7891aa; font-size: 9px; }
+.observation-correction-history { padding: 10px; border-left: 2px solid #d7e7f6; background: #f8fbff; }
+.observation-review-toggle { color: #286bbd; font-size: 10px; font-weight: 700; }
+.observation-review-form { display: grid; gap: 10px; padding: 13px; border: 1px solid #e1eaf5; border-radius: 9px; background: #f9fbfe; }
+.observation-evidence-checklist { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.observation-evidence-checklist label { display: flex; gap: 7px; color: #617c98; font-size: 9px; }
+.observation-correct { border: 1px solid #d5e6f6; border-radius: 8px; background: #f0f7ff; color: #286bbd; }
+.dataset-toolbar, .evidence-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.dataset-search, .evidence-search { flex: 1; min-width: 180px; }
+.dataset-filter, .evidence-filter { min-width: 145px; }
+.dataset-status-summary, .evidence-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+.dataset-status-summary > *, .evidence-summary > * { padding: 7px 9px; border: 1px solid #e2ebf5; border-radius: 8px; background: #f8fbff; color: #64809d; font-size: 9px; }
+.dataset-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(250px,1fr)); gap: 11px; }
+.dataset-card { padding: 14px; border: 1px solid #e1eaf5; border-radius: 10px; background: #fff; }
+.dataset-card-top { display: flex; justify-content: space-between; align-items: center; gap: 9px; }
+.dataset-provider, .dataset-metadata, .dataset-register-footer { color: #7a91a9; font-size: 9px; }
+.dataset-card h3 { color: #315575; font-size: 12px; }
+.dataset-purpose, .dataset-limitation { color: #7189a4; font-size: 10px; line-height: 1.6; }
+.dataset-source-link { color: #286bbd; font-size: 10px; font-weight: 700; }
+.evidence-record-list { grid-template-columns: repeat(auto-fit,minmax(270px,1fr)); }
+.evidence-record { min-width: 0; }
+.evidence-review { padding: 5px 8px; border-radius: 99px; background: #f0f6fd; color: #5c7b9a; font-size: 9px; font-weight: 700; }
+.evidence-byline, .evidence-meta { color: #8096ad; font-size: 9px; }
+.evidence-finding, .evidence-detail { color: #55738f; font-size: 10px; line-height: 1.65; }
+.evidence-detail-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.evidence-reviewer-notes { padding: 10px; border-radius: 8px; background: #f7faff; color: #66819c; font-size: 10px; }
+.evidence-limit { padding-left: 10px; border-left: 2px solid #d8e7f6; color: #7890a9; font-size: 9px; }
+.evidence-appraisal-guide { padding: 13px; border: 1px solid #e1eaf5; border-radius: 9px; background: #f8fbff; }
+.evidence-appraisal-guide h3 { color: #315575; font-size: 11px; }
+.reviewer-account-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(260px,1fr)); gap: 10px; }
+.reviewer-account-card { min-width: 0; }
+.reviewer-role-options label { color: #587895; font-size: 9px; }
+.account-state-hint, .reviewer-pagination-note { color: #8197ad; font-size: 9px; }
+.reviewer-admin-search { max-width: 360px; }
+.dataset-state, .evidence-empty, .monitoring-review-empty { padding: 18px; border: 1px dashed #d5e3f1; border-radius: 10px; background: #f9fbfe; color: #7890a9; text-align: center; font-size: 10px; }
+@media (max-width: 900px) {
+  .monitoring-analytics-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 640px) {
+  .admin-governance-grid, .decision-fields, .quality-fields,
+  .observation-correction-fields, .observation-evidence-checklist,
+  .evidence-detail-grid { grid-template-columns: minmax(0,1fr); }
+  .reviewer-admin-heading, .decision-intro, .decision-list-heading,
+  .monitoring-section-title, .dataset-register-heading,
+  .quality-heading, .observation-evidence-heading { flex-direction: column; }
+  .dataset-toolbar, .evidence-toolbar { align-items: stretch; flex-direction: column; }
+  .dataset-search, .evidence-search, .dataset-filter, .evidence-filter { width: 100%; }
+  .reviewer-account-list, .evidence-record-list { grid-template-columns: minmax(0,1fr); }
+}
