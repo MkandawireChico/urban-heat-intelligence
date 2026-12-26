@@ -273,7 +273,7 @@ export default function IntegratedIndicatorsWorkspace() {
     </section>;
   }
   if (!boundary || !integrated || !catalogue || !readiness) {
-    return <section className="panel integrated-workspace-state">Loading validated integrated indicators…</section>;
+    return <section className="panel integrated-workspace-state" role="status" aria-live="polite">Loading validated integrated indicators…</section>;
   }
 
   const bounds = boundary.bounds_wgs84;
@@ -290,8 +290,8 @@ export default function IntegratedIndicatorsWorkspace() {
     return colors[Math.min(colors.length - 1, Math.floor(ratio * colors.length))];
   }
 
-  return <section className="integrated-workspace">
-    <div className="integrated-warning">
+  return <section className="integrated-workspace" aria-busy={!boundary || !integrated || !catalogue || !readiness}>
+    <div className="integrated-warning" role="status">
       <ShieldCheck size={17}/>
     <div><strong>{readiness.status.replaceAll("_", " ")}</strong><span>{catalogue.indicator_count} registered indicators · {readiness.comparison_readiness.approved_comparisons} approved comparisons · no composite risk score</span></div>
     </div>
@@ -341,7 +341,7 @@ export default function IntegratedIndicatorsWorkspace() {
         </svg>
         {range && <div className="integrated-legend"><span>{formatValue(range.min, indicator?.unit ?? "")}</span><div/><span>{formatValue(range.max, indicator?.unit ?? "")}</span></div>}
       </section>
-      <aside className="panel integrated-detail">
+      <aside className="panel integrated-detail" aria-live="polite">
         <h2>Planning-area detail</h2>
         {selected ? <>
           <div className="integrated-detail-id">{selected.ID_}</div>
