@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "./auth/authenticatedFetch";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, Calculator, CheckCircle2, ShieldAlert } from "lucide-react";
@@ -66,7 +67,7 @@ export default function EquityAssessmentWorkbench() {
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_BASE}/api/v1/decisions`)
+    authenticatedFetch(`${API_BASE}/api/v1/decisions`)
       .then(async response => {
         if (!response.ok) throw new Error("Decision register unavailable");
         return await response.json() as DecisionEnvelope[];
@@ -112,7 +113,7 @@ export default function EquityAssessmentWorkbench() {
       spatial_temporal_compatibility_confirmed: compatibilityConfirmed,
     };
     try {
-      const response = await fetch(`${API_BASE}/api/v1/equity/metrics/calculate`, {
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/equity/metrics/calculate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -179,7 +180,7 @@ export default function EquityAssessmentWorkbench() {
       ],
     };
     try {
-      const response = await fetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(selectedDecisionId)}`, {
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(selectedDecisionId)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expected_version: selectedDecision.version, record: updatedRecord }),
