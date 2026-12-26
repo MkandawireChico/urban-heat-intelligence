@@ -64,9 +64,9 @@ export default function InterventionLibrary() {
   if (failed) return <section className="panel intervention-state"><AlertCircle size={20}/><h2>Intervention library could not load</h2><p>The reference catalogue is temporarily unavailable.</p><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry catalogue</button></section>;
   if (!catalogue) return <section className="panel intervention-state">Loading intervention reference catalogue…</section>;
 
-  return <section className="panel intervention-library">
+  return <section className="panel intervention-library" aria-busy={loading}>
     <div className="intervention-library-heading"><div><h2>Intervention reference library</h2><p>Browse adaptation measures and review their delivery requirements.</p></div><span className="intervention-count"><Leaf size={14}/>{catalogue.interventions.length} intervention types</span></div>
-    <div className="intervention-toolbar">
+    <div className="intervention-toolbar" aria-live="polite">
       <label className="intervention-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search interventions and requirements" aria-label="Search intervention catalogue"/></label>
       <label className="intervention-category"><span>Category</span><select value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
     </div>
@@ -74,7 +74,7 @@ export default function InterventionLibrary() {
       <div className="intervention-card-top"><span className="intervention-category-label">{item.category}</span><span className="intervention-id">{item.intervention_id}</span></div>
       <h3>{item.name}</h3><p className="intervention-description">{item.description}</p>
       <div className="intervention-card-summary"><span><ClipboardCheck size={13}/> {item.planning_requirements.length} planning checks</span><span>{item.lifecycle_obligations.length} lifecycle duties</span></div>
-      <button className="intervention-expand" onClick={() => setExpanded(expanded === item.intervention_id ? null : item.intervention_id)} aria-expanded={expanded === item.intervention_id}>{expanded === item.intervention_id ? "Hide planning details" : "View planning details"}<span>{expanded === item.intervention_id ? "−" : "+"}</span></button>
+      <button type="button" className="intervention-expand" onClick={() => setExpanded(expanded === item.intervention_id ? null : item.intervention_id)} aria-expanded={expanded === item.intervention_id}>{expanded === item.intervention_id ? "Hide planning details" : "View planning details"}<span>{expanded === item.intervention_id ? "−" : "+"}</span></button>
       {expanded === item.intervention_id && <div className="intervention-details">
         <DetailList title="Planning requirements" items={item.planning_requirements}/>
         <DetailList title="Lifecycle obligations" items={item.lifecycle_obligations}/>
