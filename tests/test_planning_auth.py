@@ -311,3 +311,24 @@ def test_reviewer_role_update_rejects_suspended_target(monkeypatch) -> None:
             authorization="Bearer admin-token",
         )
     assert error.value.status_code == 409
+
+
+@pytest.mark.auth_boundary
+@pytest.mark.parametrize("ban_offset,expected", [(-60, False), (60, True)])
+def test_platform_admin_roster_checks_actual_ban_expiry(ban_offset, expected) -> None:
+    expiry = (datetime.now(UTC) + timedelta(seconds=ban_offset)).isoformat()
+    assert api._supabase_account_is_currently_banned({"banned_until": expiry}) is expected
+
+
+@pytest.mark.auth_boundary
+def test_platform_admin_roster_treats_missing_ban_as_active() -> None:
+    assert api._supabase_account_is_currently_banned({"banned_until": None}) is False
+    assert api._supabase_account_is_currently_banned({}) is False
+
+
+@pytest.mark.auth_boundary
+@pytest.mark.parametrize("ban_value", [123, "", " ", "not-a-timestamp", "2026-12-26T17:00:00"])
+def test_platform_admin_roster_rejects_malformed_ban_expiry(ban_value) -> None:
+    with pytest.raises(api.HTTPException) as error:
+        api._supabase_account_is_currently_banned({"banned_until": ban_value})
+    assert error.value.status_code == 502
