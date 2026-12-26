@@ -1179,3 +1179,62 @@ def test_succession_execution_rechecks_both_approvers_current_authority(
 
     assert set(requested) == {f"users/{approver_one}", f"users/{approver_two}"}
 
+
+def test_succession_transition_revalidates_actor_after_shared_lock(monkeypatch) -> None:
+    from heatadapt.admin_governance_store import transition_succession_request
+
+    statements = []
+    actor_checks = []
+    current = {
+        "version": 3,
+        "status": "pending",
+        "expires_at": datetime.now(UTC) + timedelta(hours=1),
+        "incoming_subject": str(uuid.uuid4()),
+    }
+
+    class FakeCursor:
+        def execute(self, query, params=None):
+            statements.append(query.strip())
+
+        def fetchone(self):
+            return current
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, query, params=None):
+            cursor = FakeCursor()
+            cursor.execute(query, params)
+            return cursor
+
+    monkeypatch.setattr("heatadapt.admin_governance_store._require_storage", lambda: None)
+    monkeypatch.setattr("heatadapt.admin_governance_store._connect", lambda: FakeConnection())
+    monkeypatch.setattr("heatadapt.admin_governance_store._insert_audit", lambda *args, **kwargs: {})
+    original_execute = FakeCursor.execute
+
+    def checked_execute(self, query, params=None):
+        if query.strip().startswith("UPDATE uhi.admin_succession_requests"):
+            assert actor_checks == ["validated"]
+        original_execute(self, query, params)
+
+    monkeypatch.setattr(FakeCursor, "execute", checked_execute)
+
+    def validate_actor():
+        assert statements[0] == "SELECT pg_advisory_xact_lock(%s)"
+        actor_checks.append("validated")
+
+    transition_succession_request(
+        uuid.uuid4(),
+        expected_version=3,
+        new_status="rejected",
+        actor_subject=str(uuid.uuid4()),
+        reason="Administrative succession decision review",
+        validate_actor=validate_actor,
+    )
+    assert actor_checks == ["validated"]
+    assert statements[0] == "SELECT pg_advisory_xact_lock(%s)"
+
