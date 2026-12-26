@@ -164,3 +164,23 @@ Latest commits:
 - `f824b59` Dashboard hierarchy and loading-state styling.
 
 Source review only. No build, automated tests, browser inspection, merge or deployment was performed.
+
+
+## Implementation log: spatial map loading and controls
+
+Updated: 2026-12-26
+
+Reviewed the shared boundary map component and its rendered states. Changes:
+- Distinguish boundary loading, published geometry, missing boundary data and service failure.
+- Announce the map service state through a polite status region.
+- Improve layer selector sizing, toolbar wrapping and refresh action hierarchy.
+- Refine the map canvas, legend, no-data key, source note and indicator evidence notes.
+- Improve mobile map controls and footer stacking.
+
+The map continues to render only validated boundary geometry and its existing analytical overlays. No substitute geometry or map values were added.
+
+Latest commits:
+- `c1dd398` Distinguish map loading from missing boundary data.
+- `bbef5d9` Refine map controls and evidence layout.
+
+Source-level review only. Live map rendering and browser responsiveness still need verification.
