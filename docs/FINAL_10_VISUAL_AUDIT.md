@@ -184,3 +184,22 @@ Latest commits:
 - `bbef5d9` Refine map controls and evidence layout.
 
 Source-level review only. Live map rendering and browser responsiveness still need verification.
+
+
+## Implementation log: source provenance register
+
+Updated: 2026-12-26
+
+Refined the acquisition and provenance register:
+- Added an explicit empty-filter state with a one-click reset to all sources.
+- Added accessible alert and loading announcements.
+- Improved the four-part source summary, metadata grid, reviewer fields and checksum wrapping.
+- Improved card hierarchy and narrow-screen layout.
+
+The register continues to display API-provided provenance fields and validation declarations. No missing source metadata has been filled with assumptions.
+
+Latest commits:
+- `c368af3` Clarify empty and loading provenance states.
+- `9f91759` Improve provenance register hierarchy and responsive layout.
+
+Source-level review only. Browser verification and API-backed interaction checks remain outstanding.
