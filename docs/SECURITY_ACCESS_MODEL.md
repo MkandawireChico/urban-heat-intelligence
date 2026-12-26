@@ -5,7 +5,7 @@ Branch: `redesign/blue-interface-foundation`
 
 ## Finding
 
-The planning workspaces do not yet have server-enforced authentication or authorization. The current browser UI does not provide an access boundary for these API routes.
+The planning workspace now has a server-side authentication boundary for the protected API route groups listed below. The API verifies each Supabase Bearer token against the project Auth user endpoint and rejects missing, malformed, invalid, expired, revoked, anonymous and suspended sessions. This is authentication for the shared project workspace, not organisation-level authorisation or record ownership.
 
 The existing Supabase identity helper is suitable as a starting point for request authentication. It validates a Bearer token against the Supabase Auth user endpoint, rejects anonymous or invalid accounts, reads role claims from `app_metadata.heatadapt_roles`, and checks the durable suspension state for accounts carrying one of the existing administrator/reviewer roles.
 
@@ -26,7 +26,7 @@ The frontend AuthContext exposes the two artifact roles and the platform-admin f
 | Decisions | `GET /api/v1/decisions`, `GET /api/v1/decisions/{id}`, `GET /api/v1/decisions/{id}/history`, `POST /api/v1/decisions`, `PUT /api/v1/decisions/{id}` | Read, create and revise shared decision records |
 | Monitoring | `/api/v1/monitoring-plans`, `/api/v1/monitoring-imports`, `/api/v1/monitoring-alerts`, `/api/v1/monitoring-alert-reviews`, `/api/v1/monitoring-evidence/*`, and plan history, review, report and export routes | Read and mutate persistent monitoring records, imports, observations, reviews and evidence |
 
-The route handlers in these groups currently omit the Authorization header and do not call the identity helper. The existing frontend requests for these workspaces also omit the Supabase access token.
+The planning API middleware now protects the route groups listed below. The frontend planning workspaces send the current Supabase access token through a shared authenticated request helper. Public scientific-data and evidence-catalogue endpoints remain outside this boundary.
 
 ## Data ownership and tenancy
 
@@ -50,7 +50,7 @@ The current backend role contract does not define planning permissions. The exis
 
 ## Implementation sequence
 
-1. Require a valid, non-anonymous Supabase session for planning-workspace reads and writes. Preserve anonymous access to public scientific datasets and other explicitly public endpoints.
+1. Completed in the redesign branch: require a valid, non-anonymous Supabase session for planning-workspace reads and writes. Public scientific-data endpoints remain public.
 2. Use the verified Supabase subject as the authenticated actor for request-level audit attribution where the existing record contract supports it. Do not accept actor identity from editable form fields as proof of identity.
 3. Do not add organisation scoping until organisation membership and ownership are designed together.
 4. Define planning roles and operation permissions before introducing role-specific restrictions. Until then, the shared workspace is available to registered, invited project accounts; this limitation must be documented.
