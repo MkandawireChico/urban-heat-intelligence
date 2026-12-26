@@ -1013,10 +1013,20 @@ def commit_monitoring_import_record(
 def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
     """Read the current record and complete event history from one database snapshot."""
     if postgres_enabled():
-        record = get_monitoring_record(plan_id)
-        if record is None:
+        stored = pg_get_related_records_snapshot(
+            "monitoring_plans", plan_id,
+            ["monitoring_alert_reviews", "monitoring_import_batches"],
+        )
+        if stored is None:
             return None
-        events = get_monitoring_history(plan_id) or []
+        current = stored["record"]
+        record = {
+            "plan_id": plan_id, "version": current["version"],
+            "record_hash": current["payload"]["current_hash"],
+            "manifest": current["payload"]["manifest"],
+            "assessment": current["payload"]["assessment"],
+        }
+        events = stored["events"]
         previous_hash = ""
         verified = bool(events)
         for expected_version, event in enumerate(events, start=1):
@@ -1038,19 +1048,92 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
             and events[-1]["manifest"] == record["manifest"]
             and events[-1]["assessment"] == record["assessment"]
         )
-        # A snapshot timestamp must be reproducible across report and export requests.
-        # The latest immutable history event anchors the plan snapshot time.
-        captured_at = events[-1]["recorded_at"]
-        payload = {
+        review_latest: dict[str, dict[str, Any]] = {}
+        for item in stored["related"]["monitoring_alert_reviews"]:
+            payload = item["payload"]
+            if payload.get("plan_id") != plan_id:
+                continue
+            alert_id = payload.get("alert_id")
+            if not isinstance(alert_id, str):
+                continue
+            candidate = {"review_id": item["record_id"], **payload}
+            existing = review_latest.get(alert_id)
+            if existing is None or (
+                str(candidate.get("reviewed_at", "")), str(candidate["review_id"])
+            ) > (
+                str(existing.get("reviewed_at", "")), str(existing["review_id"])
+            ):
+                review_latest[alert_id] = candidate
+        alert_reviews = sorted(
+            review_latest.values(),
+            key=lambda item: str(item.get("reviewed_at", "")),
+        )
+        batch_records = [
+            item["payload"]
+            for item in stored["related"]["monitoring_import_batches"]
+            if item["payload"].get("plan_id") == plan_id
+        ]
+        snapshot_evaluated_at = datetime.now(UTC)
+        import_batches = []
+        for payload in sorted(
+            batch_records,
+            key=lambda item: (str(item.get("created_at", "")), str(item.get("batch_id", ""))),
+        ):
+            batch = {
+                **payload,
+                "status": _monitoring_import_status(payload, record["version"]),
+            }
+            import_batches.append(batch)
+        snapshot_payload = {
             "plan_id": plan_id, "version": record["version"],
             "record_hash": record["record_hash"],
             "history_hashes": [event["event_hash"] for event in events],
-            "alert_reviews": [], "import_batches": [],
+            "alert_reviews": alert_reviews,
+            "import_batches": [
+                {
+                    "batch_id": item["batch_id"], "plan_id": item["plan_id"],
+                    "csv_sha256": item["csv_sha256"], "preview": item["preview"],
+                    "status": item["status"], "created_at": item["created_at"],
+                    "expires_at": item["expires_at"], "committed_at": item.get("committed_at"),
+                    "committed_by": item.get("committed_by"), "commit_note": item.get("commit_note"),
+                    "cancelled_at": item.get("cancelled_at"),
+                    "cancelled_by": item.get("cancelled_by"),
+                    "cancellation_reason": item.get("cancellation_reason"),
+                }
+                for item in import_batches
+            ],
         }
-        snapshot_id = hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
-        return {"snapshot_id": snapshot_id, "captured_at": captured_at,
-                "record": record, "history": events, "history_verified": verified,
-                "alert_reviews": [], "import_batches": []}
+        capture_times = [
+            datetime.fromisoformat(event["recorded_at"].replace("Z", "+00:00"))
+            for event in events
+        ]
+        capture_times.extend(
+            datetime.fromisoformat(item["reviewed_at"].replace("Z", "+00:00"))
+            for item in alert_reviews
+        )
+        for item in import_batches:
+            for field in ("created_at", "committed_at", "cancelled_at"):
+                value = item.get(field)
+                if value:
+                    capture_times.append(datetime.fromisoformat(value.replace("Z", "+00:00")))
+            if (
+                item["status"] == "expired" and isinstance(item.get("expires_at"), str)
+            ):
+                capture_times.append(
+                    datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00"))
+                )
+        captured_at = (
+            max(capture_times).astimezone(UTC).isoformat()
+            if capture_times else datetime.now(UTC).isoformat()
+        )
+        snapshot_id = hashlib.sha256(
+            _canonical(snapshot_payload).encode("utf-8")
+        ).hexdigest()
+        return {
+            "snapshot_id": snapshot_id, "captured_at": captured_at,
+            "record": record, "history": events, "history_verified": verified,
+            "alert_reviews": alert_reviews, "import_batches": snapshot_payload["import_batches"],
+        }
     with _connect() as connection:
         _initialise(connection)
         connection.execute("BEGIN")
