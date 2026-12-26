@@ -571,17 +571,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       <span><Info size={13}/>{available ? boundary.authority_note : "No spatial geometry is currently rendered."}</span>
       <span>{available ? <a href={boundary.source_url} target="_blank" rel="noreferrer">Source record</a> : "Blantyre, Malawi"}</span>
     </div>
-    {osmLayer !== "none" && <p className="map-indicator-caveat">
-      {osm ? `Showing ${osm.features.filter(feature => osmMatches(feature, osmLayer)).length} mapped ${osmLayer} features. OSM completeness is unknown; absence on this map does not mean absence on the ground. © OpenStreetMap contributors · ODbL.` : osmMessage}
-    </p>}
-    {metric === "ndvi_mean" && <p className="map-indicator-caveat">
-      {vegetation ? `Sentinel-2 NDVI · scene ${vegetation.provenance.scene_id ?? "not identified"} · ${vegetation.provenance.acquired_at ?? "acquisition date unavailable"}. NDVI describes spectral vegetation greenness, not canopy cover, shade or cooling.` : vegetationMessage}
-    </p>}
+    {osmLayer !== "none" && <p className="map-indicator-caveat">© OpenStreetMap contributors · ODbL.</p>}
     {vegetation && <p className="map-indicator-caveat"><a href={`${API_BASE}/api/v1/vegetation-indicators.csv`}>Download Sentinel-2 NDVI planning-area statistics (CSV)</a></p>}
-    {isLandCoverMetric && <p className="map-indicator-caveat">
-      {landCover ? `ESA WorldCover ${landCover.reference_year} ${landCover.product_version}. Map values show class share of valid classified area, not current field conditions. Polygon tooltips also show the share of polygon pixels with a valid class. Global validation does not establish local Blantyre accuracy.` : landCoverMessage}
-    </p>}
     {landCover && <p className="map-indicator-caveat"><a href={`${API_BASE}/api/v1/worldcover-indicators.csv`}>Download all planning-area class proportions (CSV)</a></p>}
-    {metricSelected && <p className="map-indicator-caveat">Relative colour scale only. Values are descriptive screening indicators, not heat-risk classes or priority rankings.</p>}
   </div>;
 }
