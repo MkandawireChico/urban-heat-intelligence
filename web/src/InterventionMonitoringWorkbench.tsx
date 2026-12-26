@@ -1,5 +1,5 @@
 import { authenticatedFetch } from "./auth/authenticatedFetch";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Activity, AlertCircle, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import MonitoringImportWorkbench from "./MonitoringImportWorkbench";
@@ -400,6 +400,7 @@ export default function InterventionMonitoringWorkbench() {
   const [storageError, setStorageError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const loadPlanRequestId = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -463,6 +464,7 @@ export default function InterventionMonitoringWorkbench() {
   }
 
   function startNewPlan() {
+    loadPlanRequestId.current += 1;
     setPlanId(`monitoring-${Date.now()}`);
     setInterventionId(""); setSiteId(""); setDecisionId(""); setFeasibilityId("");
     setGeography("Blantyre, Malawi"); setBoundaryVersion(""); setEvidenceRefs("");
@@ -475,6 +477,7 @@ export default function InterventionMonitoringWorkbench() {
   }
 
   async function loadSavedPlan(planIdToLoad: string) {
+    const requestId = ++loadPlanRequestId.current;
     setError("");
     setStorageError("");
     try {
@@ -485,6 +488,7 @@ export default function InterventionMonitoringWorkbench() {
       if (!recordResponse.ok || !historyResponse.ok) throw new Error("Unable to retrieve the selected monitoring plan.");
       const record = validateMonitoringRecord(await recordResponse.json() as unknown);
       const audit = validateMonitoringHistory(await historyResponse.json() as unknown, record.plan_id, record.version, record.record_hash);
+      if (requestId !== loadPlanRequestId.current) return;
       const manifest = record.manifest as {
         intervention_id: string; site_id: string; decision_id: string | null;
         feasibility_assessment_id: string; geography: string; boundary_version: string;
@@ -507,8 +511,11 @@ export default function InterventionMonitoringWorkbench() {
       };
       if (manifest.decision_id) {
         try {
-          setDecisionLinkSnapshot(await resolveDecisionLink(manifest.decision_id, manifest.boundary_version, manifest.evidence_references, manifest.decision_record_version, manifest.decision_record_hash));
+          const snapshot = await resolveDecisionLink(manifest.decision_id, manifest.boundary_version, manifest.evidence_references, manifest.decision_record_version, manifest.decision_record_hash);
+          if (requestId !== loadPlanRequestId.current) return;
+          setDecisionLinkSnapshot(snapshot);
         } catch (reason) {
+          if (requestId !== loadPlanRequestId.current) return;
           setDecisionLinkSnapshot({status: "unavailable", decision_id: manifest.decision_id, reason: reason instanceof Error ? reason.message : "Decision link unavailable."});
         }
       } else {
@@ -546,7 +553,9 @@ export default function InterventionMonitoringWorkbench() {
       setAuditHistory(audit.events); setAuditVerified(audit.verified); setHistory([]);
       if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load monitoring plan.");
+      if (requestId === loadPlanRequestId.current) {
+        setError(reason instanceof Error ? reason.message : "Unable to load monitoring plan.");
+      }
     }
   }
 
