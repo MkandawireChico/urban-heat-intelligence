@@ -72,7 +72,6 @@ export default function AdminAuditWorkspace() {
 
   return <section className="admin-audit" aria-busy={busy}>
     <header className="reviewer-admin-heading"><div><span className="section-eyebrow">SECURITY & ACCOUNTABILITY</span><h1>Administrator audit workspace</h1><p>Review durable governance events and inspect integrity evidence.</p></div><button type="button" onClick={() => void load(cursor)} disabled={busy}><RefreshCw size={15}/> Refresh</button></header>
-    <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Read-only audit access. Event records are retained in PostgreSQL and linked by SHA-256 hashes. Viewing a page does not establish integrity of omitted historical pages.</span></div>
     {error && <div className="reviewer-admin-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {notice && <div className={page?.verified ? "reviewer-admin-notice" : "reviewer-admin-error"} role="status"><AlertCircle size={16}/>{notice}</div>}
     <div className="admin-audit-summary" aria-live="polite">
