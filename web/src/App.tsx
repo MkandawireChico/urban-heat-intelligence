@@ -351,8 +351,6 @@ function WorkspacePage({ path }: { path: string }) {
   const isData = path === "/data";
   const isEvidence = path === "/evidence";
   const isMethod = path === "/methodology";
-  const isAdaptation = path === "/adaptation";
-  const isScenario = path === "/scenarios";
   const isEquity = path === "/equity";
   const isDecisions = path === "/decisions";
   const isMonitoring = path === "/monitoring";
