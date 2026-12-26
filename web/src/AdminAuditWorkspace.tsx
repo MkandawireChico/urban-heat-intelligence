@@ -70,12 +70,12 @@ export default function AdminAuditWorkspace() {
 
   if (!isPlatformAdmin) return <section className="reviewer-admin panel"><AlertCircle size={22}/><h2>Administrator access required</h2><p>This workspace requires the platform_admin role and verified MFA.</p></section>;
 
-  return <section className="admin-audit">
+  return <section className="admin-audit" aria-busy={busy}>
     <header className="reviewer-admin-heading"><div><span className="section-eyebrow">SECURITY & ACCOUNTABILITY</span><h1>Administrator audit workspace</h1><p>Review durable governance events and inspect integrity evidence.</p></div><button type="button" onClick={() => void load(cursor)} disabled={busy}><RefreshCw size={15}/> Refresh</button></header>
     <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Read-only audit access. Event records are retained in PostgreSQL and linked by SHA-256 hashes. Viewing a page does not establish integrity of omitted historical pages.</span></div>
     {error && <div className="reviewer-admin-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {notice && <div className={page?.verified ? "reviewer-admin-notice" : "reviewer-admin-error"} role="status"><AlertCircle size={16}/>{notice}</div>}
-    <div className="admin-audit-summary">
+    <div className="admin-audit-summary" aria-live="polite">
       <div><span>Page integrity</span><strong className={page?.verified ? "audit-verified" : "audit-unverified"}>{page ? (page.verified ? "Verified" : "Verification failed") : "Not checked"}</strong></div>
       <div><span>Events on page</span><strong>{page?.returned ?? 0}</strong></div>
       <div><span>Chain head position</span><strong>{page?.chain_head?.last_chain_position ?? "Unavailable"}</strong></div>
@@ -86,15 +86,15 @@ export default function AdminAuditWorkspace() {
       <select aria-label="Filter by outcome" value={outcome} onChange={e => setOutcome(e.target.value)}><option value="all">All outcomes</option><option value="succeeded">Succeeded</option><option value="rejected">Rejected</option><option value="failed">Failed</option></select>
       <select aria-label="Filter by action" value={action} onChange={e => setAction(e.target.value)}><option value="all">All actions</option>{actions.map(value => <option key={value} value={value}>{value}</option>)}</select>
     </div>
-    <div className="admin-audit-table-wrap"><table className="admin-audit-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Outcome</th><th>Chain position</th></tr></thead><tbody>
-      {filtered.map(event => <tr key={event.event_uuid} onClick={() => setSelected(event)} tabIndex={0} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setSelected(event); }}>
+    <div className="admin-audit-table-wrap" aria-busy={busy}><table className="admin-audit-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Outcome</th><th>Chain position</th></tr></thead><tbody>
+      {filtered.map(event => <tr key={event.event_uuid} onClick={() => setSelected(event)} tabIndex={0} aria-label={`Open audit event ${event.action} by ${event.actor_email ?? event.actor_subject}`} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setSelected(event); }}>
         <td>{new Date(event.occurred_at).toLocaleString()}</td><td>{event.actor_email ?? event.actor_subject}</td><td>{event.action}</td><td>{event.target_email ?? event.target_subject ?? "—"}</td><td><span className={"audit-outcome audit-" + event.outcome}>{event.outcome}</span></td><td>{event.chain_position}</td>
       </tr>)}
       {!busy && filtered.length === 0 && <tr><td colSpan={6}>No events match the current page filters.</td></tr>}
     </tbody></table></div>
     <div className="admin-audit-pagination"><span>Showing {filtered.length} of {page?.returned ?? 0} events on this page</span><div><button type="button" onClick={previousPage} disabled={busy || history.length === 0}>Newer events</button><button type="button" onClick={nextPage} disabled={busy || !page?.next_before_event_id}>Older events</button></div></div>
     {page && <details className="admin-audit-scope"><summary>Integrity verification scope</summary><p>{page.verification_scope}</p><p>Current page events are hash-checked. Adjacent records inside this page are chain-checked. A page beginning after the first event does not prove the integrity of omitted earlier events.</p></details>}
-    {selected && <div className="admin-audit-detail" role="dialog" aria-modal="true" aria-label="Audit event details"><div className="admin-audit-detail-head"><h2>Audit event details</h2><button type="button" onClick={() => setSelected(null)}>Close</button></div>
+    {selected && <div className="admin-audit-detail" role="dialog" aria-modal="true" aria-labelledby="admin-audit-detail-title"><div className="admin-audit-detail-head"><h2 id="admin-audit-detail-title">Audit event details</h2><button type="button" onClick={() => setSelected(null)}>Close</button></div>
       <dl><dt>Event UUID</dt><dd>{selected.event_uuid}</dd><dt>Actor</dt><dd>{selected.actor_email ?? selected.actor_subject}</dd><dt>Target</dt><dd>{selected.target_email ?? selected.target_subject ?? "Not recorded"}</dd><dt>Action / outcome</dt><dd>{selected.action} / {selected.outcome}</dd><dt>Reason</dt><dd>{selected.reason ?? "Not recorded"}</dd><dt>Request ID</dt><dd>{selected.request_id ?? "Not recorded"}</dd><dt>Previous hash</dt><dd>{selected.previous_event_hash ?? "Genesis event"}</dd><dt>Stored hash</dt><dd>{selected.event_hash}</dd><dt>Calculated hash</dt><dd>{selected.calculated_event_hash}</dd></dl>
       <h3>Event details</h3><pre>{JSON.stringify(selected.details ?? {}, null, 2)}</pre>
     </div>}
