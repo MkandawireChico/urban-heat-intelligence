@@ -1524,3 +1524,197 @@ input::placeholder, textarea::placeholder { color: #8298b0; opacity: 1; }
   .dataset-metadata { grid-template-columns: minmax(0,1fr); }
   .dataset-card-top { flex-direction: column; }
 }
+
+
+/* Final assessment and file-intake workspace polish */
+.feasibility-workbench, .geojson-intake-workbench {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.feasibility-heading > div:first-child, .quality-heading > div:first-child {
+  min-width: 0;
+}
+.feasibility-heading h2, .quality-heading h2 {
+  margin: 5px 0 6px;
+  color: #21476f;
+  font-size: clamp(17px, 1.7vw, 21px);
+  line-height: 1.3;
+  letter-spacing: -.35px;
+}
+.feasibility-heading p, .quality-heading p {
+  max-width: 720px;
+  margin: 0;
+  color: #7189a4;
+  font-size: 11px;
+  line-height: 1.65;
+}
+.feasibility-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 7px 10px;
+  border: 1px solid #dce9f7;
+  border-radius: 99px;
+  background: #f6faff;
+}
+.feasibility-notice, .quality-caveat {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.feasibility-notice > svg, .quality-caveat > svg {
+  flex: none;
+  margin-top: 1px;
+}
+.feasibility-editor {
+  min-height: 270px;
+  padding: 14px;
+  border-color: #d5e3f2;
+  background: #fbfdff;
+  color: #284d70;
+  font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  tab-size: 2;
+}
+.feasibility-editor:focus, .quality-form input:focus, .quality-form select:focus,
+.quality-form textarea:focus {
+  border-color: #80afe3;
+  box-shadow: 0 0 0 3px rgba(52,123,213,.1);
+}
+.feasibility-actions { align-items: center; }
+.feasibility-actions button:disabled, .quality-submit-row button:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+.feasibility-result { scroll-margin-top: 90px; }
+.feasibility-summary-grid > div > span,
+.feasibility-summary-grid > div > small {
+  display: block;
+  color: #7189a4;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.feasibility-summary-grid > div > strong {
+  display: block;
+  margin: 5px 0 3px;
+  color: #214e7e;
+  font-size: 17px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.feasibility-criteria > div { flex-wrap: wrap; }
+.feasibility-criteria > div > span { color: #52708e; font-weight: 650; text-transform: capitalize; }
+.feasibility-criteria > div > strong { color: #2e659f; text-transform: capitalize; }
+.feasibility-criteria > div > small { flex: 1 1 100%; color: #8195aa; line-height: 1.55; }
+.quality-auth-state {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid #dce9f7;
+  border-radius: 10px;
+  background: #f6faff;
+}
+.quality-auth-state strong { color: #315c84; font-size: 11px; }
+.quality-auth-state span { color: #7189a4; font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; }
+.quality-form { display: grid; gap: 12px; }
+.quality-form-section { min-width: 0; border-radius: 10px; background: #fbfdff; }
+.quality-fields { align-items: start; }
+.quality-fields label { min-width: 0; color: #55718f; font-size: 10px; font-weight: 650; }
+.quality-fields input, .quality-fields select, .quality-fields textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 39px;
+  margin-top: 6px;
+  border: 1px solid #dce6f1;
+  border-radius: 8px;
+  background: #fff;
+  color: #365674;
+  font-size: 11px;
+}
+.quality-fields textarea { min-height: 100px; padding: 10px; }
+.quality-submit-row {
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #e8eff7;
+}
+.quality-submit-row > span { color: #8195aa; font-size: 9px; line-height: 1.5; }
+.quality-submit-row button {
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid #2468c9;
+  border-radius: 8px;
+  background: #2468c9;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 750;
+  transition: background .16s ease, box-shadow .16s ease;
+}
+.quality-submit-row button:hover:not(:disabled) {
+  background: #1f5cad;
+  box-shadow: 0 4px 12px rgba(36,104,201,.17);
+}
+.quality-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.quality-error svg { flex: none; margin-top: 1px; }
+.quality-report { display: grid; gap: 13px; min-width: 0; }
+.quality-report-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.quality-report-title h3 { overflow-wrap: anywhere; }
+.quality-gate { flex: none; max-width: 190px; padding: 7px 10px; border: 1px solid #eadbbd; border-radius: 8px; background: #fff9ed; color: #936b2f; font-size: 9px; font-weight: 750; line-height: 1.45; }
+.quality-limitations { min-width: 0; }
+.quality-limitations p, .quality-limitations li { overflow-wrap: anywhere; }
+.quality-limitations pre, .quality-limitations > pre {
+  max-width: 100%;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid #e2ebf5;
+  border-radius: 8px;
+  background: #f7faff;
+  color: #45627f;
+  font-size: 9px;
+  line-height: 1.6;
+}
+.quality-limitations code, .geojson-inventory-item code { overflow-wrap: anywhere; word-break: break-word; }
+.geojson-inventory { display: grid; gap: 10px; min-width: 0; }
+.geojson-inventory-heading h3 { margin: 3px 0; color: #294d70; font-size: 13px; }
+.geojson-inventory-heading p { margin: 0; color: #8195aa; font-size: 9px; line-height: 1.55; }
+.geojson-inventory-heading > span { flex: none; padding: 6px 9px; border-radius: 99px; background: #edf5ff; color: #386da7; font-size: 9px; font-weight: 750; }
+.geojson-inventory-item { min-width: 0; }
+.geojson-inventory-item-main { min-width: 0; }
+.geojson-inventory-item-main strong, .geojson-inventory-item-main span,
+.geojson-inventory-item-main small { overflow-wrap: anywhere; }
+.geojson-inventory-item-status { min-width: 0; }
+.geojson-inventory-item-status code { overflow-wrap: anywhere; }
+.geojson-inventory-item button {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid #d6e5f5;
+  border-radius: 7px;
+  background: #fff;
+  color: #286bbd;
+  font-size: 9px;
+  font-weight: 700;
+}
+.geojson-inventory-item button:hover { background: #f1f7ff; }
+@media (max-width: 760px) {
+  .feasibility-heading, .quality-report-title { flex-direction: column; }
+  .feasibility-count, .quality-gate { align-self: flex-start; }
+  .quality-submit-row { align-items: stretch; flex-direction: column; }
+  .quality-submit-row button { width: 100%; }
+}
+@media (max-width: 480px) {
+  .feasibility-workbench, .geojson-intake-workbench { gap: 12px; }
+  .feasibility-editor { min-height: 230px; font-size: 10px; }
+  .feasibility-summary-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .feasibility-result { padding: 11px; }
+  .geojson-inventory-heading { flex-direction: column; }
+  .quality-report { padding: 11px; }
+}
