@@ -78,10 +78,10 @@ export default function DataQualityWorkbench() {
       setBusy(false);
     }
   }
-  return <><section className="panel quality-workbench">
+  return <><section className="panel quality-workbench" aria-busy={busy}>
     <div className="quality-heading"><div><span className="quality-eyebrow">DATA GOVERNANCE WORKFLOW</span><h2>Quality assessment</h2><p>Record file identity and submit validation summaries for a transparent screening report.</p></div><div className="quality-heading-icon"><ClipboardCheck size={19}/></div></div>
     <div className="quality-caveat"><ShieldAlert size={17}/><span>This is metadata assessment only. The form does not upload or inspect a file, recompute its checksum, verify its source, or approve the dataset for analysis.</span></div>
-    <form className="quality-form" onSubmit={submit}>
+    <form className="quality-form" onSubmit={submit} aria-busy={busy}>
       <div className="quality-form-section"><h3>File identity and provenance</h3><div className="quality-fields">
         <label>Dataset ID<input name="dataset_id" required maxLength={120} placeholder="e.g. worldpop-population"/></label>
         <label>File name<input name="file_name" required maxLength={255} placeholder="population_2025.tif"/></label>
@@ -106,7 +106,7 @@ export default function DataQualityWorkbench() {
       <div className="quality-submit-row"><span>Blank checks are reported as not assessed.</span><button type="submit" disabled={busy}>{busy ? "Assessing…" : "Generate quality report"}</button></div>
     </form>
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-    {report && <div className="quality-report" aria-live="polite">
+    {report && <div className="quality-report" role="region" aria-label="Data quality screening report" aria-live="polite">
       <div className="quality-report-title"><div><span className="quality-eyebrow">SCREENING REPORT</span><h3>{report.file_name}</h3><p>{report.dataset_id} · {report.file_size_bytes.toLocaleString()} bytes</p></div><span className={report.decision_gate === "hold" ? "quality-gate quality-gate--hold" : "quality-gate"}>{report.decision_gate === "hold" ? "Hold for correction" : "Manual review required"}</span></div>
       <div className="quality-check-list">{report.checks.map(check => <div className="quality-check" key={check.check_id}><span className={`quality-check-icon quality-check-icon--${check.status}`}>{check.status === "pass" ? <CheckCircle2 size={15}/> : check.status === "fail" ? <AlertCircle size={15}/> : <ClipboardCheck size={15}/>}</span><div><strong>{check.label}</strong><span>{check.detail}</span></div><em>{check.status.replace("_", " ")}</em></div>)}</div>
       <div className="quality-limitations"><strong>Verification boundaries</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul><p>Recorded digest: <code>{report.sha256_recorded}</code></p><p>Checksum verified from file bytes: <strong>No</strong></p></div>
