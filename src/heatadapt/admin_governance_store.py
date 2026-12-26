@@ -1321,6 +1321,8 @@ def complete_succession_with_auth_update(
     """Transfer platform-admin authority only after two distinct approvals."""
     _require_storage()
     with _connect() as connection:
+        # Serialize succession with invitation, recovery and account-state changes.
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
         current = connection.execute(
             "SELECT * FROM uhi.admin_succession_requests WHERE succession_id = %s FOR UPDATE",
             (succession_id,),
