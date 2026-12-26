@@ -917,3 +917,103 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
   .dataset-search, .evidence-search, .dataset-filter, .evidence-filter { width: 100%; }
   .reviewer-account-list, .evidence-record-list { grid-template-columns: minmax(0,1fr); }
 }
+
+
+/* Remaining shared tools: provenance, feasibility, intake and administration */
+.feasibility-workbench, .geojson-intake-workbench, .invitation-admin, .admin-audit {
+  color: #365674;
+}
+.feasibility-heading, .invitation-form-heading, .invitation-list-heading,
+.admin-audit-detail-head, .geojson-inventory-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.feasibility-eyebrow, .invitation-metadata-label {
+  color: #4380bf;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.feasibility-count { color: #7892ad; font-size: 10px; }
+.feasibility-notice, .invitation-warning, .geojson-inventory-notice {
+  padding: 11px 13px;
+  border: 1px solid #dce9f7;
+  border-radius: 9px;
+  background: #f2f7fe;
+  color: #5f7d9b;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.feasibility-editor-label { display: block; margin-bottom: 7px; color: #6c86a1; font-size: 10px; font-weight: 700; }
+.feasibility-editor { width: 100%; min-height: 110px; padding: 10px 12px; border: 1px solid #dce6f1; border-radius: 9px; background: #fff; color: #365674; resize: vertical; }
+.feasibility-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.feasibility-error { padding: 10px 12px; border: 1px solid #f0d6d6; border-radius: 8px; background: #fff7f7; color: #a64d55; font-size: 10px; }
+.feasibility-result { display: grid; gap: 13px; padding: 15px; border: 1px solid #e0eaf5; border-radius: 11px; background: #fff; }
+.feasibility-result-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.feasibility-status { padding: 5px 9px; border-radius: 99px; background: #f0f6fd; color: #557895; font-size: 9px; font-weight: 800; }
+.feasibility-status--feasible { background: #eff8f4; color: #36816a; }
+.feasibility-status--not_feasible { background: #fff5f5; color: #a6535a; }
+.feasibility-summary-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 9px; }
+.feasibility-summary-grid > div { padding: 10px; border: 1px solid #e4edf6; border-radius: 8px; background: #f9fbfe; }
+.feasibility-criteria { display: grid; gap: 8px; }
+.feasibility-criteria > div { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 9px 11px; border-bottom: 1px solid #edf2f8; color: #5d7894; font-size: 10px; }
+.feasibility-footnote { color: #7b92a9; font-size: 9px; line-height: 1.65; }
+.invitation-admin { display: grid; gap: 14px; }
+.invitation-token-panel { padding: 13px; border: 1px solid #dce8f5; border-radius: 10px; background: #f6faff; }
+.invitation-token-actions, .invitation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.invitation-dismiss { color: #286bbd; font-size: 10px; font-weight: 700; }
+.invitation-create-form { display: grid; gap: 12px; padding: 15px; border: 1px solid #e0eaf5; border-radius: 11px; background: #fff; }
+.invitation-form-heading h3, .invitation-list-heading h3 { color: #294d70; font-size: 12px; }
+.invitation-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(260px,1fr)); gap: 10px; }
+.invitation-card { min-width: 0; padding: 13px; border: 1px solid #e1eaf5; border-radius: 10px; background: #fff; }
+.invitation-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.invitation-card h3 { color: #315575; font-size: 11px; overflow-wrap: anywhere; }
+.invitation-metadata, .invitation-detail { color: #7189a4; font-size: 9px; line-height: 1.6; overflow-wrap: anywhere; }
+.invitation-revoke-reason { width: 100%; min-height: 60px; padding: 8px 10px; border: 1px solid #dce6f1; border-radius: 8px; }
+.invitation-revoke-button { border: 1px solid #efd7d7; border-radius: 8px; background: #fff7f7; color: #a34e55; }
+.invitation-empty { padding: 16px; border: 1px dashed #d5e3f1; border-radius: 9px; color: #7890a9; text-align: center; font-size: 10px; }
+.admin-audit-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 9px; }
+.admin-audit-summary > * { padding: 11px; border: 1px solid #e1eaf5; border-radius: 9px; background: #f9fbfe; color: #5d7894; font-size: 9px; }
+.admin-audit-filters { display: flex; flex-wrap: wrap; gap: 9px; }
+.admin-audit-filters input, .admin-audit-filters select { min-width: 150px; }
+.admin-audit-table-wrap { overflow-x: auto; border: 1px solid #e0eaf5; border-radius: 10px; }
+.admin-audit-table { width: 100%; border-collapse: collapse; }
+.admin-audit-table th { background: #f1f6fd; color: #5b7897; text-align: left; font-size: 9px; }
+.admin-audit-table td { color: #496783; font-size: 10px; }
+.admin-audit-table th, .admin-audit-table td { padding: 10px 12px; border-bottom: 1px solid #eaf0f7; white-space: nowrap; }
+.admin-audit-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.admin-audit-scope { padding: 10px 12px; border-left: 2px solid #d7e7f6; background: #f8fbff; color: #7189a4; font-size: 9px; }
+.admin-audit-detail { padding: 14px; border: 1px solid #e1eaf5; border-radius: 10px; background: #fff; }
+.admin-audit-detail pre { overflow-x: auto; padding: 11px; border-radius: 8px; background: #f5f8fc; color: #4e6f8e; font-size: 9px; }
+.invitation-admin .reviewer-pagination { justify-content: space-between; }
+.geojson-inventory { display: grid; gap: 9px; }
+.geojson-inventory-empty { padding: 13px; border: 1px dashed #d5e3f1; border-radius: 9px; color: #7890a9; text-align: center; font-size: 10px; }
+.geojson-inventory-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 11px; border: 1px solid #e2ebf5; border-radius: 9px; background: #fbfdff; }
+.geojson-inventory-item-main { min-width: 0; display: grid; gap: 4px; }
+.geojson-inventory-item-main strong { color: #315575; font-size: 10px; overflow-wrap: anywhere; }
+.geojson-inventory-item-status, .geojson-inventory-date { color: #7891aa; font-size: 9px; }
+.provenance-hash, .provenance-hash code { color: #5d7c9a; font-size: 9px; overflow-wrap: anywhere; }
+.map-panel { min-width: 0; overflow: hidden; border: 1px solid #e0eaf5; border-radius: 12px; background: #fff; box-shadow: 0 2px 9px rgba(30,76,126,.035); }
+.map-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #e7eef6; }
+.map-toolbar-title { color: #315575; font-size: 11px; font-weight: 750; }
+.map-layer-select { max-width: 220px; }
+.map-layer-pending { color: #7891aa; font-size: 9px; }
+.boundary-map-canvas { overflow: hidden; min-height: 280px; background: #f4f8fd; }
+.boundary-map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 10px 13px; border-top: 1px solid #e7eef6; color: #6c86a1; font-size: 9px; }
+.boundary-map-missing, .map-empty { display: grid; min-height: 190px; place-items: center; padding: 20px; background: #f8fbff; color: #7890a9; text-align: center; font-size: 10px; }
+.map-empty-content { max-width: 360px; display: grid; justify-items: center; gap: 9px; }
+.map-empty-icon { color: #7da9d5; }
+.boundary-source-note, .boundary-warning, .map-indicator-caveat { color: #7189a4; font-size: 9px; line-height: 1.6; }
+.map-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 13px; border-top: 1px solid #e7eef6; }
+@media (max-width: 640px) {
+  .feasibility-heading, .invitation-form-heading, .invitation-list-heading,
+  .admin-audit-detail-head, .geojson-inventory-heading { flex-direction: column; }
+  .invitation-list { grid-template-columns: minmax(0,1fr); }
+  .admin-audit-filters { flex-direction: column; }
+  .admin-audit-filters input, .admin-audit-filters select { width: 100%; }
+  .geojson-inventory-item { flex-direction: column; }
+  .map-toolbar { align-items: flex-start; flex-direction: column; }
+}
