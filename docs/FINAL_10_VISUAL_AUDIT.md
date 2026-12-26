@@ -203,3 +203,26 @@ Latest commits:
 - `9f91759` Improve provenance register hierarchy and responsive layout.
 
 Source-level review only. Browser verification and API-backed interaction checks remain outstanding.
+
+
+## Implementation log: feasibility and artifact-intake workspaces
+
+Updated: 2026-12-26
+
+Reviewed the feasibility assessment and file-aware intake components. Changes:
+- Added busy-state semantics to the assessment and intake workspaces.
+- Exposed feasibility results and file-inspection reports as labelled live regions.
+- Refined the JSON manifest editor with a readable monospace layout and clearer focus treatment.
+- Improved the hierarchy of assessment summaries, criteria results and status labels.
+- Refined the upload form sections, account state, submit action, validation feedback and inspection report.
+- Improved checksum and inspection JSON wrapping so long evidence values do not force horizontal page overflow.
+- Improved the persisted intake register and compact-screen layouts.
+
+The existing API payloads, screening criteria, permission checks, reviewer decisions and file validation rules are unchanged. No sample datasets or approval claims were added.
+
+Latest implementation commits:
+- `834e2bb` Assessment state and result accessibility.
+- `f7ca948` Intake state and report accessibility.
+- `da92262` Feasibility and artifact-intake visual refinement.
+
+Source-level review only. No build, automated tests, browser inspection, merge or deployment was performed.
