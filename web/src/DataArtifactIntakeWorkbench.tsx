@@ -210,7 +210,6 @@ export default function DataArtifactIntakeWorkbench() {
         <div className="geojson-inventory-item-status"><span>{item.integrity_status === "stored_bytes_match" ? "Stored checksum matches" : item.integrity_status === "stored_file_missing" ? "Stored file missing" : "Checksum mismatch"}</span><code>{item.sha256.slice(0, 12)}…</code></div>
         <small className="geojson-inventory-date">{new Date(item.inspected_at_utc).toLocaleString()}</small><button type="button" onClick={() => loadReviewHistory(item.dataset_id)}>Load reviewer history</button>{reviewHistories[item.dataset_id] && <div><small>History integrity: {reviewHistories[item.dataset_id].verified ? "verified" : "failed"} · {reviewHistories[item.dataset_id].current_version} decision(s)</small><ul>{reviewHistories[item.dataset_id].events.map(event => <li key={event.event_sha256}>{event.version}. {event.disposition.replaceAll("_", " ")} · {event.reviewer} ({event.reviewer_roles?.join(", ") ?? "role unavailable"}) · {event.reason}</li>)}</ul></div>}
       </article>)}
-      <p className="geojson-inventory-notice">Uploads remain pending review. No source is promoted or processed automatically.</p>
     </div>
   </section>;
 }
