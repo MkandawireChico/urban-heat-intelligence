@@ -1345,3 +1345,20 @@ def test_recovery_creation_revalidates_request_after_shared_lock(monkeypatch) ->
     assert checks == ["validated"]
     assert statements[1].startswith("INSERT INTO uhi.admin_recovery_requests")
 
+def test_governance_callback_runs_after_shared_lock(monkeypatch) -> None:
+    from heatadapt.admin_governance_store import run_with_governance_lock
+
+    statements = []
+    class FakeConnection:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def execute(self, query, params=None): statements.append(query.strip())
+
+    monkeypatch.setattr("heatadapt.admin_governance_store._require_storage", lambda: None)
+    monkeypatch.setattr("heatadapt.admin_governance_store._connect", lambda: FakeConnection())
+    def operation():
+        assert statements == ["SELECT pg_advisory_xact_lock(%s)"]
+        return "completed"
+    assert run_with_governance_lock(operation) == "completed"
+    assert len(statements) == 1
+
