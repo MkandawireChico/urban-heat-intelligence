@@ -363,3 +363,15 @@ Updated: 2026-12-26
 - Increased dashboard, navigation, heading, card, helper and map-state type sizes. Added compact-screen adjustments.
 
 Source-level changes only. No build, tests, browser verification, merge or deployment were run.
+
+
+## Dashboard and map message consistency
+
+Updated: 2026-12-26
+
+- Replaced raw exception text in optional vegetation, land-cover and OpenStreetMap overlay failures with short recovery guidance.
+- Removed duplicate empty-map footer wording.
+- Tightened the unpublished-report message to one clear sentence.
+- Kept retry controls and existing API endpoints intact. No fabricated map geometry or analytical values were introduced.
+
+Source-level review only. No build, automated tests, browser verification, merge or deployment were run.
