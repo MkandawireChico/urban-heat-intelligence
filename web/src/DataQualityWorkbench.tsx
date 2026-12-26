@@ -47,6 +47,24 @@ export default function DataQualityWorkbench() {
       nodata_cell_count: optionalNumber(form.get("nodata_cell_count")),
       total_cell_count: optionalNumber(form.get("total_cell_count")),
     };
+    const countChecks: Array<[string, number | null, number | null]> = [
+      ["Invalid geometries", body.invalid_geometry_count, body.feature_count],
+      ["Missing required values", body.missing_required_count, body.required_value_count],
+      ["NoData cells", body.nodata_cell_count, body.total_cell_count],
+    ];
+    const impossibleCount = countChecks.find(([label, observed, total]) =>
+      observed !== null && total !== null && observed > total
+    );
+    if (impossibleCount) {
+      setError(`${impossibleCount[0]} cannot exceed the corresponding total.`);
+      setBusy(false);
+      return;
+    }
+    if (body.data_start && body.data_end && body.data_start > body.data_end) {
+      setError("Observation start must be on or before the observation end.");
+      setBusy(false);
+      return;
+    }
     try {
       const response = await fetch(`${API_BASE}/api/v1/data-quality/assess`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
