@@ -370,7 +370,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         if (new Set(ids).size !== ids.length) throw new Error("Vegetation report contains duplicate planning-area identifiers.");
         setVegetation(payload as unknown as VegetationPayload);
       })
-      .catch(error => { if (active) setVegetationMessage(error instanceof Error ? error.message : "Vegetation summary unavailable."); });
+      .catch(() => { if (active) setVegetationMessage("Vegetation data could not be loaded. Refresh to try again."); });
     fetch(`${API_BASE}/api/v1/worldcover-indicators`)
       .then(async response => {
         if (response.status === 503) {
@@ -412,7 +412,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         if (new Set(ids).size !== ids.length) throw new Error("WorldCover report contains duplicate planning-area identifiers.");
         setLandCover(payload as unknown as LandCoverPayload);
       })
-      .catch(error => { if (active) setLandCoverMessage(error instanceof Error ? error.message : "WorldCover summary unavailable."); });
+      .catch(() => { if (active) setLandCoverMessage("Land-cover data could not be loaded. Refresh to try again."); });
     fetch(`${API_BASE}/api/v1/osm-context-geometry`)
       .then(async response => {
         if (response.status === 503) {
@@ -427,7 +427,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         return response.json() as Promise<unknown>;
       })
       .then(payload => { if (active && payload) setOsm(validateOSMPayload(payload)); })
-      .catch(error => { if (active) setOsmMessage(error instanceof Error ? error.message : "OSM geometry unavailable."); });
+      .catch(() => { if (active) setOsmMessage("Map overlay data could not be loaded. Refresh to try again."); });
         fetch(`${API_BASE}/api/v1/analytical-screening`)
       .then(async response => {
         if (response.status === 503 || response.status === 404) {
