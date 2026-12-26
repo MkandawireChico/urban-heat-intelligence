@@ -209,3 +209,95 @@ def update_record(
                VALUES (%s, %s, 'updated', 'api', %s)""",
             (collection, record_id, Jsonb(event)),
         )
+
+def get_related_records_snapshot(
+    collection: str,
+    record_id: str,
+    related_collections: list[str],
+) -> dict[str, Any] | None:
+    """Read a record, its audit chain and related collections from one MVCC snapshot."""
+    with _connect() as connection:
+        connection.execute(
+            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+        )
+        current = connection.execute(
+            """SELECT payload, version FROM uhi.application_records
+               WHERE collection = %s AND record_id = %s""",
+            (collection, record_id),
+        ).fetchone()
+        if current is None:
+            return None
+        events = connection.execute(
+            """SELECT event_payload FROM uhi.audit_events
+               WHERE collection = %s AND record_id = %s ORDER BY id""",
+            (collection, record_id),
+        ).fetchall()
+        related: dict[str, list[dict[str, Any]]] = {}
+        for related_collection in related_collections:
+            rows = connection.execute(
+                """SELECT record_id, payload, version
+                   FROM uhi.application_records
+                   WHERE collection = %s ORDER BY record_id""",
+                (related_collection,),
+            ).fetchall()
+            related[related_collection] = [
+                {"record_id": row["record_id"], "payload": row["payload"],
+                 "version": row["version"]}
+                for row in rows
+            ]
+    return {
+        "record": {"payload": current["payload"], "version": current["version"]},
+        "events": [row["event_payload"] for row in events],
+        "related": related,
+    }
+
+
+def update_records_atomically(updates: list[dict[str, Any]]) -> None:
+    """Version-check and update multiple records with audit events in one transaction."""
+    if not updates:
+        raise ValueError("At least one record update is required")
+    identities = [
+        (str(item["collection"]), str(item["record_id"]))
+        for item in updates
+    ]
+    if len(set(identities)) != len(identities):
+        raise ValueError("A record must appear only once in an atomic update")
+    by_identity = {
+        (str(item["collection"]), str(item["record_id"])): item
+        for item in updates
+    }
+    with _connect() as connection:
+        current_versions: dict[tuple[str, str], int] = {}
+        for identity in sorted(by_identity):
+            item = by_identity[identity]
+            current = connection.execute(
+                """SELECT version FROM uhi.application_records
+                   WHERE collection = %s AND record_id = %s FOR UPDATE""",
+                identity,
+            ).fetchone()
+            if current is None:
+                raise KeyError(identity[1])
+            expected = item["expected_version"]
+            if current["version"] != expected:
+                raise ValueError(
+                    f"Version conflict for {identity[0]} {identity[1]}: "
+                    f"expected {expected}, current version is {current['version']}"
+                )
+            current_versions[identity] = current["version"]
+        for identity in sorted(by_identity):
+            item = by_identity[identity]
+            next_version = current_versions[identity] + 1
+            connection.execute(
+                """UPDATE uhi.application_records
+                   SET payload = %s, version = %s, updated_at = now()
+                   WHERE collection = %s AND record_id = %s""",
+                (Jsonb(item["payload"]), next_version, *identity),
+            )
+            connection.execute(
+                """INSERT INTO uhi.audit_events
+                   (collection, record_id, action, actor, event_payload)
+                   VALUES (%s, %s, %s, %s, %s)""",
+                (identity[0], identity[1], item.get("action", "updated"),
+                 item.get("actor", "api"), Jsonb(item["event"])),
+            )
+
