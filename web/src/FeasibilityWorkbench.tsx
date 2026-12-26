@@ -108,7 +108,6 @@ export default function FeasibilityWorkbench() {
         <div><span>Unknown cost categories</span><strong>{assessment.missing_cost_categories.length}</strong><small>Null means unknown</small></div>
       </div>
       <div className="feasibility-criteria" aria-label="Assessment criteria results">{assessment.criteria.map(item => <div key={item.criterion_id}><span>{item.criterion_id.replaceAll("_", " ")}</span><strong>{item.verdict.replaceAll("_", " ")}</strong><small>{item.rationale}</small></div>)}</div>
-      <p className="feasibility-footnote">“Feasible for review” is not project approval. Evidence references are not authenticated by this service.</p>
     </div>}
   </section>;
 }
