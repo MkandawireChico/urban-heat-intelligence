@@ -816,10 +816,10 @@ export default function InterventionMonitoringWorkbench() {
       <div><span className="quality-eyebrow">IMPLEMENTATION ACCOUNTABILITY</span><h2>Intervention monitoring</h2><p>Define indicators, record baselines and targets, then track dated observations for a specific site.</p></div>
       <div className="quality-heading-icon"><Activity size={19}/></div>
     </div>
-    <div className="quality-caveat"><ShieldAlert size={17}/><span>Plans and observations are operator supplied. A monitoring record does not prove delivery or effectiveness. Verified status records a named reviewer, not an independent audit of source evidence. Records are now stored in the configured server database with version history.</span></div>
+    <div className="quality-caveat"><ShieldAlert size={17}/><span>Plans, baselines and observations are recorded by operators. Review status identifies the named reviewer. Records are stored with version history.</span></div>
     {storageError && <div className="quality-error" role="status"><AlertCircle size={16}/>{storageError}</div>}
     <section className="monitoring-alerts" aria-label="Monitoring alerts and review workflow">
-      <div className="monitoring-section-title"><div><h3>Monitoring alerts</h3><p>Follow-up prompts from saved records. Alerts do not establish intervention failure.</p></div><span className="monitoring-count">{monitoringAlerts.length} active</span></div>
+      <div className="monitoring-section-title"><div><h3>Monitoring alerts</h3><p>Follow-up prompts generated from saved monitoring records.</p></div><span className="monitoring-count">{monitoringAlerts.length} active</span></div>
       {monitoringAlerts.length ? <div className="monitoring-alert-list">{monitoringAlerts.map(alert => {
         const review = alertReviews.find(item => item.alert_id === alert.alert_id);
         const draft = alertDrafts[alert.alert_id] ?? {disposition:"reviewed" as const, reviewer:"", notes:""};
@@ -849,7 +849,7 @@ export default function InterventionMonitoringWorkbench() {
       if (reviewsResponse.ok) setAlertReviews(await reviewsResponse.json() as AlertReview[]);
     }} />
     <section className="monitoring-analytics" aria-label="Monitoring analytics">
-      <div className="monitoring-section-title"><div><h3>Monitoring analytics</h3><p>Summaries from saved records only. No unrecorded results are estimated.</p></div><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringCsv}>Export CSV report</button><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringJson}>Export JSON snapshot</button></div>
+      <div className="monitoring-section-title"><div><h3>Monitoring analytics</h3><p>Summaries of saved plans, baselines and observations.</p></div><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringCsv}>Export CSV report</button><button type="button" className="button button--secondary" disabled={!records.length} onClick={exportMonitoringJson}>Export JSON snapshot</button></div>
       <div className="monitoring-kpi-grid">
         <article><span>Saved plans</span><strong>{records.length}</strong></article>
         <article><span>Implementation sites</span><strong>{analytics.sites}</strong></article>
