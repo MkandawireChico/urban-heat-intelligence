@@ -202,3 +202,58 @@ def test_data_intake_uploads_reject_missing_session(
         files={"file": (filename, b"{}", content_type)},
     )
     assert response.status_code == 401
+
+
+@pytest.mark.auth_boundary
+def test_reviewer_role_update_preserves_platform_admin_role(monkeypatch) -> None:
+    target_id = "c9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13"
+    updates = []
+    monkeypatch.setattr(
+        api, "_require_platform_admin",
+        lambda authorization: {"subject": "a9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13", "email": "admin@example.org"},
+    )
+    monkeypatch.setattr(api, "get_reviewer_role_audit", lambda authorization: {"verified": True})
+    monkeypatch.setattr(api, "get_account_state", lambda subject: {"status": "active", "version": 0})
+    monkeypatch.setattr(api, "record_reviewer_role_change", lambda **kwargs: None)
+
+    def auth_request(method, path, payload=None):
+        if method == "GET":
+            return {
+                "id": target_id,
+                "email": "target@example.org",
+                "app_metadata": {"heatadapt_roles": ["platform_admin", "artifact_reviewer"], "other": "preserve"},
+            }
+        updates.append(payload)
+        return {"id": target_id}
+
+    monkeypatch.setattr(api, "_supabase_admin_request", auth_request)
+    result = api.update_reviewer_account_roles(
+        target_id,
+        api.ReviewerRoleAssignmentRequest(roles=["artifact_approver"]),
+        authorization="Bearer admin-token",
+    )
+    assert updates[0]["app_metadata"]["heatadapt_roles"] == ["artifact_approver", "platform_admin"]
+    assert updates[0]["app_metadata"]["other"] == "preserve"
+    assert result["roles"] == ["artifact_approver"]
+
+
+@pytest.mark.auth_boundary
+def test_reviewer_role_update_rejects_suspended_target(monkeypatch) -> None:
+    target_id = "d9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13"
+    monkeypatch.setattr(
+        api, "_require_platform_admin",
+        lambda authorization: {"subject": "a9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13", "email": "admin@example.org"},
+    )
+    monkeypatch.setattr(api, "get_reviewer_role_audit", lambda authorization: {"verified": True})
+    monkeypatch.setattr(api, "get_account_state", lambda subject: {"status": "suspended", "version": 2})
+    monkeypatch.setattr(
+        api, "_supabase_admin_request",
+        lambda method, path, payload=None: {"id": target_id, "email": "target@example.org", "app_metadata": {"heatadapt_roles": []}},
+    )
+    with pytest.raises(api.HTTPException) as error:
+        api.update_reviewer_account_roles(
+            target_id,
+            api.ReviewerRoleAssignmentRequest(roles=["artifact_reviewer"]),
+            authorization="Bearer admin-token",
+        )
+    assert error.value.status_code == 409
