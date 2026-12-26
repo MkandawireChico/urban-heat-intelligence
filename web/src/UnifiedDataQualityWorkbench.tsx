@@ -131,7 +131,7 @@ export default function UnifiedDataQualityWorkbench() {
     }
   }
 
-  return <section className="panel unified-quality-workbench">
+  return <section className="panel unified-quality-workbench" aria-busy={busy}>
     <div className="quality-heading">
       <div>
         <span className="quality-eyebrow">CROSS-DATASET GOVERNANCE</span>
@@ -144,7 +144,7 @@ export default function UnifiedDataQualityWorkbench() {
       <ShieldAlert size={17}/>
       <span>The compiler checks attestations, not source files. A ready result is a screening gate. It does not verify evidence, certify scientific fitness or approve catalogue promotion.</span>
     </div>
-    <form className="quality-form" onSubmit={submit}>
+    <form className="quality-form" onSubmit={submit} aria-busy={busy}>
       <div className="quality-form-section">
         <h3>Review manifest</h3>
         <p>Supply one check for each required category: boundary, raster_compatibility, provenance, temporal, units, coverage and analytical_fitness. Use the schema in schemas/data-quality-manifest.schema.json.</p>
@@ -158,7 +158,7 @@ export default function UnifiedDataQualityWorkbench() {
       </div>
     </form>
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-    {report && <div className="quality-report" aria-live="polite">
+    {report && <div className="quality-report" role="region" aria-label="Unified quality assessment result" aria-live="polite">
       <div className="quality-report-title">
         <div><span className="quality-eyebrow">UNIFIED SCREENING RESULT</span><h3>{report.check_count} review records</h3><p>{report.missing_categories.length} required categories missing</p></div>
         <span className={`quality-gate ${report.overall_status === "hold" ? "quality-gate--hold" : report.overall_status === "ready_for_analysis" ? "quality-gate--ready" : ""}`}>{report.overall_status.replaceAll("_", " ")}</span>
