@@ -61,10 +61,10 @@ export default function InterventionLibrary() {
     });
   }, [catalogue, query, category]);
 
-  if (failed) return <section className="panel intervention-state"><AlertCircle size={20}/><h2>Intervention library could not load</h2><p>The reference catalogue is temporarily unavailable.</p><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry catalogue</button></section>;
-  if (!catalogue) return <section className="panel intervention-state">Loading intervention reference catalogue…</section>;
+  if (failed) return <section className="panel intervention-state" role="alert"><AlertCircle size={20}/><h2>Intervention library could not load</h2><p>The reference catalogue is temporarily unavailable.</p><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry catalogue</button></section>;
+  if (!catalogue) return <section className="panel intervention-state" role="status" aria-live="polite">Loading intervention reference catalogue…</section>;
 
-  return <section className="panel intervention-library" aria-busy={loading}>
+  return <section className="panel intervention-library" aria-busy={!catalogue}>
     <div className="intervention-library-heading"><div><h2>Intervention reference library</h2><p>Browse adaptation measures and review their delivery requirements.</p></div><span className="intervention-count"><Leaf size={14}/>{catalogue.interventions.length} intervention types</span></div>
     <div className="intervention-toolbar" aria-live="polite">
       <label className="intervention-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search interventions and requirements" aria-label="Search intervention catalogue"/></label>
