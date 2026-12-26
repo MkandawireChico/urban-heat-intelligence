@@ -1274,6 +1274,7 @@ def transition_succession_request(
     new_status: str,
     actor_subject: str,
     reason: str,
+    validate_actor: Callable[[], None] | None = None,
     request_id: str | None = None,
 ) -> dict[str, Any]:
     """Reject, cancel or expire a succession request with an audit event."""
@@ -1283,6 +1284,10 @@ def transition_succession_request(
     if len(reason.strip()) < 10:
         raise ValueError("A reason of at least 10 characters is required")
     with _connect() as connection:
+        # Serialize decision transitions with approvals and administrator transfers.
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
+        if validate_actor is not None:
+            validate_actor()
         current = connection.execute(
             "SELECT * FROM uhi.admin_succession_requests WHERE succession_id = %s FOR UPDATE",
             (succession_id,),
