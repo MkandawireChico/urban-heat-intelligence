@@ -261,6 +261,6 @@ export default function InvitationAdmin() {
     <nav className="reviewer-pagination" aria-label="Invitation pages">
       <span>{cursorStack.length + 1} · {page.invitations.length} invitations</span>
       <div><button type="button" disabled={busy || cursorStack.length === 0} onClick={() => { const previous = cursorStack[cursorStack.length - 1] ?? null; setCursorStack(current => current.slice(0, -1)); setCursor(previous); }}>Previous</button><button type="button" disabled={busy || !page.has_more || !page.next_before_created_at} onClick={() => { if (page.next_before_created_at) { const nextCursor = cursor; setCursorStack(current => nextCursor ? [...current, nextCursor] : current); setCursor(page.next_before_created_at); } }}>Next</button></div>
-    </div>
+    </nav>
   </section>;
 }
