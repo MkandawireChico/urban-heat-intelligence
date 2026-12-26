@@ -500,10 +500,10 @@ export default function DecisionLogWorkbench() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  return <div className="decision-workbench">
+  return <div className="decision-workbench" aria-busy={loading || saving || historyLoading || monitoringLinksLoading}>
     <div className="decision-intro"><div><h2>Decision register</h2><p>Record the question, geography, evidence and review trail for each planning choice.</p></div><button type="button" className="decision-refresh" onClick={() => void loadRecords()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
     <div className="decision-warning"><ShieldCheck size={16}/><span>Records are versioned and auditable. All signed-in project accounts currently share the same planning records. Planning roles, organisation-level separation and record ownership are not yet implemented. Do not enter personal or confidential information.</span></div>
-    <form className="decision-create-form" onSubmit={createRecord}>
+    <form className="decision-create-form" onSubmit={createRecord} aria-busy={saving}>
       <h3><FilePlus2 size={15}/> Create a proposed decision</h3>
       <label className="decision-field"><span>Decision title</span><input required maxLength={180} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Appraise shaded public waiting areas"/></label>
       <label className="decision-field"><span>Decision question</span><textarea required maxLength={1000} rows={2} value={question} onChange={event => setQuestion(event.target.value)} placeholder="What planning question needs a documented answer?"/></label>
@@ -524,7 +524,7 @@ export default function DecisionLogWorkbench() {
       {loading && <p className="decision-empty">Loading decision register…</p>}
       {!loading && !error && records.length === 0 && <div className="decision-empty"><Clock3 size={20}/><strong>No decision records yet</strong><span>Create a proposed record to start an auditable review trail.</span></div>}
       {!loading && !error && records.length > 0 && filteredRecords.length === 0 && <div className="decision-empty">No records match the current search and status filter.</div>}
-      <div className="decision-record-list">{filteredRecords.map(item => <article className={selected === item.decision_id ? "decision-record decision-record--active" : "decision-record"} key={item.decision_id}>
+      <div className="decision-record-list" aria-busy={loading}>{filteredRecords.map(item => <article className={selected === item.decision_id ? "decision-record decision-record--active" : "decision-record"} key={item.decision_id}>
         <div className="decision-record-main"><span>{item.decision_id} · VERSION {item.version}</span><strong>{item.record.title}</strong><p>{item.record.question}</p><small>{item.record.geography.analysis_unit} · {item.record.status.replace(/_/g, " ")}</small>
           {monitoringLinks.filter(link => link.manifest.decision_id === item.decision_id).length > 0 && <div className="decision-monitoring-links">
             <b>Linked monitoring plans</b>
@@ -536,9 +536,9 @@ export default function DecisionLogWorkbench() {
         </div>
         <button type="button" onClick={() => void viewHistory(item.decision_id)}><History size={14}/> Audit history</button>
       </article>)}</div>
-      {monitoringLinksError && <p className="decision-empty" role="status">Monitoring cross-links unavailable: {monitoringLinksError}</p>}
+      {monitoringLinksLoading && <p className="decision-empty" role="status" aria-live="polite">Loading linked monitoring plans…</p>}\n      {monitoringLinksError && <p className="decision-empty" role="alert">Monitoring cross-links unavailable: {monitoringLinksError}</p>}
     </section>
-    {historyLoading && <p className="decision-empty" role="status">Loading audit history…</p>}
+    {historyLoading && <p className="decision-empty" role="status" aria-live="polite">Loading audit history…</p>}
     {history && <section className="decision-history">
       <div className="decision-list-heading"><div><h3>Audit history · {history.decision_id}</h3><p>Append-only version events and integrity check.</p></div><div className="decision-history-actions"><button type="button" className="decision-refresh" onClick={() => downloadHistory("csv")}>Export CSV</button><button type="button" className="decision-refresh" onClick={() => downloadHistory("json")}>Export JSON</button><span className={history.verified ? "decision-verified" : "decision-unverified"}>{history.verified ? "Chain verified" : "Verification failed"}</span></div></div>
       {history.events.map(event => {
