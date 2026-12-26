@@ -163,3 +163,12 @@ def test_cors_preflight_allows_authorized_put_requests() -> None:
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
     assert "PUT" in response.headers["access-control-allow-methods"]
+    exposed = response.headers["access-control-expose-headers"].lower()
+    for header in (
+        "x-monitoring-snapshot-id",
+        "x-monitoring-record-version",
+        "x-monitoring-record-hash",
+        "x-monitoring-evidence-snapshot-id",
+        "x-monitoring-report-snapshot-id",
+    ):
+        assert header in exposed
