@@ -2071,7 +2071,7 @@ PLANNING_AUTH_PATHS = (
 
 
 @app.middleware("http")
-async def require_planning_workspace_session(request, call_next):
+async def require_planning_workspace_session(request: Any, call_next: Any) -> Any:
     """Require a verified Supabase account for shared planning-workspace APIs."""
     path = request.url.path
     protected = any(
