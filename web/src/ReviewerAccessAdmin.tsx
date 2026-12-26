@@ -123,7 +123,7 @@ export default function ReviewerAccessAdmin() {
     <p>This workspace section requires the platform_admin role in trusted Supabase app metadata.</p>
   </section>;
 
-  return <section className="reviewer-admin">
+  return <section className="reviewer-admin" aria-busy={busy || Boolean(saving) || Boolean(stateAction)}>
     <div className="reviewer-admin-heading">
       <div><span className="section-eyebrow">ACCESS GOVERNANCE</span><h1>Reviewer access management</h1><p>Assign or revoke evidence-review permissions for registered Supabase accounts.</p></div>
       <button type="button" onClick={() => void load()} disabled={busy}><RefreshCw size={15}/> Refresh</button>
@@ -134,9 +134,9 @@ export default function ReviewerAccessAdmin() {
     {audit?.verified && audit.events.length > 0 && <section className="reviewer-audit-panel"><h2>Recent role changes</h2>{audit.events.slice(-10).reverse().map(event => <div className="reviewer-audit-row" key={event.event_sha256}><div><strong>{event.new_roles.length ? event.new_roles.join(", ") : "All reviewer roles revoked"}</strong><span>Account {event.target_subject} · changed by {event.actor_subject}</span><span>{new Date(event.changed_at_utc).toLocaleString()}</span></div><code>{event.event_sha256.slice(0, 16)}…</code></div>)}</section>}
     {notice && <div className="reviewer-admin-success" role="status">{notice}</div>}
     <label className="reviewer-admin-search">Filter accounts<input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by email or account ID"/></label>
-    {busy && <p>Loading accounts…</p>}
+    {busy && <p role="status" aria-live="polite">Loading accounts and role audit…</p>}
     {!busy && filtered.length === 0 && <p>No accounts on this page match the filter.</p>}
-    <div className="reviewer-account-list">
+    <div className="reviewer-account-list" aria-busy={busy}>
       {filtered.map(account => <article className="reviewer-account-card" key={account.user_id}>
         <div className="reviewer-account-head"><UserRoundCog size={19}/><div><strong>{account.email ?? "No email address"}</strong><span>{account.user_id}</span></div><span className={account.disabled ? "reviewer-state reviewer-state--disabled" : "reviewer-state"}>{account.disabled ? "Suspended" : "Account listed"}</span></div>
         <div className="reviewer-role-options">
@@ -152,7 +152,7 @@ export default function ReviewerAccessAdmin() {
         </div>
       </article>)}
     </div>
-    <div className="reviewer-pagination" aria-label="Administrator account pages">
+    <nav className="reviewer-pagination" aria-label="Administrator account pages">
       <span>Page {pagination.page} · {pagination.returned} accounts on this page</span>
       <div>
         <button type="button" onClick={() => setPage(pagination.previous_page ?? 1)} disabled={busy || page <= 1}>Previous</button>
