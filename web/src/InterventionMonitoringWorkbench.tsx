@@ -589,7 +589,7 @@ export default function InterventionMonitoringWorkbench() {
   function exportMonitoringCsv() {
     const columns = [
       "plan_id", "record_version", "record_hash", "decision_id", "decision_record_version", "decision_record_hash", "intervention_id", "site_id",
-      "geography", "decision_id", "feasibility_assessment_id", "feasibility_reference_status", "boundary_version",
+      "geography", "feasibility_assessment_id", "feasibility_reference_status", "boundary_version",
       "evidence_references", "evidence_reference_snapshot", "indicator_id", "indicator_name", "indicator_type",
       "unit", "baseline_status", "baseline_date", "baseline_value", "baseline_source",
       "target_date", "target_value", "target_rationale", "observation_date",
@@ -616,7 +616,6 @@ export default function InterventionMonitoringWorkbench() {
             typeof manifest.geography === "object"
               ? JSON.stringify(manifest.geography)
               : String(manifest.geography ?? ""),
-            String(manifest.decision_id ?? ""),
             String(manifest.feasibility_assessment_id ?? ""), "operator_supplied_unverified", String(manifest.boundary_version ?? ""),
             Array.isArray(manifest.evidence_references) ? manifest.evidence_references.join(" | ") : "",
             JSON.stringify(manifest.evidence_reference_snapshot ?? []),
