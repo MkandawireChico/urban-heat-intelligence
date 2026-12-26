@@ -249,3 +249,37 @@ Latest commits:
 - `21cddc8` Administrator workspace visual refinement.
 
 Source-level review only. No build, automated tests, browser inspection, merge or deployment was performed.
+
+
+## Implementation log: analytical workspaces and evidence browsing
+
+Updated: 2026-12-26
+
+Reviewed and refined the integrated indicator explorer, source-area inventory, scenario sensitivity analysis, equity calculator, spatial screening tables and intervention reference library.
+
+Changes:
+- Added accessible loading, error and result-state announcements to data-driven workspaces.
+- Added clear busy-state semantics to analytical forms and evidence panels.
+- Improved integrated map, selected-area detail and indicator metadata layouts.
+- Refined source-area cards, search controls and indicator summaries.
+- Improved scenario result semantics, responsive table handling and decision-record loading announcements.
+- Improved equity calculation result announcements and decision-record loading states.
+- Refined spatial screening tables, provenance panels and long checksum wrapping.
+- Improved intervention catalogue search, category filtering, detail expansion and mobile card layouts.
+- Corrected the intervention catalogue busy state to reflect catalogue loading, not an unrelated state variable.
+- Kept the scenario result wrapper semantically consistent after adding a labelled region.
+
+No analytical calculations, source values, ranking rules, data-validation rules, permissions or decision-record APIs were changed. The intervention library remains a reference catalogue, not an effectiveness ranking.
+
+Latest commits:
+- `e84b41d` Integrated indicator state accessibility.
+- `445df9c` Source-area inventory accessibility.
+- `758237c` Scenario analysis state accessibility.
+- `9a1c244` Equity assessment state accessibility.
+- `bc6c727` Spatial screening state accessibility.
+- `e52c213` Intervention library control semantics.
+- `b47e88a` Intervention loading state correction.
+- `5333af7` Scenario result region markup correction.
+- `90dbe6f` Analytical workspace visual refinement.
+
+Source-level review only. No build, automated tests, browser inspection, merge or deployment was performed.
