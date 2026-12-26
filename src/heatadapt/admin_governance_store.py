@@ -443,6 +443,9 @@ def set_account_state(
         raise ValueError("Suspension requires a reason of at least 10 characters")
     normalized_email = email.strip().lower()
     with _connect() as connection:
+        # Serialize all administrator account transitions while the external Auth
+        # update and the durable governance state change are coordinated.
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
         current = connection.execute(
             "SELECT * FROM uhi.admin_account_states WHERE auth_subject = %s FOR UPDATE",
             (auth_subject,),
