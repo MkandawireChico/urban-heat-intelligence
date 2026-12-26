@@ -1051,3 +1051,12 @@ button,input,select,textarea{color:inherit}
 .auth-popover{background:#fff;border:1px solid #dce8f7;box-shadow:0 12px 32px rgba(25,61,111,.14)}
 .mobile-backdrop{background:rgba(30,62,105,.28)}
 @media(max-width:900px){.sidebar{box-shadow:10px 0 35px rgba(25,61,111,.12)}}
+
+/* Keep every navigation surface light; reserve saturated blue for actions. */
+.support-card{background:#e6f1ff;border:1px solid #cfe1f7}
+.support-icon{background:#d4e7ff;color:#2869c5}
+.support-card strong{color:#214b7d}
+.support-card p{color:#617fa5}
+.support-card a{color:#2163bf}
+.profile-row{background:transparent}
+@media(max-width:900px){.sidebar{box-shadow:10px 0 35px rgba(25,61,111,.12)}}
