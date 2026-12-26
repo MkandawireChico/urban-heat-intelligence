@@ -574,3 +574,101 @@ def test_invitation_acceptance_rechecks_suspension_before_role_provisioning(monk
 
     assert error.value.status_code == 409
     assert auth_updates == []
+
+@pytest.mark.auth_boundary
+def test_account_suspension_preserves_latest_supabase_metadata(monkeypatch) -> None:
+    target_id = "c9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13"
+    reads = 0
+    writes = []
+    monkeypatch.setattr(
+        api, "_require_platform_admin",
+        lambda authorization: {"subject": "a9c76f4a-7d9d-4c21-b5b6-c2b3e9a30d13", "email": "admin@example.org"},
+    )
+
+    def auth_request(method, path, payload=None):
+        nonlocal reads
+        if method == "GET":
+            reads += 1
+            return {
+                "id": target_id,
+                "email": "target@example.org",
+                "app_metadata": {
+                    "heatadapt_roles": ["artifact_reviewer"],
+                    "setting_added_concurrently": "keep-this",
+                },
+            }
+        writes.append(payload)
+        return {"id": target_id}
+
+    def transition(*args, update_auth, **kwargs):
+        update_auth("suspended", [])
+        return {"auth_subject": target_id, "status": "suspended", "version": 1}
+
+    monkeypatch.setattr(api, "_supabase_admin_request", auth_request)
+    monkeypatch.setattr(api, "transition_account_state_with_auth_update", transition)
+    result = api.suspend_administrator_account(
+        uuid.UUID(target_id),
+        api.AdministratorAccountStateRequest(reason="Security review requires account suspension", expected_version=0),
+        authorization="Bearer admin-token",
+    )
+
+    assert reads == 2
+    assert writes[0]["app_metadata"]["heatadapt_roles"] == []
+    assert writes[0]["app_metadata"]["setting_added_concurrently"] == "keep-this"
+    assert writes[0]["app_metadata"]["heatadapt_account_suspended"] is True
+    assert result["account"]["status"] == "suspended"
+
+
+@pytest.mark.auth_boundary
+def test_account_reinstatement_preserves_latest_supabase_metadata(monkeypatch) -> None:
+    target_id = "d9c76f4a-7d9d-4c21-b5c6-c2b3e9a30d13"
+    reads = 0
+    writes = []
+    monkeypatch.setattr(
+        api, "_require_platform_admin",
+        lambda authorization: {"subject": "a9c76f4a-7d9d-4c21-b5b6-c2b3e9a30d13", "email": "admin@example.org"},
+    )
+
+    def auth_request(method, path, payload=None):
+        nonlocal reads
+        if method == "GET":
+            reads += 1
+            return {
+                "id": target_id,
+                "email": "target@example.org",
+                "app_metadata": {
+                    "heatadapt_roles": [],
+                    "setting_added_concurrently": "keep-this",
+                },
+            }
+        writes.append(payload)
+        return {"id": target_id}
+
+    def transition(*args, update_auth, **kwargs):
+        update_auth("active", ["artifact_reviewer"])
+        return {"auth_subject": target_id, "status": "active", "version": 2}
+
+    monkeypatch.setattr(api, "_supabase_admin_request", auth_request)
+    monkeypatch.setattr(api, "transition_account_state_with_auth_update", transition)
+    result = api.reinstate_administrator_account(
+        uuid.UUID(target_id),
+        api.AdministratorAccountStateRequest(reason="Approved reinstatement after review", expected_version=1),
+        authorization="Bearer admin-token",
+    )
+
+    assert reads == 2
+    assert writes[0]["app_metadata"]["heatadapt_roles"] == ["artifact_reviewer"]
+    assert writes[0]["app_metadata"]["setting_added_concurrently"] == "keep-this"
+    assert writes[0]["app_metadata"]["heatadapt_account_suspended"] is False
+    assert result["account"]["status"] == "active"
+
+
+@pytest.mark.auth_boundary
+def test_governance_account_refresh_rejects_concurrent_role_change() -> None:
+    with pytest.raises(api.HTTPException) as error:
+        api._fresh_governance_account_metadata(
+            "c9c76f4a-7d9d-4c21-b5c6-c2b3e9a30d13",
+            "target@example.org",
+            ["artifact_reviewer"],
+        )
+    assert error.value.status_code == 409
