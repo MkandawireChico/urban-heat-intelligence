@@ -848,6 +848,70 @@ def test_recovery_rechecks_current_email_and_privileged_roles_before_password_up
 
 
 
+@pytest.mark.auth_boundary
+def test_account_state_transition_holds_shared_governance_lock_during_auth_update(monkeypatch) -> None:
+    import heatadapt.admin_governance_store as governance_store
+
+    statements = []
+    callback_observations = []
+
+    class FakeCursor:
+        def __init__(self, row):
+            self.row = row
+
+        def fetchone(self):
+            return self.row
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def execute(self, statement, parameters=None):
+            statements.append(statement)
+            if "SELECT pg_advisory_xact_lock" in statement:
+                return FakeCursor(None)
+            if "SELECT * FROM uhi.admin_account_states" in statement:
+                return FakeCursor(None)
+            if "INSERT INTO uhi.admin_account_states" in statement:
+                return FakeCursor({
+                    "auth_subject": "account-subject",
+                    "normalized_email": "account@example.org",
+                    "status": "suspended",
+                    "reason": "Security review requires account suspension",
+                    "changed_by": "admin-subject",
+                    "version": 1,
+                })
+            raise AssertionError("Unexpected SQL: " + statement)
+
+    monkeypatch.setattr(governance_store, "_require_storage", lambda: None)
+    monkeypatch.setattr(governance_store, "_connect", lambda: FakeConnection())
+    monkeypatch.setattr(governance_store, "_insert_audit", lambda *args, **kwargs: None)
+
+    def update_auth(status, roles):
+        callback_observations.append((status, roles, list(statements)))
+
+    result = governance_store.transition_account_state_with_auth_update(
+        "account-subject",
+        email="account@example.org",
+        status="suspended",
+        actor_subject="admin-subject",
+        reason="Security review requires account suspension",
+        roles_before_suspension=["artifact_reviewer"],
+        update_auth=update_auth,
+        expected_version=0,
+    )
+
+    assert result["status"] == "suspended"
+    assert "pg_advisory_xact_lock" in statements[0]
+    assert "SELECT * FROM uhi.admin_account_states" in statements[1]
+    assert callback_observations
+    assert callback_observations[0][0:2] == ("suspended", [])
+    assert "pg_advisory_xact_lock" in callback_observations[0][2][0]
+
+
 def test_invitation_acceptance_holds_shared_governance_lock_during_auth_update(monkeypatch) -> None:
     import heatadapt.admin_governance_store as governance_store
 
