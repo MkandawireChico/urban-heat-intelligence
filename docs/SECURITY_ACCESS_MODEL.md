@@ -23,6 +23,7 @@ The frontend AuthContext exposes the two artifact roles and the platform-admin f
 | --- | --- | --- |
 | Equity | `POST /api/v1/equity/metrics/calculate` | Calculate a provisional metric from request-supplied values |
 | Scenario | `POST /api/v1/scenarios/rank-sensitivity` | Calculate scenario sensitivity from request-supplied values |
+| Intervention planning | `/api/v1/interventions/feasibility-assess`, `/api/v1/interventions/portfolio-optimise`, `/api/v1/interventions/portfolio-stress-test`, `/api/v1/interventions/monitoring-assess` | Assess feasibility, portfolio alternatives and monitoring manifests |
 | Decisions | `GET /api/v1/decisions`, `GET /api/v1/decisions/{id}`, `GET /api/v1/decisions/{id}/history`, `POST /api/v1/decisions`, `PUT /api/v1/decisions/{id}` | Read, create and revise shared decision records |
 | Monitoring | `/api/v1/monitoring-plans`, `/api/v1/monitoring-imports`, `/api/v1/monitoring-alerts`, `/api/v1/monitoring-alert-reviews`, `/api/v1/monitoring-evidence/*`, and plan history, review, report and export routes | Read and mutate persistent monitoring records, imports, observations, reviews and evidence |
 
@@ -54,9 +55,9 @@ The current backend role contract does not define planning permissions. The exis
 2. Use the verified Supabase subject as the authenticated actor for request-level audit attribution where the existing record contract supports it. Do not accept actor identity from editable form fields as proof of identity.
 3. Do not add organisation scoping until organisation membership and ownership are designed together.
 4. Define planning roles and operation permissions before introducing role-specific restrictions. Until then, the shared workspace is available to registered, invited project accounts; this limitation must be documented.
-5. Add tests for missing, malformed, expired, suspended and valid sessions across each protected route, plus public-route regression tests.
+5. Authentication boundary tests now cover missing sessions across the protected route groups, malformed and expired tokens, anonymous and suspended accounts, a valid session, and an anonymous public-route regression. Run the complete backend and frontend checks before removing the warning.
 6. Remove the temporary UI security warning only after all route guards and tests pass.
 
 ## Current status
 
-The interim shared-workspace direction is selected as the least disruptive model supported by the current schema and invitation-led account setup. The API remains unprotected pending implementation. This is not a production security sign-off. No production deployment or database mutation was performed as part of this decision.
+The interim shared-workspace direction is implemented in the redesign branch. Planning API requests now require a verified Supabase session. The authenticated subject is checked per request but is not yet written into SQLite decision or monitoring records as an actor or owner. All registered project accounts therefore share the same planning records, and no role-specific permissions or organisation-level isolation exist.\n\nAuthentication boundary tests have been added. Existing domain tests use a test-only middleware bypass so they continue to exercise business logic without requiring live Supabase sessions. The full test suite, frontend typecheck and production build have not yet been run against these changes. Keep the planning access notice until those checks pass. This is not a production security sign-off. No production deployment or database mutation was performed as part of this implementation.
