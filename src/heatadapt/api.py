@@ -3768,7 +3768,7 @@ async def intake_data_artifact(
 ) -> dict[str, Any]:
     """Store a CSV or TIFF candidate with dataset-specific structural checks."""
     uploader = await asyncio.to_thread(
-        _supabase_identity_from_authorization, authorization, required=False
+        _supabase_identity_from_authorization, authorization
     )
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
         raise HTTPException(status_code=422, detail="Invalid dataset_id")
@@ -4098,8 +4098,10 @@ async def intake_geojson(
     intended_use: Annotated[str, Form(min_length=1, max_length=500)],
     id_field: Annotated[str, Form(max_length=120)] = "source_id",
     name_field: Annotated[str, Form(max_length=120)] = "ward_name",
+    authorization: Annotated[str | None, Header()] = None,
 ) -> GeoJSONIntakeResponse:
     """Store an uploaded polygon GeoJSON by content hash after structural inspection."""
+    await asyncio.to_thread(_supabase_identity_from_authorization, authorization)
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
         raise HTTPException(
             status_code=422,
