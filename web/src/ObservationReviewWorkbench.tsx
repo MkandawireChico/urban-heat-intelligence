@@ -695,6 +695,23 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
         const payload = await response.json() as {detail?: string};
         throw new Error(payload.detail ?? "Audit package export failed.");
       }
+      const selectedRecord = records.find(record => record.plan_id === planId);
+      if (!selectedRecord) throw new Error("Monitoring plan is no longer present in the loaded register. Refresh the register and try again.");
+      const exportedVersion = Number(response.headers.get("X-Monitoring-Record-Version"));
+      const recordHash = response.headers.get("X-Monitoring-Record-Hash") ?? "";
+      const snapshotHeaders = [
+        response.headers.get("X-Monitoring-Snapshot-ID"),
+        response.headers.get("X-Monitoring-Evidence-Snapshot-ID"),
+        response.headers.get("X-Monitoring-Report-Snapshot-ID"),
+      ];
+      if (
+        response.headers.get("Content-Type")?.split(";")[0].trim() !== "application/zip" ||
+        !Number.isInteger(exportedVersion) || exportedVersion !== selectedRecord.version ||
+        !/^[a-f0-9]{64}$/i.test(recordHash) ||
+        snapshotHeaders.some(value => !value || !/^[a-f0-9]{64}$/i.test(value))
+      ) {
+        throw new Error("Audit package provenance does not match the loaded monitoring record. Refresh the register before exporting.");
+      }
       const blob = await response.blob();
       if (blob.size < 4) throw new Error("Audit package is empty or truncated.");
       const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
