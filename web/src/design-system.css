@@ -2013,3 +2013,173 @@ input::placeholder, textarea::placeholder { color: #8298b0; opacity: 1; }
   .equity-attach-controls { align-items: stretch; flex-direction: column; }
   .equity-attach-controls button, .scenario-attach-controls button { width: 100%; }
 }
+
+
+/* Governance, evidence and implementation monitoring */
+.decision-workbench, .monitoring-workbench, .monitoring-import,
+.quality-workbench, .unified-quality-workbench, .evidence-library {
+  min-width: 0;
+}
+.decision-intro, .decision-list-heading, .monitoring-section-title,
+.quality-heading, .evidence-toolbar, .evidence-record-top {
+  min-width: 0;
+}
+.decision-intro h2, .decision-list-heading h3,
+.monitoring-section-title h3, .quality-heading h2 {
+  color: #294d70;
+  letter-spacing: -.2px;
+}
+.decision-warning, .quality-caveat, .evidence-notice {
+  border: 1px solid #dce9f7;
+  border-radius: 10px;
+  background: #f3f8ff;
+  color: #557797;
+  line-height: 1.65;
+}
+.decision-create-form, .decision-history, .monitoring-alerts,
+.monitoring-analytics, .monitoring-history, .quality-form-section,
+.quality-report, .unified-quality-counts, .evidence-appraisal-guide {
+  min-width: 0;
+  border-color: #e0eaf5;
+  border-radius: 11px;
+}
+.decision-field input, .decision-field select, .decision-field textarea,
+.monitoring-alert-review-form input, .monitoring-alert-review-form select,
+.monitoring-import-approval input, .quality-fields input,
+.quality-fields select, .quality-fields textarea {
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid #d8e5f2;
+  border-radius: 8px;
+  background: #fbfdff;
+  color: #294b6d;
+}
+.decision-field input:focus, .decision-field select:focus,
+.decision-field textarea:focus, .monitoring-alert-review-form input:focus,
+.monitoring-alert-review-form select:focus, .monitoring-import-approval input:focus,
+.quality-fields input:focus, .quality-fields select:focus,
+.quality-fields textarea:focus {
+  border-color: #70a4df;
+  box-shadow: 0 0 0 3px rgba(52,123,213,.10);
+  outline: none;
+}
+.decision-record-list, .monitoring-alert-list, .monitoring-observation-list,
+.monitoring-history, .evidence-record-list { min-width: 0; }
+.decision-record, .decision-event, .monitoring-alert-card,
+.monitoring-result, .monitoring-observation, .evidence-record {
+  min-width: 0;
+  border-color: #e0eaf5;
+  border-radius: 10px;
+  background: #fff;
+}
+.decision-record--active { border-color: #9fc2ed; background: #f5f9ff; }
+.decision-record-main, .decision-monitoring-links,
+.decision-event-attachment, .monitoring-alert-heading,
+.monitoring-alert-review-status, .monitoring-result > div,
+.evidence-detail-grid > div, .evidence-meta > span { min-width: 0; }
+.decision-record-main strong, .decision-record-main p,
+.decision-monitoring-links small, .decision-event code,
+.monitoring-alert-card p, .monitoring-result span,
+.monitoring-result b, .monitoring-history article span,
+.monitoring-import-commit span, .evidence-record h3,
+.evidence-byline, .evidence-finding, .evidence-detail-grid span,
+.evidence-meta span, .evidence-limit {
+  overflow-wrap: anywhere;
+}
+.decision-record > button, .decision-history-actions button,
+.decision-refresh, .monitoring-alert-review-form button {
+  flex: none;
+}
+.decision-event code, .quality-limitations code,
+.evidence-meta code { word-break: break-word; overflow-wrap: anywhere; }
+.monitoring-alert-review-form {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+  align-items: end;
+}
+.monitoring-alert-review-form label, .monitoring-import-approval label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: #7189a4;
+  font-size: 9px;
+}
+.monitoring-alert-review-form .alert-review-notes { grid-column: 1 / -1; }
+.monitoring-alert-review-form input, .monitoring-alert-review-form select,
+.monitoring-import-approval input { width: 100%; min-height: 38px; padding: 8px 10px; font-size: 10px; }
+.monitoring-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 10px; }
+.monitoring-kpi-grid article, .monitoring-analytics-card {
+  min-width: 0;
+  border: 1px solid #e0eaf5;
+  border-radius: 10px;
+  background: #fff;
+}
+.monitoring-kpi-grid article { padding: 12px; }
+.monitoring-kpi-grid article span { color: #8195aa; font-size: 9px; }
+.monitoring-kpi-grid article strong { display: block; margin-top: 5px; color: #285f9e; font-size: 21px; font-variant-numeric: tabular-nums; }
+.monitoring-analytics-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.monitoring-analytics-card { padding: 14px; }
+.monitoring-trend-chart { display: block; width: 100%; max-width: 100%; height: auto; overflow: visible; }
+.monitoring-table-wrap, .monitoring-import-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid #e0eaf5; border-radius: 9px; }
+.monitoring-analytics-table, .monitoring-import-table { min-width: 720px; }
+.monitoring-import-upload { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.monitoring-import-file { display: grid; flex: 1; min-width: min(100%,240px); gap: 5px; color: #7189a4; font-size: 9px; }
+.monitoring-import-file input { width: 100%; min-width: 0; color: #55718f; font-size: 10px; }
+.monitoring-import-summary { display: grid; grid-template-columns: minmax(0,1.5fr) repeat(3,minmax(75px,.5fr)); gap: 9px; }
+.monitoring-import-summary > div { display: grid; gap: 4px; min-width: 0; padding: 10px; border: 1px solid #e4edf7; border-radius: 8px; background: #f8fbff; }
+.monitoring-import-summary strong, .monitoring-import-summary b { color: #285f9e; font-size: 14px; overflow-wrap: anywhere; }
+.monitoring-import-summary span { color: #8195aa; font-size: 8px; }
+.monitoring-import-capacity { padding: 10px 12px; border: 1px solid #f0dfbb; border-radius: 9px; background: #fffaf0; color: #886b39; font-size: 9px; line-height: 1.6; }
+.monitoring-import-select-actions, .monitoring-import-commit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.monitoring-import-approval { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.monitoring-import-limitations, .quality-limitations ul { color: #7189a4; font-size: 9px; line-height: 1.7; overflow-wrap: anywhere; }
+.quality-report-title { gap: 12px; }
+.quality-check-list { display: grid; gap: 8px; }
+.quality-check { min-width: 0; }
+.quality-check > div { min-width: 0; }
+.quality-check > div span { overflow-wrap: anywhere; }
+.unified-quality-editor { width: 100%; min-height: 220px; font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size: 10px; line-height: 1.6; tab-size: 2; }
+.unified-quality-counts { display: grid; grid-template-columns: repeat(auto-fit,minmax(95px,1fr)); gap: 8px; }
+.unified-quality-counts > div { display: grid; gap: 4px; padding: 10px; border: 1px solid #e2ebf5; border-radius: 8px; background: #f8fbff; }
+.unified-quality-counts strong { color: #285f9e; font-size: 18px; font-variant-numeric: tabular-nums; }
+.unified-quality-counts span { color: #7189a4; font-size: 8px; overflow-wrap: anywhere; }
+.evidence-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.evidence-summary > div { min-width: 0; padding: 13px; border: 1px solid #e0eaf5; border-radius: 10px; background: #fff; }
+.evidence-summary strong { display: block; margin: 6px 0; color: #285f9e; font-size: 22px; font-variant-numeric: tabular-nums; }
+.evidence-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.evidence-search { flex: 1 1 220px; min-width: 0; }
+.evidence-filter { min-width: min(100%,150px); }
+.evidence-record { padding: 15px; }
+.evidence-record h3 { color: #294d70; font-size: 13px; line-height: 1.45; }
+.evidence-detail summary { cursor: pointer; color: #286bbd; font-size: 9px; font-weight: 750; }
+.evidence-detail-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.evidence-detail-grid > div { display: grid; gap: 4px; padding: 9px; border-radius: 8px; background: #f7faff; }
+.evidence-detail-grid strong, .evidence-meta strong { color: #557797; font-size: 8px; }
+.evidence-detail-grid span, .evidence-meta span { color: #7189a4; font-size: 9px; line-height: 1.6; }
+.evidence-appraisal-guide ol { padding-left: 20px; }
+.evidence-appraisal-guide li { padding: 5px 0; color: #55718f; font-size: 9px; line-height: 1.6; }
+.evidence-appraisal-guide li span { display: block; color: #7189a4; }
+@media (max-width: 760px) {
+  .monitoring-analytics-grid { grid-template-columns: minmax(0,1fr); }
+  .decision-intro, .decision-list-heading, .monitoring-section-title,
+  .quality-heading { align-items: flex-start; flex-wrap: wrap; }
+  .evidence-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 480px) {
+  .monitoring-alert-review-form, .monitoring-import-approval,
+  .evidence-detail-grid { grid-template-columns: minmax(0,1fr); }
+  .monitoring-alert-review-form .alert-review-notes { grid-column: auto; }
+  .monitoring-import-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .monitoring-import-summary > div:first-child { grid-column: 1 / -1; }
+  .monitoring-import-commit { align-items: stretch; flex-direction: column; }
+  .monitoring-import-commit button { width: 100%; }
+  .evidence-summary { grid-template-columns: minmax(0,1fr); }
+  .decision-history-actions { flex-wrap: wrap; }
+}
