@@ -653,12 +653,16 @@ def transition_recovery_request(
     actor_subject: str,
     reason: str,
     request_id: str | None = None,
+    validate_actor: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     """Version-check a recovery state change and record it atomically."""
     _require_storage()
     if new_status not in RECOVERY_STATES:
         raise ValueError("Recovery status is invalid")
     with _connect() as connection:
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
+        if validate_actor is not None:
+            validate_actor()
         current = connection.execute(
             "SELECT * FROM uhi.admin_recovery_requests WHERE recovery_id = %s FOR UPDATE",
             (recovery_id,),
