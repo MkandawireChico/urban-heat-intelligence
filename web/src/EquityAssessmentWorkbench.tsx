@@ -29,6 +29,24 @@ type DecisionRecord = {
 };
 type DecisionEnvelope = { decision_id: string; version: number; record_hash: string; record: DecisionRecord };
 
+function validateSavedDecisionEnvelope(value: unknown, decisionId: string, expectedVersion: number): DecisionEnvelope {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Decision register returned an invalid attachment response.");
+  }
+  const envelope = value as Record<string, unknown>;
+  const record = envelope.record as Record<string, unknown> | null;
+  if (
+    envelope.decision_id !== decisionId ||
+    envelope.version !== expectedVersion ||
+    typeof envelope.record_hash !== "string" ||
+    !/^[a-f0-9]{64}$/i.test(envelope.record_hash) ||
+    !record || record.decision_id !== decisionId ||
+    typeof record.method !== "object" || record.method === null ||
+    !Array.isArray(record.assumptions) || !Array.isArray(record.uncertainty)
+  ) throw new Error("Saved equity attachment failed decision identity, version or record validation.");
+  return envelope as unknown as DecisionEnvelope;
+}
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const metrics: { id: MetricId; name: string; description: string; numerator: string; denominator: string }[] = [
   { id: "EQ-01", name: "Population coverage", description: "Share of eligible population meeting a declared access rule.", numerator: "Eligible population reached", denominator: "Total eligible population" },
@@ -194,12 +212,18 @@ export default function EquityAssessmentWorkbench() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expected_version: selectedDecision.version, record: updatedRecord }),
       });
-      const body = await response.json() as DecisionEnvelope | { detail?: string };
-      if (!response.ok) {
-        const detail = "detail" in body && body.detail ? body.detail : "Unable to append the assessment to the decision record.";
-        throw new Error(detail);
+      if (response.status === 409) {
+        await loadDecisionRecords();
+        throw new Error("This decision record changed after you loaded it. The register has been refreshed. Review the latest version, then attach the assessment again.");
       }
-      const saved = body as DecisionEnvelope;
+      const body = await response.json() as unknown;
+      if (!response.ok) {
+        const detail = typeof body === "object" && body !== null
+          ? (body as { detail?: string }).detail
+          : undefined;
+        throw new Error(typeof detail === "string" ? detail : "Unable to append the assessment to the decision record.");
+      }
+      const saved = validateSavedDecisionEnvelope(body, selectedDecisionId, selectedDecision.version + 1);
       setDecisionRecords(current => current.map(item => item.decision_id === saved.decision_id ? saved : item));
       setAttachMessage(`Equity assessment saved as version ${saved.version} of ${saved.decision_id}. Earlier versions remain in the audit history.`);
     } catch (caught) {
