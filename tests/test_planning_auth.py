@@ -124,6 +124,60 @@ def test_planning_route_rejects_suspended_supabase_account(monkeypatch) -> None:
 
 
 @pytest.mark.auth_boundary
+@pytest.mark.parametrize("banned_until", [123, [], " ", "not-a-timestamp", "2026-12-26T17:00:00"])
+def test_planning_route_rejects_malformed_supabase_ban_status(monkeypatch, banned_until) -> None:
+    class AuthResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "id": "b9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13",
+                "is_anonymous": False,
+                "banned_until": banned_until,
+                "app_metadata": {},
+            }).encode()
+
+    monkeypatch.setattr(api, "urlopen", lambda request, timeout: AuthResponse())
+    response = TestClient(api.app).get(
+        "/api/v1/decisions", headers={"Authorization": "Bearer malformed-ban-status"}
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Supabase account status is invalid"
+
+
+@pytest.mark.auth_boundary
+def test_planning_route_fails_closed_when_governance_account_state_is_unavailable(monkeypatch) -> None:
+    class AuthResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def read(self):
+            return json.dumps({
+                "id": "b9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13",
+                "is_anonymous": False,
+                "app_metadata": {"heatadapt_roles": ["artifact_reviewer"]},
+            }).encode()
+
+    def unavailable(subject):
+        raise api.AdminGovernanceUnavailable("database unavailable")
+
+    monkeypatch.setattr(api, "urlopen", lambda request, timeout: AuthResponse())
+    monkeypatch.setattr(api, "get_account_state", unavailable)
+    response = TestClient(api.app).get(
+        "/api/v1/decisions", headers={"Authorization": "Bearer governance-unavailable"}
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Administrator account state could not be verified"
+
+
+@pytest.mark.auth_boundary
 def test_valid_supabase_session_reaches_planning_handler(monkeypatch) -> None:
     monkeypatch.setattr(
         api,
