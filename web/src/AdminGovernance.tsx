@@ -14,7 +14,7 @@ async function readPayload(response: Response) {
 }
 function dateLabel(value?: string | null) { return value ? new Date(value).toLocaleString() : "Not recorded"; }
 
-export default function AdminGovernance() {
+export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly?: boolean }) {
   const { session, isPlatformAdmin } = useAuth();
   const [recoveryRows, setRecoveryRows] = useState<Recovery[]>([]);
   const [successionRows, setSuccessionRows] = useState<Succession[]>([]);
@@ -152,6 +152,7 @@ export default function AdminGovernance() {
   }
 
   return <section className="admin-governance">
+    {!recoveryOnly && <>
     <header className="reviewer-admin-heading"><div><span className="section-eyebrow">IDENTITY GOVERNANCE</span><h1>Recovery & administrator succession</h1><p>Manage verified account recovery and two-person platform administrator transfers.</p></div>{isPlatformAdmin && <button type="button" onClick={() => void load()} disabled={busy}><RefreshCw size={15}/> Refresh</button>}</header>
     <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Every privileged action requires a current platform administrator session with verified MFA. Recovery tokens are single-use and never appear in request history.</span></div>
     {error && <div className="reviewer-admin-error" role="alert"><AlertCircle size={16}/>{error}</div>}
@@ -209,6 +210,7 @@ export default function AdminGovernance() {
       </section>
     </> : <section className="admin-governance-card"><h2>Administrator management access required</h2><p>Sign in with a platform administrator account to issue recovery requests or manage succession.</p></section>}
 
+    </>}
     <section className="admin-governance-section admin-recovery-portal"><h2>Complete account recovery</h2><p>Use the one-time token delivered to your previously confirmed email. The token expires after 30 minutes.</p>
       <form onSubmit={verifyRecovery}>
         <label>Recovery token<input required minLength={32} maxLength={512} value={proofToken} onChange={e => { setProofToken(e.target.value); setProofVerified(false); }} autoComplete="off"/></label>
