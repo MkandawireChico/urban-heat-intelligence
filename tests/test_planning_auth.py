@@ -400,3 +400,117 @@ def test_recovery_account_validation_rejects_currently_banned_account() -> None:
     with pytest.raises(api.HTTPException) as error:
         api._validated_administrator_recovery_email(account)
     assert error.value.status_code == 409
+
+
+@pytest.mark.auth_boundary
+def test_invitation_acceptance_provisions_only_confirmed_authenticated_identity(monkeypatch) -> None:
+    subject = "b9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13"
+    principal = {
+        "subject": subject,
+        "email": "reviewer@example.org",
+        "email_confirmed_at": "2026-01-01T00:00:00Z",
+        "app_metadata": {
+            "heatadapt_roles": ["platform_admin"],
+            "custom_metadata": "preserve",
+        },
+        "roles": ["platform_admin"],
+    }
+    updates = []
+    accepted_calls = []
+
+    monkeypatch.setattr(
+        api, "_supabase_identity_from_authorization",
+        lambda authorization: principal,
+    )
+
+    def auth_request(method, path, payload=None):
+        updates.append((method, path, payload))
+        return {"id": subject}
+
+    def accept_stub(token, *, auth_subject, authenticated_email, provision_auth_roles):
+        accepted_calls.append((token, auth_subject, authenticated_email))
+        provision_auth_roles(["artifact_reviewer"])
+        return {
+            "invitation_id": "invitation-1",
+            "status": "accepted",
+            "assigned_roles": ["artifact_reviewer"],
+        }
+
+    monkeypatch.setattr(api, "_supabase_admin_request", auth_request)
+    monkeypatch.setattr(api, "accept_invitation", accept_stub)
+
+    result = api.accept_administrator_invitation(
+        api.AdministratorInvitationAcceptRequest(invitation_token="x" * 64),
+        authorization="Bearer confirmed-session",
+    )
+
+    assert accepted_calls == [
+        ("x" * 64, subject, "reviewer@example.org")
+    ]
+    assert updates[0][0:2] == ("PUT", f"users/{subject}")
+    metadata = updates[0][2]["app_metadata"]
+    assert metadata["heatadapt_roles"] == ["artifact_reviewer", "platform_admin"]
+    assert metadata["custom_metadata"] == "preserve"
+    assert result["assigned_roles"] == ["artifact_reviewer"]
+
+
+@pytest.mark.auth_boundary
+def test_invitation_acceptance_rejects_unconfirmed_email_before_consuming_token(monkeypatch) -> None:
+    principal = {
+        "subject": "b9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13",
+        "email": "reviewer@example.org",
+        "email_confirmed_at": None,
+        "app_metadata": {},
+        "roles": [],
+    }
+    consumed = []
+    monkeypatch.setattr(
+        api, "_supabase_identity_from_authorization",
+        lambda authorization: principal,
+    )
+    monkeypatch.setattr(
+        api, "accept_invitation",
+        lambda *args, **kwargs: consumed.append(True),
+    )
+
+    with pytest.raises(api.HTTPException) as error:
+        api.accept_administrator_invitation(
+            api.AdministratorInvitationAcceptRequest(invitation_token="x" * 64),
+            authorization="Bearer unconfirmed-session",
+        )
+
+    assert error.value.status_code == 403
+    assert consumed == []
+
+
+@pytest.mark.auth_boundary
+def test_invitation_acceptance_propagates_auth_role_update_failure(monkeypatch) -> None:
+    principal = {
+        "subject": "b9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13",
+        "email": "reviewer@example.org",
+        "email_confirmed_at": "2026-01-01T00:00:00Z",
+        "app_metadata": {"heatadapt_roles": []},
+        "roles": [],
+    }
+    monkeypatch.setattr(
+        api, "_supabase_identity_from_authorization",
+        lambda authorization: principal,
+    )
+
+    def auth_request(method, path, payload=None):
+        raise api.HTTPException(status_code=503, detail="Supabase Auth update failed")
+
+    def accept_stub(token, *, auth_subject, authenticated_email, provision_auth_roles):
+        provision_auth_roles(["artifact_reviewer"])
+        raise AssertionError("Invitation acceptance must stop when Auth role provisioning fails")
+
+    monkeypatch.setattr(api, "_supabase_admin_request", auth_request)
+    monkeypatch.setattr(api, "accept_invitation", accept_stub)
+
+    with pytest.raises(api.HTTPException) as error:
+        api.accept_administrator_invitation(
+            api.AdministratorInvitationAcceptRequest(invitation_token="x" * 64),
+            authorization="Bearer confirmed-session",
+        )
+
+    assert error.value.status_code == 503
