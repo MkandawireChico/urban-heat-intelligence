@@ -1454,3 +1454,26 @@ def test_recovery_transition_revalidates_actor_after_shared_lock(monkeypatch) ->
     )
     assert callbacks == [True]
     assert statements[1].startswith("SELECT * FROM uhi.admin_recovery_requests")
+
+
+def test_invitation_expiry_sweep_acquires_shared_governance_lock_before_rows(monkeypatch) -> None:
+    from heatadapt.admin_governance_store import expire_due_invitations
+
+    statements = []
+    class FakeCursor:
+        def __init__(self, rows=None): self.rows = rows or []
+        def execute(self, query, params=None): statements.append(query.strip())
+        def fetchall(self): return self.rows
+    class FakeConnection:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def execute(self, query, params=None):
+            cursor = FakeCursor()
+            cursor.execute(query, params)
+            return cursor
+    monkeypatch.setattr("heatadapt.admin_governance_store._require_storage", lambda: None)
+    monkeypatch.setattr("heatadapt.admin_governance_store._connect", lambda: FakeConnection())
+    result = expire_due_invitations(limit=10)
+    assert result == {"expired_count": 0, "invitations": []}
+    assert statements[0] == "SELECT pg_advisory_xact_lock(%s)"
+    assert statements[1].startswith("SELECT invitation_id, normalized_email")
