@@ -500,6 +500,7 @@ def create_recovery_request(
     raw_token: str,
     expires_at: datetime,
     request_context: dict[str, Any] | None = None,
+    validate_request: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     """Create a token-digest-only recovery request without disclosing account existence."""
     _require_storage()
@@ -508,6 +509,10 @@ def create_recovery_request(
         raise ValueError("Recovery request details are invalid")
     digest = _digest_token(raw_token)
     with _connect() as connection:
+        # Serialize recovery issuance with suspension and other governance writes.
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
+        if validate_request is not None:
+            validate_request()
         row = connection.execute(
             """
             INSERT INTO uhi.admin_recovery_requests
