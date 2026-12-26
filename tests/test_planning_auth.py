@@ -1294,3 +1294,54 @@ def test_succession_creation_validates_participants_after_shared_lock(monkeypatc
     assert statements[0] == "SELECT pg_advisory_xact_lock(%s)"
     assert statements[1].startswith("INSERT INTO uhi.admin_succession_requests")
 
+
+def test_recovery_creation_revalidates_request_after_shared_lock(monkeypatch) -> None:
+    from heatadapt.admin_governance_store import create_recovery_request
+
+    statements = []
+    checks = []
+
+    class FakeCursor:
+        def execute(self, query, params=None):
+            statements.append(query.strip())
+
+        def fetchone(self):
+            return {
+                "recovery_id": uuid.uuid4(),
+                "status": "pending",
+                "requested_at": datetime.now(UTC),
+                "expires_at": datetime.now(UTC) + timedelta(minutes=30),
+                "version": 1,
+            }
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, query, params=None):
+            cursor = FakeCursor()
+            cursor.execute(query, params)
+            return cursor
+
+    monkeypatch.setattr("heatadapt.admin_governance_store._require_storage", lambda: None)
+    monkeypatch.setattr("heatadapt.admin_governance_store._connect", lambda: FakeConnection())
+    monkeypatch.setattr("heatadapt.admin_governance_store._insert_audit", lambda *args, **kwargs: {})
+
+    def validate_request():
+        assert statements == ["SELECT pg_advisory_xact_lock(%s)"]
+        checks.append("validated")
+
+    create_recovery_request(
+        auth_subject=str(uuid.uuid4()),
+        email="admin@example.org",
+        raw_token="one-time-test-token",
+        expires_at=datetime.now(UTC) + timedelta(minutes=30),
+        request_context={"created_by": str(uuid.uuid4()), "reason": "Verified recovery request"},
+        validate_request=validate_request,
+    )
+    assert checks == ["validated"]
+    assert statements[1].startswith("INSERT INTO uhi.admin_recovery_requests")
+
