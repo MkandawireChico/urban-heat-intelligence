@@ -60,22 +60,31 @@ export default function EquityAssessmentWorkbench() {
   const [loading, setLoading] = useState(false);
   const [requestSnapshot, setRequestSnapshot] = useState<Record<string, unknown> | null>(null);
   const [decisionRecords, setDecisionRecords] = useState<DecisionEnvelope[]>([]);
+  const [decisionRecordsLoading, setDecisionRecordsLoading] = useState(false);
+  const [decisionRecordsError, setDecisionRecordsError] = useState("");
   const [selectedDecisionId, setSelectedDecisionId] = useState("");
   const [attaching, setAttaching] = useState(false);
   const [attachMessage, setAttachMessage] = useState("");
   const selected = metrics.find(metric => metric.id === metricId)!;
 
-  useEffect(() => {
-    let active = true;
-    authenticatedFetch(`${API_BASE}/api/v1/decisions`)
-      .then(async response => {
-        if (!response.ok) throw new Error("Decision register unavailable");
-        return await response.json() as DecisionEnvelope[];
-      })
-      .then(records => { if (active) setDecisionRecords(records); })
-      .catch(() => { if (active) setDecisionRecords([]); });
-    return () => { active = false; };
-  }, []);
+  async function loadDecisionRecords() {
+    setDecisionRecordsLoading(true);
+    setDecisionRecordsError("");
+    try {
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions`);
+      if (!response.ok) throw new Error("Decision register unavailable. Retry after the API recovers.");
+      const body = await response.json() as unknown;
+      if (!Array.isArray(body)) throw new Error("Decision register returned an invalid response.");
+      setDecisionRecords(body as DecisionEnvelope[]);
+    } catch (caught) {
+      setDecisionRecords([]);
+      setDecisionRecordsError(caught instanceof Error ? caught.message : "Unable to load decision records.");
+    } finally {
+      setDecisionRecordsLoading(false);
+    }
+  }
+
+  useEffect(() => { void loadDecisionRecords(); }, []);
 
   const attachableDecisions = decisionRecords.filter(item =>
     ["proposed", "evidence_review", "on_hold", "reviewed"].includes(item.record.status)
@@ -250,7 +259,7 @@ export default function EquityAssessmentWorkbench() {
       {result.status === "calculated_provisional" && <div className="equity-provisional-note"><CheckCircle2 size={15}/> Calculation complete · review status pending</div>}
       <div className="equity-attach-panel">
         <div><h4>Preserve this assessment in a decision record</h4><p>Stores the exact metric inputs, calculation status, result and declared review gates as a new audit version.</p></div>
-        {attachableDecisions.length > 0 ? <div className="equity-attach-controls">
+        {decisionRecordsError ? <div className="equity-attach-empty" role="alert"><span>{decisionRecordsError}</span><button type="button" onClick={() => void loadDecisionRecords()} disabled={decisionRecordsLoading}>{decisionRecordsLoading ? "Refreshing…" : "Retry decision register"}</button></div> : decisionRecordsLoading ? <p className="equity-attach-empty">Loading decision records…</p> : attachableDecisions.length > 0 ? <div className="equity-attach-controls">
           <label className="equity-field"><span>Decision record</span><select value={selectedDecisionId} onChange={event => setSelectedDecisionId(event.target.value)}><option value="">Select a proposed or active decision</option>{attachableDecisions.map(item => <option key={item.decision_id} value={item.decision_id}>{item.decision_id} · {item.record.title} · v{item.version}</option>)}</select></label>
           <button type="button" onClick={() => void attachEquityAssessment()} disabled={attaching || !selectedDecisionId}>{attaching ? "Saving audit version…" : "Attach assessment"}</button>
         </div> : <p className="equity-attach-empty">No eligible decision records are available. Create a proposed record in the Decision register first.</p>}
