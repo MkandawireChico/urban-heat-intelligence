@@ -439,10 +439,9 @@ export default function InterventionMonitoringWorkbench() {
       ) throw new Error("Monitoring alert register returned an invalid response.");
       const loadedAlerts = (alertPayload as {alerts: MonitoringAlert[]}).alerts;
       const loadedReviews = reviewPayload as AlertReview[];
-      if (requestId === alertRegisterRequestId.current) {
-        setMonitoringAlerts(loadedAlerts);
-        setAlertReviews(loadedReviews);
-      }
+      if (requestId !== alertRegisterRequestId.current) return false;
+      setMonitoringAlerts(loadedAlerts);
+      setAlertReviews(loadedReviews);
       return true;
     } catch (reason) {
       if (requestId === alertRegisterRequestId.current) {
@@ -852,7 +851,7 @@ export default function InterventionMonitoringWorkbench() {
     <div className="quality-caveat"><ShieldAlert size={17}/><span>Plans, baselines and observations are recorded by operators. Review status identifies the named reviewer. Records are stored with version history.</span></div>
     {storageError && <div className="quality-error" role="status"><AlertCircle size={16}/>{storageError}</div>}
     <section className="monitoring-alerts" aria-label="Monitoring alerts and review workflow">
-      <div className="monitoring-section-title"><div><h3>Monitoring alerts</h3><p>Follow-up prompts generated from saved monitoring records.</p></div><span className="monitoring-count">{monitoringAlerts.length} active</span></div>
+      <div className="monitoring-section-title"><div><h3>Monitoring alerts</h3><p>Follow-up prompts generated from saved monitoring records.</p></div><span className="monitoring-count">{alertRegisterError ? "Unavailable" : `${monitoringAlerts.length} active`}</span></div>
       {alertRegisterError && <div className="quality-error" role="alert"><span>{alertRegisterError}</span><button type="button" onClick={() => void loadAlertRegister()} disabled={alertRegisterLoading}>{alertRegisterLoading ? "Refreshing…" : "Retry alert register"}</button></div>}
       {alertRegisterLoading && monitoringAlerts.length === 0 ? <p className="monitoring-empty">Loading monitoring alerts…</p> : alertRegisterError ? null : monitoringAlerts.length ? <div className="monitoring-alert-list">{monitoringAlerts.map(alert => {
         const review = alertReviews.find(item => item.alert_id === alert.alert_id);
