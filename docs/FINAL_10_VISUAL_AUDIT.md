@@ -226,3 +226,26 @@ Latest implementation commits:
 - `da92262` Feasibility and artifact-intake visual refinement.
 
 Source-level review only. No build, automated tests, browser inspection, merge or deployment was performed.
+
+
+## Implementation log: administrator workspaces
+
+Updated: 2026-12-26
+
+Reviewed invitation management, administrator audit and reviewer access screens. Changes:
+- Added workspace and list busy-state semantics with polite loading announcements.
+- Improved invitation creation form hierarchy, role selection, one-time token panel and invitation metadata layout.
+- Refined resend and revocation controls for narrow screens.
+- Improved audit table focus visibility, event detail labelling and long hash/detail wrapping.
+- Refined account role controls, account status actions and pagination layout.
+- Converted pagination wrappers to labelled navigation landmarks.
+
+The existing administrator permission gates, MFA-related API handling, invitation token lifecycle, role-change endpoints, account-state version checks and audit verification logic were not changed. The audit view still identifies the limited scope of page-level integrity checks.
+
+Latest commits:
+- `fbb2123` Invitation workspace accessibility.
+- `fb829ac` Administrator audit accessibility.
+- `5c33dc7` Reviewer access accessibility.
+- `21cddc8` Administrator workspace visual refinement.
+
+Source-level review only. No build, automated tests, browser inspection, merge or deployment was performed.
