@@ -681,3 +681,53 @@ def test_governance_account_refresh_rejects_concurrent_role_change(monkeypatch) 
             ["artifact_reviewer"],
         )
     assert error.value.status_code == 409
+
+@pytest.mark.auth_boundary
+def test_platform_admin_suspension_rechecks_last_admin_inside_transition(monkeypatch) -> None:
+    target_id = "c9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13"
+    roster_checks = []
+    auth_writes = []
+    monkeypatch.setattr(
+        api, "_require_platform_admin",
+        lambda authorization: {"subject": "a9c76f4a-7d9d-4c21-b5b6-c2b3e9a30d13", "email": "admin@example.org"},
+    )
+    monkeypatch.setattr(
+        api, "_supabase_admin_request",
+        lambda method, path, payload=None: (
+            {
+                "id": target_id,
+                "email": "target@example.org",
+                "app_metadata": {"heatadapt_roles": ["platform_admin", "artifact_reviewer"]},
+            }
+            if method == "GET" and path == f"users/{target_id}"
+            else auth_writes.append(payload) or {"id": target_id}
+        ),
+    )
+
+    def roster_guard(subject):
+        roster_checks.append(subject)
+        if len(roster_checks) == 2:
+            raise api.HTTPException(
+                status_code=409,
+                detail="The last active platform administrator cannot be suspended",
+            )
+
+    def transition(*args, update_auth, **kwargs):
+        update_auth("suspended", [])
+
+    monkeypatch.setattr(api, "_assert_another_active_platform_admin", roster_guard)
+    monkeypatch.setattr(api, "transition_account_state_with_auth_update", transition)
+
+    with pytest.raises(api.HTTPException) as error:
+        api.suspend_administrator_account(
+            uuid.UUID(target_id),
+            api.AdministratorAccountStateRequest(
+                reason="Security review requires account suspension",
+                expected_version=0,
+            ),
+            authorization="Bearer admin-token",
+        )
+
+    assert error.value.status_code == 409
+    assert roster_checks == [target_id, target_id]
+    assert auth_writes == []
