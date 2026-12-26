@@ -356,7 +356,7 @@ export default function DecisionLogWorkbench() {
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       return;
     }
 
@@ -397,7 +397,7 @@ export default function DecisionLogWorkbench() {
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function createRecord(event: FormEvent<HTMLFormElement>) {
@@ -497,7 +497,7 @@ export default function DecisionLogWorkbench() {
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return <div className="decision-workbench">
