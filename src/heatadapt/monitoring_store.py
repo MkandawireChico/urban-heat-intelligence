@@ -811,6 +811,104 @@ def commit_monitoring_import_record(
     assessment = assess_monitoring_plan(manifest)
     manifest_json, assessment_json = _canonical(manifest), _canonical(assessment)
     recorded_at = datetime.now(UTC).isoformat()
+    if postgres_enabled():
+        batch_record = pg_get_record("monitoring_import_batches", batch_id)
+        if batch_record is None:
+            raise KeyError(batch_id)
+        batch_payload = batch_record["payload"]
+        batch_status = _monitoring_import_status(
+            batch_payload,
+            (pg_get_record("monitoring_plans", plan_id) or {}).get("version"),
+        )
+        if batch_payload.get("cancelled_at") is not None or batch_status == "cancelled":
+            raise MonitoringRecordConflict("Import batch has been cancelled")
+        if batch_payload.get("status") != "ready_for_review" or batch_payload.get("plan_id") != plan_id:
+            raise MonitoringRecordConflict("Import batch is no longer available for this plan")
+        if batch_status == "expired":
+            raise MonitoringRecordConflict("Import batch has expired; create a new preview")
+        if batch_status == "superseded":
+            raise MonitoringRecordConflict("Monitoring plan changed after preview; create a fresh preview")
+        current = pg_get_record("monitoring_plans", plan_id)
+        if current is None:
+            raise KeyError(plan_id)
+        if current["version"] != expected_version:
+            raise MonitoringRecordConflict(
+                f"Version conflict: expected {expected_version}, "
+                f"current version is {current['version']}"
+            )
+        previous_manifest = current["payload"]["manifest"]
+        _validate_observation_changes(previous_manifest, manifest)
+        preview = batch_payload.get("preview")
+        valid_row_numbers = _validate_import_preview_for_commit(
+            preview, plan_id, str(batch_payload.get("csv_sha256", "")), expected_version,
+        )
+        if (
+            not isinstance(selected_row_numbers, list) or not selected_row_numbers
+            or any(not isinstance(number, int) or isinstance(number, bool) for number in selected_row_numbers)
+            or len(set(selected_row_numbers)) != len(selected_row_numbers)
+            or any(number not in valid_row_numbers for number in selected_row_numbers)
+        ):
+            raise MonitoringRecordConflict(
+                "Selected rows do not match the persisted import preview"
+            )
+        for field in ("intervention_id", "site_id", "geography", "boundary_version"):
+            if manifest.get(field) != previous_manifest.get(field):
+                raise MonitoringError(f"{field} is immutable after plan creation")
+        version = expected_version + 1
+        previous_hash = str(current["payload"]["current_hash"])
+        event_hash = _hash_event(
+            plan_id, version, "updated", manifest_json, assessment_json,
+            previous_hash, recorded_at,
+        )
+        updated_preview = dict(preview)
+        updated_preview["commit_receipt"] = {
+            "committed_version": version,
+            "committed_record_hash": event_hash,
+            "selected_row_numbers": selected_row_numbers,
+            "imported_observation_count": len(selected_row_numbers),
+        }
+        updated_batch = {
+            **batch_payload, "status": "committed", "committed_at": recorded_at,
+            "committed_by": reviewer.strip(), "commit_note": approval_note.strip(),
+            "preview": updated_preview,
+        }
+        plan_event = {
+            "version": version, "action": "updated", "manifest": manifest,
+            "assessment": assessment, "previous_hash": previous_hash,
+            "event_hash": event_hash, "recorded_at": recorded_at,
+        }
+        batch_event = {
+            "batch_id": batch_id, "action": "committed",
+            "committed_version": version, "committed_record_hash": event_hash,
+            "selected_row_numbers": selected_row_numbers,
+            "imported_observation_count": len(selected_row_numbers),
+            "committed_at": recorded_at, "committed_by": reviewer.strip(),
+            "commit_note": approval_note.strip(),
+        }
+        try:
+            pg_update_records_atomically([
+                {
+                    "collection": "monitoring_plans", "record_id": plan_id,
+                    "expected_version": expected_version,
+                    "payload": {
+                        "manifest": manifest, "assessment": assessment,
+                        "current_hash": event_hash,
+                    },
+                    "event": plan_event, "action": "updated",
+                },
+                {
+                    "collection": "monitoring_import_batches", "record_id": batch_id,
+                    "expected_version": batch_record["version"],
+                    "payload": updated_batch, "event": batch_event,
+                    "action": "committed",
+                },
+            ])
+        except ValueError as error:
+            raise MonitoringRecordConflict(str(error)) from error
+        return {
+            "plan_id": plan_id, "version": version, "record_hash": event_hash,
+            "manifest": manifest, "assessment": assessment,
+        }
     with _connect() as connection:
         _initialise(connection)
         connection.execute("BEGIN IMMEDIATE")
