@@ -127,7 +127,6 @@ export default function SourceProvenanceWorkbench() {
         <span><strong>{payload.complete_sources}</strong> complete lineage records</span>
         <span><strong>{payload.total_sources - payload.recorded_sources}</strong> not recorded</span>
       </div>
-      <p className="evidence-notice"><ShieldAlert size={16}/>{payload.notice}</p>
       <div className="dataset-toolbar">
         <label className="dataset-filter"><span>Lineage status</span><select value={filter} onChange={event => setFilter(event.target.value as "all" | ProvenanceStatus)}><option value="all">All sources</option><option value="not_recorded">Not recorded</option><option value="partial">Partial</option><option value="complete">Complete</option></select></label>
       </div>
@@ -148,7 +147,7 @@ export default function SourceProvenanceWorkbench() {
           {item.review_notes && <div className="dataset-limitation"><strong>Review notes</strong><p>{item.review_notes}</p></div>}
         </article>)}
       </div>
-      <div className="dataset-register-footer"><span>Showing {visible.length} of {payload.total_sources} sources</span><span>Catalogue status does not prove local acquisition or validation.</span></div>
+      <div className="dataset-register-footer"><span>Showing {visible.length} of {payload.total_sources} sources</span></div>
     </>}
   </section>;
 }
