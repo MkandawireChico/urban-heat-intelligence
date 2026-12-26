@@ -2809,6 +2809,8 @@ def create_administrator_succession(
         incoming = _supabase_admin_request("GET", f"users/{incoming_id}")
         if not isinstance(outgoing, dict) or not isinstance(incoming, dict):
             raise HTTPException(status_code=404, detail="A succession account was not found")
+        if outgoing.get("id") != outgoing_id or incoming.get("id") != incoming_id:
+            raise HTTPException(status_code=502, detail="Supabase returned an account identity which did not match the requested succession account")
         outgoing_meta = outgoing.get("app_metadata")
         incoming_meta = incoming.get("app_metadata")
         outgoing_meta = outgoing_meta if isinstance(outgoing_meta, dict) else {}
