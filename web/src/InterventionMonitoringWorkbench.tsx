@@ -843,7 +843,7 @@ export default function InterventionMonitoringWorkbench() {
     }
   }
 
-  return <section className="panel monitoring-workbench">
+  return <section className="panel monitoring-workbench" aria-busy={busy || alertRegisterLoading || Boolean(reviewBusy)}>
     <div className="quality-heading">
       <div><span className="quality-eyebrow">IMPLEMENTATION ACCOUNTABILITY</span><h2>Intervention monitoring</h2><p>Define indicators, record baselines and targets, then track dated observations for a specific site.</p></div>
       <div className="quality-heading-icon"><Activity size={19}/></div>
@@ -853,7 +853,7 @@ export default function InterventionMonitoringWorkbench() {
     <section className="monitoring-alerts" aria-label="Monitoring alerts and review workflow">
       <div className="monitoring-section-title"><div><h3>Monitoring alerts</h3><p>Follow-up prompts generated from saved monitoring records.</p></div><span className="monitoring-count">{alertRegisterError ? "Unavailable" : `${monitoringAlerts.length} active`}</span></div>
       {alertRegisterError && <div className="quality-error" role="alert"><span>{alertRegisterError}</span><button type="button" onClick={() => void loadAlertRegister()} disabled={alertRegisterLoading}>{alertRegisterLoading ? "Refreshing…" : "Retry alert register"}</button></div>}
-      {alertRegisterLoading && monitoringAlerts.length === 0 ? <p className="monitoring-empty">Loading monitoring alerts…</p> : alertRegisterError ? null : monitoringAlerts.length ? <div className="monitoring-alert-list">{monitoringAlerts.map(alert => {
+      {alertRegisterLoading && monitoringAlerts.length === 0 ? <p className="monitoring-empty" role="status" aria-live="polite">Loading monitoring alerts…</p> : alertRegisterError ? null : monitoringAlerts.length ? <div className="monitoring-alert-list">{monitoringAlerts.map(alert => {
         const review = alertReviews.find(item => item.alert_id === alert.alert_id);
         const draft = alertDrafts[alert.alert_id] ?? {disposition:"reviewed" as const, reviewer:"", notes:""};
         return <article className="monitoring-alert-card" key={alert.alert_id}>
@@ -1033,7 +1033,7 @@ export default function InterventionMonitoringWorkbench() {
       <div className="quality-submit-row"><span>{currentVersion === null ? "Save a new plan as version 1." : `Saving appends version ${currentVersion + 1}. Current hash: ${currentHash.slice(0, 12)}…`}</span><button type="submit" disabled={busy}>{busy ? "Saving…" : currentVersion === null ? "Save monitoring plan" : "Save new version"}</button></div>
     </form>
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-    {assessment && <div className="quality-report" aria-live="polite">
+    {assessment && <div className="quality-report" role="region" aria-label="Monitoring assessment results" aria-live="polite">
       <div className="quality-report-title"><div><span className="quality-eyebrow">MONITORING ASSESSMENT</span><h3>{assessment.plan_id}</h3><p>{assessment.summary.indicator_count} indicators · {assessment.summary.output_indicator_count} outputs · {assessment.summary.outcome_indicator_count} outcomes · {assessment.summary.indicators_with_observations} with observations</p></div><span className="quality-gate">{assessment.status.replaceAll("_", " ")}</span></div>
       {assessment.indicators.map(item => <div className="monitoring-result" key={item.indicator_id}><div><strong>{item.name}</strong><span>{item.indicator_id} · {item.unit} · {item.progress_status.replaceAll("_", " ")}</span></div><div><small>Baseline</small><b>{item.baseline.value === null ? "Unavailable" : item.baseline.value.toLocaleString()}</b></div><div><small>Target</small><b>{item.target.value.toLocaleString()} by {item.target.date}</b></div><div><small>Latest observation</small><b>{item.latest_observation ? item.latest_observation.value.toLocaleString() : "None"}</b></div><span className="monitoring-not-assessed">Target attainment not assessed</span></div>)}
       <div className="quality-limitations"><strong>Interpretation limits</strong><ul>{assessment.limitations.map(item => <li key={item}>{item}</li>)}</ul></div>
