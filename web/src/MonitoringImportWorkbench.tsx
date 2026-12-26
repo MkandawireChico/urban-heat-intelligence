@@ -258,7 +258,7 @@ export default function MonitoringImportWorkbench({
           {busy ? "Committing…" : `Import ${selected.length} selected rows`}
         </button>
       </div>
-      <ul className="monitoring-import-limitations">{preview.limitations.map(item => <li key={item}>{item}</li>)}</ul>
+      <details className="monitoring-import-limitations"><summary>Import details</summary><ul>{preview.limitations.map(item => <li key={item}>{item}</li>)}</ul></details>
     </div>}
   </section>;
 }
