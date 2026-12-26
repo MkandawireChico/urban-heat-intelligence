@@ -375,7 +375,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { isPlatformAdmin } = useAuth();
   return <>
     {open && <button className="mobile-backdrop" aria-label="Close navigation" onClick={onClose}/>}
-    <aside className={open ? "sidebar sidebar--open" : "sidebar"}>
+    <aside id="primary-navigation" className={open ? "sidebar sidebar--open" : "sidebar"} aria-label="Application sidebar">
       <div className="brand"><div className="brand-mark"><ThermometerSun size={20}/></div><div className="brand-copy"><strong>Urban Heat</strong><span>INTELLIGENCE</span></div><button className="sidebar-close" onClick={onClose} aria-label="Close menu"><X size={18}/></button></div>
       <div className="city-switcher"><div className="city-avatar">B</div><div><strong>Blantyre</strong><span>Malawi · Study area</span></div></div>
       <nav className="side-nav" aria-label="Main navigation">{groups.filter(group => group !== "ADMINISTRATION" || isPlatformAdmin).map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{navItems.filter(item => item.group === group && (group !== "ADMINISTRATION" || isPlatformAdmin)).map(item => {const Icon = item.icon;return <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onClose} className={({isActive}) => isActive ? "nav-link nav-link--active" : "nav-link"}><Icon size={17}/><span>{item.label}</span>{item.path === "/data" && <span className="nav-indicator"/>}</NavLink>})}</div>)}</nav>
@@ -468,8 +468,9 @@ function App() {
   const title = useMemo(() => navItems.find(item => item.path === location.pathname)?.label ?? "Overview", [location.pathname]);
   return <div className="app-shell">
     <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)}/>
-    <main className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><AuthControls/></div></header>
+    <a className="skip-link" href="#main-content">Skip to main content</a>
+    <main id="main-content" className="main-area" tabIndex={-1}>
+      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" type="button" aria-label="Open navigation" aria-controls="primary-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><AuthControls/></div></header>
       <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<AdminRoute><ReviewerAccessAdmin/></AdminRoute>}/><Route path="/admin/invitations" element={<AdminRoute><InvitationAdmin/></AdminRoute>}/><Route path="/admin/governance" element={<AdminRoute><AdminGovernance/></AdminRoute>}/><Route path="/account/recovery" element={<AdminGovernance recoveryOnly/>}/><Route path="/admin/audit" element={<AdminRoute><AdminAuditWorkspace/></AdminRoute>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={["/adaptation", "/scenarios", "/equity", "/decisions", "/monitoring"].includes(path) ? <PlanningRoute><WorkspacePage path={path}/></PlanningRoute> : <WorkspacePage path={path}/>}/>)}<Route path="*" element={<NotFoundPage/>}/></Routes></div>
       <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> BLANTYRE, MALAWI</span><span><span className="footer-status-dot"/> Research workspace</span></footer>
     </main>
