@@ -143,3 +143,58 @@ P1: Required before policy-facing analytical use
 This final assessment records evidence gathered during Prompts 1-9. It does not claim execution of tests that were not run. Previously recorded local dataset metrics are identified as prior evidence, not freshly recomputed values. No user data, production secrets, live Auth accounts, database schema, source rasters, indicator approval states, merge state or deployment state were changed by this assessment.
 
 Final status: NOT MERGE-READY. NOT PRODUCTION-READY. Continue controlled engineering and verification; do not represent the application as a validated heat-risk or prioritisation model.
+
+
+## Follow-up CI diagnosis and corrective changes (2026-12-26)
+
+The first release assessment was followed by another CI and deployment investigation.
+
+### Confirmed frontend build defects and fixes
+
+Vercel build logs for deployment commit 7efbbd41ea6de70ca9b1818cb44b6713d74a374e were retrieved. The build reached TypeScript checking and failed with three TS6133 unused-declaration errors:
+- `web/src/App.tsx`: unused `isAdaptation` declaration.
+- `web/src/App.tsx`: unused `isScenario` declaration.
+- `web/src/DataQualityWorkbench.tsx`: unused `label` tuple binding.
+
+The current redesign branch source was checked and contained the same three declarations. They were corrected without changing runtime behavior:
+- Removed the two unused path flags from `web/src/App.tsx`.
+- Changed the count-check tuple callback to ignore the unused first element in `web/src/DataQualityWorkbench.tsx`.
+
+Commits:
+- `c5f9fadd95a726ada0810c5c8324019868c7e58b`
+- `2a9e075de87e26f7f03be8b104f6ca8f9b694911`
+
+These source fixes are not yet verified by a successful build. No successful run on the corrected head has been recorded.
+
+### CI rerun result
+
+The two failed GitHub Actions jobs were rerun:
+- Python checks run 51974913745, attempt 2: failed.
+- Web application run 51974913758, attempt 2: failed.
+
+Both jobs completed in approximately seven seconds. The job API reports zero steps, runner_id 0, and no runner name. Step-summary responses are empty. Downloading both job logs returned BlobNotFound. The specific reason for the GitHub Actions job failures therefore remains unknown. Do not infer that pytest, Ruff, mypy, npm ci or TypeScript ran in these two reruns.
+
+### Vercel deployment limit
+
+The GitHub commit status for assessment commit `28eedea70bde739a44dc01facf61cb82e08bc6e6` reports: `Deployment rate limited — retry in 24 hours.` The Vercel project is on the Hobby plan. This is a provider deployment quota limit, separate from the Python and web GitHub Actions jobs.
+
+Vercel build logs from the older deployment confirm the frontend TypeScript errors listed above. The Vercel deployment history also shows multiple recent preview deployments in ERROR state. No preview deployment for the corrected head `2a9e075de87e26f7f03be8b104f6ca8f9b694911` was found during this check. Do not describe the current head as deployed.
+
+### Pull request correction
+
+A fresh repository query confirms pull request #21 is not for `redesign/blue-interface-foundation`. PR #21 has head `delivery/analytical-screening-api-ui` and base `delivery/population-weighted-screening`. A query for pull requests with head branch `redesign/blue-interface-foundation` returned no results. The earlier association of PR #21 with the redesign branch was incorrect and is withdrawn. The redesign branch currently has no associated pull request in the repository query.
+
+### Updated branch state
+
+- Base: `delivery/analytical-screening-api-ui`
+- Head: `redesign/blue-interface-foundation`
+- Ahead: 165 commits
+- Behind: 0 commits
+- Changed files: 41
+- Current head commit: `2a9e075de87e26f7f03be8b104f6ca8f9b694911`
+
+### Updated decision
+
+The three confirmed frontend TypeScript issues were corrected. Frontend build success remains unverified. GitHub Actions reruns still fail before exposing any steps or logs. Vercel preview deployment is blocked by the deployment-rate quota. The database RLS, administrator MFA, staging E2E, persistent storage, rollback and scientific approval gates remain open as described above.
+
+Decision remains: do not merge or deploy. Recheck CI on the corrected head when a run is available, obtain actionable runner logs, and retry Vercel only after the quota window resets. No production deployment was attempted.
