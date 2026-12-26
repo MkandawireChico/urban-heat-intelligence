@@ -1,6 +1,7 @@
 """Server-side authentication boundary tests for planning APIs."""
 
 import json
+import uuid
 from datetime import UTC, datetime, timedelta
 from urllib.error import HTTPError
 
@@ -664,7 +665,15 @@ def test_account_reinstatement_preserves_latest_supabase_metadata(monkeypatch) -
 
 
 @pytest.mark.auth_boundary
-def test_governance_account_refresh_rejects_concurrent_role_change() -> None:
+def test_governance_account_refresh_rejects_concurrent_role_change(monkeypatch) -> None:
+    monkeypatch.setattr(
+        api, "_supabase_admin_request",
+        lambda method, path, payload=None: {
+            "id": "c9c76f4a-7d9d-4c21-b5c6-c2b3e9a30d13",
+            "email": "target@example.org",
+            "app_metadata": {"heatadapt_roles": ["artifact_approver"]},
+        },
+    )
     with pytest.raises(api.HTTPException) as error:
         api._fresh_governance_account_metadata(
             "c9c76f4a-7d9d-4c21-b5c6-c2b3e9a30d13",
