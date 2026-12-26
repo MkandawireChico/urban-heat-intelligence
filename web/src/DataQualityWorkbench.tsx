@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { AlertCircle, CheckCircle2, ClipboardCheck, ShieldAlert } from "lucide-react";
+import { AlertCircle, CheckCircle2, ClipboardCheck } from "lucide-react";
 import GeoJSONIntakeWorkbench from "./GeoJSONIntakeWorkbench";
 import UnifiedDataQualityWorkbench from "./UnifiedDataQualityWorkbench";
 
