@@ -712,11 +712,15 @@ def approve_succession_request(
     *,
     expected_version: int,
     approver_subject: str,
+    validate_approver: Callable[[], None] | None = None,
     request_id: str | None = None,
 ) -> dict[str, Any]:
-    """Record one independent approval; a second distinct approver completes quorum."""
+    """Record one independent approval after revalidating authority under the governance lock."""
     _require_storage()
     with _connect() as connection:
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
+        if validate_approver is not None:
+            validate_approver()
         current = connection.execute(
             "SELECT * FROM uhi.admin_succession_requests WHERE succession_id = %s FOR UPDATE",
             (succession_id,),
