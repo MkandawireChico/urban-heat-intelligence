@@ -3226,6 +3226,38 @@ def _fresh_governance_account_metadata(
     return metadata
 
 
+def _assert_another_active_platform_admin(target_subject: str) -> None:
+    """Fail closed unless another currently active platform administrator exists."""
+    remaining = 0
+    for page in range(1, 1001):
+        page_result = _supabase_admin_request("GET", f"users?page={page}&per_page=100")
+        page_users = page_result.get("users", []) if isinstance(page_result, dict) else None
+        if not isinstance(page_users, list):
+            raise HTTPException(status_code=502, detail="Supabase returned an invalid account list")
+        for account in page_users:
+            if not isinstance(account, dict) or not isinstance(account.get("id"), str):
+                raise HTTPException(status_code=502, detail="Supabase returned an invalid account record")
+            if account["id"] == target_subject:
+                continue
+            account_metadata = account.get("app_metadata")
+            if not isinstance(account_metadata, dict):
+                raise HTTPException(status_code=502, detail="Supabase returned invalid account role metadata")
+            account_roles = account_metadata.get("heatadapt_roles", [])
+            if not isinstance(account_roles, list):
+                raise HTTPException(status_code=502, detail="Supabase returned invalid account role metadata")
+            if "platform_admin" not in account_roles:
+                continue
+            state = get_account_state(account["id"])
+            if state.get("status") != "suspended" and not _supabase_account_is_currently_banned(account):
+                remaining += 1
+        if len(page_users) < 100:
+            break
+    else:
+        raise HTTPException(status_code=503, detail="Unable to verify the complete platform administrator roster")
+    if remaining < 1:
+        raise HTTPException(status_code=409, detail="The last active platform administrator cannot be suspended")
+
+
 @app.post("/api/v1/admin/accounts/{user_id}/suspend", tags=["administration"])
 def suspend_administrator_account(
     user_id: uuid.UUID,
@@ -3248,31 +3280,12 @@ def suspend_administrator_account(
         if not isinstance(roles, list) or not roles or any(not isinstance(role, str) or role not in allowed_roles for role in roles):
             raise HTTPException(status_code=409, detail="The target account has no valid administrator roles")
         if "platform_admin" in roles:
-            remaining = 0
-            for page in range(1, 1001):
-                page_result = _supabase_admin_request("GET", f"users?page={page}&per_page=100")
-                page_users = page_result.get("users", []) if isinstance(page_result, dict) else []
-                if not isinstance(page_users, list):
-                    raise HTTPException(status_code=502, detail="Supabase returned an invalid account list")
-                for account in page_users:
-                    if not isinstance(account, dict) or account.get("id") == target_subject:
-                        continue
-                    account_metadata = account.get("app_metadata")
-                    account_metadata = account_metadata if isinstance(account_metadata, dict) else {}
-                    account_roles = account_metadata.get("heatadapt_roles", [])
-                    if not isinstance(account_roles, list) or "platform_admin" not in account_roles:
-                        continue
-                    state = get_account_state(str(account["id"]))
-                    if state.get("status") != "suspended" and not _supabase_account_is_currently_banned(account):
-                        remaining += 1
-                if len(page_users) < 100:
-                    break
-            else:
-                raise HTTPException(status_code=503, detail="Unable to verify the complete platform administrator roster")
-            if remaining < 1:
-                raise HTTPException(status_code=409, detail="The last active platform administrator cannot be suspended")
+            _assert_another_active_platform_admin(target_subject)
 
         def update_auth(new_status: str, restored_roles: list[str]) -> None:
+            if new_status == "suspended" and "platform_admin" in roles:
+                # The transition store holds a transaction advisory lock here.
+                _assert_another_active_platform_admin(target_subject)
             current_metadata = _fresh_governance_account_metadata(
                 target_subject, str(target.get("email") or ""), roles
             )
