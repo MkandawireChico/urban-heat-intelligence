@@ -163,7 +163,7 @@ export default function InvitationAdmin() {
 
   if (!isPlatformAdmin) return <section className="reviewer-admin panel"><AlertCircle size={22}/><h2>Administrator access required</h2><p>This workspace section requires the platform_admin role.</p></section>;
 
-  return <section className="reviewer-admin invitation-admin">
+  return <section className="reviewer-admin invitation-admin" aria-busy={busy || creating || Boolean(actionId)}>
     <div className="reviewer-admin-heading">
       <div><span className="section-eyebrow">ACCESS GOVERNANCE</span><h1>Invitation management</h1><p>Issue time-limited reviewer invitations and manage their status.</p></div>
       <button type="button" onClick={() => void load(cursor)} disabled={busy}><RefreshCw size={15}/> Refresh</button>
@@ -177,7 +177,7 @@ export default function InvitationAdmin() {
       <div className="invitation-token-actions"><button type="button" onClick={() => void copyToken()}><Clipboard size={14}/> Copy token</button><button type="button" className="invitation-dismiss" onClick={() => setOneTimeToken("")}>Dismiss token</button></div>
       <p className="invitation-warning">The token is not stored in the invitation list. Once dismissed, generate a replacement if delivery fails.</p>
     </section>}
-    <form className="invitation-create-form" onSubmit={event => void createInvitation(event)}>
+    <form className="invitation-create-form" onSubmit={event => void createInvitation(event)} aria-busy={creating}>
       <div className="invitation-form-heading"><div><h2>Create invitation</h2><p>Send the token through your approved delivery channel.</p></div><Send size={18}/></div>
       <label>Email address<input type="email" required minLength={5} maxLength={320} value={email} onChange={event => setEmail(event.target.value)} placeholder="reviewer@example.org"/></label>
       <fieldset><legend>Assigned roles</legend>
@@ -188,9 +188,9 @@ export default function InvitationAdmin() {
       <button type="submit" disabled={creating || !email.trim() || roles.length === 0}>{creating ? "Creating…" : "Create invitation"}</button>
     </form>
     <div className="invitation-list-heading"><div><h2>Issued invitations</h2><p>Newest invitations appear first. Expired invitations are updated by the API when the list loads.</p></div><span>{page.invitations.length} records</span></div>
-    {busy && <p>Loading invitations…</p>}
+    {busy && <p role="status" aria-live="polite">Loading invitations…</p>}
     {!busy && page.invitations.length === 0 && <div className="invitation-empty">No invitations on this page.</div>}
-    <div className="invitation-list">
+    <div className="invitation-list" aria-busy={busy}>
       {page.invitations.map(invitation => <article className="invitation-card" key={invitation.invitation_id}>
         <div className="invitation-card-top"><div><strong>{invitation.email}</strong><span>{invitation.invitation_id}</span></div><span className={"invitation-status invitation-status--" + invitation.status}>{invitation.status.replaceAll("_", " ")}</span></div>
         <div className="invitation-metadata"><span>Roles: {invitation.assigned_roles.join(", ")}</span><span>Created: {new Date(invitation.created_at).toLocaleString()}</span><span>Expires: {new Date(invitation.expires_at).toLocaleString()}</span><span>Last sent: {invitation.last_sent_at ? new Date(invitation.last_sent_at).toLocaleString() : "Not resent"}</span><span>Resends: {invitation.resend_count}</span></div>
@@ -258,7 +258,7 @@ export default function InvitationAdmin() {
         ) : null}
       </article>)}
     </div>
-    <div className="reviewer-pagination" aria-label="Invitation pages">
+    <nav className="reviewer-pagination" aria-label="Invitation pages">
       <span>{cursorStack.length + 1} · {page.invitations.length} invitations</span>
       <div><button type="button" disabled={busy || cursorStack.length === 0} onClick={() => { const previous = cursorStack[cursorStack.length - 1] ?? null; setCursorStack(current => current.slice(0, -1)); setCursor(previous); }}>Previous</button><button type="button" disabled={busy || !page.has_more || !page.next_before_created_at} onClick={() => { if (page.next_before_created_at) { const nextCursor = cursor; setCursorStack(current => nextCursor ? [...current, nextCursor] : current); setCursor(page.next_before_created_at); } }}>Next</button></div>
     </div>
