@@ -776,14 +776,36 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           }),
         },
       );
-      const payload = await response.json() as { detail?: string; version?: number };
-      if (!response.ok) throw new Error(payload.detail ?? "Observation review failed.");
-      setNotice(`${indicator.name} · ${observation.date}: ${action} recorded in plan version ${payload.version}.`);
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const detail = isRecord(payload) && typeof payload.detail === "string"
+          ? payload.detail
+          : "Observation review failed.";
+        throw new Error(detail);
+      }
+      if (
+        !isRecord(payload) ||
+        payload.plan_id !== record.plan_id ||
+        payload.version !== record.version + 1 ||
+        typeof payload.record_hash !== "string" ||
+        !/^[a-f0-9]{64}$/i.test(payload.record_hash) ||
+        payload.review_action !== action ||
+        payload.reviewer !== draft.reviewer.trim() ||
+        payload.review_note !== draft.notes.trim() ||
+        payload.reviewed_attachment_count !== (selectedAttachments[key] ?? []).length
+      ) {
+        throw new Error(
+          "The review response does not match the submitted observation, reviewer, attachments and expected next version. Reload the plan before retrying.",
+        );
+      }
+      setNotice(`${indicator.name} · `NaN: ${action} recorded in plan version ${payload.version}.`);
       setDrafts(current => ({ ...current, [key]: emptyDraft() }));
       setSelectedAttachments(current => ({ ...current, [key]: [] }));
-      await refresh();
-      await onUpdated?.();
-      await refreshIntegrity();
+      await Promise.allSettled([
+        refresh(),
+        Promise.resolve(onUpdated?.()),
+        refreshIntegrity(),
+      ]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to save observation review.");
     } finally {
