@@ -2804,7 +2804,7 @@ def create_administrator_succession(
             raise HTTPException(status_code=409, detail="Incoming account is already a platform administrator")
         if not incoming.get("email_confirmed_at"):
             raise HTTPException(status_code=409, detail="Incoming account must have a confirmed email")
-        if incoming.get("banned_until") or outgoing.get("banned_until"):
+        if _supabase_account_is_currently_banned(incoming) or _supabase_account_is_currently_banned(outgoing):
             raise HTTPException(status_code=409, detail="Banned accounts cannot participate in succession")
         outgoing_state = get_account_state(outgoing_id)
         incoming_state = get_account_state(incoming_id)
@@ -2889,7 +2889,7 @@ def complete_administrator_succession(
             raise HTTPException(status_code=409, detail="Incoming administrator role metadata is invalid")
         if "platform_admin" in incoming_roles:
             raise HTTPException(status_code=409, detail="Incoming account already has platform administrator authority")
-        if incoming.get("banned_until") or outgoing.get("banned_until"):
+        if _supabase_account_is_currently_banned(incoming) or _supabase_account_is_currently_banned(outgoing):
             raise HTTPException(status_code=409, detail="Banned accounts cannot complete succession")
         if not incoming.get("email_confirmed_at"):
             raise HTTPException(status_code=409, detail="Incoming account email is no longer confirmed")
