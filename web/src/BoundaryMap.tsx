@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Globe2, Info, Layers3, Map } from "lucide-react";
+import { AlertCircle, Globe2, Info, Layers3, Map as MapIcon } from "lucide-react";
 
 type Position = [number, number];
 type PolygonGeometry = { type: "Polygon"; coordinates: Position[][] };
@@ -312,7 +312,6 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
   const [osmMessage, setOsmMessage] = useState("OSM geometry is not published.");
   const [metric, setMetric] = useState<MetricKey>(initialMetric);
   const [failed, setFailed] = useState(false);
-  const [screeningMessage, setScreeningMessage] = useState("Analytical indicator layers are not published.");
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
@@ -322,7 +321,6 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     setScreening(null);
     setVegetation(null);
     setLandCover(null);
-    setScreeningMessage("Loading analytical indicator layers…");
     fetch(`${API_BASE}/api/v1/boundary`)
       .then(response => {
         if (!response.ok) throw new Error("Boundary request failed");
@@ -430,11 +428,9 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         fetch(`${API_BASE}/api/v1/analytical-screening`)
       .then(async response => {
         if (response.status === 503 || response.status === 404) {
-          if (active) setScreeningMessage("No compiled indicator report is published.");
           return null;
         }
         if (response.status === 409) {
-          if (active) setScreeningMessage("Indicator report withheld because its boundary version is stale.");
           return null;
         }
         if (!response.ok) throw new Error("Analytical indicator report failed validation.");
@@ -452,14 +448,12 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
           setScreening(payload);
         }
       })
-      .catch(error => {
-        if (active) setScreeningMessage(error instanceof Error ? error.message : "Indicator report unavailable.");
-      });
+      .catch(() => {});
     return () => { active = false; };
   }, [retryKey]);
 
   const recordsByArea = useMemo(() => {
-    const records = new Map<string, ScreeningRecord>();
+    const records = new globalThis.Map<string, ScreeningRecord>();
     for (const record of screening?.records ?? []) {
       const identifier = record[screening?.area_id_field ?? ""];
       if (typeof identifier === "string") records.set(identifier, record);
@@ -562,7 +556,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     </div> : <div className="map-empty">
       <div className="map-grid"/>
       <div className="map-empty-content">
-        <div className="map-empty-icon"><Map size={24}/></div>
+        <div className="map-empty-icon"><MapIcon size={24}/></div>
         <h3>{failed ? "Spatial service unavailable" : boundary?.status === "invalid" ? "Boundary validation failed" : "Spatial data is not connected yet"}</h3>
         <p>{failed ? "The API did not return boundary metadata. No geometry is displayed." : boundary?.validation_note ?? "Checking for a locally configured and validated boundary file."}</p>
         {boundary && <p className="boundary-source-note">Source: {boundary.source_name} · {boundary.licence}</p>}

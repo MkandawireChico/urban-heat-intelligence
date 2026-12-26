@@ -169,8 +169,7 @@ def discover_sentinel2_scenes(
     temporary = output.with_suffix(output.suffix + ".tmp")
     try:
         temporary.write_text(
-            json.dumps(result, indent=2, sort_keys=True) + "
-",
+            json.dumps(result, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
         temporary.replace(output)

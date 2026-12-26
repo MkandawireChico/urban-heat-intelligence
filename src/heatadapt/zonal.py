@@ -143,20 +143,47 @@ def summarise_worldpop_population_by_area(
     raster_hash = checksum(raster_path)
     boundary_hash = checksum(boundary_file) if boundary_file is not None else None
     sidecar: dict[str, Any] | None = None
+    nested_metadata: dict[str, Any] = {}
+    nested_request: dict[str, Any] = {}
     if metadata_path is not None:
         with Path(metadata_path).open(encoding="utf-8") as source:
             loaded = json.load(source)
         if not isinstance(loaded, dict):
             raise ValueError("WorldPop metadata sidecar must contain a JSON object")
         sidecar = loaded
-        metadata = sidecar.get("metadata", {})
-        if metadata.get("file_sha256") != raster_hash:
+        nested_metadata = sidecar.get("metadata")
+        nested_request = sidecar.get("request")
+        metadata = nested_metadata if isinstance(nested_metadata, dict) else {}
+        request = nested_request if isinstance(nested_request, dict) else {}
+        sidecar_checksum = (
+            metadata.get("file_sha256")
+            if isinstance(nested_metadata, dict)
+            else sidecar.get("file_sha256")
+        )
+        if sidecar_checksum != raster_hash:
             raise ValueError("WorldPop sidecar checksum does not match raster bytes")
-        request = sidecar.get("request", {})
-        if request.get("layer") != "population":
+        population_layer = (
+            request.get("layer")
+            if isinstance(nested_request, dict)
+            else sidecar.get("population_layer")
+        )
+        if isinstance(nested_request, dict) and population_layer != "population":
             raise ValueError("WorldPop sidecar does not identify the population layer")
-        if boundary_hash is not None:
-            declared_boundary = sidecar.get("source_boundary", {}).get("sha256")
+        if not isinstance(nested_request, dict) and population_layer not in {
+            "population",
+            "constrained population count",
+        }:
+            raise ValueError("WorldPop sidecar does not identify the population layer")
+        nested_source_boundary = sidecar.get("source_boundary")
+        declared_boundary = (
+            nested_source_boundary.get("sha256")
+            if isinstance(nested_source_boundary, dict)
+            else None
+        )
+        if (
+            boundary_hash is not None
+            and declared_boundary is not None
+        ):
             if declared_boundary != boundary_hash:
                 raise ValueError("Boundary file checksum does not match WorldPop sidecar")
 
@@ -195,13 +222,33 @@ def summarise_worldpop_population_by_area(
                         "maximum_cell_people": None,
                         "raster_sha256": raster_hash,
                         "boundary_sha256": boundary_hash,
-                        "data_year": sidecar.get("request", {}).get("year") if sidecar else None,
+                        "data_year": (
+                            nested_request.get("year")
+                            if isinstance(nested_request, dict)
+                            and nested_request
+                            else sidecar.get("data_year")
+                        ) if sidecar else None,
                         "resolution": (
-                            sidecar.get("request", {}).get("resolution") if sidecar else None
-                        ),
+                            nested_request.get("resolution")
+                            if isinstance(nested_request, dict)
+                            and nested_request
+                            else (
+                                "100m"
+                                if "100m" in str(sidecar.get("nominal_resolution", "")).lower()
+                                or "100 m" in str(sidecar.get("nominal_resolution", "")).lower()
+                                else sidecar.get("nominal_resolution")
+                            )
+                        ) if sidecar else None,
                         "source_product": (
-                            sidecar.get("metadata", {}).get("data_source") if sidecar else None
-                        ),
+                            nested_metadata.get("data_source")
+                            if isinstance(nested_metadata, dict)
+                            and nested_metadata
+                            else (
+                                f"{sidecar.get('provider')} {sidecar.get('release')}"
+                                if sidecar.get("provider")
+                                else sidecar.get("dataset_id")
+                            )
+                        ) if sidecar else None,
                         "unit": "people_per_cell",
                     }
                 )
@@ -241,11 +288,33 @@ def summarise_worldpop_population_by_area(
                     "maximum_cell_people": float(valid_values.max()) if valid_count else None,
                     "raster_sha256": raster_hash,
                     "boundary_sha256": boundary_hash,
-                    "data_year": sidecar.get("request", {}).get("year") if sidecar else None,
-                    "resolution": sidecar.get("request", {}).get("resolution") if sidecar else None,
+                    "data_year": (
+                        nested_request.get("year")
+                        if isinstance(nested_request, dict)
+                        and nested_request
+                        else sidecar.get("data_year")
+                    ) if sidecar else None,
+                    "resolution": (
+                        nested_request.get("resolution")
+                        if isinstance(nested_request, dict)
+                        and nested_request
+                        else (
+                            "100m"
+                            if "100m" in str(sidecar.get("nominal_resolution", "")).lower()
+                            or "100 m" in str(sidecar.get("nominal_resolution", "")).lower()
+                            else sidecar.get("nominal_resolution")
+                        )
+                    ) if sidecar else None,
                     "source_product": (
-                        sidecar.get("metadata", {}).get("data_source") if sidecar else None
-                    ),
+                        nested_metadata.get("data_source")
+                        if isinstance(nested_metadata, dict)
+                        and nested_metadata
+                        else (
+                            f"{sidecar.get('provider')} {sidecar.get('release')}"
+                            if sidecar.get("provider")
+                            else sidecar.get("dataset_id")
+                        )
+                    ) if sidecar else None,
                     "unit": "people_per_cell",
                 }
             )

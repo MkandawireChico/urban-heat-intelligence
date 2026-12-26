@@ -12,6 +12,9 @@ type Observation = {
   verification_method: string;
   verified_by: string | null;
   notes: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  review_notes?: string | null;
 };
 type Assessment = {
   status: string;
@@ -180,7 +183,22 @@ async function resolveDecisionLink(
     if (new Set(evidenceRecords.map(item => item.evidence_id)).size !== evidenceRecords.length) {
       throw new Error("Evidence register contains duplicate IDs.");
     }
-    evidenceById = new Map(evidenceRecords.map(item => [item.evidence_id, item]));
+      evidenceById = new Map<string, {
+        source_version: string;
+        review_status: string;
+        relevance_to_blantyre: string;
+        linked_decisions: string[];
+      }>(
+        evidenceRecords.map(item => [
+          item.evidence_id,
+          {
+            source_version: String(item.source_version),
+            review_status: String(item.review_status),
+            relevance_to_blantyre: String(item.relevance_to_blantyre),
+            linked_decisions: item.linked_decisions,
+          },
+        ]),
+      );
   }
   const evidenceReferenceSnapshot = evidenceReferences.flatMap(reference => {
     const decisionItem = decisionById.get(reference);
@@ -592,9 +610,12 @@ export default function InterventionMonitoringWorkbench() {
         for (const observation of observations) {
           rows.push([
             record.plan_id, record.version, record.record_hash,
-            String(manifest.decision_id ?? ""), manifest.decision_record_version ?? "", String(manifest.decision_record_hash ?? ""),
+            String(manifest.decision_id ?? ""), String(manifest.decision_record_version ?? ""), String(manifest.decision_record_hash ?? ""),
             record.assessment.intervention_id, record.assessment.site_id,
-            String(manifest.geography ?? ""), String(manifest.decision_id ?? ""),
+            typeof manifest.geography === "object"
+              ? JSON.stringify(manifest.geography)
+              : String(manifest.geography ?? ""),
+            String(manifest.decision_id ?? ""),
             String(manifest.feasibility_assessment_id ?? ""), "operator_supplied_unverified", String(manifest.boundary_version ?? ""),
             Array.isArray(manifest.evidence_references) ? manifest.evidence_references.join(" | ") : "",
             JSON.stringify(manifest.evidence_reference_snapshot ?? []),

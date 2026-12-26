@@ -57,7 +57,7 @@ type ScreeningPayload = {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
-function validateScreeningPayload(value: unknown): ScreeningPayload {
+export function validateScreeningPayload(value: unknown): ScreeningPayload {
   if (typeof value !== "object" || value === null) {
     throw new Error("Analytical screening API returned an invalid response.");
   }

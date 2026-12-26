@@ -196,17 +196,71 @@ export default function InvitationAdmin() {
         <div className="invitation-metadata"><span>Roles: {invitation.assigned_roles.join(", ")}</span><span>Created: {new Date(invitation.created_at).toLocaleString()}</span><span>Expires: {new Date(invitation.expires_at).toLocaleString()}</span><span>Last sent: {invitation.last_sent_at ? new Date(invitation.last_sent_at).toLocaleString() : "Not resent"}</span><span>Resends: {invitation.resend_count}</span></div>
         {invitation.status === "accepted" && <p className="invitation-detail">Accepted {invitation.accepted_at ? "on " + new Date(invitation.accepted_at).toLocaleString() : ""} by {invitation.accepted_by ?? "account holder"}.</p>}
         {invitation.status === "revoked" && <p className="invitation-detail">Revocation reason: {invitation.revoke_reason ?? "Not recorded"}</p>}
-        {(invitation.status === "pending" || invitation.status === "expired") && <div className="invitation-actions">
-          <label>Replacement validity<select value={resendExpiry[invitation.invitation_id] ?? 72} onChange={event => setResendExpiry(current => ({ ...current, [invitation.invitation_id]: Number(event.target.value) }))}><option value={24}>24 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option><option value={120}>5 days</option><option value={168}>7 days</option></select></label>
-          <button type="button" disabled={busy || actionId === invitation.invitation_id || invitation.resend_count >= 5} onClick={() => void invitationAction(invitation, "resend")}>{actionId === invitation.invitation_id ? "Working…" : invitation.status === "expired" ? "Reissue invitation" : "Replace token"}</button>
-          {invitation.status === "pending" && <label className="invitation-revoke-reason">Revocation reason<input minLength={10} maxLength={2000} value={revokeReasons[invitation.invitation_id] ?? ""} onChange={event => setRevokeReasons(current => ({ ...current, [invitation.invitation_id]: event.target.value }))} placeholder="Explain why this invitation is revoked"/></label>
-          {invitation.status === "pending" && <button type="button" className="invitation-revoke-button" disabled={busy || actionId === invitation.invitation_id || (revokeReasons[invitation.invitation_id] ?? "").trim().length < 10} onClick={() => void invitationAction(invitation, "revoke")}>Revoke invitation</button>}
-        </div>}
+        {(invitation.status === "pending" || invitation.status === "expired") ? (
+          <div className="invitation-actions">
+            <label>
+              Replacement validity
+              <select
+                value={resendExpiry[invitation.invitation_id] ?? 72}
+                onChange={event => setResendExpiry(current => ({
+                  ...current,
+                  [invitation.invitation_id]: Number(event.target.value),
+                }))}
+              >
+                <option value={24}>24 hours</option>
+                <option value={48}>48 hours</option>
+                <option value={72}>72 hours</option>
+                <option value={120}>5 days</option>
+                <option value={168}>7 days</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              disabled={busy || actionId === invitation.invitation_id || invitation.resend_count >= 5}
+              onClick={() => void invitationAction(invitation, "resend")}
+            >
+              {actionId === invitation.invitation_id
+                ? "Working…"
+                : invitation.status === "expired"
+                  ? "Reissue invitation"
+                  : "Replace token"}
+            </button>
+            {invitation.status === "pending" && (
+              <label className="invitation-revoke-reason">
+                Revocation reason
+                <input
+                  minLength={10}
+                  maxLength={2000}
+                  value={revokeReasons[invitation.invitation_id] ?? ""}
+                  onChange={event => setRevokeReasons(current => ({
+                    ...current,
+                    [invitation.invitation_id]: event.target.value,
+                  }))}
+                  placeholder="Explain why this invitation is revoked"
+                />
+              </label>
+            )}
+            {invitation.status === "pending" && (
+              <button
+                type="button"
+                className="invitation-revoke-button"
+                disabled={
+                  busy
+                  || actionId === invitation.invitation_id
+                  || (revokeReasons[invitation.invitation_id] ?? "").trim().length < 10
+                }
+                onClick={() => void invitationAction(invitation, "revoke")}
+              >
+                Revoke invitation
+              </button>
+            )}
+          </div>
+        ) : null}
       </article>)}
     </div>
     <div className="reviewer-pagination" aria-label="Invitation pages">
       <span>{cursorStack.length + 1} · {page.invitations.length} invitations</span>
-      <div><button type="button" disabled={busy || cursorStack.length === 0} onClick={() => { const previous = cursorStack[cursorStack.length - 1] ?? null; setCursorStack(current => current.slice(0, -1)); setCursor(previous); }}>Previous</button><button type="button" disabled={busy || !page.has_more || !page.next_before_created_at} onClick={() => { if (page.next_before_created_at) { setCursorStack(current => [...current, cursor]); setCursor(page.next_before_created_at); } }}>Next</button></div>
+      <div><button type="button" disabled={busy || cursorStack.length === 0} onClick={() => { const previous = cursorStack[cursorStack.length - 1] ?? null; setCursorStack(current => current.slice(0, -1)); setCursor(previous); }}>Previous</button><button type="button" disabled={busy || !page.has_more || !page.next_before_created_at} onClick={() => { if (page.next_before_created_at) { const nextCursor = cursor; setCursorStack(current => nextCursor ? [...current, nextCursor] : current); setCursor(page.next_before_created_at); } }}>Next</button></div>
     </div>
   </section>;
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Download, Map, Search, ShieldCheck } from "lucide-react";
+import { AlertCircle, Map as MapIcon, Search, ShieldCheck } from "lucide-react";
 
 type Position = [number, number];
 type PolygonGeometry = { type: "Polygon"; coordinates: Position[][] };
@@ -117,7 +117,7 @@ export default function WardProfiles() {
   }, [boundary, screening]);
 
   const recordsByArea = useMemo(() => {
-    const records = new Map<string, ScreeningRecord>();
+    const records = new globalThis.Map<string, ScreeningRecord>();
     for (const record of screening?.records ?? []) {
       const identifier = record[screening?.area_id_field ?? ""];
       if (typeof identifier === "string") records.set(identifier, record);
@@ -132,10 +132,10 @@ export default function WardProfiles() {
 
   if (failed) return <section className="panel ward-state"><AlertCircle size={20}/><h2>Spatial service unavailable</h2><p>Ward records were not loaded. No ward indicators are inferred.</p></section>;
   if (!boundary) return <section className="panel ward-state">Loading validated ward boundary…</section>;
-  if (boundary.status !== "available" || !boundary.geojson) return <section className="panel ward-state"><Map size={22}/><h2>Ward geometry is not ready</h2><p>{boundary.validation_note}</p><span className="ward-authority-note">{boundary.authority_note}</span></section>;
+  if (boundary.status !== "available" || !boundary.geojson) return <section className="panel ward-state"><MapIcon size={22}/><h2>Ward geometry is not ready</h2><p>{boundary.validation_note}</p><span className="ward-authority-note">{boundary.authority_note}</span></section>;
 
   return <section className="panel ward-workspace">
-    <div className="ward-workspace-heading"><div><h2>Source-area inventory</h2><p>Source attributes and validated analytical screening records. Unavailable indicators remain blank.</p></div><span className="ward-count"><Map size={14}/>{wards.length} source features</span></div>
+    <div className="ward-workspace-heading"><div><h2>Source-area inventory</h2><p>Source attributes and validated analytical screening records. Unavailable indicators remain blank.</p></div><span className="ward-count"><MapIcon size={14}/>{wards.length} source features</span></div>
     <div className={screening ? "ward-analytics-note ward-analytics-note--available" : "ward-analytics-note"}>
       <ShieldCheck size={15}/>
       <span>{screening

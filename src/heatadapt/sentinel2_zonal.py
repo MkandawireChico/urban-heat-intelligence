@@ -12,9 +12,9 @@ from typing import Any
 
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
+from pyproj import Transformer
 from rasterio.features import geometry_mask  # type: ignore[import-untyped]
 from rasterio.mask import mask as raster_mask  # type: ignore[import-untyped]
-from pyproj import Transformer
 from shapely.geometry import shape
 from shapely.ops import transform as transform_geometry
 
@@ -70,10 +70,15 @@ def compile_sentinel2_planning_area_ndvi(
         raise ValueError("Planning-area checksum does not match its sidecar")
     if boundary_meta.get("planning_areas", {}).get("output_sha256") != areas_hash:
         raise ValueError("Planning-area output checksum is not registered in the boundary metadata")
-    if boundary_meta.get("status") != "provisional_for_pipeline_development_and_initial_city_wide_screening":
+    if (
+        boundary_meta.get("status")
+        != "provisional_for_pipeline_development_and_initial_city_wide_screening"
+    ):
         raise ValueError("Boundary is not the declared provisional boundary")
     area_doc = json.loads(areas_path.read_text(encoding="utf-8"))
-    if area_doc.get("type") != "FeatureCollection" or not isinstance(area_doc.get("features"), list):
+    if area_doc.get("type") != "FeatureCollection" or not isinstance(
+        area_doc.get("features"), list
+    ):
         raise ValueError("Planning-area input must be a GeoJSON FeatureCollection")
 
     output_records: list[dict[str, Any]] = []
@@ -86,7 +91,9 @@ def compile_sentinel2_planning_area_ndvi(
         for index, feature in enumerate(area_doc["features"]):
             properties = feature.get("properties")
             geometry_doc = feature.get("geometry")
-            if not isinstance(properties, dict) or not isinstance(properties.get(area_id_field), (str, int)):
+            if not isinstance(properties, dict) or not isinstance(
+                properties.get(area_id_field), (str, int)
+            ):
                 raise ValueError(f"Planning-area feature {index + 1} lacks {area_id_field}")
             area_id = str(properties[area_id_field]).strip()
             if not area_id:
@@ -94,7 +101,11 @@ def compile_sentinel2_planning_area_ndvi(
             if not isinstance(geometry_doc, dict):
                 raise ValueError(f"Planning-area feature {index + 1} has no geometry")
             geometry = shape(geometry_doc)
-            if geometry.is_empty or not geometry.is_valid or geometry.geom_type not in {"Polygon", "MultiPolygon"}:
+            if (
+                geometry.is_empty
+                or not geometry.is_valid
+                or geometry.geom_type not in {"Polygon", "MultiPolygon"}
+            ):
                 raise ValueError(f"Planning-area feature {index + 1} has invalid polygon geometry")
             source_crs = area_meta.get("processing", {}).get("output_crs")
             if not isinstance(source_crs, str) or not source_crs:
@@ -103,33 +114,46 @@ def compile_sentinel2_planning_area_ndvi(
             projected = transform_geometry(transformer.transform, geometry)
             try:
                 values, window_transform = raster_mask(
-                    raster, [projected.__geo_interface__], crop=True,
-                    all_touched=False, filled=False,
+                    raster,
+                    [projected.__geo_interface__],
+                    crop=True,
+                    all_touched=False,
+                    filled=False,
                 )
                 inside = geometry_mask(
-                    [projected.__geo_interface__], out_shape=values[0].shape,
-                    transform=window_transform, invert=True, all_touched=False,
+                    [projected.__geo_interface__],
+                    out_shape=values[0].shape,
+                    transform=window_transform,
+                    invert=True,
+                    all_touched=False,
                 )
             except ValueError:
                 values = np.ma.masked_all((1, 0, 0), dtype=np.float32)
                 inside = np.zeros((0, 0), dtype=bool)
             data = np.asarray(values[0].data, dtype=np.float64)
-            valid = inside & ~np.ma.getmaskarray(values[0]) & np.isfinite(data) & (data != raster.nodata)
+            valid = (
+                inside
+                & ~np.ma.getmaskarray(values[0])
+                & np.isfinite(data)
+                & (data != raster.nodata)
+            )
             total = int(inside.sum())
             sample = data[valid]
             count = int(sample.size)
-            output_records.append({
-                area_id_field: area_id,
-                "ndvi_mean": float(sample.mean()) if count else None,
-                "ndvi_median": float(np.median(sample)) if count else None,
-                "ndvi_p10": float(np.percentile(sample, 10)) if count else None,
-                "ndvi_p90": float(np.percentile(sample, 90)) if count else None,
-                "valid_pixel_count": count,
-                "polygon_pixel_count": total,
-                "valid_pixel_fraction": count / total if total else None,
-                "status": "review_required" if count else "no_valid_ndvi_pixels",
-                "interpretation": "spectral_vegetation_greenness_not_canopy_or_cooling",
-            })
+            output_records.append(
+                {
+                    area_id_field: area_id,
+                    "ndvi_mean": float(sample.mean()) if count else None,
+                    "ndvi_median": float(np.median(sample)) if count else None,
+                    "ndvi_p10": float(np.percentile(sample, 10)) if count else None,
+                    "ndvi_p90": float(np.percentile(sample, 90)) if count else None,
+                    "valid_pixel_count": count,
+                    "polygon_pixel_count": total,
+                    "valid_pixel_fraction": count / total if total else None,
+                    "status": "review_required" if count else "no_valid_ndvi_pixels",
+                    "interpretation": "spectral_vegetation_greenness_not_canopy_or_cooling",
+                }
+            )
     identifiers = [row[area_id_field] for row in output_records]
     if len(identifiers) != len(set(identifiers)):
         raise ValueError("Planning-area identifiers must be unique")
@@ -160,16 +184,33 @@ def compile_sentinel2_planning_area_ndvi(
         },
         "records": output_records,
         "limitations": [
-            "NDVI describes spectral vegetation greenness, not canopy cover, species, biomass, shade or cooling.",
-            "Planning-area polygons inherit the provisional 2018 World Bank geography and are not confirmed current wards.",
-            "A zero valid-pixel count means no valid raster pixels intersected the polygon, not zero vegetation.",
-            "NDVI is not land-cover classification, land-surface temperature, air temperature or personal heat exposure.",
-            "Single-scene summaries are not seasonal averages and require visual and scientific review.",
+            (
+                "NDVI describes spectral vegetation greenness, not canopy cover, "
+                "species, biomass, shade or cooling."
+            ),
+            (
+                "Planning-area polygons inherit the provisional 2018 World Bank "
+                "geography and are not confirmed current wards."
+            ),
+            (
+                "A zero valid-pixel count means no valid raster pixels intersected "
+                "the polygon, not zero vegetation."
+            ),
+            (
+                "NDVI is not land-cover classification, land-surface temperature, "
+                "air temperature or personal heat exposure."
+            ),
+            (
+                "Single-scene summaries are not seasonal averages and require "
+                "visual and scientific review."
+            ),
         ],
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_suffix(output.suffix + ".tmp")
-    temporary.write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+    temporary.write_text(
+        json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
+    )
     temporary.replace(output)
     return report
 
@@ -186,13 +227,23 @@ def main() -> int:
     args = parser.parse_args()
     try:
         result = compile_sentinel2_planning_area_ndvi(
-            args.ndvi, args.ndvi_report, args.planning_areas, args.boundary, args.output,
-            area_id_field=args.area_id_field, force=args.force,
+            args.ndvi,
+            args.ndvi_report,
+            args.planning_areas,
+            args.boundary,
+            args.output,
+            area_id_field=args.area_id_field,
+            force=args.force,
         )
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"Sentinel-2 zonal NDVI compilation failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({"success": True, "area_count": result["area_count"], "status": result["status"]}, indent=2))
+    print(
+        json.dumps(
+            {"success": True, "area_count": result["area_count"], "status": result["status"]},
+            indent=2,
+        )
+    )
     return 0
 
 

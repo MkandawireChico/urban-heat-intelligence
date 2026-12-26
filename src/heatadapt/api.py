@@ -1229,6 +1229,58 @@ def get_analytical_screening_path() -> Path:
     )
 
 
+def get_integrated_dataset_path() -> Path:
+    """Resolve the canonical 26-area integrated dataset JSON."""
+    configured = os.getenv("HEATADAPT_INTEGRATED_DATASET_PATH")
+    return (
+        Path(configured).expanduser()
+        if configured
+        else PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "blantyre_26_area_integrated_dataset.json"
+    )
+
+
+def get_indicator_profile_path() -> Path:
+    configured = os.getenv("HEATADAPT_INDICATOR_PROFILE_PATH")
+    return (
+        Path(configured).expanduser()
+        if configured
+        else PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "indicators"
+        / "indicator_profile.json"
+    )
+
+
+def get_indicator_review_path() -> Path:
+    configured = os.getenv("HEATADAPT_INDICATOR_REVIEW_PATH")
+    return (
+        Path(configured).expanduser()
+        if configured
+        else PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "indicators"
+        / "indicator_review_report.json"
+    )
+
+
+def get_indicator_readiness_path() -> Path:
+    configured = os.getenv("HEATADAPT_INDICATOR_READINESS_PATH")
+    return (
+        Path(configured).expanduser()
+        if configured
+        else PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "indicators"
+        / "analytical_readiness.json"
+    )
+
+
 def _file_sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -1265,6 +1317,306 @@ def get_analytical_screening() -> AnalyticalScreeningResponse:
             detail="Published screening report uses a different boundary version",
         )
     return report
+
+
+def get_integrated_dataset() -> dict[str, Any]:
+    """Return the canonical 26-area integrated analytical dataset."""
+    path = get_integrated_dataset_path()
+    boundary_path = get_boundary_path()
+    if not path.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="No canonical integrated planning-area dataset is published",
+        )
+    if not boundary_path.is_file():
+        raise HTTPException(
+            status_code=503,
+            detail="Active boundary unavailable for integrated dataset validation",
+        )
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(
+            status_code=422,
+            detail="Integrated planning-area dataset failed JSON validation",
+        ) from error
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="Integrated dataset must be a JSON object")
+    if payload.get("record_type") != "blantyre_planning_area_integrated_dataset":
+        raise HTTPException(status_code=422, detail="Unsupported integrated dataset record type")
+    if payload.get("area_id_field") != "ID_" or payload.get("area_count") != 26:
+        raise HTTPException(status_code=422, detail="Integrated dataset must contain 26 ID_ records")
+    records = payload.get("records")
+    if not isinstance(records, list) or len(records) != 26:
+        raise HTTPException(status_code=422, detail="Integrated dataset record count is invalid")
+    identifiers = [row.get("ID_") for row in records if isinstance(row, dict)]
+    if (
+        any(not isinstance(identifier, str) or not identifier.strip() for identifier in identifiers)
+        or len(identifiers) != 26
+        or len(set(identifiers)) != 26
+    ):
+        raise HTTPException(status_code=422, detail="Integrated dataset IDs are missing or duplicated")
+    if payload.get("overall_status") != "review_required":
+        raise HTTPException(status_code=422, detail="Integrated dataset has an unsupported overall status")
+
+    for row in records:
+        if not isinstance(row, dict):
+            raise HTTPException(status_code=422, detail="Integrated dataset contains an invalid record")
+        for key, value in row.items():
+            if isinstance(value, bool):
+                continue
+            if isinstance(value, (int, float)) and (
+                not math.isfinite(value)
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Integrated dataset contains a non-finite numeric value: {key}",
+                )
+            if isinstance(value, dict):
+                for nested_key, nested_value in value.items():
+                    if isinstance(nested_value, (int, float)) and not math.isfinite(nested_value):
+                        raise HTTPException(
+                            status_code=422,
+                            detail=(
+                                "Integrated dataset contains a non-finite nested "
+                                f"numeric value: {key}.{nested_key}"
+                            ),
+                        )
+
+    csv_path = path.with_suffix(".csv")
+    if csv_path.is_file():
+        try:
+            with csv_path.open(newline="", encoding="utf-8") as stream:
+                csv_rows = list(csv.DictReader(stream))
+        except (OSError, csv.Error) as error:
+            raise HTTPException(
+                status_code=422,
+                detail="Integrated dataset CSV failed validation",
+            ) from error
+        csv_ids = [row.get("ID_") for row in csv_rows]
+        if (
+            len(csv_rows) != 26
+            or len(csv_ids) != len(set(csv_ids))
+            or set(csv_ids) != set(identifiers)
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Integrated JSON and CSV planning-area IDs do not reconcile",
+            )
+
+    public_sources: dict[str, Any] = {}
+    sources = payload.get("sources")
+    if isinstance(sources, dict):
+        for name, source in sources.items():
+            if not isinstance(source, dict):
+                continue
+            source_path = source.get("path")
+            source_sha256 = source.get("sha256")
+            if (
+                isinstance(source_path, str)
+                and source_path
+                and isinstance(source_sha256, str)
+                and re.fullmatch(r"[a-f0-9]{64}", source_sha256)
+            ):
+                resolved_source = PROJECT_ROOT / source_path
+                if not resolved_source.is_file():
+                    raise HTTPException(
+                        status_code=503,
+                        detail=f"Integrated source file is unavailable: {name}",
+                    )
+                if _file_sha256(resolved_source) != source_sha256:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Integrated source checksum mismatch: {name}",
+                    )
+            public_sources[str(name)] = {
+                "sha256": source.get("sha256"),
+                "metadata": source.get("metadata"),
+            }
+    response = dict(payload)
+    response["sources"] = public_sources
+    return response
+
+
+def get_integrated_planning_area(area_id: str) -> dict[str, Any]:
+    """Return one integrated planning-area record with an exact ID match."""
+    report = get_integrated_dataset()
+    clean_id = area_id.strip()
+    if not clean_id:
+        raise HTTPException(status_code=422, detail="Planning-area ID must not be blank")
+    matches = [
+        row for row in report["records"]
+        if isinstance(row, dict) and row.get("ID_") == clean_id
+    ]
+    if len(matches) != 1:
+        raise HTTPException(status_code=404, detail="Planning area not found")
+    return {
+        "record_type": "blantyre_integrated_planning_area_detail",
+        "schema_version": "1.0",
+        "area_id": clean_id,
+        "record": matches[0],
+        "overall_status": report["overall_status"],
+        "limitations": report["limitations"],
+        "sources": report["sources"],
+    }
+
+
+def get_indicator_profile() -> dict[str, Any]:
+    """Return the published indicator profile and preserve its checksum-bound structure."""
+    path = get_indicator_profile_path()
+    if not path.is_file():
+        raise HTTPException(status_code=503, detail="No indicator profile is published")
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Indicator profile failed JSON validation") from error
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="Indicator profile must be a JSON object")
+    if payload.get("record_type") != "multi_source_heat_vulnerability_profile":
+        raise HTTPException(status_code=422, detail="Unsupported indicator profile record type")
+    if payload.get("indicator_count") != 15 or not isinstance(payload.get("indicators"), list):
+        raise HTTPException(status_code=422, detail="Indicator profile must contain 15 indicators")
+    if payload.get("composite_score") is not None:
+        raise HTTPException(status_code=422, detail="Composite indicator scores are not permitted")
+    records = payload.get("records")
+    if not isinstance(records, list) or len(records) != 26:
+        raise HTTPException(status_code=422, detail="Indicator profile record count is invalid")
+    indicators = payload["indicators"]
+    indicator_ids = [item.get("indicator_id") for item in indicators if isinstance(item, dict)]
+    if (
+        len(indicator_ids) != 15
+        or len(set(indicator_ids)) != 15
+        or any(not isinstance(identifier, str) or not identifier.strip() for identifier in indicator_ids)
+    ):
+        raise HTTPException(status_code=422, detail="Indicator profile contains missing or duplicate indicators")
+    profile_ids = [
+        row.get(payload["boundary"]["id_field"])
+        for row in records
+        if isinstance(row, dict)
+    ]
+    if (
+        len(profile_ids) != 26
+        or len(set(profile_ids)) != 26
+        or any(not isinstance(identifier, str) or not identifier.strip() for identifier in profile_ids)
+    ):
+        raise HTTPException(status_code=422, detail="Indicator profile planning-area IDs are invalid")
+    boundary = payload.get("boundary")
+    if not isinstance(boundary, dict):
+        raise HTTPException(status_code=422, detail="Indicator profile boundary metadata is missing")
+    boundary_hash = boundary.get("sha256")
+    boundary_path = get_boundary_path()
+    if (
+        not isinstance(boundary_hash, str)
+        or not re.fullmatch(r"[a-f0-9]{64}", boundary_hash)
+        or not boundary_path.is_file()
+        or _file_sha256(boundary_path) != boundary_hash
+    ):
+        raise HTTPException(status_code=409, detail="Indicator profile uses a stale or invalid boundary")
+    for indicator in indicators:
+        source_sha256 = indicator.get("source_sha256")
+        if not isinstance(source_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", source_sha256):
+            raise HTTPException(status_code=422, detail="Indicator source checksum is invalid")
+        source_file = indicator.get("source_file")
+        if not isinstance(source_file, str) or not source_file.strip():
+            raise HTTPException(status_code=422, detail="Indicator source file is missing")
+        source_path = path.parent / source_file
+        if not source_path.is_file():
+            raise HTTPException(status_code=503, detail="Indicator source CSV is unavailable")
+        if _file_sha256(source_path) != source_sha256:
+            raise HTTPException(status_code=409, detail="Indicator source checksum mismatch")
+    return payload
+
+
+def get_indicator_review() -> dict[str, Any]:
+    """Return the published indicator review assessment."""
+    path = get_indicator_review_path()
+    if not path.is_file():
+        raise HTTPException(status_code=503, detail="No indicator review assessment is published")
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Indicator review failed JSON validation") from error
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="Indicator review must be a JSON object")
+    if payload.get("record_type") != "indicator_review_assessment":
+        raise HTTPException(status_code=422, detail="Unsupported indicator review record type")
+    if payload.get("indicator_count") != 15:
+        raise HTTPException(status_code=422, detail="Indicator review must contain 15 indicators")
+    review_items = payload.get("indicators")
+    if not isinstance(review_items, list) or len(review_items) != 15:
+        raise HTTPException(status_code=422, detail="Indicator review item count is invalid")
+    review_ids = [
+        item.get("indicator_id")
+        for item in review_items
+        if isinstance(item, dict)
+    ]
+    if len(review_ids) != 15 or len(set(review_ids)) != 15:
+        raise HTTPException(status_code=422, detail="Indicator review IDs are missing or duplicated")
+    allowed_statuses = {"approved_for_screening", "review_required", "rejected"}
+    if any(item.get("status") not in allowed_statuses for item in review_items):
+        raise HTTPException(status_code=422, detail="Indicator review contains an invalid status")
+    summary = payload.get("summary")
+    if not isinstance(summary, dict):
+        raise HTTPException(status_code=422, detail="Indicator review summary is missing")
+    if sum(summary.get(key, 0) for key in ("approved_for_screening", "review_required", "rejected")) != 15:
+        raise HTTPException(status_code=422, detail="Indicator review summary does not reconcile")
+    profile_path = get_indicator_profile_path()
+    if not profile_path.is_file():
+        raise HTTPException(status_code=503, detail="Indicator review profile snapshot is unavailable")
+    if payload.get("profile_sha256") != _file_sha256(profile_path):
+        raise HTTPException(status_code=409, detail="Indicator review is not bound to the published profile")
+    return payload
+
+
+def get_indicator_readiness() -> dict[str, Any]:
+    """Return the published categorical indicator analytical-readiness report."""
+    path = get_indicator_readiness_path()
+    if not path.is_file():
+        raise HTTPException(status_code=503, detail="No indicator analytical-readiness report is published")
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Indicator readiness failed JSON validation") from error
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="Indicator readiness must be a JSON object")
+    if payload.get("record_type") != "blantyre_indicator_analytical_readiness":
+        raise HTTPException(status_code=422, detail="Unsupported indicator readiness record type")
+    if payload.get("indicator_count") != 15 or payload.get("area_count") != 26:
+        raise HTTPException(status_code=422, detail="Indicator readiness counts are invalid")
+    audit_items = payload.get("indicators")
+    if not isinstance(audit_items, list) or len(audit_items) != 15:
+        raise HTTPException(status_code=422, detail="Indicator readiness audit item count is invalid")
+    audit_ids = [
+        item.get("indicator_id")
+        for item in audit_items
+        if isinstance(item, dict)
+    ]
+    if len(audit_ids) != 15 or len(set(audit_ids)) != 15:
+        raise HTTPException(status_code=422, detail="Indicator readiness IDs are missing or duplicated")
+    if payload.get("status") != "review_required":
+        raise HTTPException(status_code=422, detail="Indicator readiness has an unsupported overall status")
+    provenance = payload.get("provenance")
+    if not isinstance(provenance, dict):
+        raise HTTPException(status_code=422, detail="Indicator readiness provenance is missing")
+    profile_path = get_indicator_profile_path()
+    review_path = get_indicator_review_path()
+    integrated_path = get_integrated_dataset_path()
+    boundary_path = get_boundary_path()
+    expected = {
+        "profile_sha256": profile_path,
+        "review_sha256": review_path,
+        "integrated_csv_sha256": integrated_path.with_suffix(".csv"),
+        "boundary_sha256": boundary_path,
+    }
+    for key, source_path in expected.items():
+        value = provenance.get(key)
+        if not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value):
+            raise HTTPException(status_code=422, detail=f"Indicator readiness provenance is invalid: {key}")
+        if not source_path.is_file():
+            raise HTTPException(status_code=503, detail=f"Indicator readiness source unavailable: {key}")
+        if _file_sha256(source_path) != value:
+            raise HTTPException(status_code=409, detail=f"Indicator readiness checksum mismatch: {key}")
+    return payload
 
 
 class OSMAreaIndicatorsResponse(BaseModel):
@@ -3787,8 +4139,7 @@ async def intake_geojson(
             prefix=".manifest-", suffix=".tmp", delete=False
         ) as handle:
             temporary_manifest = Path(handle.name)
-            handle.write(json.dumps(manifest, indent=2) + "
-")
+            handle.write(json.dumps(manifest, indent=2) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
         with metadata_path.open("x", encoding="utf-8") as handle:
@@ -4696,6 +5047,88 @@ def evidence() -> EvidenceRegisterResponse:
 def boundary() -> BoundaryResponse:
     """Return Blantyre ward geometry only after structural validation."""
     return get_boundary()
+
+
+@app.get("/api/v1/integrated-dataset", tags=["integrated"])
+def integrated_dataset() -> dict[str, Any]:
+    """Return the canonical 26-area cross-source analytical dataset."""
+    return get_integrated_dataset()
+
+
+@app.get("/api/v1/planning-areas/{area_id}", tags=["integrated"])
+def integrated_planning_area(area_id: str) -> dict[str, Any]:
+    """Return one exact planning-area record from the integrated dataset."""
+    return get_integrated_planning_area(area_id)
+
+
+@app.get("/api/v1/indicator-catalogue", tags=["indicators"])
+def indicator_catalogue() -> dict[str, Any]:
+    """Return the 15 registered indicator definitions and review statuses."""
+    profile = get_indicator_profile()
+    review = get_indicator_review()
+    review_by_id = {
+        item["indicator_id"]: item
+        for item in review["indicators"]
+        if isinstance(item, dict)
+    }
+    return {
+        "record_type": "blantyre_indicator_catalogue",
+        "schema_version": "1.0",
+        "area_count": profile["boundary"]["area_count"],
+        "indicator_count": profile["indicator_count"],
+        "overall_review_status": review["status"],
+        "indicators": [
+            {
+                **indicator,
+                "review_status": (
+                    review_by_id.get(indicator["indicator_id"], {}).get("status")
+                    or "review_required"
+                ),
+            }
+            for indicator in profile["indicators"]
+        ],
+        "limitations": profile["limitations"],
+    }
+
+
+@app.get("/api/v1/indicator-review", tags=["indicators"])
+def indicator_review() -> dict[str, Any]:
+    """Return the evidence-gated indicator review assessment."""
+    return get_indicator_review()
+
+
+@app.get("/api/v1/indicator-readiness", tags=["indicators"])
+def indicator_readiness() -> dict[str, Any]:
+    """Return analytical readiness and comparison eligibility."""
+    return get_indicator_readiness()
+
+
+@app.get("/api/v1/integrated-dataset.csv", tags=["integrated"])
+def download_integrated_dataset_csv() -> Response:
+    """Export the validated integrated planning-area CSV."""
+    report = get_integrated_dataset()
+    buffer = io.StringIO(newline="")
+    records = report["records"]
+    fields = list(records[0].keys()) if records else ["ID_"]
+    writer = csv.DictWriter(buffer, fieldnames=fields, extrasaction="raise")
+    writer.writeheader()
+    for row in records:
+        writer.writerow({
+            key: json.dumps(value, sort_keys=True)
+            if isinstance(value, (dict, list))
+            else value
+            for key, value in row.items()
+        })
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="blantyre_26_area_integrated_dataset.csv"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "X-Integrated-Status": "review_required",
+        },
+    )
 
 
 @app.get(

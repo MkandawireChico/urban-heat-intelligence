@@ -1,0 +1,37 @@
+{
+  "attribution": "World Bank. Malawi City Extents. Blantyre City shapefile, last updated 24 February 2018. Licensed under CC BY 4.0.",
+  "limitations": [
+    "The source archive was last updated in 2018 and is not confirmed as the current legal or planning boundary.",
+    "The source contains 26 polygons; correspondence with the 23 NSO 2018 census wards is unresolved.",
+    "The city outline is a dissolve of the 26 polygons, not a separately supplied official city boundary.",
+    "Do not join NSO ward population to the source polygons without a reviewed crosswalk.",
+    "Do not publish policy-facing ward rankings from this boundary."
+  ],
+  "planning_areas": {
+    "feature_count": 26,
+    "metadata_path": "data/boundaries/processed/blantyre_wards_2018.geojson.json",
+    "output_path": "data/boundaries/processed/blantyre_wards_2018.geojson",
+    "output_sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291"
+  },
+  "processing": {
+    "area_km2_equal_area_epsg6933": 236.2877,
+    "feature_count": 1,
+    "geometry_type": "Polygon",
+    "method": "Dissolved union of all source ward polygons",
+    "output_crs": "EPSG:4326",
+    "output_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73"
+  },
+  "record_type": "provisional_city_boundary_preparation",
+  "retrieved_at_utc": "2026-12-23T16:18:12.067625+00:00",
+  "source": {
+    "archive_sha256": "8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7",
+    "dataset": "Malawi City Extents, dataset 0042046",
+    "feature_count": 26,
+    "layer": "MWI_BlantyreCity",
+    "licence": "CC BY 4.0",
+    "provider": "World Bank Data Catalog",
+    "source_crs": "EPSG:32736",
+    "url": "https://datacatalogfiles.worldbank.org/ddh-published/0042046/1/DR0052566/mwi_blantyrecity.zip"
+  },
+  "status": "provisional_for_pipeline_development_and_initial_city_wide_screening"
+}

@@ -13,9 +13,16 @@ from heatadapt.sentinel2_processing import OUTPUT_NODATA, process_sentinel2_ndvi
 def _write_band(path, values, *, dtype="uint16", transform=None):
     array = np.asarray(values, dtype=dtype)
     with rasterio.open(
-        path, "w", driver="GTiff", height=array.shape[0], width=array.shape[1],
-        count=1, dtype=dtype, crs="EPSG:32736",
-        transform=transform or from_origin(35, -15, 10, 10), nodata=0 if dtype != "uint8" else 0,
+        path,
+        "w",
+        driver="GTiff",
+        height=array.shape[0],
+        width=array.shape[1],
+        count=1,
+        dtype=dtype,
+        crs="EPSG:32736",
+        transform=transform or from_origin(35, -15, 10, 10),
+        nodata=0 if dtype != "uint8" else 0,
     ) as dataset:
         dataset.write(array, 1)
 
@@ -32,7 +39,8 @@ def _scene(tmp_path, *, red_offset=0.0, nir_offset=0.0):
     _write_band(scene_dir / "scene_classification_scl.tif", [[4, 9], [6, 3]], dtype="uint8")
     assets = {}
     for key, filename in (
-        ("B04", "red_b04.tif"), ("B08", "nir_b08.tif"),
+        ("B04", "red_b04.tif"),
+        ("B08", "nir_b08.tif"),
         ("SCL", "scene_classification_scl.tif"),
     ):
         path = scene_dir / filename
@@ -54,7 +62,7 @@ def test_sentinel2_ndvi_uses_red_nir_and_masks_scl_cloud_shadow(tmp_path):
 
     with rasterio.open(output) as dataset:
         result = dataset.read(1)
-        assert dataset.tags()["quantity"] == "sentinel2_ndvi"
+        assert dataset.tags(1)["quantity"] == "sentinel2_ndvi"
     assert np.isclose(result[0, 0], 0.5)
     assert result[0, 1] == OUTPUT_NODATA
     assert result[1, 0] == 0.5

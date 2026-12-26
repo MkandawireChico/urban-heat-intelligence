@@ -22,6 +22,8 @@ from urllib.request import Request, urlopen
 DEFAULT_ENDPOINT = "https://overpass-api.de/api/interpreter"
 USER_AGENT = "UrbanHeatIntelligence/1.0 (Blantyre research data acquisition)"
 MAX_RESPONSE_BYTES = 100 * 1024 * 1024
+BATCH_COLUMNS = 4
+BATCH_ROWS = 4
 
 
 def _sha256(path: Path) -> str:
@@ -66,23 +68,51 @@ def _build_query(
     timeout_seconds: int,
 ) -> str:
     south, west, north, east = bounds
-    padding = 0.01
     bbox = ",".join(
         f"{value:.7f}"
-        for value in (south - padding, west - padding, north + padding, east + padding)
+        for value in (south, west, north, east)
+    )
+    amenity_values = (
+        "hospital|clinic|doctors|health_centre|school|college|university"
     )
     return (
         f"[out:json][timeout:{timeout_seconds}];\n"
         "(\n"
         f'  way["building"]({bbox});\n'
         f'  way["highway"]({bbox});\n'
-        f'  way["amenity"]({bbox});\n'
-        f'  node["amenity"]({bbox});\n'
-        f'  way["landuse"]({bbox});\n'
-        f'  way["natural"]({bbox});\n'
+        f'  way["amenity"~"^({amenity_values})$"]({bbox});\n'
+        f'  node["amenity"~"^({amenity_values})$"]({bbox});\n'
+        f'  way["healthcare"]({bbox});\n'
+        f'  node["healthcare"]({bbox});\n'
+        f'  way["leisure"~"^(park|garden|recreation_ground)$"]({bbox});\n'
+        f'  way["landuse"~"^(grass|forest|meadow|reservoir|basin)$"]({bbox});\n'
+        f'  way["natural"~"^(wood|grassland|meadow|water|wetland)$"]({bbox});\n'
+        f'  way["waterway"~"^(river|stream|canal)$"]({bbox});\n'
         ");\n"
         "out geom;"
     )
+
+
+def _build_batch_queries(
+    bounds: tuple[float, float, float, float],
+    *,
+    timeout_seconds: int,
+) -> list[str]:
+    south, west, north, east = bounds
+    latitude_step = (north - south) / BATCH_ROWS
+    longitude_step = (east - west) / BATCH_COLUMNS
+    queries: list[str] = []
+    for row in range(BATCH_ROWS):
+        batch_south = south + row * latitude_step
+        batch_north = south + (row + 1) * latitude_step
+        for column in range(BATCH_COLUMNS):
+            batch_west = west + column * longitude_step
+            batch_east = west + (column + 1) * longitude_step
+            queries.append(_build_query(
+                (batch_south, batch_west, batch_north, batch_east),
+                timeout_seconds=timeout_seconds,
+            ))
+    return queries
 
 
 def _request_overpass(
@@ -195,7 +225,16 @@ def _normalise_elements(
         if clipped.is_empty:
             continue
         categories = [
-            key for key in ("building", "highway", "amenity", "landuse", "natural")
+            key for key in (
+                "building",
+                "highway",
+                "amenity",
+                "healthcare",
+                "leisure",
+                "landuse",
+                "natural",
+                "waterway",
+            )
             if key in tags
         ]
         if not categories:
@@ -272,14 +311,65 @@ def acquire_osm_context(
     boundary_hash = _sha256(boundary_file)
     if processing.get("output_sha256") != boundary_hash:
         raise ValueError("Boundary GeoJSON checksum does not match its metadata sidecar")
-    query = _build_query(bounds, timeout_seconds=timeout_seconds)
-    response = _request_overpass(endpoint, query, timeout_seconds=timeout_seconds)
+    queries = _build_batch_queries(bounds, timeout_seconds=timeout_seconds)
+    batch_elements: list[dict[str, Any]] = []
+    batch_results: list[dict[str, Any]] = []
+    osm_timestamps: list[str] = []
+    output.parent.mkdir(parents=True, exist_ok=True)
+    batch_temporaries: list[Path] = []
+    try:
+        for batch_index, query in enumerate(queries, start=1):
+            response = _request_overpass(
+                endpoint,
+                query,
+                timeout_seconds=timeout_seconds,
+            )
+            if not isinstance(response.get("elements"), list):
+                raise ValueError(
+                    f"Overpass batch {batch_index} does not contain an elements array"
+                )
+            batch_temporary = output.parent / (
+                f".{output.name}.osm_batch_{batch_index:02d}.tmp.json"
+            )
+            batch_temporaries.append(batch_temporary)
+            batch_temporary.write_text(
+                json.dumps(response, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+            validated = json.loads(batch_temporary.read_text(encoding="utf-8"))
+            if (
+                not isinstance(validated, dict)
+                or not isinstance(validated.get("elements"), list)
+            ):
+                raise ValueError(
+                    f"Overpass batch {batch_index} failed temporary JSON validation"
+                )
+            elements = validated["elements"]
+            batch_elements.extend(elements)
+            osm_base = validated.get("osm3s")
+            osm_timestamp = (
+                osm_base.get("timestamp_osm_base")
+                if isinstance(osm_base, dict)
+                else None
+            )
+            if isinstance(osm_timestamp, str):
+                osm_timestamps.append(osm_timestamp)
+            batch_results.append({
+                "batch": batch_index,
+                "elements_received": len(elements),
+                "temporary_sha256": _sha256(batch_temporary),
+            })
+    except Exception:
+        for batch_temporary in batch_temporaries:
+            batch_temporary.unlink(missing_ok=True)
+        raise
+    for batch_temporary in batch_temporaries:
+        batch_temporary.unlink(missing_ok=True)
     features, category_counts, skipped = _normalise_elements(
-        response["elements"],
+        batch_elements,
         boundary,
     )
-    osm_base = response.get("osm3s")
-    osm_timestamp = osm_base.get("timestamp_osm_base") if isinstance(osm_base, dict) else None
+    osm_timestamp = osm_timestamps[0] if osm_timestamps else None
     collection = {
         "type": "FeatureCollection",
         "name": "Blantyre OpenStreetMap contextual extract",
@@ -304,18 +394,30 @@ def acquire_osm_context(
                 "licence": "Open Database License (ODbL)",
                 "endpoint": endpoint,
                 "osm_base_timestamp": osm_timestamp,
-                "query_categories": ["building", "highway", "amenity", "landuse", "natural"],
+                "query_categories": [
+                    "building",
+                    "highway",
+                    "amenity",
+                    "healthcare",
+                    "leisure",
+                    "landuse",
+                    "natural",
+                    "waterway",
+                ],
                 "boundary_file": boundary_file.name,
                 "boundary_sha256": boundary_hash,
                 "boundary_status": "provisional_not_authoritative",
                 "bbox_south_west_north_east": list(bounds),
-                "query_bbox_padding_degrees": 0.01,
+                "query_bbox_padding_degrees": 0.0,
+                "acquisition_method": "16 spatial batches",
+                "batch_count": len(queries),
             },
             "results": {
-                "elements_received": len(response["elements"]),
+                "elements_received": len(batch_elements),
                 "features_written": len(features),
                 "malformed_or_unsupported_elements_skipped": skipped,
                 "category_feature_counts": dict(sorted(category_counts.items())),
+                "batches": batch_results,
                 "output_sha256": output_hash,
             },
             "limitations": [
@@ -336,8 +438,8 @@ def acquire_osm_context(
                     "geometries are not queried."
                 ),
                 (
-                    "The query uses a 0.01-degree padded bounding box before exact local "
-                    "clipping; long ways with no vertices in the query box might still be absent."
+                    "The query uses the exact study-boundary bounding box before exact local "
+                    "clipping; long ways without vertices in that box might still be absent."
                 ),
                 (
                     "Category counts overlap when a feature carries more than one queried "

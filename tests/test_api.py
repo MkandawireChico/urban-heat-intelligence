@@ -97,6 +97,166 @@ def test_project_endpoint_includes_scientific_notice() -> None:
     assert "land-surface temperature is not air temperature" in payload["scientific_notice"]
 
 
+def test_integrated_dataset_and_detail_endpoints() -> None:
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["record_type"] == "blantyre_planning_area_integrated_dataset"
+    assert payload["area_count"] == 26
+    assert payload["area_id_field"] == "ID_"
+    assert payload["overall_status"] == "review_required"
+    assert len(payload["records"]) == 26
+    identifiers = [record["ID_"] for record in payload["records"]]
+    assert len(set(identifiers)) == 26
+
+    detail = client.get("/api/v1/planning-areas/AFRMWI31531")
+    assert detail.status_code == 200
+    detail_payload = detail.json()
+    assert detail_payload["area_id"] == "AFRMWI31531"
+    assert detail_payload["record"]["ID_"] == "AFRMWI31531"
+
+    missing = client.get("/api/v1/planning-areas/NOT-A-PLANNING-AREA")
+    assert missing.status_code == 404
+
+
+def test_integrated_indicator_catalogue_and_readiness_endpoints() -> None:
+    catalogue = client.get("/api/v1/indicator-catalogue")
+    assert catalogue.status_code == 200
+    payload = catalogue.json()
+    assert payload["indicator_count"] == 15
+    assert payload["overall_review_status"] == "review_required"
+    assert len(payload["indicators"]) == 15
+    assert all(item["review_status"] == "review_required" for item in payload["indicators"])
+
+    review = client.get("/api/v1/indicator-review")
+    assert review.status_code == 200
+    review_payload = review.json()
+    assert review_payload["indicator_count"] == 15
+    assert review_payload["status"] == "review_required"
+    assert review_payload["summary"]["approved_for_screening"] == 0
+
+    readiness = client.get("/api/v1/indicator-readiness")
+    assert readiness.status_code == 200
+    readiness_payload = readiness.json()
+    assert readiness_payload["indicator_count"] == 15
+    assert readiness_payload["area_count"] == 26
+    assert readiness_payload["comparison_readiness"]["approved_comparisons"] == 0
+
+
+def test_integrated_dataset_csv_export() -> None:
+    response = client.get("/api/v1/integrated-dataset.csv")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "blantyre_26_area_integrated_dataset.csv" in response.headers["content-disposition"]
+
+
+def test_integrated_endpoints_are_public_without_auth() -> None:
+    for path in (
+        "/api/v1/integrated-dataset",
+        "/api/v1/indicator-catalogue",
+        "/api/v1/indicator-review",
+        "/api/v1/indicator-readiness",
+    ):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert "authorization" not in response.headers
+
+
+def test_integrated_dataset_missing_file_is_503(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv(
+        "HEATADAPT_INTEGRATED_DATASET_PATH",
+        str(tmp_path / "missing-integrated.json"),
+    )
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 503
+    assert "No canonical integrated" in response.json()["detail"]
+
+
+def test_integrated_dataset_malformed_json_is_422(monkeypatch, tmp_path) -> None:
+    path = tmp_path / "malformed.json"
+    path.write_text("{not json", encoding="utf-8")
+    monkeypatch.setenv("HEATADAPT_INTEGRATED_DATASET_PATH", str(path))
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 422
+    assert "failed JSON validation" in response.json()["detail"]
+
+
+def test_integrated_dataset_rejects_nonfinite_value(monkeypatch, tmp_path) -> None:
+    path = tmp_path / "integrated.json"
+    payload = json.loads(
+        __import__("pathlib").Path(
+            "data/processed/blantyre_26_area_integrated_dataset.json"
+        ).read_text()
+    )
+    payload["records"][0]["worldpop_population_estimate_people"] = float("inf")
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("HEATADAPT_INTEGRATED_DATASET_PATH", str(path))
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 422
+    assert "non-finite" in response.json()["detail"]
+
+
+def test_integrated_dataset_source_checksum_mismatch_is_409(monkeypatch, tmp_path) -> None:
+    path = tmp_path / "integrated.json"
+    payload = json.loads(
+        __import__("pathlib").Path(
+            "data/processed/blantyre_26_area_integrated_dataset.json"
+        ).read_text()
+    )
+    payload["sources"]["worldpop"]["sha256"] = "0" * 64
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("HEATADAPT_INTEGRATED_DATASET_PATH", str(path))
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 409
+    assert "checksum mismatch" in response.json()["detail"]
+
+
+def test_integrated_dataset_json_csv_id_mismatch_is_422(monkeypatch, tmp_path) -> None:
+    path = tmp_path / "integrated.json"
+    payload = json.loads(
+        __import__("pathlib").Path(
+            "data/processed/blantyre_26_area_integrated_dataset.json"
+        ).read_text()
+    )
+    csv_path = tmp_path / "integrated.csv"
+    csv_path.write_text("ID_\nUNKNOWN\n", encoding="utf-8")
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setenv("HEATADAPT_INTEGRATED_DATASET_PATH", str(path))
+    response = client.get("/api/v1/integrated-dataset")
+    assert response.status_code == 422
+    assert "JSON and CSV" in response.json()["detail"]
+
+
+def test_indicator_profile_missing_file_is_503(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv(
+        "HEATADAPT_INDICATOR_PROFILE_PATH",
+        str(tmp_path / "missing-profile.json"),
+    )
+    response = client.get("/api/v1/indicator-catalogue")
+    assert response.status_code == 503
+    assert "No indicator profile" in response.json()["detail"]
+
+
+def test_indicator_review_missing_file_is_503(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv(
+        "HEATADAPT_INDICATOR_REVIEW_PATH",
+        str(tmp_path / "missing-review.json"),
+    )
+    response = client.get("/api/v1/indicator-review")
+    assert response.status_code == 503
+    assert "No indicator review" in response.json()["detail"]
+
+
+def test_indicator_readiness_missing_file_is_503(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv(
+        "HEATADAPT_INDICATOR_READINESS_PATH",
+        str(tmp_path / "missing-readiness.json"),
+    )
+    response = client.get("/api/v1/indicator-readiness")
+    assert response.status_code == 503
+    assert "No indicator analytical-readiness" in response.json()["detail"]
+
+
 def test_dataset_catalogue_exposes_provenance_and_limits() -> None:
     response = client.get("/api/v1/datasets")
 

@@ -22,9 +22,9 @@ Satellite land-surface temperature is not the same as air temperature, indoor te
 
 ## Project status
 
-The platform foundation is deployed. The React + TypeScript frontend is live on Vercel, the FastAPI service is live on Render, the project metadata endpoint responds, and the configured PostgreSQL connection has passed a database health check. These checks confirm the deployment foundation, not end-to-end persistence or validated analytical results.
+The platform supports a local React + TypeScript frontend and FastAPI service. Package 3/4 delivery includes a 26-area integrated planning dataset, a 15-indicator registered profile, review and readiness reports, and a read-only integrated-indicator workspace. These outputs are exploratory and remain review-required. The project should not be presented as a validated heat-risk or vulnerability prediction system.
 
-The repository contains substantial data intake, geospatial processing, decision-support, evidence governance, equity, scenario, portfolio, decision-log and monitoring foundations. The World Bank Blantyre boundary remains provisional: its 26 polygons have not been reconciled to the 23 NSO 2018 census wards. No approved Blantyre Landsat composite, validated ward-level population result or evidence-based ward ranking is currently claimed. The next major milestones are boundary reconciliation, Landsat and WorldPop acquisition, file-level quality review, reproducible spatial outputs, and full API/database workflow testing.
+The repository contains substantial data intake, geospatial processing, decision-support, evidence governance, equity, scenario, portfolio, decision-log and monitoring foundations. The World Bank Blantyre boundary remains provisional: its 26 polygons have not been reconciled to the 23 NSO 2018 census wards. No approved Blantyre Landsat composite, validated ward-level population result or evidence-based ward ranking is currently claimed. WorldPop 2024, Sentinel-2 September/October NDVI, ESA WorldCover 2021 and a clipped OSM extract have been acquired or compiled for exploratory planning-area analysis. Independent validation and boundary reconciliation remain outstanding.
 
 See [the project status, roadmap and deliverables register](docs/PROJECT_STATUS_AND_ROADMAP.md) for the complete achievement record, deployment state, remaining work, acceptance criteria, risks and definition of done. The roadmap is the authoritative project-level delivery tracker.
 
@@ -139,6 +139,12 @@ npm run dev
 The web application runs at `http://localhost:5173`. The API runs at `http://127.0.0.1:8000`.
 
 The frontend includes data-readiness, planning-area screening, heat and exposure, population, scenario, equity, decision and monitoring workspaces. Published spatial indicators appear only after a compiled report passes API provenance checks. Intervention scenario outputs remain user-assumption-based and are not measured cooling or health effects. See [the API contract](docs/API.md) and [the analytical screening workflow](docs/ANALYTICAL_SCREENING_WORKFLOW.md).
+
+The integrated indicator workspace is available at
+`http://localhost:5173/integrated-indicators`. It displays 26 provisional
+planning areas and 15 registered indicators with review, coverage and scientific
+limitations. It does not provide approved comparisons, composite vulnerability
+scores or heat-risk rankings.
 
 
 ## Planning and scenario workspaces
