@@ -263,15 +263,27 @@ def test_data_intake_uploads_reject_missing_session(
 def test_reviewer_role_update_preserves_platform_admin_role(monkeypatch) -> None:
     target_id = "c9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13"
     updates = []
+    lock_state = {"held": False, "operations": 0}
+    def governance_lock(operation):
+        lock_state["held"] = True
+        lock_state["operations"] += 1
+        try:
+            return operation()
+        finally:
+            lock_state["held"] = False
+    monkeypatch.setattr(api, "run_with_governance_lock", governance_lock)
     monkeypatch.setattr(
         api, "_require_platform_admin",
         lambda authorization: {"subject": "a9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13", "email": "admin@example.org"},
     )
     monkeypatch.setattr(api, "get_reviewer_role_audit", lambda authorization: {"verified": True})
     monkeypatch.setattr(api, "get_account_state", lambda subject: {"status": "active", "version": 0})
-    monkeypatch.setattr(api, "record_reviewer_role_change", lambda **kwargs: None)
+    def audit_event(**kwargs):
+        assert lock_state["held"] is True
+    monkeypatch.setattr(api, "record_reviewer_role_change", audit_event)
 
     def auth_request(method, path, payload=None):
+        assert lock_state["held"] is True
         if method == "GET":
             return {
                 "id": target_id,
@@ -290,6 +302,8 @@ def test_reviewer_role_update_preserves_platform_admin_role(monkeypatch) -> None
     assert updates[0]["app_metadata"]["heatadapt_roles"] == ["artifact_approver", "platform_admin"]
     assert updates[0]["app_metadata"]["other"] == "preserve"
     assert result["roles"] == ["artifact_approver"]
+    assert lock_state["operations"] == 1
+    assert lock_state["held"] is False
 
 
 @pytest.mark.auth_boundary
