@@ -362,3 +362,41 @@ def test_succession_account_with_expired_ban_is_eligible_for_transfer_check() ->
 def test_succession_account_with_current_ban_is_ineligible_for_transfer_check() -> None:
     active = (datetime.now(UTC) + timedelta(minutes=5)).isoformat()
     assert api._supabase_account_is_currently_banned({"banned_until": active}) is True
+
+
+@pytest.mark.auth_boundary
+def test_recovery_account_validation_accepts_confirmed_privileged_account() -> None:
+    account = {
+        "email": "Admin@Example.org",
+        "email_confirmed_at": "2026-01-01T00:00:00Z",
+        "app_metadata": {"heatadapt_roles": ["artifact_reviewer"]},
+    }
+    assert api._validated_administrator_recovery_email(account) == "admin@example.org"
+
+
+@pytest.mark.auth_boundary
+@pytest.mark.parametrize(
+    "account",
+    [
+        {"email": "admin@example.org", "email_confirmed_at": "2026-01-01T00:00:00Z", "app_metadata": {"heatadapt_roles": []}},
+        {"email": "admin@example.org", "email_confirmed_at": None, "app_metadata": {"heatadapt_roles": ["platform_admin"]}},
+        {"email": "admin@example.org", "email_confirmed_at": "2026-01-01T00:00:00Z", "app_metadata": {"heatadapt_roles": ["unknown_role"]}},
+        {"email": "admin@example.org", "email_confirmed_at": "2026-01-01T00:00:00Z", "banned_until": "not-a-timestamp", "app_metadata": {"heatadapt_roles": ["platform_admin"]}},
+    ],
+)
+def test_recovery_account_validation_rejects_ineligible_current_account(account) -> None:
+    with pytest.raises(api.HTTPException):
+        api._validated_administrator_recovery_email(account)
+
+
+@pytest.mark.auth_boundary
+def test_recovery_account_validation_rejects_currently_banned_account() -> None:
+    account = {
+        "email": "admin@example.org",
+        "email_confirmed_at": "2026-01-01T00:00:00Z",
+        "banned_until": (datetime.now(UTC) + timedelta(minutes=10)).isoformat(),
+        "app_metadata": {"heatadapt_roles": ["platform_admin"]},
+    }
+    with pytest.raises(api.HTTPException) as error:
+        api._validated_administrator_recovery_email(account)
+    assert error.value.status_code == 409
