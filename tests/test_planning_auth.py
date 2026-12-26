@@ -1392,3 +1392,34 @@ def test_invitation_transition_revalidates_actor_after_shared_lock(monkeypatch) 
     assert callbacks == [True]
     assert statements[1].startswith("SELECT * FROM uhi.admin_invitations")
 
+def test_invitation_creation_revalidates_actor_after_shared_lock(monkeypatch) -> None:
+    from heatadapt.admin_governance_store import create_invitation
+
+    statements = []
+    callbacks = []
+    class FakeCursor:
+        def execute(self, query, params=None): statements.append(query.strip())
+        def fetchone(self):
+            return {"invitation_id": uuid.uuid4(), "email": "reviewer@example.org", "assigned_roles": ["artifact_reviewer"], "status": "pending", "created_by": str(uuid.uuid4()), "created_at": datetime.now(UTC), "expires_at": datetime.now(UTC) + timedelta(hours=1), "last_sent_at": None, "resend_count": 0, "version": 1}
+    class FakeConnection:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def execute(self, query, params=None):
+            cursor = FakeCursor()
+            cursor.execute(query, params)
+            return cursor
+    monkeypatch.setattr("heatadapt.admin_governance_store._require_storage", lambda: None)
+    monkeypatch.setattr("heatadapt.admin_governance_store._connect", lambda: FakeConnection())
+    monkeypatch.setattr("heatadapt.admin_governance_store._insert_audit", lambda *args, **kwargs: {})
+    def validate_actor():
+        assert statements == ["SELECT pg_advisory_xact_lock(%s)"]
+        callbacks.append(True)
+    create_invitation(
+        email="reviewer@example.org", roles=["artifact_reviewer"],
+        raw_token="one-time-invitation-token", actor_subject=str(uuid.uuid4()),
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+        validate_actor=validate_actor,
+    )
+    assert callbacks == [True]
+    assert statements[1].startswith("INSERT INTO uhi.admin_invitations")
+
