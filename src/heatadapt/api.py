@@ -28,6 +28,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Response, UploadFile
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
@@ -2083,10 +2084,17 @@ async def require_planning_workspace_session(request: Any, call_next: Any) -> An
     ):
         from starlette.concurrency import run_in_threadpool
 
-        await run_in_threadpool(
-            _supabase_identity_from_authorization,
-            request.headers.get("authorization"),
-        )
+        try:
+            await run_in_threadpool(
+                _supabase_identity_from_authorization,
+                request.headers.get("authorization"),
+            )
+        except HTTPException as error:
+            return JSONResponse(
+                status_code=error.status_code,
+                content={"detail": error.detail},
+                headers=error.headers,
+            )
     return await call_next(request)
 
 
