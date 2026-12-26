@@ -63,9 +63,14 @@ export default function WardProfiles() {
   const [screeningMessage, setScreeningMessage] = useState("Checking for a compiled analytical screening report…");
   const [query, setQuery] = useState("");
   const [failed, setFailed] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setFailed(false);
+    setBoundary(null);
+    setScreening(null);
+    setScreeningMessage("Loading area statistics…");
     fetch(`${API_BASE}/api/v1/boundary`)
       .then(response => {
         if (!response.ok) throw new Error("Boundary request failed");
@@ -95,7 +100,7 @@ export default function WardProfiles() {
       })
       .catch(() => { if (active) setScreeningMessage("Analytical screening service is unavailable."); });
     return () => { active = false; };
-  }, []);
+  }, [retryKey]);
 
   const wards = useMemo(() => {
     if (!boundary?.geojson) return [];
@@ -130,12 +135,12 @@ export default function WardProfiles() {
     return text.includes(query.trim().toLowerCase());
   });
 
-  if (failed) return <section className="panel ward-state"><AlertCircle size={20}/><h2>Spatial service unavailable</h2><p>Ward records were not loaded. No ward indicators are inferred.</p></section>;
+  if (failed) return <section className="panel ward-state"><AlertCircle size={20}/><h2>Area profiles could not load</h2><p>The spatial service did not return the Blantyre boundary.</p><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry area profiles</button></section>;
   if (!boundary) return <section className="panel ward-state">Loading validated ward boundary…</section>;
-  if (boundary.status !== "available" || !boundary.geojson) return <section className="panel ward-state"><MapIcon size={22}/><h2>Ward geometry is not ready</h2><p>{boundary.validation_note}</p><span className="ward-authority-note">{boundary.authority_note}</span></section>;
+  if (boundary.status !== "available" || !boundary.geojson) return <section className="panel ward-state"><MapIcon size={22}/><h2>Area geometry is not ready</h2><p>{boundary.validation_note}</p><span className="ward-authority-note">{boundary.authority_note}</span><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry area profiles</button></section>;
 
   return <section className="panel ward-workspace">
-    <div className="ward-workspace-heading"><div><h2>Source-area inventory</h2><p>Source attributes and validated analytical screening records. Unavailable indicators remain blank.</p></div><span className="ward-count"><MapIcon size={14}/>{wards.length} source features</span></div>
+    <div className="ward-workspace-heading"><div><h2>Source-area inventory</h2><p>Browse source geography, area attributes and available analytical records.</p></div><span className="ward-count"><MapIcon size={14}/>{wards.length} source features</span></div>
     <div className={screening ? "ward-analytics-note ward-analytics-note--available" : "ward-analytics-note"}>
       <ShieldCheck size={15}/>
       <span>{screening
@@ -158,7 +163,7 @@ export default function WardProfiles() {
             <div><small>Population support</small><strong>{typeof record.population_support_fraction === "number" ? `${formatNumber(record.population_support_fraction * 100, 1)}%` : "Not available"}</strong></div>
           </div>
           <div className="ward-record-status">Record status: {record.record_status?.replaceAll("_", " ") ?? "Not supplied"}</div>
-        </> : <div className="ward-no-indicators"><ShieldCheck size={13}/> {screening ? "No matching analytical record for this source ID" : "Heat and population indicators not yet connected"}</div>}
+        </> : <div className="ward-no-indicators"><ShieldCheck size={13}/> {screening ? "No matching analytical record for this source ID" : "Analytical statistics are not available for this area"}</div>}
       </article>;
     })}</div>
     {filtered.length === 0 && <div className="ward-empty">No ward names match your search.</div>}
