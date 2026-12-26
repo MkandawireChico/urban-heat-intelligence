@@ -798,7 +798,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           "The review response does not match the submitted observation, reviewer, attachments and expected next version. Reload the plan before retrying.",
         );
       }
-      setNotice(`${indicator.name} · `NaN: ${action} recorded in plan version ${payload.version}.`);
+      setNotice(`${indicator.name} · ${observation.date}: ${action} recorded in plan version ${payload.version}.`);
       setDrafts(current => ({ ...current, [key]: emptyDraft() }));
       setSelectedAttachments(current => ({ ...current, [key]: [] }));
       await Promise.allSettled([
