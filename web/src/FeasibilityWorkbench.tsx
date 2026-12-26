@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "./auth/authenticatedFetch";
 import { useState } from "react";
 import { AlertCircle, ClipboardCheck, FileText, ShieldCheck } from "lucide-react";
 
@@ -70,7 +71,7 @@ export default function FeasibilityWorkbench() {
     }
     setLoading(true);
     try {
-      const response = await fetch(`${API_BASE}/api/v1/interventions/feasibility-assess`, {
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/interventions/feasibility-assess`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ manifest: parsed }),
