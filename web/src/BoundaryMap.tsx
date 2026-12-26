@@ -568,7 +568,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       </div>
     </div>}
     <div className="map-footer">
-      <span><Info size={13}/>{available ? boundary.authority_note : "No spatial geometry is currently rendered."}</span>
+      <span><Info size={13}/>{available ? boundary.source_name : "No spatial geometry is currently rendered."}</span>
       <span>{available ? <a href={boundary.source_url} target="_blank" rel="noreferrer">Source record</a> : "Blantyre, Malawi"}</span>
     </div>
     {osmLayer !== "none" && <p className="map-indicator-caveat">© OpenStreetMap contributors · ODbL.</p>}
