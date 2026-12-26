@@ -307,13 +307,6 @@ function Dashboard() {
       exported_at: new Date().toISOString(),
       export_type: "read_only_screening_snapshot",
       report: screening,
-      interpretation: [
-        "Planning-area screening indicators are descriptive, not heat-risk classifications.",
-        "Population estimates are modelled values, not census counts.",
-        "Landsat land-surface temperature is not air temperature or personal heat exposure.",
-        "The supplied planning areas are not confirmed equivalent to NSO census wards.",
-        "Review provenance and limitations before policy or investment use.",
-      ],
     };
     const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
