@@ -3200,6 +3200,32 @@ def get_administrator_account_state(
         raise HTTPException(status_code=503, detail="Administrator governance storage is unavailable") from error
 
 
+def _fresh_governance_account_metadata(
+    auth_subject: str,
+    expected_email: str,
+    expected_roles: list[str],
+) -> dict[str, Any]:
+    """Fetch current Auth metadata and reject account or role changes since the initial read."""
+    account = _supabase_admin_request("GET", f"users/{auth_subject}")
+    if not isinstance(account, dict) or account.get("id") != auth_subject:
+        raise HTTPException(status_code=502, detail="Supabase returned an invalid account record")
+    email = account.get("email")
+    if not isinstance(email, str) or email.strip().lower() != expected_email.strip().lower():
+        raise HTTPException(status_code=409, detail="The account email changed during the governance operation")
+    metadata = account.get("app_metadata")
+    if not isinstance(metadata, dict):
+        raise HTTPException(status_code=409, detail="The target account role metadata is invalid")
+    roles = metadata.get("heatadapt_roles", [])
+    allowed_roles = {"artifact_reviewer", "artifact_approver", "platform_admin"}
+    if not isinstance(roles, list) or any(
+        not isinstance(role, str) or role not in allowed_roles for role in roles
+    ):
+        raise HTTPException(status_code=409, detail="The target account role metadata is invalid")
+    if set(roles) != set(expected_roles):
+        raise HTTPException(status_code=409, detail="The target account roles changed during the governance operation")
+    return metadata
+
+
 @app.post("/api/v1/admin/accounts/{user_id}/suspend", tags=["administration"])
 def suspend_administrator_account(
     user_id: uuid.UUID,
@@ -3247,7 +3273,14 @@ def suspend_administrator_account(
                 raise HTTPException(status_code=409, detail="The last active platform administrator cannot be suspended")
 
         def update_auth(new_status: str, restored_roles: list[str]) -> None:
-            next_metadata = {**metadata, "heatadapt_roles": restored_roles, "heatadapt_account_suspended": new_status == "suspended"}
+            current_metadata = _fresh_governance_account_metadata(
+                target_subject, str(target.get("email") or ""), roles
+            )
+            next_metadata = {
+                **current_metadata,
+                "heatadapt_roles": restored_roles,
+                "heatadapt_account_suspended": new_status == "suspended",
+            }
             _supabase_admin_request(
                 "PUT",
                 f"users/{target_subject}",
@@ -3298,11 +3331,18 @@ def reinstate_administrator_account(
             raise HTTPException(status_code=409, detail="The target account role metadata is invalid")
 
         def update_auth(new_status: str, restored_roles: list[str]) -> None:
+            current_metadata = _fresh_governance_account_metadata(
+                target_subject, str(target.get("email") or ""), []
+            )
             _supabase_admin_request(
                 "PUT",
                 f"users/{target_subject}",
                 payload={
-                    "app_metadata": {**metadata, "heatadapt_roles": restored_roles, "heatadapt_account_suspended": False},
+                    "app_metadata": {
+                        **current_metadata,
+                        "heatadapt_roles": restored_roles,
+                        "heatadapt_account_suspended": False,
+                    },
                     "ban_duration": "none",
                 },
             )
