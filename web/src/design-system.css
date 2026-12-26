@@ -228,3 +228,112 @@ textarea:focus-visible, [tabindex]:focus-visible {
   .metric-card, .panel { border-radius: 11px; }
   .topbar { box-shadow: 0 2px 8px rgba(34,78,126,.025); }
 }
+
+/* Shared form, table and interaction language */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  border-color: #d8e5f2;
+  border-radius: 8px;
+  background-color: #fbfdff;
+  color: #294b6d;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+input::placeholder, textarea::placeholder { color: #94a8bd; }
+input:not([type="checkbox"]):not([type="radio"]):hover,
+select:hover, textarea:hover { border-color: #bfd4eb; }
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus, textarea:focus {
+  border-color: #70a4df;
+  box-shadow: 0 0 0 3px rgba(52,123,213,.10);
+  background: #fff;
+  outline: none;
+}
+input[type="checkbox"], input[type="radio"] { accent-color: #347bd5; }
+button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-close):not(.help-button):not(.text-button) {
+  transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.button:not(.button--secondary),
+.quality-submit-row button,
+.equity-submit button,
+.decision-create-footer button,
+.feasibility-actions button {
+  border: 1px solid #2468c9;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #347bd5, #2468c9);
+  color: #fff;
+  box-shadow: 0 3px 8px rgba(36,104,201,.14);
+}
+.button:not(.button--secondary):hover,
+.quality-submit-row button:hover:not(:disabled),
+.equity-submit button:hover:not(:disabled),
+.decision-create-footer button:hover:not(:disabled),
+.feasibility-actions button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #286fc9, #1d5cad);
+  box-shadow: 0 5px 13px rgba(36,104,201,.2);
+  transform: translateY(-1px);
+}
+.button:disabled, button:disabled { box-shadow: none; transform: none; }
+.dataset-toolbar, .intervention-toolbar, .evidence-toolbar {
+  border-color: #e4edf6;
+}
+.dataset-search, .ward-search, .intervention-search, .evidence-search,
+.evidence-filter, .dataset-filter {
+  border-color: #dce8f5;
+  border-radius: 9px;
+  background: #fbfdff;
+  color: #7892ad;
+}
+.dataset-search input, .ward-search input, .intervention-search input,
+.evidence-search input, .dataset-filter select, .evidence-filter select,
+.intervention-category select {
+  background: transparent;
+  color: #355572;
+}
+.dataset-card, .ward-card, .intervention-card, .method-card {
+  border-color: #e0eaf5;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(30,76,126,.035);
+}
+.dataset-card:hover, .ward-card:hover, .intervention-card:hover {
+  border-color: #c6dbf2;
+  box-shadow: 0 8px 22px rgba(30,76,126,.07);
+}
+.dataset-card h3, .ward-card h3, .intervention-card h3 { color: #294b6d; }
+.ward-toolbar, .ward-workspace-heading { border-color: #e6eef7; }
+.ward-count, .dataset-total { background: #edf4fc; color: #5e7d9f; }
+.ward-analytics-note { border-color: #dce8f5; background: #f3f8fe; color: #5d7fa5; }
+.scenario-field input, .scenario-field select,
+.equity-field input, .equity-field select,
+.decision-field input, .decision-field textarea,
+.quality-fields input {
+  border: 1px solid #d8e5f2;
+  border-radius: 8px;
+  background: #fbfdff;
+  color: #294b6d;
+}
+.scenario-field input:focus, .scenario-field select:focus,
+.equity-field input:focus, .equity-field select:focus,
+.decision-field input:focus, .decision-field textarea:focus,
+.quality-fields input:focus { border-color: #70a4df; box-shadow: 0 0 0 3px rgba(52,123,213,.10); }
+.scenario-result-table-wrap { border: 1px solid #e0eaf5; border-radius: 10px; }
+.scenario-result-table { border-collapse: separate; border-spacing: 0; }
+.scenario-result-table th { background: #f1f6fd; color: #587493; border-bottom-color: #dce8f5; }
+.scenario-result-table td { border-bottom-color: #edf2f8; color: #496783; }
+.scenario-result-table tr:last-child td { border-bottom: 0; }
+.method-formula-grid > div { border-color: #e0eaf5; background: #f9fbfe; border-radius: 10px; }
+.method-formula-grid strong { color: #355572; }
+.method-formula-grid span { color: #7189a4; }
+.quality-form-section, .equity-form-section { border-color: #e4edf6; }
+.quality-form-section h3, .equity-form-section h3 { color: #355572; }
+.quality-form-section > p, .equity-form-section > p { color: #7189a4; }
+.decision-record { border-color: #e0eaf5; }
+.decision-record > button { color: #355572; }
+@media (max-width: 760px) {
+  .dataset-toolbar, .intervention-toolbar, .evidence-toolbar { flex-wrap: wrap; }
+  .dataset-search, .intervention-search, .evidence-search { min-width: 100%; }
+  .scenario-result-table-wrap { overflow-x: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
