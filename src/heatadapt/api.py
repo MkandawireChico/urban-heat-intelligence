@@ -3381,6 +3381,7 @@ def revoke_administrator_recovery(
             new_status="revoked",
             actor_subject=actor["subject"],
             reason=request.reason.strip(),
+            validate_actor=lambda: _revalidate_platform_admin_subject(actor["subject"]),
         )
         return {"recovery": recovery}
     except AdminGovernanceNotFound as error:
