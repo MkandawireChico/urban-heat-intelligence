@@ -3136,6 +3136,17 @@ def complete_administrator_recovery(
             raise HTTPException(status_code=409, detail="The registered account identity no longer matches the recovery request")
 
         def update_password() -> None:
+            # Recheck account eligibility while the shared governance lock is held.
+            # A suspension or role change cannot race this password update.
+            current_state = get_account_state(subject)
+            if current_state.get("status") == "suspended":
+                raise HTTPException(status_code=403, detail="Suspended administrator accounts cannot complete recovery")
+            current_account = _supabase_admin_request("GET", f"users/{subject}")
+            if not isinstance(current_account, dict) or current_account.get("id") != subject:
+                raise HTTPException(status_code=502, detail="Supabase returned an invalid recovery account")
+            current_email = _validated_administrator_recovery_email(current_account)
+            if current_email != recovery["normalized_email"]:
+                raise HTTPException(status_code=409, detail="The registered account identity no longer matches the recovery request")
             _supabase_admin_request(
                 "PUT",
                 f"users/{subject}",
