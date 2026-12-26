@@ -7,7 +7,7 @@ Branch: `redesign/blue-interface-foundation`
 
 The planning workspace now has a server-side authentication boundary for the protected API route groups listed below. The API verifies each Supabase Bearer token against the project Auth user endpoint and rejects missing, malformed, invalid, expired, revoked, anonymous and suspended sessions. This is authentication for the shared project workspace, not organisation-level authorisation or record ownership.
 
-The existing Supabase identity helper is suitable as a starting point for request authentication. It validates a Bearer token against the Supabase Auth user endpoint, rejects anonymous or invalid accounts, reads role claims from `app_metadata.heatadapt_roles`, and checks the durable suspension state for accounts carrying one of the existing administrator/reviewer roles.
+The existing Supabase identity helper performs the request authentication. It validates each Bearer token against the Supabase Auth user endpoint, rejects anonymous or invalid accounts, reads role claims from `app_metadata.heatadapt_roles`, and checks the durable suspension state for accounts carrying one of the existing administrator/reviewer roles.
 
 That helper does not define a general planning-workspace role. The supported roles in the current backend are:
 
