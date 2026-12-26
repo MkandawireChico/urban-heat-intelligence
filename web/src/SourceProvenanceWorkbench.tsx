@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ClipboardCheck, Download, RefreshCw, ShieldAlert } from "lucide-react";
+import { AlertCircle, ClipboardCheck, Download, RefreshCw } from "lucide-react";
 
 type ProvenanceStatus = "not_recorded" | "partial" | "complete";
 type Item = {
