@@ -822,7 +822,7 @@ def test_recovery_rechecks_current_email_and_privileged_roles_before_password_up
                 "id": subject,
                 "email": "admin@example.org",
                 "email_confirmed_at": "2026-01-01T00:00:00Z",
-                "app_metadata": {"heatadapt_roles": ["artifact_reviewer"]},
+                "app_metadata": {"heatadapt_roles": []},
             }
         return {"id": subject}
 
