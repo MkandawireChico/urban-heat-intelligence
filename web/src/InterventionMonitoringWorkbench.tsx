@@ -1,3 +1,4 @@
+import { authenticatedFetch } from "./auth/authenticatedFetch";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Activity, AlertCircle, Plus, ShieldAlert, Trash2 } from "lucide-react";
@@ -124,7 +125,7 @@ async function resolveDecisionLink(
   pinnedVersion?: number,
   pinnedHash?: string,
 ): Promise<DecisionLinkSnapshot> {
-  const response = await fetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}`);
+  const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}`);
   if (!response.ok) throw new Error(`Decision record ${decisionId} could not be resolved (HTTP ${response.status}).`);
   const value = await response.json() as unknown;
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Decision register returned an invalid record.");
@@ -402,7 +403,7 @@ export default function InterventionMonitoringWorkbench() {
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_BASE}/api/v1/monitoring-plans`)
+    authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`)
       .then(response => {
         if (!response.ok) throw new Error("Persistent monitoring records are unavailable.");
         return response.json() as Promise<MonitoringRecord[]>;
@@ -416,8 +417,8 @@ export default function InterventionMonitoringWorkbench() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch(`${API_BASE}/api/v1/monitoring-alerts`),
-      fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+      authenticatedFetch(`${API_BASE}/api/v1/monitoring-alerts`),
+      authenticatedFetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
     ]).then(async ([alertsResponse, reviewsResponse]) => {
       if (!alertsResponse.ok || !reviewsResponse.ok) throw new Error("Monitoring alert register is unavailable.");
       const alertPayload = await alertsResponse.json() as {alerts: MonitoringAlert[]};
@@ -438,7 +439,7 @@ export default function InterventionMonitoringWorkbench() {
     }
     setReviewBusy(alert.alert_id); setError("");
     try {
-      const response = await fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`, {
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-alert-reviews`, {
         method: "POST", headers: {"Content-Type":"application/json"},
         body: JSON.stringify({
           alert_id: alert.alert_id, plan_id: alert.plan_id,
@@ -449,8 +450,8 @@ export default function InterventionMonitoringWorkbench() {
       const payload = await response.json() as AlertReview | {detail?: string};
       if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Unable to save alert review.");
       const [reviewsResponse, alertsResponse] = await Promise.all([
-        fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
-        fetch(`${API_BASE}/api/v1/monitoring-alerts`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alerts`),
       ]);
       if (reviewsResponse.ok) setAlertReviews(await reviewsResponse.json() as AlertReview[]);
       if (alertsResponse.ok) setMonitoringAlerts((await alertsResponse.json() as {alerts: MonitoringAlert[]}).alerts);
@@ -478,8 +479,8 @@ export default function InterventionMonitoringWorkbench() {
     setStorageError("");
     try {
       const [recordResponse, historyResponse] = await Promise.all([
-        fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}`),
-        fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}/history`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}/history`),
       ]);
       if (!recordResponse.ok || !historyResponse.ok) throw new Error("Unable to retrieve the selected monitoring plan.");
       const record = validateMonitoringRecord(await recordResponse.json() as unknown);
@@ -682,14 +683,14 @@ export default function InterventionMonitoringWorkbench() {
   }
 
   async function refreshAfterObservationReview() {
-    const recordsResponse = await fetch(`${API_BASE}/api/v1/monitoring-plans`);
+    const recordsResponse = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`);
     if (recordsResponse.ok) {
       setRecords(validateMonitoringRecords(await recordsResponse.json() as unknown));
     }
     if (currentVersion === null) return;
     const [recordResponse, historyResponse] = await Promise.all([
-      fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}`),
-      fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/history`),
+      authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}`),
+      authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/history`),
     ]);
     if (!recordResponse.ok || !historyResponse.ok) return;
     const record = validateMonitoringRecord(await recordResponse.json() as unknown);
@@ -772,7 +773,7 @@ export default function InterventionMonitoringWorkbench() {
         manifest.decision_record_hash = decisionLink.decision_record_hash;
         manifest.evidence_reference_snapshot = decisionLink.evidence_reference_snapshot ?? [];
       }
-      const response = await fetch(
+      const response = await authenticatedFetch(
         currentVersion === null
           ? `${API_BASE}/api/v1/monitoring-plans`
           : `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId.trim())}`,
@@ -791,13 +792,13 @@ export default function InterventionMonitoringWorkbench() {
       setCurrentVersion(saved.version); setCurrentHash(saved.record_hash);
       setRecords(items => [saved, ...items.filter(item => item.plan_id !== saved.plan_id)]);
       const [alertsResponse, reviewsResponse] = await Promise.all([
-        fetch(`${API_BASE}/api/v1/monitoring-alerts`),
-        fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alerts`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
       ]);
       if (alertsResponse.ok) setMonitoringAlerts((await alertsResponse.json() as {alerts: MonitoringAlert[]}).alerts);
       if (reviewsResponse.ok) setAlertReviews(await reviewsResponse.json() as AlertReview[]);
 
-      const historyResponse = await fetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(saved.plan_id)}/history`);
+      const historyResponse = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(saved.plan_id)}/history`);
       if (historyResponse.ok) {
         const audit = validateMonitoringHistory(await historyResponse.json() as unknown, saved.plan_id, saved.version, saved.record_hash);
         setAuditHistory(audit.events);
@@ -840,9 +841,9 @@ export default function InterventionMonitoringWorkbench() {
     <MonitoringImportWorkbench onImported={async planIdToRefresh => {
       await loadSavedPlan(planIdToRefresh);
       const [recordsResponse, alertsResponse, reviewsResponse] = await Promise.all([
-        fetch(`${API_BASE}/api/v1/monitoring-plans`),
-        fetch(`${API_BASE}/api/v1/monitoring-alerts`),
-        fetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alerts`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
       ]);
       if (recordsResponse.ok) setRecords(await recordsResponse.json() as MonitoringRecord[]);
       if (alertsResponse.ok) setMonitoringAlerts((await alertsResponse.json() as {alerts: MonitoringAlert[]}).alerts);
