@@ -52,7 +52,7 @@ export default function DataQualityWorkbench() {
       ["Missing required values", body.missing_required_count, body.required_value_count],
       ["NoData cells", body.nodata_cell_count, body.total_cell_count],
     ];
-    const impossibleCount = countChecks.find(([label, observed, total]) =>
+    const impossibleCount = countChecks.find(([, observed, total]) =>
       observed !== null && total !== null && observed > total
     );
     if (impossibleCount) {
