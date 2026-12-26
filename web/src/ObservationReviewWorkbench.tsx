@@ -617,7 +617,6 @@ function ObservationEvidencePanel({
       <label>Uploader name<input value={uploader} onChange={event => setUploader(event.target.value)} maxLength={200}/></label>
       <button type="submit" disabled={busy || !file || !description.trim() || !uploader.trim()}>{busy ? "Working..." : "Attach source"}</button>
     </form>
-    <p className="observation-evidence-note">Attachments preserve file checksums and provenance metadata. A checksum does not prove source authenticity, measurement accuracy or reviewer authority. Do not upload personal or sensitive information.</p>
   </section>;
 }
 
@@ -862,7 +861,6 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           </button>
         </div>;
       })}
-      <small>Exports are point-in-time records. Reviewer identities are not authenticated. Files included in the ZIP passed checksum verification at export time; this does not prove source authenticity or measurement accuracy.</small>
     </section>
     <div className="observation-review-summary">
       <div><strong>{pending}</strong><span>Awaiting review</span></div>
@@ -923,7 +921,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
               </tr>)}</tbody>
             </table></div>}
         </details>
-        <small>Generated {new Date(integrity.generated_at).toLocaleString()}. Missing attachments do not prove invalid measurements. Duplicate hashes do not prove duplicate observations. Checksums do not establish source authenticity.</small>
+        <small>Generated {new Date(integrity.generated_at).toLocaleString()}.</small>
       </> : !integrityError && <p>Loading evidence integrity report...</p>}
     </section>
 
@@ -985,7 +983,6 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
               <input type="checkbox" checked={draft[check.key]} onChange={event => updateDraft(key,check.key,event.target.checked)}/>
               <span>{check.label}</span>
             </label>)}
-            <p>These are reviewer attestations. The platform does not inspect or authenticate the cited source.</p>
           </fieldset>
           <div className="observation-correction-fields">
             <label>Corrected value<input inputMode="decimal" value={draft.corrected_value} onChange={event => updateDraft(key,"corrected_value",event.target.value)} placeholder={String(observation.value)}/></label>
@@ -1001,6 +998,5 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
         </div>}
       </article>;
     })))}
-    <p className="observation-review-footnote">Verification records reviewer declarations and source references. The platform does not independently authenticate documents or prove measurement accuracy. Rejected observations remain in the history and are excluded from verified counts.</p>
   </section>;
 }
