@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { AlertCircle, FileUp, ShieldAlert } from "lucide-react";
+import { AlertCircle, FileUp } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
 
 type ArtifactRecord = {
