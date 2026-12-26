@@ -88,3 +88,22 @@ Latest workspace styling commit: `c5f8a0c175bb98c3538eff74f33a99895638e89f`.
 The current `App.tsx` declares 17 sidebar destinations. The 12 non-administration destinations are represented in `pageCopy` and routed through the shared workspace page. Four administrator destinations have explicit routes and administrator guards. The account recovery route is also explicitly registered and linked from the sign-in panel. Unknown paths resolve to a not-found page with a return link.
 
 This is a source-level route consistency check. It does not establish that every API-backed page loads successfully in a browser or that all role combinations have been tested.
+
+
+## Implementation log: shared tools and remaining admin surfaces
+
+Updated: 2026-12-26
+
+The shared design-system stylesheet now also covers:
+- Feasibility assessment editor, result summary, criteria and status.
+- GeoJSON intake form, validation report and artifact inventory.
+- Invitation administration, token panel, invitation records and revoke controls.
+- Audit workspace summary, filters, event table, pagination and event detail.
+- Source provenance register and its metadata, limitations and hash presentation.
+- Boundary map toolbar, layer selector, map canvas, legend, empty state and source notes.
+
+These additions are presentation-only CSS. No React component logic, API contract, permission rule, data record or approval workflow was changed in this styling pass.
+
+Latest shared-tool styling commit: `4ca1c8d87b5ba56220843c80a112a7b61e9bcd4e`.
+
+Verification remains source-level. A browser review, responsive-device check, build and automated tests have not been run. The redesign has not been merged or deployed.
