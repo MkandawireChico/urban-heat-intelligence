@@ -254,7 +254,6 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       </table>
       {filtered.length === 0 && <p className="spatial-screening-empty">No area identifiers match your filter.</p>}
     </div>
-    <div className="spatial-screening-limitations"><strong>Interpretation limits</strong><p>{payload.limitations.join(" ")}</p></div>
     {payload.readiness_assessment && <details className="spatial-screening-provenance">
       <summary>Spatial readiness assessment · {payload.readiness_assessment.overall_status.replaceAll("_", " ")}</summary>
       <div className="spatial-provenance-meta">
@@ -274,7 +273,6 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
           </tr>)}</tbody>
         </table>
       </div>
-      <p>{payload.readiness_assessment.limitations.join(" ")}</p>
     </details>}
     <details className="spatial-screening-provenance">
       <summary>Report provenance and source checksums</summary>
