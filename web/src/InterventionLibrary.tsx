@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ClipboardCheck, Leaf, Search, ShieldCheck } from "lucide-react";
+import { AlertCircle, ClipboardCheck, Leaf, Search } from "lucide-react";
 
 type Intervention = {
   intervention_id: string;
@@ -32,9 +32,12 @@ export default function InterventionLibrary() {
   const [category, setCategory] = useState("all");
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
+    setFailed(false);
+    setCatalogue(null);
     fetch(`${API_BASE}/api/v1/interventions`)
       .then(response => {
         if (!response.ok) throw new Error("Intervention catalogue request failed");
@@ -43,7 +46,7 @@ export default function InterventionLibrary() {
       .then(data => { if (active) setCatalogue(data); })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, []);
+  }, [retryKey]);
 
   const categories = useMemo(
     () => [...new Set(catalogue?.interventions.map(item => item.category) ?? [])].sort(),
@@ -58,12 +61,11 @@ export default function InterventionLibrary() {
     });
   }, [catalogue, query, category]);
 
-  if (failed) return <section className="panel intervention-state"><AlertCircle size={20}/><h2>Intervention catalogue unavailable</h2><p>The API did not return the reference catalogue. No local recommendations have been generated.</p></section>;
+  if (failed) return <section className="panel intervention-state"><AlertCircle size={20}/><h2>Intervention library could not load</h2><p>The reference catalogue is temporarily unavailable.</p><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry catalogue</button></section>;
   if (!catalogue) return <section className="panel intervention-state">Loading intervention reference catalogue…</section>;
 
   return <section className="panel intervention-library">
-    <div className="intervention-library-heading"><div><h2>Intervention reference library</h2><p>Planning considerations for adaptation measures. These are reference options, not approved projects.</p></div><span className="intervention-count"><Leaf size={14}/>{catalogue.interventions.length} intervention types</span></div>
-    <div className="intervention-notice"><ShieldCheck size={16}/><span>{catalogue.notice}</span></div>
+    <div className="intervention-library-heading"><div><h2>Intervention reference library</h2><p>Browse adaptation measures and review their delivery requirements.</p></div><span className="intervention-count"><Leaf size={14}/>{catalogue.interventions.length} intervention types</span></div>
     <div className="intervention-toolbar">
       <label className="intervention-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search interventions and requirements" aria-label="Search intervention catalogue"/></label>
       <label className="intervention-category"><span>Category</span><select value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
@@ -83,6 +85,5 @@ export default function InterventionLibrary() {
       </div>}
     </article>)}</div>
     {filtered.length === 0 && <div className="intervention-empty">No intervention types match the current filters.</div>}
-    <div className="intervention-footer">Showing {filtered.length} of {catalogue.interventions.length} reference options. No cost or cooling-effect estimates are supplied.</div>
   </section>;
 }
