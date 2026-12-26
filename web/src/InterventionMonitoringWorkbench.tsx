@@ -390,6 +390,9 @@ export default function InterventionMonitoringWorkbench() {
   const [monitoringAlerts, setMonitoringAlerts] = useState<MonitoringAlert[]>([]);
   const [alertReviews, setAlertReviews] = useState<AlertReview[]>([]);
   const [alertDrafts, setAlertDrafts] = useState<Record<string, AlertDraft>>({});
+  const [alertRegisterError, setAlertRegisterError] = useState("");
+  const [alertRegisterLoading, setAlertRegisterLoading] = useState(false);
+  const alertRegisterRequestId = useRef(0);
   const [reviewBusy, setReviewBusy] = useState("");
 
   const [currentVersion, setCurrentVersion] = useState<number | null>(null);
@@ -415,20 +418,45 @@ export default function InterventionMonitoringWorkbench() {
   }, []);
 
 
+  async function loadAlertRegister() {
+    const requestId = ++alertRegisterRequestId.current;
+    setAlertRegisterLoading(true);
+    setAlertRegisterError("");
+    try {
+      const [alertsResponse, reviewsResponse] = await Promise.all([
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alerts`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+      ]);
+      if (!alertsResponse.ok || !reviewsResponse.ok) {
+        throw new Error("Monitoring alert register is unavailable.");
+      }
+      const alertPayload = await alertsResponse.json() as unknown;
+      const reviewPayload = await reviewsResponse.json() as unknown;
+      if (
+        typeof alertPayload !== "object" || alertPayload === null ||
+        !Array.isArray((alertPayload as {alerts?: unknown}).alerts) ||
+        !Array.isArray(reviewPayload)
+      ) throw new Error("Monitoring alert register returned an invalid response.");
+      const loadedAlerts = (alertPayload as {alerts: MonitoringAlert[]}).alerts;
+      const loadedReviews = reviewPayload as AlertReview[];
+      if (requestId === alertRegisterRequestId.current) {
+        setMonitoringAlerts(loadedAlerts);
+        setAlertReviews(loadedReviews);
+      }
+      return true;
+    } catch (reason) {
+      if (requestId === alertRegisterRequestId.current) {
+        setAlertRegisterError(reason instanceof Error ? reason.message : "Monitoring alerts unavailable.");
+      }
+      return false;
+    } finally {
+      if (requestId === alertRegisterRequestId.current) setAlertRegisterLoading(false);
+    }
+  }
+
   useEffect(() => {
-    let active = true;
-    Promise.all([
-      authenticatedFetch(`${API_BASE}/api/v1/monitoring-alerts`),
-      authenticatedFetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
-    ]).then(async ([alertsResponse, reviewsResponse]) => {
-      if (!alertsResponse.ok || !reviewsResponse.ok) throw new Error("Monitoring alert register is unavailable.");
-      const alertPayload = await alertsResponse.json() as {alerts: MonitoringAlert[]};
-      const reviewPayload = await reviewsResponse.json() as AlertReview[];
-      if (active) { setMonitoringAlerts(alertPayload.alerts); setAlertReviews(reviewPayload); }
-    }).catch(reason => {
-      if (active) setStorageError(reason instanceof Error ? reason.message : "Monitoring alerts unavailable.");
-    });
-    return () => { active = false; };
+    void loadAlertRegister();
+    return () => { alertRegisterRequestId.current += 1; };
   }, []);
 
 
@@ -450,12 +478,8 @@ export default function InterventionMonitoringWorkbench() {
       });
       const payload = await response.json() as AlertReview | {detail?: string};
       if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Unable to save alert review.");
-      const [reviewsResponse, alertsResponse] = await Promise.all([
-        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
-        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alerts`),
-      ]);
-      if (reviewsResponse.ok) setAlertReviews(await reviewsResponse.json() as AlertReview[]);
-      if (alertsResponse.ok) setMonitoringAlerts((await alertsResponse.json() as {alerts: MonitoringAlert[]}).alerts);
+      const refreshed = await loadAlertRegister();
+      if (!refreshed) setError("The alert disposition was saved, but the alert register could not be refreshed. Use Retry alert register.");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to save alert review.");
     } finally {
@@ -829,7 +853,8 @@ export default function InterventionMonitoringWorkbench() {
     {storageError && <div className="quality-error" role="status"><AlertCircle size={16}/>{storageError}</div>}
     <section className="monitoring-alerts" aria-label="Monitoring alerts and review workflow">
       <div className="monitoring-section-title"><div><h3>Monitoring alerts</h3><p>Follow-up prompts generated from saved monitoring records.</p></div><span className="monitoring-count">{monitoringAlerts.length} active</span></div>
-      {monitoringAlerts.length ? <div className="monitoring-alert-list">{monitoringAlerts.map(alert => {
+      {alertRegisterError && <div className="quality-error" role="alert"><span>{alertRegisterError}</span><button type="button" onClick={() => void loadAlertRegister()} disabled={alertRegisterLoading}>{alertRegisterLoading ? "Refreshing…" : "Retry alert register"}</button></div>}
+      {alertRegisterLoading && monitoringAlerts.length === 0 ? <p className="monitoring-empty">Loading monitoring alerts…</p> : alertRegisterError ? null : monitoringAlerts.length ? <div className="monitoring-alert-list">{monitoringAlerts.map(alert => {
         const review = alertReviews.find(item => item.alert_id === alert.alert_id);
         const draft = alertDrafts[alert.alert_id] ?? {disposition:"reviewed" as const, reviewer:"", notes:""};
         return <article className="monitoring-alert-card" key={alert.alert_id}>
@@ -844,7 +869,7 @@ export default function InterventionMonitoringWorkbench() {
           </div>
         </article>;
       })}</div> : <p className="monitoring-empty">No active monitoring alerts. Unsupported collection schedules are not assigned inferred due dates.</p>}
-      <p className="monitoring-analytics-note">Review dispositions are appended to the monitoring database. An alert remains active until its underlying data changes or the condition no longer applies. The API currently has no user authentication or reviewer permissions.</p>
+      <p className="monitoring-analytics-note">Review dispositions are appended to the monitoring database. An alert remains active until its underlying data changes or the condition no longer applies. Reviewer names are operator-entered declarations and are not identity-verified.</p>
     </section>
     <MonitoringImportWorkbench onImported={async planIdToRefresh => {
       await loadSavedPlan(planIdToRefresh);
