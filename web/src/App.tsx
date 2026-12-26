@@ -19,13 +19,13 @@ import EquityAssessmentWorkbench from "./EquityAssessmentWorkbench";
 import DecisionLogWorkbench from "./DecisionLogWorkbench";
 import InterventionMonitoringWorkbench from "./InterventionMonitoringWorkbench";
 import { useAuth } from "./auth/AuthContext";
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Activity, BarChart3, BookOpen, Check,
-  ChevronDown, ChevronRight, CircleHelp, ClipboardList, Database,
-  Download, FileCheck2, Leaf, Map, Menu, Search,
-  Settings2, ShieldCheck, SlidersHorizontal, Sparkles, ThermometerSun,
-  Trees, Users, X, AlertCircle, Clock3, Info,
+  ChevronDown, ChevronRight, ClipboardList, Database,
+  Download, FileCheck2, Leaf, Map, Menu,
+  ShieldCheck, SlidersHorizontal, Sparkles, ThermometerSun,
+  Trees, Users, X, AlertCircle, Clock3,
 } from "lucide-react";
 
 const IntegratedIndicatorsWorkspace = lazy(
@@ -270,7 +270,6 @@ function validateDashboardScreening(value: unknown): DashboardScreening {
 }
 
 function Dashboard() {
-  const [showNotice, setShowNotice] = useState(true);
   const [screening, setScreening] = useState<DashboardScreening | null>(null);
   const [screeningError, setScreeningError] = useState("");
   const [screeningLoading, setScreeningLoading] = useState(true);
@@ -328,12 +327,11 @@ function Dashboard() {
   }
   return <>
     <div className="welcome-row"><div><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">A grounded view of urban heat adaptation priorities and evidence readiness.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report with provenance and limitations" : "A validated analytical report is not published"}><Download size={15}/> Export report</button></div>
-    {showNotice && <div className="notice notice--info"><Info size={17}/><div><strong>{screening ? "Compiled analytical screening report available" : screeningLoading ? "Loading analytical publication" : screeningError ? "Analytical report unavailable" : "Research workspace in setup"}</strong><span>{screening ? "Overview counts reflect validated published area records. Review source provenance, support and scientific limitations before use." : screeningLoading ? "Checking the compiled report and its provenance." : screeningError ? screeningError : "Summary indicators appear only after source data passes validation."}</span></div><button aria-label="Dismiss notice" className="notice-close" onClick={() => setShowNotice(false)}><X size={15}/></button></div>}
     {!screening && !screeningLoading && <div className="api-empty"><AlertCircle size={16}/><div><strong>Screening summary unavailable</strong><span>{screeningError || "No validated report is published."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Retry analytical report</button></div></div>}\n    <div className="metric-grid">
       <MetricCard label="Areas with LST" value={areasWithLST === null ? "Not available" : String(areasWithLST)} unit="Valid area summaries" note="Satellite surface temperature" icon={ThermometerSun}/>
-      <MetricCard label="Areas with population" value={areasWithPopulation === null ? "Not available" : String(areasWithPopulation)} unit="Modelled estimates" note="Not census counts" icon={Users}/>
-      <MetricCard label="Areas with weighted LST" value={areasWithWeightedLST === null ? "Not available" : String(areasWithWeightedLST)} unit="Screening indicators" note="No priority ranking" icon={Map}/>
-      <MetricCard label="Analytical status" value={reportStatus} unit={screening ? `${screening.area_count} source areas` : "No compiled report"} note="Not scientific approval" icon={ShieldCheck}/>
+      <MetricCard label="Areas with population" value={areasWithPopulation === null ? "Not available" : String(areasWithPopulation)} unit="Modelled estimates" note="Population coverage" icon={Users}/>
+      <MetricCard label="Areas with weighted LST" value={areasWithWeightedLST === null ? "Not available" : String(areasWithWeightedLST)} unit="Screening indicators" note="Area summaries" icon={Map}/>
+      <MetricCard label="Analytical status" value={reportStatus} unit={screening ? `${screening.area_count} source areas` : "No compiled report"} note="Publication status" icon={ShieldCheck}/>
     </div>
     <div className="dashboard-grid">
       <section className="panel map-section"><SectionHeading title="Spatial overview" detail="Explore the geography and layers behind the analysis." action={<NavLink className="text-button" to="/heat-exposure">Open map <ChevronRight size={14}/></NavLink>}/><EmptyMap/></section>
@@ -345,7 +343,6 @@ function Dashboard() {
         {screening ? <div className="activity-empty"><div className="activity-icon"><FileCheck2 size={18}/></div><div><strong>Published screening report available</strong><p>{screening.area_count} planning areas · {reportStatus}. Source hashes and spatial readiness evidence are available in the analytical workspaces.</p><NavLink className="text-button" to="/wards">Review planning areas <ChevronRight size={14}/></NavLink></div></div> : <div className="activity-empty"><div className="activity-icon"><Activity size={18}/></div><div><strong>No compiled report published</strong><p>Validated datasets and reproducible processing outputs will appear here after the analysis pipeline completes.</p></div></div>}
       </section>
     </div>
-    <p className="scientific-note"><AlertCircle size={15}/> Satellite land-surface temperature is not air temperature, indoor temperature or personal heat exposure. No measured cooling or health outcomes are reported by this workspace.</p>
   </>;
 }
 function WorkspacePage({ path }: { path: string }) {
@@ -362,7 +359,6 @@ function WorkspacePage({ path }: { path: string }) {
   return <div className="workspace-page">
     <div className="eyebrow">{meta.eyebrow} <span className="eyebrow-line"/></div>
     <div className="workspace-title-row"><div><h1>{meta.title}</h1><p className="page-subtitle">{meta.description}</p></div><span className="page-icon"><Icon size={21}/></span></div>
-    <div className="notice notice--info"><Info size={17}/><div><strong>{path === "/integrated-indicators" ? "Integrated evidence loaded" : isData ? "Source register is being established" : isEvidence ? "Evidence tracking is being established" : isMethod ? "Methodology is version-controlled" : isAdaptation ? "Reference catalogue, not local recommendations" : isScenario ? "Scenario analysis uses user-entered assumptions" : isEquity ? "Equity calculations require reviewed source inputs"  : isDecisions ? "Decision records are versioned and auditable" : isMonitoring ? "Monitoring records distinguish plans from observed results" : "Analysis module awaiting validated inputs"}</strong><span>{path === "/integrated-indicators" ? "The workspace combines 26 provisional planning areas and 15 review-required indicators. It does not provide approved heat-risk, vulnerability or composite conclusions." : isData ? "The register will show source version, spatial coverage, licensing, retrieval time and quality checks." : isAdaptation ? "Use these generic intervention checklists to identify planning, lifecycle, equity and evidence requirements. Local feasibility still needs assessment." : isScenario ? "Enter sourced indicators and explicit assumptions. Outputs are relative screening ranks, not measured cooling or health effects." : isEquity ? "Calculate seven candidate indicators with explicit provenance and quality gates. No local values are preloaded."  : isDecisions ? "Create proposed records, preserve versions and inspect the audit hash chain. Production access controls are not yet implemented." : isMonitoring ? "Register output and outcome indicators, save plans in the server database, append versioned updates and inspect the audit history." : "This module will activate once the relevant datasets and documented methods are available."}</span></div></div>
     {path === "/adaptation" ? <><InterventionLibrary/><FeasibilityWorkbench/></> : path === "/scenarios" ? <ScenarioWorkbench/> : isData ? <><DatasetRegister/><SourceProvenanceWorkbench/><DataQualityWorkbench/><DataArtifactIntakeWorkbench/></>
       : isEvidence ? <EvidenceLibrary/>
       : isEquity ? <EquityAssessmentWorkbench/>
@@ -385,7 +381,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
       <div className="brand"><div className="brand-mark"><ThermometerSun size={20}/></div><div className="brand-copy"><strong>Urban Heat</strong><span>INTELLIGENCE</span></div><button className="sidebar-close" onClick={onClose} aria-label="Close menu"><X size={18}/></button></div>
       <div className="city-switcher"><div className="city-avatar">B</div><div><strong>Blantyre</strong><span>Malawi · Study area</span></div><ChevronDown size={15}/></div>
       <nav className="side-nav" aria-label="Main navigation">{groups.filter(group => group !== "ADMINISTRATION" || isPlatformAdmin).map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{navItems.filter(item => item.group === group && (group !== "ADMINISTRATION" || isPlatformAdmin)).map(item => {const Icon = item.icon;return <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onClose} className={({isActive}) => isActive ? "nav-link nav-link--active" : "nav-link"}><Icon size={17}/><span>{item.label}</span>{item.path === "/data" && <span className="nav-indicator"/>}</NavLink>})}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="support-card"><div className="support-icon"><Sparkles size={16}/></div><strong>Planning with evidence</strong><p>Transparent methods. Local context. Equitable decisions.</p><NavLink to="/methodology" onClick={onClose}>Explore methodology <ChevronRight size={13}/></NavLink></div><div className="profile-row"><div className="profile-avatar">UH</div><div><strong>Research workspace</strong><span>Development environment</span></div><Settings2 size={16}/></div></div>
+      <div className="sidebar-bottom"><div className="support-card"><div className="support-icon"><Sparkles size={16}/></div><strong>Planning with evidence</strong><p>Transparent methods. Local context. Equitable decisions.</p><NavLink to="/methodology" onClick={onClose}>Explore methodology <ChevronRight size={13}/></NavLink></div><div className="profile-row"><div className="profile-avatar">UH</div><div><strong>Research workspace</strong><span>Development environment</span></div></div></div>
     </aside>
   </>;
 }
@@ -441,17 +437,31 @@ function AuthControls() {
   </div>;
 }
 
+function AdminRoute({ children }: { children: ReactNode }) {
+  const { isPlatformAdmin, loading } = useAuth();
+  if (loading) return <section className="panel integrated-workspace-state">Checking administrator access…</section>;
+  return isPlatformAdmin ? <>{children}</> : <Navigate to="/" replace/>;
+}
+
+function NotFoundPage() {
+  return <section className="panel empty-state-panel">
+    <div className="large-empty-icon"><Map size={25}/></div>
+    <h2>Page not found</h2>
+    <p>The requested workspace page does not exist.</p>
+    <NavLink className="button button--secondary" to="/">Return to overview</NavLink>
+  </section>;
+}
+
 function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [search, setSearch] = useState("");
   const location = useLocation();
   const title = useMemo(() => navItems.find(item => item.path === location.pathname)?.label ?? "Overview", [location.pathname]);
   return <div className="app-shell">
     <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)}/>
     <main className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><label className="search-box"><Search size={15}/><input aria-label="Search workspace" placeholder="Search workspace" value={search} onChange={e => setSearch(e.target.value)}/><kbd>⌘ K</kbd></label><span className="topbar-divider"/><button className="help-button" aria-label="Help centre coming soon" title="Help centre coming soon" disabled><CircleHelp size={18}/></button><AuthControls/></div></header>
-      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<ReviewerAccessAdmin/>}/><Route path="/admin/invitations" element={<InvitationAdmin/>}/><Route path="/admin/governance" element={<AdminGovernance/>}/><Route path="/admin/audit" element={<AdminAuditWorkspace/>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={<WorkspacePage path={path}/>}/>)}</Routes></div>
-      <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> DEVELOPMENT BUILD</span><span><span className="footer-status-dot"/> Spatial outputs available · scientific review required</span></footer>
+      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><AuthControls/></div></header>
+      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<AdminRoute><ReviewerAccessAdmin/></AdminRoute>}/><Route path="/admin/invitations" element={<AdminRoute><InvitationAdmin/></AdminRoute>}/><Route path="/admin/governance" element={<AdminRoute><AdminGovernance/></AdminRoute>}/><Route path="/admin/audit" element={<AdminRoute><AdminAuditWorkspace/></AdminRoute>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={<WorkspacePage path={path}/>}/>)}<Route path="*" element={<NotFoundPage/>}/></Routes></div>
+      <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> BLANTYRE, MALAWI</span><span><span className="footer-status-dot"/> Research workspace</span></footer>
     </main>
   </div>;
 }
