@@ -135,14 +135,10 @@ export default function UnifiedDataQualityWorkbench() {
     <div className="quality-heading">
       <div>
         <span className="quality-eyebrow">CROSS-DATASET GOVERNANCE</span>
-        <h2>Unified quality assessment</h2>
+        <h2>Unified review assessment</h2>
         <p>Compile seven independent review records. Each record points to a supporting report by its SHA-256 digest.</p>
       </div>
       <div className="quality-heading-icon"><ClipboardCheck size={19}/></div>
-    </div>
-    <div className="quality-caveat">
-      <ShieldAlert size={17}/>
-      <span>The compiler checks attestations, not source files. A ready result is a screening gate. It does not verify evidence, certify scientific fitness or approve catalogue promotion.</span>
     </div>
     <form className="quality-form" onSubmit={submit} aria-busy={busy}>
       <div className="quality-form-section">
@@ -170,7 +166,7 @@ export default function UnifiedDataQualityWorkbench() {
       <div className="quality-check-list">
         {report.checks.map(check => <div className="quality-check" key={check.check_id}><span className="quality-check-icon"><ClipboardCheck size={15}/></span><div><strong>{check.category.replaceAll("_", " ")}</strong><span>{check.summary}{check.review_note ? ` ${check.review_note}` : ""}</span></div><em>{check.status.replaceAll("_", " ")}</em></div>)}
       </div>
-      <div className="quality-limitations"><strong>Assessment limits</strong><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul>{report.manifest_sha256 && <p>Manifest SHA-256: <code>{report.manifest_sha256}</code></p>}<button type="button" className="quality-secondary-button" onClick={() => { const snapshot = { exported_at: new Date().toISOString(), export_type: "unified_data_quality_assessment", report, interpretation: "A compiled attestation summary does not independently verify source files or certify scientific fitness." }; const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = "urban-heat-unified-quality-assessment.json"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); }}>Export assessment JSON</button></div>
+      <details className="quality-limitations"><summary>Assessment details</summary><ul>{report.limitations.map(item => <li key={item}>{item}</li>)}</ul>{report.manifest_sha256 && <p>Manifest SHA-256: <code>{report.manifest_sha256}</code></p>}<button type="button" className="quality-secondary-button" onClick={() => { const snapshot = { exported_at: new Date().toISOString(), export_type: "unified_data_quality_assessment", report, interpretation: "A compiled attestation summary does not independently verify source files or certify scientific fitness." }; const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = "urban-heat-unified-quality-assessment.json"; document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url); }}>Export assessment JSON</button></details>
     </div>}
   </section>;
 }
