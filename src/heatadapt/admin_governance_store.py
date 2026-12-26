@@ -1032,6 +1032,11 @@ def accept_invitation(
         raise ValueError("Authenticated account identity is required")
     digest = _digest_token(raw_token)
     with _connect() as connection:
+        # Serialize invitation acceptance with account suspension and
+        # reinstatement. The Auth role callback runs while this lock is held,
+        # so a concurrent suspension cannot pass between the status check
+        # and role provisioning.
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
         current = connection.execute(
             """
             SELECT invitation_id, normalized_email, assigned_roles, status,
