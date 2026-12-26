@@ -1718,3 +1718,153 @@ input::placeholder, textarea::placeholder { color: #8298b0; opacity: 1; }
   .geojson-inventory-heading { flex-direction: column; }
   .quality-report { padding: 11px; }
 }
+
+
+/* Administrator workspaces: dense records, clear states and responsive controls */
+.invitation-admin, .admin-audit, .reviewer-admin {
+  min-width: 0;
+}
+.invitation-admin > *, .admin-audit > *, .reviewer-admin > * { min-width: 0; }
+.invitation-create-form {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(180px,.55fr);
+  gap: 14px 18px;
+  padding: 18px;
+  border: 1px solid #dfe9f4;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--uhi-shadow-sm);
+}
+.invitation-form-heading { grid-column: 1 / -1; }
+.invitation-create-form > label {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  color: #55718f;
+  font-size: 10px;
+  font-weight: 700;
+}
+.invitation-create-form > label input,
+.invitation-create-form > label select,
+.invitation-actions input,
+.invitation-actions select {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid #dce6f1;
+  border-radius: 8px;
+  background: #fff;
+  color: #365674;
+  font-size: 11px;
+}
+.invitation-create-form fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #e1eaf4;
+  border-radius: 9px;
+  background: #f9fbfe;
+}
+.invitation-create-form legend { padding: 0 5px; color: #55718f; font-size: 10px; font-weight: 750; }
+.invitation-create-form fieldset label, .reviewer-role-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #55718f;
+  font-size: 10px;
+}
+.invitation-create-form input[type="checkbox"], .reviewer-role-options input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #347bd5;
+}
+.invitation-create-form > button[type="submit"] {
+  justify-self: start;
+  align-self: end;
+  min-height: 39px;
+  padding: 8px 15px;
+  border: 1px solid #2468c9;
+  border-radius: 8px;
+  background: #2468c9;
+  color: white;
+  font-size: 10px;
+  font-weight: 750;
+}
+.invitation-create-form > button:disabled { opacity: .6; cursor: wait; }
+.invitation-token-panel { display: grid; gap: 10px; min-width: 0; }
+.invitation-token-panel textarea { width: 100%; min-width: 0; overflow-wrap: anywhere; }
+.invitation-token-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.invitation-card { min-width: 0; }
+.invitation-card-top > div { min-width: 0; }
+.invitation-card-top > div strong, .invitation-card-top > div span { overflow-wrap: anywhere; }
+.invitation-status { flex: none; }
+.invitation-metadata { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 14px; }
+.invitation-metadata > span { min-width: 0; overflow-wrap: anywhere; }
+.invitation-actions {
+  display: grid;
+  grid-template-columns: minmax(150px,.65fr) minmax(0,1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.invitation-actions > label { display: grid; gap: 5px; min-width: 0; color: #7189a4; font-size: 9px; font-weight: 700; }
+.invitation-actions button { min-height: 36px; align-self: end; }
+.invitation-list-heading > span { flex: none; }
+.admin-audit-summary > div { min-width: 0; }
+.admin-audit-summary strong { overflow-wrap: anywhere; }
+.admin-audit-filters { display: grid; grid-template-columns: minmax(220px,1.5fr) repeat(2,minmax(150px,.7fr)); gap: 9px; }
+.admin-audit-filters input, .admin-audit-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 39px;
+  padding: 8px 10px;
+  border: 1px solid #dce6f1;
+  border-radius: 8px;
+  background: #fff;
+  color: #365674;
+  font-size: 10px;
+}
+.admin-audit-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid #e1eaf4; border-radius: 10px; }
+.admin-audit-table { min-width: 760px; }
+.admin-audit-table tbody tr { cursor: pointer; }
+.admin-audit-table tbody tr:focus-visible { outline: 3px solid rgba(52,123,213,.35); outline-offset: -3px; }
+.admin-audit-table tbody tr:hover { background: #f3f8ff; }
+.admin-audit-detail { max-width: min(760px,calc(100vw - 32px)); max-height: min(80vh,760px); overflow: auto; }
+.admin-audit-detail dl { display: grid; grid-template-columns: minmax(115px,.35fr) minmax(0,1fr); gap: 8px 14px; }
+.admin-audit-detail dt { color: #7189a4; font-size: 9px; font-weight: 750; }
+.admin-audit-detail dd { min-width: 0; margin: 0; color: #355572; font-size: 10px; overflow-wrap: anywhere; }
+.admin-audit-detail pre { max-width: 100%; overflow: auto; padding: 12px; border: 1px solid #e1eaf4; border-radius: 8px; background: #f7faff; color: #45627f; font-size: 9px; }
+.reviewer-account-card { min-width: 0; }
+.reviewer-account-head > div { min-width: 0; }
+.reviewer-account-head > div strong, .reviewer-account-head > div span { overflow-wrap: anywhere; }
+.reviewer-account-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.reviewer-account-foot > span { min-width: 0; color: #7189a4; font-size: 9px; overflow-wrap: anywhere; }
+.account-state-controls { align-items: end; }
+.account-state-controls > div, .account-state-controls > label { min-width: 0; }
+.account-state-controls textarea { width: 100%; min-width: 0; border: 1px solid #dce6f1; border-radius: 8px; background: #fff; color: #365674; font-size: 10px; }
+.reviewer-pagination { justify-content: space-between; gap: 10px; }
+.reviewer-pagination > span { color: #7189a4; font-size: 9px; }
+.reviewer-pagination > div { display: flex; gap: 7px; }
+.reviewer-pagination button { min-height: 34px; padding: 7px 11px; border: 1px solid #d8e5f2; border-radius: 8px; background: #fff; color: #426b94; font-size: 9px; font-weight: 700; }
+.reviewer-pagination button:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 760px) {
+  .invitation-create-form { grid-template-columns: minmax(0,1fr); padding: 13px; }
+  .invitation-actions { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .invitation-actions .invitation-revoke-reason { grid-column: 1 / -1; }
+  .admin-audit-filters { grid-template-columns: minmax(0,1fr); }
+  .admin-audit-detail dl { grid-template-columns: minmax(0,1fr); gap: 4px; }
+  .admin-audit-detail dd { margin-bottom: 8px; }
+}
+@media (max-width: 480px) {
+  .invitation-metadata { grid-template-columns: minmax(0,1fr); }
+  .invitation-card-top { align-items: flex-start; flex-direction: column; }
+  .invitation-actions { grid-template-columns: minmax(0,1fr); }
+  .invitation-actions .invitation-revoke-reason { grid-column: auto; }
+  .reviewer-account-head { flex-wrap: wrap; }
+  .reviewer-account-foot { align-items: flex-start; flex-direction: column; }
+  .reviewer-pagination { align-items: flex-start; flex-direction: column; }
+}
