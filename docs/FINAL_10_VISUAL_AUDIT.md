@@ -343,3 +343,10 @@ Updated: 2026-12-26
 - Removed the repeated audit-page scope banner. The page-specific integrity result and expandable verification scope remain available.
 
 Detailed file checks, validation outcomes, approval states, provenance metadata and methodology documentation remain available where they describe actual records or workflow results. These were not deleted or altered.
+
+
+## Follow-up: dashboard export copy
+
+Updated: 2026-12-26
+
+Removed the repeated interpretation/disclaimer list from the dashboard's JSON export metadata and simplified the export control tooltip. The export continues to include the original screening report and its API-provided record fields. The dedicated Methodology workspace retains core indicator definitions and the geographic comparability note so the analytical context remains documented in one appropriate location.
