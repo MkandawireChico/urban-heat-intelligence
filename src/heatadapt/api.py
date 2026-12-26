@@ -4987,7 +4987,7 @@ def read_monitoring_report_consistency(plan_id: str) -> dict[str, Any]:
         ],
         "discrepancies": discrepancies,
         "limitations": [
-            "The plan record, event history and alert reviews share one SQLite read transaction.",
+            "The plan record, event history, alert reviews and import batches share one monitoring-database snapshot.",
             "Evidence metadata and metadata events share a separate evidence-database read transaction.",
             "Attachment bytes are read once and hashed; file-system changes during or after capture are not locked.",
             "The combined report snapshot ID binds the plan snapshot ID to the captured evidence inventory digest.",
