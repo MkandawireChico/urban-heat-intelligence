@@ -3610,6 +3610,7 @@ def create_administrator_invitation(
             raw_token=token,
             actor_subject=actor["subject"],
             expires_at=expires_at,
+            validate_actor=lambda: _revalidate_platform_admin_subject(actor["subject"]),
         )
     except AdminGovernanceConflict as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
