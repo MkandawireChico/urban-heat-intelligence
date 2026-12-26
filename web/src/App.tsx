@@ -165,7 +165,7 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
       });
     return () => { active = false; };
   }, [retryKey]);
-  if (failed) return <div className="api-empty" role="alert"><AlertCircle size={16}/><div><strong>Source data could not be loaded</strong><span>{error || "Please try again in a moment."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Retry</button></div></div>;
+  if (failed) return <div className="api-empty" role="alert"><AlertCircle size={16}/><div><strong>Source data could not be loaded</strong><span>{error || "Please try again in a moment."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Try again</button></div></div>;
   if (!payload) return <div className="api-loading" role="status" aria-live="polite"><span className="loading-dot"/> Loading source register…</div>;
   const priority = ["world-bank-malawi-city-extents", "worldpop-population", "landsat-collection-2-level-2", "malawi-administrative-boundaries"];
   const ordered = [...payload.items].sort((a, b) => {
@@ -334,7 +334,7 @@ function Dashboard() {
     <div className="bottom-grid">
       <section className="panel principles-panel"><SectionHeading title="Decision principles" detail="How this platform frames adaptation decisions."/><div className="principle-grid"><div><span className="principle-icon blue"><ShieldCheck size={16}/></span><strong>Evidence first</strong><p>Every indicator links to its source and method.</p></div><div><span className="principle-icon green"><Users size={16}/></span><strong>Equity explicit</strong><p>Show who benefits and who carries the implementation burden.</p></div><div><span className="principle-icon amber"><Trees size={16}/></span><strong>Locally feasible</strong><p>Account for land, water, maintenance and delivery capacity.</p></div></div></section>
       <section className="panel activity-panel"><SectionHeading title="Analytical publication" detail="Current compiled screening state."/>
-        {screening ? <div className="activity-empty"><div className="activity-icon"><FileCheck2 size={18}/></div><div><strong>Published screening report available</strong><p>{screening.area_count} planning areas · {reportStatus}. Source hashes and spatial readiness evidence are available in the analytical workspaces.</p><NavLink className="text-button" to="/wards">Review planning areas <ChevronRight size={14}/></NavLink></div></div> : <div className="activity-empty"><div className="activity-icon"><Activity size={18}/></div><div><strong>No compiled report published</strong><p>Validated datasets and reproducible processing outputs will appear here after the analysis pipeline completes.</p></div></div>}
+        {screening ? <div className="activity-empty"><div className="activity-icon"><FileCheck2 size={18}/></div><div><strong>Published screening report available</strong><p>{screening.area_count} planning areas · {reportStatus}. Source hashes and spatial readiness evidence are available in the analytical workspaces.</p><NavLink className="text-button" to="/wards">Review planning areas <ChevronRight size={14}/></NavLink></div></div> : <div className="activity-empty"><div className="activity-icon"><Activity size={18}/></div><div><strong>No compiled report published</strong><p>The screening report will appear here once the analytical pipeline publishes a validated result.</p></div></div>}
       </section>
     </div>
   </>;
