@@ -233,10 +233,10 @@ export default function EquityAssessmentWorkbench() {
     }
   }
 
-  return <div className="equity-workbench">
+  return <div className="equity-workbench" aria-busy={loading || attaching}>
     <div className="equity-intro"><div><h2>Equity metric calculator</h2><p>Calculate distributional indicators using documented sources and compatible geographies.</p></div><span className="equity-mode"><Calculator size={14}/> Calculation workspace</span></div>
     <div className="equity-notice"><ShieldAlert size={16}/><span>Enter sourced local values, matching dataset versions and the analysis boundary to calculate an indicator.</span></div>
-    <form className="equity-form" onSubmit={calculate}>
+    <form className="equity-form" onSubmit={calculate} aria-busy={loading}>
       <section className="equity-form-section">
         <h3>01 · Indicator</h3>
         <label className="equity-field"><span>Equity metric</span><select value={metricId} onChange={event => changeMetric(event.target.value as MetricId)}>{metrics.map(metric => <option key={metric.id} value={metric.id}>{metric.id} · {metric.name}</option>)}</select></label>
@@ -273,7 +273,7 @@ export default function EquityAssessmentWorkbench() {
       <div className="equity-submit"><button type="submit" disabled={loading}>{loading ? "Calculating…" : "Calculate provisional metric"}</button><span>Review the source and declared checks before interpretation.</span></div>
     </form>
     {error && <div className="equity-error" role="alert"><AlertCircle size={15}/>{error}</div>}
-    {result && <section className="equity-result" aria-live="polite">
+    {result && <section className="equity-result" role="region" aria-label="Equity metric calculation result" aria-live="polite">
       <div className="equity-result-heading"><div><span>RESULT · {result.metric_id}</span><h3>{selected.name}</h3></div><span className={`equity-result-status equity-result-status--${result.status}`}>{result.status.replace(/_/g, " ")}</span></div>
       <div className="equity-result-value">{result.value === null ? "Not calculated" : result.value.toLocaleString(undefined, { maximumFractionDigits: 4 })}<small>{result.value === null ? "No numeric result" : result.unit}</small></div>
       <p>{result.explanation}</p>
@@ -283,7 +283,7 @@ export default function EquityAssessmentWorkbench() {
       {result.status === "calculated_provisional" && <div className="equity-provisional-note"><CheckCircle2 size={15}/> Calculation complete · review status pending</div>}
       <div className="equity-attach-panel">
         <div><h4>Preserve this assessment in a decision record</h4><p>Stores the exact metric inputs, calculation status, result and declared review gates as a new audit version.</p></div>
-        {decisionRecordsError ? <div className="equity-attach-empty" role="alert"><span>{decisionRecordsError}</span><button type="button" onClick={() => void loadDecisionRecords()} disabled={decisionRecordsLoading}>{decisionRecordsLoading ? "Refreshing…" : "Retry decision register"}</button></div> : decisionRecordsLoading ? <p className="equity-attach-empty">Loading decision records…</p> : attachableDecisions.length > 0 ? <div className="equity-attach-controls">
+        {decisionRecordsError ? <div className="equity-attach-empty" role="alert"><span>{decisionRecordsError}</span><button type="button" onClick={() => void loadDecisionRecords()} disabled={decisionRecordsLoading}>{decisionRecordsLoading ? "Refreshing…" : "Retry decision register"}</button></div> : decisionRecordsLoading ? <p className="equity-attach-empty" role="status" aria-live="polite">Loading decision records…</p> : attachableDecisions.length > 0 ? <div className="equity-attach-controls">
           <label className="equity-field"><span>Decision record</span><select value={selectedDecisionId} onChange={event => setSelectedDecisionId(event.target.value)}><option value="">Select a proposed or active decision</option>{attachableDecisions.map(item => <option key={item.decision_id} value={item.decision_id}>{item.decision_id} · {item.record.title} · v{item.version}</option>)}</select></label>
           <button type="button" onClick={() => void attachEquityAssessment()} disabled={attaching || !selectedDecisionId}>{attaching ? "Saving audit version…" : "Attach assessment"}</button>
         </div> : <p className="equity-attach-empty">No eligible decision records are available. Create a proposed record in the Decision register first.</p>}
