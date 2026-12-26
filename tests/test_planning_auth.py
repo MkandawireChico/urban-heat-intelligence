@@ -176,3 +176,29 @@ def test_cors_preflight_allows_authorized_put_requests() -> None:
         "x-monitoring-report-snapshot-id",
     ):
         assert header in exposed
+
+
+@pytest.mark.auth_boundary
+@pytest.mark.parametrize(
+    "path,filename,content_type",
+    [
+        ("/api/v1/data-intake/artifacts", "candidate.csv", "text/csv"),
+        ("/api/v1/data-intake/geojson", "boundary.geojson", "application/geo+json"),
+    ],
+)
+def test_data_intake_uploads_reject_missing_session(
+    path: str, filename: str, content_type: str
+) -> None:
+    response = TestClient(api.app).post(
+        path,
+        data={
+            "dataset_id": "auth-boundary-test",
+            "source_name": "Test source",
+            "source_url": "https://example.org/source",
+            "licence": "Test licence",
+            "source_version": "1",
+            "intended_use": "Authentication boundary regression test",
+        },
+        files={"file": (filename, b"{}", content_type)},
+    )
+    assert response.status_code == 401
