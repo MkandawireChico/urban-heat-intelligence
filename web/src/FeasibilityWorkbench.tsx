@@ -86,7 +86,7 @@ export default function FeasibilityWorkbench() {
     }
   }
 
-  return <section className="panel feasibility-workbench">
+  return <section className="panel feasibility-workbench" aria-busy={loading}>
     <div className="feasibility-heading">
       <div><span className="feasibility-eyebrow"><ClipboardCheck size={14}/> SITE-LEVEL SCREENING</span>
         <h2>Intervention feasibility assessment</h2>
@@ -99,7 +99,7 @@ export default function FeasibilityWorkbench() {
     <textarea id="feasibility-manifest" className="feasibility-editor" value={manifest} onChange={event => setManifest(event.target.value)} spellCheck={false}/>
     <div className="feasibility-actions"><button className="button button--primary" onClick={assess} disabled={loading}>{loading ? "Assessing…" : "Assess feasibility"}</button><button className="button button--secondary" onClick={() => {setManifest(JSON.stringify(template, null, 2));setAssessment(null);setError("");}}>Reset template</button></div>
     {error && <div className="feasibility-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-    {assessment && <div className="feasibility-result" aria-live="polite">
+    {assessment && <div className="feasibility-result" role="region" aria-label="Feasibility assessment result" aria-live="polite">
       <div className="feasibility-result-top"><div><span className="feasibility-eyebrow">ASSESSMENT RESULT</span><h3>{assessment.assessment_id}</h3></div><span className={`feasibility-status feasibility-status--${assessment.status}`}>{assessment.status.replaceAll("_", " ")}</span></div>
       <div className="feasibility-summary-grid">
         <div><span>Known cost subtotal</span><strong>{assessment.known_cost_subtotal.toLocaleString()} {assessment.cost_unit}</strong><small>{assessment.cost_total_status.replaceAll("_", " ")}</small></div>
@@ -107,7 +107,7 @@ export default function FeasibilityWorkbench() {
         <div><span>Unresolved criteria</span><strong>{assessment.missing_criteria.length + assessment.failed_criteria.length}</strong><small>Missing or failed checks</small></div>
         <div><span>Unknown cost categories</span><strong>{assessment.missing_cost_categories.length}</strong><small>Null means unknown</small></div>
       </div>
-      <div className="feasibility-criteria">{assessment.criteria.map(item => <div key={item.criterion_id}><span>{item.criterion_id.replaceAll("_", " ")}</span><strong>{item.verdict.replaceAll("_", " ")}</strong><small>{item.rationale}</small></div>)}</div>
+      <div className="feasibility-criteria" aria-label="Assessment criteria results">{assessment.criteria.map(item => <div key={item.criterion_id}><span>{item.criterion_id.replaceAll("_", " ")}</span><strong>{item.verdict.replaceAll("_", " ")}</strong><small>{item.rationale}</small></div>)}</div>
       <p className="feasibility-footnote">“Feasible for review” is not project approval. Evidence references are not authenticated by this service.</p>
     </div>}
   </section>;
