@@ -20,6 +20,10 @@ This is not intended to reproduce existing global heat-mapping platforms. The pr
 
 Satellite land-surface temperature is not the same as air temperature, indoor temperature, personal heat exposure, or clinical heat risk. A spatial association between vegetation and surface temperature does not prove the cooling effect of a proposed intervention. Early versions will label screening indicators and scenario assumptions clearly. Claims about real-world cooling require suitable local validation.
 
+## Methodology and interpretation
+
+The detailed spatial, temporal and measurement assumptions for the current integrated screening release are documented in [Methodology and Interpretation](docs/METHODOLOGY_AND_INTERPRETATION.md). This reference covers the study geography, population estimates, satellite vegetation, land cover, OpenStreetMap context, thermal evidence and indicator comparison rules.
+
 ## Project status
 
 The platform supports a local React + TypeScript frontend and FastAPI service. Package 3/4 delivery includes a 26-area integrated planning dataset, a 15-indicator registered profile, review and readiness reports, and a read-only integrated-indicator workspace. These outputs are exploratory and remain review-required. The project should not be presented as a validated heat-risk or vulnerability prediction system.
