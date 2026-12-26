@@ -201,7 +201,7 @@ export default function MonitoringImportWorkbench({
     }
   }
 
-  return <section className="monitoring-import" aria-label="CSV observation import">
+  return <section className="monitoring-import" aria-label="CSV observation import" aria-busy={busy}>
     <div className="monitoring-section-title">
       <div><h3>Import field observations</h3><p>Preview, reconcile and approve CSV rows before adding them to a saved monitoring plan.</p></div>
       <FileSpreadsheet size={20}/>
@@ -224,7 +224,7 @@ export default function MonitoringImportWorkbench({
     <p className="monitoring-import-format">Required columns: plan_id, indicator_id, date, value, source_reference, verification_method. Optional: notes. One existing plan per CSV. Maximum 1,000 rows and 5 MiB.</p>
     {error && <div className="quality-error" role="alert"><AlertCircle size={15}/>{error}</div>}
     {success && <div className="monitoring-import-success" role="status"><CheckCircle2 size={16}/>{success}</div>}
-    {preview && <div className="monitoring-import-preview">
+    {preview && <div className="monitoring-import-preview" aria-live="polite">
       <div className="monitoring-import-summary">
         <div><strong>{preview.plan_id ?? "Plan not resolved"}</strong><span>Plan version at preview: {preview.plan_version ?? "Unavailable"}</span></div>
         <div><b>{preview.valid_row_count}</b><span>Valid</span></div>
@@ -240,7 +240,7 @@ export default function MonitoringImportWorkbench({
         <label><input type="checkbox" checked={preview.valid_row_count > 0 && selected.length === preview.valid_row_count} onChange={event => setSelected(event.target.checked ? preview.rows.filter(row => row.status === "valid").map(row => row.row_number) : [])}/> Select all valid rows</label>
         <span>{selected.length} selected</span>
       </div>
-      <div className="monitoring-import-table-wrap"><table className="monitoring-import-table">
+      <div className="monitoring-import-table-wrap" aria-busy={busy}><table className="monitoring-import-table">
         <thead><tr><th>Import</th><th>CSV row</th><th>Indicator / unit</th><th>Date</th><th>Value</th><th>Source reference</th><th>Method</th><th>Validation</th></tr></thead>
         <tbody>{preview.rows.map(row => <tr key={row.row_number}>
           <td>{row.status === "valid" ? <input aria-label={`Select CSV row ${row.row_number}`} type="checkbox" checked={selected.includes(row.row_number)} onChange={event => setSelected(items => event.target.checked ? [...items, row.row_number] : items.filter(value => value !== row.row_number))}/> : "—"}</td>
