@@ -283,3 +283,32 @@ Latest commits:
 - `90dbe6f` Analytical workspace visual refinement.
 
 Source-level review only. No build, automated tests, browser inspection, merge or deployment was performed.
+
+
+## Implementation log: decision, evidence and monitoring workspaces
+
+Updated: 2026-12-26
+
+Reviewed and refined the decision register, intervention monitoring workspace, CSV observation import, dataset quality assessment, unified quality assessment and evidence register.
+
+Changes:
+- Added busy-state semantics to decision creation, record loading, monitoring cross-links and audit history.
+- Added explicit loading and error announcements for decision history and monitoring cross-links.
+- Added busy-state semantics to monitoring forms, alerts, observation imports and quality assessment workflows.
+- Added a labelled live result region for monitoring assessments and screening reports.
+- Improved monitoring alert review forms, indicator summaries, analytics cards, CSV import summaries and wide-table overflow handling.
+- Refined decision records, audit event details, evidence summaries, appraisal notes and long identifiers.
+- Improved responsive layouts for narrow screens, including evidence metadata and monitoring import approval fields.
+
+No decision lifecycle, monitoring calculations, observation verification, import reconciliation, quality gates, source records or permission logic were changed. The quality workflows still distinguish declared metadata from independently verified source files. Monitoring observations retain their existing verification states.
+
+Latest commits:
+- `201d979` Decision register accessibility states.
+- `3a7b300` Monitoring workspace accessibility states.
+- `f112807` CSV import busy and preview states.
+- `3592d6e` Dataset quality assessment states.
+- `5f198c1` Unified quality assessment states.
+- `1f1b8ab` Evidence register loading and error semantics.
+- `4b1248e` Decision, evidence and monitoring visual refinement.
+
+Source-level review only. No build, automated tests, browser inspection, merge or deployment was performed.
