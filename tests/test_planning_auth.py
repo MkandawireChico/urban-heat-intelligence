@@ -912,6 +912,60 @@ def test_account_state_transition_holds_shared_governance_lock_during_auth_updat
     assert "pg_advisory_xact_lock" in callback_observations[0][2][0]
 
 
+@pytest.mark.auth_boundary
+def test_succession_completion_holds_shared_governance_lock_during_auth_update(monkeypatch) -> None:
+    import heatadapt.admin_governance_store as governance_store
+
+    statements = []
+    callback_observations = []
+    succession_id = uuid.uuid4()
+
+    class FakeCursor:
+        def __init__(self, row):
+            self.row = row
+        def fetchone(self):
+            return self.row
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+        def execute(self, statement, parameters=None):
+            statements.append(statement)
+            if "pg_advisory_xact_lock" in statement:
+                return FakeCursor(None)
+            if "SELECT * FROM uhi.admin_succession_requests" in statement:
+                return FakeCursor({
+                    "succession_id": succession_id,
+                    "version": 3,
+                    "status": "approved",
+                    "expires_at": datetime.now(UTC) + timedelta(minutes=10),
+                    "first_approver": "approver-one",
+                    "second_approver": "approver-two",
+                    "outgoing_subject": "outgoing",
+                    "incoming_subject": "incoming",
+                    "requested_by": "requester",
+                    "reason": "Approved administrator succession transfer",
+                })
+            if "UPDATE uhi.admin_succession_requests" in statement:
+                return FakeCursor({"succession_id": succession_id, "status": "completed", "version": 4})
+            raise AssertionError("Unexpected SQL: " + statement)
+
+    monkeypatch.setattr(governance_store, "_require_storage", lambda: None)
+    monkeypatch.setattr(governance_store, "_connect", lambda: FakeConnection())
+    monkeypatch.setattr(governance_store, "_insert_audit", lambda *args, **kwargs: None)
+    def update_auth(outgoing, incoming):
+        callback_observations.append((outgoing, incoming, list(statements)))
+    result = governance_store.complete_succession_with_auth_update(
+        succession_id, expected_version=3, actor_subject="outgoing", update_auth=update_auth
+    )
+    assert result["status"] == "completed"
+    assert "pg_advisory_xact_lock" in statements[0]
+    assert callback_observations[0][0:2] == ("outgoing", "incoming")
+    assert "pg_advisory_xact_lock" in callback_observations[0][2][0]
+
+
 def test_invitation_acceptance_holds_shared_governance_lock_during_auth_update(monkeypatch) -> None:
     import heatadapt.admin_governance_store as governance_store
 
