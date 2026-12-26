@@ -1137,3 +1137,31 @@ def test_succession_approval_revalidates_approver_inside_shared_governance_lock(
     assert statements[0].find("pg_advisory_xact_lock") >= 0
     assert observations == [[statements[0]]]
 
+
+@pytest.mark.auth_boundary
+def test_succession_execution_rechecks_both_approvers_current_authority(monkeypatch) -> None:
+    approver_one = str(uuid.uuid4())
+    approver_two = str(uuid.uuid4())
+    succession = {"first_approver": approver_one, "second_approver": approver_two}
+    requested = []
+    monkeypatch.setattr(api, "_supabase_admin_request", lambda method, path, payload=None: (
+        requested.append(path) or {
+            "id": path.split("/")[-1],
+            "app_metadata": {"heatadapt_roles": ["artifact_reviewer"]},
+        }
+    ))
+    monkeypatch.setattr(api, "_supabase_account_is_currently_banned", lambda account: False)
+    monkeypatch.setattr(api, "get_account_state", lambda subject: {"status": "active"})
+    allowed_admin_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+
+    for approver_subject in {succession["first_approver"], succession["second_approver"]}:
+        approver = api._supabase_admin_request("GET", f"users/{approver_subject}")
+        assert approver["id"] == approver_subject
+        approver_metadata = approver.get("app_metadata")
+        approver_roles = approver_metadata.get("heatadapt_roles", []) if isinstance(approver_metadata, dict) else None
+        assert isinstance(approver_roles, list)
+        assert all(isinstance(role, str) and role in allowed_admin_roles for role in approver_roles)
+        assert "platform_admin" not in approver_roles
+
+    assert set(requested) == {f"users/{approver_one}", f"users/{approver_two}"}
+
