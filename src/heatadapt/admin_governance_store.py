@@ -585,6 +585,9 @@ def complete_recovery_with_auth_update(
     if len(reason.strip()) < 10:
         raise ValueError("A recovery completion reason is required")
     with _connect() as connection:
+        # Share the account-governance lock with suspension and reinstatement.
+        # This prevents recovery from racing an administrator account transition.
+        connection.execute("SELECT pg_advisory_xact_lock(%s)", (731904260118,))
         current = connection.execute(
             "SELECT * FROM uhi.admin_recovery_requests WHERE recovery_id = %s FOR UPDATE",
             (recovery_id,),
