@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from heatadapt.monitoring import MonitoringError
+import heatadapt.monitoring_store as monitoring_store
 from heatadapt.monitoring_store import (
     MonitoringRecordConflict,
     create_monitoring_record,
@@ -220,3 +221,58 @@ def test_monitoring_snapshot_freezes_alert_review_dispositions(database) -> None
     assert len(after_review["alert_reviews"]) == 1
     assert after_review["alert_reviews"][0]["disposition"] == "action_required"
     assert after_review["snapshot_id"] != before_review["snapshot_id"]
+
+def test_postgres_monitoring_snapshot_includes_alert_reviews_and_import_batches(
+    database, monkeypatch,
+) -> None:
+    created = create_monitoring_record(sample())
+    history = get_monitoring_history("persistent-001")
+    assert history is not None
+    review = {
+        "review_id": "review-001", "alert_id": "alert-001",
+        "plan_id": "persistent-001", "indicator_id": "OUT-01",
+        "disposition": "action_required", "reviewer": "Reviewer A",
+        "notes": "Follow-up required.", "reviewed_at": "2026-02-01T10:00:00+00:00",
+    }
+    batch = {
+        "batch_id": "batch-001", "plan_id": "persistent-001",
+        "csv_sha256": "a" * 64, "preview": {"plan_version": 1},
+        "status": "committed", "created_at": "2026-02-01T09:00:00+00:00",
+        "expires_at": "2026-03-03T09:00:00+00:00",
+        "committed_at": "2026-02-01T11:00:00+00:00",
+        "committed_by": "Reviewer A", "commit_note": "Approved.",
+        "cancelled_at": None, "cancelled_by": None, "cancellation_reason": None,
+    }
+    monkeypatch.setattr(monitoring_store, "postgres_enabled", lambda: True)
+    monkeypatch.setattr(
+        monitoring_store,
+        "pg_get_related_records_snapshot",
+        lambda collection, record_id, related_collections: {
+            "record": {
+                "payload": {
+                    "manifest": created["manifest"],
+                    "assessment": created["assessment"],
+                    "current_hash": created["record_hash"],
+                },
+                "version": created["version"],
+            },
+            "events": history,
+            "related": {
+                "monitoring_alert_reviews": [
+                    {"record_id": "review-001", "payload": review, "version": 1},
+                ],
+                "monitoring_import_batches": [
+                    {"record_id": "batch-001", "payload": batch, "version": 2},
+                ],
+            },
+        },
+    )
+
+    snapshot = get_monitoring_snapshot("persistent-001")
+
+    assert snapshot is not None
+    assert snapshot["history_verified"] is True
+    assert snapshot["alert_reviews"] == [review]
+    assert snapshot["import_batches"][0]["batch_id"] == "batch-001"
+    assert snapshot["import_batches"][0]["committed_by"] == "Reviewer A"
+
