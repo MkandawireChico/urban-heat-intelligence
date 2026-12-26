@@ -64,3 +64,27 @@ Verification status:
 - No local build, automated test suite or browser test was run in this pass.
 - Live preview verification remains outstanding.
 - No merge or deployment performed.
+
+
+## Implementation log: governance and monitoring styling
+
+Updated: 2026-12-26
+
+A further source-level pass adds consistent light-blue surfaces and responsive layouts for:
+- Platform governance, recovery and succession cards, approval tracks and administrator actions.
+- Decision creation, decision history, audit attachments and monitoring links.
+- Monitoring alerts, KPI cards, trend charts, quality indicators and observation tables.
+- Monitoring data import, preview, approval and commit sections.
+- Observation evidence selection, integrity summaries, review forms and correction history.
+- Reviewer account cards, role controls, account-state controls and pagination.
+- Dataset register cards, filters, source metadata and status summaries.
+- Evidence library records, appraisal details, review notes and evidence limitations.
+- Data quality forms, validation checks, report states and limitations.
+
+Latest workspace styling commit: `c5f8a0c175bb98c3538eff74f33a99895638e89f`.
+
+## Navigation and route source check
+
+The current `App.tsx` declares 17 sidebar destinations. The 12 non-administration destinations are represented in `pageCopy` and routed through the shared workspace page. Four administrator destinations have explicit routes and administrator guards. The account recovery route is also explicitly registered and linked from the sign-in panel. Unknown paths resolve to a not-found page with a return link.
+
+This is a source-level route consistency check. It does not establish that every API-backed page loads successfully in a browser or that all role combinations have been tested.
