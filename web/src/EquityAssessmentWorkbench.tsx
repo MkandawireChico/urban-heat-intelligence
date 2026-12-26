@@ -270,7 +270,7 @@ export default function EquityAssessmentWorkbench() {
           <label><input type="checkbox" checked={compatibilityConfirmed} onChange={event => setCompatibilityConfirmed(event.target.checked)}/> Spatial and temporal compatibility confirmed</label>
         </div>
       </section>
-      <div className="equity-submit"><button type="submit" disabled={loading}>{loading ? "Calculating…" : "Calculate provisional metric"}</button><span>Review the source and declared checks before interpretation.</span></div>
+      <div className="equity-submit"><button type="submit" disabled={loading}>{loading ? "Calculating…" : "Calculate provisional metric"}</button></div>
     </form>
     {error && <div className="equity-error" role="alert"><AlertCircle size={15}/>{error}</div>}
     {result && <section className="equity-result" role="region" aria-label="Equity metric calculation result" aria-live="polite">
