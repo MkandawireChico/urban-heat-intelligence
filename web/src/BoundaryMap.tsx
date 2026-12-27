@@ -153,6 +153,7 @@ type MetricKey =
   | "population_estimate_people"
   | "population_weighted_lst_celsius"
   | "population_density_people_per_km2"
+  | "worldpop_valid_fraction"
   | "osm_mapped_building_footprint_fraction"
   | "osm_mapped_road_length_km_per_km2"
   | "osm_mapped_building_count_per_km2"
@@ -168,6 +169,7 @@ const METRICS: { value: MetricKey; label: string }[] = [
   { value: "population_estimate_people", label: "Modelled population" },
   { value: "population_weighted_lst_celsius", label: "Population-weighted LST" },
   { value: "population_density_people_per_km2", label: "WorldPop population density" },
+  { value: "worldpop_valid_fraction", label: "WorldPop valid pixel coverage (%)" },
   { value: "osm_mapped_building_footprint_fraction", label: "OSM mapped building footprint (%)" },
   { value: "osm_mapped_building_count_per_km2", label: "OSM mapped buildings per km²" },
   { value: "osm_mapped_road_length_km_per_km2", label: "OSM mapped road length (km/km²)" },
@@ -188,6 +190,7 @@ const METRICS: { value: MetricKey; label: string }[] = [
 const INTEGRATED_METRIC_FIELDS: Partial<Record<MetricKey, string>> = {
   population_estimate_people: "worldpop_population_estimate_people",
   population_density_people_per_km2: "worldpop_population_density_people_per_km2",
+  worldpop_valid_fraction: "worldpop_valid_fraction",
   osm_mapped_building_footprint_fraction: "osm_mapped_building_footprint_fraction",
   osm_mapped_road_length_km_per_km2: "osm_mapped_road_length_km_per_km2",
   osm_mapped_building_count_per_km2: "osm_mapped_building_count_per_km2",
@@ -579,8 +582,10 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
           <span className="status-dot"/>{available ? "Provisional boundary" : boundaryLoading ? "Loading spatial data" : failed ? "Spatial service unavailable" : "Boundary not published"}
         </span>
       </div>
-      <label className="map-layer-select"><Layers3 size={14}/><select value={osmLayer} onChange={event => setOsmLayer(event.target.value as OSMKind)} aria-label="Select OpenStreetMap overlay layer">
-        {OSM_LAYERS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      <label className="map-layer-select"><Layers3 size={14}/><select value={osmLayer} onChange={event => setOsmLayer(event.target.value as OSMKind)} aria-label="Select OpenStreetMap feature geometry overlay">
+        {OSM_LAYERS.map(option => <option key={option.value} value={option.value} disabled={option.value !== "none" && osm === null}>
+          {option.value !== "none" && osm === null ? `${option.label} (geometry unavailable)` : option.label}
+        </option>)}
       </select></label>
       {(screening || vegetation || landCover) && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
         {METRICS.filter(option => option.value === "boundary" || (option.value === "ndvi_mean" ? vegetation !== null : option.value.startsWith("landcover_") ? landCover !== null : INTEGRATED_METRIC_FIELDS[option.value] ? integrated !== null : screening !== null)).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -637,6 +642,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       <span>{available ? <a href={boundary.source_url} target="_blank" rel="noreferrer">Source record</a> : "Blantyre, Malawi"}</span>
     </div>
     {osmLayer !== "none" && <p className="map-indicator-caveat">© OpenStreetMap contributors · ODbL.</p>}
+    {metric.startsWith("osm_") && <p className="map-indicator-caveat">OpenStreetMap coverage and positional accuracy are unknown. These values describe mapped features, not complete counts of real-world buildings, roads or services.</p>}
+    {metric.startsWith("worldpop_") && <p className="map-indicator-caveat">WorldPop values are modelled population estimates for 2024. Valid-pixel coverage varies by planning area. Review coverage before comparing areas.</p>}
     {vegetation && <p className="map-indicator-caveat"><a href={`${API_BASE}/api/v1/vegetation-indicators.csv`}>Download Sentinel-2 NDVI planning-area statistics (CSV)</a></p>}
     {landCover && <p className="map-indicator-caveat"><a href={`${API_BASE}/api/v1/worldcover-indicators.csv`}>Download all planning-area class proportions (CSV)</a></p>}
   </div>;
