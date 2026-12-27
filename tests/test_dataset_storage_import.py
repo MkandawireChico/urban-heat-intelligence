@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 from urllib.request import Request
 
 import pytest
@@ -46,7 +47,7 @@ def test_import_uploads_to_private_intake_and_registers_provenance(
         source_file.write_bytes(payload)
 
     requests: list[Request] = []
-    registered: list[dict[str, object]] = []
+    registered: list[dict[str, Any]] = []
 
     def fake_urlopen(request: Request, timeout: int) -> FakeResponse:
         requests.append(request)
