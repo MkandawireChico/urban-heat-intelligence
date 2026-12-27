@@ -2155,6 +2155,18 @@ app.add_middleware(
 )
 
 
+@app.get("/", tags=["operations"])
+def service_root() -> dict[str, str]:
+    """Expose a small service landing response for platform probes and operators."""
+    return {
+        "service": "urban-heat-intelligence-api",
+        "status": "ok",
+        "health": "/health",
+        "documentation": "/docs",
+        "openapi": "/openapi.json",
+    }
+
+
 @app.get("/health", tags=["operations"])
 def health() -> dict[str, str]:
     """Return service health without claiming that data pipelines are ready."""
