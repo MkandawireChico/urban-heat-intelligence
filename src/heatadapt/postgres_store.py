@@ -315,6 +315,7 @@ def update_records_atomically(updates: list[dict[str, Any]]) -> None:
                 ),
             )
 
+
 def register_dataset_asset(record: dict[str, Any]) -> str:
     """Insert or refresh a private, provenance-linked dataset asset record."""
     with _connect() as connection:
