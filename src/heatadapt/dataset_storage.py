@@ -180,7 +180,7 @@ def import_repository_dataset_assets(
                     "object_path": object_path,
                 }
             )
-        except (HTTPError, URLError, TimeoutError, OSError, RuntimeError, ValueError) as error:
+        except Exception as error:
             failed_count += 1
             results.append(
                 {
