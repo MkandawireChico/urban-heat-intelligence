@@ -1945,18 +1945,30 @@ def get_osm_area_indicators_path() -> Path:
 def get_osm_area_indicators() -> OSMAreaIndicatorsResponse:
     """Read OSM indicators only when their acquisition boundary matches the active boundary."""
     report_path = get_osm_area_indicators_path()
-    boundary_path = get_study_boundary_path()
+    study_boundary_path = get_study_boundary_path()
+    planning_areas_path = get_planning_areas_path()
     if not report_path.is_file():
         raise HTTPException(status_code=503, detail="No OSM context indicator report is published")
-    if not boundary_path.is_file():
-        raise HTTPException(status_code=503, detail="The active boundary required for OSM provenance is unavailable")
+    if not study_boundary_path.is_file() or not planning_areas_path.is_file():
+        raise HTTPException(status_code=503, detail="Study boundary or planning-area geometry is unavailable for OSM provenance")
+    study_sidecar = study_boundary_path.with_suffix(study_boundary_path.suffix + ".json")
+    planning_sidecar = planning_areas_path.with_suffix(planning_areas_path.suffix + ".json")
+    if not study_sidecar.is_file() or not planning_sidecar.is_file():
+        raise HTTPException(status_code=503, detail="Study-boundary or planning-area metadata is unavailable for OSM provenance")
     try:
         payload = json.loads(report_path.read_text(encoding="utf-8"))
         report = OSMAreaIndicatorsResponse.model_validate(payload)
     except (OSError, json.JSONDecodeError, ValueError) as error:
         raise HTTPException(status_code=422, detail="The OSM context indicator report failed validation") from error
-    if report.provenance["osm_study_boundary_sha256"] != _file_sha256(boundary_path):
+    if report.provenance["osm_study_boundary_sha256"] != _file_sha256(study_boundary_path):
         raise HTTPException(status_code=409, detail="OSM indicators use a different study-boundary version")
+    if report.provenance["planning_areas_metadata_sha256"] != _file_sha256(planning_sidecar):
+        raise HTTPException(status_code=409, detail="OSM indicators use stale planning-area metadata")
+    if report.provenance["planning_areas_sha256"] != _file_sha256(planning_areas_path):
+        raise HTTPException(status_code=409, detail="OSM indicators use a different planning-area geometry version")
+    if report.provenance["boundary_metadata_sha256"] if "boundary_metadata_sha256" in report.provenance else False:
+        if report.provenance["boundary_metadata_sha256"] != _file_sha256(study_sidecar):
+            raise HTTPException(status_code=409, detail="OSM indicators use stale study-boundary metadata")
     return report
 
 
