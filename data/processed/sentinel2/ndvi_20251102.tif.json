@@ -1,0 +1,70 @@
+{
+  "created_at_utc": "2026-12-25T09:48:42.109270+00:00",
+  "limitations": [
+    "NDVI measures spectral vegetation greenness, not tree canopy, species, biomass, shade or cooling.",
+    "SCL masking is not a substitute for independent visual review of cloud, haze, shadow and edge artefacts.",
+    "The output is a single-scene index, not a seasonal vegetation baseline.",
+    "NDVI is not land-surface temperature, air temperature, personal exposure or clinical heat risk.",
+    "No land-cover class is inferred from NDVI.",
+    "A valid-pixel fraction does not establish geographic representativeness."
+  ],
+  "processing": {
+    "index": "(B08 - B04) / (B08 + B04)",
+    "masked_pixels": 27461325,
+    "ndvi_maximum": 0.709246661627614,
+    "ndvi_minimum": -0.3638753285767931,
+    "output_file": "ndvi_20251102.tif",
+    "output_nodata": -9999.0,
+    "output_sha256": "b168a6c4cae0ff65f7ddea64defcd7015b790bcc7c3e46fd1354fa88f600af25",
+    "reflectance_scaling": "GDAL per-band scale and offset metadata applied before NDVI calculation",
+    "scl_excluded_classes": [
+      0,
+      1,
+      2,
+      3,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "scl_resampling": "nearest",
+    "total_pixels": 120560400,
+    "valid_pixel_fraction": 0.7722193605860631,
+    "valid_pixels": 93099075
+  },
+  "record_type": "sentinel2_ndvi_processing",
+  "scene": {
+    "acquired_at": "2025-11-02T07:44:41.024000Z",
+    "cloud_cover_percent": 2.789971,
+    "collection_id": "sentinel-2-l2a",
+    "epsg": 32736,
+    "ground_sample_distance_meters": null,
+    "item_id": "S2A_MSIL2A_20251102T074441_R049_T36LYH_20251102T101610",
+    "platform": "Sentinel-2A"
+  },
+  "schema_version": "1.0",
+  "source": {
+    "asset_sha256": {
+      "B04": "f89052a019c9e4d50ce8a5c00803c498706f8e630939ccb64e7550bd9ecb79ff",
+      "B08": "68a27ba4c6b37e661f29673d096bc08e6b56e0fa7c8c54f72bc1a9f0d50cc270",
+      "SCL": "cdae60495384677f80339243fa3cfafd7a0361117a42a7ca8f5cc7a253644558"
+    },
+    "collection": "sentinel-2-l2a",
+    "nir_band": "B08",
+    "red_band": "B04",
+    "reflectance_metadata": {
+      "B04": {
+        "offset": 0.0,
+        "scale": 1.0
+      },
+      "B08": {
+        "offset": 0.0,
+        "scale": 1.0
+      }
+    },
+    "scene_classification_band": "SCL",
+    "scene_metadata_sha256": "db8f8687d4881174a0985b2d549b4a802950caf728f53be58b7aa69ebe16745f"
+  },
+  "status": "review_required"
+}

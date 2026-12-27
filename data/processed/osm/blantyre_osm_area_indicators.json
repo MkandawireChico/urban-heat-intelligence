@@ -1,0 +1,1060 @@
+{
+  "area_count": 26,
+  "area_id_field": "ID_",
+  "geographic_unit": "planning_area",
+  "limitations": [
+    "OSM is volunteered geographic information; mapped coverage and completeness vary by place and feature type.",
+    "Zero mapped features do not establish absence of a building, road or amenity on the ground.",
+    "Building footprints describe mapped structures, not occupancy, floor area, population or building condition.",
+    "Mapped road length describes mapped line geometry, not road quality, walkability, traffic or access.",
+    "Amenity counts describe mapped OSM features, not deduplicated facilities, service capacity, opening status, quality or travel-time accessibility.",
+    "Land-use and natural polygon areas describe tagged OSM geometries, not vegetation canopy, tree shade, ecological condition or ground cover.",
+    "Land-use and natural polygon area totals can overlap where source polygons overlap and must not be summed as mutually exclusive land cover.",
+    "A single real-world place may be represented by multiple OSM nodes or ways; feature counts may therefore include duplicate representations.",
+    "Features crossing planning-area boundaries can contribute clipped building area, mapped feature counts and road length to more than one area.",
+    "Amenity points are assigned to one area by representative-point containment; features whose representative point falls exactly on a planning-area boundary are excluded from amenity counts.",
+    "The source extract and planning-area boundaries require independent completeness and geographic review.",
+    "These indicators do not measure land-surface temperature, air temperature, personal heat exposure, health risk or causal intervention effects.",
+    "No ranking, priority score, equity conclusion or intervention recommendation is produced."
+  ],
+  "method": {
+    "amenity_assignment": "feature representative point must be strictly inside planning area; boundary points are excluded",
+    "area_measurement_crs": "EPSG:32736",
+    "building_assignment": "intersecting building footprints clipped to each planning area",
+    "density_denominator": "projected planning-area polygon area in square kilometres",
+    "landuse_natural_measurement": "tagged polygon area clipped to planning area, grouped by OSM tag value; overlapping mapped polygons are not dissolved",
+    "mapped_osm_feature_count": "unique OSM objects intersecting the planning area, counted once even when an object carries multiple queried tags",
+    "overlapping_boundary_features": "building and road segments are clipped and may contribute to multiple adjacent areas",
+    "planning_area_coverage": "union of planning-area polygons divided by the OSM study-boundary area",
+    "road_measurement": "mapped highway line length intersected with each planning area"
+  },
+  "overall_status": "review_required",
+  "planning_area_coverage_fraction": 0.9999999999999994,
+  "planning_area_coverage_status": "complete_within_osm_study_boundary",
+  "provenance": {
+    "osm_attribution": "\u00a9 OpenStreetMap contributors",
+    "osm_base_timestamp": "2026-12-26T06:32:34Z",
+    "osm_geojson_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
+    "osm_licence": "Open Database License (ODbL)",
+    "osm_metadata_sha256": "836e065d44dcd774801d89b53853868f8512919ee96c1874e0c1bc1b1e9a65dc",
+    "osm_retrieved_at_utc": "2026-12-26T06:38:15.397752+00:00",
+    "osm_study_boundary_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+    "planning_area_source_status": "provisional_for_pipeline_development_and_initial_city_wide_screening",
+    "planning_areas_metadata_sha256": "a7fa790a07948e40739d68e4de6b56664b51407de1e0bc7508de8db36996bc23",
+    "planning_areas_sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291"
+  },
+  "record_type": "planning_area_osm_context_indicators",
+  "records": [
+    {
+      "ID_": "AFRMWI31531",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 7,
+      "mapped_amenity_count_per_km2": 0.34931084572406645,
+      "mapped_amenity_counts_by_type": {
+        "place_of_worship": 2,
+        "school": 5
+      },
+      "mapped_building_count": 15399,
+      "mapped_building_count_per_km2": 768.433959043557,
+      "mapped_building_footprint_fraction": 0.06748096698516753,
+      "mapped_building_footprint_m2": 1352281.9994810945,
+      "mapped_building_footprint_percent": 6.748096698516753,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 28776.63035289251,
+        "meadow": 6851.656923391649
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.14359984408082463,
+        "meadow": 0.0341908296360156
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "wood": 459726.840391921
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "wood": 2.2941081631336404
+      },
+      "mapped_osm_feature_count": 16876,
+      "mapped_osm_feature_count_per_km2": 842.1385474913351,
+      "mapped_road_length_km": 217.91644588524431,
+      "mapped_road_length_km_per_km2": 10.874368287051064,
+      "mapped_road_way_count": 1429,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 20.039457937500053,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31532",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 5,
+      "mapped_amenity_count_per_km2": 0.2847613055631022,
+      "mapped_amenity_counts_by_type": {
+        "cafe": 1,
+        "place_of_worship": 1,
+        "school": 3
+      },
+      "mapped_building_count": 11146,
+      "mapped_building_count_per_km2": 634.7899023612674,
+      "mapped_building_footprint_fraction": 0.0544636353844638,
+      "mapped_building_footprint_m2": 956303.3024582554,
+      "mapped_building_footprint_percent": 5.44636353844638,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 13829.784802187614,
+        "meadow": 2396.031242403557
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.07876375151855387,
+        "meadow": 0.013645939695136371
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "wood": 692486.4996082498
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "wood": 3.9438671942653567
+      },
+      "mapped_osm_feature_count": 12274,
+      "mapped_osm_feature_count_per_km2": 699.0320528963032,
+      "mapped_road_length_km": 203.21459450552092,
+      "mapped_road_length_km_per_km2": 11.57353064817371,
+      "mapped_road_way_count": 1093,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 17.558565374999716,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31533",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 1,
+      "mapped_amenity_count_per_km2": 0.03943818967765333,
+      "mapped_amenity_counts_by_type": {
+        "school": 1
+      },
+      "mapped_building_count": 8398,
+      "mapped_building_count_per_km2": 331.2019169129327,
+      "mapped_building_footprint_fraction": 0.03351770568212469,
+      "mapped_building_footprint_m2": 849879.4177947947,
+      "mapped_building_footprint_percent": 3.351770568212469,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 747957.0336182867
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 2.949807136257292
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 113638.89663535371,
+        "wood": 10659.657742900452
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.44817123602643205,
+        "wood": 0.0420397603963374
+      },
+      "mapped_osm_feature_count": 9560,
+      "mapped_osm_feature_count_per_km2": 377.0290933183658,
+      "mapped_road_length_km": 229.60006669418615,
+      "mapped_road_length_km_per_km2": 9.055010980287168,
+      "mapped_road_way_count": 1098,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 25.356133437499672,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31534",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 2,
+      "mapped_amenity_count_per_km2": 0.4516348236770804,
+      "mapped_amenity_counts_by_type": {
+        "place_of_worship": 1,
+        "school": 1
+      },
+      "mapped_building_count": 7148,
+      "mapped_building_count_per_km2": 1614.1428598218854,
+      "mapped_building_footprint_fraction": 0.12122042916432509,
+      "mapped_building_footprint_m2": 536807.2735285704,
+      "mapped_building_footprint_percent": 12.122042916432509,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 10717.39598116202
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.242017462211478
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "grassland": 17165.920447163804,
+        "water": 10151.639061671793,
+        "wood": 1519.532322334835
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "grassland": 0.38763637272048074,
+        "water": 0.22924168588257512,
+        "wood": 0.03431368562346589
+      },
+      "mapped_osm_feature_count": 7535,
+      "mapped_osm_feature_count_per_km2": 1701.5341982034004,
+      "mapped_road_length_km": 46.99154805370817,
+      "mapped_road_length_km_per_km2": 10.611509759774771,
+      "mapped_road_way_count": 344,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 4.428356484375091,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31535",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 3,
+      "mapped_amenity_count_per_km2": 0.24393742105123123,
+      "mapped_amenity_counts_by_type": {
+        "school": 2,
+        "waste_disposal": 1
+      },
+      "mapped_building_count": 6672,
+      "mapped_building_count_per_km2": 542.5168244179382,
+      "mapped_building_footprint_fraction": 0.028933696770255864,
+      "mapped_building_footprint_m2": 355833.43439765973,
+      "mapped_building_footprint_percent": 2.8933696770255866,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 15920.801707529565,
+        "meadow": 2542035.2085866467
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.12945597698676,
+        "meadow": 20.669917100135176
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 54.36799164947775,
+        "wood": 138407.68403307395
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.0004420795890236159,
+        "wood": 1.1254271165567244
+      },
+      "mapped_osm_feature_count": 7152,
+      "mapped_osm_feature_count_per_km2": 581.5468117861352,
+      "mapped_road_length_km": 64.11077306365394,
+      "mapped_road_length_km_per_km2": 5.213005547582828,
+      "mapped_road_way_count": 422,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 12.298236109374733,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31536",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 17,
+      "mapped_amenity_count_per_km2": 2.185354444666122,
+      "mapped_amenity_counts_by_type": {
+        "bar": 3,
+        "hospital": 2,
+        "place_of_worship": 4,
+        "post_office": 1,
+        "school": 7
+      },
+      "mapped_building_count": 15363,
+      "mapped_building_count_per_km2": 1974.9176666709195,
+      "mapped_building_footprint_fraction": 0.1188823226301741,
+      "mapped_building_footprint_m2": 924792.5386409012,
+      "mapped_building_footprint_percent": 11.88823226301741,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 503.8748898369947,
+        "meadow": 17924.960847173672
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.006477324882711347,
+        "meadow": 0.23042584034021882
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "grassland": 1891.8212770992986,
+        "water": 141133.51307021233,
+        "wood": 2787180.2353896457
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "grassland": 0.024319411978958184,
+        "water": 1.814275000466663,
+        "wood": 35.82927479702547
+      },
+      "mapped_osm_feature_count": 16064,
+      "mapped_osm_feature_count_per_km2": 2065.031399948034,
+      "mapped_road_length_km": 94.5859846870477,
+      "mapped_road_length_km_per_km2": 12.159053061115378,
+      "mapped_road_way_count": 646,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 7.779058468749795,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31537",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 15,
+      "mapped_amenity_count_per_km2": 3.2165029653726496,
+      "mapped_amenity_counts_by_type": {
+        "arts_centre": 1,
+        "bar": 1,
+        "clinic": 1,
+        "food_court": 1,
+        "library": 1,
+        "school": 9,
+        "theatre": 1
+      },
+      "mapped_building_count": 4235,
+      "mapped_building_count_per_km2": 908.1260038902115,
+      "mapped_building_footprint_fraction": 0.0892600484889934,
+      "mapped_building_footprint_m2": 416259.75220569456,
+      "mapped_building_footprint_percent": 8.926004848899339,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "meadow": 14958.535798305056
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "meadow": 0.32076116501920765
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "grassland": 17960.100520229047,
+        "wood": 365989.5150041028
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "grassland": 0.385124777211384,
+        "wood": 7.8480424020399635
+      },
+      "mapped_osm_feature_count": 4665,
+      "mapped_osm_feature_count_per_km2": 1000.332422230894,
+      "mapped_road_length_km": 50.906414763558544,
+      "mapped_road_length_km_per_km2": 10.916042269565073,
+      "mapped_road_way_count": 395,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 4.6634497656252485,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31538",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 11,
+      "mapped_amenity_count_per_km2": 2.065854821131059,
+      "mapped_amenity_counts_by_type": {
+        "hospital": 1,
+        "place_of_worship": 2,
+        "restaurant": 1,
+        "school": 6,
+        "townhall": 1
+      },
+      "mapped_building_count": 2919,
+      "mapped_building_count_per_km2": 548.2027475346874,
+      "mapped_building_footprint_fraction": 0.09232456548376412,
+      "mapped_building_footprint_m2": 491598.05903755565,
+      "mapped_building_footprint_percent": 9.232456548376412,
+      "mapped_landuse_polygon_area_m2_by_type": {},
+      "mapped_landuse_polygon_area_percent_by_type": {},
+      "mapped_natural_polygon_area_m2_by_type": {
+        "grassland": 374330.5392151514,
+        "wood": 33612.743179210855
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "grassland": 7.030114083038268,
+        "wood": 0.631264068620117
+      },
+      "mapped_osm_feature_count": 3299,
+      "mapped_osm_feature_count_per_km2": 619.5686413555785,
+      "mapped_road_length_km": 56.19579696509249,
+      "mapped_road_length_km_per_km2": 10.553850735239859,
+      "mapped_road_way_count": 346,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 5.324672328124917,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31539",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 3,
+      "mapped_amenity_count_per_km2": 0.22292225175921082,
+      "mapped_amenity_counts_by_type": {
+        "restaurant": 1,
+        "school": 2
+      },
+      "mapped_building_count": 17986,
+      "mapped_building_count_per_km2": 1336.493206713722,
+      "mapped_building_footprint_fraction": 0.10627715613079922,
+      "mapped_building_footprint_m2": 1430236.173716669,
+      "mapped_building_footprint_percent": 10.627715613079921,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 8715.324624572606,
+        "meadow": 334394.34231537045
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.06476132633740747,
+        "meadow": 2.4847979921494248
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 3205.1192214494067,
+        "wood": 49233.7635928368
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.023816413133407682,
+        "wood": 0.3658433814231945
+      },
+      "mapped_osm_feature_count": 18858,
+      "mapped_osm_feature_count_per_km2": 1401.2892745583993,
+      "mapped_road_length_km": 136.2997457611513,
+      "mapped_road_length_km_per_km2": 10.128082079761267,
+      "mapped_road_way_count": 821,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 13.457606750000203,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31540",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 4,
+      "mapped_amenity_count_per_km2": 0.5974283672594246,
+      "mapped_amenity_counts_by_type": {
+        "place_of_worship": 1,
+        "school": 3
+      },
+      "mapped_building_count": 6417,
+      "mapped_building_count_per_km2": 958.4244581759319,
+      "mapped_building_footprint_fraction": 0.0941500449967755,
+      "mapped_building_footprint_m2": 630368.761554921,
+      "mapped_building_footprint_percent": 9.41500449967755,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 2557.9679727401185,
+        "meadow": 64012.01279289572
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.03820506573640073,
+        "meadow": 0.9560648071962272
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 7211.9286461456595,
+        "wood": 4178436.0122314882
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.10771526889645684,
+        "wood": 62.40790511213597
+      },
+      "mapped_osm_feature_count": 6913,
+      "mapped_osm_feature_count_per_km2": 1032.5055757161006,
+      "mapped_road_length_km": 73.96972988796122,
+      "mapped_road_length_km_per_km2": 11.047903738396332,
+      "mapped_road_way_count": 472,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 6.69536335937503,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31541",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 26,
+      "mapped_amenity_count_per_km2": 2.9589826413077316,
+      "mapped_amenity_counts_by_type": {
+        "bank": 1,
+        "car_rental": 1,
+        "dentist": 1,
+        "fuel": 1,
+        "hospital": 3,
+        "place_of_worship": 4,
+        "restaurant": 5,
+        "school": 10
+      },
+      "mapped_building_count": 4893,
+      "mapped_building_count_per_km2": 556.857771689182,
+      "mapped_building_footprint_fraction": 0.07691168164969509,
+      "mapped_building_footprint_m2": 675807.8587471189,
+      "mapped_building_footprint_percent": 7.6911681649695085,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "grass": 4434.208059807993
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "grass": 0.05046440260353341
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 11167.359045836774,
+        "wood": 1041205.5195352249
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.12709239063800726,
+        "wood": 11.849650224378957
+      },
+      "mapped_osm_feature_count": 5317,
+      "mapped_osm_feature_count_per_km2": 605.1119501474311,
+      "mapped_road_length_km": 74.19412593126462,
+      "mapped_road_length_km_per_km2": 8.443812719908149,
+      "mapped_road_way_count": 386,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 8.786803828125608,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31542",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 32,
+      "mapped_amenity_count_per_km2": 7.986989225749982,
+      "mapped_amenity_counts_by_type": {
+        "bank": 2,
+        "bar": 1,
+        "bus_station": 1,
+        "fuel": 1,
+        "hospital": 1,
+        "marketplace": 1,
+        "parking": 1,
+        "parking_space": 1,
+        "pharmacy": 4,
+        "place_of_worship": 8,
+        "post_office": 1,
+        "restaurant": 4,
+        "school": 6
+      },
+      "mapped_building_count": 1897,
+      "mapped_building_count_per_km2": 473.4787050389911,
+      "mapped_building_footprint_fraction": 0.12269276236317253,
+      "mapped_building_footprint_m2": 491570.5135752017,
+      "mapped_building_footprint_percent": 12.269276236317253,
+      "mapped_landuse_polygon_area_m2_by_type": {},
+      "mapped_landuse_polygon_area_percent_by_type": {},
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 120.82032792001289
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.0030155958042147584
+      },
+      "mapped_osm_feature_count": 2255,
+      "mapped_osm_feature_count_per_km2": 562.833147002069,
+      "mapped_road_length_km": 50.792994054963266,
+      "mapped_road_length_km_per_km2": 12.677596758142954,
+      "mapped_road_way_count": 331,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 4.006515984375224,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31543",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 27,
+      "mapped_amenity_count_per_km2": 6.3837704458216535,
+      "mapped_amenity_counts_by_type": {
+        "bank": 2,
+        "college": 2,
+        "fast_food": 1,
+        "hospital": 15,
+        "place_of_worship": 3,
+        "police": 1,
+        "school": 1,
+        "theatre": 1,
+        "university": 1
+      },
+      "mapped_building_count": 1347,
+      "mapped_building_count_per_km2": 318.47921446376915,
+      "mapped_building_footprint_fraction": 0.2113742409291596,
+      "mapped_building_footprint_m2": 894002.1502218584,
+      "mapped_building_footprint_percent": 21.13742409291596,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "industrial": 5206.232638062797,
+        "meadow": 12450.203074445591
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "industrial": 0.12309405203310143,
+        "meadow": 0.2943675497449024
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 42.42918385634862
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.0010031784071944131
+      },
+      "mapped_osm_feature_count": 1702,
+      "mapped_osm_feature_count_per_km2": 402.413974029202,
+      "mapped_road_length_km": 47.78429462643722,
+      "mapped_road_length_km_per_km2": 11.297924733729051,
+      "mapped_road_way_count": 314,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 4.229475390624708,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31544",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 10,
+      "mapped_amenity_count_per_km2": 1.3822616701081447,
+      "mapped_amenity_counts_by_type": {
+        "college": 1,
+        "fuel": 1,
+        "place_of_worship": 1,
+        "school": 6,
+        "university": 1
+      },
+      "mapped_building_count": 2485,
+      "mapped_building_count_per_km2": 343.492025021874,
+      "mapped_building_footprint_fraction": 0.08563604918819229,
+      "mapped_building_footprint_m2": 619535.7293058147,
+      "mapped_building_footprint_percent": 8.563604918819228,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 99818.71955589912,
+        "grass": 20910.40703407139,
+        "meadow": 1180.3663185409873
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 1.3797559000139366,
+        "grass": 0.2890365414955662,
+        "meadow": 0.016315751188058676
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "grassland": 799008.4230419039,
+        "water": 150659.67268849726,
+        "wetland": 1898.2894893142002,
+        "wood": 73913.5672342226
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "grassland": 11.044387172643772,
+        "water": 2.0825109078834867,
+        "wetland": 0.026239327998481835,
+        "wood": 1.0216789088882718
+      },
+      "mapped_osm_feature_count": 2983,
+      "mapped_osm_feature_count_per_km2": 412.3286561932596,
+      "mapped_road_length_km": 72.1548987900329,
+      "mapped_road_length_km_per_km2": 9.973695090799502,
+      "mapped_road_way_count": 425,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 7.234520218749627,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31545",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 4,
+      "mapped_amenity_count_per_km2": 0.23940367940001678,
+      "mapped_amenity_counts_by_type": {
+        "school": 4
+      },
+      "mapped_building_count": 7012,
+      "mapped_building_count_per_km2": 419.6746499882294,
+      "mapped_building_footprint_fraction": 0.02582042082048718,
+      "mapped_building_footprint_m2": 431412.26375797077,
+      "mapped_building_footprint_percent": 2.582042082048718,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 51008.31175482224
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.3052894378521893
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "wetland": 5736.191139608,
+        "wood": 60907.486891993496
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "wetland": 0.03433163161409827,
+        "wood": 0.36453691162378843
+      },
+      "mapped_osm_feature_count": 7890,
+      "mapped_osm_feature_count_per_km2": 472.2237576165331,
+      "mapped_road_length_km": 145.5519440540552,
+      "mapped_road_length_km_per_km2": 8.711417737591553,
+      "mapped_road_way_count": 839,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 16.708180968749637,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31546",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 1,
+      "mapped_amenity_count_per_km2": 0.17764205332761518,
+      "mapped_amenity_counts_by_type": {
+        "marketplace": 1
+      },
+      "mapped_building_count": 5112,
+      "mapped_building_count_per_km2": 908.1061766107688,
+      "mapped_building_footprint_fraction": 0.0585401753668092,
+      "mapped_building_footprint_m2": 329540.07381825784,
+      "mapped_building_footprint_percent": 5.85401753668092,
+      "mapped_landuse_polygon_area_m2_by_type": {},
+      "mapped_landuse_polygon_area_percent_by_type": {},
+      "mapped_natural_polygon_area_m2_by_type": {
+        "wood": 1635304.4337157074
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "wood": 29.049883742101123
+      },
+      "mapped_osm_feature_count": 5336,
+      "mapped_osm_feature_count_per_km2": 947.8979965561546,
+      "mapped_road_length_km": 36.27015565481976,
+      "mapped_road_length_km_per_km2": 6.443104925034395,
+      "mapped_road_way_count": 219,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 5.6292976875005865,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31547",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 6,
+      "mapped_amenity_count_per_km2": 1.2958292846964132,
+      "mapped_amenity_counts_by_type": {
+        "clinic": 1,
+        "school": 5
+      },
+      "mapped_building_count": 6768,
+      "mapped_building_count_per_km2": 1461.6954331375541,
+      "mapped_building_footprint_fraction": 0.12342212807010138,
+      "mapped_building_footprint_m2": 571474.0183496472,
+      "mapped_building_footprint_percent": 12.342212807010137,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 17505.49398456253
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.3780688624712172
+      },
+      "mapped_natural_polygon_area_m2_by_type": {},
+      "mapped_natural_polygon_area_percent_by_type": {},
+      "mapped_osm_feature_count": 7109,
+      "mapped_osm_feature_count_per_km2": 1535.3417308178005,
+      "mapped_road_length_km": 51.99131173503408,
+      "mapped_road_length_km_per_km2": 11.228644049339575,
+      "mapped_road_way_count": 319,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 4.630239546874941,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31548",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 8,
+      "mapped_amenity_count_per_km2": 0.9340881341965419,
+      "mapped_amenity_counts_by_type": {
+        "clinic": 1,
+        "school": 6,
+        "studio": 1
+      },
+      "mapped_building_count": 9262,
+      "mapped_building_count_per_km2": 1081.4405373660463,
+      "mapped_building_footprint_fraction": 0.12817873338685248,
+      "mapped_building_footprint_m2": 1097787.0605077813,
+      "mapped_building_footprint_percent": 12.81787333868525,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 18316.894690065732,
+        "grass": 119436.01955549573
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.21386992481647557,
+        "grass": 1.394547108280684
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 138.61646297320254,
+        "wetland": 1241.5391260018434
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.0016184999158445352,
+        "wetland": 0.014496337071738342
+      },
+      "mapped_osm_feature_count": 9675,
+      "mapped_osm_feature_count_per_km2": 1129.6628372939429,
+      "mapped_road_length_km": 78.17697694497855,
+      "mapped_road_length_km_per_km2": 9.128023316457636,
+      "mapped_road_way_count": 358,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 8.564502328124764,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31549",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 3,
+      "mapped_amenity_count_per_km2": 1.1942637793920667,
+      "mapped_amenity_counts_by_type": {
+        "place_of_worship": 2,
+        "police": 1
+      },
+      "mapped_building_count": 2687,
+      "mapped_building_count_per_km2": 1069.6622584088277,
+      "mapped_building_footprint_fraction": 0.09982411510144105,
+      "mapped_building_footprint_m2": 250758.9616899944,
+      "mapped_building_footprint_percent": 9.982411510144106,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 432362.7075979662,
+        "grass": 2070.983036236821
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 17.21183737480447,
+        "grass": 0.08244333426376811
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 359.3217099348335
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.014304163444146473
+      },
+      "mapped_osm_feature_count": 2838,
+      "mapped_osm_feature_count_per_km2": 1129.7735353048952,
+      "mapped_road_length_km": 26.340619860366495,
+      "mapped_road_length_km_per_km2": 10.485882741990341,
+      "mapped_road_way_count": 137,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 2.5120078593751987,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31550",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 14,
+      "mapped_amenity_count_per_km2": 2.8033991389770865,
+      "mapped_amenity_counts_by_type": {
+        "bar": 1,
+        "college": 1,
+        "doctors": 1,
+        "hospital": 3,
+        "place_of_worship": 2,
+        "school": 5,
+        "toilets": 1
+      },
+      "mapped_building_count": 4199,
+      "mapped_building_count_per_km2": 840.8194988974847,
+      "mapped_building_footprint_fraction": 0.11228559637599117,
+      "mapped_building_footprint_m2": 560747.2469430352,
+      "mapped_building_footprint_percent": 11.228559637599117,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 8433.791141669797
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.16888059160621205
+      },
+      "mapped_natural_polygon_area_m2_by_type": {},
+      "mapped_natural_polygon_area_percent_by_type": {},
+      "mapped_osm_feature_count": 4642,
+      "mapped_osm_feature_count_per_km2": 929.5270573665454,
+      "mapped_road_length_km": 67.52903291459592,
+      "mapped_road_length_km_per_km2": 13.522202337766679,
+      "mapped_road_way_count": 421,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 4.9939374687503,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31551",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 19,
+      "mapped_amenity_count_per_km2": 5.1497418079965005,
+      "mapped_amenity_counts_by_type": {
+        "bar": 1,
+        "college": 1,
+        "hospital": 8,
+        "pharmacy": 2,
+        "school": 5,
+        "studio": 1,
+        "university": 1
+      },
+      "mapped_building_count": 2203,
+      "mapped_building_count_per_km2": 597.0990106850679,
+      "mapped_building_footprint_fraction": 0.09492588491856807,
+      "mapped_building_footprint_m2": 350229.56115046045,
+      "mapped_building_footprint_percent": 9.492588491856807,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "meadow": 17675.2162758812
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "meadow": 0.47906736958571383
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 399.962073777279,
+        "wood": 44637.248109986205
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.01084053375233597,
+        "wood": 1.2098436988732038
+      },
+      "mapped_osm_feature_count": 2534,
+      "mapped_osm_feature_count_per_km2": 686.8129337612176,
+      "mapped_road_length_km": 44.24330051777976,
+      "mapped_road_length_km_per_km2": 11.991661810534929,
+      "mapped_road_way_count": 298,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 3.689505359374885,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31552",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 9,
+      "mapped_amenity_count_per_km2": 0.8624533830470433,
+      "mapped_amenity_counts_by_type": {
+        "place_of_worship": 4,
+        "school": 5
+      },
+      "mapped_building_count": 10608,
+      "mapped_building_count_per_km2": 1016.5450541514483,
+      "mapped_building_footprint_fraction": 0.10317556211922177,
+      "mapped_building_footprint_m2": 1076672.7539433232,
+      "mapped_building_footprint_percent": 10.317556211922177,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 19493.759273202548,
+        "meadow": 27696.89770601779
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.18680509592753566,
+        "meadow": 0.2654142569606993
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 36108.753422694645,
+        "wood": 362683.14656522556
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.34602351718905,
+        "wood": 3.475525630325838
+      },
+      "mapped_osm_feature_count": 11456,
+      "mapped_osm_feature_count_per_km2": 1097.8073284652141,
+      "mapped_road_length_km": 116.58561693096838,
+      "mapped_road_length_km_per_km2": 11.172184415193371,
+      "mapped_road_way_count": 745,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 10.435346625000237,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31553",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 1,
+      "mapped_amenity_count_per_km2": 0.15717725717488767,
+      "mapped_amenity_counts_by_type": {
+        "school": 1
+      },
+      "mapped_building_count": 5323,
+      "mapped_building_count_per_km2": 836.6545399419272,
+      "mapped_building_footprint_fraction": 0.07296609161559754,
+      "mapped_building_footprint_m2": 464228.0500823969,
+      "mapped_building_footprint_percent": 7.296609161559754,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 4036.482221376045
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.06344432041910845
+      },
+      "mapped_natural_polygon_area_m2_by_type": {},
+      "mapped_natural_polygon_area_percent_by_type": {},
+      "mapped_osm_feature_count": 5644,
+      "mapped_osm_feature_count_per_km2": 887.108439495066,
+      "mapped_road_length_km": 55.709819466068076,
+      "mapped_road_length_km_per_km2": 8.756316621384746,
+      "mapped_road_way_count": 309,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 6.362243609374873,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31554",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 5,
+      "mapped_amenity_count_per_km2": 0.9506272177483434,
+      "mapped_amenity_counts_by_type": {
+        "bar": 1,
+        "school": 4
+      },
+      "mapped_building_count": 10307,
+      "mapped_building_count_per_km2": 1959.6229466664352,
+      "mapped_building_footprint_fraction": 0.1160609586625618,
+      "mapped_building_footprint_m2": 610444.1178186751,
+      "mapped_building_footprint_percent": 11.60609586625618,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 1666.7332261450624
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.031688839389980024
+      },
+      "mapped_natural_polygon_area_m2_by_type": {},
+      "mapped_natural_polygon_area_percent_by_type": {},
+      "mapped_osm_feature_count": 11019,
+      "mapped_osm_feature_count_per_km2": 2094.992262473799,
+      "mapped_road_length_km": 78.61956229180706,
+      "mapped_road_length_km_per_km2": 14.947579152410624,
+      "mapped_road_way_count": 706,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 5.259685296874841,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31555",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 3,
+      "mapped_amenity_count_per_km2": 0.15186267748417295,
+      "mapped_amenity_counts_by_type": {
+        "school": 3
+      },
+      "mapped_building_count": 13436,
+      "mapped_building_count_per_km2": 680.1423115591159,
+      "mapped_building_footprint_fraction": 0.046891136872252416,
+      "mapped_building_footprint_m2": 926319.8367579036,
+      "mapped_building_footprint_percent": 4.689113687225242,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 11153.50359527097,
+        "grass": 17896.263365479004
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.05646003064357329,
+        "grass": 0.0905924823881186
+      },
+      "mapped_natural_polygon_area_m2_by_type": {
+        "water": 3675.435453326602,
+        "wood": 27169.36317658781
+      },
+      "mapped_natural_polygon_area_percent_by_type": {
+        "water": 0.018605382295414426,
+        "wood": 0.1375337412512173
+      },
+      "mapped_osm_feature_count": 14649,
+      "mapped_osm_feature_count_per_km2": 741.5454541552165,
+      "mapped_road_length_km": 199.88460513440495,
+      "mapped_road_length_km_per_km2": 10.118337107859134,
+      "mapped_road_way_count": 1187,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 19.754689234375302,
+      "record_status": "review_required"
+    },
+    {
+      "ID_": "AFRMWI31556",
+      "building_footprint_overlap_flag": false,
+      "mapped_amenity_count": 0,
+      "mapped_amenity_count_per_km2": 0.0,
+      "mapped_amenity_counts_by_type": {},
+      "mapped_building_count": 2525,
+      "mapped_building_count_per_km2": 422.0581879609989,
+      "mapped_building_footprint_fraction": 0.02160852616080787,
+      "mapped_building_footprint_m2": 129274.89647726425,
+      "mapped_building_footprint_percent": 2.160852616080787,
+      "mapped_landuse_polygon_area_m2_by_type": {
+        "forest": 9399.39971140892
+      },
+      "mapped_landuse_polygon_area_percent_by_type": {
+        "forest": 0.1571126182225103
+      },
+      "mapped_natural_polygon_area_m2_by_type": {},
+      "mapped_natural_polygon_area_percent_by_type": {},
+      "mapped_osm_feature_count": 2935,
+      "mapped_osm_feature_count_per_km2": 490.5904085804086,
+      "mapped_road_length_km": 61.58151407293383,
+      "mapped_road_length_km_per_km2": 10.29345831347216,
+      "mapped_road_way_count": 397,
+      "osm_completeness_status": "unknown_volunteered_geographic_information",
+      "osm_source_status": "downloaded_spatially_clipped_pending_source_and_completeness_review",
+      "planning_area_km2": 5.982587406249603,
+      "record_status": "review_required"
+    }
+  ],
+  "schema_version": "1.0"
+}

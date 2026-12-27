@@ -1,0 +1,55 @@
+{
+  "class_legend": {
+    "10": "tree_cover",
+    "100": "moss_and_lichen",
+    "20": "shrubland",
+    "30": "grassland",
+    "40": "cropland",
+    "50": "built_up",
+    "60": "bare_or_sparse_vegetation",
+    "70": "snow_and_ice",
+    "80": "permanent_water_bodies",
+    "90": "herbaceous_wetland",
+    "95": "mangroves"
+  },
+  "limitations": [
+    "This is the ESA 2021 modelled land-cover classification clipped to a provisional 2018 boundary.",
+    "Global validation accuracy does not establish local Blantyre accuracy.",
+    "The product is not a current land-cover survey or a building-condition inventory.",
+    "No local reference sample or confusion matrix has been supplied.",
+    "Planning polygons are summarised independently; overlapping polygons may double-count shared ground area."
+  ],
+  "product_version": "v200",
+  "provenance": {
+    "boundary_metadata_sha256": "3149fc817bc7360d034689cf2235ede954f7fec2bd3f3f0cbdd0d9c3d2e29810",
+    "boundary_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+    "clipped_raster_sha256": "fd3695cf9c3d799dd8174f6e4c7baef4577186baed6eeed286e7f705498d8f66",
+    "download_manifest_sha256": "a180573a97d671e3ac346b402970677043bab0f993887fe37ebe6dff6e7dcfdd",
+    "source_discovery_sha256": "3b9e3a2f7c9a3915b9b82d45248e20899af0c7a3ed778f3ac0e733bf5756d100",
+    "tile_item_ids": [
+      "ESA_WorldCover_10m_2021_v200_S18E033"
+    ],
+    "tile_sha256": [
+      "10c42fbe66adeed913f2649ad0414e1f70382df46df616c5b7f89b98e5bca819"
+    ]
+  },
+  "record_type": "esa_worldcover_clipped_raster",
+  "reference_year": 2021,
+  "resolution_meters": 10,
+  "schema_version": "1.0",
+  "source": {
+    "attribution": "\u00a9 ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "boundary_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+    "boundary_status": "provisional_not_authoritative",
+    "collection": "esa-worldcover",
+    "doi": "https://doi.org/10.5281/zenodo.7254221",
+    "licence": "CC BY 4.0",
+    "product_version": "v200",
+    "provider": "European Space Agency WorldCover",
+    "reference_year": 2021,
+    "resolution_meters": 10,
+    "stac_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
+    "tile_count": 1
+  },
+  "status": "clipped_pending_local_accuracy_review"
+}

@@ -1,0 +1,67 @@
+{
+  "inputs": {
+    "qa_pixel": {
+      "file": "qa_pixel.tif",
+      "sha256": "1d0dfb3ef7f1d60d07a512c809eaf6cc4656b53c489da2da88a6f92d74c653b1"
+    },
+    "qa_radsat": {
+      "file": "qa_radsat.tif",
+      "sha256": "b7fc6fc3f7d0f864b0fb03f756318db4ed1e05c64e5fb0e50ca339ea2cda4e8e"
+    },
+    "st_qa": {
+      "file": "st_qa.tif",
+      "sha256": "fd93dde4f1b90e6b7c219542f3b5b07705266089428f9bf46367e4a3a74385ac"
+    },
+    "surface_temperature": {
+      "file": "lwir11.tif",
+      "sha256": "be578788d3ebdad0b2a481a9473ab5457fe04613074321ead9ce369dd4576892"
+    }
+  },
+  "limitations": [
+    "Output is satellite land-surface temperature, not air or indoor temperature.",
+    "Output is not personal heat exposure or a clinical heat-risk estimate.",
+    "Scene-level cloud cover does not replace pixel-level QA.",
+    "The uncertainty threshold is an explicit screening setting, not a universal accuracy guarantee.",
+    "Valid-pixel coverage and seasonal comparability require separate review."
+  ],
+  "output": {
+    "file": "LC09_L2SP_167071_20250914_02_T1_lst_celsius.tif",
+    "maximum_celsius": 53.75452298000005,
+    "minimum_celsius": 22.08656768000003,
+    "nodata": -9999.0,
+    "quantity": "satellite_land_surface_temperature",
+    "sha256": "9a7c7fcefbccc93424f798a9e1606c48f4cc079debefa1f4d9108a36700946ee",
+    "total_pixels": 60152511,
+    "units": "degrees_Celsius",
+    "valid_pixel_fraction": 0.08985648163548816,
+    "valid_pixels": 5405093
+  },
+  "processed_at_utc": "2026-12-23T16:13:25.289708+00:00",
+  "quality_control": {
+    "masked_band_10_saturation_pixels": 0,
+    "masked_cloud_shadow_cirrus_or_snow_pixels": 802486,
+    "masked_fill_or_invalid_qa_pixels": 26184593,
+    "masked_uncertainty_pixels": 27760339,
+    "maximum_uncertainty_kelvin": 2.0,
+    "qa_pixel_excluded_bits": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "qa_radsat_band_10_saturation_bit": 9,
+    "st_qa_scale_kelvin": 0.01
+  },
+  "record_type": "landsat_surface_temperature_processing",
+  "scene": {
+    "acquired_at": "2025-09-14T07:41:12.915197Z",
+    "cloud_cover_percent": 0.71,
+    "item_id": "LC09_L2SP_167071_20250914_02_T1",
+    "platform": "landsat-9",
+    "processing_level": null,
+    "scene_metadata_file": "scene_metadata.json",
+    "scene_metadata_sha256": "1f0ef6da7aa5fa0fd745bec75d343f5dffd0c927642dde3916a8ff12c8fdf682"
+  }
+}

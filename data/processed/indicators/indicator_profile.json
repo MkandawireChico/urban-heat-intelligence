@@ -1,0 +1,3921 @@
+{
+  "boundary": {
+    "area_count": 26,
+    "crs": "EPSG:4326",
+    "file": "blantyre_wards_2018.geojson",
+    "id_field": "ID_",
+    "sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291",
+    "version": "blantyre-wards-2018-provisional-v1"
+  },
+  "composite_score": null,
+  "composite_score_status": "not_calculated_by_design",
+  "domain_summary": {
+    "access": {
+      "declared_indicators": 2,
+      "missing": 0,
+      "not_calculable": 0,
+      "observed": 52,
+      "quality_hold": 0,
+      "suppressed": 0
+    },
+    "adaptive_capacity": {
+      "declared_indicators": 4,
+      "missing": 0,
+      "not_calculable": 0,
+      "observed": 104,
+      "quality_hold": 0,
+      "suppressed": 0
+    },
+    "heat_hazard": {
+      "declared_indicators": 7,
+      "missing": 0,
+      "not_calculable": 0,
+      "observed": 182,
+      "quality_hold": 0,
+      "suppressed": 0
+    },
+    "population_exposure": {
+      "declared_indicators": 2,
+      "missing": 0,
+      "not_calculable": 0,
+      "observed": 52,
+      "quality_hold": 0,
+      "suppressed": 0
+    },
+    "social_vulnerability": {
+      "declared_indicators": 0,
+      "missing": 0,
+      "not_calculable": 0,
+      "observed": 0,
+      "quality_hold": 0,
+      "suppressed": 0
+    }
+  },
+  "geography": "Blantyre 26 provisional planning areas",
+  "indicator_count": 15,
+  "indicators": [
+    {
+      "aggregation_method": "area pixel-centre mean",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "sentinel2_single_scene_mean_ndvi",
+      "coverage_field": "coverage",
+      "denominator_definition": "valid NDVI pixel count",
+      "domain": "heat_hazard",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "ndvi_oct_mean",
+      "limitations": [
+        "This is a separate single-scene Sentinel-2 observation.",
+        "NDVI is spectral greenness, not canopy cover, shade, cooling or personal heat exposure.",
+        "November 2025 is unsuitable for citywide temporal comparison.",
+        "Do not claim vegetation change without seasonal and atmospheric analysis."
+      ],
+      "name": "October 2025 mean NDVI",
+      "numerator_definition": "sum of valid NDVI pixel values",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.17261268222239046
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.18642811387764613
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": 0.9997476022211005,
+          "status": "observed",
+          "value": 0.21079146469356186
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.18147229467270545
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": 0.9973331598803175,
+          "status": "observed",
+          "value": 0.14515965033713737
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": 0.9993443044484444,
+          "status": "observed",
+          "value": 0.1854523238275214
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": 0.9999142330288606,
+          "status": "observed",
+          "value": 0.19009529843898518
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": 0.997069542022016,
+          "status": "observed",
+          "value": 0.21072982414171082
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.19078546228033985
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": 0.9989842863117644,
+          "status": "observed",
+          "value": 0.2043673542870564
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": 0.9985889046941678,
+          "status": "observed",
+          "value": 0.23908188576242567
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": 0.999800254675289,
+          "status": "observed",
+          "value": 0.2223501370769792
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": 0.9990546193661223,
+          "status": "observed",
+          "value": 0.17223758092087052
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": 0.9995438649840352,
+          "status": "observed",
+          "value": 0.23565586665533325
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.18767020602525042
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.1831989350815013
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.21983159569900093
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.2195373277854256
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": 0.9979305953517988,
+          "status": "observed",
+          "value": 0.2264756603363997
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.19178175497408195
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.22546036143052633
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": 0.9988307680512162,
+          "status": "observed",
+          "value": 0.21751042758243624
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.21003827270168474
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.1728615472069812
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": 0.999777267066911,
+          "status": "observed",
+          "value": 0.21320783636305113
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.20113223757262672
+        }
+      },
+      "reference_period": "2025-10-16",
+      "source_file": "sources/ndvi_oct_mean.csv",
+      "source_id": "sentinel-2",
+      "source_sha256": "df797bfeaeba12d954d882a548ec721f8bd388908f705698d95880c4b32bc59d",
+      "source_version": "Sentinel-2 L2A",
+      "spatial_method": "mean of valid NDVI pixels within each planning-area polygon",
+      "spatial_resolution": "10 m",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "single scene",
+      "unit": "NDVI"
+    },
+    {
+      "aggregation_method": "area pixel-centre mean",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "sentinel2_single_scene_mean_ndvi",
+      "coverage_field": "coverage",
+      "denominator_definition": "valid NDVI pixel count",
+      "domain": "heat_hazard",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "ndvi_sep_mean",
+      "limitations": [
+        "This is a separate single-scene Sentinel-2 observation.",
+        "NDVI is spectral greenness, not canopy cover, shade, cooling or personal heat exposure.",
+        "November 2025 is unsuitable for citywide temporal comparison.",
+        "Do not claim vegetation change without seasonal and atmospheric analysis."
+      ],
+      "name": "September 2025 mean NDVI",
+      "numerator_definition": "sum of valid NDVI pixel values",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": 0.9989222847563166,
+          "status": "observed",
+          "value": 0.16140786589623585
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": 0.9997038370192335,
+          "status": "observed",
+          "value": 0.1796071111791765
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": 0.9982844838465421,
+          "status": "observed",
+          "value": 0.22688107184824696
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": 0.9933589338152248,
+          "status": "observed",
+          "value": 0.1697143692193647
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": 0.9836412124365812,
+          "status": "observed",
+          "value": 0.16217821802162236
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": 0.9318976600668553,
+          "status": "observed",
+          "value": 0.16560150764638507
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": 0.996483554183284,
+          "status": "observed",
+          "value": 0.1838898940781653
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": 0.9850471503174663,
+          "status": "observed",
+          "value": 0.1909328612783416
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": 0.997919252119762,
+          "status": "observed",
+          "value": 0.17421454734551933
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": 0.9929497520463644,
+          "status": "observed",
+          "value": 0.21163173451238793
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": 0.996950213371266,
+          "status": "observed",
+          "value": 0.22092011771933845
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": 0.996629297645502,
+          "status": "observed",
+          "value": 0.19597026340665624
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": 0.9933587010470091,
+          "status": "observed",
+          "value": 0.1524874350831081
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": 0.9826115803004962,
+          "status": "observed",
+          "value": 0.21806813950085022
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": 0.9999760580830904,
+          "status": "observed",
+          "value": 0.21069974536988242
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.2121620533085528
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": 0.9987912538582745,
+          "status": "observed",
+          "value": 0.20821123772898534
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": 0.9983185231027919,
+          "status": "observed",
+          "value": 0.21307140471927635
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": 0.9958611907035976,
+          "status": "observed",
+          "value": 0.2209460280829283
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": 0.9996796347836534,
+          "status": "observed",
+          "value": 0.17948947965524314
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": 0.9998915842255048,
+          "status": "observed",
+          "value": 0.20381317138794014
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": 0.997393187786318,
+          "status": "observed",
+          "value": 0.22607339036866622
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": 0.9999371405223623,
+          "status": "observed",
+          "value": 0.209435782229507
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": 0.9999239644914175,
+          "status": "observed",
+          "value": 0.17027674217442945
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": 0.9994937887884341,
+          "status": "observed",
+          "value": 0.2216035617346739
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.2121359269052129
+        }
+      },
+      "reference_period": "2025-09-04",
+      "source_file": "sources/ndvi_sep_mean.csv",
+      "source_id": "sentinel-2",
+      "source_sha256": "e3c80375d32906686cef6fa6964412de436156af2e4a78563724dbe06beaf44a",
+      "source_version": "Sentinel-2 L2A",
+      "spatial_method": "mean of valid NDVI pixels within each planning-area polygon",
+      "spatial_resolution": "10 m",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "single scene",
+      "unit": "NDVI"
+    },
+    {
+      "aggregation_method": "mapped feature count or length divided by planning-area area",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "osm_mapped_amenity_density",
+      "coverage_field": "coverage",
+      "denominator_definition": "planning-area area in km2",
+      "domain": "access",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "osm_amenity_density",
+      "limitations": [
+        "OpenStreetMap is volunteered geographic information.",
+        "Source completeness and local positional accuracy remain unverified.",
+        "Mapped feature counts do not establish real-world infrastructure completeness or service capacity.",
+        "Building counts do not establish occupancy or building condition.",
+        "Planning areas are provisional and are not confirmed census wards."
+      ],
+      "name": "Mapped OSM amenity density",
+      "numerator_definition": null,
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.34931084572406645
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.2847613055631022
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.03943818967765333
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.4516348236770804
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.24393742105123123
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 2.185354444666122
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 3.2165029653726496
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 2.065854821131059
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.22292225175921082
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.5974283672594246
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 2.9589826413077316
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 7.986989225749982
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 6.3837704458216535
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 1.3822616701081447
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.23940367940001678
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.17764205332761518
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 1.2958292846964132
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.9340881341965419
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 1.1942637793920667
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 2.8033991389770865
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 5.1497418079965005
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.8624533830470433
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.15717725717488767
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.9506272177483434
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.15186267748417295
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.0
+        }
+      },
+      "reference_period": "2026-12-26",
+      "source_file": "sources/osm_amenity_density.csv",
+      "source_id": "openstreetmap",
+      "source_sha256": "6e29e051796ef23d4eb0bea91ee78aaf743c12579e4b2335c078ad89bc1bfa07",
+      "source_version": "2026-12-26 spatial extract",
+      "spatial_method": "planning-area clipping and projected-density calculation",
+      "spatial_resolution": "tagged OSM vector features",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "OSM extract snapshot",
+      "unit": "amenities_per_km2"
+    },
+    {
+      "aggregation_method": "mapped feature count or length divided by planning-area area",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "osm_mapped_building_density",
+      "coverage_field": "coverage",
+      "denominator_definition": "planning-area area in km2",
+      "domain": "heat_hazard",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "osm_building_density",
+      "limitations": [
+        "OpenStreetMap is volunteered geographic information.",
+        "Source completeness and local positional accuracy remain unverified.",
+        "Mapped feature counts do not establish real-world infrastructure completeness or service capacity.",
+        "Building counts do not establish occupancy or building condition.",
+        "Planning areas are provisional and are not confirmed census wards."
+      ],
+      "name": "Mapped OSM building density",
+      "numerator_definition": null,
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 768.433959043557
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 634.7899023612674
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 331.2019169129327
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 1614.1428598218854
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 542.5168244179382
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 1974.9176666709195
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 908.1260038902115
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 548.2027475346874
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 1336.493206713722
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 958.4244581759319
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 556.857771689182
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 473.4787050389911
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 318.47921446376915
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 343.492025021874
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 419.6746499882294
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 908.1061766107688
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 1461.6954331375541
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 1081.4405373660463
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 1069.6622584088277
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 840.8194988974847
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 597.0990106850679
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 1016.5450541514483
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 836.6545399419272
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 1959.6229466664352
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 680.1423115591159
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 422.0581879609989
+        }
+      },
+      "reference_period": "2026-12-26",
+      "source_file": "sources/osm_building_density.csv",
+      "source_id": "openstreetmap",
+      "source_sha256": "0125f0a7d84df08d5ca47afc44dc259997432543f314a59037cab44459dcca9d",
+      "source_version": "2026-12-26 spatial extract",
+      "spatial_method": "planning-area clipping and projected-density calculation",
+      "spatial_resolution": "tagged OSM vector features",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "OSM extract snapshot",
+      "unit": "buildings_per_km2"
+    },
+    {
+      "aggregation_method": "clipped mapped feature area or length divided by planning-area area",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "osm_mapped_building_footprint_fraction",
+      "coverage_field": "coverage",
+      "denominator_definition": "planning-area area",
+      "domain": "heat_hazard",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "osm_building_footprint_fraction",
+      "limitations": [
+        "OpenStreetMap is volunteered geographic information.",
+        "Source completeness and local positional accuracy remain unverified.",
+        "Mapped feature counts do not establish real-world infrastructure completeness or service capacity.",
+        "Building counts do not establish occupancy or building condition.",
+        "Planning areas are provisional and are not confirmed census wards."
+      ],
+      "name": "Mapped OSM building-footprint fraction",
+      "numerator_definition": "clipped mapped building-footprint area",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.06748096698516753
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.0544636353844638
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.03351770568212469
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.12122042916432509
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.028933696770255864
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.1188823226301741
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.0892600484889934
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.09232456548376412
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.10627715613079922
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.0941500449967755
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.07691168164969509
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.12269276236317253
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.2113742409291596
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.08563604918819229
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.02582042082048718
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.0585401753668092
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.12342212807010138
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.12817873338685248
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.09982411510144105
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.11228559637599117
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.09492588491856807
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.10317556211922177
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.07296609161559754
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.1160609586625618
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.046891136872252416
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 0.02160852616080787
+        }
+      },
+      "reference_period": "2026-12-26",
+      "source_file": "sources/osm_building_footprint_fraction.csv",
+      "source_id": "openstreetmap",
+      "source_sha256": "6a8c8d7d7a9e70bc557614fb5d0275c0db5678c62ed807b6dd7f433283a0a94d",
+      "source_version": "2026-12-26 spatial extract",
+      "spatial_method": "planning-area clipping and projected-density calculation",
+      "spatial_resolution": "tagged OSM vector features",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "OSM extract snapshot",
+      "unit": "fraction"
+    },
+    {
+      "aggregation_method": "mapped feature count or length divided by planning-area area",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "osm_mapped_road_length_density",
+      "coverage_field": "coverage",
+      "denominator_definition": "planning-area area in km2",
+      "domain": "access",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "osm_road_length_density",
+      "limitations": [
+        "OpenStreetMap is volunteered geographic information.",
+        "Source completeness and local positional accuracy remain unverified.",
+        "Mapped feature counts do not establish real-world infrastructure completeness or service capacity.",
+        "Building counts do not establish occupancy or building condition.",
+        "Planning areas are provisional and are not confirmed census wards."
+      ],
+      "name": "Mapped OSM road-length density",
+      "numerator_definition": null,
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 10.874368287051064
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 11.57353064817371
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 9.055010980287168
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 10.611509759774771
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 5.213005547582828
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 12.159053061115378
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 10.916042269565073
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 10.553850735239859
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 10.128082079761267
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 11.047903738396332
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 8.443812719908149
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 12.677596758142954
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 11.297924733729051
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 9.973695090799502
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 8.711417737591553
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 6.443104925034395
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 11.228644049339575
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 9.128023316457636
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 10.485882741990341
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 13.522202337766679
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 11.991661810534929
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 11.172184415193371
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 8.756316621384746
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 14.947579152410624
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 10.118337107859134
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": null,
+          "status": "observed",
+          "value": 10.29345831347216
+        }
+      },
+      "reference_period": "2026-12-26",
+      "source_file": "sources/osm_road_length_density.csv",
+      "source_id": "openstreetmap",
+      "source_sha256": "752a70f7791d9921b57558cf45c08823a9daa3e2002a4eb1ca78c602cd0168ba",
+      "source_version": "2026-12-26 spatial extract",
+      "spatial_method": "planning-area clipping and projected-density calculation",
+      "spatial_resolution": "tagged OSM vector features",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "OSM extract snapshot",
+      "unit": "km_per_km2"
+    },
+    {
+      "aggregation_method": "class pixel area divided by valid classified pixel area",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "worldcover_bare_or_sparse_vegetation_fraction",
+      "coverage_field": "coverage",
+      "denominator_definition": "valid classified WorldCover pixel area",
+      "domain": "heat_hazard",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "worldcover_bare_sparse_fraction",
+      "limitations": [
+        "ESA WorldCover 2021 v200 is modelled land cover.",
+        "Local classification accuracy has not been independently validated.",
+        "Absence of a mapped class is not evidence of absence on the ground.",
+        "Fractions use valid classified pixels."
+      ],
+      "name": "ESA WorldCover 2021 bare_or_sparse_vegetation fraction",
+      "numerator_definition": "valid WorldCover class bare_or_sparse_vegetation pixel area",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0032606897401241137
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.00045515320531791867
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.00521752565205752
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0025863233199962584
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0017483892437191659
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.002064638237385953
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.007119084055670674
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.007672698933128766
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0034399219260177073
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0004182775947872189
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.004198764342229533
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0024674158737833236
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.010380340104328695
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.00383626177246936
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0019126135238827443
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.000965713317528291
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0007293530049589132
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.007884276545856004
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.01118704475494981
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.007800544674680214
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0035710062585367804
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0007496635017767194
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0024981230713800517
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.01161883840277439
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0003918098788066722
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.00013763030111485364
+        }
+      },
+      "reference_period": "2021",
+      "source_file": "sources/worldcover_bare_sparse_fraction.csv",
+      "source_id": "esa-worldcover",
+      "source_sha256": "473fe6d085341e518d8505cc81b2ab376dcf8d47f96c25ab97e5c7da7163d69e",
+      "source_version": "2021 v200",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "spatial_resolution": "10 m",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "2021 reference year",
+      "unit": "fraction"
+    },
+    {
+      "aggregation_method": "class pixel area divided by valid classified pixel area",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "worldcover_built_up_fraction",
+      "coverage_field": "coverage",
+      "denominator_definition": "valid classified WorldCover pixel area",
+      "domain": "heat_hazard",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "worldcover_built_up_fraction",
+      "limitations": [
+        "ESA WorldCover 2021 v200 is modelled land cover.",
+        "Local classification accuracy has not been independently validated.",
+        "Absence of a mapped class is not evidence of absence on the ground.",
+        "Fractions use valid classified pixels."
+      ],
+      "name": "ESA WorldCover 2021 built_up fraction",
+      "numerator_definition": "valid WorldCover class built_up pixel area",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.4172923656829345
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.35557578735733925
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.15209957084456374
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.5512831672116077
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.1000739078894316
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.3526089903488313
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.35052640597041934
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.3006108375223115
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.40881927369227095
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.3507960775344699
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.25521645750023275
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.42298889881687224
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.5830600407189979
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.2963928524567243
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.09897913746204962
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.2195703437840247
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.437428214753049
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.35533621233326274
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.3283302671506539
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.46642638262222896
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.40783621472451953
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.4389444860618284
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.2925519081497088
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.5370089595738664
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.14018144664908094
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.05774930778062963
+        }
+      },
+      "reference_period": "2021",
+      "source_file": "sources/worldcover_built_up_fraction.csv",
+      "source_id": "esa-worldcover",
+      "source_sha256": "b61e40e9d7c77009c20af8a8457f4740b9042332cdd0b2401beeaca38965c30b",
+      "source_version": "2021 v200",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "spatial_resolution": "10 m",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "2021 reference year",
+      "unit": "fraction"
+    },
+    {
+      "aggregation_method": "class pixel area divided by valid classified pixel area",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "worldcover_cropland_fraction",
+      "coverage_field": "coverage",
+      "denominator_definition": "valid classified WorldCover pixel area",
+      "domain": "adaptive_capacity",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "worldcover_cropland_fraction",
+      "limitations": [
+        "ESA WorldCover 2021 v200 is modelled land cover.",
+        "Local classification accuracy has not been independently validated.",
+        "Absence of a mapped class is not evidence of absence on the ground.",
+        "Fractions use valid classified pixels."
+      ],
+      "name": "ESA WorldCover 2021 cropland fraction",
+      "numerator_definition": "valid WorldCover class cropland pixel area",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.2174306545014204
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.2230295858052373
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.356944390543399
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.10495838835202474
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.3895123641563392
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.11391324848059871
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.07598098799261803
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.07396452540984588
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.16398046428731564
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.016474118642359963
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.05477097937930344
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0709347777563319
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.021364057426731347
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.07860439727106244
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.5928691405380738
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.34188564361329027
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.10497084488467538
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.12216304653599397
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.15395620195554752
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.12907908420154757
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.10373635621505947
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.018402394090111296
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.1519268861443437
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.16937217235244797
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.37481787531149313
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.4731401087513549
+        }
+      },
+      "reference_period": "2021",
+      "source_file": "sources/worldcover_cropland_fraction.csv",
+      "source_id": "esa-worldcover",
+      "source_sha256": "95e9122be7717c953a6a3978426804c65e0bcfc1d8e8a9fe0f558042b5447d8b",
+      "source_version": "2021 v200",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "spatial_resolution": "10 m",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "2021 reference year",
+      "unit": "fraction"
+    },
+    {
+      "aggregation_method": "class pixel area divided by valid classified pixel area",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "worldcover_grassland_fraction",
+      "coverage_field": "coverage",
+      "denominator_definition": "valid classified WorldCover pixel area",
+      "domain": "adaptive_capacity",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "worldcover_grassland_fraction",
+      "limitations": [
+        "ESA WorldCover 2021 v200 is modelled land cover.",
+        "Local classification accuracy has not been independently validated.",
+        "Absence of a mapped class is not evidence of absence on the ground.",
+        "Fractions use valid classified pixels."
+      ],
+      "name": "ESA WorldCover 2021 grassland fraction",
+      "numerator_definition": "valid WorldCover class grassland pixel area",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.06245514811721501
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.07459945550902819
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.17262454575328628
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.10489979963211855
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.3057306385457584
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.30922729549029015
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.1336564903727601
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.09851564953281419
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.07264341237664479
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.10271883496962567
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.1214442915560209
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.03507776554089516
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.07114127022412506
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.11810668455301276
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.07217625603679592
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.13412130967098826
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.008165207384858226
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0639284905882289
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.05268654453477707
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.11197652228136197
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.06481403153165627
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.027373963084111354
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.03704435598741746
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.03684382793775026
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.03807528315436398
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.008642888454477771
+        }
+      },
+      "reference_period": "2021",
+      "source_file": "sources/worldcover_grassland_fraction.csv",
+      "source_id": "esa-worldcover",
+      "source_sha256": "79e228f19d0d5c3634ffd624952eb1d11cd5efe008bd0801c14fa1a95dfde817",
+      "source_version": "2021 v200",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "spatial_resolution": "10 m",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "2021 reference year",
+      "unit": "fraction"
+    },
+    {
+      "aggregation_method": "class pixel area divided by valid classified pixel area",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "worldcover_shrubland_fraction",
+      "coverage_field": "coverage",
+      "denominator_definition": "valid classified WorldCover pixel area",
+      "domain": "heat_hazard",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "worldcover_shrubland_fraction",
+      "limitations": [
+        "ESA WorldCover 2021 v200 is modelled land cover.",
+        "Local classification accuracy has not been independently validated.",
+        "Absence of a mapped class is not evidence of absence on the ground.",
+        "Fractions use valid classified pixels."
+      ],
+      "name": "ESA WorldCover 2021 shrubland fraction",
+      "numerator_definition": "valid WorldCover class shrubland pixel area",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.06549891003209106
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.1168323073117504
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.08683046858863666
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.08690968561421637
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.16112501725525383
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.1656390528939943
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.05202514841691287
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.07673329177003337
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.034723470059412904
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.2575904205913381
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.06103067757948735
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.005675013580642399
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.005978745935789484
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.11119764807343722
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.09839168643762936
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.24476781917584836
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0326783571961538
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.04630455202969935
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.015090414260649384
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.023912703657733552
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.038766975334160333
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.15328618335593
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.06457601322923034
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.019070784709976134
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.11870861106965096
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.17971037844630308
+        }
+      },
+      "reference_period": "2021",
+      "source_file": "sources/worldcover_shrubland_fraction.csv",
+      "source_id": "esa-worldcover",
+      "source_sha256": "7685f01675d0d93c5af9c3f3b5961f6dd7d689ededa9717cce2bbdc0ebe0e1bc",
+      "source_version": "2021 v200",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "spatial_resolution": "10 m",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "2021 reference year",
+      "unit": "fraction"
+    },
+    {
+      "aggregation_method": "class pixel area divided by valid classified pixel area",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "worldcover_tree_cover_fraction",
+      "coverage_field": "coverage",
+      "denominator_definition": "valid classified WorldCover pixel area",
+      "domain": "adaptive_capacity",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "worldcover_tree_cover_fraction",
+      "limitations": [
+        "ESA WorldCover 2021 v200 is modelled land cover.",
+        "Local classification accuracy has not been independently validated.",
+        "Absence of a mapped class is not evidence of absence on the ground.",
+        "Fractions use valid classified pixels."
+      ],
+      "name": "ESA WorldCover 2021 tree_cover fraction",
+      "numerator_definition": "valid WorldCover class tree_cover pixel area",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.23406223192621622
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.22950771081132687
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.22169219711254357
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.14936263587003634
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.04180968290949781
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.047950102287600625
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.38069188319161895
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.44250299683186634
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.31639345765833804
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.27200227066741917
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.503338829642726
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.462856128431475
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.3080560710425416
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.387114957918777
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.1356711660015686
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.058689170438320136
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.4160280227763047
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.40438342196695903
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.4387495273434223
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.2608047625624477
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.3812754159360676
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.36047793209107026
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.45140271341791965
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.22608541702318485
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.3278249739366041
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.28061968626611977
+        }
+      },
+      "reference_period": "2021",
+      "source_file": "sources/worldcover_tree_cover_fraction.csv",
+      "source_id": "esa-worldcover",
+      "source_sha256": "63e007727bacf97fa1b3e977ae0aaa89c2c1fede1f07afd5ec8d494921d015e2",
+      "source_version": "2021 v200",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "spatial_resolution": "10 m",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "2021 reference year",
+      "unit": "fraction"
+    },
+    {
+      "aggregation_method": "class pixel area divided by valid classified pixel area",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "worldcover_permanent_water_bodies_fraction",
+      "coverage_field": "coverage",
+      "denominator_definition": "valid classified WorldCover pixel area",
+      "domain": "adaptive_capacity",
+      "higher_value_means": "not_interpretable",
+      "indicator_id": "worldcover_water_fraction",
+      "limitations": [
+        "ESA WorldCover 2021 v200 is modelled land cover.",
+        "Local classification accuracy has not been independently validated.",
+        "Absence of a mapped class is not evidence of absence on the ground.",
+        "Fractions use valid classified pixels."
+      ],
+      "name": "ESA WorldCover 2021 permanent_water_bodies fraction",
+      "numerator_definition": "valid WorldCover class permanent_water_bodies pixel area",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.00459130150551256
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.008596672261298939
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 1.9474547485895663e-05
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.004747197954516935
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0007653778151719495
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 0.0
+        }
+      },
+      "reference_period": "2021",
+      "source_file": "sources/worldcover_water_fraction.csv",
+      "source_id": "esa-worldcover",
+      "source_sha256": "4cb2ae0c6ce4b3a7cdb2f23855fa57661a922e14c1e72239064fc0bc022e6bc1",
+      "source_version": "2021 v200",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "spatial_resolution": "10 m",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "2021 reference year",
+      "unit": "fraction"
+    },
+    {
+      "aggregation_method": "population estimate divided by planning-area km2",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "worldpop_population_density",
+      "coverage_field": "coverage",
+      "denominator_definition": "EPSG:32736 planning-area area in km2",
+      "domain": "population_exposure",
+      "higher_value_means": "higher",
+      "indicator_id": "worldpop_population_density",
+      "limitations": [
+        "WorldPop values are modelled estimates, not census counts.",
+        "Valid-pixel coverage varies by planning area.",
+        "Missing pixels are excluded from estimates.",
+        "Areas below 95% valid-pixel coverage require sensitivity review."
+      ],
+      "name": "WorldPop 2024 population density",
+      "numerator_definition": "sum of valid WorldPop people-per-cell values",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": 0.931275720164609,
+          "status": "observed",
+          "value": 5064.587901730686
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": 0.9549507273580479,
+          "status": "observed",
+          "value": 3683.488186886485
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": 0.6983094928478544,
+          "status": "observed",
+          "value": 1723.1754313052518
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": 0.8336448598130841,
+          "status": "observed",
+          "value": 8901.832893953771
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": 0.5650433622414943,
+          "status": "observed",
+          "value": 2692.257588223811
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": 0.5316455696202531,
+          "status": "observed",
+          "value": 10484.73774550045
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": 0.9290780141843972,
+          "status": "observed",
+          "value": 4606.387859198724
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": 0.9906832298136646,
+          "status": "observed",
+          "value": 2331.665971479081
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": 0.9827586206896551,
+          "status": "observed",
+          "value": 8451.456828759769
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": 0.6780905752753978,
+          "status": "observed",
+          "value": 4237.469249873781
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": 0.9287722586691659,
+          "status": "observed",
+          "value": 3147.9735841513057
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 3902.214372026137
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 2071.2343412311047
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": 0.8438576349024111,
+          "status": "observed",
+          "value": 2350.355151673355
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": 0.8210578348986654,
+          "status": "observed",
+          "value": 2280.8462559773357
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": 0.7664233576642335,
+          "status": "observed",
+          "value": 4718.096395487668
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 9117.430913316164
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": 0.9951830443159922,
+          "status": "observed",
+          "value": 4988.3095894815815
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": 0.9638157894736842,
+          "status": "observed",
+          "value": 3103.5488370762814
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 3707.6111966526164
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": 0.9843400447427293,
+          "status": "observed",
+          "value": 2630.256091535904
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": 0.8252581413820492,
+          "status": "observed",
+          "value": 5737.701719413625
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": 0.9922279792746114,
+          "status": "observed",
+          "value": 3730.1726174633345
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": 0.9984251968503937,
+          "status": "observed",
+          "value": 8271.175878361657
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": 0.9654166666666667,
+          "status": "observed",
+          "value": 2368.6874238745636
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": 0.9451303155006858,
+          "status": "observed",
+          "value": 1458.8421755163693
+        }
+      },
+      "reference_period": "2024",
+      "source_file": "sources/worldpop_population_density.csv",
+      "source_id": "worldpop-global-demographic-data",
+      "source_sha256": "66e318223cbc3eb28c3d5754932d834d55259504383ddff1ee73f782382f6bd4",
+      "source_version": "R2025A v1 2024 constrained",
+      "spatial_method": "population estimate divided by validated planning-area polygon area",
+      "spatial_resolution": "100 m population surface; planning-area polygon denominator",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "2024 modelled estimate",
+      "unit": "people_per_km2"
+    },
+    {
+      "aggregation_method": "sum of valid people-per-cell values",
+      "boundary_version": "blantyre-wards-2018-provisional-v1",
+      "construct_id": "worldpop_population_estimate",
+      "coverage_field": "coverage",
+      "denominator_definition": "planning-area population surface support",
+      "domain": "population_exposure",
+      "higher_value_means": "higher",
+      "indicator_id": "worldpop_population_estimate",
+      "limitations": [
+        "WorldPop values are modelled estimates, not census counts.",
+        "Valid-pixel coverage varies by planning area.",
+        "Missing pixels are excluded from estimates.",
+        "Areas below 95% valid-pixel coverage require sensitivity review."
+      ],
+      "name": "WorldPop 2024 population estimate",
+      "numerator_definition": "sum of valid WorldPop people-per-cell values",
+      "records": {
+        "AFRMWI31531": {
+          "coverage_fraction": 0.931275720164609,
+          "status": "observed",
+          "value": 101491.59622750373
+        },
+        "AFRMWI31532": {
+          "coverage_fraction": 0.9549507273580479,
+          "status": "observed",
+          "value": 64676.76813748552
+        },
+        "AFRMWI31533": {
+          "coverage_fraction": 0.6983094928478544,
+          "status": "observed",
+          "value": 43693.06617239701
+        },
+        "AFRMWI31534": {
+          "coverage_fraction": 0.8336448598130841,
+          "status": "observed",
+          "value": 39420.48941876367
+        },
+        "AFRMWI31535": {
+          "coverage_fraction": 0.5650433622414943,
+          "status": "observed",
+          "value": 33110.0194872322
+        },
+        "AFRMWI31536": {
+          "coverage_fraction": 0.5316455696202531,
+          "status": "observed",
+          "value": 81561.3879517559
+        },
+        "AFRMWI31537": {
+          "coverage_fraction": 0.9290780141843972,
+          "status": "observed",
+          "value": 21481.65838235928
+        },
+        "AFRMWI31538": {
+          "coverage_fraction": 0.9906832298136646,
+          "status": "observed",
+          "value": 12415.357276765164
+        },
+        "AFRMWI31539": {
+          "coverage_fraction": 0.9827586206896551,
+          "status": "observed",
+          "value": 113736.38246605278
+        },
+        "AFRMWI31540": {
+          "coverage_fraction": 0.6780905752753978,
+          "status": "observed",
+          "value": 28371.396352083306
+        },
+        "AFRMWI31541": {
+          "coverage_fraction": 0.9287722586691659,
+          "status": "observed",
+          "value": 27660.62634005898
+        },
+        "AFRMWI31542": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 15634.284255981445
+        },
+        "AFRMWI31543": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 8760.234674453735
+        },
+        "AFRMWI31544": {
+          "coverage_fraction": 0.8438576349024111,
+          "status": "observed",
+          "value": 17003.691866023233
+        },
+        "AFRMWI31545": {
+          "coverage_fraction": 0.8210578348986654,
+          "status": "observed",
+          "value": 38108.792006764386
+        },
+        "AFRMWI31546": {
+          "coverage_fraction": 0.7664233576642335,
+          "status": "observed",
+          "value": 26559.56912852358
+        },
+        "AFRMWI31547": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 42215.889180736616
+        },
+        "AFRMWI31548": {
+          "coverage_fraction": 0.9951830443159922,
+          "status": "observed",
+          "value": 42722.38909252209
+        },
+        "AFRMWI31549": {
+          "coverage_fraction": 0.9638157894736842,
+          "status": "observed",
+          "value": 7796.139070690377
+        },
+        "AFRMWI31550": {
+          "coverage_fraction": 1.0,
+          "status": "observed",
+          "value": 18515.578474521637
+        },
+        "AFRMWI31551": {
+          "coverage_fraction": 0.9843400447427293,
+          "status": "observed",
+          "value": 9704.343946250156
+        },
+        "AFRMWI31552": {
+          "coverage_fraction": 0.8252581413820492,
+          "status": "observed",
+          "value": 59874.906272941036
+        },
+        "AFRMWI31553": {
+          "coverage_fraction": 0.9922279792746114,
+          "status": "observed",
+          "value": 23732.266897321242
+        },
+        "AFRMWI31554": {
+          "coverage_fraction": 0.9984251968503937,
+          "status": "observed",
+          "value": 43503.78215528466
+        },
+        "AFRMWI31555": {
+          "coverage_fraction": 0.9654166666666667,
+          "status": "observed",
+          "value": 46792.68395201501
+        },
+        "AFRMWI31556": {
+          "coverage_fraction": 0.9451303155006858,
+          "status": "observed",
+          "value": 8727.650826950005
+        }
+      },
+      "reference_period": "2024",
+      "source_file": "sources/worldpop_population_estimate.csv",
+      "source_id": "worldpop-global-demographic-data",
+      "source_sha256": "a7192ee4053b669bb2f19bd07d4228f1f43eae96ad2a8bb3962f53e092ccf672",
+      "source_version": "R2025A v1 2024 constrained",
+      "spatial_method": "100 m people-per-cell sum for cell centres inside each planning area",
+      "spatial_resolution": "100 m",
+      "status_counts": {
+        "missing": 0,
+        "not_calculable": 0,
+        "observed": 26,
+        "quality_hold": 0,
+        "suppressed": 0
+      },
+      "temporal_granularity": "2024 modelled estimate",
+      "unit": "people"
+    }
+  ],
+  "limitations": [
+    "Indicators remain in separate domains and retain their original units.",
+    "No normalisation, imputation, weighting, composite index or area ranking is performed.",
+    "Different reference periods are retained and are not assumed temporally comparable.",
+    "Area-level indicators do not identify individual exposure or vulnerability.",
+    "Population-weighted satellite LST is not personal heat exposure or health risk.",
+    "Higher-value direction is descriptive metadata, not a validated desirability judgement.",
+    "Missing, not-calculable, quality-hold and suppressed values remain distinct.",
+    "Spatial coverage is not population coverage; indicator completeness does not prove data quality.",
+    "The output is a screening profile requiring substantive review, not a policy recommendation."
+  ],
+  "manifest_sha256": "7428cb3a386d77e3476ff84e46f10fc908eb71a238e0246aac60c147420a7bc7",
+  "record_type": "multi_source_heat_vulnerability_profile",
+  "records": [
+    {
+      "ID_": "AFRMWI31531",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 0.9989222847563166,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.931275720164609,
+        "worldpop_population_estimate": 0.931275720164609
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.17261268222239046,
+      "ndvi_sep_mean": 0.16140786589623585,
+      "osm_amenity_density": 0.34931084572406645,
+      "osm_building_density": 768.433959043557,
+      "osm_building_footprint_fraction": 0.06748096698516753,
+      "osm_road_length_density": 10.874368287051064,
+      "worldcover_bare_sparse_fraction": 0.0032606897401241137,
+      "worldcover_built_up_fraction": 0.4172923656829345,
+      "worldcover_cropland_fraction": 0.2174306545014204,
+      "worldcover_grassland_fraction": 0.06245514811721501,
+      "worldcover_shrubland_fraction": 0.06549891003209106,
+      "worldcover_tree_cover_fraction": 0.23406223192621622,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 5064.587901730686,
+      "worldpop_population_estimate": 101491.59622750373
+    },
+    {
+      "ID_": "AFRMWI31532",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 0.9997038370192335,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9549507273580479,
+        "worldpop_population_estimate": 0.9549507273580479
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.18642811387764613,
+      "ndvi_sep_mean": 0.1796071111791765,
+      "osm_amenity_density": 0.2847613055631022,
+      "osm_building_density": 634.7899023612674,
+      "osm_building_footprint_fraction": 0.0544636353844638,
+      "osm_road_length_density": 11.57353064817371,
+      "worldcover_bare_sparse_fraction": 0.00045515320531791867,
+      "worldcover_built_up_fraction": 0.35557578735733925,
+      "worldcover_cropland_fraction": 0.2230295858052373,
+      "worldcover_grassland_fraction": 0.07459945550902819,
+      "worldcover_shrubland_fraction": 0.1168323073117504,
+      "worldcover_tree_cover_fraction": 0.22950771081132687,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 3683.488186886485,
+      "worldpop_population_estimate": 64676.76813748552
+    },
+    {
+      "ID_": "AFRMWI31533",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.9997476022211005,
+        "ndvi_sep_mean": 0.9982844838465421,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.6983094928478544,
+        "worldpop_population_estimate": 0.6983094928478544
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.21079146469356186,
+      "ndvi_sep_mean": 0.22688107184824696,
+      "osm_amenity_density": 0.03943818967765333,
+      "osm_building_density": 331.2019169129327,
+      "osm_building_footprint_fraction": 0.03351770568212469,
+      "osm_road_length_density": 9.055010980287168,
+      "worldcover_bare_sparse_fraction": 0.00521752565205752,
+      "worldcover_built_up_fraction": 0.15209957084456374,
+      "worldcover_cropland_fraction": 0.356944390543399,
+      "worldcover_grassland_fraction": 0.17262454575328628,
+      "worldcover_shrubland_fraction": 0.08683046858863666,
+      "worldcover_tree_cover_fraction": 0.22169219711254357,
+      "worldcover_water_fraction": 0.00459130150551256,
+      "worldpop_population_density": 1723.1754313052518,
+      "worldpop_population_estimate": 43693.06617239701
+    },
+    {
+      "ID_": "AFRMWI31534",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 0.9933589338152248,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.8336448598130841,
+        "worldpop_population_estimate": 0.8336448598130841
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.18147229467270545,
+      "ndvi_sep_mean": 0.1697143692193647,
+      "osm_amenity_density": 0.4516348236770804,
+      "osm_building_density": 1614.1428598218854,
+      "osm_building_footprint_fraction": 0.12122042916432509,
+      "osm_road_length_density": 10.611509759774771,
+      "worldcover_bare_sparse_fraction": 0.0025863233199962584,
+      "worldcover_built_up_fraction": 0.5512831672116077,
+      "worldcover_cropland_fraction": 0.10495838835202474,
+      "worldcover_grassland_fraction": 0.10489979963211855,
+      "worldcover_shrubland_fraction": 0.08690968561421637,
+      "worldcover_tree_cover_fraction": 0.14936263587003634,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 8901.832893953771,
+      "worldpop_population_estimate": 39420.48941876367
+    },
+    {
+      "ID_": "AFRMWI31535",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.9973331598803175,
+        "ndvi_sep_mean": 0.9836412124365812,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.5650433622414943,
+        "worldpop_population_estimate": 0.5650433622414943
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.14515965033713737,
+      "ndvi_sep_mean": 0.16217821802162236,
+      "osm_amenity_density": 0.24393742105123123,
+      "osm_building_density": 542.5168244179382,
+      "osm_building_footprint_fraction": 0.028933696770255864,
+      "osm_road_length_density": 5.213005547582828,
+      "worldcover_bare_sparse_fraction": 0.0017483892437191659,
+      "worldcover_built_up_fraction": 0.1000739078894316,
+      "worldcover_cropland_fraction": 0.3895123641563392,
+      "worldcover_grassland_fraction": 0.3057306385457584,
+      "worldcover_shrubland_fraction": 0.16112501725525383,
+      "worldcover_tree_cover_fraction": 0.04180968290949781,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 2692.257588223811,
+      "worldpop_population_estimate": 33110.0194872322
+    },
+    {
+      "ID_": "AFRMWI31536",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.9993443044484444,
+        "ndvi_sep_mean": 0.9318976600668553,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.5316455696202531,
+        "worldpop_population_estimate": 0.5316455696202531
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.1854523238275214,
+      "ndvi_sep_mean": 0.16560150764638507,
+      "osm_amenity_density": 2.185354444666122,
+      "osm_building_density": 1974.9176666709195,
+      "osm_building_footprint_fraction": 0.1188823226301741,
+      "osm_road_length_density": 12.159053061115378,
+      "worldcover_bare_sparse_fraction": 0.002064638237385953,
+      "worldcover_built_up_fraction": 0.3526089903488313,
+      "worldcover_cropland_fraction": 0.11391324848059871,
+      "worldcover_grassland_fraction": 0.30922729549029015,
+      "worldcover_shrubland_fraction": 0.1656390528939943,
+      "worldcover_tree_cover_fraction": 0.047950102287600625,
+      "worldcover_water_fraction": 0.008596672261298939,
+      "worldpop_population_density": 10484.73774550045,
+      "worldpop_population_estimate": 81561.3879517559
+    },
+    {
+      "ID_": "AFRMWI31537",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.9999142330288606,
+        "ndvi_sep_mean": 0.996483554183284,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9290780141843972,
+        "worldpop_population_estimate": 0.9290780141843972
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.19009529843898518,
+      "ndvi_sep_mean": 0.1838898940781653,
+      "osm_amenity_density": 3.2165029653726496,
+      "osm_building_density": 908.1260038902115,
+      "osm_building_footprint_fraction": 0.0892600484889934,
+      "osm_road_length_density": 10.916042269565073,
+      "worldcover_bare_sparse_fraction": 0.007119084055670674,
+      "worldcover_built_up_fraction": 0.35052640597041934,
+      "worldcover_cropland_fraction": 0.07598098799261803,
+      "worldcover_grassland_fraction": 0.1336564903727601,
+      "worldcover_shrubland_fraction": 0.05202514841691287,
+      "worldcover_tree_cover_fraction": 0.38069188319161895,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 4606.387859198724,
+      "worldpop_population_estimate": 21481.65838235928
+    },
+    {
+      "ID_": "AFRMWI31538",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.997069542022016,
+        "ndvi_sep_mean": 0.9850471503174663,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9906832298136646,
+        "worldpop_population_estimate": 0.9906832298136646
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.21072982414171082,
+      "ndvi_sep_mean": 0.1909328612783416,
+      "osm_amenity_density": 2.065854821131059,
+      "osm_building_density": 548.2027475346874,
+      "osm_building_footprint_fraction": 0.09232456548376412,
+      "osm_road_length_density": 10.553850735239859,
+      "worldcover_bare_sparse_fraction": 0.007672698933128766,
+      "worldcover_built_up_fraction": 0.3006108375223115,
+      "worldcover_cropland_fraction": 0.07396452540984588,
+      "worldcover_grassland_fraction": 0.09851564953281419,
+      "worldcover_shrubland_fraction": 0.07673329177003337,
+      "worldcover_tree_cover_fraction": 0.44250299683186634,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 2331.665971479081,
+      "worldpop_population_estimate": 12415.357276765164
+    },
+    {
+      "ID_": "AFRMWI31539",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 0.997919252119762,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9827586206896551,
+        "worldpop_population_estimate": 0.9827586206896551
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.19078546228033985,
+      "ndvi_sep_mean": 0.17421454734551933,
+      "osm_amenity_density": 0.22292225175921082,
+      "osm_building_density": 1336.493206713722,
+      "osm_building_footprint_fraction": 0.10627715613079922,
+      "osm_road_length_density": 10.128082079761267,
+      "worldcover_bare_sparse_fraction": 0.0034399219260177073,
+      "worldcover_built_up_fraction": 0.40881927369227095,
+      "worldcover_cropland_fraction": 0.16398046428731564,
+      "worldcover_grassland_fraction": 0.07264341237664479,
+      "worldcover_shrubland_fraction": 0.034723470059412904,
+      "worldcover_tree_cover_fraction": 0.31639345765833804,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 8451.456828759769,
+      "worldpop_population_estimate": 113736.38246605278
+    },
+    {
+      "ID_": "AFRMWI31540",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.9989842863117644,
+        "ndvi_sep_mean": 0.9929497520463644,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.6780905752753978,
+        "worldpop_population_estimate": 0.6780905752753978
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.2043673542870564,
+      "ndvi_sep_mean": 0.21163173451238793,
+      "osm_amenity_density": 0.5974283672594246,
+      "osm_building_density": 958.4244581759319,
+      "osm_building_footprint_fraction": 0.0941500449967755,
+      "osm_road_length_density": 11.047903738396332,
+      "worldcover_bare_sparse_fraction": 0.0004182775947872189,
+      "worldcover_built_up_fraction": 0.3507960775344699,
+      "worldcover_cropland_fraction": 0.016474118642359963,
+      "worldcover_grassland_fraction": 0.10271883496962567,
+      "worldcover_shrubland_fraction": 0.2575904205913381,
+      "worldcover_tree_cover_fraction": 0.27200227066741917,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 4237.469249873781,
+      "worldpop_population_estimate": 28371.396352083306
+    },
+    {
+      "ID_": "AFRMWI31541",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.9985889046941678,
+        "ndvi_sep_mean": 0.996950213371266,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9287722586691659,
+        "worldpop_population_estimate": 0.9287722586691659
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.23908188576242567,
+      "ndvi_sep_mean": 0.22092011771933845,
+      "osm_amenity_density": 2.9589826413077316,
+      "osm_building_density": 556.857771689182,
+      "osm_building_footprint_fraction": 0.07691168164969509,
+      "osm_road_length_density": 8.443812719908149,
+      "worldcover_bare_sparse_fraction": 0.004198764342229533,
+      "worldcover_built_up_fraction": 0.25521645750023275,
+      "worldcover_cropland_fraction": 0.05477097937930344,
+      "worldcover_grassland_fraction": 0.1214442915560209,
+      "worldcover_shrubland_fraction": 0.06103067757948735,
+      "worldcover_tree_cover_fraction": 0.503338829642726,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 3147.9735841513057,
+      "worldpop_population_estimate": 27660.62634005898
+    },
+    {
+      "ID_": "AFRMWI31542",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.999800254675289,
+        "ndvi_sep_mean": 0.996629297645502,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 1.0,
+        "worldpop_population_estimate": 1.0
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.2223501370769792,
+      "ndvi_sep_mean": 0.19597026340665624,
+      "osm_amenity_density": 7.986989225749982,
+      "osm_building_density": 473.4787050389911,
+      "osm_building_footprint_fraction": 0.12269276236317253,
+      "osm_road_length_density": 12.677596758142954,
+      "worldcover_bare_sparse_fraction": 0.0024674158737833236,
+      "worldcover_built_up_fraction": 0.42298889881687224,
+      "worldcover_cropland_fraction": 0.0709347777563319,
+      "worldcover_grassland_fraction": 0.03507776554089516,
+      "worldcover_shrubland_fraction": 0.005675013580642399,
+      "worldcover_tree_cover_fraction": 0.462856128431475,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 3902.214372026137,
+      "worldpop_population_estimate": 15634.284255981445
+    },
+    {
+      "ID_": "AFRMWI31543",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.9990546193661223,
+        "ndvi_sep_mean": 0.9933587010470091,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 1.0,
+        "worldpop_population_estimate": 1.0
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.17223758092087052,
+      "ndvi_sep_mean": 0.1524874350831081,
+      "osm_amenity_density": 6.3837704458216535,
+      "osm_building_density": 318.47921446376915,
+      "osm_building_footprint_fraction": 0.2113742409291596,
+      "osm_road_length_density": 11.297924733729051,
+      "worldcover_bare_sparse_fraction": 0.010380340104328695,
+      "worldcover_built_up_fraction": 0.5830600407189979,
+      "worldcover_cropland_fraction": 0.021364057426731347,
+      "worldcover_grassland_fraction": 0.07114127022412506,
+      "worldcover_shrubland_fraction": 0.005978745935789484,
+      "worldcover_tree_cover_fraction": 0.3080560710425416,
+      "worldcover_water_fraction": 1.9474547485895663e-05,
+      "worldpop_population_density": 2071.2343412311047,
+      "worldpop_population_estimate": 8760.234674453735
+    },
+    {
+      "ID_": "AFRMWI31544",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.9995438649840352,
+        "ndvi_sep_mean": 0.9826115803004962,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.8438576349024111,
+        "worldpop_population_estimate": 0.8438576349024111
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.23565586665533325,
+      "ndvi_sep_mean": 0.21806813950085022,
+      "osm_amenity_density": 1.3822616701081447,
+      "osm_building_density": 343.492025021874,
+      "osm_building_footprint_fraction": 0.08563604918819229,
+      "osm_road_length_density": 9.973695090799502,
+      "worldcover_bare_sparse_fraction": 0.00383626177246936,
+      "worldcover_built_up_fraction": 0.2963928524567243,
+      "worldcover_cropland_fraction": 0.07860439727106244,
+      "worldcover_grassland_fraction": 0.11810668455301276,
+      "worldcover_shrubland_fraction": 0.11119764807343722,
+      "worldcover_tree_cover_fraction": 0.387114957918777,
+      "worldcover_water_fraction": 0.004747197954516935,
+      "worldpop_population_density": 2350.355151673355,
+      "worldpop_population_estimate": 17003.691866023233
+    },
+    {
+      "ID_": "AFRMWI31545",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 0.9999760580830904,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.8210578348986654,
+        "worldpop_population_estimate": 0.8210578348986654
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.18767020602525042,
+      "ndvi_sep_mean": 0.21069974536988242,
+      "osm_amenity_density": 0.23940367940001678,
+      "osm_building_density": 419.6746499882294,
+      "osm_building_footprint_fraction": 0.02582042082048718,
+      "osm_road_length_density": 8.711417737591553,
+      "worldcover_bare_sparse_fraction": 0.0019126135238827443,
+      "worldcover_built_up_fraction": 0.09897913746204962,
+      "worldcover_cropland_fraction": 0.5928691405380738,
+      "worldcover_grassland_fraction": 0.07217625603679592,
+      "worldcover_shrubland_fraction": 0.09839168643762936,
+      "worldcover_tree_cover_fraction": 0.1356711660015686,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 2280.8462559773357,
+      "worldpop_population_estimate": 38108.792006764386
+    },
+    {
+      "ID_": "AFRMWI31546",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 1.0,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.7664233576642335,
+        "worldpop_population_estimate": 0.7664233576642335
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.1831989350815013,
+      "ndvi_sep_mean": 0.2121620533085528,
+      "osm_amenity_density": 0.17764205332761518,
+      "osm_building_density": 908.1061766107688,
+      "osm_building_footprint_fraction": 0.0585401753668092,
+      "osm_road_length_density": 6.443104925034395,
+      "worldcover_bare_sparse_fraction": 0.000965713317528291,
+      "worldcover_built_up_fraction": 0.2195703437840247,
+      "worldcover_cropland_fraction": 0.34188564361329027,
+      "worldcover_grassland_fraction": 0.13412130967098826,
+      "worldcover_shrubland_fraction": 0.24476781917584836,
+      "worldcover_tree_cover_fraction": 0.058689170438320136,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 4718.096395487668,
+      "worldpop_population_estimate": 26559.56912852358
+    },
+    {
+      "ID_": "AFRMWI31547",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 0.9987912538582745,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 1.0,
+        "worldpop_population_estimate": 1.0
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.21983159569900093,
+      "ndvi_sep_mean": 0.20821123772898534,
+      "osm_amenity_density": 1.2958292846964132,
+      "osm_building_density": 1461.6954331375541,
+      "osm_building_footprint_fraction": 0.12342212807010138,
+      "osm_road_length_density": 11.228644049339575,
+      "worldcover_bare_sparse_fraction": 0.0007293530049589132,
+      "worldcover_built_up_fraction": 0.437428214753049,
+      "worldcover_cropland_fraction": 0.10497084488467538,
+      "worldcover_grassland_fraction": 0.008165207384858226,
+      "worldcover_shrubland_fraction": 0.0326783571961538,
+      "worldcover_tree_cover_fraction": 0.4160280227763047,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 9117.430913316164,
+      "worldpop_population_estimate": 42215.889180736616
+    },
+    {
+      "ID_": "AFRMWI31548",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 0.9983185231027919,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9951830443159922,
+        "worldpop_population_estimate": 0.9951830443159922
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.2195373277854256,
+      "ndvi_sep_mean": 0.21307140471927635,
+      "osm_amenity_density": 0.9340881341965419,
+      "osm_building_density": 1081.4405373660463,
+      "osm_building_footprint_fraction": 0.12817873338685248,
+      "osm_road_length_density": 9.128023316457636,
+      "worldcover_bare_sparse_fraction": 0.007884276545856004,
+      "worldcover_built_up_fraction": 0.35533621233326274,
+      "worldcover_cropland_fraction": 0.12216304653599397,
+      "worldcover_grassland_fraction": 0.0639284905882289,
+      "worldcover_shrubland_fraction": 0.04630455202969935,
+      "worldcover_tree_cover_fraction": 0.40438342196695903,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 4988.3095894815815,
+      "worldpop_population_estimate": 42722.38909252209
+    },
+    {
+      "ID_": "AFRMWI31549",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.9979305953517988,
+        "ndvi_sep_mean": 0.9958611907035976,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9638157894736842,
+        "worldpop_population_estimate": 0.9638157894736842
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.2264756603363997,
+      "ndvi_sep_mean": 0.2209460280829283,
+      "osm_amenity_density": 1.1942637793920667,
+      "osm_building_density": 1069.6622584088277,
+      "osm_building_footprint_fraction": 0.09982411510144105,
+      "osm_road_length_density": 10.485882741990341,
+      "worldcover_bare_sparse_fraction": 0.01118704475494981,
+      "worldcover_built_up_fraction": 0.3283302671506539,
+      "worldcover_cropland_fraction": 0.15395620195554752,
+      "worldcover_grassland_fraction": 0.05268654453477707,
+      "worldcover_shrubland_fraction": 0.015090414260649384,
+      "worldcover_tree_cover_fraction": 0.4387495273434223,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 3103.5488370762814,
+      "worldpop_population_estimate": 7796.139070690377
+    },
+    {
+      "ID_": "AFRMWI31550",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 0.9996796347836534,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 1.0,
+        "worldpop_population_estimate": 1.0
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.19178175497408195,
+      "ndvi_sep_mean": 0.17948947965524314,
+      "osm_amenity_density": 2.8033991389770865,
+      "osm_building_density": 840.8194988974847,
+      "osm_building_footprint_fraction": 0.11228559637599117,
+      "osm_road_length_density": 13.522202337766679,
+      "worldcover_bare_sparse_fraction": 0.007800544674680214,
+      "worldcover_built_up_fraction": 0.46642638262222896,
+      "worldcover_cropland_fraction": 0.12907908420154757,
+      "worldcover_grassland_fraction": 0.11197652228136197,
+      "worldcover_shrubland_fraction": 0.023912703657733552,
+      "worldcover_tree_cover_fraction": 0.2608047625624477,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 3707.6111966526164,
+      "worldpop_population_estimate": 18515.578474521637
+    },
+    {
+      "ID_": "AFRMWI31551",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 0.9998915842255048,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9843400447427293,
+        "worldpop_population_estimate": 0.9843400447427293
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.22546036143052633,
+      "ndvi_sep_mean": 0.20381317138794014,
+      "osm_amenity_density": 5.1497418079965005,
+      "osm_building_density": 597.0990106850679,
+      "osm_building_footprint_fraction": 0.09492588491856807,
+      "osm_road_length_density": 11.991661810534929,
+      "worldcover_bare_sparse_fraction": 0.0035710062585367804,
+      "worldcover_built_up_fraction": 0.40783621472451953,
+      "worldcover_cropland_fraction": 0.10373635621505947,
+      "worldcover_grassland_fraction": 0.06481403153165627,
+      "worldcover_shrubland_fraction": 0.038766975334160333,
+      "worldcover_tree_cover_fraction": 0.3812754159360676,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 2630.256091535904,
+      "worldpop_population_estimate": 9704.343946250156
+    },
+    {
+      "ID_": "AFRMWI31552",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.9988307680512162,
+        "ndvi_sep_mean": 0.997393187786318,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.8252581413820492,
+        "worldpop_population_estimate": 0.8252581413820492
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.21751042758243624,
+      "ndvi_sep_mean": 0.22607339036866622,
+      "osm_amenity_density": 0.8624533830470433,
+      "osm_building_density": 1016.5450541514483,
+      "osm_building_footprint_fraction": 0.10317556211922177,
+      "osm_road_length_density": 11.172184415193371,
+      "worldcover_bare_sparse_fraction": 0.0007496635017767194,
+      "worldcover_built_up_fraction": 0.4389444860618284,
+      "worldcover_cropland_fraction": 0.018402394090111296,
+      "worldcover_grassland_fraction": 0.027373963084111354,
+      "worldcover_shrubland_fraction": 0.15328618335593,
+      "worldcover_tree_cover_fraction": 0.36047793209107026,
+      "worldcover_water_fraction": 0.0007653778151719495,
+      "worldpop_population_density": 5737.701719413625,
+      "worldpop_population_estimate": 59874.906272941036
+    },
+    {
+      "ID_": "AFRMWI31553",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 0.9999371405223623,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9922279792746114,
+        "worldpop_population_estimate": 0.9922279792746114
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.21003827270168474,
+      "ndvi_sep_mean": 0.209435782229507,
+      "osm_amenity_density": 0.15717725717488767,
+      "osm_building_density": 836.6545399419272,
+      "osm_building_footprint_fraction": 0.07296609161559754,
+      "osm_road_length_density": 8.756316621384746,
+      "worldcover_bare_sparse_fraction": 0.0024981230713800517,
+      "worldcover_built_up_fraction": 0.2925519081497088,
+      "worldcover_cropland_fraction": 0.1519268861443437,
+      "worldcover_grassland_fraction": 0.03704435598741746,
+      "worldcover_shrubland_fraction": 0.06457601322923034,
+      "worldcover_tree_cover_fraction": 0.45140271341791965,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 3730.1726174633345,
+      "worldpop_population_estimate": 23732.266897321242
+    },
+    {
+      "ID_": "AFRMWI31554",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 0.9999239644914175,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9984251968503937,
+        "worldpop_population_estimate": 0.9984251968503937
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.1728615472069812,
+      "ndvi_sep_mean": 0.17027674217442945,
+      "osm_amenity_density": 0.9506272177483434,
+      "osm_building_density": 1959.6229466664352,
+      "osm_building_footprint_fraction": 0.1160609586625618,
+      "osm_road_length_density": 14.947579152410624,
+      "worldcover_bare_sparse_fraction": 0.01161883840277439,
+      "worldcover_built_up_fraction": 0.5370089595738664,
+      "worldcover_cropland_fraction": 0.16937217235244797,
+      "worldcover_grassland_fraction": 0.03684382793775026,
+      "worldcover_shrubland_fraction": 0.019070784709976134,
+      "worldcover_tree_cover_fraction": 0.22608541702318485,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 8271.175878361657,
+      "worldpop_population_estimate": 43503.78215528466
+    },
+    {
+      "ID_": "AFRMWI31555",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 0.999777267066911,
+        "ndvi_sep_mean": 0.9994937887884341,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9654166666666667,
+        "worldpop_population_estimate": 0.9654166666666667
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.21320783636305113,
+      "ndvi_sep_mean": 0.2216035617346739,
+      "osm_amenity_density": 0.15186267748417295,
+      "osm_building_density": 680.1423115591159,
+      "osm_building_footprint_fraction": 0.046891136872252416,
+      "osm_road_length_density": 10.118337107859134,
+      "worldcover_bare_sparse_fraction": 0.0003918098788066722,
+      "worldcover_built_up_fraction": 0.14018144664908094,
+      "worldcover_cropland_fraction": 0.37481787531149313,
+      "worldcover_grassland_fraction": 0.03807528315436398,
+      "worldcover_shrubland_fraction": 0.11870861106965096,
+      "worldcover_tree_cover_fraction": 0.3278249739366041,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 2368.6874238745636,
+      "worldpop_population_estimate": 46792.68395201501
+    },
+    {
+      "ID_": "AFRMWI31556",
+      "indicator_coverage": {
+        "ndvi_oct_mean": 1.0,
+        "ndvi_sep_mean": 1.0,
+        "osm_amenity_density": null,
+        "osm_building_density": null,
+        "osm_building_footprint_fraction": null,
+        "osm_road_length_density": null,
+        "worldcover_bare_sparse_fraction": 1.0,
+        "worldcover_built_up_fraction": 1.0,
+        "worldcover_cropland_fraction": 1.0,
+        "worldcover_grassland_fraction": 1.0,
+        "worldcover_shrubland_fraction": 1.0,
+        "worldcover_tree_cover_fraction": 1.0,
+        "worldcover_water_fraction": 1.0,
+        "worldpop_population_density": 0.9451303155006858,
+        "worldpop_population_estimate": 0.9451303155006858
+      },
+      "indicator_statuses": {
+        "ndvi_oct_mean": "observed",
+        "ndvi_sep_mean": "observed",
+        "osm_amenity_density": "observed",
+        "osm_building_density": "observed",
+        "osm_building_footprint_fraction": "observed",
+        "osm_road_length_density": "observed",
+        "worldcover_bare_sparse_fraction": "observed",
+        "worldcover_built_up_fraction": "observed",
+        "worldcover_cropland_fraction": "observed",
+        "worldcover_grassland_fraction": "observed",
+        "worldcover_shrubland_fraction": "observed",
+        "worldcover_tree_cover_fraction": "observed",
+        "worldcover_water_fraction": "observed",
+        "worldpop_population_density": "observed",
+        "worldpop_population_estimate": "observed"
+      },
+      "ndvi_oct_mean": 0.20113223757262672,
+      "ndvi_sep_mean": 0.2121359269052129,
+      "osm_amenity_density": 0.0,
+      "osm_building_density": 422.0581879609989,
+      "osm_building_footprint_fraction": 0.02160852616080787,
+      "osm_road_length_density": 10.29345831347216,
+      "worldcover_bare_sparse_fraction": 0.00013763030111485364,
+      "worldcover_built_up_fraction": 0.05774930778062963,
+      "worldcover_cropland_fraction": 0.4731401087513549,
+      "worldcover_grassland_fraction": 0.008642888454477771,
+      "worldcover_shrubland_fraction": 0.17971037844630308,
+      "worldcover_tree_cover_fraction": 0.28061968626611977,
+      "worldcover_water_fraction": 0.0,
+      "worldpop_population_density": 1458.8421755163693,
+      "worldpop_population_estimate": 8727.650826950005
+    }
+  ],
+  "schema_version": "1.0",
+  "status": "review_required"
+}

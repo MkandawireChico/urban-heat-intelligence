@@ -1,0 +1,2550 @@
+{
+  "created_at_utc": "2026-12-23T13:40:59.846079+00:00",
+  "criteria": {
+    "allowed_platforms": [
+      "landsat-8",
+      "landsat-9"
+    ],
+    "end_date": "2025-11-30",
+    "max_cloud_cover_percent": 20.0,
+    "minimum_scenes": 0,
+    "ordering": "acquisition_timestamp_ascending_then_scene_id",
+    "required_processing_level": "L2SP",
+    "start_date": "2025-09-01",
+    "target_months": [
+      9,
+      10,
+      11
+    ],
+    "timezone": "UTC"
+  },
+  "limitations": [
+    "Selection applies metadata rules only; it does not inspect pixel-level QA.",
+    "Scene cloud cover does not guarantee cloud-free pixels over Blantyre.",
+    "Selected scenes still require asset checks, pixel QA and valid-pixel coverage review.",
+    "The selection does not harmonise sensors, atmospheric conditions or acquisition geometry.",
+    "The selection does not establish seasonal comparability or analytical fitness.",
+    "A minimum scene count is a workflow gate, not evidence of a reliable trend.",
+    "Landsat surface temperature is not air temperature or personal heat exposure."
+  ],
+  "minimum_scenes_for_comparison": 2,
+  "record_type": "landsat_scene_selection",
+  "rejected_scenes": [],
+  "selected_scene_count": 5,
+  "selected_scenes": [
+    {
+      "acquired_at": "2025-09-14T07:41:12.915197Z",
+      "asset_metadata": {
+        "ang": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Angle Coefficients File",
+          "type": "text/plain"
+        },
+        "atran": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Atmospheric Transmittance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "blue": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.48,
+              "common_name": "blue",
+              "description": "Visible blue",
+              "full_width_half_max": 0.06,
+              "name": "OLI_B2"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Blue Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "cdist": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.01,
+              "spatial_resolution": 30,
+              "unit": "kilometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Cloud Distance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "coastal": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.44,
+              "common_name": "coastal",
+              "description": "Coastal/Aerosol",
+              "full_width_half_max": 0.02,
+              "name": "OLI_B1"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Coastal/Aerosol Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "drad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Downwelled Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "emis": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30,
+              "unit": "emissivity coefficient"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Emissivity Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "emsd": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30,
+              "unit": "emissivity coefficient"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Emissivity Standard Deviation Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "green": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.56,
+              "common_name": "green",
+              "description": "Visible green",
+              "full_width_half_max": 0.06,
+              "name": "OLI_B3"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Green Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "lwir11": {
+          "eo:bands": [
+            {
+              "center_wavelength": 10.9,
+              "common_name": "lwir11",
+              "description": "Long-wave infrared",
+              "full_width_half_max": 0.59,
+              "name": "TIRS_B10"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": 149,
+              "scale": 0.00341802,
+              "spatial_resolution": 30,
+              "unit": "kelvin"
+            }
+          ],
+          "roles": [
+            "data",
+            "temperature"
+          ],
+          "title": "Surface Temperature Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "mtl.json": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (json)",
+          "type": "application/json"
+        },
+        "mtl.txt": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (txt)",
+          "type": "text/plain"
+        },
+        "mtl.xml": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (xml)",
+          "type": "application/xml"
+        },
+        "nir08": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.87,
+              "common_name": "nir08",
+              "description": "Near infrared",
+              "full_width_half_max": 0.03,
+              "name": "OLI_B5"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Near Infrared Band 0.8",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.01,
+              "spatial_resolution": 30,
+              "unit": "kelvin"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Surface Temperature Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_aerosol": {
+          "raster:bands": [
+            {
+              "data_type": "uint8",
+              "nodata": 1,
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "data-mask",
+            "water-mask"
+          ],
+          "title": "Aerosol Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_pixel": {
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 1,
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "cloud",
+            "cloud-shadow",
+            "snow-ice",
+            "water-mask"
+          ],
+          "title": "Pixel Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_radsat": {
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "saturation"
+          ],
+          "title": "Radiometric Saturation and Terrain Occlusion Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "red": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.65,
+              "common_name": "red",
+              "description": "Visible red",
+              "full_width_half_max": 0.04,
+              "name": "OLI_B4"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Red Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "rendered_preview": {
+          "roles": [
+            "overview"
+          ],
+          "title": "Rendered preview",
+          "type": "image/png"
+        },
+        "swir16": {
+          "eo:bands": [
+            {
+              "center_wavelength": 1.61,
+              "common_name": "swir16",
+              "description": "Short-wave infrared",
+              "full_width_half_max": 0.09,
+              "name": "OLI_B6"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Short-wave Infrared Band 1.6",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "swir22": {
+          "eo:bands": [
+            {
+              "center_wavelength": 2.2,
+              "common_name": "swir22",
+              "description": "Short-wave infrared",
+              "full_width_half_max": 0.19,
+              "name": "OLI_B7"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Short-wave Infrared Band 2.2",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "tilejson": {
+          "roles": [
+            "tiles"
+          ],
+          "title": "TileJSON with default rendering",
+          "type": "application/json"
+        },
+        "trad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Thermal Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "urad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Upwelled Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        }
+      },
+      "assets": {
+        "ang": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_ANG.txt",
+        "atran": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_ST_ATRAN.TIF",
+        "blue": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_SR_B2.TIF",
+        "cdist": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_ST_CDIST.TIF",
+        "coastal": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_SR_B1.TIF",
+        "drad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_ST_DRAD.TIF",
+        "emis": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_ST_EMIS.TIF",
+        "emsd": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_ST_EMSD.TIF",
+        "green": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_SR_B3.TIF",
+        "lwir11": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_ST_B10.TIF",
+        "mtl.json": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_MTL.json",
+        "mtl.txt": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_MTL.txt",
+        "mtl.xml": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_MTL.xml",
+        "nir08": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_SR_B5.TIF",
+        "qa": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_ST_QA.TIF",
+        "qa_aerosol": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_SR_QA_AEROSOL.TIF",
+        "qa_pixel": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_QA_PIXEL.TIF",
+        "qa_radsat": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_QA_RADSAT.TIF",
+        "red": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_SR_B4.TIF",
+        "rendered_preview": "https://planetarycomputer.microsoft.com/api/data/v1/item/preview.png?collection=landsat-c2-l2&item=LC09_L2SP_167071_20250914_02_T1&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55",
+        "swir16": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_SR_B6.TIF",
+        "swir22": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_SR_B7.TIF",
+        "tilejson": "https://planetarycomputer.microsoft.com/api/data/v1/item/tilejson.json?collection=landsat-c2-l2&item=LC09_L2SP_167071_20250914_02_T1&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55",
+        "trad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_ST_TRAD.TIF",
+        "urad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20250914_20250915_02_T1/LC09_L2SP_167071_20250914_20250915_02_T1_ST_URAD.TIF"
+      },
+      "bbox": [
+        34.400559177018025,
+        -16.973025549809073,
+        36.5831193607305,
+        -14.832124450190927
+      ],
+      "cloud_cover_percent": 0.71,
+      "collection_id": "landsat-c2-l2",
+      "epsg": 32636,
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              34.830733613109416,
+              -14.859243456214143
+            ],
+            [
+              34.43383400030588,
+              -16.587910032992877
+            ],
+            [
+              36.15266889714374,
+              -16.947614452419053
+            ],
+            [
+              36.53321685004247,
+              -15.214401680804515
+            ],
+            [
+              34.830733613109416,
+              -14.859243456214143
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "ground_sample_distance_meters": 30.0,
+      "instruments": [
+        "oli",
+        "tirs"
+      ],
+      "item_id": "LC09_L2SP_167071_20250914_02_T1",
+      "platform": "landsat-9",
+      "processing_level": "L2SP"
+    },
+    {
+      "acquired_at": "2025-09-22T07:41:13.705225Z",
+      "asset_metadata": {
+        "ang": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Angle Coefficients File",
+          "type": "text/plain"
+        },
+        "atran": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Atmospheric Transmittance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "blue": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.48,
+              "common_name": "blue",
+              "description": "Visible blue",
+              "full_width_half_max": 0.06,
+              "name": "OLI_B2"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Blue Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "cdist": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.01,
+              "spatial_resolution": 30,
+              "unit": "kilometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Cloud Distance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "coastal": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.44,
+              "common_name": "coastal",
+              "description": "Coastal/Aerosol",
+              "full_width_half_max": 0.02,
+              "name": "OLI_B1"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Coastal/Aerosol Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "drad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Downwelled Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "emis": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30,
+              "unit": "emissivity coefficient"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Emissivity Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "emsd": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30,
+              "unit": "emissivity coefficient"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Emissivity Standard Deviation Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "green": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.56,
+              "common_name": "green",
+              "description": "Visible green",
+              "full_width_half_max": 0.06,
+              "name": "OLI_B3"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Green Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "lwir11": {
+          "eo:bands": [
+            {
+              "center_wavelength": 10.9,
+              "common_name": "lwir11",
+              "description": "Long-wave infrared",
+              "full_width_half_max": 0.59,
+              "name": "TIRS_B10"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": 149,
+              "scale": 0.00341802,
+              "spatial_resolution": 30,
+              "unit": "kelvin"
+            }
+          ],
+          "roles": [
+            "data",
+            "temperature"
+          ],
+          "title": "Surface Temperature Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "mtl.json": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (json)",
+          "type": "application/json"
+        },
+        "mtl.txt": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (txt)",
+          "type": "text/plain"
+        },
+        "mtl.xml": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (xml)",
+          "type": "application/xml"
+        },
+        "nir08": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.87,
+              "common_name": "nir08",
+              "description": "Near infrared",
+              "full_width_half_max": 0.03,
+              "name": "OLI_B5"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Near Infrared Band 0.8",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.01,
+              "spatial_resolution": 30,
+              "unit": "kelvin"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Surface Temperature Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_aerosol": {
+          "raster:bands": [
+            {
+              "data_type": "uint8",
+              "nodata": 1,
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "data-mask",
+            "water-mask"
+          ],
+          "title": "Aerosol Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_pixel": {
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 1,
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "cloud",
+            "cloud-shadow",
+            "snow-ice",
+            "water-mask"
+          ],
+          "title": "Pixel Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_radsat": {
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "saturation"
+          ],
+          "title": "Radiometric Saturation and Terrain Occlusion Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "red": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.65,
+              "common_name": "red",
+              "description": "Visible red",
+              "full_width_half_max": 0.04,
+              "name": "OLI_B4"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Red Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "rendered_preview": {
+          "roles": [
+            "overview"
+          ],
+          "title": "Rendered preview",
+          "type": "image/png"
+        },
+        "swir16": {
+          "eo:bands": [
+            {
+              "center_wavelength": 1.61,
+              "common_name": "swir16",
+              "description": "Short-wave infrared",
+              "full_width_half_max": 0.09,
+              "name": "OLI_B6"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Short-wave Infrared Band 1.6",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "swir22": {
+          "eo:bands": [
+            {
+              "center_wavelength": 2.2,
+              "common_name": "swir22",
+              "description": "Short-wave infrared",
+              "full_width_half_max": 0.19,
+              "name": "OLI_B7"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Short-wave Infrared Band 2.2",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "tilejson": {
+          "roles": [
+            "tiles"
+          ],
+          "title": "TileJSON with default rendering",
+          "type": "application/json"
+        },
+        "trad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Thermal Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "urad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Upwelled Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        }
+      },
+      "assets": {
+        "ang": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_ANG.txt",
+        "atran": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_ST_ATRAN.TIF",
+        "blue": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_SR_B2.TIF",
+        "cdist": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_ST_CDIST.TIF",
+        "coastal": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_SR_B1.TIF",
+        "drad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_ST_DRAD.TIF",
+        "emis": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_ST_EMIS.TIF",
+        "emsd": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_ST_EMSD.TIF",
+        "green": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_SR_B3.TIF",
+        "lwir11": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_ST_B10.TIF",
+        "mtl.json": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_MTL.json",
+        "mtl.txt": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_MTL.txt",
+        "mtl.xml": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_MTL.xml",
+        "nir08": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_SR_B5.TIF",
+        "qa": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_ST_QA.TIF",
+        "qa_aerosol": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_SR_QA_AEROSOL.TIF",
+        "qa_pixel": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_QA_PIXEL.TIF",
+        "qa_radsat": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_QA_RADSAT.TIF",
+        "red": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_SR_B4.TIF",
+        "rendered_preview": "https://planetarycomputer.microsoft.com/api/data/v1/item/preview.png?collection=landsat-c2-l2&item=LC08_L2SP_167071_20250922_02_T1&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55",
+        "swir16": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_SR_B6.TIF",
+        "swir22": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_SR_B7.TIF",
+        "tilejson": "https://planetarycomputer.microsoft.com/api/data/v1/item/tilejson.json?collection=landsat-c2-l2&item=LC08_L2SP_167071_20250922_02_T1&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55",
+        "trad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_ST_TRAD.TIF",
+        "urad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20250922_20250930_02_T1/LC08_L2SP_167071_20250922_20250930_02_T1_ST_URAD.TIF"
+      },
+      "bbox": [
+        34.400559177018025,
+        -16.973025549809073,
+        36.5831193607305,
+        -14.832124450190927
+      ],
+      "cloud_cover_percent": 0.1,
+      "collection_id": "landsat-c2-l2",
+      "epsg": 32636,
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              34.82513631654833,
+              -14.856576814117748
+            ],
+            [
+              34.42847223590484,
+              -16.585235647813096
+            ],
+            [
+              36.141388492062084,
+              -16.946163376960225
+            ],
+            [
+              36.521759096572346,
+              -15.212956945169768
+            ],
+            [
+              34.82513631654833,
+              -14.856576814117748
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "ground_sample_distance_meters": 30.0,
+      "instruments": [
+        "oli",
+        "tirs"
+      ],
+      "item_id": "LC08_L2SP_167071_20250922_02_T1",
+      "platform": "landsat-8",
+      "processing_level": "L2SP"
+    },
+    {
+      "acquired_at": "2025-10-16T07:41:22.552613Z",
+      "asset_metadata": {
+        "ang": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Angle Coefficients File",
+          "type": "text/plain"
+        },
+        "atran": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Atmospheric Transmittance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "blue": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.48,
+              "common_name": "blue",
+              "description": "Visible blue",
+              "full_width_half_max": 0.06,
+              "name": "OLI_B2"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Blue Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "cdist": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.01,
+              "spatial_resolution": 30,
+              "unit": "kilometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Cloud Distance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "coastal": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.44,
+              "common_name": "coastal",
+              "description": "Coastal/Aerosol",
+              "full_width_half_max": 0.02,
+              "name": "OLI_B1"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Coastal/Aerosol Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "drad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Downwelled Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "emis": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30,
+              "unit": "emissivity coefficient"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Emissivity Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "emsd": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30,
+              "unit": "emissivity coefficient"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Emissivity Standard Deviation Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "green": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.56,
+              "common_name": "green",
+              "description": "Visible green",
+              "full_width_half_max": 0.06,
+              "name": "OLI_B3"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Green Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "lwir11": {
+          "eo:bands": [
+            {
+              "center_wavelength": 10.9,
+              "common_name": "lwir11",
+              "description": "Long-wave infrared",
+              "full_width_half_max": 0.59,
+              "name": "TIRS_B10"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": 149,
+              "scale": 0.00341802,
+              "spatial_resolution": 30,
+              "unit": "kelvin"
+            }
+          ],
+          "roles": [
+            "data",
+            "temperature"
+          ],
+          "title": "Surface Temperature Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "mtl.json": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (json)",
+          "type": "application/json"
+        },
+        "mtl.txt": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (txt)",
+          "type": "text/plain"
+        },
+        "mtl.xml": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (xml)",
+          "type": "application/xml"
+        },
+        "nir08": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.87,
+              "common_name": "nir08",
+              "description": "Near infrared",
+              "full_width_half_max": 0.03,
+              "name": "OLI_B5"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Near Infrared Band 0.8",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.01,
+              "spatial_resolution": 30,
+              "unit": "kelvin"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Surface Temperature Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_aerosol": {
+          "raster:bands": [
+            {
+              "data_type": "uint8",
+              "nodata": 1,
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "data-mask",
+            "water-mask"
+          ],
+          "title": "Aerosol Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_pixel": {
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 1,
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "cloud",
+            "cloud-shadow",
+            "snow-ice",
+            "water-mask"
+          ],
+          "title": "Pixel Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_radsat": {
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "saturation"
+          ],
+          "title": "Radiometric Saturation and Terrain Occlusion Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "red": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.65,
+              "common_name": "red",
+              "description": "Visible red",
+              "full_width_half_max": 0.04,
+              "name": "OLI_B4"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Red Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "rendered_preview": {
+          "roles": [
+            "overview"
+          ],
+          "title": "Rendered preview",
+          "type": "image/png"
+        },
+        "swir16": {
+          "eo:bands": [
+            {
+              "center_wavelength": 1.61,
+              "common_name": "swir16",
+              "description": "Short-wave infrared",
+              "full_width_half_max": 0.09,
+              "name": "OLI_B6"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Short-wave Infrared Band 1.6",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "swir22": {
+          "eo:bands": [
+            {
+              "center_wavelength": 2.2,
+              "common_name": "swir22",
+              "description": "Short-wave infrared",
+              "full_width_half_max": 0.19,
+              "name": "OLI_B7"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Short-wave Infrared Band 2.2",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "tilejson": {
+          "roles": [
+            "tiles"
+          ],
+          "title": "TileJSON with default rendering",
+          "type": "application/json"
+        },
+        "trad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Thermal Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "urad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Upwelled Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        }
+      },
+      "assets": {
+        "ang": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_ANG.txt",
+        "atran": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_ST_ATRAN.TIF",
+        "blue": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_SR_B2.TIF",
+        "cdist": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_ST_CDIST.TIF",
+        "coastal": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_SR_B1.TIF",
+        "drad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_ST_DRAD.TIF",
+        "emis": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_ST_EMIS.TIF",
+        "emsd": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_ST_EMSD.TIF",
+        "green": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_SR_B3.TIF",
+        "lwir11": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_ST_B10.TIF",
+        "mtl.json": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_MTL.json",
+        "mtl.txt": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_MTL.txt",
+        "mtl.xml": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_MTL.xml",
+        "nir08": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_SR_B5.TIF",
+        "qa": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_ST_QA.TIF",
+        "qa_aerosol": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_SR_QA_AEROSOL.TIF",
+        "qa_pixel": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_QA_PIXEL.TIF",
+        "qa_radsat": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_QA_RADSAT.TIF",
+        "red": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_SR_B4.TIF",
+        "rendered_preview": "https://planetarycomputer.microsoft.com/api/data/v1/item/preview.png?collection=landsat-c2-l2&item=LC09_L2SP_167071_20251016_02_T1&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55",
+        "swir16": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_SR_B6.TIF",
+        "swir22": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_SR_B7.TIF",
+        "tilejson": "https://planetarycomputer.microsoft.com/api/data/v1/item/tilejson.json?collection=landsat-c2-l2&item=LC09_L2SP_167071_20251016_02_T1&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55",
+        "trad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_ST_TRAD.TIF",
+        "urad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251016_20251017_02_T1/LC09_L2SP_167071_20251016_20251017_02_T1_ST_URAD.TIF"
+      },
+      "bbox": [
+        34.38661917675892,
+        -16.973125549866076,
+        36.569059360925756,
+        -14.832344450133922
+      ],
+      "cloud_cover_percent": 0.09,
+      "collection_id": "landsat-c2-l2",
+      "epsg": 32636,
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              34.81819091349409,
+              -14.859343112088483
+            ],
+            [
+              34.42146360920624,
+              -16.58799490779092
+            ],
+            [
+              36.14057148630695,
+              -16.947801039917863
+            ],
+            [
+              36.52094971230355,
+              -15.214594360437303
+            ],
+            [
+              34.81819091349409,
+              -14.859343112088483
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "ground_sample_distance_meters": 30.0,
+      "instruments": [
+        "oli",
+        "tirs"
+      ],
+      "item_id": "LC09_L2SP_167071_20251016_02_T1",
+      "platform": "landsat-9",
+      "processing_level": "L2SP"
+    },
+    {
+      "acquired_at": "2025-10-24T07:41:13.351346Z",
+      "asset_metadata": {
+        "ang": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Angle Coefficients File",
+          "type": "text/plain"
+        },
+        "atran": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Atmospheric Transmittance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "blue": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.48,
+              "common_name": "blue",
+              "description": "Visible blue",
+              "full_width_half_max": 0.06,
+              "name": "OLI_B2"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Blue Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "cdist": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.01,
+              "spatial_resolution": 30,
+              "unit": "kilometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Cloud Distance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "coastal": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.44,
+              "common_name": "coastal",
+              "description": "Coastal/Aerosol",
+              "full_width_half_max": 0.02,
+              "name": "OLI_B1"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Coastal/Aerosol Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "drad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Downwelled Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "emis": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30,
+              "unit": "emissivity coefficient"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Emissivity Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "emsd": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30,
+              "unit": "emissivity coefficient"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Emissivity Standard Deviation Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "green": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.56,
+              "common_name": "green",
+              "description": "Visible green",
+              "full_width_half_max": 0.06,
+              "name": "OLI_B3"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Green Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "lwir11": {
+          "eo:bands": [
+            {
+              "center_wavelength": 10.9,
+              "common_name": "lwir11",
+              "description": "Long-wave infrared",
+              "full_width_half_max": 0.59,
+              "name": "TIRS_B10"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": 149,
+              "scale": 0.00341802,
+              "spatial_resolution": 30,
+              "unit": "kelvin"
+            }
+          ],
+          "roles": [
+            "data",
+            "temperature"
+          ],
+          "title": "Surface Temperature Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "mtl.json": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (json)",
+          "type": "application/json"
+        },
+        "mtl.txt": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (txt)",
+          "type": "text/plain"
+        },
+        "mtl.xml": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (xml)",
+          "type": "application/xml"
+        },
+        "nir08": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.87,
+              "common_name": "nir08",
+              "description": "Near infrared",
+              "full_width_half_max": 0.03,
+              "name": "OLI_B5"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Near Infrared Band 0.8",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.01,
+              "spatial_resolution": 30,
+              "unit": "kelvin"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Surface Temperature Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_aerosol": {
+          "raster:bands": [
+            {
+              "data_type": "uint8",
+              "nodata": 1,
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "data-mask",
+            "water-mask"
+          ],
+          "title": "Aerosol Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_pixel": {
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 1,
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "cloud",
+            "cloud-shadow",
+            "snow-ice",
+            "water-mask"
+          ],
+          "title": "Pixel Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_radsat": {
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "saturation"
+          ],
+          "title": "Radiometric Saturation and Terrain Occlusion Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "red": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.65,
+              "common_name": "red",
+              "description": "Visible red",
+              "full_width_half_max": 0.04,
+              "name": "OLI_B4"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Red Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "rendered_preview": {
+          "roles": [
+            "overview"
+          ],
+          "title": "Rendered preview",
+          "type": "image/png"
+        },
+        "swir16": {
+          "eo:bands": [
+            {
+              "center_wavelength": 1.61,
+              "common_name": "swir16",
+              "description": "Short-wave infrared",
+              "full_width_half_max": 0.09,
+              "name": "OLI_B6"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Short-wave Infrared Band 1.6",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "swir22": {
+          "eo:bands": [
+            {
+              "center_wavelength": 2.2,
+              "common_name": "swir22",
+              "description": "Short-wave infrared",
+              "full_width_half_max": 0.19,
+              "name": "OLI_B7"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Short-wave Infrared Band 2.2",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "tilejson": {
+          "roles": [
+            "tiles"
+          ],
+          "title": "TileJSON with default rendering",
+          "type": "application/json"
+        },
+        "trad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Thermal Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "urad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Upwelled Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        }
+      },
+      "assets": {
+        "ang": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_ANG.txt",
+        "atran": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_ST_ATRAN.TIF",
+        "blue": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_SR_B2.TIF",
+        "cdist": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_ST_CDIST.TIF",
+        "coastal": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_SR_B1.TIF",
+        "drad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_ST_DRAD.TIF",
+        "emis": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_ST_EMIS.TIF",
+        "emsd": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_ST_EMSD.TIF",
+        "green": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_SR_B3.TIF",
+        "lwir11": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_ST_B10.TIF",
+        "mtl.json": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_MTL.json",
+        "mtl.txt": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_MTL.txt",
+        "mtl.xml": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_MTL.xml",
+        "nir08": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_SR_B5.TIF",
+        "qa": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_ST_QA.TIF",
+        "qa_aerosol": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_SR_QA_AEROSOL.TIF",
+        "qa_pixel": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_QA_PIXEL.TIF",
+        "qa_radsat": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_QA_RADSAT.TIF",
+        "red": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_SR_B4.TIF",
+        "rendered_preview": "https://planetarycomputer.microsoft.com/api/data/v1/item/preview.png?collection=landsat-c2-l2&item=LC08_L2SP_167071_20251024_02_T1&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55",
+        "swir16": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_SR_B6.TIF",
+        "swir22": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_SR_B7.TIF",
+        "tilejson": "https://planetarycomputer.microsoft.com/api/data/v1/item/tilejson.json?collection=landsat-c2-l2&item=LC08_L2SP_167071_20251024_02_T1&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55",
+        "trad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_ST_TRAD.TIF",
+        "urad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC08_L2SP_167071_20251024_20251121_02_T1/LC08_L2SP_167071_20251024_20251121_02_T1_ST_URAD.TIF"
+      },
+      "bbox": [
+        34.42007917737469,
+        -16.97289554972655,
+        36.60279936046211,
+        -14.831824450273448
+      ],
+      "cloud_cover_percent": 0.08,
+      "collection_id": "landsat-c2-l2",
+      "epsg": 32636,
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              34.845770908688,
+              -14.857496374092483
+            ],
+            [
+              34.449284703614666,
+              -16.58617624561681
+            ],
+            [
+              36.162506451560304,
+              -16.94692050622775
+            ],
+            [
+              36.542686823364235,
+              -15.21371091443592
+            ],
+            [
+              34.845770908688,
+              -14.857496374092483
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "ground_sample_distance_meters": 30.0,
+      "instruments": [
+        "oli",
+        "tirs"
+      ],
+      "item_id": "LC08_L2SP_167071_20251024_02_T1",
+      "platform": "landsat-8",
+      "processing_level": "L2SP"
+    },
+    {
+      "acquired_at": "2025-11-01T07:41:17.348117Z",
+      "asset_metadata": {
+        "ang": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Angle Coefficients File",
+          "type": "text/plain"
+        },
+        "atran": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Atmospheric Transmittance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "blue": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.48,
+              "common_name": "blue",
+              "description": "Visible blue",
+              "full_width_half_max": 0.06,
+              "name": "OLI_B2"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Blue Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "cdist": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.01,
+              "spatial_resolution": 30,
+              "unit": "kilometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Cloud Distance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "coastal": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.44,
+              "common_name": "coastal",
+              "description": "Coastal/Aerosol",
+              "full_width_half_max": 0.02,
+              "name": "OLI_B1"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Coastal/Aerosol Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "drad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Downwelled Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "emis": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30,
+              "unit": "emissivity coefficient"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Emissivity Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "emsd": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.0001,
+              "spatial_resolution": 30,
+              "unit": "emissivity coefficient"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Emissivity Standard Deviation Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "green": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.56,
+              "common_name": "green",
+              "description": "Visible green",
+              "full_width_half_max": 0.06,
+              "name": "OLI_B3"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Green Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "lwir11": {
+          "eo:bands": [
+            {
+              "center_wavelength": 10.9,
+              "common_name": "lwir11",
+              "description": "Long-wave infrared",
+              "full_width_half_max": 0.59,
+              "name": "TIRS_B10"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": 149,
+              "scale": 0.00341802,
+              "spatial_resolution": 30,
+              "unit": "kelvin"
+            }
+          ],
+          "roles": [
+            "data",
+            "temperature"
+          ],
+          "title": "Surface Temperature Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "mtl.json": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (json)",
+          "type": "application/json"
+        },
+        "mtl.txt": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (txt)",
+          "type": "text/plain"
+        },
+        "mtl.xml": {
+          "roles": [
+            "metadata"
+          ],
+          "title": "Product Metadata File (xml)",
+          "type": "application/xml"
+        },
+        "nir08": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.87,
+              "common_name": "nir08",
+              "description": "Near infrared",
+              "full_width_half_max": 0.03,
+              "name": "OLI_B5"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Near Infrared Band 0.8",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.01,
+              "spatial_resolution": 30,
+              "unit": "kelvin"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Surface Temperature Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_aerosol": {
+          "raster:bands": [
+            {
+              "data_type": "uint8",
+              "nodata": 1,
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "data-mask",
+            "water-mask"
+          ],
+          "title": "Aerosol Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_pixel": {
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 1,
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "cloud",
+            "cloud-shadow",
+            "snow-ice",
+            "water-mask"
+          ],
+          "title": "Pixel Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "qa_radsat": {
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "spatial_resolution": 30,
+              "unit": "bit index"
+            }
+          ],
+          "roles": [
+            "saturation"
+          ],
+          "title": "Radiometric Saturation and Terrain Occlusion Quality Assessment Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "red": {
+          "eo:bands": [
+            {
+              "center_wavelength": 0.65,
+              "common_name": "red",
+              "description": "Visible red",
+              "full_width_half_max": 0.04,
+              "name": "OLI_B4"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Red Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "rendered_preview": {
+          "roles": [
+            "overview"
+          ],
+          "title": "Rendered preview",
+          "type": "image/png"
+        },
+        "swir16": {
+          "eo:bands": [
+            {
+              "center_wavelength": 1.61,
+              "common_name": "swir16",
+              "description": "Short-wave infrared",
+              "full_width_half_max": 0.09,
+              "name": "OLI_B6"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Short-wave Infrared Band 1.6",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "swir22": {
+          "eo:bands": [
+            {
+              "center_wavelength": 2.2,
+              "common_name": "swir22",
+              "description": "Short-wave infrared",
+              "full_width_half_max": 0.19,
+              "name": "OLI_B7"
+            }
+          ],
+          "raster:bands": [
+            {
+              "data_type": "uint16",
+              "nodata": 0,
+              "offset": -0.2,
+              "scale": 2.75e-05,
+              "spatial_resolution": 30
+            }
+          ],
+          "roles": [
+            "data",
+            "reflectance"
+          ],
+          "title": "Short-wave Infrared Band 2.2",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "tilejson": {
+          "roles": [
+            "tiles"
+          ],
+          "title": "TileJSON with default rendering",
+          "type": "application/json"
+        },
+        "trad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Thermal Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        },
+        "urad": {
+          "raster:bands": [
+            {
+              "data_type": "int16",
+              "nodata": -9999,
+              "scale": 0.001,
+              "spatial_resolution": 30,
+              "unit": "watt/steradian/square_meter/micrometer"
+            }
+          ],
+          "roles": [
+            "data"
+          ],
+          "title": "Upwelled Radiance Band",
+          "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+        }
+      },
+      "assets": {
+        "ang": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_ANG.txt",
+        "atran": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_ST_ATRAN.TIF",
+        "blue": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_SR_B2.TIF",
+        "cdist": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_ST_CDIST.TIF",
+        "coastal": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_SR_B1.TIF",
+        "drad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_ST_DRAD.TIF",
+        "emis": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_ST_EMIS.TIF",
+        "emsd": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_ST_EMSD.TIF",
+        "green": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_SR_B3.TIF",
+        "lwir11": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_ST_B10.TIF",
+        "mtl.json": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_MTL.json",
+        "mtl.txt": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_MTL.txt",
+        "mtl.xml": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_MTL.xml",
+        "nir08": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_SR_B5.TIF",
+        "qa": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_ST_QA.TIF",
+        "qa_aerosol": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_SR_QA_AEROSOL.TIF",
+        "qa_pixel": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_QA_PIXEL.TIF",
+        "qa_radsat": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_QA_RADSAT.TIF",
+        "red": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_SR_B4.TIF",
+        "rendered_preview": "https://planetarycomputer.microsoft.com/api/data/v1/item/preview.png?collection=landsat-c2-l2&item=LC09_L2SP_167071_20251101_02_T1&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55",
+        "swir16": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_SR_B6.TIF",
+        "swir22": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_SR_B7.TIF",
+        "tilejson": "https://planetarycomputer.microsoft.com/api/data/v1/item/tilejson.json?collection=landsat-c2-l2&item=LC09_L2SP_167071_20251101_02_T1&assets=red&assets=green&assets=blue&color_formula=gamma+RGB+2.7%2C+saturation+1.5%2C+sigmoidal+RGB+15+0.55",
+        "trad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_ST_TRAD.TIF",
+        "urad": "https://landsateuwest.blob.core.windows.net/landsat-c2/level-2/standard/oli-tirs/2025/167/071/LC09_L2SP_167071_20251101_20251105_02_T1/LC09_L2SP_167071_20251101_20251105_02_T1_ST_URAD.TIF"
+      },
+      "bbox": [
+        34.41728917732265,
+        -16.972915549734758,
+        36.599989360506946,
+        -14.831874450265241
+      ],
+      "cloud_cover_percent": 1.52,
+      "collection_id": "landsat-c2-l2",
+      "epsg": 32636,
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              34.84801681795867,
+              -14.859376130092532
+            ],
+            [
+              34.45126488244055,
+              -16.58778918942231
+            ],
+            [
+              36.17095993271675,
+              -16.94760181527448
+            ],
+            [
+              36.55134297972777,
+              -15.214386527984644
+            ],
+            [
+              34.84801681795867,
+              -14.859376130092532
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "ground_sample_distance_meters": 30.0,
+      "instruments": [
+        "oli",
+        "tirs"
+      ],
+      "item_id": "LC09_L2SP_167071_20251101_02_T1",
+      "platform": "landsat-9",
+      "processing_level": "L2SP"
+    }
+  ],
+  "selection_status": "candidate_set_meets_minimum_count",
+  "source_discovery_file": "landsat_scene_discovery_2025-09-01_2025-11-30.json",
+  "source_discovery_retrieved_at_utc": "2026-12-23T13:35:00.581351+00:00",
+  "source_discovery_sha256": "c44f71ce782940a621ca2b5dacb5ad714a322cf8b3924f061f08749e3a50e351"
+}

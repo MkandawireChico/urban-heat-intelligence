@@ -1,0 +1,43 @@
+{
+  "boundary_sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291",
+  "indicator_count": 15,
+  "integrated_dataset_sha256": "2fc56e415a2fa78704a1cd0fa840edee6ef5bf18747586fef04a0b04387a887c",
+  "manifest": {
+    "json": "data/processed/indicators/indicator_manifest.json",
+    "sha256": "7428cb3a386d77e3476ff84e46f10fc908eb71a238e0246aac60c147420a7bc7"
+  },
+  "profile": {
+    "csv": "data/processed/indicators/indicator_profile.csv",
+    "json": "data/processed/indicators/indicator_profile.json",
+    "sha256": "23db138e26813722e98e09c5f2e8b149550e6837eee2b27848f29d4eff94d610"
+  },
+  "record_type": "blantyre_integrated_indicator_registry_execution",
+  "review": {
+    "manifest": "data/processed/indicators/indicator_review_manifest.json",
+    "overall_status": "review_required",
+    "report": "data/processed/indicators/indicator_review_report.json",
+    "summary": {
+      "approved_for_screening": 0,
+      "rejected": 0,
+      "review_required": 15
+    }
+  },
+  "source_checksums": {
+    "ndvi_oct_mean": "df797bfeaeba12d954d882a548ec721f8bd388908f705698d95880c4b32bc59d",
+    "ndvi_sep_mean": "e3c80375d32906686cef6fa6964412de436156af2e4a78563724dbe06beaf44a",
+    "osm_amenity_density": "6e29e051796ef23d4eb0bea91ee78aaf743c12579e4b2335c078ad89bc1bfa07",
+    "osm_building_density": "0125f0a7d84df08d5ca47afc44dc259997432543f314a59037cab44459dcca9d",
+    "osm_building_footprint_fraction": "6a8c8d7d7a9e70bc557614fb5d0275c0db5678c62ed807b6dd7f433283a0a94d",
+    "osm_road_length_density": "752a70f7791d9921b57558cf45c08823a9daa3e2002a4eb1ca78c602cd0168ba",
+    "worldcover_bare_sparse_fraction": "473fe6d085341e518d8505cc81b2ab376dcf8d47f96c25ab97e5c7da7163d69e",
+    "worldcover_built_up_fraction": "b61e40e9d7c77009c20af8a8457f4740b9042332cdd0b2401beeaca38965c30b",
+    "worldcover_cropland_fraction": "95e9122be7717c953a6a3978426804c65e0bcfc1d8e8a9fe0f558042b5447d8b",
+    "worldcover_grassland_fraction": "79e228f19d0d5c3634ffd624952eb1d11cd5efe008bd0801c14fa1a95dfde817",
+    "worldcover_shrubland_fraction": "7685f01675d0d93c5af9c3f3b5961f6dd7d689ededa9717cce2bbdc0ebe0e1bc",
+    "worldcover_tree_cover_fraction": "63e007727bacf97fa1b3e977ae0aaa89c2c1fede1f07afd5ec8d494921d015e2",
+    "worldcover_water_fraction": "4cb2ae0c6ce4b3a7cdb2f23855fa57661a922e14c1e72239064fc0bc022e6bc1",
+    "worldpop_population_density": "66e318223cbc3eb28c3d5754932d834d55259504383ddff1ee73f782382f6bd4",
+    "worldpop_population_estimate": "a7192ee4053b669bb2f19bd07d4228f1f43eae96ad2a8bb3962f53e092ccf672"
+  },
+  "status": "complete"
+}

@@ -1,0 +1,876 @@
+{
+  "profile_sha256": "23db138e26813722e98e09c5f2e8b149550e6837eee2b27848f29d4eff94d610",
+  "reviews": [
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: ndvi_oct_mean",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: ndvi_oct_mean",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: ndvi_oct_mean",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: ndvi_oct_mean",
+          "notes": "sentinel-2 identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "ndvi_oct_mean",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: ndvi_sep_mean",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: ndvi_sep_mean",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: ndvi_sep_mean",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: ndvi_sep_mean",
+          "notes": "sentinel-2 identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "ndvi_sep_mean",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_amenity_density",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_amenity_density",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_amenity_density",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_amenity_density",
+          "notes": "openstreetmap identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "osm_amenity_density",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_building_density",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_building_density",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_building_density",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_building_density",
+          "notes": "openstreetmap identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "osm_building_density",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_building_footprint_fraction",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_building_footprint_fraction",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_building_footprint_fraction",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_building_footprint_fraction",
+          "notes": "openstreetmap identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "osm_building_footprint_fraction",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_road_length_density",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_road_length_density",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_road_length_density",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: osm_road_length_density",
+          "notes": "openstreetmap identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "osm_road_length_density",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_bare_sparse_fraction",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_bare_sparse_fraction",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_bare_sparse_fraction",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_bare_sparse_fraction",
+          "notes": "esa-worldcover identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "worldcover_bare_sparse_fraction",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_built_up_fraction",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_built_up_fraction",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_built_up_fraction",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_built_up_fraction",
+          "notes": "esa-worldcover identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "worldcover_built_up_fraction",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_cropland_fraction",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_cropland_fraction",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_cropland_fraction",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_cropland_fraction",
+          "notes": "esa-worldcover identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "worldcover_cropland_fraction",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_grassland_fraction",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_grassland_fraction",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_grassland_fraction",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_grassland_fraction",
+          "notes": "esa-worldcover identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "worldcover_grassland_fraction",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_shrubland_fraction",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_shrubland_fraction",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_shrubland_fraction",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_shrubland_fraction",
+          "notes": "esa-worldcover identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "worldcover_shrubland_fraction",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_tree_cover_fraction",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_tree_cover_fraction",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_tree_cover_fraction",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_tree_cover_fraction",
+          "notes": "esa-worldcover identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "worldcover_tree_cover_fraction",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_water_fraction",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_water_fraction",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_water_fraction",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldcover_water_fraction",
+          "notes": "esa-worldcover identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "worldcover_water_fraction",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldpop_population_density",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldpop_population_density",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldpop_population_density",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldpop_population_density",
+          "notes": "worldpop-global-demographic-data identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "worldpop_population_density",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    },
+    {
+      "criteria": {
+        "construct_validity": {
+          "evidence_reference": null,
+          "notes": "The registered measure is descriptive and does not by itself establish a vulnerability or heat-risk construct.",
+          "verdict": "concern"
+        },
+        "decision_relevance": {
+          "evidence_reference": null,
+          "notes": "The indicator is suitable only for exploratory screening until construct validity and evidence review are complete.",
+          "verdict": "concern"
+        },
+        "denominator_integrity": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldpop_population_estimate",
+          "notes": "Numeric units and denominators are explicit where a derived indicator is registered.",
+          "verdict": "pass"
+        },
+        "geographic_allocation": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldpop_population_estimate",
+          "notes": "The value uses the provisional 26-area Blantyre planning geography and an exact ID_ join.",
+          "verdict": "pass"
+        },
+        "privacy_and_ethics": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldpop_population_estimate",
+          "notes": "Only aggregated planning-area values are disclosed.",
+          "verdict": "pass"
+        },
+        "representativeness": {
+          "evidence_reference": null,
+          "notes": "Local representativeness has not been independently assessed.",
+          "verdict": "not_assessed"
+        },
+        "source_authority": {
+          "evidence_reference": "integrated-dataset provenance and indicator source: worldpop_population_estimate",
+          "notes": "worldpop-global-demographic-data identity and source metadata are documented.",
+          "verdict": "pass"
+        },
+        "temporal_relevance": {
+          "evidence_reference": null,
+          "notes": "Source reference periods differ across the registry; direct cross-source inference requires temporal review.",
+          "verdict": "concern"
+        },
+        "transferability": {
+          "evidence_reference": null,
+          "notes": "Cross-context transferability has not been established.",
+          "verdict": "concern"
+        },
+        "uncertainty_and_missingness": {
+          "evidence_reference": "coverage",
+          "notes": "Coverage and missingness are preserved, but source coverage or completeness may remain below the evidence threshold.",
+          "verdict": "concern"
+        }
+      },
+      "indicator_id": "worldpop_population_estimate",
+      "rationale": "Conservative screening review; no scientific approval or composite vulnerability claim is made.",
+      "review_date": "2026-12-26",
+      "reviewer": "Urban Heat Intelligence registry review"
+    }
+  ],
+  "schema_version": "1.0"
+}

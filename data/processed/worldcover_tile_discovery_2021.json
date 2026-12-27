@@ -1,0 +1,74 @@
+{
+  "class_legend": {
+    "10": "tree_cover",
+    "100": "moss_and_lichen",
+    "20": "shrubland",
+    "30": "grassland",
+    "40": "cropland",
+    "50": "built_up",
+    "60": "bare_or_sparse_vegetation",
+    "70": "snow_and_ice",
+    "80": "permanent_water_bodies",
+    "90": "herbaceous_wetland",
+    "95": "mangroves"
+  },
+  "limitations": [
+    "WorldCover is a modelled global land-cover product, not a current field inventory.",
+    "The reference year 2021 is not a current 2026 land-cover observation.",
+    "The product's global validation accuracy does not establish local Blantyre accuracy.",
+    "Class 50 built-up does not describe building condition, occupancy or informal settlement status.",
+    "The provisional 2018 Blantyre boundary is not an authoritative current boundary."
+  ],
+  "record_type": "esa_worldcover_stac_tile_discovery",
+  "retrieved_at_utc": "2026-12-25T11:03:34.548662+00:00",
+  "schema_version": "1.0",
+  "source": {
+    "attribution": "\u00a9 ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "boundary_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+    "boundary_status": "provisional_not_authoritative",
+    "collection": "esa-worldcover",
+    "doi": "https://doi.org/10.5281/zenodo.7254221",
+    "licence": "CC BY 4.0",
+    "product_version": "v200",
+    "provider": "European Space Agency WorldCover",
+    "reference_year": 2021,
+    "resolution_meters": 10,
+    "stac_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
+    "tile_count": 1
+  },
+  "status": "tile_metadata_discovered_pending_download_and_pixel_review",
+  "tiles": [
+    {
+      "acquired_at": "2021-01-01T00:00:00.000000Z",
+      "asset_metadata": {
+        "raster:bands": [
+          {
+            "data_type": "uint8",
+            "description": "Classification values",
+            "name": "Band1",
+            "nodata": 0,
+            "sampling": "area",
+            "spatial_resolution": 10
+          }
+        ],
+        "roles": [
+          "data"
+        ],
+        "title": "Land Cover Classes",
+        "type": "image/tiff; application=geotiff; profile=cloud-optimized"
+      },
+      "bbox": [
+        33.0,
+        -18.0,
+        36.0,
+        -15.0
+      ],
+      "collection_id": "esa-worldcover",
+      "epsg": 4326,
+      "ground_sample_distance_meters": null,
+      "item_id": "ESA_WorldCover_10m_2021_v200_S18E033",
+      "map_asset": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_S18E033_Map.tif",
+      "tile_code": "S18E033"
+    }
+  ]
+}
