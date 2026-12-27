@@ -24,7 +24,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Response, UploadFile
@@ -147,6 +147,126 @@ DEFAULT_BOUNDARY_PATH = (
 DEFAULT_STUDY_BOUNDARY_PATH = (
     PROJECT_ROOT / "data" / "boundaries" / "processed" / "blantyre_city_2018.geojson"
 )
+
+def _resolve_published_dataset_path(local_path: Path, group: str) -> Path:
+    """Use a local dataset first, then resolve a published Supabase Storage object."""
+    local_path = local_path.expanduser()
+    if local_path.is_file():
+        return local_path
+
+    bucket = os.getenv("HEATADAPT_STORAGE_BUCKET")
+    if not bucket or group not in {
+        "boundaries", "integrated", "sentinel2", "worldcover", "osm"
+    }:
+        return local_path
+
+    project_url = (
+        os.getenv("HEATADAPT_SUPABASE_URL")
+        or os.getenv("SUPABASE_URL")
+        or "https://vkpurosmomfwuegsjfsz.supabase.co"
+    ).rstrip("/")
+    publishable_key = (
+        os.getenv("HEATADAPT_SUPABASE_PUBLISHABLE_KEY")
+        or os.getenv("SUPABASE_PUBLISHABLE_KEY")
+        or "sb_publishable_RGf6r7Qi3KQmki0VkCjHfA_wA56RYbw"
+    )
+    parsed = urlparse(project_url)
+    if parsed.scheme != "https" or not parsed.netloc or not publishable_key.startswith(
+        "sb_publishable_"
+    ):
+        raise HTTPException(status_code=503, detail="Dataset storage access is not configured")
+
+    headers = {
+        "apikey": publishable_key,
+        "Authorization": f"Bearer {publishable_key}",
+        "Accept": "application/json",
+    }
+    prefix = f"published/{group}"
+    list_request = Request(
+        f"{project_url}/storage/v1/object/list/{quote(bucket, safe='')}",
+        data=json.dumps(
+            {
+                "prefix": prefix,
+                "limit": 100,
+                "offset": 0,
+                "sortBy": {"column": "updated_at", "order": "desc"},
+            }
+        ).encode("utf-8"),
+        headers={**headers, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urlopen(list_request, timeout=12) as response:
+            objects = json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        raise HTTPException(
+            status_code=503, detail="Published dataset storage could not be listed"
+        ) from error
+    except (URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise HTTPException(
+            status_code=503, detail="Published dataset storage is temporarily unavailable"
+        ) from error
+
+    if not isinstance(objects, list):
+        raise HTTPException(status_code=503, detail="Published dataset listing is invalid")
+    expected_name = local_path.name
+    candidates = [
+        item
+        for item in objects
+        if isinstance(item, dict)
+        and isinstance(item.get("name"), str)
+        and (
+            item["name"] == expected_name
+            or item["name"].endswith(f"-{expected_name}")
+        )
+    ]
+    if not candidates:
+        return local_path
+
+    object_name = candidates[0]["name"]
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,220}", object_name):
+        raise HTTPException(status_code=503, detail="Published dataset object name is invalid")
+    object_path = f"{prefix}/{object_name}"
+    cache_root = Path(
+        os.getenv(
+            "HEATADAPT_STORAGE_CACHE_DIR",
+            str(Path(tempfile.gettempdir()) / "uhi-dataset-cache"),
+        )
+    )
+    cached_path = cache_root / group / object_name
+    if cached_path.is_file() and cached_path.stat().st_size > 0:
+        return cached_path
+
+    download_url = (
+        f"{project_url}/storage/v1/object/authenticated/"
+        f"{quote(bucket, safe='')}/{quote(object_path, safe='/')}"
+    )
+    download_request = Request(download_url, headers=headers, method="GET")
+    try:
+        with urlopen(download_request, timeout=30) as response:
+            payload = response.read()
+    except HTTPError as error:
+        raise HTTPException(
+            status_code=503, detail="Published dataset object could not be downloaded"
+        ) from error
+    except (URLError, TimeoutError, OSError) as error:
+        raise HTTPException(
+            status_code=503, detail="Published dataset download is temporarily unavailable"
+        ) from error
+
+    if not payload:
+        raise HTTPException(status_code=503, detail="Published dataset object is empty")
+    try:
+        cached_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path = cached_path.with_name(f".{cached_path.name}.tmp")
+        temporary_path.write_bytes(payload)
+        temporary_path.replace(cached_path)
+    except OSError as error:
+        raise HTTPException(
+            status_code=503, detail="Published dataset cache is not writable"
+        ) from error
+    return cached_path
+
 
 Status = Literal["planned", "assessed", "downloaded", "verified", "rejected"]
 BoundaryStatus = Literal["missing", "available", "invalid"]
@@ -1257,7 +1377,10 @@ def get_boundary_path() -> Path:
     configured = os.getenv("HEATADAPT_BOUNDARY_GEOJSON") or os.getenv(
         "HEATADAPT_PLANNING_AREAS_GEOJSON"
     )
-    return Path(configured).expanduser() if configured else DEFAULT_BOUNDARY_PATH
+    return _resolve_published_dataset_path(
+        Path(configured).expanduser() if configured else DEFAULT_BOUNDARY_PATH,
+        "boundaries",
+    )
 
 
 def get_planning_areas_path() -> Path:
@@ -1271,53 +1394,61 @@ def get_planning_areas_path() -> Path:
 def get_study_boundary_path() -> Path:
     """Resolve the dissolved city outline used to clip source datasets."""
     configured = os.getenv("HEATADAPT_STUDY_BOUNDARY_GEOJSON")
-    return Path(configured).expanduser() if configured else DEFAULT_STUDY_BOUNDARY_PATH
+    return _resolve_published_dataset_path(
+        Path(configured).expanduser() if configured else DEFAULT_STUDY_BOUNDARY_PATH,
+        "boundaries",
+    )
 
 
 def get_analytical_screening_path() -> Path:
     """Resolve the published analytical-screening report path."""
     configured = os.getenv("HEATADAPT_ANALYTICAL_SCREENING_PATH")
-    return (
+    return _resolve_published_dataset_path(
         Path(configured).expanduser()
         if configured
-        else PROJECT_ROOT / "data" / "processed" / "planning_area_analytical_screening.json"
+        else PROJECT_ROOT / "data" / "processed" / "planning_area_analytical_screening.json",
+        "integrated",
     )
 
 
 def get_integrated_dataset_path() -> Path:
     """Resolve the canonical 26-area integrated dataset JSON."""
     configured = os.getenv("HEATADAPT_INTEGRATED_DATASET_PATH")
-    return (
+    return _resolve_published_dataset_path(
         Path(configured).expanduser()
         if configured
-        else PROJECT_ROOT / "data" / "processed" / "blantyre_26_area_integrated_dataset.json"
+        else PROJECT_ROOT / "data" / "processed" / "blantyre_26_area_integrated_dataset.json",
+        "integrated",
     )
 
 
 def get_indicator_profile_path() -> Path:
     configured = os.getenv("HEATADAPT_INDICATOR_PROFILE_PATH")
-    return (
+    return _resolve_published_dataset_path(
         Path(configured).expanduser()
         if configured
-        else PROJECT_ROOT / "data" / "processed" / "indicators" / "indicator_profile.json"
+        else PROJECT_ROOT / "data" / "processed" / "indicators" / "indicator_profile.json",
+        "integrated",
     )
 
 
 def get_indicator_review_path() -> Path:
     configured = os.getenv("HEATADAPT_INDICATOR_REVIEW_PATH")
-    return (
+    return _resolve_published_dataset_path(
         Path(configured).expanduser()
         if configured
-        else PROJECT_ROOT / "data" / "processed" / "indicators" / "indicator_review_report.json"
+        else PROJECT_ROOT / "data" / "processed" / "indicators" / "indicator_review_report.json",
+        "integrated",
     )
 
 
 def get_indicator_readiness_path() -> Path:
     configured = os.getenv("HEATADAPT_INDICATOR_READINESS_PATH")
-    return (
+    return _resolve_published_dataset_path(
         Path(configured).expanduser()
         if configured
-        else PROJECT_ROOT / "data" / "processed" / "indicators" / "analytical_readiness.json"
+        else PROJECT_ROOT / "data" / "processed" / "indicators" / "analytical_readiness.json",
+        "integrated",
     )
 
 
@@ -1749,12 +1880,13 @@ class OSMAreaIndicatorsResponse(BaseModel):
 
 def get_vegetation_indicators_path() -> Path:
     configured = os.getenv("HEATADAPT_VEGETATION_INDICATORS_PATH")
-    return (
+    return _resolve_published_dataset_path(
         Path(configured).expanduser()
         if configured
         else (
             PROJECT_ROOT / "data" / "processed" / "sentinel2" / "ndvi_20251016_planning_areas.json"
-        )
+        ),
+        "sentinel2",
     )
 
 
@@ -1935,7 +2067,7 @@ def get_vegetation_indicators() -> dict[str, Any]:
 
 def get_worldcover_indicators_path() -> Path:
     configured = os.getenv("HEATADAPT_WORLDCOVER_INDICATORS_PATH")
-    return (
+    return _resolve_published_dataset_path(
         Path(configured).expanduser()
         if configured
         else (
@@ -1944,7 +2076,8 @@ def get_worldcover_indicators_path() -> Path:
             / "processed"
             / "worldcover"
             / "worldcover_2021_planning_areas.json"
-        )
+        ),
+        "worldcover",
     )
 
 
@@ -2187,10 +2320,11 @@ def get_worldcover_indicators() -> dict[str, Any]:
 def get_osm_context_extract_path() -> Path:
     """Resolve the separately acquired, clipped OSM GeoJSON extract."""
     configured = os.getenv("HEATADAPT_OSM_CONTEXT_EXTRACT_PATH")
-    return (
+    return _resolve_published_dataset_path(
         Path(configured).expanduser()
         if configured
-        else PROJECT_ROOT / "data" / "raw" / "blantyre_osm_context.geojson"
+        else PROJECT_ROOT / "data" / "raw" / "blantyre_osm_context.geojson",
+        "osm",
     )
 
 
@@ -2262,10 +2396,11 @@ def get_osm_context_extract() -> dict[str, Any]:
 def get_osm_area_indicators_path() -> Path:
     """Resolve the separately published OSM context indicator report."""
     configured = os.getenv("HEATADAPT_OSM_AREA_INDICATORS_PATH")
-    return (
+    return _resolve_published_dataset_path(
         Path(configured).expanduser()
         if configured
-        else (PROJECT_ROOT / "data" / "processed" / "osm" / "blantyre_osm_area_indicators.json")
+        else (PROJECT_ROOT / "data" / "processed" / "osm" / "blantyre_osm_area_indicators.json"),
+        "osm",
     )
 
 
