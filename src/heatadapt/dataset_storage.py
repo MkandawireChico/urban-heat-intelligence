@@ -6,7 +6,8 @@ import hashlib
 import os
 from pathlib import Path
 from typing import Any
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from heatadapt.postgres_store import register_dataset_asset
