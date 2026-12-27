@@ -152,7 +152,7 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       .then(async response => {
         if (!response.ok) {
           const detail = response.status === 503
-            ? "No compiled analytical screening report is published."
+            ? "Landsat screening is withheld because available scenes do not meet the citywide spatial-coverage requirement. Heat values are unavailable; population, vegetation and land-cover layers remain separate context indicators."
             : response.status === 409
               ? "The report uses a different boundary version and has been withheld."
               : response.status === 422
