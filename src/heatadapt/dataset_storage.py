@@ -95,7 +95,10 @@ def import_repository_dataset_assets(
         try:
             source_request = Request(
                 source_url,
-                headers={"Accept": "application/octet-stream", "User-Agent": "Urban-Heat-Intelligence"},
+                headers={
+                    "Accept": "application/octet-stream",
+                    "User-Agent": "Urban-Heat-Intelligence",
+                },
             )
             with urlopen(source_request, timeout=25) as response:
                 payload = response.read(MAX_FILE_BYTES + 1)
@@ -201,5 +204,8 @@ def import_repository_dataset_assets(
         "failed_count": failed_count,
         "total_bytes": total_bytes,
         "objects": results,
-        "notice": "All imported objects remain private in incoming/. Importing does not approve or publish datasets.",
+        "notice": (
+            "All imported objects remain private in incoming/. "
+            "Importing does not approve or publish datasets."
+        ),
     }
