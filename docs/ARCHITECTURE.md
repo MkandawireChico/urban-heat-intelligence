@@ -92,3 +92,14 @@ The equity assessment is governed by explicit metric definitions, population den
 The WorldPop zonal aggregation path is implemented in `heatadapt.zonal`. It reads each planning polygon using a bounded raster window, applies the cell-centre inclusion rule, excludes NoData and non-finite cells, retains valid zero-valued cells and sums people-per-cell estimates. Output records include valid-cell coverage, population summaries and SHA-256 identities for the raster and optional boundary input. When an acquisition sidecar is supplied, its raster checksum and population-layer declaration are checked, and the supplied boundary checksum must match the sidecar.
 
 This path is distinct from generic indicator zonal summaries. It enforces the expected WorldPop single-band floating-point EPSG:4326 grid and does not reproject or resample population pixels. The command-line report is a reproducible screening output. It does not prove polygon authority, resolve overlaps, allocate partial pixels or turn modelled estimates into census counts. No ward-level population outputs are committed because no validated Blantyre population raster and approved ward boundary have been ingested.
+
+
+## Dataset object storage
+
+The deployed API and web application use Supabase project `project_curious`. Spatial source and derived files are stored in the private `uhi-datasets` Storage bucket rather than on the Render service filesystem, which is ephemeral on the current service plan.
+
+The bucket separates administrator-only `incoming/` objects from read-only `published/` objects. Storage row-level security checks the trusted `app_metadata.heatadapt_roles` claim for platform-administrator writes. Anonymous read access is restricted to the `published/` prefix. The browser uses the signed-in Supabase session and publishable key; service-role credentials must never enter frontend code.
+
+The current Free plan limits storage to 1 GB and individual uploads to 50 MB. The administrator interface applies a 45 MB file cap. Full original satellite scenes therefore remain in their source archives. The application storage is intended for compact study-area clips, validated boundaries and map-ready derivatives.
+
+See [Dataset storage and publication](DATA_STORAGE_AND_PUBLICATION.md) for object paths, upload workflow, access policy and current limitations. The storage workspace is provisioned, but dataset manifests, API-backed spatial serving and automatic provenance-register updates remain separate implementation tasks.
