@@ -72,18 +72,19 @@ def _client(monkeypatch, tmp_path, report):
         boundary_metadata.read_bytes()
     ).hexdigest()
     summary = tmp_path / "worldcover.json"
-    _stamp(report, api.get_planning_areas_path())
-    summary.write_text(json.dumps(report), encoding="utf-8")
     monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
     monkeypatch.setattr(api, "get_planning_areas_path", lambda: boundary)
     monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
     monkeypatch.setattr(api, "get_worldcover_indicators_path", lambda: summary)
+    _stamp(report, api.get_planning_areas_path())
+    summary.write_text(json.dumps(report), encoding="utf-8")
     return TestClient(api.app), hashlib.sha256(boundary.read_bytes()).hexdigest(), summary
 
 
 def test_worldcover_endpoint_returns_checked_class_fractions(monkeypatch, tmp_path):
     client, digest, report_path = _client(monkeypatch, tmp_path, _report("0" * 64))
     report = _report(digest)
+    _stamp(report, api.get_planning_areas_path())
     report_path.write_text(json.dumps(report), encoding="utf-8")
 
     response = client.get("/api/v1/worldcover-indicators")
@@ -123,6 +124,7 @@ def test_worldcover_csv_exports_all_classes_and_guards_formula_ids(monkeypatch, 
     report["records"][0]["area_id"] = "=HYPERLINK(\"https://example.org\")"
     client, digest, report_path = _client(monkeypatch, tmp_path, report)
     report["provenance"]["boundary_sha256"] = digest
+    _stamp(report, api.get_planning_areas_path())
     report_path.write_text(json.dumps(report), encoding="utf-8")
 
     response = client.get("/api/v1/worldcover-indicators.csv")

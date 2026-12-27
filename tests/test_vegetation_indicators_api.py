@@ -120,7 +120,7 @@ def test_vegetation_endpoint_rejects_pixel_support_mismatch(monkeypatch, tmp_pat
     payload["records"][0]["valid_pixel_fraction"] = 0.9
     client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
     payload["provenance"]["boundary_sha256"] = boundary_hash
-    payload["provenance"]["planning_areas_metadata_sha256"] = hashlib.sha256(sidecar.read_bytes()).hexdigest()
+    _stamp(payload, api.get_planning_areas_path())
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     assert client.get("/api/v1/vegetation-indicators").status_code == 422
@@ -203,7 +203,7 @@ def test_vegetation_endpoint_rejects_non_object_boundary_metadata(monkeypatch, t
     sidecar.write_text("[]", encoding="utf-8")
     payload["provenance"]["boundary_sha256"] = boundary_hash
     payload["provenance"]["boundary_metadata_sha256"] = hashlib.sha256(sidecar.read_bytes()).hexdigest()
-    _stamp(payload, api.get_planning_areas_path())
+    payload["provenance"]["planning_areas_metadata_sha256"] = hashlib.sha256(sidecar.read_bytes()).hexdigest()
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     assert client.get("/api/v1/vegetation-indicators").status_code == 422
