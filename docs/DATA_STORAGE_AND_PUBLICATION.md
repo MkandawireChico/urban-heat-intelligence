@@ -67,7 +67,7 @@ If future map products exceed the included storage or upload limits, move bulk o
 
 ## Controlled repository import
 
-The administrator workspace includes an import action for 17 compact products pinned to repository commit `afc2971`. The allowlist includes the 2018 city and planning-area GeoJSON boundaries and sidecars, the integrated planning-area dataset, indicator readiness/profile/review JSON, Sentinel-2 NDVI planning-area summaries, WorldCover planning-area summaries, OSM area indicators and the WorldPop planning-area summary.
+The administrator workspace includes an import action for 17 compact products pinned to repository commit `afc297172db9f45dfca17068b1658598cd17547f`. The allowlist includes the 2018 city and planning-area GeoJSON boundaries and sidecars, the integrated planning-area dataset, indicator readiness/profile/review JSON, Sentinel-2 NDVI planning-area summaries, WorldCover planning-area summaries, OSM area indicators and the WorldPop planning-area summary.
 
 The importer reads the allowlisted files from the deployed API service's checked-out repository, so no GitHub token or public repository access is required. It calculates SHA-256 checksums, uploads into private `incoming/` folders and records the source repository, commit and path in `uhi.dataset_registry`. It does not import raw Landsat or Sentinel-2 raster archives, GeoTIFFs absent from the repository, or datasets not present in the allowlist. It does not publish files or approve them for scientific use. The import action requires a signed-in platform administrator.
 
