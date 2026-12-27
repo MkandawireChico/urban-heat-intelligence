@@ -37,7 +37,7 @@ The upload workspace computes a SHA-256 checksum and includes it in the stored o
 
 ## Dataset registry
 
-The `uhi.dataset_registry` table records dataset identity and version, provider and source citation, licence and attribution, geographic and temporal coverage, CRS, Storage bucket and object path, media type, byte size, SHA-256 checksum, lifecycle state, review state, visibility and metadata. Row-level security permits the backend application role and trusted platform administrators to manage records. Anonymous and authenticated users only read records marked as published, available and approved.
+The `uhi.dataset_registry` table records dataset identity and version, provider and source citation, licence and attribution, geographic and temporal coverage, CRS, Storage bucket and object path, media type, byte size, SHA-256 checksum, lifecycle state, review state, visibility and metadata. Row-level security permits the backend application role and trusted platform administrators to manage records. Anonymous and authenticated users only read records marked as published, available and approved. The platform-admin JWT check uses a stable per-query evaluation, and public/admin read access is combined into one policy to avoid duplicate permissive SELECT policies.
 
 Storage publication and scientific approval are separate. Moving an object into `published/` changes download access. It does not set the scientific review state to approved. The registry table is provisioned, but the current intake UI does not yet create or update registry records; that integration remains a follow-up implementation task. The source catalogue and provenance manifest also remain separate records.
 
