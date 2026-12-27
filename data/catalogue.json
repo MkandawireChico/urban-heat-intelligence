@@ -9,7 +9,7 @@
     "temporal_coverage": "Five Landsat 8/9 L2SP scenes downloaded locally for 2025-09-14 through 2025-11-01; all required asset checksums, MTL product levels and within-scene raster alignment validated locally; pixel QA and exact study-area coverage pending",
     "intended_use": "Historical land-surface temperature patterns and optical indicators after QA masking",
     "limitations": "Scene cloud cover is whole-scene metadata, not Blantyre pixel cloud fraction. Require L2SP, QA_PIXEL, QA_RADSAT and ST_QA screening. Surface temperature is not near-surface air temperature, indoor temperature, personal exposure or clinical heat risk. Search uses a provisional 2018 World Bank bounding box, not a confirmed current legal/planning boundary.",
-    "status": "five_scenes_downloaded_and_asset_integrity_mtl_and_raster_alignment_validated_locally_pixel_qa_pending"
+    "status": "downloaded"
   },
   {
     "dataset_id": "sentinel-2-level-2a",
@@ -21,7 +21,7 @@
     "temporal_coverage": "Candidate discovery window configured for 2025-09-01 through 2025-11-30; scene availability and pixel quality not yet verified",
     "intended_use": "10 m red (B04) and near-infrared (B08) surface reflectance for NDVI; SCL for pixel-quality masking",
     "limitations": "Scene cloud cover is whole-scene metadata, not Blantyre pixel cloud fraction. Require SCL masking and valid-pixel coverage review. NDVI is a spectral vegetation indicator, not canopy height, shade quality, tree health, water availability or measured cooling. Search uses the provisional 2018 World Bank city polygon, not an authoritative current boundary.",
-    "status": "discovery_workflow_committed_query_pending"
+    "status": "assessed"
   },
   {
     "dataset_id": "worldpop-population",
@@ -33,7 +33,7 @@
     "temporal_coverage": "2024 estimate; R2025A v1 alpha release",
     "intended_use": "Approximate population distribution for exposure screening",
     "limitations": "Modelled population estimates, not census counts or real-time population. The selected 2024 product is an alpha release. Preserve release/version, source DOI, retrieval date and file checksum. Do not treat small-area differences as exact. Full bounding-box coverage was verified against the provisional World Bank 2018 Blantyre extent only; this does not establish official ward boundaries.",
-    "status": "downloaded_and_raster_validated_locally"
+    "status": "downloaded"
   },
   {
     "dataset_id": "ghsl",
@@ -57,7 +57,7 @@
     "temporal_coverage": "Continuously edited; acquire a dated snapshot and record its OSM replication timestamp, retrieval time and checksum.",
     "intended_use": "Candidate buildings, roads, amenities, green spaces and public infrastructure",
     "limitations": "Coverage is uneven and community-mapped. Missing features do not prove absence. The repository's Overpass workflow queries tagged nodes and ways only; relations are excluded. A Geofabrik Malawi PBF is a country extract, not a Blantyre boundary. The study boundary remains provisional. Validate critical assets with local sources and retain ODbL attribution/share-alike compliance.",
-    "status": "source_verified_acquisition_pending"
+    "status": "assessed"
   },
   {
     "dataset_id": "malawi-administrative-boundaries",
@@ -117,7 +117,7 @@
     "temporal_coverage": "2021 reference map, v200; tile discovery and local coverage not yet verified",
     "intended_use": "Historical land-cover class context and geodesic class-area proportions after clipping, checksum verification and local review",
     "limitations": "2021 is not a current 2026 land-cover survey. ESA reports 76.7% ±0.5% global overall accuracy; Africa estimate is 76.5% ±1.3%, not a Blantyre-specific accuracy result. Local accuracy requires reference data. WorldCover classes are not tree-canopy condition, shade, building quality or measured cooling. The provisional 2018 boundary is not authoritative.",
-    "status": "discovery_workflow_committed_query_pending"
+    "status": "assessed"
   },
   {
     "dataset_id": "masdap-malawi-spatial-data-platform",
@@ -129,6 +129,6 @@
     "temporal_coverage": "Candidate records published 2013-11-28, 2014-04-01, 2019-01-16 and 2019-07-24; source epochs vary",
     "intended_use": "Independent boundary comparison, terrain context and historical land-cover reference after direct download and metadata validation",
     "limitations": "Catalogue metadata confirms candidate records, not successful downloads. Blantyre boundary authority and lineage are unverified. Licences are unspecified on reviewed records. Direct files, service responses, geometry, CRS and Blantyre coverage remain unvalidated.",
-    "status": "catalogue_records_verified_download_pending"
+    "status": "assessed"
   }
 ]
