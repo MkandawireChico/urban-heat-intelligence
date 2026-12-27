@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from urllib.request import Request
 
 import pytest
@@ -32,19 +33,27 @@ def test_repository_manifest_is_pinned_and_contains_only_compact_products() -> N
 
 
 def test_import_uploads_to_private_intake_and_registers_provenance(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("SUPABASE_URL", "https://vkpurosmomfwuegsjfsz.supabase.co")
     monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test_key")
     monkeypatch.setenv("HEATADAPT_STORAGE_BUCKET", "uhi-datasets")
+    monkeypatch.setattr(dataset_storage, "PROJECT_ROOT", tmp_path)
     payload = b'{"record_type":"test","status":"review_required"}'
+    for source_path, _ in dataset_storage.REPOSITORY_DATASETS:
+        source_file = tmp_path / source_path
+        source_file.parent.mkdir(parents=True, exist_ok=True)
+        source_file.write_bytes(payload)
+
     requests: list[Request] = []
     registered: list[dict[str, object]] = []
 
     def fake_urlopen(request: Request, timeout: int) -> FakeResponse:
         requests.append(request)
-        if request.full_url.startswith("https://raw.githubusercontent.com/"):
-            return FakeResponse(payload)
+        assert request.full_url.startswith(
+            "https://vkpurosmomfwuegsjfsz.supabase.co/storage/v1/object/"
+        )
+        assert request.data == payload
         return FakeResponse()
 
     monkeypatch.setattr(dataset_storage, "urlopen", fake_urlopen)
@@ -63,15 +72,13 @@ def test_import_uploads_to_private_intake_and_registers_provenance(
     assert result["uploaded_count"] == 17
     assert result["already_present_count"] == 0
     assert result["failed_count"] == 0
+    assert len(requests) == 17
     assert len(registered) == 17
     assert all(record["visibility"] == "private" for record in registered)
     assert all(record["review_status"] == "review_required" for record in registered)
     assert all(str(record["object_path"]).startswith("incoming/") for record in registered)
-    assert all(
-        "afc2971" in request.full_url
-        for request in requests
-        if request.full_url.startswith("https://raw.githubusercontent.com/")
-    )
+    assert all(record["metadata"]["source_commit"] == "afc2971" for record in registered)
+    assert all(record["metadata"]["source_path"] for record in registered)
 
 
 def test_import_requires_a_configured_publishable_key(
