@@ -314,3 +314,81 @@ def update_records_atomically(updates: list[dict[str, Any]]) -> None:
                     Jsonb(item["event"]),
                 ),
             )
+
+def register_dataset_asset(record: dict[str, Any]) -> str:
+    """Insert or refresh a private, provenance-linked dataset asset record."""
+    with _connect() as connection:
+        row = connection.execute(
+            """INSERT INTO uhi.dataset_registry (
+                   dataset_key, version, title, theme, data_role, bucket_id,
+                   object_path, media_type, file_size_bytes, checksum_sha256,
+                   lifecycle_status, review_status, visibility, is_current,
+                   created_by, metadata
+               )
+               VALUES (
+                   %(dataset_key)s, %(version)s, %(title)s, %(theme)s, %(data_role)s,
+                   %(bucket_id)s, %(object_path)s, %(media_type)s, %(file_size_bytes)s,
+                   %(checksum_sha256)s, %(lifecycle_status)s, %(review_status)s,
+                   %(visibility)s, %(is_current)s, %(created_by)s, %(metadata)s
+               )
+               ON CONFLICT (dataset_key, version) DO UPDATE
+               SET title = EXCLUDED.title,
+                   theme = EXCLUDED.theme,
+                   data_role = CASE
+                       WHEN uhi.dataset_registry.visibility = 'published'
+                           THEN uhi.dataset_registry.data_role
+                       ELSE EXCLUDED.data_role
+                   END,
+                   object_path = CASE
+                       WHEN uhi.dataset_registry.visibility = 'published'
+                           THEN uhi.dataset_registry.object_path
+                       ELSE EXCLUDED.object_path
+                   END,
+                   media_type = EXCLUDED.media_type,
+                   file_size_bytes = EXCLUDED.file_size_bytes,
+                   checksum_sha256 = EXCLUDED.checksum_sha256,
+                   metadata = EXCLUDED.metadata,
+                   updated_at = now()
+               RETURNING dataset_id""",
+            {**record, "metadata": Jsonb(record["metadata"])},
+        ).fetchone()
+    if row is None:
+        raise RuntimeError("Dataset registry did not return the inserted record")
+    return str(row["dataset_id"])
+
+
+def publish_dataset_asset(
+    bucket_id: str, source_path: str, destination_path: str
+) -> str | None:
+    """Record a storage move without marking scientific review as approved."""
+    with _connect() as connection:
+        row = connection.execute(
+            """UPDATE uhi.dataset_registry
+               SET object_path = %s,
+                   data_role = 'published',
+                   lifecycle_status = 'available',
+                   visibility = 'published',
+                   published_at = now(),
+                   updated_at = now()
+               WHERE bucket_id = %s
+                 AND object_path = %s
+                 AND visibility = 'private'
+               RETURNING dataset_id""",
+            (destination_path, bucket_id, source_path),
+        ).fetchone()
+    return str(row["dataset_id"]) if row else None
+
+
+def delete_private_dataset_asset(bucket_id: str, object_path: str) -> str | None:
+    """Remove registry metadata only for an object still in private intake."""
+    with _connect() as connection:
+        row = connection.execute(
+            """DELETE FROM uhi.dataset_registry
+               WHERE bucket_id = %s
+                 AND object_path = %s
+                 AND visibility = 'private'
+               RETURNING dataset_id""",
+            (bucket_id, object_path),
+        ).fetchone()
+    return str(row["dataset_id"]) if row else None
+
