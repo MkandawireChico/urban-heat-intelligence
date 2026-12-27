@@ -1716,7 +1716,31 @@ def get_vegetation_indicators() -> dict[str, Any]:
         value = provenance.get(key)
         if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
             raise HTTPException(status_code=422, detail="Vegetation report provenance hashes are invalid")
-veg old validation
+    if provenance["boundary_sha256"] != _file_sha256(study_boundary_path):
+        raise HTTPException(status_code=409, detail="Vegetation indicators use a different study-boundary version")
+    study_sidecar = study_boundary_path.with_suffix(study_boundary_path.suffix + ".json")
+    planning_sidecar = planning_areas_path.with_suffix(planning_areas_path.suffix + ".json")
+    if not study_sidecar.is_file() or not planning_sidecar.is_file():
+        raise HTTPException(status_code=503, detail="Study-boundary or planning-area metadata is unavailable")
+    if provenance["boundary_metadata_sha256"] != _file_sha256(study_sidecar):
+        raise HTTPException(status_code=409, detail="Vegetation indicators use stale study-boundary metadata")
+    if provenance["planning_areas_metadata_sha256"] != _file_sha256(planning_sidecar):
+        raise HTTPException(status_code=409, detail="Vegetation indicators use stale planning-area metadata")
+    try:
+        planning_metadata = json.loads(planning_sidecar.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Planning-area metadata is unreadable") from error
+    if not isinstance(planning_metadata, dict):
+        raise HTTPException(status_code=422, detail="Planning-area metadata must be a JSON object")
+    processing = planning_metadata.get("processing")
+    registered_hash = processing.get("output_sha256") if isinstance(processing, dict) else None
+    legacy_registration = planning_metadata.get("planning_areas")
+    if not registered_hash and isinstance(legacy_registration, dict):
+        registered_hash = legacy_registration.get("output_sha256")
+    if not isinstance(registered_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", registered_hash):
+        raise HTTPException(status_code=503, detail="Planning-area metadata does not register a valid output checksum")
+    if provenance["planning_areas_sha256"] != registered_hash or provenance["planning_areas_sha256"] != _file_sha256(planning_areas_path):
+        raise HTTPException(status_code=409, detail="Vegetation indicators use a different planning-area geometry version")
     identifiers: list[str] = []
     for row in report["records"]:
         if not isinstance(row, dict):
@@ -1807,7 +1831,27 @@ def get_worldcover_indicators() -> dict[str, Any]:
         value = provenance.get(key)
         if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
             raise HTTPException(status_code=422, detail="WorldCover summary provenance hashes are invalid")
-wc old validation
+    if provenance["boundary_sha256"] != _file_sha256(study_boundary_path):
+        raise HTTPException(status_code=409, detail="WorldCover summary uses a different study-boundary version")
+    if provenance["boundary_metadata_sha256"] != _file_sha256(study_metadata_path):
+        raise HTTPException(status_code=409, detail="WorldCover summary uses different study-boundary metadata")
+    if provenance["planning_areas_metadata_sha256"] != _file_sha256(planning_metadata_path):
+        raise HTTPException(status_code=409, detail="WorldCover summary uses different planning-area metadata")
+    try:
+        planning_metadata = json.loads(planning_metadata_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=422, detail="Planning-area metadata is unreadable") from error
+    if not isinstance(planning_metadata, dict):
+        raise HTTPException(status_code=422, detail="Planning-area metadata must be a JSON object")
+    processing = planning_metadata.get("processing")
+    registered_areas_hash = processing.get("output_sha256") if isinstance(processing, dict) else None
+    legacy_registration = planning_metadata.get("planning_areas")
+    if not registered_areas_hash and isinstance(legacy_registration, dict):
+        registered_areas_hash = legacy_registration.get("output_sha256")
+    if not isinstance(registered_areas_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", registered_areas_hash):
+        raise HTTPException(status_code=503, detail="Planning-area metadata does not register a valid output checksum")
+    if provenance["planning_areas_sha256"] != registered_areas_hash or provenance["planning_areas_sha256"] != _file_sha256(planning_areas_path):
+        raise HTTPException(status_code=409, detail="WorldCover summary uses a different planning-area geometry version")
     if report["area_count"] < 1 or not report["area_id_field"].strip():
         raise HTTPException(status_code=422, detail="WorldCover summary must contain identified planning areas")
     legend = {str(code) for code in (10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100)}
