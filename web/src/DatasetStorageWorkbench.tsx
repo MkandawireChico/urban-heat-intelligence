@@ -317,8 +317,12 @@ export default function DatasetStorageWorkbench() {
       setError(`Could not delete ${object.name}: ${removeError.message}`);
     } else {
       try {
-        await postStorageApi("/api/v1/dataset-storage/delete", { object_path: path });
-        setNotice("Private intake object and registry record deleted.");
+        const result = await postStorageApi("/api/v1/dataset-storage/delete", { object_path: path });
+        setNotice(
+          result.registry_updated === true
+            ? "Private intake object and registry record deleted."
+            : "Private intake object deleted. No registry record existed for this object."
+        );
       } catch (reason) {
         setError(reason instanceof Error ? `Object deleted, but registry cleanup failed: ${reason.message}` : "Object deleted, but registry cleanup failed.");
       }
