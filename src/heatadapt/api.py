@@ -2010,9 +2010,6 @@ def get_osm_area_indicators() -> OSMAreaIndicatorsResponse:
         raise HTTPException(status_code=409, detail="OSM indicators use stale planning-area metadata")
     if report.provenance["planning_areas_sha256"] != _file_sha256(planning_areas_path):
         raise HTTPException(status_code=409, detail="OSM indicators use a different planning-area geometry version")
-    if report.provenance["boundary_metadata_sha256"] if "boundary_metadata_sha256" in report.provenance else False:
-        if report.provenance["boundary_metadata_sha256"] != _file_sha256(study_sidecar):
-            raise HTTPException(status_code=409, detail="OSM indicators use stale study-boundary metadata")
     return report
 
 
