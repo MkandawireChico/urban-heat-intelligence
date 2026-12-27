@@ -44,6 +44,19 @@ def test_health_endpoint_reports_service_only() -> None:
     assert response.json()["status"] == "ok"
 
 
+def test_service_root_exposes_health_and_api_documentation() -> None:
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "service": "urban-heat-intelligence-api",
+        "status": "ok",
+        "health": "/health",
+        "documentation": "/docs",
+        "openapi": "/openapi.json",
+    }
+
+
 def test_database_health_endpoint_reports_connected_schema(monkeypatch) -> None:
     monkeypatch.setattr("heatadapt.api.check_database_connection", lambda: None)
 
