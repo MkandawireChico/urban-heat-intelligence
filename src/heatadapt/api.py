@@ -2774,7 +2774,10 @@ def import_repository_datasets(
     except Exception as error:
         raise HTTPException(
             status_code=503,
-            detail="Repository dataset import could not be completed; check storage and database connectivity.",
+            detail=(
+                "Repository dataset import could not be completed; "
+                "check storage and database connectivity."
+            ),
         ) from error
 
 
