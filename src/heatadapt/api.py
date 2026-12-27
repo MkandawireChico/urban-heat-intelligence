@@ -1388,7 +1388,10 @@ def get_planning_areas_path() -> Path:
     configured = os.getenv("HEATADAPT_PLANNING_AREAS_GEOJSON") or os.getenv(
         "HEATADAPT_BOUNDARY_GEOJSON"
     )
-    return Path(configured).expanduser() if configured else DEFAULT_BOUNDARY_PATH
+    return _resolve_published_dataset_path(
+        Path(configured).expanduser() if configured else DEFAULT_BOUNDARY_PATH,
+        "boundaries",
+    )
 
 
 def get_study_boundary_path() -> Path:
