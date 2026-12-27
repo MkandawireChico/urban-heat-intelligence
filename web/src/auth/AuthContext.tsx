@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { createClient } from "@supabase/supabase-js";
 import type { Session, User } from "@supabase/supabase-js";
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? "https://vkpurosmomfwuegsjfsz.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_RGf6r7Qi3KQmki0VkCjHfA_wA56RYbw";
+export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? "https://vkpurosmomfwuegsjfsz.supabase.co";
+export const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_RGf6r7Qi3KQmki0VkCjHfA_wA56RYbw";
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
