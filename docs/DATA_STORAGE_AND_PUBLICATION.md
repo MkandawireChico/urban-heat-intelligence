@@ -33,7 +33,7 @@ Dataset groups in the administration workspace are:
 - `integrated`
 - `other`
 
-The upload workspace computes a SHA-256 checksum and includes it in the stored object name. It accepts GeoJSON, JSON, CSV, GeoTIFF, GeoPackage, Parquet and ZIP files. The current interface caps each file at 45 MB to leave headroom below the Supabase Free plan's 50 MB maximum.
+The upload workspace computes a SHA-256 checksum and includes it in the stored object name. It accepts GeoJSON, JSON, CSV, GeoTIFF, GeoPackage, Parquet and ZIP files. Uploads use Supabase's TUS resumable protocol in 6 MB chunks and retain the upload URL in the current browser session so interrupted transfers can resume. The interface caps each file at 45 MB to leave headroom below the Supabase Free plan's 50 MB maximum. The API verifies the SHA-256 prefix before caching a published object.
 
 ## Free-plan constraints
 
