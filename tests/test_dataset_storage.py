@@ -62,8 +62,11 @@ def test_published_dataset_resolver_downloads_sha_named_object(
         tmp_path / "dataset.json", "integrated"
     )
 
-    assert resolved == tmp_path / "cache" / "integrated" / f"{'a' * 64}-dataset.json"
+    assert resolved == tmp_path / "cache" / "integrated" / "dataset.json"
     assert resolved.read_bytes() == expected_payload
+    assert resolved.with_name(".dataset.json.source").read_text(encoding="utf-8") == (
+        f"{'a' * 64}-dataset.json"
+    )
     assert calls == ["POST", "GET"]
 
 
