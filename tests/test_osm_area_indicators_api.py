@@ -48,6 +48,7 @@ def _client_report(monkeypatch, tmp_path, payload: dict):
     report = tmp_path / "osm.json"
     report.write_text(json.dumps(payload), encoding="utf-8")
     monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
     monkeypatch.setattr(api, "get_osm_area_indicators_path", lambda: report)
     return TestClient(api.app), hashlib.sha256(boundary.read_bytes()).hexdigest()
 

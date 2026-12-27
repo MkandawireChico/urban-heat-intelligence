@@ -40,6 +40,23 @@ def _payload(boundary_hash: str) -> dict:
     }
 
 
+def _stamp(payload, boundary):
+    sidecar = boundary.with_suffix(boundary.suffix + ".json")
+    metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+    registration = metadata.get("processing") or metadata.get("planning_areas") or {}
+    registration["output_sha256"] = boundary_hash
+    if "processing" in metadata:
+        metadata["processing"] = registration
+    else:
+        metadata["planning_areas"] = registration
+    sidecar.write_text(json.dumps(metadata), encoding="utf-8")
+    sidecar_hash = hashlib.sha256(sidecar.read_bytes()).hexdigest()
+    payload["provenance"]["planning_areas_sha256"] = boundary_hash
+    payload["provenance"]["planning_areas_metadata_sha256"] = sidecar_hash
+    payload["provenance"]["boundary_metadata_sha256"] = sidecar_hash
+
+
 def _client(monkeypatch, tmp_path, payload):
     boundary = tmp_path / "boundary.geojson"
     boundary.write_text("active boundary", encoding="utf-8")
@@ -50,6 +67,8 @@ def _client(monkeypatch, tmp_path, payload):
     report = tmp_path / "vegetation.json"
     report.write_text(json.dumps(payload), encoding="utf-8")
     monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_planning_areas_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
     monkeypatch.setattr(api, "get_vegetation_indicators_path", lambda: report)
     return TestClient(api.app), hashlib.sha256(boundary.read_bytes()).hexdigest(), report
 
@@ -57,6 +76,7 @@ def _client(monkeypatch, tmp_path, payload):
 def test_vegetation_endpoint_returns_boundary_checked_ndvi(monkeypatch, tmp_path):
     client, boundary_hash, report_path = _client(monkeypatch, tmp_path, _payload("0" * 64))
     payload = _payload(boundary_hash)
+    _stamp(payload, api.get_planning_areas_path())
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     response = client.get("/api/v1/vegetation-indicators")
@@ -78,6 +98,7 @@ def test_vegetation_endpoint_rejects_invalid_ndvi_range(monkeypatch, tmp_path):
     payload["records"][0]["ndvi_mean"] = 1.4
     client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
     payload["provenance"]["boundary_sha256"] = boundary_hash
+    _stamp(payload, api.get_planning_areas_path())
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     response = client.get("/api/v1/vegetation-indicators")
@@ -99,6 +120,7 @@ def test_vegetation_endpoint_rejects_pixel_support_mismatch(monkeypatch, tmp_pat
     payload["records"][0]["valid_pixel_fraction"] = 0.9
     client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
     payload["provenance"]["boundary_sha256"] = boundary_hash
+    _stamp(payload, api.get_planning_areas_path())
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     assert client.get("/api/v1/vegetation-indicators").status_code == 422
@@ -109,6 +131,7 @@ def test_vegetation_endpoint_rejects_inconsistent_percentiles(monkeypatch, tmp_p
     payload["records"][0]["ndvi_p10"] = 0.6
     client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
     payload["provenance"]["boundary_sha256"] = boundary_hash
+    _stamp(payload, api.get_planning_areas_path())
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     assert client.get("/api/v1/vegetation-indicators").status_code == 422
@@ -121,6 +144,7 @@ def test_vegetation_csv_exports_pixel_support_and_guards_formula_ids(monkeypatch
     payload["provenance"]["acquired_at"] = "2025-10-01T00:00:00Z"
     client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
     payload["provenance"]["boundary_sha256"] = boundary_hash
+    _stamp(payload, api.get_planning_areas_path())
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     response = client.get("/api/v1/vegetation-indicators.csv")
@@ -136,6 +160,8 @@ def test_vegetation_endpoint_rejects_stale_planning_area_version(monkeypatch, tm
     client, boundary_hash, report_path = _client(monkeypatch, tmp_path, payload)
     payload["provenance"]["boundary_sha256"] = boundary_hash
     payload["provenance"]["planning_areas_sha256"] = "c" * 64
+    _stamp(payload, api.get_planning_areas_path())
+    payload["provenance"]["planning_areas_sha256"] = "c" * 64
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     assert client.get("/api/v1/vegetation-indicators").status_code == 409
@@ -149,6 +175,7 @@ def test_vegetation_endpoint_holds_without_planning_area_registration(monkeypatc
     sidecar.write_text(json.dumps({}), encoding="utf-8")
     payload["provenance"]["boundary_sha256"] = boundary_hash
     payload["provenance"]["boundary_metadata_sha256"] = hashlib.sha256(sidecar.read_bytes()).hexdigest()
+    _stamp(payload, api.get_planning_areas_path())
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     assert client.get("/api/v1/vegetation-indicators").status_code == 503
@@ -162,6 +189,7 @@ def test_vegetation_endpoint_rejects_stale_boundary_metadata(monkeypatch, tmp_pa
     sidecar.write_text(json.dumps({"planning_areas": {"output_sha256": "b" * 64}, "revision": 2}), encoding="utf-8")
     payload["provenance"]["boundary_sha256"] = boundary_hash
     payload["provenance"]["boundary_metadata_sha256"] = "d" * 64
+    _stamp(payload, api.get_planning_areas_path())
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     assert client.get("/api/v1/vegetation-indicators").status_code == 409
@@ -175,6 +203,7 @@ def test_vegetation_endpoint_rejects_non_object_boundary_metadata(monkeypatch, t
     sidecar.write_text("[]", encoding="utf-8")
     payload["provenance"]["boundary_sha256"] = boundary_hash
     payload["provenance"]["boundary_metadata_sha256"] = hashlib.sha256(sidecar.read_bytes()).hexdigest()
+    _stamp(payload, api.get_planning_areas_path())
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     assert client.get("/api/v1/vegetation-indicators").status_code == 422
