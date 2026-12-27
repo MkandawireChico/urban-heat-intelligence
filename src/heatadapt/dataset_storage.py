@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 from heatadapt.postgres_store import register_dataset_asset
 
 REPOSITORY = "MkandawireChico/urban-heat-intelligence"
-REPOSITORY_COMMIT = "afc2971"
+REPOSITORY_COMMIT = "afc297172db9f45dfca17068b1658598cd17547f"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 BUCKET_DEFAULT = "uhi-datasets"
 MAX_FILE_BYTES = 45 * 1024 * 1024
