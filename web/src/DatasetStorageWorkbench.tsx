@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Database, FileUp, Globe, Lock, RefreshCw, Trash2 } from "lucide-react";
-import { supabase, useAuth } from "./auth/AuthContext";
+import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, useAuth } from "./auth/AuthContext";
 
 const BUCKET = "uhi-datasets";
 const MAX_FILE_BYTES = 45 * 1024 * 1024;
@@ -40,6 +40,112 @@ async function sha256(file: File): Promise<string> {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+function encodeTusMetadata(value: string): string {
+  return btoa(unescape(encodeURIComponent(value)));
+}
+
+async function tusUpload(
+  file: File,
+  path: string,
+  accessToken: string,
+  onProgress: (percentage: number) => void,
+): Promise<void> {
+  const projectRef = new URL(SUPABASE_URL).hostname.split(".")[0];
+  const endpoint = `https://${projectRef}.storage.supabase.co/storage/v1/upload/resumable`;
+  const authHeaders = {
+    authorization: `Bearer ${accessToken}`,
+    apikey: SUPABASE_PUBLISHABLE_KEY,
+  };
+  const fingerprint = `uhi-tus:${path}:${file.size}:${file.lastModified}`;
+  let uploadUrl = window.sessionStorage.getItem(fingerprint);
+
+  if (!uploadUrl) {
+    const metadata = [
+      ["bucketName", BUCKET],
+      ["objectName", path],
+      ["contentType", file.type || "application/octet-stream"],
+      ["cacheControl", "3600"],
+      ["metadata", JSON.stringify({ upload_method: "tus_resumable" })],
+    ].map(([key, value]) => `${key} ${encodeTusMetadata(value)}`).join(",");
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        ...authHeaders,
+        "Tus-Resumable": "1.0.0",
+        "Upload-Length": String(file.size),
+        "Upload-Metadata": metadata,
+        "x-upsert": "false",
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`Storage upload session failed (${response.status}): ${await response.text()}`);
+    }
+    const location = response.headers.get("Location");
+    if (!location) throw new Error("Storage did not return a resumable upload URL.");
+    uploadUrl = new URL(location, endpoint).toString();
+    window.sessionStorage.setItem(fingerprint, uploadUrl);
+  }
+
+  const readOffset = async (): Promise<number> => {
+    const response = await fetch(uploadUrl as string, {
+      method: "HEAD",
+      headers: { ...authHeaders, "Tus-Resumable": "1.0.0" },
+    });
+    if (!response.ok) throw new Error(`Could not resume upload (${response.status}).`);
+    return Number(response.headers.get("Upload-Offset") ?? "0");
+  };
+
+  let offset = await readOffset();
+  onProgress(Math.floor((offset / file.size) * 100));
+  const chunkSize = 6 * 1024 * 1024;
+
+  while (offset < file.size) {
+    const chunk = file.slice(offset, Math.min(offset + chunkSize, file.size));
+    let completed = false;
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < 4 && !completed; attempt += 1) {
+      try {
+        const response = await fetch(uploadUrl as string, {
+          method: "PATCH",
+          headers: {
+            ...authHeaders,
+            "Tus-Resumable": "1.0.0",
+            "Upload-Offset": String(offset),
+            "Content-Type": "application/offset+octet-stream",
+          },
+          body: chunk,
+        });
+        if (response.status === 409) {
+          offset = await readOffset();
+          completed = true;
+        } else if (!response.ok) {
+          throw new Error(`Storage chunk upload failed (${response.status}): ${await response.text()}`);
+        } else {
+          offset = Number(response.headers.get("Upload-Offset") ?? String(offset + chunk.size));
+          completed = true;
+        }
+      } catch (reason) {
+        lastError = reason instanceof Error ? reason : new Error("Storage upload connection failed.");
+        if (attempt === 3) break;
+        await new Promise(resolve => window.setTimeout(resolve, [1000, 2500, 5000][attempt]));
+        try {
+          offset = await readOffset();
+          completed = true;
+        } catch {
+          completed = false;
+        }
+      }
+    }
+
+    if (!completed) throw lastError ?? new Error("Storage upload could not resume.");
+    onProgress(Math.min(100, Math.floor((offset / file.size) * 100)));
+  }
+
+  window.sessionStorage.removeItem(fingerprint);
+  onProgress(100);
+}
+
 export default function DatasetStorageWorkbench() {
   const { isPlatformAdmin } = useAuth();
   const [datasetGroup, setDatasetGroup] = useState<string>("boundaries");
@@ -48,6 +154,7 @@ export default function DatasetStorageWorkbench() {
   const [published, setPublished] = useState<StorageObject[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -80,9 +187,12 @@ export default function DatasetStorageWorkbench() {
     setUploading(true);
     setError("");
     setNotice("");
-    const storage = supabase.storage.from(BUCKET);
     let uploaded = 0;
     try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !session?.access_token) {
+        throw new Error("Your sign-in session has expired. Sign in again before uploading.");
+      }
       for (const file of files) {
         if (file.size > MAX_FILE_BYTES) {
           throw new Error(`${file.name} is larger than the 45 MB upload limit. Clip or compress the file before uploading.`);
@@ -94,13 +204,9 @@ export default function DatasetStorageWorkbench() {
         const digest = await sha256(file);
         const objectName = `${digest}-${safeFilename(file.name)}`;
         const path = `incoming/${datasetGroup}/${objectName}`;
-        const { error: uploadError } = await storage.upload(path, file, {
-          cacheControl: "3600",
-          contentType: file.type || "application/octet-stream",
-          upsert: false,
-        });
-        if (uploadError) throw new Error(`Upload failed for ${file.name}: ${uploadError.message}`);
+        await tusUpload(file, path, session.access_token, setUploadProgress);
         uploaded += 1;
+        setUploadProgress(0);
       }
       setNotice(`${uploaded} file${uploaded === 1 ? "" : "s"} uploaded to the private intake area. Uploading does not approve the data for analysis.`);
       setFiles([]);
@@ -164,6 +270,7 @@ export default function DatasetStorageWorkbench() {
             <button type="button" className="button button--primary" onClick={uploadSelected} disabled={!files.length || uploading}><FileUp size={15}/>{uploading ? "Uploading…" : `Upload ${files.length || ""} file${files.length === 1 ? "" : "s"}`}</button>
             <button type="button" className="button button--secondary" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15}/>{loading ? "Refreshing…" : "Refresh files"}</button>
           </div>
+          {uploading && <div className="data-storage-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}><span style={{ width: `${uploadProgress}%` }}/><small>{uploadProgress}% uploaded</small></div>}
         </div>
         {error && <div className="data-storage-message data-storage-message--error" role="alert"><AlertCircle size={16}/><span>{error}</span></div>}
         {notice && <div className="data-storage-message data-storage-message--success" role="status"><CheckCircle2 size={16}/><span>{notice}</span></div>}
