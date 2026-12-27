@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 from typing import Any
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
