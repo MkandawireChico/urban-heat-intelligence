@@ -39,6 +39,7 @@ The decision register workspace includes validated record loading, audit-history
 - `docs/RESEARCH_AND_SCOPE.md`: research gap, boundaries, and validation questions.
 - `docs/ARCHITECTURE.md`: planned system design.
 - `docs/DATA_CATALOGUE.md`: source inventory, resolution, use and limitations.
+- `docs/DATA_STORAGE_AND_PUBLICATION.md`: Supabase Storage layout, access controls, upload limits and publication workflow.
 - `docs/GEOSPATIAL_PROCESSING.md`: satellite indicator formulas, QA rules, zonal summaries and raster workflow.
 - `docs/GEOJSON_BOUNDARY_WORKFLOW.md`: boundary intake and validation rules.
 - `data/catalogue.json`: machine-readable dataset provenance register.
