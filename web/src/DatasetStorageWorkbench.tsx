@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Database, FileUp, Globe, Lock, RefreshCw, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, CloudDownload, Database, FileUp, Globe, Lock, RefreshCw, Trash2 } from "lucide-react";
 import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, useAuth } from "./auth/AuthContext";
 
 const BUCKET = "uhi-datasets";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const MAX_FILE_BYTES = 45 * 1024 * 1024;
 const DATASET_GROUPS = [
   { value: "boundaries", label: "Study boundaries" },
@@ -146,6 +147,27 @@ async function tusUpload(
   onProgress(100);
 }
 
+async function postStorageApi(path: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !session?.access_token) {
+    throw new Error("Your sign-in session has expired. Sign in again before continuing.");
+  }
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok) {
+    const detail = typeof result.detail === "string" ? result.detail : "Dataset storage request failed.";
+    throw new Error(detail);
+  }
+  return result;
+}
+
 export default function DatasetStorageWorkbench() {
   const { isPlatformAdmin } = useAuth();
   const [datasetGroup, setDatasetGroup] = useState<string>("boundaries");
@@ -154,6 +176,7 @@ export default function DatasetStorageWorkbench() {
   const [published, setPublished] = useState<StorageObject[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [importingRepository, setImportingRepository] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -202,10 +225,19 @@ export default function DatasetStorageWorkbench() {
           throw new Error(`${file.name} has an unsupported format. Use GeoJSON, JSON, CSV, GeoTIFF, GeoPackage, Parquet or ZIP.`);
         }
         const digest = await sha256(file);
-        const objectName = `${digest}-${safeFilename(file.name)}`;
+        const filename = safeFilename(file.name);
+        const objectName = `${digest}-${filename}`;
         const path = `incoming/${datasetGroup}/${objectName}`;
         await tusUpload(file, path, session.access_token, setUploadProgress);
         uploaded += 1;
+        await postStorageApi("/api/v1/dataset-storage/register", {
+          group: datasetGroup,
+          filename,
+          object_path: path,
+          sha256: digest,
+          media_type: file.type || "application/octet-stream",
+          file_size_bytes: file.size,
+        });
         setUploadProgress(0);
       }
       setNotice(`${uploaded} file${uploaded === 1 ? "" : "s"} uploaded to the private intake area. Uploading does not approve the data for analysis.`);
@@ -222,6 +254,27 @@ export default function DatasetStorageWorkbench() {
     }
   }
 
+  async function importRepositoryAssets() {
+    if (!isPlatformAdmin || importingRepository || uploading) return;
+    setImportingRepository(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await postStorageApi("/api/v1/dataset-storage/import-repository", {});
+      const uploadedCount = Number(result.uploaded_count ?? 0);
+      const existingCount = Number(result.already_present_count ?? 0);
+      const failedCount = Number(result.failed_count ?? 0);
+      setNotice(
+        `Repository import finished: ${uploadedCount} uploaded, ${existingCount} already present, ${failedCount} failed. All imported files remain private and await review.`
+      );
+      await refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Repository dataset import failed.");
+    } finally {
+      setImportingRepository(false);
+    }
+  }
+
   async function publishObject(object: StorageObject) {
     const source = `incoming/${datasetGroup}/${object.name}`;
     const destination = `published/${datasetGroup}/${object.name}`;
@@ -229,8 +282,27 @@ export default function DatasetStorageWorkbench() {
     setError("");
     setNotice("");
     const { error: moveError } = await supabase.storage.from(BUCKET).move(source, destination);
-    if (moveError) setError(`Could not publish ${object.name}: ${moveError.message}`);
-    else setNotice("Object moved to the read-only published area. This is a storage publication step, not scientific approval.");
+    if (moveError) {
+      setError(`Could not publish ${object.name}: ${moveError.message}`);
+    } else {
+      try {
+        const result = await postStorageApi("/api/v1/dataset-storage/publish", {
+          source_path: source,
+          destination_path: destination,
+        });
+        const registryNote = result.registry_updated === true
+          ? " Registry updated; scientific review remains pending."
+          : " No registry row existed for this older object.";
+        setNotice(`Object moved to the read-only published area.${registryNote} Publication is not scientific approval.`);
+      } catch (reason) {
+        const rollback = await supabase.storage.from(BUCKET).move(destination, source);
+        setError(
+          reason instanceof Error
+            ? `Registry update failed: ${reason.message}${rollback.error ? " Storage rollback also failed; inspect the published list." : " The object was returned to private intake."}`
+            : "Registry update failed; the object was returned to private intake."
+        );
+      }
+    }
     setBusyPath(null);
     await refresh();
   }
@@ -241,8 +313,16 @@ export default function DatasetStorageWorkbench() {
     setBusyPath(path);
     setError("");
     const { error: removeError } = await supabase.storage.from(BUCKET).remove([path]);
-    if (removeError) setError(`Could not delete ${object.name}: ${removeError.message}`);
-    else setNotice("Private intake object deleted.");
+    if (removeError) {
+      setError(`Could not delete ${object.name}: ${removeError.message}`);
+    } else {
+      try {
+        await postStorageApi("/api/v1/dataset-storage/delete", { object_path: path });
+        setNotice("Private intake object and registry record deleted.");
+      } catch (reason) {
+        setError(reason instanceof Error ? `Object deleted, but registry cleanup failed: ${reason.message}` : "Object deleted, but registry cleanup failed.");
+      }
+    }
     setBusyPath(null);
     await refresh();
   }
@@ -267,9 +347,11 @@ export default function DatasetStorageWorkbench() {
           <p className="data-storage-help">Maximum 45 MB per file on the current Free plan. Supported formats: GeoJSON, JSON, CSV, GeoTIFF, GeoPackage, Parquet and ZIP. Files are SHA-256 hashed before upload.</p>
           {files.length > 0 && <div className="data-storage-selection">{files.map(file => <div key={`${file.name}-${file.size}`}><span>{file.name}</span><span>{formatBytes(file.size)}</span></div>)}</div>}
           <div className="data-storage-actions">
-            <button type="button" className="button button--primary" onClick={uploadSelected} disabled={!files.length || uploading}><FileUp size={15}/>{uploading ? "Uploading…" : `Upload ${files.length || ""} file${files.length === 1 ? "" : "s"}`}</button>
+            <button type="button" className="button button--primary" onClick={uploadSelected} disabled={!files.length || uploading || importingRepository}><FileUp size={15}/>{uploading ? "Uploading…" : `Upload ${files.length || ""} file${files.length === 1 ? "" : "s"}`}</button>
+            <button type="button" className="button button--secondary" onClick={() => void importRepositoryAssets()} disabled={importingRepository || uploading}><CloudDownload size={15}/>{importingRepository ? "Importing repository data…" : "Import prepared repository datasets"}</button>
             <button type="button" className="button button--secondary" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15}/>{loading ? "Refreshing…" : "Refresh files"}</button>
           </div>
+          <p className="data-storage-help">Repository import copies the compact, version-pinned boundary and indicator files into private intake. It does not publish files or approve scientific use.</p>
           {uploading && <div className="data-storage-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}><span style={{ width: `${uploadProgress}%` }}/><small>{uploadProgress}% uploaded</small></div>}
         </div>
         {error && <div className="data-storage-message data-storage-message--error" role="alert"><AlertCircle size={16}/><span>{error}</span></div>}
