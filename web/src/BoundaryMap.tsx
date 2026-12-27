@@ -27,6 +27,13 @@ type ScreeningPayload = {
   records: ScreeningRecord[];
   limitations: string[];
 };
+type IntegratedPayload = {
+  record_type: "blantyre_planning_area_integrated_dataset";
+  area_count: number;
+  area_id_field: string;
+  records: ScreeningRecord[];
+  limitations: string[];
+};
 
 type OSMGeometry = { type: string; coordinates: unknown };
 type OSMFeature = { type: "Feature"; properties: Record<string, unknown>; geometry: OSMGeometry };
@@ -145,6 +152,11 @@ type MetricKey =
   | "lst_mean_celsius"
   | "population_estimate_people"
   | "population_weighted_lst_celsius"
+  | "population_density_people_per_km2"
+  | "osm_mapped_building_footprint_fraction"
+  | "osm_mapped_road_length_km_per_km2"
+  | "osm_mapped_building_count_per_km2"
+  | "osm_mapped_amenity_count_per_km2"
   | "ndvi_mean"
   | "landcover_10" | "landcover_20" | "landcover_30" | "landcover_40"
   | "landcover_50" | "landcover_60" | "landcover_70" | "landcover_80"
@@ -155,6 +167,11 @@ const METRICS: { value: MetricKey; label: string }[] = [
   { value: "lst_mean_celsius", label: "Mean surface temperature" },
   { value: "population_estimate_people", label: "Modelled population" },
   { value: "population_weighted_lst_celsius", label: "Population-weighted LST" },
+  { value: "population_density_people_per_km2", label: "WorldPop population density" },
+  { value: "osm_mapped_building_footprint_fraction", label: "OSM mapped building footprint (%)" },
+  { value: "osm_mapped_building_count_per_km2", label: "OSM mapped buildings per km²" },
+  { value: "osm_mapped_road_length_km_per_km2", label: "OSM mapped road length (km/km²)" },
+  { value: "osm_mapped_amenity_count_per_km2", label: "OSM mapped amenities per km²" },
   { value: "ndvi_mean", label: "Sentinel-2 vegetation greenness (NDVI)" },
   { value: "landcover_10", label: "WorldCover · Tree cover (%)" },
   { value: "landcover_20", label: "WorldCover · Shrubland (%)" },
@@ -168,6 +185,14 @@ const METRICS: { value: MetricKey; label: string }[] = [
   { value: "landcover_95", label: "WorldCover · Mangroves (%)" },
   { value: "landcover_100", label: "WorldCover · Moss and lichen (%)" },
 ];
+const INTEGRATED_METRIC_FIELDS: Partial<Record<MetricKey, string>> = {
+  population_estimate_people: "worldpop_population_estimate_people",
+  population_density_people_per_km2: "worldpop_population_density_people_per_km2",
+  osm_mapped_building_footprint_fraction: "osm_mapped_building_footprint_fraction",
+  osm_mapped_road_length_km_per_km2: "osm_mapped_road_length_km_per_km2",
+  osm_mapped_building_count_per_km2: "osm_mapped_building_count_per_km2",
+  osm_mapped_amenity_count_per_km2: "osm_mapped_amenity_count_per_km2",
+};
 const COLORS = ["#dbeafe", "#bfdbfe", "#93c5fd", "#60a5fa", "#2563eb"];
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const WIDTH = 720;
@@ -294,7 +319,13 @@ function geometryPath(geometry: BoundaryGeometry, bounds: [number, number, numbe
 
 function displayValue(value: number, metric: MetricKey): string {
   const formatted = new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(value);
-  if (metric.startsWith("landcover_")) return `${formatted}%`;
+  if (metric.startsWith("landcover_") || metric.endsWith("_fraction")) {
+    const fraction = metric.endsWith("_fraction") ? value * 100 : value;
+    return `${new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(fraction)}%`;
+  }
+  if (metric === "population_density_people_per_km2") return `${formatted} people/km²`;
+  if (metric === "osm_mapped_road_length_km_per_km2") return `${formatted} km/km²`;
+  if (metric.endsWith("_per_km2")) return `${formatted} per km²`;
   return metric === "lst_mean_celsius" || metric === "population_weighted_lst_celsius"
     ? `${formatted} °C`
     : formatted;
@@ -303,6 +334,7 @@ function displayValue(value: number, metric: MetricKey): string {
 export default function BoundaryMap({ initialMetric = "boundary" }: { initialMetric?: MetricKey }) {
   const [boundary, setBoundary] = useState<BoundaryPayload | null>(null);
   const [screening, setScreening] = useState<ScreeningPayload | null>(null);
+  const [integrated, setIntegrated] = useState<IntegratedPayload | null>(null);
   const [osm, setOsm] = useState<OSMPayload | null>(null);
   const [vegetation, setVegetation] = useState<VegetationPayload | null>(null);
   const [, setVegetationMessage] = useState("Sentinel-2 vegetation summary is not published.");
@@ -321,6 +353,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     setBoundaryLoading(true);
     setBoundary(null);
     setScreening(null);
+    setIntegrated(null);
     setVegetation(null);
     setLandCover(null);
     fetch(`${API_BASE}/api/v1/boundary`)
@@ -331,6 +364,33 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       .then(payload => { if (active) setBoundary(validateBoundaryPayload(payload)); })
       .catch(() => { if (active) setFailed(true); })
       .finally(() => { if (active) setBoundaryLoading(false); });
+    fetch(`${API_BASE}/api/v1/integrated-dataset`)
+      .then(async response => {
+        if (!response.ok) throw new Error("Integrated indicator dataset is unavailable.");
+        return response.json() as Promise<unknown>;
+      })
+      .then(value => {
+        if (!active || typeof value !== "object" || value === null || Array.isArray(value)) return;
+        const payload = value as Record<string, unknown>;
+        if (payload.record_type !== "blantyre_planning_area_integrated_dataset" ||
+          typeof payload.area_id_field !== "string" || payload.area_id_field !== "ID_" ||
+          !Array.isArray(payload.records) || payload.area_count !== payload.records.length) {
+          throw new Error("Integrated indicator dataset failed validation.");
+        }
+        const ids = payload.records.map((row, index) => {
+          if (typeof row !== "object" || row === null || Array.isArray(row)) {
+            throw new Error(`Integrated indicator record ${index + 1} is invalid.`);
+          }
+          const id = (row as Record<string, unknown>).ID_;
+          if (typeof id !== "string" || !id.trim()) {
+            throw new Error(`Integrated indicator record ${index + 1} has no planning-area ID.`);
+          }
+          return id;
+        });
+        if (new Set(ids).size !== ids.length) throw new Error("Integrated indicator dataset has duplicate area IDs.");
+        setIntegrated(payload as unknown as IntegratedPayload);
+      })
+      .catch(() => { if (active) setIntegrated(null); });
     fetch(`${API_BASE}/api/v1/vegetation-indicators`)
       .then(async response => {
         if (response.status === 503) {
@@ -457,17 +517,21 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
 
   const recordsByArea = useMemo(() => {
     const records = new globalThis.Map<string, ScreeningRecord>();
-    for (const record of screening?.records ?? []) {
-      const identifier = record[screening?.area_id_field ?? ""];
+    for (const record of integrated?.records ?? []) {
+      const identifier = record[integrated?.area_id_field ?? "ID_"];
       if (typeof identifier === "string") records.set(identifier, record);
     }
+    for (const record of screening?.records ?? []) {
+      const identifier = record[screening?.area_id_field ?? ""];
+      if (typeof identifier === "string") records.set(identifier, { ...records.get(identifier), ...record });
+    }
     return records;
-  }, [screening]);
+  }, [integrated, screening]);
 
   const features = useMemo(() => {
     if (!boundary?.geojson || !boundary.bounds_wgs84) return [];
     return boundary.geojson.features.map(feature => {
-      const areaId = sourceValue(feature.properties, screening?.area_id_field ?? "ID_");
+      const areaId = sourceValue(feature.properties, screening?.area_id_field ?? integrated?.area_id_field ?? "ID_");
       const record = areaId ? recordsByArea.get(areaId) : undefined;
       const vegetationAreaIdField = vegetation?.area_id_field;
       const vegetationAreaId = vegetationAreaIdField ? sourceValue(feature.properties, vegetationAreaIdField) : null;
@@ -477,7 +541,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       const landCoverRecord = landCoverAreaId ? landCover?.records.find(row => row[landCoverAreaIdField!] === landCoverAreaId) : undefined;
       const classCode = metric.startsWith("landcover_") ? metric.slice("landcover_".length) : null;
       const fraction = classCode ? landCoverRecord?.class_fraction?.[classCode] : null;
-      const rawValue = metric === "boundary" ? null : metric === "ndvi_mean" ? vegetationRecord?.ndvi_mean : classCode ? (typeof fraction === "number" ? fraction * 100 : null) : record?.[metric];
+      const integratedField = INTEGRATED_METRIC_FIELDS[metric];
+      const rawValue = metric === "boundary" ? null : metric === "ndvi_mean" ? vegetationRecord?.ndvi_mean : classCode ? (typeof fraction === "number" ? fraction * 100 : null) : record?.[integratedField ?? metric];
       const value = typeof rawValue === "number" && Number.isFinite(rawValue)
         ? rawValue
         : null;
@@ -489,14 +554,14 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         name: sourceValue(feature.properties, "TA_NAME") ?? sourceValue(feature.properties, "NAME1_"),
       };
     });
-  }, [boundary, metric, recordsByArea, screening, vegetation, landCover]);
+  }, [boundary, metric, recordsByArea, screening, integrated, vegetation, landCover]);
 
   const validValues = features.flatMap(feature => feature.value === null ? [] : [feature.value]);
   const minimum = validValues.length ? Math.min(...validValues) : null;
   const maximum = validValues.length ? Math.max(...validValues) : null;
   const available = boundary?.status === "available" && features.length > 0;
   const isLandCoverMetric = metric.startsWith("landcover_");
-  const metricSelected = metric !== "boundary" && (metric === "ndvi_mean" ? vegetation !== null : isLandCoverMetric ? landCover !== null : screening !== null);
+  const metricSelected = metric !== "boundary" && (metric === "ndvi_mean" ? vegetation !== null : isLandCoverMetric ? landCover !== null : INTEGRATED_METRIC_FIELDS[metric] ? integrated !== null : screening !== null);
   const metricActive = metricSelected && validValues.length > 0;
 
   function fillFor(value: number | null): string {
@@ -518,7 +583,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         {OSM_LAYERS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>
       {(screening || vegetation || landCover) && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
-        {METRICS.filter(option => option.value === "boundary" || (option.value === "ndvi_mean" ? vegetation !== null : option.value.startsWith("landcover_") ? landCover !== null : screening !== null)).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {METRICS.filter(option => option.value === "boundary" || (option.value === "ndvi_mean" ? vegetation !== null : option.value.startsWith("landcover_") ? landCover !== null : INTEGRATED_METRIC_FIELDS[option.value] ? integrated !== null : screening !== null)).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>}
       <button type="button" className="map-layer-pending" title="Reload boundary, satellite, land-cover and analytical indicators" onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Refresh layers</button>
     </div>
