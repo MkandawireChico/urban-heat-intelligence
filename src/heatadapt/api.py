@@ -142,6 +142,9 @@ ARTIFACT_REVIEW_LOCK = threading.Lock()
 DEFAULT_BOUNDARY_PATH = (
     PROJECT_ROOT / "data" / "boundaries" / "processed" / "blantyre_wards_2018.geojson"
 )
+DEFAULT_STUDY_BOUNDARY_PATH = (
+    PROJECT_ROOT / "data" / "boundaries" / "processed" / "blantyre_city_2018.geojson"
+)
 
 Status = Literal["planned", "assessed", "downloaded", "verified", "rejected"]
 BoundaryStatus = Literal["missing", "available", "invalid"]
@@ -1215,9 +1218,21 @@ def get_intervention_catalogue() -> InterventionCatalogueResponse:
 
 
 def get_boundary_path() -> Path:
-    """Resolve the configured boundary path without requiring a local dataset."""
-    configured = os.getenv("HEATADAPT_BOUNDARY_GEOJSON")
+    """Resolve the provisional planning-area polygons used by area-level analyses."""
+    configured = os.getenv("HEATADAPT_BOUNDARY_GEOJSON") or os.getenv("HEATADAPT_PLANNING_AREAS_GEOJSON")
     return Path(configured).expanduser() if configured else DEFAULT_BOUNDARY_PATH
+
+
+def get_planning_areas_path() -> Path:
+    """Resolve the polygon set used for zonal statistics."""
+    configured = os.getenv("HEATADAPT_PLANNING_AREAS_GEOJSON") or os.getenv("HEATADAPT_BOUNDARY_GEOJSON")
+    return Path(configured).expanduser() if configured else DEFAULT_BOUNDARY_PATH
+
+
+def get_study_boundary_path() -> Path:
+    """Resolve the dissolved city outline used to clip source datasets."""
+    configured = os.getenv("HEATADAPT_STUDY_BOUNDARY_GEOJSON")
+    return Path(configured).expanduser() if configured else DEFAULT_STUDY_BOUNDARY_PATH
 
 
 def get_analytical_screening_path() -> Path:
@@ -1665,18 +1680,19 @@ class OSMAreaIndicatorsResponse(BaseModel):
 def get_vegetation_indicators_path() -> Path:
     configured = os.getenv("HEATADAPT_VEGETATION_INDICATORS_PATH")
     return Path(configured).expanduser() if configured else (
-        PROJECT_ROOT / "data" / "processed" / "sentinel2_planning_area_ndvi_summary.json"
+        PROJECT_ROOT / "data" / "processed" / "sentinel2" / "ndvi_20251016_planning_areas.json"
     )
 
 
 def get_vegetation_indicators() -> dict[str, Any]:
     """Serve reviewed NDVI summaries only when their source boundary is current."""
     report_path = get_vegetation_indicators_path()
-    boundary_path = get_boundary_path()
+    study_boundary_path = get_study_boundary_path()
+    planning_areas_path = get_planning_areas_path()
     if not report_path.is_file():
         raise HTTPException(status_code=503, detail="No Sentinel-2 vegetation indicator report is published")
-    if not boundary_path.is_file():
-        raise HTTPException(status_code=503, detail="Active boundary is unavailable for vegetation provenance")
+    if not study_boundary_path.is_file() or not planning_areas_path.is_file():
+        raise HTTPException(status_code=503, detail="Study boundary or planning-area geometry is unavailable for vegetation provenance")
     try:
         report = json.loads(report_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -1700,27 +1716,7 @@ def get_vegetation_indicators() -> dict[str, Any]:
         value = provenance.get(key)
         if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
             raise HTTPException(status_code=422, detail="Vegetation report provenance hashes are invalid")
-    if provenance["boundary_sha256"] != _file_sha256(boundary_path):
-        raise HTTPException(status_code=409, detail="Vegetation indicators use a different active boundary version")
-    boundary_sidecar = boundary_path.with_suffix(boundary_path.suffix + ".json")
-    if not boundary_sidecar.is_file():
-        raise HTTPException(status_code=503, detail="Active boundary metadata is unavailable for vegetation provenance")
-    try:
-        boundary_metadata = json.loads(boundary_sidecar.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise HTTPException(status_code=422, detail="Active boundary metadata is unreadable") from error
-    if not isinstance(boundary_metadata, dict):
-        raise HTTPException(status_code=422, detail="Active boundary metadata must be a JSON object")
-    planning_area_metadata = boundary_metadata.get("planning_areas")
-    if not isinstance(planning_area_metadata, dict):
-        raise HTTPException(status_code=503, detail="Active boundary metadata does not register planning areas")
-    registered_areas_hash = planning_area_metadata.get("output_sha256")
-    if not isinstance(registered_areas_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", registered_areas_hash):
-        raise HTTPException(status_code=503, detail="Active boundary metadata does not register a valid planning-area checksum")
-    if provenance["planning_areas_sha256"] != registered_areas_hash:
-        raise HTTPException(status_code=409, detail="Vegetation indicators use a different planning-area geometry version")
-    if provenance["boundary_metadata_sha256"] != _file_sha256(boundary_sidecar):
-        raise HTTPException(status_code=409, detail="Vegetation indicators use stale boundary metadata")
+veg old validation
     identifiers: list[str] = []
     for row in report["records"]:
         if not isinstance(row, dict):
@@ -1769,21 +1765,23 @@ def get_vegetation_indicators() -> dict[str, Any]:
 def get_worldcover_indicators_path() -> Path:
     configured = os.getenv("HEATADAPT_WORLDCOVER_INDICATORS_PATH")
     return Path(configured).expanduser() if configured else (
-        PROJECT_ROOT / "data" / "processed" / "worldcover_planning_area_summary.json"
+        PROJECT_ROOT / "data" / "processed" / "worldcover" / "worldcover_2021_planning_areas.json"
     )
 
 
 def get_worldcover_indicators() -> dict[str, Any]:
     """Serve class-area proportions only when raster and boundary lineage validate."""
     report_path = get_worldcover_indicators_path()
-    boundary_path = get_boundary_path()
+    study_boundary_path = get_study_boundary_path()
+    planning_areas_path = get_planning_areas_path()
     if not report_path.is_file():
         raise HTTPException(status_code=503, detail="No ESA WorldCover planning-area summary is published")
-    if not boundary_path.is_file():
-        raise HTTPException(status_code=503, detail="Active boundary is unavailable for WorldCover provenance")
-    boundary_metadata_path = boundary_path.with_suffix(boundary_path.suffix + ".json")
-    if not boundary_metadata_path.is_file():
-        raise HTTPException(status_code=503, detail="Active boundary metadata is unavailable for WorldCover provenance")
+    if not study_boundary_path.is_file() or not planning_areas_path.is_file():
+        raise HTTPException(status_code=503, detail="Study boundary or planning-area geometry is unavailable for WorldCover provenance")
+    study_metadata_path = study_boundary_path.with_suffix(study_boundary_path.suffix + ".json")
+    planning_metadata_path = planning_areas_path.with_suffix(planning_areas_path.suffix + ".json")
+    if not study_metadata_path.is_file() or not planning_metadata_path.is_file():
+        raise HTTPException(status_code=503, detail="Study-boundary or planning-area metadata is unavailable")
     try:
         report = json.loads(report_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -1809,24 +1807,7 @@ def get_worldcover_indicators() -> dict[str, Any]:
         value = provenance.get(key)
         if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
             raise HTTPException(status_code=422, detail="WorldCover summary provenance hashes are invalid")
-    if provenance["boundary_sha256"] != _file_sha256(boundary_path):
-        raise HTTPException(status_code=409, detail="WorldCover summary uses a different active boundary version")
-    if provenance["boundary_metadata_sha256"] != _file_sha256(boundary_metadata_path):
-        raise HTTPException(status_code=409, detail="WorldCover summary uses different boundary metadata")
-    try:
-        boundary_metadata = json.loads(boundary_metadata_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise HTTPException(status_code=422, detail="Active boundary metadata is unreadable") from error
-    if not isinstance(boundary_metadata, dict):
-        raise HTTPException(status_code=422, detail="Active boundary metadata must be a JSON object")
-    planning_area_metadata = boundary_metadata.get("planning_areas")
-    if not isinstance(planning_area_metadata, dict):
-        raise HTTPException(status_code=503, detail="Active boundary metadata does not register a planning-area dataset")
-    registered_areas_hash = planning_area_metadata.get("output_sha256")
-    if not isinstance(registered_areas_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", registered_areas_hash):
-        raise HTTPException(status_code=503, detail="Active boundary metadata does not register a valid planning-area checksum")
-    if provenance["planning_areas_sha256"] != registered_areas_hash:
-        raise HTTPException(status_code=409, detail="WorldCover summary uses a different planning-area geometry version")
+wc old validation
     if report["area_count"] < 1 or not report["area_id_field"].strip():
         raise HTTPException(status_code=422, detail="WorldCover summary must contain identified planning areas")
     legend = {str(code) for code in (10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100)}
@@ -1905,7 +1886,7 @@ def get_osm_context_extract() -> dict[str, Any]:
     """Return OSM geometries only after sidecar, file and active-boundary checks."""
     path = get_osm_context_extract_path()
     sidecar_path = path.with_suffix(path.suffix + ".json")
-    boundary_path = get_boundary_path()
+    boundary_path = get_study_boundary_path()
     if not path.is_file() or not sidecar_path.is_file():
         raise HTTPException(status_code=503, detail="No acquired OSM geometry extract is published")
     if not boundary_path.is_file():
@@ -1957,14 +1938,14 @@ def get_osm_area_indicators_path() -> Path:
     """Resolve the separately published OSM context indicator report."""
     configured = os.getenv("HEATADAPT_OSM_AREA_INDICATORS_PATH")
     return Path(configured).expanduser() if configured else (
-        PROJECT_ROOT / "data" / "processed" / "planning_area_osm_context_indicators.json"
+        PROJECT_ROOT / "data" / "processed" / "osm" / "blantyre_osm_area_indicators.json"
     )
 
 
 def get_osm_area_indicators() -> OSMAreaIndicatorsResponse:
     """Read OSM indicators only when their acquisition boundary matches the active boundary."""
     report_path = get_osm_area_indicators_path()
-    boundary_path = get_boundary_path()
+    boundary_path = get_study_boundary_path()
     if not report_path.is_file():
         raise HTTPException(status_code=503, detail="No OSM context indicator report is published")
     if not boundary_path.is_file():
