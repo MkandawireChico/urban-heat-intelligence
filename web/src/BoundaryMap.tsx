@@ -518,6 +518,12 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     return () => { active = false; };
   }, [retryKey]);
 
+  useEffect(() => {
+    if (metric === "lst_mean_celsius" && screening === null && vegetation !== null) {
+      setMetric("ndvi_mean");
+    }
+  }, [metric, screening, vegetation]);
+
   const recordsByArea = useMemo(() => {
     const records = new globalThis.Map<string, ScreeningRecord>();
     for (const record of integrated?.records ?? []) {
@@ -643,6 +649,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     </div>
     {osmLayer !== "none" && <p className="map-indicator-caveat">© OpenStreetMap contributors · ODbL.</p>}
     {metric.startsWith("osm_") && <p className="map-indicator-caveat">OpenStreetMap coverage and positional accuracy are unknown. These values describe mapped features, not complete counts of real-world buildings, roads or services.</p>}
+    {initialMetric === "lst_mean_celsius" && screening === null && metric === "ndvi_mean" && <p className="map-indicator-caveat">The Landsat surface-temperature layer is withheld because available scenes do not meet the citywide spatial-coverage requirement. This map shows vegetation context, not heat measurements.</p>}
     {metric.startsWith("worldpop_") && <p className="map-indicator-caveat">WorldPop values are modelled population estimates for 2024. Valid-pixel coverage varies by planning area. Review coverage before comparing areas.</p>}
     {vegetation && <p className="map-indicator-caveat"><a href={`${API_BASE}/api/v1/vegetation-indicators.csv`}>Download Sentinel-2 NDVI planning-area statistics (CSV)</a></p>}
     {landCover && <p className="map-indicator-caveat"><a href={`${API_BASE}/api/v1/worldcover-indicators.csv`}>Download all planning-area class proportions (CSV)</a></p>}
