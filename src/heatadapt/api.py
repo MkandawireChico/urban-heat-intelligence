@@ -68,12 +68,12 @@ from heatadapt.artifact_intake import (
     validate_dataset_profile,
 )
 from heatadapt.catalogue import load_catalogue
-from heatadapt.dataset_storage import import_repository_dataset_assets
 from heatadapt.data_quality import (
     UnifiedAssessmentError,
     assess_metadata,
     compile_unified_assessment,
 )
+from heatadapt.dataset_storage import import_repository_dataset_assets
 from heatadapt.decision_log import (
     DecisionConflictError,
     DecisionRecordError,
