@@ -24,7 +24,7 @@ class FakeResponse:
 
 
 def test_repository_manifest_is_pinned_and_contains_only_compact_products() -> None:
-    assert dataset_storage.REPOSITORY_COMMIT == "afc2971"
+    assert dataset_storage.REPOSITORY_COMMIT == "afc297172db9f45dfca17068b1658598cd17547f"
     assert len(dataset_storage.REPOSITORY_DATASETS) == 17
     assert all(path.startswith("data/") for path, _ in dataset_storage.REPOSITORY_DATASETS)
     assert all(
@@ -78,7 +78,7 @@ def test_import_uploads_to_private_intake_and_registers_provenance(
     assert all(record["visibility"] == "private" for record in registered)
     assert all(record["review_status"] == "review_required" for record in registered)
     assert all(str(record["object_path"]).startswith("incoming/") for record in registered)
-    assert all(record["metadata"]["source_commit"] == "afc2971" for record in registered)
+    assert all(record["metadata"]["source_commit"] == "afc297172db9f45dfca17068b1658598cd17547f" for record in registered)
     assert all(record["metadata"]["source_path"] for record in registered)
 
 
