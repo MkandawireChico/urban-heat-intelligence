@@ -157,7 +157,7 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
         return response.json() as Promise<unknown>;
       })
       .then(data => { if (active) setPayload(validateReadinessPayload(data)); })
-      .catch(reason => {
+      .catch(() => {
         if (active) {
           setFailed(true);
           setError("The source register is temporarily unavailable. Please try again.");
@@ -285,7 +285,7 @@ function Dashboard() {
         return response.json() as Promise<unknown>;
       })
       .then(data => { if (active) setScreening(validateDashboardScreening(data)); })
-      .catch(reason => {
+      .catch(() => {
         if (active) setScreeningError("The analytical report could not be loaded. Please try again.");
       })
       .finally(() => { if (active) setScreeningLoading(false); });
