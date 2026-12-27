@@ -319,6 +319,14 @@ def update_records_atomically(updates: list[dict[str, Any]]) -> None:
 def register_dataset_asset(record: dict[str, Any]) -> str:
     """Insert or refresh a private, provenance-linked dataset asset record."""
     with _connect() as connection:
+        connection.execute(
+            """UPDATE uhi.dataset_registry
+               SET is_current = false, updated_at = now()
+               WHERE dataset_key = %s
+                 AND is_current = true
+                 AND version <> %s""",
+            (record["dataset_key"], record["version"]),
+        )
         row = connection.execute(
             """INSERT INTO uhi.dataset_registry (
                    dataset_key, version, title, theme, data_role, bucket_id,
@@ -348,6 +356,7 @@ def register_dataset_asset(record: dict[str, Any]) -> str:
                    media_type = EXCLUDED.media_type,
                    file_size_bytes = EXCLUDED.file_size_bytes,
                    checksum_sha256 = EXCLUDED.checksum_sha256,
+                   is_current = EXCLUDED.is_current,
                    metadata = EXCLUDED.metadata,
                    updated_at = now()
                RETURNING dataset_id""",
