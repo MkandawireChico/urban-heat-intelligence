@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import os
+from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError
-from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from heatadapt.postgres_store import register_dataset_asset
 
 REPOSITORY = "MkandawireChico/urban-heat-intelligence"
 REPOSITORY_COMMIT = "afc2971"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 BUCKET_DEFAULT = "uhi-datasets"
 MAX_FILE_BYTES = 45 * 1024 * 1024
 MAX_TOTAL_BYTES = 20 * 1024 * 1024
@@ -88,20 +89,9 @@ def import_repository_dataset_assets(
 
     for source_path, group in REPOSITORY_DATASETS:
         filename = source_path.rsplit("/", 1)[-1]
-        source_url = (
-            f"https://raw.githubusercontent.com/{REPOSITORY}/"
-            f"{REPOSITORY_COMMIT}/{quote(source_path, safe='/')}"
-        )
         try:
-            source_request = Request(
-                source_url,
-                headers={
-                    "Accept": "application/octet-stream",
-                    "User-Agent": "Urban-Heat-Intelligence",
-                },
-            )
-            with urlopen(source_request, timeout=25) as response:
-                payload = response.read(MAX_FILE_BYTES + 1)
+            source_file = PROJECT_ROOT / source_path
+            payload = source_file.read_bytes()
             if not payload or len(payload) > MAX_FILE_BYTES:
                 raise ValueError("Source file is empty or exceeds the 45 MiB per-file limit")
             total_bytes += len(payload)
@@ -161,7 +151,6 @@ def import_repository_dataset_assets(
                         "source_repository": REPOSITORY,
                         "source_commit": REPOSITORY_COMMIT,
                         "source_path": source_path,
-                        "source_url": source_url,
                         "intake_group": group,
                         "sha256": digest,
                     },
