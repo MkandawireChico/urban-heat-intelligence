@@ -1241,3 +1241,7 @@ button,input,select,textarea{color:inherit}
 .data-storage-item-actions{flex:none;margin:0}
 .data-storage-item-actions .button{padding:6px 9px;font-size:9px}
 @media(max-width:640px){.data-storage-panel{padding:14px}.data-storage-item{align-items:flex-start;flex-direction:column}.data-storage-item-actions{width:100%}.data-storage-item-actions .button{flex:1;justify-content:center}.data-storage-heading h2{font-size:15px}}
+
+.data-storage-progress{position:relative;height:8px;margin:5px 0 8px;overflow:hidden;border-radius:20px;background:#e8f0fa}
+.data-storage-progress>span{display:block;height:100%;border-radius:20px;background:#3978c9;transition:width .2s ease}
+.data-storage-progress>small{display:block;margin-top:6px;color:#7188a5;font-size:9px}
