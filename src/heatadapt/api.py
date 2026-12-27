@@ -68,6 +68,7 @@ from heatadapt.artifact_intake import (
     validate_dataset_profile,
 )
 from heatadapt.catalogue import load_catalogue
+from heatadapt.dataset_storage import import_repository_dataset_assets
 from heatadapt.data_quality import (
     UnifiedAssessmentError,
     assess_metadata,
@@ -125,7 +126,13 @@ from heatadapt.monitoring_store import (
 from heatadapt.monitoring_verification import apply_observation_review
 from heatadapt.portfolio import PortfolioError, optimise_portfolios
 from heatadapt.portfolio_stress import PortfolioStressError, stress_test_portfolios
-from heatadapt.postgres_store import DatabaseConnectionError, check_database_connection
+from heatadapt.postgres_store import (
+    DatabaseConnectionError,
+    check_database_connection,
+    delete_private_dataset_asset,
+    publish_dataset_asset,
+    register_dataset_asset,
+)
 from heatadapt.scoring import compare_weight_scenarios
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -318,6 +325,75 @@ class DatasetResponse(BaseModel):
     intended_use: str
     limitations: str
     status: Status
+
+
+class DatasetStorageRegisterRequest(BaseModel):
+    """Metadata for one private object uploaded through the administrator workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    group: Literal[
+        "boundaries", "worldpop", "landsat", "sentinel2",
+        "worldcover", "osm", "integrated", "other"
+    ]
+    filename: str = Field(min_length=1, max_length=180, pattern=r"^[A-Za-z0-9._-]+$")
+    object_path: str = Field(min_length=1, max_length=300)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    media_type: str = Field(min_length=1, max_length=120)
+    file_size_bytes: int = Field(gt=0, le=45 * 1024 * 1024)
+
+    @model_validator(mode="after")
+    def validate_storage_object_path(self) -> DatasetStorageRegisterRequest:
+        expected = f"incoming/{self.group}/{self.sha256}-{self.filename}"
+        if self.object_path != expected:
+            raise ValueError("Object path must match the selected group, checksum and filename")
+        return self
+
+
+class DatasetStoragePublishRequest(BaseModel):
+    """A validated move from private intake to the public-read prefix."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_path: str = Field(min_length=1, max_length=300)
+    destination_path: str = Field(min_length=1, max_length=300)
+
+    @model_validator(mode="after")
+    def validate_publish_paths(self) -> DatasetStoragePublishRequest:
+        source = self.source_path.split("/")
+        destination = self.destination_path.split("/")
+        if (
+            len(source) != 3
+            or len(destination) != 3
+            or source[0] != "incoming"
+            or destination[0] != "published"
+            or source[1] != destination[1]
+            or source[2] != destination[2]
+            or not re.fullmatch(r"[0-9a-f]{64}-[A-Za-z0-9._-]{1,180}", source[2])
+        ):
+            raise ValueError("Source and destination must identify the same dataset object")
+        return self
+
+
+class DatasetStorageDeleteRequest(BaseModel):
+    """A request to remove one object from private intake."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    object_path: str = Field(min_length=1, max_length=300)
+
+    @field_validator("object_path")
+    @classmethod
+    def validate_private_intake_path(cls, value: str) -> str:
+        parts = value.split("/")
+        if (
+            len(parts) != 3
+            or parts[0] != "incoming"
+            or not re.fullmatch(r"[a-z0-9_-]+", parts[1])
+            or not re.fullmatch(r"[0-9a-f]{64}-[A-Za-z0-9._-]{1,180}", parts[2])
+        ):
+            raise ValueError("Only a valid private intake object path is accepted")
+        return value
 
 
 class SourceProvenanceEntry(BaseModel):
@@ -2672,6 +2748,107 @@ def project() -> ProjectResponse:
 def datasets() -> list[DatasetResponse]:
     """Return the source catalogue, including limitations and acquisition status."""
     return get_catalogue()
+
+
+@app.post("/api/v1/dataset-storage/import-repository", tags=["data"])
+def import_repository_datasets(
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Copy the fixed allowlist of compact repository products into private intake."""
+    principal = _require_platform_admin(authorization)
+    assert authorization is not None
+    try:
+        return import_repository_dataset_assets(
+            authorization[7:].strip(),
+            created_by=str(principal["subject"]),
+        )
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Repository dataset import could not be completed; check storage and database connectivity.",
+        ) from error
+
+
+@app.post("/api/v1/dataset-storage/register", status_code=201, tags=["data"])
+def register_uploaded_dataset(
+    payload: DatasetStorageRegisterRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, str]:
+    """Register a browser-uploaded object as acquired and awaiting review."""
+    principal = _require_platform_admin(authorization)
+    bucket = os.getenv("HEATADAPT_STORAGE_BUCKET", "uhi-datasets")
+    try:
+        dataset_id = register_dataset_asset(
+            {
+                "dataset_key": f"{payload.group}:{payload.filename}",
+                "version": f"sha256:{payload.sha256}",
+                "title": payload.filename,
+                "theme": payload.group,
+                "data_role": "processed",
+                "bucket_id": bucket,
+                "object_path": payload.object_path,
+                "media_type": payload.media_type,
+                "file_size_bytes": payload.file_size_bytes,
+                "checksum_sha256": payload.sha256,
+                "lifecycle_status": "acquired",
+                "review_status": "review_required",
+                "visibility": "private",
+                "is_current": True,
+                "created_by": str(principal["subject"]),
+                "metadata": {
+                    "upload_method": "administrator_browser_upload",
+                    "original_filename": payload.filename,
+                    "intake_group": payload.group,
+                    "sha256": payload.sha256,
+                },
+            }
+        )
+    except Exception as error:
+        raise HTTPException(
+            status_code=503, detail="Dataset metadata could not be registered"
+        ) from error
+    return {"dataset_id": dataset_id, "status": "review_required"}
+
+
+@app.post("/api/v1/dataset-storage/publish", tags=["data"])
+def publish_dataset_storage_object(
+    payload: DatasetStoragePublishRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Record publication access separately from scientific approval."""
+    _require_platform_admin(authorization)
+    bucket = os.getenv("HEATADAPT_STORAGE_BUCKET", "uhi-datasets")
+    try:
+        dataset_id = publish_dataset_asset(
+            bucket, payload.source_path, payload.destination_path
+        )
+    except Exception as error:
+        raise HTTPException(
+            status_code=503, detail="Dataset publication metadata could not be updated"
+        ) from error
+    return {
+        "published": True,
+        "registry_updated": dataset_id is not None,
+        "dataset_id": dataset_id,
+        "scientific_review_status": "review_required" if dataset_id else None,
+    }
+
+
+@app.post("/api/v1/dataset-storage/delete", tags=["data"])
+def delete_dataset_storage_metadata(
+    payload: DatasetStorageDeleteRequest,
+    authorization: Annotated[str | None, Header()] = None,
+) -> dict[str, Any]:
+    """Remove a private intake registry row after its Storage object is deleted."""
+    _require_platform_admin(authorization)
+    bucket = os.getenv("HEATADAPT_STORAGE_BUCKET", "uhi-datasets")
+    try:
+        dataset_id = delete_private_dataset_asset(bucket, payload.object_path)
+    except Exception as error:
+        raise HTTPException(
+            status_code=503, detail="Dataset intake metadata could not be deleted"
+        ) from error
+    return {"deleted": True, "registry_updated": dataset_id is not None}
 
 
 @app.get("/api/v1/source-provenance", response_model=SourceProvenanceResponse, tags=["data"])
