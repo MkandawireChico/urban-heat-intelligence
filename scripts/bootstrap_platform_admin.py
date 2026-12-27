@@ -3,6 +3,7 @@
 Run only from a trusted operator workstation after applying the governance
 migration and configuring the server-only Supabase and PostgreSQL credentials.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,7 +23,9 @@ from heatadapt.admin_governance_store import (
 )
 
 
-def _admin_request(method: str, path: str, secret: str, base_url: str, payload: dict[str, Any] | None = None) -> Any:
+def _admin_request(
+    method: str, path: str, secret: str, base_url: str, payload: dict[str, Any] | None = None
+) -> Any:
     body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode("utf-8")
     request = Request(
         f"{base_url}/auth/v1/admin/{path.lstrip('/')}",
@@ -40,9 +43,13 @@ def _admin_request(method: str, path: str, secret: str, base_url: str, payload: 
             raw = response.read()
             return json.loads(raw.decode("utf-8")) if raw else {}
     except HTTPError as error:
-        raise RuntimeError(f"Supabase Auth Admin API rejected the bootstrap request (HTTP {error.code})") from error
+        raise RuntimeError(
+            f"Supabase Auth Admin API rejected the bootstrap request (HTTP {error.code})"
+        ) from error
     except (URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise RuntimeError("Supabase Auth Admin API is unavailable or returned invalid data") from error
+        raise RuntimeError(
+            "Supabase Auth Admin API is unavailable or returned invalid data"
+        ) from error
 
 
 def _all_users(secret: str, base_url: str) -> list[dict[str, Any]]:
@@ -59,10 +66,16 @@ def _all_users(secret: str, base_url: str) -> list[dict[str, Any]]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Provision the first platform administrator exactly once.")
+    parser = argparse.ArgumentParser(
+        description="Provision the first platform administrator exactly once."
+    )
     parser.add_argument("--user-id", required=True, help="Existing Supabase Auth user UUID")
-    parser.add_argument("--confirm-user-id", required=True, help="Repeat --user-id exactly to confirm the target")
-    parser.add_argument("--operator-reference", required=True, help="Change-ticket or approved operator reference")
+    parser.add_argument(
+        "--confirm-user-id", required=True, help="Repeat --user-id exactly to confirm the target"
+    )
+    parser.add_argument(
+        "--operator-reference", required=True, help="Change-ticket or approved operator reference"
+    )
     args = parser.parse_args()
 
     try:
@@ -74,14 +87,22 @@ def main() -> int:
     if not 3 <= len(args.operator_reference.strip()) <= 120:
         parser.error("--operator-reference must contain 3 to 120 characters")
 
-    project_url = os.getenv("HEATADAPT_SUPABASE_URL", "https://vkpurosmomfwuegsjfsz.supabase.co").rstrip("/")
+    project_url = os.getenv(
+        "HEATADAPT_SUPABASE_URL", "https://vkpurosmomfwuegsjfsz.supabase.co"
+    ).rstrip("/")
     secret = os.getenv("HEATADAPT_SUPABASE_SERVICE_ROLE_KEY", "")
     parsed = urlparse(project_url)
     if parsed.scheme != "https" or not parsed.netloc or not secret:
-        print("Missing valid HEATADAPT_SUPABASE_URL or server-only HEATADAPT_SUPABASE_SERVICE_ROLE_KEY.", file=sys.stderr)
+        print(
+            "Missing valid HEATADAPT_SUPABASE_URL or server-only HEATADAPT_SUPABASE_SERVICE_ROLE_KEY.",
+            file=sys.stderr,
+        )
         return 2
     if os.getenv("UHI_ENABLE_PERSISTENCE", "").lower() != "true" or not os.getenv("DATABASE_URL"):
-        print("PostgreSQL persistence is not enabled. Set DATABASE_URL and UHI_ENABLE_PERSISTENCE=true.", file=sys.stderr)
+        print(
+            "PostgreSQL persistence is not enabled. Set DATABASE_URL and UHI_ENABLE_PERSISTENCE=true.",
+            file=sys.stderr,
+        )
         return 2
 
     try:
@@ -120,7 +141,12 @@ def main() -> int:
                 f"users/{target_id}",
                 secret,
                 project_url,
-                {"app_metadata": {**metadata, "heatadapt_roles": sorted(set(current_roles) | {"platform_admin"})}},
+                {
+                    "app_metadata": {
+                        **metadata,
+                        "heatadapt_roles": sorted(set(current_roles) | {"platform_admin"}),
+                    }
+                },
             )
 
         result = bootstrap_first_platform_admin(

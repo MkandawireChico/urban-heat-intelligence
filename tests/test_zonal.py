@@ -174,9 +174,7 @@ def test_worldpop_population_aggregation_rejects_mismatched_sidecar_hash(tmp_pat
     )
 
     with pytest.raises(ValueError, match="sidecar checksum"):
-        summarise_worldpop_population_by_area(
-            raster, areas, "ward_code", metadata_path=sidecar
-        )
+        summarise_worldpop_population_by_area(raster, areas, "ward_code", metadata_path=sidecar)
 
 
 def test_worldpop_population_aggregation_accepts_flat_sidecar(tmp_path):
@@ -192,15 +190,17 @@ def test_worldpop_population_aggregation_accepts_flat_sidecar(tmp_path):
     sidecar = tmp_path / "worldpop.tif.json"
     _write_worldpop_raster(raster, [[10, 0], [5, -99999]])
     sidecar.write_text(
-        json.dumps({
-            "file_sha256": hashlib.sha256(raster.read_bytes()).hexdigest(),
-            "data_year": 2024,
-            "nominal_resolution": "3 arc-seconds (~100 m at the equator)",
-            "population_layer": "constrained population count",
-            "provider": "WorldPop",
-            "release": "R2025A",
-            "dataset_id": "worldpop-malawi-2024",
-        }),
+        json.dumps(
+            {
+                "file_sha256": hashlib.sha256(raster.read_bytes()).hexdigest(),
+                "data_year": 2024,
+                "nominal_resolution": "3 arc-seconds (~100 m at the equator)",
+                "population_layer": "constrained population count",
+                "provider": "WorldPop",
+                "release": "R2025A",
+                "dataset_id": "worldpop-malawi-2024",
+            }
+        ),
         encoding="utf-8",
     )
     areas = gpd.GeoDataFrame(

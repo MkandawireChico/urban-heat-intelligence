@@ -43,17 +43,19 @@ def _write_scene_metadata(scene):
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         }
     (scene / "scene_metadata.json").write_text(
-        json.dumps({
-            "record_type": "landsat_scene_asset_download",
-            "scene": {
-                "item_id": scene.name,
-                "acquired_at": "2025-10-15T07:40:00Z",
-                "platform": "landsat-8",
-                "cloud_cover_percent": 8.2,
-                "processing_level": "L2SP",
-            },
-            "assets": records,
-        }),
+        json.dumps(
+            {
+                "record_type": "landsat_scene_asset_download",
+                "scene": {
+                    "item_id": scene.name,
+                    "acquired_at": "2025-10-15T07:40:00Z",
+                    "platform": "landsat-8",
+                    "cloud_cover_percent": 8.2,
+                    "processing_level": "L2SP",
+                },
+                "assets": records,
+            }
+        ),
         encoding="utf-8",
     )
 
@@ -146,7 +148,6 @@ def test_processing_rejects_non_positive_uncertainty_threshold(tmp_path):
             tmp_path / "lst.tif",
             maximum_uncertainty_kelvin=0,
         )
-
 
 
 def test_processing_rejects_asset_bytes_not_matching_download_manifest(tmp_path):

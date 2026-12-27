@@ -3,6 +3,7 @@
 Only explicit, defensible pairwise comparisons are emitted. No composite score,
 normalisation, ranking, imputation or causal interpretation is performed.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,7 +38,8 @@ def _indicator(profile: dict[str, Any], indicator_id: str) -> dict[str, Any]:
     if not isinstance(indicators, list):
         raise IndicatorComparisonError("Profile has no indicator catalogue")
     matches = [
-        item for item in indicators
+        item
+        for item in indicators
         if isinstance(item, dict) and item.get("indicator_id") == indicator_id
     ]
     if len(matches) != 1:
@@ -52,7 +54,8 @@ def _review_status(review: dict[str, Any], indicator_id: str) -> str:
     if not isinstance(items, list):
         raise IndicatorComparisonError("Review assessment has no indicator results")
     matches = [
-        item for item in items
+        item
+        for item in items
         if isinstance(item, dict) and item.get("indicator_id") == indicator_id
     ]
     if len(matches) != 1:
@@ -68,8 +71,13 @@ def _compatibility(
     blockers: list[str] = []
     caveats: list[str] = []
     exact_fields = (
-        "domain", "unit", "spatial_method", "boundary_version",
-        "construct_id", "spatial_resolution", "temporal_granularity",
+        "domain",
+        "unit",
+        "spatial_method",
+        "boundary_version",
+        "construct_id",
+        "spatial_resolution",
+        "temporal_granularity",
     )
     for field in exact_fields:
         if not left.get(field) or not right.get(field):
@@ -95,9 +103,7 @@ def _compatibility(
         if left.get("reference_period") == right.get("reference_period"):
             blockers.append("temporal-change comparison requires distinct reference periods")
     else:
-        raise IndicatorComparisonError(
-            "intent must be 'same_period' or 'temporal_change'"
-        )
+        raise IndicatorComparisonError("intent must be 'same_period' or 'temporal_change'")
     if left.get("source_id") != right.get("source_id"):
         caveats.append("Source identifiers differ; source-method equivalence needs review.")
     if left.get("source_version") != right.get("source_version"):
@@ -121,7 +127,10 @@ def compare_indicator_profiles(
     for profile in (left_profile, right_profile):
         if profile.get("record_type") != "multi_source_heat_vulnerability_profile":
             raise IndicatorComparisonError("Unsupported profile record type")
-    if left_review.get("record_type") != "indicator_review_assessment" or right_review.get("record_type") != "indicator_review_assessment":
+    if (
+        left_review.get("record_type") != "indicator_review_assessment"
+        or right_review.get("record_type") != "indicator_review_assessment"
+    ):
         raise IndicatorComparisonError("Review inputs must be indicator review assessment outputs")
     if left_review.get("profile_sha256") != _sha256(left_raw):
         raise IndicatorComparisonError("Left review assessment is not bound to the left profile")
@@ -132,9 +141,13 @@ def compare_indicator_profiles(
     comparisons = request.get("comparisons")
     if not isinstance(comparisons, list) or not comparisons:
         raise IndicatorComparisonError("Request requires at least one comparison")
-    if left_profile.get("boundary", {}).get("sha256") != right_profile.get("boundary", {}).get("sha256"):
+    if left_profile.get("boundary", {}).get("sha256") != right_profile.get("boundary", {}).get(
+        "sha256"
+    ):
         raise IndicatorComparisonError("Profiles use different boundary files")
-    if left_profile.get("boundary", {}).get("id_field") != right_profile.get("boundary", {}).get("id_field"):
+    if left_profile.get("boundary", {}).get("id_field") != right_profile.get("boundary", {}).get(
+        "id_field"
+    ):
         raise IndicatorComparisonError("Profiles use different area ID fields")
     left_records = left_profile.get("records")
     right_records = right_profile.get("records")
@@ -181,20 +194,29 @@ def compare_indicator_profiles(
                 lvalue = left_by_id[area_id].get(left_id)
                 rvalue = right_by_id[area_id].get(right_id)
                 lstatus = left_by_id[area_id].get("indicator_statuses", {}).get(left_id, "missing")
-                rstatus = right_by_id[area_id].get("indicator_statuses", {}).get(right_id, "missing")
+                rstatus = (
+                    right_by_id[area_id].get("indicator_statuses", {}).get(right_id, "missing")
+                )
                 lcoverage = left_by_id[area_id].get("indicator_coverage", {}).get(left_id)
                 rcoverage = right_by_id[area_id].get("indicator_coverage", {}).get(right_id)
                 coverage_ok = (
-                    isinstance(lcoverage, (int, float)) and not isinstance(lcoverage, bool)
-                    and isinstance(rcoverage, (int, float)) and not isinstance(rcoverage, bool)
-                    and math.isfinite(lcoverage) and math.isfinite(rcoverage)
-                    and lcoverage >= minimum_coverage and rcoverage >= minimum_coverage
+                    isinstance(lcoverage, (int, float))
+                    and not isinstance(lcoverage, bool)
+                    and isinstance(rcoverage, (int, float))
+                    and not isinstance(rcoverage, bool)
+                    and math.isfinite(lcoverage)
+                    and math.isfinite(rcoverage)
+                    and lcoverage >= minimum_coverage
+                    and rcoverage >= minimum_coverage
                 )
                 valid_values = (
-                    lstatus == "observed" and rstatus == "observed"
-                    and isinstance(lvalue, (int, float)) and not isinstance(lvalue, bool)
+                    lstatus == "observed"
+                    and rstatus == "observed"
+                    and isinstance(lvalue, (int, float))
+                    and not isinstance(lvalue, bool)
                     and math.isfinite(lvalue)
-                    and isinstance(rvalue, (int, float)) and not isinstance(rvalue, bool)
+                    and isinstance(rvalue, (int, float))
+                    and not isinstance(rvalue, bool)
                     and math.isfinite(rvalue)
                 )
                 if not coverage_ok or not valid_values:
@@ -203,43 +225,49 @@ def compare_indicator_profiles(
                 else:
                     status = "compared"
                     delta = float(rvalue) - float(lvalue)
-                area_results.append({
-                    id_field: area_id,
-                    "left_value": lvalue if valid_values else None,
-                    "right_value": rvalue if valid_values else None,
-                    "left_status": lstatus,
-                    "right_status": rstatus,
-                    "left_coverage_fraction": lcoverage,
-                    "right_coverage_fraction": rcoverage,
-                    "status": status,
-                    "right_minus_left": delta,
-                })
+                area_results.append(
+                    {
+                        id_field: area_id,
+                        "left_value": lvalue if valid_values else None,
+                        "right_value": rvalue if valid_values else None,
+                        "left_status": lstatus,
+                        "right_status": rstatus,
+                        "left_coverage_fraction": lcoverage,
+                        "right_coverage_fraction": rcoverage,
+                        "status": status,
+                        "right_minus_left": delta,
+                    }
+                )
         compared_count = sum(row["status"] == "compared" for row in area_results)
         excluded_count = sum(row["status"] != "compared" for row in area_results)
-        results.append({
-            "comparison_id": comparison_id,
-            "intent": intent,
-            "left_indicator_id": left_id,
-            "right_indicator_id": right_id,
-            "unit": left.get("unit") if compatibility == "comparable" else None,
-            "compatibility": compatibility,
-            "blockers": blockers,
-            "caveats": caveats,
-            "minimum_coverage_fraction": minimum_coverage,
-            "compared_area_count": compared_count,
-            "excluded_area_count": excluded_count,
-            "comparison_status": (
-                "not_comparable" if compatibility != "comparable"
-                else "complete" if excluded_count == 0
-                else "review_required"
-            ),
-            "areas": area_results,
-        })
-    overall = (
-        "not_comparable" if all(item["compatibility"] != "comparable" for item in results)
-        else "review_required" if any(
-            item["comparison_status"] != "complete" for item in results
+        results.append(
+            {
+                "comparison_id": comparison_id,
+                "intent": intent,
+                "left_indicator_id": left_id,
+                "right_indicator_id": right_id,
+                "unit": left.get("unit") if compatibility == "comparable" else None,
+                "compatibility": compatibility,
+                "blockers": blockers,
+                "caveats": caveats,
+                "minimum_coverage_fraction": minimum_coverage,
+                "compared_area_count": compared_count,
+                "excluded_area_count": excluded_count,
+                "comparison_status": (
+                    "not_comparable"
+                    if compatibility != "comparable"
+                    else "complete"
+                    if excluded_count == 0
+                    else "review_required"
+                ),
+                "areas": area_results,
+            }
         )
+    overall = (
+        "not_comparable"
+        if all(item["compatibility"] != "comparable" for item in results)
+        else "review_required"
+        if any(item["comparison_status"] != "complete" for item in results)
         else "comparable"
     )
     return {
@@ -272,8 +300,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         result = compare_indicator_profiles(
-            args.left_profile, args.right_profile, args.request,
-            args.left_review, args.right_review,
+            args.left_profile,
+            args.right_profile,
+            args.request,
+            args.left_review,
+            args.right_review,
         )
         output = Path(args.output)
         if output.exists():
@@ -282,11 +313,16 @@ def main(argv: list[str] | None = None) -> int:
         output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, IndicatorComparisonError) as error:
         parser.exit(1, f"Indicator comparison failed: {error}\n")
-    print(json.dumps({
-        "status": result["status"],
-        "comparison_count": result["comparison_count"],
-        "output": args.output,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "status": result["status"],
+                "comparison_count": result["comparison_count"],
+                "output": args.output,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

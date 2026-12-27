@@ -65,12 +65,19 @@ def assess_landsat_scene_quality(
         }
         try:
             sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
-            if not isinstance(sidecar, dict) or sidecar.get("record_type") != "landsat_surface_temperature_processing":
+            if (
+                not isinstance(sidecar, dict)
+                or sidecar.get("record_type") != "landsat_surface_temperature_processing"
+            ):
                 raise ValueError("not a Landsat surface-temperature processing sidecar")
             scene = sidecar.get("scene")
             result = sidecar.get("output")
             inputs = sidecar.get("inputs")
-            if not isinstance(scene, dict) or not isinstance(result, dict) or not isinstance(inputs, dict):
+            if (
+                not isinstance(scene, dict)
+                or not isinstance(result, dict)
+                or not isinstance(inputs, dict)
+            ):
                 raise ValueError("sidecar is missing scene, output or input provenance objects")
 
             scene_id = scene.get("item_id")
@@ -148,17 +155,19 @@ def assess_landsat_scene_quality(
                         dataset.height,
                         tuple(dataset.transform),
                     )
-            record.update({
-                "scene_id": scene_id,
-                "acquired_at": acquired_at,
-                "platform": platform,
-                "processing_level": processing_level,
-                "scene_cloud_cover_percent": cloud_cover,
-                "valid_pixel_fraction": valid_fraction,
-                "minimum_valid_pixel_fraction": minimum_valid_pixel_fraction,
-                "processed_raster": str(raster_path),
-                "processed_raster_sha256": output_hash,
-            })
+            record.update(
+                {
+                    "scene_id": scene_id,
+                    "acquired_at": acquired_at,
+                    "platform": platform,
+                    "processing_level": processing_level,
+                    "scene_cloud_cover_percent": cloud_cover,
+                    "valid_pixel_fraction": valid_fraction,
+                    "minimum_valid_pixel_fraction": minimum_valid_pixel_fraction,
+                    "processed_raster": str(raster_path),
+                    "processed_raster_sha256": output_hash,
+                }
+            )
             if not reasons and grid is not None:
                 record["status"] = "candidate_for_composite_review"
                 valid_records.append((record, raster_path, grid))
@@ -239,13 +248,18 @@ def main() -> int:
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"Landsat scene quality assessment failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "output": str(args.output),
-        "status": result["status"],
-        "candidate_scene_count": result["candidate_scene_count"],
-        "eligible_scene_count": result["eligible_scene_count"],
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "output": str(args.output),
+                "status": result["status"],
+                "candidate_scene_count": result["candidate_scene_count"],
+                "eligible_scene_count": result["eligible_scene_count"],
+            },
+            indent=2,
+        )
+    )
     return 0 if result["status"] == "candidate_set_ready_for_manual_review" else 2
 
 

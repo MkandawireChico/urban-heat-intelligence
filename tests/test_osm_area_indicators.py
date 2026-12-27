@@ -30,13 +30,15 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
                 },
                 "geometry": {
                     "type": "Polygon",
-                    "coordinates": [[
-                        [34.92, -15.75],
-                        [34.99, -15.75],
-                        [34.99, -15.70],
-                        [34.92, -15.70],
-                        [34.92, -15.75],
-                    ]],
+                    "coordinates": [
+                        [
+                            [34.92, -15.75],
+                            [34.99, -15.75],
+                            [34.99, -15.70],
+                            [34.92, -15.70],
+                            [34.92, -15.75],
+                        ]
+                    ],
                 },
             },
             {
@@ -48,11 +50,15 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
                 },
                 "geometry": {
                     "type": "Polygon",
-                    "coordinates": [[
-                        [34.91, -15.78], [34.95, -15.78],
-                        [34.95, -15.76], [34.91, -15.76],
-                        [34.91, -15.78],
-                    ]],
+                    "coordinates": [
+                        [
+                            [34.91, -15.78],
+                            [34.95, -15.78],
+                            [34.95, -15.76],
+                            [34.91, -15.76],
+                            [34.91, -15.78],
+                        ]
+                    ],
                 },
             },
             {
@@ -64,11 +70,15 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
                 },
                 "geometry": {
                     "type": "Polygon",
-                    "coordinates": [[
-                        [35.02, -15.78], [35.06, -15.78],
-                        [35.06, -15.76], [35.02, -15.76],
-                        [35.02, -15.78],
-                    ]],
+                    "coordinates": [
+                        [
+                            [35.02, -15.78],
+                            [35.06, -15.78],
+                            [35.06, -15.76],
+                            [35.02, -15.76],
+                            [35.02, -15.78],
+                        ]
+                    ],
                 },
             },
             {
@@ -92,11 +102,15 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
                 },
                 "geometry": {
                     "type": "Polygon",
-                    "coordinates": [[
-                        [35.02, -15.75], [35.04, -15.75],
-                        [35.04, -15.73], [35.02, -15.73],
-                        [35.02, -15.75],
-                    ]],
+                    "coordinates": [
+                        [
+                            [35.02, -15.75],
+                            [35.04, -15.75],
+                            [35.04, -15.73],
+                            [35.02, -15.73],
+                            [35.02, -15.75],
+                        ]
+                    ],
                 },
             },
             {
@@ -134,27 +148,31 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
         study_boundary,
         {
             "type": "FeatureCollection",
-            "features": [{
-                "type": "Feature",
-                "properties": {},
-                "geometry": {
-                    "type": "Polygon",
-                    "coordinates": [[
-                        [34.90, -15.80], [35.10, -15.80],
-                        [35.10, -15.60], [34.90, -15.60],
-                        [34.90, -15.80],
-                    ]],
-                },
-            }],
+            "features": [
+                {
+                    "type": "Feature",
+                    "properties": {},
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [
+                            [
+                                [34.90, -15.80],
+                                [35.10, -15.80],
+                                [35.10, -15.60],
+                                [34.90, -15.60],
+                                [34.90, -15.80],
+                            ]
+                        ],
+                    },
+                }
+            ],
         },
     )
     osm_sidecar = _write_json(
         root / "osm.geojson.json",
         {
             "record_type": "openstreetmap_context_extract",
-            "status": (
-                "downloaded_spatially_clipped_pending_source_and_completeness_review"
-            ),
+            "status": ("downloaded_spatially_clipped_pending_source_and_completeness_review"),
             "retrieved_at_utc": "2026-12-19T12:00:00+00:00",
             "source": {
                 "licence": "Open Database License (ODbL)",
@@ -177,13 +195,15 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
                 "properties": {"AREA_ID": "A"},
                 "geometry": {
                     "type": "Polygon",
-                    "coordinates": [[
-                        [34.90, -15.80],
-                        [35.00, -15.80],
-                        [35.00, -15.60],
-                        [34.90, -15.60],
-                        [34.90, -15.80],
-                    ]],
+                    "coordinates": [
+                        [
+                            [34.90, -15.80],
+                            [35.00, -15.80],
+                            [35.00, -15.60],
+                            [34.90, -15.60],
+                            [34.90, -15.80],
+                        ]
+                    ],
                 },
             },
             {
@@ -191,13 +211,15 @@ def _fixture(root: Path) -> tuple[Path, Path, Path, Path, Path]:
                 "properties": {"AREA_ID": "B"},
                 "geometry": {
                     "type": "Polygon",
-                    "coordinates": [[
-                        [35.00, -15.80],
-                        [35.10, -15.80],
-                        [35.10, -15.60],
-                        [35.00, -15.60],
-                        [35.00, -15.80],
-                    ]],
+                    "coordinates": [
+                        [
+                            [35.00, -15.80],
+                            [35.10, -15.80],
+                            [35.10, -15.60],
+                            [35.00, -15.60],
+                            [35.00, -15.80],
+                        ]
+                    ],
                 },
             },
         ],
@@ -229,18 +251,14 @@ def test_osm_area_indicators_calculate_building_road_and_amenity_metrics(
     assert report["record_type"] == "planning_area_osm_context_indicators"
     assert report["overall_status"] == "review_required"
     assert report["method"]["area_measurement_crs"] == "EPSG:32736"
-    assert report["planning_area_coverage_status"] == (
-        "complete_within_osm_study_boundary"
-    )
+    assert report["planning_area_coverage_status"] == ("complete_within_osm_study_boundary")
     assert report["planning_area_coverage_fraction"] == pytest.approx(1.0)
     assert records["A"]["mapped_osm_feature_count"] > 0
     assert records["A"]["mapped_osm_feature_count_per_km2"] > 0
     assert records["A"]["mapped_building_count"] == 1
     assert records["A"]["mapped_amenity_counts_by_type"] == {"school": 1}
     assert records["B"]["mapped_amenity_counts_by_type"] == {"clinic": 1}
-    assert records["A"]["osm_completeness_status"] == (
-        "unknown_volunteered_geographic_information"
-    )
+    assert records["A"]["osm_completeness_status"] == ("unknown_volunteered_geographic_information")
     assert records["A"]["mapped_landuse_polygon_area_m2_by_type"]["grass"] > 0
     assert records["B"]["mapped_natural_polygon_area_m2_by_type"]["wood"] > 0
     assert records["B"]["mapped_building_count"] == 0
@@ -293,11 +311,13 @@ def test_osm_area_indicator_writer_preserves_nested_counts_and_formula_guards(
     tmp_path: Path,
 ) -> None:
     report = {
-        "records": [{
-            "AREA_ID": "=HYPERLINK(\"https://example.org\")",
-            "record_status": "review_required",
-            "mapped_amenity_counts_by_type": {"school": 2, "clinic": 1},
-        }],
+        "records": [
+            {
+                "AREA_ID": '=HYPERLINK("https://example.org")',
+                "record_status": "review_required",
+                "mapped_amenity_counts_by_type": {"school": 2, "clinic": 1},
+            }
+        ],
     }
     json_output = tmp_path / "report.json"
     csv_output = tmp_path / "report.csv"
@@ -319,9 +339,7 @@ def test_osm_area_indicator_writer_protects_existing_outputs(tmp_path: Path) -> 
     report = {"records": [{"AREA_ID": "A"}]}
 
     with pytest.raises(FileExistsError):
-        osm_area_indicators.write_osm_area_indicators(
-            report, json_output, csv_output
-        )
+        osm_area_indicators.write_osm_area_indicators(report, json_output, csv_output)
     assert json_output.read_text(encoding="utf-8") == "keep"
 
 

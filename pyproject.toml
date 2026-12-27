@@ -67,7 +67,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 addopts = "-ra"
 markers = ["auth_boundary: exercises the real planning API authentication middleware"]
 

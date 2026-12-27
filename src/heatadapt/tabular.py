@@ -71,9 +71,9 @@ def inspect_csv(
 
         headers = tuple(header.strip() for header in raw_headers)
         empty_headers = tuple(index for index, header in enumerate(headers) if not header)
-        duplicates = tuple(sorted({
-            header for header in headers if header and headers.count(header) > 1
-        }))
+        duplicates = tuple(
+            sorted({header for header in headers if header and headers.count(header) > 1})
+        )
         if duplicates:
             raise ValueError(f"CSV contains duplicate header names: {', '.join(duplicates)}")
         if empty_headers:
@@ -110,9 +110,7 @@ def inspect_csv(
                 elif len(row) > len(headers):
                     malformed_rows += 1
                     extra_cells += len(row) - len(headers)
-                blank_cells += sum(
-                    1 for value in row[: len(headers)] if not value.strip()
-                )
+                blank_cells += sum(1 for value in row[: len(headers)] if not value.strip())
                 if key_indexes and len(row) >= len(headers):
                     key = tuple(row[index].strip() for index in key_indexes)
                     if all(key):

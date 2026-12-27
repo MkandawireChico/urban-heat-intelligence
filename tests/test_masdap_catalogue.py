@@ -18,25 +18,29 @@ def test_masdap_discovery_follows_pages_and_preserves_candidate_status(
         if len(calls) == 1:
             return {
                 "count": 2,
-                "results": [{
-                    "uuid": "layer-1",
-                    "title": "Blantyre land cover",
-                    "abstract": "Land cover classification",
-                    "category": {"name": "Land cover"},
-                    "keywords": ["Blantyre", "land cover"],
-                    "license": {"name": "Open Data"},
-                    "links": [{"name": "WMS", "url": "https://www.masdap.mw/geoserver/wms"}],
-                }],
+                "results": [
+                    {
+                        "uuid": "layer-1",
+                        "title": "Blantyre land cover",
+                        "abstract": "Land cover classification",
+                        "category": {"name": "Land cover"},
+                        "keywords": ["Blantyre", "land cover"],
+                        "license": {"name": "Open Data"},
+                        "links": [{"name": "WMS", "url": "https://www.masdap.mw/geoserver/wms"}],
+                    }
+                ],
                 "links": {"next": "https://www.masdap.mw/api/datasets/?page=2"},
             }
         return {
             "count": 2,
-            "results": [{
-                "id": 2,
-                "name": "Blantyre roads",
-                "owner": {"username": "catalogue-admin"},
-                "date_updated": "2025-01-01",
-            }],
+            "results": [
+                {
+                    "id": 2,
+                    "name": "Blantyre roads",
+                    "owner": {"username": "catalogue-admin"},
+                    "date_updated": "2025-01-01",
+                }
+            ],
             "links": {"next": None},
         }
 
@@ -71,9 +75,7 @@ def test_masdap_discovery_rejects_pagination_outside_masdap(
         },
     )
     with pytest.raises(ValueError, match="HTTPS MASDAP host"):
-        masdap_catalogue.discover_masdap_datasets(
-            output=tmp_path / "catalogue.json"
-        )
+        masdap_catalogue.discover_masdap_datasets(output=tmp_path / "catalogue.json")
 
 
 def test_masdap_discovery_protects_existing_output(tmp_path: Path) -> None:
@@ -90,7 +92,10 @@ def test_masdap_normalises_geonode_object_links() -> None:
             "uuid": "geonode-layer",
             "title": "Blantyre elevation",
             "links": {
-                "alternate": {"href": "https://www.masdap.mw/api/datasets/1", "type": "application/json"},
+                "alternate": {
+                    "href": "https://www.masdap.mw/api/datasets/1",
+                    "type": "application/json",
+                },
                 "download": {"url": "https://www.masdap.mw/download/1", "link_type": "download"},
                 "wms": "https://www.masdap.mw/geoserver/wms",
                 "unsafe": {"href": "http://example.org/not-secure"},

@@ -170,9 +170,7 @@ def align_population_raster_to_grid(
             ):
                 raise ValueError("Target grid must be finite, north-up and unrotated")
             target_cell_area = abs(transform.a * transform.e)
-            maximum_source_width, maximum_source_height = (
-                _maximum_source_cell_dimensions_m(source)
-            )
+            maximum_source_width, maximum_source_height = _maximum_source_cell_dimensions_m(source)
             if (
                 transform.a + 1e-8 < maximum_source_width
                 or abs(transform.e) + 1e-8 < maximum_source_height

@@ -3,6 +3,7 @@
 Run after applying the administrator governance migration and before enabling
 reviewer-role mutations against the new PostgreSQL audit repository.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -31,7 +32,9 @@ def load_and_verify_legacy_events(path: Path) -> list[dict[str, Any]]:
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
         expected = hashlib.sha256(canonical).hexdigest()
         if digest != expected or event.get("previous_event_sha256") != previous_hash:
-            raise ValueError(f"Legacy reviewer audit chain failed verification at line {line_number}")
+            raise ValueError(
+                f"Legacy reviewer audit chain failed verification at line {line_number}"
+            )
         for field in ("actor_subject", "target_subject"):
             if not isinstance(event.get(field), str) or not event[field]:
                 raise ValueError(f"Legacy audit line {line_number} has invalid {field}")

@@ -169,7 +169,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("boundary", help="Approved polygon boundary dataset")
     parser.add_argument("output", help="Output analysis-grid template GeoTIFF")
-    parser.add_argument("--crs", required=True, help="Explicit projected metre-based CRS, e.g. EPSG:32736")
+    parser.add_argument(
+        "--crs", required=True, help="Explicit projected metre-based CRS, e.g. EPSG:32736"
+    )
     parser.add_argument("--resolution-m", required=True, type=float)
     parser.add_argument("--origin-x", type=float, default=0.0)
     parser.add_argument("--origin-y", type=float, default=0.0)

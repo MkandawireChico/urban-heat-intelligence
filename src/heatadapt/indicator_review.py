@@ -3,6 +3,7 @@
 A completed review records a screening decision. It does not certify truth,
 policy suitability, legal authority or clinical validity.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -60,7 +61,10 @@ def assess_indicator_reviews(
         review_manifest = json.loads(review_bytes)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise IndicatorReviewError(f"Cannot read review inputs: {error}") from error
-    if not isinstance(profile, dict) or profile.get("record_type") != "multi_source_heat_vulnerability_profile":
+    if (
+        not isinstance(profile, dict)
+        or profile.get("record_type") != "multi_source_heat_vulnerability_profile"
+    ):
         raise IndicatorReviewError("Profile is not a supported indicator profile")
     if not isinstance(review_manifest, dict) or review_manifest.get("schema_version") != "1.0":
         raise IndicatorReviewError("Review manifest schema_version must be 1.0")
@@ -69,8 +73,7 @@ def assess_indicator_reviews(
     if expected_profile_hash != actual_profile_hash:
         raise IndicatorReviewError("Profile checksum does not match review manifest")
     profile_ids = {
-        item.get("indicator_id") for item in profile.get("indicators", [])
-        if isinstance(item, dict)
+        item.get("indicator_id") for item in profile.get("indicators", []) if isinstance(item, dict)
     }
     raw_reviews = review_manifest.get("reviews")
     if not isinstance(raw_reviews, list):
@@ -93,15 +96,17 @@ def assess_indicator_reviews(
         indicator_id = indicator["indicator_id"]
         review = reviews_by_id.get(indicator_id)
         if review is None:
-            results.append({
-                "indicator_id": indicator_id,
-                "status": "review_required",
-                "criteria": {},
-                "missing_criteria": sorted(CRITERIA),
-                "reviewer": None,
-                "review_date": None,
-                "rationale": "No review submitted for this indicator.",
-            })
+            results.append(
+                {
+                    "indicator_id": indicator_id,
+                    "status": "review_required",
+                    "criteria": {},
+                    "missing_criteria": sorted(CRITERIA),
+                    "reviewer": None,
+                    "review_date": None,
+                    "rationale": "No review submitted for this indicator.",
+                }
+            )
             continue
         raw_criteria = review.get("criteria")
         if not isinstance(raw_criteria, dict):
@@ -114,7 +119,9 @@ def assess_indicator_reviews(
             item = raw_criteria.get(criterion)
             if not isinstance(item, dict):
                 criteria_results[criterion] = {
-                    "verdict": "not_assessed", "evidence_reference": None, "notes": ""
+                    "verdict": "not_assessed",
+                    "evidence_reference": None,
+                    "notes": "",
                 }
                 continue
             verdict = item.get("verdict")
@@ -125,7 +132,9 @@ def assess_indicator_reviews(
             notes = item.get("notes", "")
             evidence = item.get("evidence_reference")
             if not isinstance(notes, str) or not isinstance(evidence, (str, type(None))):
-                raise IndicatorReviewError(f"{indicator_id}.{criterion} notes/evidence have invalid types")
+                raise IndicatorReviewError(
+                    f"{indicator_id}.{criterion} notes/evidence have invalid types"
+                )
             if verdict in {"pass", "concern", "fail"} and not notes.strip():
                 raise IndicatorReviewError(
                     f"{indicator_id}.{criterion} requires notes for verdict {verdict}"
@@ -140,9 +149,7 @@ def assess_indicator_reviews(
                 "notes": notes.strip(),
             }
         verdicts = {key: value["verdict"] for key, value in criteria_results.items()}
-        failed_critical = sorted(
-            key for key in CRITICAL_CRITERIA if verdicts[key] == "fail"
-        )
+        failed_critical = sorted(key for key in CRITICAL_CRITERIA if verdicts[key] == "fail")
         missing = sorted(key for key, verdict in verdicts.items() if verdict == "not_assessed")
         concerns = sorted(key for key, verdict in verdicts.items() if verdict == "concern")
         failures = sorted(key for key, verdict in verdicts.items() if verdict == "fail")
@@ -157,38 +164,53 @@ def assess_indicator_reviews(
             try:
                 parsed_date = date.fromisoformat(review_date)
             except ValueError as error:
-                raise IndicatorReviewError(f"{indicator_id} review_date must be ISO date") from error
+                raise IndicatorReviewError(
+                    f"{indicator_id} review_date must be ISO date"
+                ) from error
             if parsed_date > date.today():
                 raise IndicatorReviewError(f"{indicator_id} review_date cannot be in the future")
         if not isinstance(rationale, str):
             raise IndicatorReviewError(f"{indicator_id} rationale must be text")
         if failed_critical:
             status = "rejected"
-        elif missing or concerns or failures or not reviewer or not review_date or not rationale.strip():
+        elif (
+            missing
+            or concerns
+            or failures
+            or not reviewer
+            or not review_date
+            or not rationale.strip()
+        ):
             status = "review_required"
         else:
             status = "approved_for_screening"
-        results.append({
-            "indicator_id": indicator_id,
-            "status": status,
-            "criteria": criteria_results,
-            "missing_criteria": missing,
-            "concern_criteria": concerns,
-            "failed_criteria": failures,
-            "failed_critical_criteria": failed_critical,
-            "reviewer": reviewer,
-            "review_date": review_date,
-            "rationale": rationale.strip(),
-        })
+        results.append(
+            {
+                "indicator_id": indicator_id,
+                "status": status,
+                "criteria": criteria_results,
+                "missing_criteria": missing,
+                "concern_criteria": concerns,
+                "failed_criteria": failures,
+                "failed_critical_criteria": failed_critical,
+                "reviewer": reviewer,
+                "review_date": review_date,
+                "rationale": rationale.strip(),
+            }
+        )
 
     summary = {
-        "approved_for_screening": sum(item["status"] == "approved_for_screening" for item in results),
+        "approved_for_screening": sum(
+            item["status"] == "approved_for_screening" for item in results
+        ),
         "review_required": sum(item["status"] == "review_required" for item in results),
         "rejected": sum(item["status"] == "rejected" for item in results),
     }
     overall = (
-        "rejected" if summary["rejected"]
-        else "review_required" if summary["review_required"]
+        "rejected"
+        if summary["rejected"]
+        else "review_required"
+        if summary["review_required"]
         else "approved_for_screening"
     )
     return {
@@ -240,12 +262,17 @@ def main(argv: list[str] | None = None) -> int:
         output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, IndicatorReviewError) as error:
         parser.exit(1, f"Indicator review failed: {error}\n")
-    print(json.dumps({
-        "status": result["status"],
-        "indicator_count": result["indicator_count"],
-        "summary": result["summary"],
-        "output": args.output,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "status": result["status"],
+                "indicator_count": result["indicator_count"],
+                "summary": result["summary"],
+                "output": args.output,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

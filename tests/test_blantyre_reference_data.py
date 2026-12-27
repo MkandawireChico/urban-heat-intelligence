@@ -20,8 +20,7 @@ def test_blantyre_2018_ward_population_reference_reconciles() -> None:
     assert sum(int(row["male_population_2018"]) for row in rows) == 401_172
     assert sum(int(row["female_population_2018"]) for row in rows) == 399_092
     assert all(
-        int(row["male_population_2018"])
-        + int(row["female_population_2018"])
+        int(row["male_population_2018"]) + int(row["female_population_2018"])
         == int(row["total_population_2018"])
         for row in rows
     )

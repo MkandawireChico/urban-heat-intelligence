@@ -21,13 +21,15 @@ def _feature_collection(coordinates: list) -> dict:
 
 
 def test_valid_polygon_returns_bounds(tmp_path) -> None:
-    coordinates = [[
-        [34.9, -15.9],
-        [35.0, -15.9],
-        [35.0, -15.8],
-        [34.9, -15.8],
-        [34.9, -15.9],
-    ]]
+    coordinates = [
+        [
+            [34.9, -15.9],
+            [35.0, -15.9],
+            [35.0, -15.8],
+            [34.9, -15.8],
+            [34.9, -15.9],
+        ]
+    ]
     path = tmp_path / "boundary.geojson"
     path.write_text(json.dumps(_feature_collection(coordinates)), encoding="utf-8")
 
@@ -57,11 +59,13 @@ def test_out_of_range_coordinates_are_rejected(tmp_path) -> None:
 def test_non_polygon_geometry_is_rejected(tmp_path) -> None:
     payload = {
         "type": "FeatureCollection",
-        "features": [{
-            "type": "Feature",
-            "properties": {},
-            "geometry": {"type": "Point", "coordinates": [35, -15]},
-        }],
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {},
+                "geometry": {"type": "Point", "coordinates": [35, -15]},
+            }
+        ],
     }
     path = tmp_path / "point.geojson"
     path.write_text(json.dumps(payload), encoding="utf-8")

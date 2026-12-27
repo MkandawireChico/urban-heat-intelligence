@@ -58,9 +58,7 @@ def _items(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], str | None, i
     next_url = str(next_value) if next_value else None
     count_value = payload.get("total") or payload.get("count")
     total = (
-        count_value
-        if isinstance(count_value, int) and not isinstance(count_value, bool)
-        else None
+        count_value if isinstance(count_value, int) and not isinstance(count_value, bool) else None
     )
     return records, next_url, total
 
@@ -84,9 +82,7 @@ def _normalise_record(record: dict[str, Any], index: int) -> dict[str, Any]:
     category = record.get("category")
     if isinstance(category, dict):
         category = (
-            category.get("gn_description")
-            or category.get("description")
-            or category.get("name")
+            category.get("gn_description") or category.get("description") or category.get("name")
         )
     license_value = record.get("license")
     if isinstance(license_value, dict):
@@ -116,11 +112,13 @@ def _normalise_record(record: dict[str, Any], index: int) -> dict[str, Any]:
         else:
             continue
         if isinstance(href, str) and href.startswith("https://"):
-            resource_links.append({
-                "name": str(title or "resource"),
-                "url": href,
-                "type": str(link_type),
-            })
+            resource_links.append(
+                {
+                    "name": str(title or "resource"),
+                    "url": href,
+                    "type": str(link_type),
+                }
+            )
 
     bbox = record.get("bbox") or record.get("extent")
     return {
@@ -209,12 +207,12 @@ def discover_masdap_datasets(
         "datasets": records,
         "limitations": [
             (
-                "Catalogue metadata is not evidence of dataset availability, completeness " 
+                "Catalogue metadata is not evidence of dataset availability, completeness "
                 "or source authority."
             ),
             "Resource links are recorded as supplied and are not fetched or checked.",
             (
-                "CRS, spatial coverage, temporal coverage, licensing terms and data quality " 
+                "CRS, spatial coverage, temporal coverage, licensing terms and data quality "
                 "require per-layer review."
             ),
             "A Blantyre keyword match does not prove that a layer covers Blantyre City.",
@@ -258,12 +256,17 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"MASDAP catalogue discovery failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "output": str(args.output),
-        "results_returned": result["source"]["results_returned"],
-        "pagination_truncated": result["source"]["pagination_truncated"],
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "output": str(args.output),
+                "results_returned": result["source"]["results_returned"],
+                "pagination_truncated": result["source"]["pagination_truncated"],
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

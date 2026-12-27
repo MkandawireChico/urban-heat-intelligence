@@ -65,9 +65,7 @@ def compile_indicator_profile(
         raise IndicatorIntegrationError("Manifest schema_version must be 1.0")
     geography = _required_text(manifest.get("geography"), "geography")
     boundary_version = _required_text(manifest.get("boundary_version"), "boundary_version")
-    expected_boundary_hash = _required_text(
-        manifest.get("boundary_sha256"), "boundary_sha256"
-    )
+    expected_boundary_hash = _required_text(manifest.get("boundary_sha256"), "boundary_sha256")
     if len(expected_boundary_hash) != 64 or any(
         char not in "0123456789abcdef" for char in expected_boundary_hash
     ):
@@ -86,7 +84,11 @@ def compile_indicator_profile(
     area_ids = [str(value) for value in areas[id_field].tolist()]
     if len(area_ids) != len(set(area_ids)):
         raise IndicatorIntegrationError("Boundary IDs must be unique")
-    if areas.geometry.isna().any() or areas.geometry.is_empty.any() or not areas.geometry.is_valid.all():
+    if (
+        areas.geometry.isna().any()
+        or areas.geometry.is_empty.any()
+        or not areas.geometry.is_valid.all()
+    ):
         raise IndicatorIntegrationError("Boundary geometries must be valid and non-empty")
     if not set(areas.geometry.geom_type.unique()).issubset({"Polygon", "MultiPolygon"}):
         raise IndicatorIntegrationError("Boundary must contain Polygon or MultiPolygon geometries")
@@ -99,8 +101,14 @@ def compile_indicator_profile(
     indicators: list[dict[str, Any]] = []
     values_by_area: dict[str, dict[str, Any]] = {area_id: {} for area_id in area_ids}
     domain_metadata: dict[str, dict[str, int]] = {
-        domain: {"declared_indicators": 0, "observed": 0, "missing": 0,
-                 "not_calculable": 0, "quality_hold": 0, "suppressed": 0}
+        domain: {
+            "declared_indicators": 0,
+            "observed": 0,
+            "missing": 0,
+            "not_calculable": 0,
+            "quality_hold": 0,
+            "suppressed": 0,
+        }
         for domain in sorted(DOMAINS)
     }
 
@@ -117,9 +125,15 @@ def compile_indicator_profile(
         name = _required_text(item.get("name"), f"{indicator_id}.name")
         unit = _required_text(item.get("unit"), f"{indicator_id}.unit")
         source_id = _required_text(item.get("source_id"), f"{indicator_id}.source_id")
-        source_version = _required_text(item.get("source_version"), f"{indicator_id}.source_version")
-        reference_period = _required_text(item.get("reference_period"), f"{indicator_id}.reference_period")
-        spatial_method = _required_text(item.get("spatial_method"), f"{indicator_id}.spatial_method")
+        source_version = _required_text(
+            item.get("source_version"), f"{indicator_id}.source_version"
+        )
+        reference_period = _required_text(
+            item.get("reference_period"), f"{indicator_id}.reference_period"
+        )
+        spatial_method = _required_text(
+            item.get("spatial_method"), f"{indicator_id}.spatial_method"
+        )
         direction = item.get("higher_value_means")
         if direction not in VALUE_DIRECTIONS:
             raise IndicatorIntegrationError(
@@ -177,8 +191,13 @@ def compile_indicator_profile(
             )
 
         domain_metadata[domain]["declared_indicators"] += 1
-        counts = {"observed": 0, "missing": 0, "not_calculable": 0,
-                  "quality_hold": 0, "suppressed": 0}
+        counts = {
+            "observed": 0,
+            "missing": 0,
+            "not_calculable": 0,
+            "quality_hold": 0,
+            "suppressed": 0,
+        }
         indicator_values: dict[str, Any] = {}
         for area_id in area_ids:
             row = source_rows.get(area_id)
@@ -252,25 +271,27 @@ def compile_indicator_profile(
                     f"{indicator_id}.{key} must be non-empty text when supplied"
                 )
 
-        indicators.append({
-            "indicator_id": indicator_id,
-            "name": name,
-            "domain": domain,
-            "unit": unit,
-            "higher_value_means": direction,
-            "source_id": source_id,
-            "source_version": source_version,
-            "source_file": source_name,
-            "source_sha256": source_hash,
-            "reference_period": reference_period,
-            "spatial_method": spatial_method,
-            "boundary_version": item_boundary_version,
-            "coverage_field": coverage_column,
-            **optional_definitions,
-            "status_counts": counts,
-            "records": indicator_values,
-            "limitations": item.get("limitations", []),
-        })
+        indicators.append(
+            {
+                "indicator_id": indicator_id,
+                "name": name,
+                "domain": domain,
+                "unit": unit,
+                "higher_value_means": direction,
+                "source_id": source_id,
+                "source_version": source_version,
+                "source_file": source_name,
+                "source_sha256": source_hash,
+                "reference_period": reference_period,
+                "spatial_method": spatial_method,
+                "boundary_version": item_boundary_version,
+                "coverage_field": coverage_column,
+                **optional_definitions,
+                "status_counts": counts,
+                "records": indicator_values,
+                "limitations": item.get("limitations", []),
+            }
+        )
 
     records = []
     for area_id in area_ids:
@@ -346,10 +367,12 @@ def write_indicator_profile(
             writer = csv.DictWriter(stream, fieldnames=fields)
             writer.writeheader()
             for record in records:
-                writer.writerow({
-                    profile["boundary"]["id_field"]: record[profile["boundary"]["id_field"]],
-                    **{indicator_id: record[indicator_id] for indicator_id in indicator_ids},
-                })
+                writer.writerow(
+                    {
+                        profile["boundary"]["id_field"]: record[profile["boundary"]["id_field"]],
+                        **{indicator_id: record[indicator_id] for indicator_id in indicator_ids},
+                    }
+                )
         json_temp.replace(json_path)
         csv_temp.replace(csv_path)
     finally:
@@ -367,20 +390,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     try:
-        profile = compile_indicator_profile(
-            args.manifest, args.boundary, id_field=args.id_field
-        )
+        profile = compile_indicator_profile(args.manifest, args.boundary, id_field=args.id_field)
         write_indicator_profile(profile, args.json_output, args.csv_output, force=args.force)
     except (OSError, IndicatorIntegrationError) as error:
         parser.exit(1, f"Indicator profile compilation failed: {error}\n")
-    print(json.dumps({
-        "record_type": profile["record_type"],
-        "status": profile["status"],
-        "area_count": profile["boundary"]["area_count"],
-        "indicator_count": profile["indicator_count"],
-        "json_output": args.json_output,
-        "csv_output": args.csv_output,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "record_type": profile["record_type"],
+                "status": profile["status"],
+                "area_count": profile["boundary"]["area_count"],
+                "indicator_count": profile["indicator_count"],
+                "json_output": args.json_output,
+                "csv_output": args.csv_output,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

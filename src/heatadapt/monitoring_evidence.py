@@ -2,6 +2,7 @@
 
 Attachments are provenance records, not independently verified evidence.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -36,10 +37,20 @@ def _canonical(value: dict[str, Any]) -> str:
 
 def _evidence_metadata(row: Any) -> dict[str, Any]:
     return {
-        key: row[key] for key in (
-            "attachment_id", "plan_id", "indicator_id", "observation_date",
-            "filename", "media_type", "byte_size", "sha256", "source_description",
-            "uploaded_by", "recorded_at", "storage_key",
+        key: row[key]
+        for key in (
+            "attachment_id",
+            "plan_id",
+            "indicator_id",
+            "observation_date",
+            "filename",
+            "media_type",
+            "byte_size",
+            "sha256",
+            "source_description",
+            "uploaded_by",
+            "recorded_at",
+            "storage_key",
         )
     }
 
@@ -70,7 +81,9 @@ class MonitoringEvidenceConflict(MonitoringEvidenceError):
 
 
 def _paths() -> tuple[Path, Path]:
-    root = Path(os.getenv("HEATADAPT_EVIDENCE_DIR", str(PROJECT_ROOT / "data" / "monitoring_evidence")))
+    root = Path(
+        os.getenv("HEATADAPT_EVIDENCE_DIR", str(PROJECT_ROOT / "data" / "monitoring_evidence"))
+    )
     root.mkdir(parents=True, exist_ok=True)
     return root, root / "evidence.sqlite3"
 
@@ -107,9 +120,7 @@ def _connect() -> sqlite3.Connection:
         index_name = index["name"].replace('"', '""')
         indexed_columns = [
             column["name"]
-            for column in connection.execute(
-                f'PRAGMA index_info("{index_name}")'
-            ).fetchall()
+            for column in connection.execute(f'PRAGMA index_info("{index_name}")').fetchall()
         ]
         if indexed_columns == ["storage_key"]:
             unique_storage_key_index = index["name"]
@@ -184,9 +195,15 @@ def _connect() -> sqlite3.Connection:
 
 
 def register_observation_attachment(
-    plan_id: str, indicator_id: str, observation_date: str,
-    filename: str, media_type: str, content: bytes,
-    source_description: str, uploaded_by: str, expected_version: int,
+    plan_id: str,
+    indicator_id: str,
+    observation_date: str,
+    filename: str,
+    media_type: str,
+    content: bytes,
+    source_description: str,
+    uploaded_by: str,
+    expected_version: int,
 ) -> dict[str, Any]:
     """Store a bounded attachment and link its checksum to an existing observation."""
     record = get_monitoring_record(plan_id)
@@ -202,8 +219,11 @@ def register_observation_attachment(
         if candidate is None:
             return False
         indicator = next(
-            (item for item in candidate["manifest"]["indicators"]
-             if item["indicator_id"] == indicator_id),
+            (
+                item
+                for item in candidate["manifest"]["indicators"]
+                if item["indicator_id"] == indicator_id
+            ),
             None,
         )
         return indicator is not None and any(
@@ -220,7 +240,8 @@ def register_observation_attachment(
     safe_name = Path(filename.replace("\\", "/")).name
     suffix = Path(safe_name).suffix.lower()
     if (
-        not safe_name or len(safe_name) > 180
+        not safe_name
+        or len(safe_name) > 180
         or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._()-]*", safe_name)
         or suffix not in ALLOWED_TYPES.get(media_type, set())
     ):
@@ -228,7 +249,9 @@ def register_observation_attachment(
     if not content or len(content) > MAX_ATTACHMENT_BYTES:
         raise MonitoringEvidenceError("Attachment must be between 1 byte and 10 MiB")
     if not source_description.strip() or len(source_description) > 1000:
-        raise MonitoringEvidenceError("Source description is required and limited to 1,000 characters")
+        raise MonitoringEvidenceError(
+            "Source description is required and limited to 1,000 characters"
+        )
     if not uploaded_by.strip() or len(uploaded_by) > 200:
         raise MonitoringEvidenceError("Uploader name is required and limited to 200 characters")
     # Reject obvious MIME mismatches rather than trusting the browser's declaration.
@@ -251,9 +274,8 @@ def register_observation_attachment(
         # Serialize object creation with cleanup inventory/deletion.
         connection.execute("BEGIN IMMEDIATE")
         current_record = get_monitoring_record(plan_id)
-        if (
-            plan_fingerprint(current_record) != expected_plan_fingerprint
-            or not observation_exists(current_record)
+        if plan_fingerprint(current_record) != expected_plan_fingerprint or not observation_exists(
+            current_record
         ):
             raise MonitoringEvidenceConflict(
                 "Monitoring plan changed during attachment registration; reload the plan and retry"
@@ -276,38 +298,62 @@ def register_observation_attachment(
                 if temporary.exists():
                     temporary.unlink()
         recorded_at = datetime.now(UTC).isoformat()
-        connection.execute("""
+        connection.execute(
+            """
             INSERT INTO observation_evidence
             (attachment_id, plan_id, indicator_id, observation_date, filename,
              media_type, byte_size, sha256, source_description, uploaded_by,
              recorded_at, storage_key)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            attachment_id, plan_id, indicator_id, observation_date, safe_name,
-            media_type, len(content), checksum, source_description.strip(),
-            uploaded_by.strip(), recorded_at, storage_key,
-        ))
+        """,
+            (
+                attachment_id,
+                plan_id,
+                indicator_id,
+                observation_date,
+                safe_name,
+                media_type,
+                len(content),
+                checksum,
+                source_description.strip(),
+                uploaded_by.strip(),
+                recorded_at,
+                storage_key,
+            ),
+        )
         metadata = {
-            "attachment_id": attachment_id, "plan_id": plan_id,
-            "indicator_id": indicator_id, "observation_date": observation_date,
-            "filename": safe_name, "media_type": media_type, "byte_size": len(content),
-            "sha256": checksum, "source_description": source_description.strip(),
-            "uploaded_by": uploaded_by.strip(), "recorded_at": recorded_at,
+            "attachment_id": attachment_id,
+            "plan_id": plan_id,
+            "indicator_id": indicator_id,
+            "observation_date": observation_date,
+            "filename": safe_name,
+            "media_type": media_type,
+            "byte_size": len(content),
+            "sha256": checksum,
+            "source_description": source_description.strip(),
+            "uploaded_by": uploaded_by.strip(),
+            "recorded_at": recorded_at,
             "storage_key": storage_key,
         }
         metadata_json = _canonical(metadata)
         event_hash = _evidence_event_hash(
-            attachment_id, "registered", metadata_json, "", recorded_at,
+            attachment_id,
+            "registered",
+            metadata_json,
+            "",
+            recorded_at,
         )
-        connection.execute("""
+        connection.execute(
+            """
             INSERT INTO observation_evidence_events
             (attachment_id, event_type, metadata_json, previous_hash, event_hash, recorded_at)
             VALUES (?, 'registered', ?, '', ?, ?)
-        """, (attachment_id, metadata_json, event_hash, recorded_at))
+        """,
+            (attachment_id, metadata_json, event_hash, recorded_at),
+        )
         latest_record = get_monitoring_record(plan_id)
-        if (
-            plan_fingerprint(latest_record) != expected_plan_fingerprint
-            or not observation_exists(latest_record)
+        if plan_fingerprint(latest_record) != expected_plan_fingerprint or not observation_exists(
+            latest_record
         ):
             raise MonitoringEvidenceConflict(
                 "Monitoring plan changed while attachment registration was being committed; retry against the latest version"
@@ -319,26 +365,36 @@ def register_observation_attachment(
     finally:
         connection.close()
     return {
-        "attachment_id": attachment_id, "plan_id": plan_id,
-        "indicator_id": indicator_id, "observation_date": observation_date,
-        "filename": safe_name, "media_type": media_type, "byte_size": len(content),
-        "sha256": checksum, "source_description": source_description.strip(),
+        "attachment_id": attachment_id,
+        "plan_id": plan_id,
+        "indicator_id": indicator_id,
+        "observation_date": observation_date,
+        "filename": safe_name,
+        "media_type": media_type,
+        "byte_size": len(content),
+        "sha256": checksum,
+        "source_description": source_description.strip(),
         "uploaded_by": uploaded_by.strip(),
         "evidence_status": "attached_not_independently_verified",
     }
 
 
 def list_observation_attachments(
-    plan_id: str, indicator_id: str, observation_date: str,
+    plan_id: str,
+    indicator_id: str,
+    observation_date: str,
 ) -> list[dict[str, Any]]:
     """List attachment provenance with metadata-chain status for one observation."""
     connection = _connect()
     try:
-        rows = connection.execute("""
+        rows = connection.execute(
+            """
             SELECT * FROM observation_evidence
             WHERE plan_id = ? AND indicator_id = ? AND observation_date = ?
             ORDER BY recorded_at, attachment_id
-        """, (plan_id, indicator_id, observation_date)).fetchall()
+        """,
+            (plan_id, indicator_id, observation_date),
+        ).fetchall()
         event_rows = connection.execute(
             "SELECT * FROM observation_evidence_events WHERE attachment_id IN "
             "(SELECT attachment_id FROM observation_evidence "
@@ -352,38 +408,49 @@ def list_observation_attachments(
     for event in event_rows:
         events_by_attachment.setdefault(event["attachment_id"], []).append(event)
     visible_fields = (
-        "attachment_id", "plan_id", "indicator_id", "observation_date",
-        "filename", "media_type", "byte_size", "sha256", "source_description",
-        "uploaded_by", "recorded_at",
+        "attachment_id",
+        "plan_id",
+        "indicator_id",
+        "observation_date",
+        "filename",
+        "media_type",
+        "byte_size",
+        "sha256",
+        "source_description",
+        "uploaded_by",
+        "recorded_at",
     )
-    return [{
-        **{key: row[key] for key in visible_fields},
-        "evidence_status": "attached_not_independently_verified",
-        "metadata_integrity_status": _metadata_chain_status(
-            row, events_by_attachment.get(row["attachment_id"], []),
-        ),
-    } for row in rows]
-
+    return [
+        {
+            **{key: row[key] for key in visible_fields},
+            "evidence_status": "attached_not_independently_verified",
+            "metadata_integrity_status": _metadata_chain_status(
+                row,
+                events_by_attachment.get(row["attachment_id"], []),
+            ),
+        }
+        for row in rows
+    ]
 
 
 def list_plan_observation_attachments(plan_id: str) -> list[dict[str, Any]]:
     """List all registered attachment metadata for one plan, including orphaned links."""
     connection = _connect()
     try:
-        rows = connection.execute("""
+        rows = connection.execute(
+            """
             SELECT attachment_id, plan_id, indicator_id, observation_date,
                    filename, media_type, byte_size, sha256, source_description,
                    uploaded_by, recorded_at
             FROM observation_evidence
             WHERE plan_id = ?
             ORDER BY indicator_id, observation_date, recorded_at, attachment_id
-        """, (plan_id,)).fetchall()
+        """,
+            (plan_id,),
+        ).fetchall()
     finally:
         connection.close()
-    return [
-        {**dict(row), "evidence_status": "attached_not_independently_verified"}
-        for row in rows
-    ]
+    return [{**dict(row), "evidence_status": "attached_not_independently_verified"} for row in rows]
 
 
 def read_observation_attachment(attachment_id: str) -> tuple[dict[str, Any], bytes] | None:
@@ -412,14 +479,24 @@ def read_observation_attachment(attachment_id: str) -> tuple[dict[str, Any], byt
     content = path.read_bytes()
     if hashlib.sha256(content).hexdigest() != row["sha256"]:
         raise MonitoringEvidenceError("Stored attachment checksum verification failed")
-    metadata = {key: row[key] for key in (
-        "attachment_id", "plan_id", "indicator_id", "observation_date",
-        "filename", "media_type", "byte_size", "sha256", "source_description",
-        "uploaded_by", "recorded_at",
-    )}
+    metadata = {
+        key: row[key]
+        for key in (
+            "attachment_id",
+            "plan_id",
+            "indicator_id",
+            "observation_date",
+            "filename",
+            "media_type",
+            "byte_size",
+            "sha256",
+            "source_description",
+            "uploaded_by",
+            "recorded_at",
+        )
+    }
     metadata["evidence_status"] = "attached_not_independently_verified"
     return metadata, content
-
 
 
 def _metadata_chain_status(row: Any, events: list[Any]) -> str:
@@ -440,8 +517,11 @@ def _metadata_chain_status(row: Any, events: list[Any]) -> str:
         ):
             return "invalid_event"
         expected_hash = _evidence_event_hash(
-            event["attachment_id"], event["event_type"], metadata_json,
-            event["previous_hash"], event["recorded_at"],
+            event["attachment_id"],
+            event["event_type"],
+            metadata_json,
+            event["previous_hash"],
+            event["recorded_at"],
         )
         if expected_hash != event["event_hash"]:
             return "invalid_event"
@@ -522,17 +602,22 @@ def build_evidence_integrity_report() -> dict[str, Any]:
     metadata_chain_failures = 0
     metadata_mismatches = 0
     row_attachment_ids = {row["attachment_id"] for row in rows}
-    orphan_events = len({
-        event["attachment_id"] for event in event_rows
-        if event["attachment_id"] not in row_attachment_ids
-    })
+    orphan_events = len(
+        {
+            event["attachment_id"]
+            for event in event_rows
+            if event["attachment_id"] not in row_attachment_ids
+        }
+    )
     duplicate_files = sum(count - 1 for count in checksum_counts.values() if count > 1)
     for row in rows:
         reference = (row["plan_id"], row["indicator_id"], row["observation_date"])
         attachments_by_ref[reference] = attachments_by_ref.get(reference, 0) + 1
         path = root / "objects" / row["storage_key"]
         integrity = "intact"
-        if row["media_type"] not in ALLOWED_TYPES or Path(row["filename"]).suffix.lower() not in ALLOWED_TYPES.get(row["media_type"], set()):
+        if row["media_type"] not in ALLOWED_TYPES or Path(
+            row["filename"]
+        ).suffix.lower() not in ALLOWED_TYPES.get(row["media_type"], set()):
             integrity = "unsupported_type"
             unsupported_types += 1
         elif not path.is_file():
@@ -544,26 +629,29 @@ def build_evidence_integrity_report() -> dict[str, Any]:
         if reference not in observation_refs:
             orphan_attachments += 1
         metadata_status = _metadata_chain_status(
-            row, events_by_attachment.get(row["attachment_id"], []),
+            row,
+            events_by_attachment.get(row["attachment_id"], []),
         )
         missing_metadata_events += metadata_status == "missing_event"
         metadata_chain_failures += metadata_status == "invalid_event"
         metadata_mismatches += metadata_status == "metadata_mismatch"
-        attachment_checks.append({
-            "attachment_id": row["attachment_id"],
-            "metadata_integrity_status": metadata_status,
-            "plan_id": row["plan_id"],
-            "indicator_id": row["indicator_id"],
-            "observation_date": row["observation_date"],
-            "filename": row["filename"],
-            "media_type": row["media_type"],
-            "byte_size": row["byte_size"],
-            "sha256": row["sha256"],
-            "integrity_status": integrity,
-            "duplicate_checksum": checksum_counts[row["sha256"]] > 1,
-            "observation_reference_exists": reference in observation_refs,
-            "evidence_status": "attached_not_independently_verified",
-        })
+        attachment_checks.append(
+            {
+                "attachment_id": row["attachment_id"],
+                "metadata_integrity_status": metadata_status,
+                "plan_id": row["plan_id"],
+                "indicator_id": row["indicator_id"],
+                "observation_date": row["observation_date"],
+                "filename": row["filename"],
+                "media_type": row["media_type"],
+                "byte_size": row["byte_size"],
+                "sha256": row["sha256"],
+                "integrity_status": integrity,
+                "duplicate_checksum": checksum_counts[row["sha256"]] > 1,
+                "observation_reference_exists": reference in observation_refs,
+                "evidence_status": "attached_not_independently_verified",
+            }
+        )
 
     missing_attachment_refs = sorted(observation_refs - set(attachments_by_ref))
     return {
@@ -659,10 +747,19 @@ def capture_plan_evidence_snapshot(
     captured_bytes_total = 0
     for row in rows:
         metadata = {
-            key: row[key] for key in (
-                "attachment_id", "plan_id", "indicator_id", "observation_date",
-                "filename", "media_type", "byte_size", "sha256",
-                "source_description", "uploaded_by", "recorded_at",
+            key: row[key]
+            for key in (
+                "attachment_id",
+                "plan_id",
+                "indicator_id",
+                "observation_date",
+                "filename",
+                "media_type",
+                "byte_size",
+                "sha256",
+                "source_description",
+                "uploaded_by",
+                "recorded_at",
             )
         }
         metadata["evidence_status"] = "attached_not_independently_verified"
@@ -671,11 +768,9 @@ def capture_plan_evidence_snapshot(
         content: bytes | None = None
         captured_content_sha256: str | None = None
         content_status = "intact"
-        if (
-            row["media_type"] not in ALLOWED_TYPES
-            or Path(row["filename"]).suffix.lower()
-            not in ALLOWED_TYPES.get(row["media_type"], set())
-        ):
+        if row["media_type"] not in ALLOWED_TYPES or Path(
+            row["filename"]
+        ).suffix.lower() not in ALLOWED_TYPES.get(row["media_type"], set()):
             content_status = "unsupported_type"
         elif captured_bytes_total + row["byte_size"] > MAX_EVIDENCE_SNAPSHOT_BYTES:
             content_status = "capture_limit_exceeded"
@@ -711,31 +806,45 @@ def capture_plan_evidence_snapshot(
             except OSError:
                 content_status = "unreadable_object"
 
-        captured.append({
-            **metadata,
-            "metadata_integrity_status": metadata_status,
-            "metadata_event_count": len(attachment_events),
-            "metadata_event_hashes": [
-                event["event_hash"] for event in attachment_events
-            ],
-            "integrity_status": content_status,
-            "captured_content_sha256": captured_content_sha256,
-            "duplicate_checksum": checksum_counts[row["sha256"]] > 1,
-            "observation_reference_exists": (
-                (row["indicator_id"], row["observation_date"]) in observation_refs
-            ),
-            "content_bytes": content,
-        })
+        captured.append(
+            {
+                **metadata,
+                "metadata_integrity_status": metadata_status,
+                "metadata_event_count": len(attachment_events),
+                "metadata_event_hashes": [event["event_hash"] for event in attachment_events],
+                "integrity_status": content_status,
+                "captured_content_sha256": captured_content_sha256,
+                "duplicate_checksum": checksum_counts[row["sha256"]] > 1,
+                "observation_reference_exists": (
+                    (row["indicator_id"], row["observation_date"]) in observation_refs
+                ),
+                "content_bytes": content,
+            }
+        )
 
     identity_rows = [
         {
-            key: item[key] for key in (
-                "attachment_id", "plan_id", "indicator_id", "observation_date",
-                "filename", "media_type", "byte_size", "sha256",
-                "source_description", "uploaded_by", "recorded_at", "evidence_status",
-                "metadata_integrity_status", "metadata_event_count", "metadata_event_hashes",
-                "integrity_status", "captured_content_sha256",
-                "duplicate_checksum", "observation_reference_exists",
+            key: item[key]
+            for key in (
+                "attachment_id",
+                "plan_id",
+                "indicator_id",
+                "observation_date",
+                "filename",
+                "media_type",
+                "byte_size",
+                "sha256",
+                "source_description",
+                "uploaded_by",
+                "recorded_at",
+                "evidence_status",
+                "metadata_integrity_status",
+                "metadata_event_count",
+                "metadata_event_hashes",
+                "integrity_status",
+                "captured_content_sha256",
+                "duplicate_checksum",
+                "observation_reference_exists",
             )
         }
         for item in captured
@@ -744,10 +853,12 @@ def capture_plan_evidence_snapshot(
         _canonical({"plan_id": plan_id, "attachments": identity_rows}).encode("utf-8")
     ).hexdigest()
     report_snapshot_id = hashlib.sha256(
-        _canonical({
-            "plan_snapshot_id": plan_snapshot_id,
-            "evidence_snapshot_id": evidence_snapshot_id,
-        }).encode("utf-8")
+        _canonical(
+            {
+                "plan_snapshot_id": plan_snapshot_id,
+                "evidence_snapshot_id": evidence_snapshot_id,
+            }
+        ).encode("utf-8")
     ).hexdigest()
     return {
         "plan_id": plan_id,
@@ -759,20 +870,28 @@ def capture_plan_evidence_snapshot(
         "counts": {
             "attachments": len(captured),
             "intact": sum(item["integrity_status"] == "intact" for item in captured),
-            "missing_objects": sum(item["integrity_status"] == "missing_object" for item in captured),
-            "checksum_failures": sum(item["integrity_status"] == "checksum_mismatch" for item in captured),
-            "unsupported_types": sum(item["integrity_status"] == "unsupported_type" for item in captured),
-            "unreadable_objects": sum(item["integrity_status"] == "unreadable_object" for item in captured),
+            "missing_objects": sum(
+                item["integrity_status"] == "missing_object" for item in captured
+            ),
+            "checksum_failures": sum(
+                item["integrity_status"] == "checksum_mismatch" for item in captured
+            ),
+            "unsupported_types": sum(
+                item["integrity_status"] == "unsupported_type" for item in captured
+            ),
+            "unreadable_objects": sum(
+                item["integrity_status"] == "unreadable_object" for item in captured
+            ),
             "oversized_objects": sum(
                 item["integrity_status"] == "oversized_object" for item in captured
             ),
             "capture_limit_exceeded": sum(
                 item["integrity_status"] == "capture_limit_exceeded" for item in captured
             ),
-            "metadata_issues": sum(item["metadata_integrity_status"] != "intact" for item in captured),
-            "duplicate_files": sum(
-                item["duplicate_checksum"] for item in captured
+            "metadata_issues": sum(
+                item["metadata_integrity_status"] != "intact" for item in captured
             ),
+            "duplicate_files": sum(item["duplicate_checksum"] for item in captured),
             "orphan_attachments": sum(
                 not item["observation_reference_exists"] for item in captured
             ),
@@ -784,7 +903,6 @@ def capture_plan_evidence_snapshot(
             "Checksums establish byte integrity, not source authenticity, authorship or measurement truth.",
         ],
     }
-
 
 
 def _sha256_file(path: Path) -> tuple[str, int]:
@@ -836,11 +954,13 @@ def create_evidence_backup(destination: str | Path) -> dict[str, Any]:
             if not path.is_file():
                 continue
             digest, size = _sha256_file(path)
-            entries.append({
-                "path": path.relative_to(temporary).as_posix(),
-                "sha256": digest,
-                "byte_size": size,
-            })
+            entries.append(
+                {
+                    "path": path.relative_to(temporary).as_posix(),
+                    "sha256": digest,
+                    "byte_size": size,
+                }
+            )
         manifest = {
             "schema_version": "1.0",
             "backup_type": "monitoring_evidence_store",
@@ -914,8 +1034,10 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
             raise MonitoringEvidenceError("Backup manifest contains an invalid file entry")
         relative = entry.get("path")
         if (
-            not isinstance(relative, str) or not relative
-            or relative.startswith("/") or "\\\\" in relative
+            not isinstance(relative, str)
+            or not relative
+            or relative.startswith("/")
+            or "\\\\" in relative
             or any(part in {"", ".", ".."} for part in relative.split("/"))
             or relative in expected
             or not (
@@ -930,8 +1052,7 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
             raise MonitoringEvidenceError("Backup manifest contains an unsafe or invalid path")
         expected[relative] = entry
     symlinks = sorted(
-        path.relative_to(root).as_posix()
-        for path in root.rglob("*") if path.is_symlink()
+        path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_symlink()
     )
     actual = {
         path.relative_to(root).as_posix()
@@ -948,13 +1069,15 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
         digest, size = _sha256_file(path)
         entry = expected[relative]
         if digest != entry["sha256"] or size != entry["byte_size"]:
-            mismatches.append({
-                "path": relative,
-                "expected_sha256": entry["sha256"],
-                "actual_sha256": digest,
-                "expected_byte_size": entry["byte_size"],
-                "actual_byte_size": size,
-            })
+            mismatches.append(
+                {
+                    "path": relative,
+                    "expected_sha256": entry["sha256"],
+                    "actual_sha256": digest,
+                    "expected_byte_size": entry["byte_size"],
+                    "actual_byte_size": size,
+                }
+            )
     database_path = root / "evidence.sqlite3"
     database_check = "missing"
     if database_path.is_file():
@@ -965,7 +1088,9 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
         finally:
             check.close()
     valid = (
-        not missing and not unexpected and not mismatches
+        not missing
+        and not unexpected
+        and not mismatches
         and database_check == "ok"
         and manifest.get("file_count") == len(expected)
     )
@@ -987,35 +1112,45 @@ def verify_evidence_backup(backup_path: str | Path) -> dict[str, Any]:
     }
 
 
-
-
-
 def _attachment_observation_link_status(
-    rows: list[Any], monitoring_database_path: str | Path | None,
+    rows: list[Any],
+    monitoring_database_path: str | Path | None,
 ) -> dict[str, Any]:
     """Verify attachment references and the complete monitoring event chains."""
     if not rows:
         return {
-            "status": "consistent", "monitoring_database": None,
-            "attachments_checked": 0, "missing_plans": [],
-            "missing_observations": [], "invalid_manifests": [],
-            "history_checks": [], "orphan_event_plans": [],
-            "monitoring_plans_checked": 0, "monitoring_events_checked": 0,
+            "status": "consistent",
+            "monitoring_database": None,
+            "attachments_checked": 0,
+            "missing_plans": [],
+            "missing_observations": [],
+            "invalid_manifests": [],
+            "history_checks": [],
+            "orphan_event_plans": [],
+            "monitoring_plans_checked": 0,
+            "monitoring_events_checked": 0,
             "monitoring_snapshot_sha256": hashlib.sha256(b"{}").hexdigest(),
         }
     configured = os.getenv("HEATADAPT_MONITORING_DB")
     candidate = (
-        Path(monitoring_database_path) if monitoring_database_path is not None
-        else Path(configured) if configured
+        Path(monitoring_database_path)
+        if monitoring_database_path is not None
+        else Path(configured)
+        if configured
         else PROJECT_ROOT / "data" / "intervention_monitoring.sqlite3"
     )
     if not candidate.is_file():
         return {
-            "status": "not_assessed", "monitoring_database": str(candidate),
-            "attachments_checked": 0, "missing_plans": [],
-            "missing_observations": [], "invalid_manifests": [],
-            "history_checks": [], "orphan_event_plans": [],
-            "monitoring_plans_checked": 0, "monitoring_events_checked": 0,
+            "status": "not_assessed",
+            "monitoring_database": str(candidate),
+            "attachments_checked": 0,
+            "missing_plans": [],
+            "missing_observations": [],
+            "invalid_manifests": [],
+            "history_checks": [],
+            "orphan_event_plans": [],
+            "monitoring_plans_checked": 0,
+            "monitoring_events_checked": 0,
             "monitoring_snapshot_sha256": None,
         }
     connection = sqlite3.connect(f"file:{candidate.resolve()}?mode=ro", uri=True)
@@ -1023,7 +1158,8 @@ def _attachment_observation_link_status(
     try:
         connection.execute("BEGIN")
         table_names = {
-            item["name"] for item in connection.execute(
+            item["name"]
+            for item in connection.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'"
             ).fetchall()
         }
@@ -1032,27 +1168,47 @@ def _attachment_observation_link_status(
             return {
                 "status": "invalid_monitoring_database",
                 "monitoring_database": str(candidate),
-                "attachments_checked": 0, "missing_plans": [],
+                "attachments_checked": 0,
+                "missing_plans": [],
                 "missing_observations": [],
                 "invalid_manifests": ["monitoring records or event table missing"],
-                "history_checks": [], "orphan_event_plans": [],
-                "monitoring_plans_checked": 0, "monitoring_events_checked": 0,
+                "history_checks": [],
+                "orphan_event_plans": [],
+                "monitoring_plans_checked": 0,
+                "monitoring_events_checked": 0,
                 "monitoring_snapshot_sha256": None,
             }
         record_columns = {
-            item["name"] for item in connection.execute(
-                "PRAGMA table_info(monitoring_records)"
-            ).fetchall()
+            item["name"]
+            for item in connection.execute("PRAGMA table_info(monitoring_records)").fetchall()
         }
         event_columns = {
-            item["name"] for item in connection.execute(
-                "PRAGMA table_info(monitoring_events)"
-            ).fetchall()
+            item["name"]
+            for item in connection.execute("PRAGMA table_info(monitoring_events)").fetchall()
         }
-        if not {"plan_id", "current_version", "current_hash", "manifest_json", "assessment_json"}.issubset(record_columns):
-            raise MonitoringEvidenceError("Monitoring record table is missing history verification columns")
-        if not {"plan_id", "version", "action", "manifest_json", "assessment_json", "previous_hash", "event_hash", "recorded_at"}.issubset(event_columns):
-            raise MonitoringEvidenceError("Monitoring event table is missing required history columns")
+        if not {
+            "plan_id",
+            "current_version",
+            "current_hash",
+            "manifest_json",
+            "assessment_json",
+        }.issubset(record_columns):
+            raise MonitoringEvidenceError(
+                "Monitoring record table is missing history verification columns"
+            )
+        if not {
+            "plan_id",
+            "version",
+            "action",
+            "manifest_json",
+            "assessment_json",
+            "previous_hash",
+            "event_hash",
+            "recorded_at",
+        }.issubset(event_columns):
+            raise MonitoringEvidenceError(
+                "Monitoring event table is missing required history columns"
+            )
         plan_ids = sorted({row["plan_id"] for row in rows})
         records = {}
         event_groups: dict[str, list[Any]] = {}
@@ -1069,11 +1225,13 @@ def _attachment_observation_link_status(
                    FROM monitoring_events WHERE plan_id = ? ORDER BY version""",
                 (plan_id,),
             ).fetchall()
-            snapshot_plans.append({
-                "plan_id": plan_id,
-                "record": dict(records[plan_id]) if plan_id in records else None,
-                "events": [dict(event) for event in event_groups[plan_id]],
-            })
+            snapshot_plans.append(
+                {
+                    "plan_id": plan_id,
+                    "record": dict(records[plan_id]) if plan_id in records else None,
+                    "events": [dict(event) for event in event_groups[plan_id]],
+                }
+            )
         orphan_events = connection.execute(
             """SELECT DISTINCT event.plan_id FROM monitoring_events AS event
                LEFT JOIN monitoring_records AS record ON record.plan_id = event.plan_id
@@ -1083,10 +1241,12 @@ def _attachment_observation_link_status(
         connection.close()
 
     monitoring_snapshot_sha256 = hashlib.sha256(
-        _canonical({
-            "plans": snapshot_plans,
-            "orphan_event_plans": [item["plan_id"] for item in orphan_events],
-        }).encode("utf-8")
+        _canonical(
+            {
+                "plans": snapshot_plans,
+                "orphan_event_plans": [item["plan_id"] for item in orphan_events],
+            }
+        ).encode("utf-8")
     ).hexdigest()
     missing_plans: list[str] = []
     missing_observations: list[dict[str, str]] = []
@@ -1097,7 +1257,9 @@ def _attachment_observation_link_status(
         events = event_groups.get(plan_id, [])
         if record is None:
             missing_plans.append(plan_id)
-            history_checks.append({"plan_id": plan_id, "status": "missing_record", "events_checked": 0})
+            history_checks.append(
+                {"plan_id": plan_id, "status": "missing_record", "events_checked": 0}
+            )
             continue
         previous_hash = ""
         valid = bool(events)
@@ -1113,16 +1275,15 @@ def _attachment_observation_link_status(
                 if event["version"] != expected_version or event["previous_hash"] != previous_hash:
                     raise ValueError("event sequence or previous-hash link is invalid")
                 payload = {
-                    "plan_id": plan_id, "version": expected_version,
+                    "plan_id": plan_id,
+                    "version": expected_version,
                     "action": event["action"],
                     "manifest_json": _canonical(manifest),
                     "assessment_json": _canonical(assessment),
                     "previous_hash": previous_hash,
                     "recorded_at": event["recorded_at"],
                 }
-                expected_hash = hashlib.sha256(
-                    _canonical(payload).encode("utf-8")
-                ).hexdigest()
+                expected_hash = hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
                 if expected_hash != event["event_hash"]:
                     raise ValueError("event hash mismatch")
                 previous_hash = expected_hash
@@ -1137,49 +1298,70 @@ def _attachment_observation_link_status(
         except (TypeError, ValueError, json.JSONDecodeError):
             current_manifest, current_assessment = None, None
         if (
-            not valid or record["current_version"] != len(events)
+            not valid
+            or record["current_version"] != len(events)
             or record["current_hash"] != previous_hash
             or last_manifest != current_manifest
             or last_assessment != current_assessment
         ):
             valid = False
-            failure_reason = failure_reason or "current record does not match verified event-chain head"
-        history_checks.append({
-            "plan_id": plan_id,
-            "status": "intact" if valid else "failed",
-            "events_checked": len(events),
-            "failure_reason": failure_reason,
-        })
+            failure_reason = (
+                failure_reason or "current record does not match verified event-chain head"
+            )
+        history_checks.append(
+            {
+                "plan_id": plan_id,
+                "status": "intact" if valid else "failed",
+                "events_checked": len(events),
+                "failure_reason": failure_reason,
+            }
+        )
         if current_manifest is None or current_manifest.get("plan_id") != plan_id:
             invalid_manifests.append(plan_id)
             continue
         indicators = current_manifest.get("indicators")
         for attachment in (item for item in rows if item["plan_id"] == plan_id):
-            indicator = next(
-                (item for item in indicators if isinstance(item, dict)
-                 and item.get("indicator_id") == attachment["indicator_id"]),
-                None,
-            ) if isinstance(indicators, list) else None
+            indicator = (
+                next(
+                    (
+                        item
+                        for item in indicators
+                        if isinstance(item, dict)
+                        and item.get("indicator_id") == attachment["indicator_id"]
+                    ),
+                    None,
+                )
+                if isinstance(indicators, list)
+                else None
+            )
             observations = indicator.get("observations") if indicator else None
             exists = isinstance(observations, list) and any(
                 isinstance(item, dict) and item.get("date") == attachment["observation_date"]
                 for item in observations
             )
             if not exists:
-                missing_observations.append({
-                    "attachment_id": attachment["attachment_id"],
-                    "plan_id": plan_id,
-                    "indicator_id": attachment["indicator_id"],
-                    "observation_date": attachment["observation_date"],
-                })
+                missing_observations.append(
+                    {
+                        "attachment_id": attachment["attachment_id"],
+                        "plan_id": plan_id,
+                        "indicator_id": attachment["indicator_id"],
+                        "observation_date": attachment["observation_date"],
+                    }
+                )
     status = (
-        "consistent" if not missing_plans and not missing_observations
-        and not invalid_manifests and all(item["status"] == "intact" for item in history_checks)
-        and not orphan_events else "review_required"
+        "consistent"
+        if not missing_plans
+        and not missing_observations
+        and not invalid_manifests
+        and all(item["status"] == "intact" for item in history_checks)
+        and not orphan_events
+        else "review_required"
     )
     return {
-        "status": status, "monitoring_database": str(candidate),
-        "attachments_checked": len(rows), "missing_plans": sorted(missing_plans),
+        "status": status,
+        "monitoring_database": str(candidate),
+        "attachments_checked": len(rows),
+        "missing_plans": sorted(missing_plans),
         "missing_observations": missing_observations,
         "invalid_manifests": sorted(set(invalid_manifests)),
         "history_checks": history_checks,
@@ -1189,7 +1371,10 @@ def _attachment_observation_link_status(
         "monitoring_snapshot_sha256": monitoring_snapshot_sha256,
     }
 
-def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database_path: str | Path | None = None) -> dict[str, Any]:
+
+def assess_evidence_backup_recovery(
+    backup_path: str | Path, monitoring_database_path: str | Path | None = None
+) -> dict[str, Any]:
     """Assess whether a verified evidence backup is ready for an isolated restore drill."""
     root = Path(backup_path).resolve()
     inventory = verify_evidence_backup(root)
@@ -1217,7 +1402,8 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
     connection.row_factory = sqlite3.Row
     try:
         tables = {
-            row[0] for row in connection.execute(
+            row[0]
+            for row in connection.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'"
             ).fetchall()
         }
@@ -1233,7 +1419,9 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
             "SELECT * FROM observation_evidence_events ORDER BY attachment_id, event_id"
         ).fetchall()
     except sqlite3.Error as error:
-        raise MonitoringEvidenceError(f"Could not inspect backup evidence database: {error}") from error
+        raise MonitoringEvidenceError(
+            f"Could not inspect backup evidence database: {error}"
+        ) from error
     finally:
         connection.close()
     grouped: dict[str, list[Any]] = {}
@@ -1258,37 +1446,48 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
         if chain_status == "intact":
             report["metadata_chains_intact"] += 1
         else:
-            report["metadata_chain_failures"].append({
-                "attachment_id": row["attachment_id"],
-                "status": chain_status,
-            })
+            report["metadata_chain_failures"].append(
+                {
+                    "attachment_id": row["attachment_id"],
+                    "status": chain_status,
+                }
+            )
         key = row["storage_key"]
         if (
-            not isinstance(key, str) or key.startswith("/")
+            not isinstance(key, str)
+            or key.startswith("/")
             or "\\\\" in key
             or any(part in {"", ".", ".."} for part in key.split("/"))
         ):
-            report["object_failures"].append({
-                "attachment_id": row["attachment_id"],
-                "reason": "unsafe_storage_key",
-            })
+            report["object_failures"].append(
+                {
+                    "attachment_id": row["attachment_id"],
+                    "reason": "unsafe_storage_key",
+                }
+            )
             continue
         object_path = root / "objects" / key
         if not object_path.is_file() or object_path.is_symlink():
-            report["object_failures"].append({
-                "attachment_id": row["attachment_id"],
-                "reason": "missing_or_unsafe_object",
-            })
+            report["object_failures"].append(
+                {
+                    "attachment_id": row["attachment_id"],
+                    "reason": "missing_or_unsafe_object",
+                }
+            )
             continue
         digest, size = _sha256_file(object_path)
         if digest != row["sha256"] or size != row["byte_size"]:
-            report["object_failures"].append({
-                "attachment_id": row["attachment_id"],
-                "reason": "checksum_or_size_mismatch",
-            })
+            report["object_failures"].append(
+                {
+                    "attachment_id": row["attachment_id"],
+                    "reason": "checksum_or_size_mismatch",
+                }
+            )
             continue
         report["objects_intact"] += 1
-    report["observation_link_assessment"] = _attachment_observation_link_status(rows, monitoring_database_path)
+    report["observation_link_assessment"] = _attachment_observation_link_status(
+        rows, monitoring_database_path
+    )
     ready = (
         report["observation_link_assessment"]["status"] == "consistent"
         and not report["metadata_chain_failures"]
@@ -1307,9 +1506,15 @@ def assess_evidence_backup_recovery(backup_path: str | Path, monitoring_database
         "unreferenced_object_count": len(report["unreferenced_object_files"]),
         "unreferenced_object_bytes": report["unreferenced_object_bytes"],
         "monitoring_link_status": report["observation_link_assessment"]["status"],
-        "monitoring_plans_checked": report["observation_link_assessment"]["monitoring_plans_checked"],
-        "monitoring_events_checked": report["observation_link_assessment"]["monitoring_events_checked"],
-        "monitoring_snapshot_sha256": report["observation_link_assessment"]["monitoring_snapshot_sha256"],
+        "monitoring_plans_checked": report["observation_link_assessment"][
+            "monitoring_plans_checked"
+        ],
+        "monitoring_events_checked": report["observation_link_assessment"][
+            "monitoring_events_checked"
+        ],
+        "monitoring_snapshot_sha256": report["observation_link_assessment"][
+            "monitoring_snapshot_sha256"
+        ],
     }
     report["limitations"] = [
         "Readiness covers evidence-store backup integrity, attachment metadata chains and stored objects.",
@@ -1356,19 +1561,34 @@ def restore_evidence_backup_to_staging(
         connection.row_factory = sqlite3.Row
         try:
             tables = {
-                row[0] for row in connection.execute(
+                row[0]
+                for row in connection.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 ).fetchall()
             }
             required_columns = {
                 "observation_evidence": {
-                    "attachment_id", "plan_id", "indicator_id", "observation_date",
-                    "filename", "media_type", "byte_size", "sha256",
-                    "source_description", "uploaded_by", "recorded_at", "storage_key",
+                    "attachment_id",
+                    "plan_id",
+                    "indicator_id",
+                    "observation_date",
+                    "filename",
+                    "media_type",
+                    "byte_size",
+                    "sha256",
+                    "source_description",
+                    "uploaded_by",
+                    "recorded_at",
+                    "storage_key",
                 },
                 "observation_evidence_events": {
-                    "event_id", "attachment_id", "event_type", "metadata_json",
-                    "previous_hash", "event_hash", "recorded_at",
+                    "event_id",
+                    "attachment_id",
+                    "event_type",
+                    "metadata_json",
+                    "previous_hash",
+                    "event_hash",
+                    "recorded_at",
                 },
             }
             missing_tables = sorted(set(required_columns) - tables)
@@ -1379,9 +1599,8 @@ def restore_evidence_backup_to_staging(
                 )
             for table, expected_columns in required_columns.items():
                 actual_columns = {
-                    column["name"] for column in connection.execute(
-                        f"PRAGMA table_info({table})"
-                    ).fetchall()
+                    column["name"]
+                    for column in connection.execute(f"PRAGMA table_info({table})").fetchall()
                 }
                 missing_columns = sorted(expected_columns - actual_columns)
                 if missing_columns:
@@ -1414,16 +1633,19 @@ def restore_evidence_backup_to_staging(
             events_by_attachment.setdefault(event["attachment_id"], []).append(event)
         row_ids = {row["attachment_id"] for row in rows}
         orphan_event_ids = sorted(
-            attachment_id for attachment_id in events_by_attachment
-            if attachment_id not in row_ids
+            attachment_id for attachment_id in events_by_attachment if attachment_id not in row_ids
         )
         if orphan_event_ids:
             raise MonitoringEvidenceError(
                 "Restored evidence database contains metadata events without attachment records"
             )
-        observation_link_assessment = _attachment_observation_link_status(rows, monitoring_database_path)
+        observation_link_assessment = _attachment_observation_link_status(
+            rows, monitoring_database_path
+        )
         if observation_link_assessment["status"] != "consistent":
-            raise MonitoringEvidenceError("Attachment references do not match monitoring-plan records")
+            raise MonitoringEvidenceError(
+                "Attachment references do not match monitoring-plan records"
+            )
         checked_objects = 0
         for row in rows:
             storage_key = row["storage_key"]
@@ -1489,15 +1711,14 @@ def restore_evidence_backup_to_staging(
         ],
     }
 
+
 def inspect_and_cleanup_evidence_storage(
     minimum_age_hours: float = 24.0,
     apply: bool = False,
 ) -> dict[str, Any]:
     """Inventory orphaned content objects; delete only when explicitly requested."""
     if not isinstance(minimum_age_hours, (int, float)) or not 24 <= minimum_age_hours <= 8760:
-        raise MonitoringEvidenceError(
-            "Minimum cleanup age must be between 24 and 8,760 hours"
-        )
+        raise MonitoringEvidenceError("Minimum cleanup age must be between 24 and 8,760 hours")
     root, _ = _paths()
     objects_root = root / "objects"
     objects_root.mkdir(parents=True, exist_ok=True)
@@ -1509,20 +1730,20 @@ def inspect_and_cleanup_evidence_storage(
     try:
         connection.execute("BEGIN IMMEDIATE")
         referenced = {
-            row["storage_key"] for row in connection.execute(
-                "SELECT storage_key FROM observation_evidence"
-            ).fetchall()
+            row["storage_key"]
+            for row in connection.execute("SELECT storage_key FROM observation_evidence").fetchall()
         }
         for path in objects_root.rglob("*"):
             if path.is_symlink() or not path.is_file():
                 continue
             relative = path.relative_to(objects_root).as_posix()
-            is_temporary = re.fullmatch(
-                r"\\.[0-9a-f]{64}\\.[0-9a-f]{32}\\.tmp", path.name
-            ) is not None
-            is_unreferenced_object = relative not in referenced and re.fullmatch(
-                r"[0-9a-f]{2}/[0-9a-f]{64}", relative
-            ) is not None
+            is_temporary = (
+                re.fullmatch(r"\.[0-9a-f]{64}\.[0-9a-f]{32}\.tmp", path.name) is not None
+            )
+            is_unreferenced_object = (
+                relative not in referenced
+                and re.fullmatch(r"[0-9a-f]{2}/[0-9a-f]{64}", relative) is not None
+            )
             if not (is_temporary or is_unreferenced_object):
                 continue
             try:
@@ -1579,16 +1800,29 @@ def main() -> int:
         description="Back up, verify, stage-restore or safely clean the monitoring evidence store."
     )
     actions = parser.add_mutually_exclusive_group()
-    actions.add_argument("--backup-to", type=Path, help="Create a new evidence-store backup directory.")
-    actions.add_argument("--verify-backup", type=Path, help="Verify an existing evidence-store backup.")
-    actions.add_argument("--assess-backup", type=Path, help="Assess backup readiness for an isolated restore drill.")
     actions.add_argument(
-        "--restore-to", type=Path,
+        "--backup-to", type=Path, help="Create a new evidence-store backup directory."
+    )
+    actions.add_argument(
+        "--verify-backup", type=Path, help="Verify an existing evidence-store backup."
+    )
+    actions.add_argument(
+        "--assess-backup", type=Path, help="Assess backup readiness for an isolated restore drill."
+    )
+    actions.add_argument(
+        "--restore-to",
+        type=Path,
         help="Restore a verified backup into a new isolated staging directory.",
     )
-    actions.add_argument("--apply", action="store_true", help="Delete cleanup candidates instead of dry-run.")
+    actions.add_argument(
+        "--apply", action="store_true", help="Delete cleanup candidates instead of dry-run."
+    )
     parser.add_argument("--from-backup", type=Path, help="Backup source for --restore-to.")
-    parser.add_argument("--monitoring-database", type=Path, help="Monitoring-plan SQLite database for attachment link validation.")
+    parser.add_argument(
+        "--monitoring-database",
+        type=Path,
+        help="Monitoring-plan SQLite database for attachment link validation.",
+    )
     parser.add_argument("--minimum-age-hours", type=float, default=24.0)
     args = parser.parse_args()
     try:
@@ -1614,9 +1848,18 @@ def main() -> int:
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"Evidence storage operation failed: {error}\\n")
     print(json.dumps(report, indent=2, ensure_ascii=False))
-    return 0 if report.get("status") in {
-        None, "backup_created", "verified", "ready_for_staged_restore", "staged_restore_verified"
-    } else 1
+    return (
+        0
+        if report.get("status")
+        in {
+            None,
+            "backup_created",
+            "verified",
+            "ready_for_staged_restore",
+            "staged_restore_verified",
+        }
+        else 1
+    )
 
 
 if __name__ == "__main__":

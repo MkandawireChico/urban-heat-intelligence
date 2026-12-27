@@ -27,17 +27,22 @@ def _selection(path, *, status="candidate_set_meets_minimum_count"):
             "assets": {"lwir11": "https://example.test/b.tif"},
         },
     ]
-    path.write_text(json.dumps({
-        "record_type": "landsat_scene_selection",
-        "selection_status": status,
-        "selected_scenes": scenes,
-    }), encoding="utf-8")
+    path.write_text(
+        json.dumps(
+            {
+                "record_type": "landsat_scene_selection",
+                "selection_status": status,
+                "selected_scenes": scenes,
+            }
+        ),
+        encoding="utf-8",
+    )
     return scenes
 
 
 def test_pipeline_downloads_processes_and_runs_quality_gate(tmp_path, monkeypatch):
     selection = tmp_path / "selection.json"
-    scenes = _selection(selection)
+    _selection(selection)
     calls = []
 
     def fake_download(scene, scene_root, **kwargs):
@@ -75,9 +80,7 @@ def test_pipeline_downloads_processes_and_runs_quality_gate(tmp_path, monkeypatc
     assert result["status"] == "candidate_set_ready_for_manual_review"
     assert result["processed_scene_count"] == 2
     assert result["failed_scene_count"] == 0
-    assert [call[0] for call in calls] == [
-        "download", "process", "download", "process", "quality"
-    ]
+    assert [call[0] for call in calls] == ["download", "process", "download", "process", "quality"]
     assert json.loads((tmp_path / "run.json").read_text())["record_type"] == (
         "landsat_selected_scene_pipeline_run"
     )
@@ -101,7 +104,9 @@ def test_pipeline_holds_when_download_failures_leave_too_few_scenes(tmp_path, mo
     monkeypatch.setattr(
         landsat_pipeline,
         "assess_landsat_scene_quality",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("quality gate should not run")),
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("quality gate should not run")
+        ),
     )
 
     result = landsat_pipeline.run_selected_landsat_pipeline(
@@ -142,11 +147,16 @@ def test_pipeline_rejects_duplicate_scene_ids(tmp_path):
     selection = tmp_path / "selection.json"
     scenes = _selection(selection)
     scenes[1]["item_id"] = scenes[0]["item_id"]
-    selection.write_text(json.dumps({
-        "record_type": "landsat_scene_selection",
-        "selection_status": "candidate_set_meets_minimum_count",
-        "selected_scenes": scenes,
-    }), encoding="utf-8")
+    selection.write_text(
+        json.dumps(
+            {
+                "record_type": "landsat_scene_selection",
+                "selection_status": "candidate_set_meets_minimum_count",
+                "selected_scenes": scenes,
+            }
+        ),
+        encoding="utf-8",
+    )
 
     with pytest.raises(ValueError, match="Duplicate selected scene ID"):
         landsat_pipeline.run_selected_landsat_pipeline(

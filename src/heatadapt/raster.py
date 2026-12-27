@@ -108,21 +108,16 @@ def process_landsat_surface_temperature(
 
             if qa_radsat_src is not None:
                 saturation_band = qa_radsat_src.read(1, window=window, masked=True)
-                invalid |= (
-                    np.ma.getmaskarray(saturation_band)
-                    | (np.asarray(saturation_band.data) != 0)
+                invalid |= np.ma.getmaskarray(saturation_band) | (
+                    np.asarray(saturation_band.data) != 0
                 )
 
             if st_qa_src is not None and max_st_uncertainty_kelvin is not None:
                 st_qa_band = st_qa_src.read(1, window=window, masked=True)
                 st_qa_values = np.asarray(st_qa_band.data, dtype=np.float32)
-                st_qa_invalid = (
-                    np.ma.getmaskarray(st_qa_band) | ~np.isfinite(st_qa_values)
-                )
+                st_qa_invalid = np.ma.getmaskarray(st_qa_band) | ~np.isfinite(st_qa_values)
                 uncertainty_kelvin = st_qa_values * 0.01
-                invalid |= st_qa_invalid | (
-                    uncertainty_kelvin > max_st_uncertainty_kelvin
-                )
+                invalid |= st_qa_invalid | (uncertainty_kelvin > max_st_uncertainty_kelvin)
 
             temperature_c = (
                 st_dn.astype(np.float32) * LANDSAT_C2_ST_SCALE
@@ -183,13 +178,10 @@ def process_landsat_surface_temperature(
             "valid_pixels": valid_count,
             "masked_pixels": masked_count,
             "valid_fraction": valid_count / total_count if total_count else 0.0,
-            "minimum_celsius": (
-                minimum_celsius if minimum_celsius is not None else float("nan")
-            ),
-            "maximum_celsius": (
-                maximum_celsius if maximum_celsius is not None else float("nan")
-            ),
+            "minimum_celsius": (minimum_celsius if minimum_celsius is not None else float("nan")),
+            "maximum_celsius": (maximum_celsius if maximum_celsius is not None else float("nan")),
         }
+
 
 def _require_matching_grid(
     reference: Any,
@@ -275,12 +267,7 @@ def inspect_worldpop_population_raster(
             float(bounds.right),
             float(bounds.top),
         ]
-        if (
-            bounds.left < -180
-            or bounds.right > 180
-            or bounds.bottom < -90
-            or bounds.top > 90
-        ):
+        if bounds.left < -180 or bounds.right > 180 or bounds.bottom < -90 or bounds.top > 90:
             raise ValueError("WorldPop raster bounds fall outside WGS84 coordinate ranges")
         overlaps_expected_bounds = None
         if expected_bounds is not None:
@@ -312,14 +299,10 @@ def inspect_worldpop_population_raster(
                 window_minimum = float(valid_values.min())
                 window_maximum = float(valid_values.max())
                 minimum_value = (
-                    window_minimum
-                    if minimum_value is None
-                    else min(minimum_value, window_minimum)
+                    window_minimum if minimum_value is None else min(minimum_value, window_minimum)
                 )
                 maximum_value = (
-                    window_maximum
-                    if maximum_value is None
-                    else max(maximum_value, window_maximum)
+                    window_maximum if maximum_value is None else max(maximum_value, window_maximum)
                 )
 
         result: dict[str, Any] = {

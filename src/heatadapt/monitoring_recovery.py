@@ -1,4 +1,5 @@
 """Coordinated backup and verification for monitoring and evidence stores."""
+
 from __future__ import annotations
 
 import argparse
@@ -34,7 +35,9 @@ def _monitoring_path(value: str | Path | None) -> Path:
     if value is not None:
         return Path(value).expanduser().resolve()
     configured = os.getenv("HEATADAPT_MONITORING_DB")
-    return Path(configured).expanduser().resolve() if configured else DEFAULT_DATABASE_PATH.resolve()
+    return (
+        Path(configured).expanduser().resolve() if configured else DEFAULT_DATABASE_PATH.resolve()
+    )
 
 
 def _inventory(root: Path) -> list[dict[str, Any]]:
@@ -44,17 +47,19 @@ def _inventory(root: Path) -> list[dict[str, Any]]:
             raise CoordinatedBackupError("Backup package must not contain symbolic links")
         if path.is_file() and path.name != "COORDINATED-BACKUP.json":
             digest, size = _sha256_file(path)
-            entries.append({
-                "path": path.relative_to(root).as_posix(),
-                "sha256": digest,
-                "byte_size": size,
-            })
+            entries.append(
+                {
+                    "path": path.relative_to(root).as_posix(),
+                    "sha256": digest,
+                    "byte_size": size,
+                }
+            )
     return entries
 
 
-
 def _monitoring_snapshot_inventory(
-    database_path: str | Path, captured_at: str,
+    database_path: str | Path,
+    captured_at: str,
 ) -> list[dict[str, Any]]:
     """Recreate monitoring-store snapshot IDs from a frozen database and capture time."""
     try:
@@ -104,22 +109,34 @@ def _monitoring_snapshot_inventory(
             for item in import_rows:
                 preview = json.loads(item["preview_json"])
                 status = (
-                    "cancelled" if item["cancelled_at"] is not None
-                    else "expired" if item["status"] == "ready_for_review"
-                    and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")) <= captured_time
-                    else "superseded" if item["status"] == "ready_for_review"
+                    "cancelled"
+                    if item["cancelled_at"] is not None
+                    else "expired"
+                    if item["status"] == "ready_for_review"
+                    and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00"))
+                    <= captured_time
+                    else "superseded"
+                    if item["status"] == "ready_for_review"
                     and item["plan_version"] != preview.get("plan_version")
                     else item["status"]
                 )
-                batches.append({
-                    "batch_id": item["batch_id"], "plan_id": item["plan_id"],
-                    "csv_sha256": item["csv_sha256"], "preview": preview,
-                    "status": status, "created_at": item["created_at"],
-                    "expires_at": item["expires_at"], "committed_at": item["committed_at"],
-                    "committed_by": item["committed_by"], "commit_note": item["commit_note"],
-                    "cancelled_at": item["cancelled_at"], "cancelled_by": item["cancelled_by"],
-                    "cancellation_reason": item["cancellation_reason"],
-                })
+                batches.append(
+                    {
+                        "batch_id": item["batch_id"],
+                        "plan_id": item["plan_id"],
+                        "csv_sha256": item["csv_sha256"],
+                        "preview": preview,
+                        "status": status,
+                        "created_at": item["created_at"],
+                        "expires_at": item["expires_at"],
+                        "committed_at": item["committed_at"],
+                        "committed_by": item["committed_by"],
+                        "commit_note": item["commit_note"],
+                        "cancelled_at": item["cancelled_at"],
+                        "cancelled_by": item["cancelled_by"],
+                        "cancellation_reason": item["cancellation_reason"],
+                    }
+                )
             payload = {
                 "plan_id": plan_id,
                 "version": record["current_version"],
@@ -129,14 +146,20 @@ def _monitoring_snapshot_inventory(
                 "import_batches": batches,
             }
             digest = hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
-            snapshots.append({
-                "plan_id": plan_id, "captured_at": captured_at,
-                "snapshot_id": digest, "version": record["current_version"],
-                "record_hash": record["current_hash"],
-            })
+            snapshots.append(
+                {
+                    "plan_id": plan_id,
+                    "captured_at": captured_at,
+                    "snapshot_id": digest,
+                    "version": record["current_version"],
+                    "record_hash": record["current_hash"],
+                }
+            )
         return snapshots
     except (KeyError, TypeError, ValueError, json.JSONDecodeError, sqlite3.Error) as error:
-        raise CoordinatedBackupError(f"Could not recreate monitoring snapshot inventory: {error}") from error
+        raise CoordinatedBackupError(
+            f"Could not recreate monitoring snapshot inventory: {error}"
+        ) from error
     finally:
         connection.close()
 
@@ -153,26 +176,53 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
         integrity_row = connection.execute("PRAGMA integrity_check").fetchone()
         integrity = str(integrity_row[0]) if integrity_row else "no_result"
         tables = {
-            row["name"] for row in connection.execute(
+            row["name"]
+            for row in connection.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'"
             ).fetchall()
         }
         required = {
             "monitoring_records": {
-                "plan_id", "current_version", "current_hash", "manifest_json", "assessment_json",
+                "plan_id",
+                "current_version",
+                "current_hash",
+                "manifest_json",
+                "assessment_json",
             },
             "monitoring_events": {
-                "plan_id", "version", "action", "manifest_json", "assessment_json",
-                "previous_hash", "event_hash", "recorded_at",
+                "plan_id",
+                "version",
+                "action",
+                "manifest_json",
+                "assessment_json",
+                "previous_hash",
+                "event_hash",
+                "recorded_at",
             },
             "monitoring_alert_reviews": {
-                "review_id", "alert_id", "plan_id", "indicator_id", "disposition",
-                "reviewer", "notes", "reviewed_at",
+                "review_id",
+                "alert_id",
+                "plan_id",
+                "indicator_id",
+                "disposition",
+                "reviewer",
+                "notes",
+                "reviewed_at",
             },
             "monitoring_import_batches": {
-                "batch_id", "plan_id", "csv_sha256", "preview_json", "status",
-                "created_at", "expires_at", "committed_at", "committed_by", "commit_note",
-                "cancelled_at", "cancelled_by", "cancellation_reason",
+                "batch_id",
+                "plan_id",
+                "csv_sha256",
+                "preview_json",
+                "status",
+                "created_at",
+                "expires_at",
+                "committed_at",
+                "committed_by",
+                "commit_note",
+                "cancelled_at",
+                "cancelled_by",
+                "cancellation_reason",
             },
         }
         schema_errors: list[str] = []
@@ -191,10 +241,14 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
         if schema_errors:
             failures.extend({"type": "schema", "detail": item} for item in schema_errors)
             return {
-                "status": "hold", "sqlite_integrity_check": integrity,
-                "plans_checked": 0, "events_checked": 0,
-                "alert_reviews_checked": 0, "import_batches_checked": 0,
-                "failures": failures, "tables": sorted(tables),
+                "status": "hold",
+                "sqlite_integrity_check": integrity,
+                "plans_checked": 0,
+                "events_checked": 0,
+                "alert_reviews_checked": 0,
+                "import_batches_checked": 0,
+                "failures": failures,
+                "tables": sorted(tables),
             }
 
         records = connection.execute(
@@ -214,8 +268,7 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             failures.extend(_review_decision_history_errors(plan_events))
         record_ids = {str(record["plan_id"]) for record in records}
         record_versions = {
-            str(record["plan_id"]): int(record["current_version"])
-            for record in records
+            str(record["plan_id"]): int(record["current_version"]) for record in records
         }
         event_ids = set(events_by_plan)
         for orphan_id in sorted(event_ids - record_ids):
@@ -233,10 +286,12 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             for expected_version, event in enumerate(plan_events, start=1):
                 version = event["version"]
                 if version != expected_version:
-                    failures.append({
-                        "type": "event_sequence",
-                        "detail": f"{plan_id}:expected={expected_version}:actual={version}",
-                    })
+                    failures.append(
+                        {
+                            "type": "event_sequence",
+                            "detail": f"{plan_id}:expected={expected_version}:actual={version}",
+                        }
+                    )
                     chain_valid = False
                     break
                 if event["previous_hash"] != previous_hash:
@@ -253,14 +308,21 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                     if not isinstance(manifest, dict) or not isinstance(assessment, dict):
                         raise ValueError("event payloads must be JSON objects")
                     expected_hash = _hash_event(
-                        plan_id, expected_version, str(event["action"]),
-                        str(event["manifest_json"]), str(event["assessment_json"]),
-                        previous_hash, str(event["recorded_at"]),
+                        plan_id,
+                        expected_version,
+                        str(event["action"]),
+                        str(event["manifest_json"]),
+                        str(event["assessment_json"]),
+                        previous_hash,
+                        str(event["recorded_at"]),
                     )
                 except (TypeError, ValueError, json.JSONDecodeError) as error:
-                    failures.append({
-                        "type": "event_payload", "detail": f"{plan_id}:v{version}:{error}",
-                    })
+                    failures.append(
+                        {
+                            "type": "event_payload",
+                            "detail": f"{plan_id}:v{version}:{error}",
+                        }
+                    )
                     chain_valid = False
                     break
                 if expected_hash != event["event_hash"]:
@@ -272,7 +334,9 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                     chain_valid = False
                     break
                 if expected_version > 1 and event["action"] != "updated":
-                    failures.append({"type": "subsequent_event_action", "detail": f"{plan_id}:v{version}"})
+                    failures.append(
+                        {"type": "subsequent_event_action", "detail": f"{plan_id}:v{version}"}
+                    )
                     chain_valid = False
                     break
                 previous_hash = expected_hash
@@ -316,7 +380,9 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                         if not isinstance(corrections, list) or not isinstance(
                             reviewed_attachments, list
                         ):
-                            raise ValueError(f"{indicator_id}: review audit collections are invalid")
+                            raise ValueError(
+                                f"{indicator_id}: review audit collections are invalid"
+                            )
                         attachment_ids: set[str] = set()
                         for attachment_index, attachment in enumerate(reviewed_attachments):
                             if not isinstance(attachment, dict):
@@ -329,14 +395,18 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                             digest = attachment.get("sha256")
                             checked_at = attachment.get("checksum_verified_at")
                             if (
-                                not isinstance(attachment_id, str) or not attachment_id.strip()
+                                not isinstance(attachment_id, str)
+                                or not attachment_id.strip()
                                 or attachment_id in attachment_ids
-                                or not isinstance(filename, str) or not filename.strip()
-                                or not isinstance(media_type, str) or not media_type.strip()
+                                or not isinstance(filename, str)
+                                or not filename.strip()
+                                or not isinstance(media_type, str)
+                                or not media_type.strip()
                                 or not isinstance(digest, str)
                                 or len(digest) != 64
                                 or any(character not in "0123456789abcdef" for character in digest)
-                                or not isinstance(checked_at, str) or not checked_at.strip()
+                                or not isinstance(checked_at, str)
+                                or not checked_at.strip()
                             ):
                                 raise ValueError(
                                     f"{indicator_id}:{observation.get('date')}: reviewed "
@@ -354,8 +424,8 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                                     "attachment reference points to a different observation"
                                 )
                         has_review = any(
-                            value is not None for value in
-                            (reviewed_by, reviewed_at, review_notes, checklist)
+                            value is not None
+                            for value in (reviewed_by, reviewed_at, review_notes, checklist)
                         ) or bool(reviewed_attachments)
                         correction_review_valid = bool(corrections) and (
                             isinstance(corrections[-1], dict)
@@ -367,12 +437,20 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                             )
                             and checklist == corrections[-1].get("review_checklist")
                         )
-                        if status == "recorded_unverified" and has_review and not correction_review_valid:
+                        if (
+                            status == "recorded_unverified"
+                            and has_review
+                            and not correction_review_valid
+                        ):
                             raise ValueError(
                                 f"{indicator_id}:{observation.get('date')}: unverified observation "
                                 "contains review metadata without a matching correction"
                             )
-                        if status == "recorded_unverified" and corrections and not correction_review_valid:
+                        if (
+                            status == "recorded_unverified"
+                            and corrections
+                            and not correction_review_valid
+                        ):
                             raise ValueError(
                                 f"{indicator_id}:{observation.get('date')}: correction metadata is inconsistent"
                             )
@@ -386,9 +464,12 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                             )
                         if checklist is not None and (
                             not isinstance(checklist, dict)
-                            or set(checklist) != {
-                                "source_material_examined", "site_and_date_match",
-                                "indicator_and_unit_match", "method_matches_indicator",
+                            or set(checklist)
+                            != {
+                                "source_material_examined",
+                                "site_and_date_match",
+                                "indicator_and_unit_match",
+                                "method_matches_indicator",
                                 "transcription_reconciled",
                             }
                             or any(type(value) is not bool for value in checklist.values())
@@ -431,8 +512,10 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                                 )
                             if previous_corrected_value is not None and (
                                 correction.get("previous_value") != previous_corrected_value
-                                or correction.get("previous_source_reference") != previous_corrected_source
-                                or correction.get("previous_verification_method") != previous_corrected_method
+                                or correction.get("previous_source_reference")
+                                != previous_corrected_source
+                                or correction.get("previous_verification_method")
+                                != previous_corrected_method
                             ):
                                 raise ValueError(
                                     f"{indicator_id}:{observation.get('date')}: correction chain is discontinuous"
@@ -474,7 +557,9 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             if plan_id not in record_ids:
                 failures.append({"type": "alert_review_missing_plan", "detail": str(review_id)})
             elif indicator_id not in valid_plan_indicators.get(plan_id, set()):
-                failures.append({"type": "alert_review_missing_indicator", "detail": str(review_id)})
+                failures.append(
+                    {"type": "alert_review_missing_indicator", "detail": str(review_id)}
+                )
             if (
                 not alert_id.strip()
                 or review["disposition"] not in {"reviewed", "action_required", "not_applicable"}
@@ -487,7 +572,9 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 try:
                     datetime.fromisoformat(str(review["reviewed_at"]).replace("Z", "+00:00"))
                 except ValueError:
-                    failures.append({"type": "alert_review_invalid_timestamp", "detail": str(review_id)})
+                    failures.append(
+                        {"type": "alert_review_invalid_timestamp", "detail": str(review_id)}
+                    )
 
         superseded_import_batches = 0
         import_batches = connection.execute(
@@ -522,9 +609,11 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 or not str(batch["commit_note"] or "").strip()
                 or preview.get("status") != "ready_for_review"
             ):
-                failures.append({"type": "committed_import_metadata_incomplete", "detail": batch_id})
+                failures.append(
+                    {"type": "committed_import_metadata_incomplete", "detail": batch_id}
+                )
             preview_rows = preview.get("rows")
-            valid_rows: dict[int, dict[str, Any]] = {};
+            valid_rows: dict[int, dict[str, Any]] = {}
             seen_row_numbers: set[int] = set()
             rejected_rows = 0
             preview_rows_valid = isinstance(preview_rows, list)
@@ -574,7 +663,9 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             if batch["status"] not in {"ready_for_review", "committed"}:
                 failures.append({"type": "import_batch_invalid_status", "detail": batch_id})
             if not str(batch["created_at"]).strip() or not str(batch["expires_at"]).strip():
-                failures.append({"type": "import_batch_missing_lifecycle_timestamp", "detail": batch_id})
+                failures.append(
+                    {"type": "import_batch_missing_lifecycle_timestamp", "detail": batch_id}
+                )
             else:
                 try:
                     created_at = datetime.fromisoformat(
@@ -584,24 +675,33 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                         str(batch["expires_at"]).replace("Z", "+00:00")
                     )
                     if expires_at <= created_at:
-                        failures.append({
-                            "type": "import_batch_expiry_not_after_creation",
-                            "detail": batch_id,
-                        })
+                        failures.append(
+                            {
+                                "type": "import_batch_expiry_not_after_creation",
+                                "detail": batch_id,
+                            }
+                        )
                 except ValueError:
-                    failures.append({
-                        "type": "import_batch_invalid_lifecycle_timestamp",
-                        "detail": batch_id,
-                    })
+                    failures.append(
+                        {
+                            "type": "import_batch_invalid_lifecycle_timestamp",
+                            "detail": batch_id,
+                        }
+                    )
             cancellation_fields = ("cancelled_at", "cancelled_by", "cancellation_reason")
             if cancelled:
                 if (
                     not str(batch["cancelled_by"] or "").strip()
                     or not str(batch["cancellation_reason"] or "").strip()
                     or batch["status"] != "ready_for_review"
-                    or any(batch[field] is not None for field in ("committed_at", "committed_by", "commit_note"))
+                    or any(
+                        batch[field] is not None
+                        for field in ("committed_at", "committed_by", "commit_note")
+                    )
                 ):
-                    failures.append({"type": "import_batch_cancellation_metadata_invalid", "detail": batch_id})
+                    failures.append(
+                        {"type": "import_batch_cancellation_metadata_invalid", "detail": batch_id}
+                    )
                 try:
                     cancelled_at = datetime.fromisoformat(
                         str(batch["cancelled_at"]).replace("Z", "+00:00")
@@ -610,18 +710,26 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                         str(batch["created_at"]).replace("Z", "+00:00")
                     )
                     if cancelled_at < created_at:
-                        failures.append({
-                            "type": "import_batch_cancelled_before_creation",
-                            "detail": batch_id,
-                        })
+                        failures.append(
+                            {
+                                "type": "import_batch_cancelled_before_creation",
+                                "detail": batch_id,
+                            }
+                        )
                     if cancelled_at >= datetime.fromisoformat(
                         str(batch["expires_at"]).replace("Z", "+00:00")
                     ):
-                        failures.append({"type": "import_batch_cancelled_after_expiry", "detail": batch_id})
+                        failures.append(
+                            {"type": "import_batch_cancelled_after_expiry", "detail": batch_id}
+                        )
                 except (TypeError, ValueError):
-                    failures.append({"type": "import_batch_invalid_cancellation_timestamp", "detail": batch_id})
+                    failures.append(
+                        {"type": "import_batch_invalid_cancellation_timestamp", "detail": batch_id}
+                    )
             elif any(batch[field] is not None for field in cancellation_fields):
-                failures.append({"type": "import_batch_partial_cancellation_metadata", "detail": batch_id})
+                failures.append(
+                    {"type": "import_batch_partial_cancellation_metadata", "detail": batch_id}
+                )
             if batch["status"] == "ready_for_review":
                 preview_version = preview.get("plan_version")
                 current_version = record_versions.get(plan_id)
@@ -631,15 +739,21 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                     and not isinstance(preview_version, bool)
                     and current_version is not None
                     and preview_version != current_version
-                    and datetime.fromisoformat(
-                        str(batch["expires_at"]).replace("Z", "+00:00")
-                    ) > datetime.now(UTC)
+                    and datetime.fromisoformat(str(batch["expires_at"]).replace("Z", "+00:00"))
+                    > datetime.now(UTC)
                 ):
                     superseded_import_batches += 1
-                if any(batch[field] is not None for field in ("committed_at", "committed_by", "commit_note")):
-                    failures.append({"type": "pending_import_has_commit_metadata", "detail": batch_id})
+                if any(
+                    batch[field] is not None
+                    for field in ("committed_at", "committed_by", "commit_note")
+                ):
+                    failures.append(
+                        {"type": "pending_import_has_commit_metadata", "detail": batch_id}
+                    )
                 if preview.get("status") != "ready_for_review":
-                    failures.append({"type": "pending_import_preview_not_ready", "detail": batch_id})
+                    failures.append(
+                        {"type": "pending_import_preview_not_ready", "detail": batch_id}
+                    )
             elif batch["status"] == "committed":
                 if cancelled:
                     failures.append({"type": "committed_import_was_cancelled", "detail": batch_id})
@@ -651,12 +765,16 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                         if batch["expires_at"] and committed_at >= datetime.fromisoformat(
                             str(batch["expires_at"]).replace("Z", "+00:00")
                         ):
-                            failures.append({
-                                "type": "import_batch_committed_after_expiry",
-                                "detail": batch_id,
-                            })
+                            failures.append(
+                                {
+                                    "type": "import_batch_committed_after_expiry",
+                                    "detail": batch_id,
+                                }
+                            )
                     except ValueError:
-                        failures.append({"type": "import_batch_invalid_commit_timestamp", "detail": batch_id})
+                        failures.append(
+                            {"type": "import_batch_invalid_commit_timestamp", "detail": batch_id}
+                        )
                 receipt = preview.get("commit_receipt")
                 selected_numbers = (
                     receipt.get("selected_row_numbers") if isinstance(receipt, dict) else None
@@ -670,8 +788,7 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                     or not isinstance(receipt.get("committed_record_hash"), str)
                     or len(receipt["committed_record_hash"]) != 64
                     or any(
-                        char not in "0123456789abcdef"
-                        for char in receipt["committed_record_hash"]
+                        char not in "0123456789abcdef" for char in receipt["committed_record_hash"]
                     )
                     or not isinstance(selected_numbers, list)
                     or not selected_numbers
@@ -685,16 +802,18 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 ):
                     failures.append({"type": "import_batch_receipt_invalid", "detail": batch_id})
                     continue
-                if (
-                    preview.get("status") != "ready_for_review"
-                    or any(number not in valid_rows for number in selected_numbers)
+                if preview.get("status") != "ready_for_review" or any(
+                    number not in valid_rows for number in selected_numbers
                 ):
-                    failures.append({"type": "import_batch_receipt_rows_invalid", "detail": batch_id})
+                    failures.append(
+                        {"type": "import_batch_receipt_rows_invalid", "detail": batch_id}
+                    )
                     continue
                 plan_events = events_by_plan.get(plan_id, [])
                 committed_event = next(
                     (
-                        event for event in plan_events
+                        event
+                        for event in plan_events
                         if event["version"] == receipt["committed_version"]
                     ),
                     None,
@@ -705,7 +824,9 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                     or committed_event["recorded_at"] != batch["committed_at"]
                     or committed_event["action"] != "updated"
                 ):
-                    failures.append({"type": "import_batch_receipt_history_mismatch", "detail": batch_id})
+                    failures.append(
+                        {"type": "import_batch_receipt_history_mismatch", "detail": batch_id}
+                    )
                     continue
                 try:
                     committed_manifest = json.loads(committed_event["manifest_json"])
@@ -727,22 +848,28 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                             f"{batch['commit_note']}."
                         )
                         matches = [
-                            observation for observation in observations
+                            observation
+                            for observation in observations
                             if isinstance(observation, dict)
                             and observation.get("date") == source_row.get("date")
                             and observation.get("value") == source_row.get("value")
-                            and observation.get("source_reference") == source_row.get("source_reference")
+                            and observation.get("source_reference")
+                            == source_row.get("source_reference")
                             and observation.get("verification_method") == expected_method
                             and str(observation.get("notes") or "").startswith(expected_note_prefix)
                             and observation.get("verification_status") == "recorded_unverified"
                         ]
                         if len(matches) != 1:
-                            failures.append({
-                                "type": "import_batch_observation_mismatch",
-                                "detail": f"{batch_id}:row={row_number}",
-                            })
+                            failures.append(
+                                {
+                                    "type": "import_batch_observation_mismatch",
+                                    "detail": f"{batch_id}:row={row_number}",
+                                }
+                            )
                 except (AttributeError, TypeError, ValueError):
-                    failures.append({"type": "import_batch_event_manifest_invalid", "detail": batch_id})
+                    failures.append(
+                        {"type": "import_batch_event_manifest_invalid", "detail": batch_id}
+                    )
 
         return {
             "status": "verified" if not failures else "hold",
@@ -777,13 +904,23 @@ def create_coordinated_backup(
     if requested_target.exists() or requested_target.is_symlink():
         raise CoordinatedBackupError("Backup destination already exists or is a symbolic link")
     target = requested_target.resolve()
-    evidence_root = Path(os.getenv(
-        "HEATADAPT_EVIDENCE_DIR",
-        str(PROJECT_ROOT / "data" / "monitoring_evidence"),
-    )).expanduser().resolve()
+    evidence_root = (
+        Path(
+            os.getenv(
+                "HEATADAPT_EVIDENCE_DIR",
+                str(PROJECT_ROOT / "data" / "monitoring_evidence"),
+            )
+        )
+        .expanduser()
+        .resolve()
+    )
     if target == source_db or source_db in target.parents or target in source_db.parents:
         raise CoordinatedBackupError("Backup destination must not overlap the monitoring database")
-    if target == evidence_root or evidence_root in target.parents or target in evidence_root.parents:
+    if (
+        target == evidence_root
+        or evidence_root in target.parents
+        or target in evidence_root.parents
+    ):
         raise CoordinatedBackupError("Backup destination must not overlap the live evidence store")
     target.parent.mkdir(parents=True, exist_ok=True)
     staging = target.with_name(f".{target.name}.{uuid4().hex}.tmp")
@@ -812,7 +949,8 @@ def create_coordinated_backup(
         try:
             integrity = check.execute("PRAGMA integrity_check").fetchone()
             tables = {
-                row[0] for row in check.execute(
+                row[0]
+                for row in check.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 ).fetchall()
             }
@@ -827,10 +965,12 @@ def create_coordinated_backup(
         entries = _inventory(staging)
         snapshot_captured_at = datetime.now(UTC).isoformat()
         snapshot_inventory = _monitoring_snapshot_inventory(
-            monitoring_backup_path, snapshot_captured_at,
+            monitoring_backup_path,
+            snapshot_captured_at,
         )
         live_snapshot_inventory = _monitoring_snapshot_inventory(
-            source_db, snapshot_captured_at,
+            source_db,
+            snapshot_captured_at,
         )
         if live_snapshot_inventory != snapshot_inventory:
             raise CoordinatedBackupError(
@@ -902,7 +1042,8 @@ def _build_recovery_verification_report(
             "check": "coordinated_file_inventory",
             "status": "passed" if outer_inventory_valid else "hold",
             "detail": "All declared files, sizes and SHA-256 hashes match."
-            if outer_inventory_valid else "Missing, unexpected or altered package files were found.",
+            if outer_inventory_valid
+            else "Missing, unexpected or altered package files were found.",
         },
         {
             "check": "evidence_store_backup",
@@ -920,7 +1061,8 @@ def _build_recovery_verification_report(
             "check": "monitoring_schema",
             "status": "passed" if schema_valid else "hold",
             "detail": "Required monitoring tables and columns are present."
-            if schema_valid else "One or more required monitoring tables or columns are missing.",
+            if schema_valid
+            else "One or more required monitoring tables or columns are missing.",
         },
         {
             "check": "monitoring_history_and_reviews",
@@ -951,10 +1093,13 @@ def _build_recovery_verification_report(
         "status": "verified" if held == 0 else "hold",
         "decision": (
             "Eligible for a separate staged-restore drill."
-            if held == 0 else "Do not rely on this backup for recovery until every held check is resolved."
+            if held == 0
+            else "Do not rely on this backup for recovery until every held check is resolved."
         ),
         "check_summary": {
-            "total": len(checks), "passed": passed, "held": held,
+            "total": len(checks),
+            "passed": passed,
+            "held": held,
         },
         "checks": checks,
         "failure_details": {
@@ -989,8 +1134,10 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
     created_at = manifest.get("created_at")
     declared_count = manifest.get("file_count")
     if (
-        not isinstance(created_at, str) or not created_at
-        or not isinstance(declared_count, int) or isinstance(declared_count, bool)
+        not isinstance(created_at, str)
+        or not created_at
+        or not isinstance(declared_count, int)
+        or isinstance(declared_count, bool)
         or declared_count != len(manifest["files"])
         or manifest.get("monitoring_database_backup") != "monitoring.sqlite3"
         or manifest.get("evidence_backup") != "evidence-store"
@@ -1014,14 +1161,17 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         version = snapshot.get("version")
         record_hash = snapshot.get("record_hash")
         if (
-            not isinstance(plan_id, str) or not plan_id.strip()
+            not isinstance(plan_id, str)
+            or not plan_id.strip()
             or plan_id in snapshot_ids
             or snapshot.get("captured_at") != created_at
             or not isinstance(snapshot_id, str)
             or not re.fullmatch(r"[0-9a-f]{64}", snapshot_id)
             or not isinstance(record_hash, str)
             or not re.fullmatch(r"[0-9a-f]{64}", record_hash)
-            or not isinstance(version, int) or isinstance(version, bool) or version < 1
+            or not isinstance(version, int)
+            or isinstance(version, bool)
+            or version < 1
         ):
             raise CoordinatedBackupError("Coordinated snapshot inventory entry is invalid")
         snapshot_ids.add(plan_id)
@@ -1033,28 +1183,30 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         digest = item.get("sha256")
         size = item.get("byte_size")
         if (
-            not isinstance(relative, str) or not relative or relative.startswith("/")
-            or "\\" in relative or any(part in {"", ".", ".."} for part in relative.split("/"))
+            not isinstance(relative, str)
+            or not relative
+            or relative.startswith("/")
+            or "\\" in relative
+            or any(part in {"", ".", ".."} for part in relative.split("/"))
             or relative in expected
             or not (
-                relative in {
+                relative
+                in {
                     "monitoring.sqlite3",
                     "evidence-store/BACKUP-MANIFEST.json",
                     "evidence-store/evidence.sqlite3",
                 }
-                or re.fullmatch(
-                    r"evidence-store/objects/[0-9a-f]{2}/[0-9a-f]{64}", relative
-                )
+                or re.fullmatch(r"evidence-store/objects/[0-9a-f]{2}/[0-9a-f]{64}", relative)
             )
-            or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
-            or not isinstance(size, int) or isinstance(size, bool) or size < 0
+            or not isinstance(digest, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            or not isinstance(size, int)
+            or isinstance(size, bool)
+            or size < 0
         ):
             raise CoordinatedBackupError("Unsafe or invalid file inventory entry")
         expected[relative] = item
-    symlinks = [
-        path.relative_to(root).as_posix()
-        for path in root.rglob("*") if path.is_symlink()
-    ]
+    symlinks = [path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_symlink()]
     actual = {
         path.relative_to(root).as_posix()
         for path in root.rglob("*")
@@ -1087,20 +1239,46 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
     monitoring_tables: list[str] = []
     required_monitoring_columns = {
         "monitoring_records": {
-            "plan_id", "current_version", "current_hash", "manifest_json", "assessment_json",
+            "plan_id",
+            "current_version",
+            "current_hash",
+            "manifest_json",
+            "assessment_json",
         },
         "monitoring_events": {
-            "plan_id", "version", "action", "manifest_json", "assessment_json",
-            "previous_hash", "event_hash", "recorded_at",
+            "plan_id",
+            "version",
+            "action",
+            "manifest_json",
+            "assessment_json",
+            "previous_hash",
+            "event_hash",
+            "recorded_at",
         },
         "monitoring_alert_reviews": {
-            "review_id", "alert_id", "plan_id", "indicator_id", "disposition",
-            "reviewer", "notes", "reviewed_at",
+            "review_id",
+            "alert_id",
+            "plan_id",
+            "indicator_id",
+            "disposition",
+            "reviewer",
+            "notes",
+            "reviewed_at",
         },
         "monitoring_import_batches": {
-            "batch_id", "plan_id", "csv_sha256", "preview_json", "status",
-            "created_at", "expires_at", "committed_at", "committed_by", "commit_note",
-            "cancelled_at", "cancelled_by", "cancellation_reason",
+            "batch_id",
+            "plan_id",
+            "csv_sha256",
+            "preview_json",
+            "status",
+            "created_at",
+            "expires_at",
+            "committed_at",
+            "committed_by",
+            "commit_note",
+            "cancelled_at",
+            "cancelled_by",
+            "cancellation_reason",
         },
     }
     schema_errors: list[str] = []
@@ -1111,7 +1289,8 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
             row = connection.execute("PRAGMA integrity_check").fetchone()
             monitoring_integrity = str(row[0]) if row else "no_result"
             monitoring_tables = sorted(
-                item[0] for item in connection.execute(
+                item[0]
+                for item in connection.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 ).fetchall()
             )
@@ -1124,9 +1303,7 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
                 }
                 missing_columns = sorted(required_columns - actual_columns)
                 if missing_columns:
-                    schema_errors.append(
-                        f"missing_columns:{table}:{','.join(missing_columns)}"
-                    )
+                    schema_errors.append(f"missing_columns:{table}:{','.join(missing_columns)}")
         except sqlite3.Error as error:
             monitoring_integrity = "unreadable"
             schema_errors.append(f"database_unreadable:{error}")
@@ -1141,19 +1318,20 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         if monitoring_integrity == "ok" and schema_valid
         else {
             "status": "hold",
-            "failures": [
-                {"type": "schema_or_integrity", "detail": item}
-                for item in schema_errors
-            ] or [{"type": "schema_or_integrity", "detail": monitoring_integrity}],
+            "failures": [{"type": "schema_or_integrity", "detail": item} for item in schema_errors]
+            or [{"type": "schema_or_integrity", "detail": monitoring_integrity}],
         }
     )
     snapshot_inventory_check: dict[str, Any] = {
-        "status": "hold", "plans_checked": 0, "failures": [],
+        "status": "hold",
+        "plans_checked": 0,
+        "failures": [],
     }
     if monitoring_integrity == "ok" and schema_valid:
         try:
             expected_snapshots = _monitoring_snapshot_inventory(
-                monitoring_path, str(manifest.get("created_at", "")),
+                monitoring_path,
+                str(manifest.get("created_at", "")),
             )
             recorded_snapshots = manifest.get("monitoring_snapshot_inventory")
             if not isinstance(recorded_snapshots, list):
@@ -1163,16 +1341,20 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
                     "Recorded monitoring snapshot inventory differs from restored database contents"
                 )
             snapshot_inventory_check = {
-                "status": "verified", "plans_checked": len(expected_snapshots),
+                "status": "verified",
+                "plans_checked": len(expected_snapshots),
                 "failures": [],
             }
         except CoordinatedBackupError as error:
             snapshot_inventory_check = {
-                "status": "hold", "plans_checked": 0,
+                "status": "hold",
+                "plans_checked": 0,
                 "failures": [{"type": "snapshot_inventory_mismatch", "detail": str(error)}],
             }
     inventory_valid = (
-        not missing and not unexpected and not mismatches
+        not missing
+        and not unexpected
+        and not mismatches
         and manifest.get("file_count") == len(expected)
     )
     cross_store_assessment: dict[str, Any] = {
@@ -1180,18 +1362,25 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         "reviewed_attachment_references_checked": 0,
         "correction_attachment_references_checked": 0,
         "history_snapshots_checked": 0,
-        "failures": [{"type": "prerequisite_verification", "detail": (
-            "Both monitoring schema and evidence-store backup must verify before "
-            "cross-store attachment reconciliation."
-        )}],
+        "failures": [
+            {
+                "type": "prerequisite_verification",
+                "detail": (
+                    "Both monitoring schema and evidence-store backup must verify before "
+                    "cross-store attachment reconciliation."
+                ),
+            }
+        ],
     }
     if (
-        monitoring_integrity == "ok" and schema_valid
+        monitoring_integrity == "ok"
+        and schema_valid
         and evidence_result.get("status") == "verified"
     ):
         try:
             cross_store_assessment = _verify_reviewed_attachment_objects(
-                monitoring_path, root / "evidence-store" / "evidence.sqlite3",
+                monitoring_path,
+                root / "evidence-store" / "evidence.sqlite3",
             )
         except (OSError, sqlite3.Error, ValueError, KeyError, TypeError) as error:
             cross_store_assessment = {
@@ -1202,8 +1391,10 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
                 "failures": [{"type": "cross_store_verification_error", "detail": str(error)}],
             }
     valid = (
-        inventory_valid and evidence_result["status"] == "verified"
-        and monitoring_integrity == "ok" and schema_valid
+        inventory_valid
+        and evidence_result["status"] == "verified"
+        and monitoring_integrity == "ok"
+        and schema_valid
         and history_check["status"] == "verified"
         and snapshot_inventory_check["status"] == "verified"
         and cross_store_assessment["status"] == "consistent"
@@ -1230,24 +1421,28 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
         additional_failure_details={
             "cross_store_reviewed_attachments": cross_store_assessment.get("failures", []),
         },
-        additional_checks=[{
-            "check": "cross_store_reviewed_attachment_references",
-            "status": "passed" if cross_store_assessment["status"] == "consistent" else "hold",
-            "detail": (
-                f"Reviewed references: {cross_store_assessment.get('reviewed_attachment_references_checked', 0)}; "
-                f"correction references: {cross_store_assessment.get('correction_attachment_references_checked', 0)}; "
-                f"history snapshots: {cross_store_assessment.get('history_snapshots_checked', 0)}; "
-                f"failures: {len(cross_store_assessment.get('failures', []))}."
-            ),
-        }],
+        additional_checks=[
+            {
+                "check": "cross_store_reviewed_attachment_references",
+                "status": "passed" if cross_store_assessment["status"] == "consistent" else "hold",
+                "detail": (
+                    f"Reviewed references: {cross_store_assessment.get('reviewed_attachment_references_checked', 0)}; "
+                    f"correction references: {cross_store_assessment.get('correction_attachment_references_checked', 0)}; "
+                    f"history snapshots: {cross_store_assessment.get('history_snapshots_checked', 0)}; "
+                    f"failures: {len(cross_store_assessment.get('failures', []))}."
+                ),
+            }
+        ],
     )
     return {
         "status": "verified" if valid else "hold",
         "recovery_report": recovery_report,
         "backup_path": str(root),
         "outer_inventory": {
-            "valid": inventory_valid, "file_count": len(expected),
-            "missing_files": missing, "unexpected_files": unexpected,
+            "valid": inventory_valid,
+            "file_count": len(expected),
+            "missing_files": missing,
+            "unexpected_files": unexpected,
             "checksum_or_size_mismatches": mismatches,
         },
         "evidence_store": evidence_result,
@@ -1263,7 +1458,6 @@ def verify_coordinated_backup(backup_path: str | Path) -> dict[str, Any]:
     }
 
 
-
 def _correction_history_errors(
     events: list[sqlite3.Row],
 ) -> list[dict[str, str]]:
@@ -1271,8 +1465,10 @@ def _correction_history_errors(
     failures: list[dict[str, str]] = []
     previous: dict[tuple[str, str], dict[str, Any]] = {}
     checklist_keys = {
-        "source_material_examined", "site_and_date_match",
-        "indicator_and_unit_match", "method_matches_indicator",
+        "source_material_examined",
+        "site_and_date_match",
+        "indicator_and_unit_match",
+        "method_matches_indicator",
         "transcription_reconciled",
     }
     for event in events:
@@ -1290,7 +1486,9 @@ def _correction_history_errors(
                     raise ValueError("event timestamp must include timezone")
             current: dict[tuple[str, str], dict[str, Any]] = {}
             for indicator in manifest["indicators"]:
-                if not isinstance(indicator, dict) or not isinstance(indicator.get("indicator_id"), str):
+                if not isinstance(indicator, dict) or not isinstance(
+                    indicator.get("indicator_id"), str
+                ):
                     raise ValueError("indicator identity is invalid")
                 indicator_id = indicator["indicator_id"]
                 observations = indicator.get("observations", [])
@@ -1304,17 +1502,24 @@ def _correction_history_errors(
                         raise ValueError(f"{indicator_id}: observation date is invalid")
                     key = (indicator_id, observation_date)
                     if key in current:
-                        raise ValueError(f"{indicator_id}:{observation_date}: duplicate observation")
+                        raise ValueError(
+                            f"{indicator_id}:{observation_date}: duplicate observation"
+                        )
                     corrections = observation.get("correction_history", [])
                     if not isinstance(corrections, list) or len(corrections) > 50:
-                        raise ValueError(f"{indicator_id}:{observation_date}: invalid correction history")
+                        raise ValueError(
+                            f"{indicator_id}:{observation_date}: invalid correction history"
+                        )
                     prior = previous.get(key)
                     prior_corrections = prior.get("corrections", []) if prior else []
-                    if len(corrections) < len(prior_corrections) or corrections[:len(prior_corrections)] != prior_corrections:
+                    if (
+                        len(corrections) < len(prior_corrections)
+                        or corrections[: len(prior_corrections)] != prior_corrections
+                    ):
                         raise ValueError(
                             f"{indicator_id}:{observation_date}: correction history was removed or rewritten"
                         )
-                    added = corrections[len(prior_corrections):]
+                    added = corrections[len(prior_corrections) :]
                     if len(added) > 1:
                         previous_added_time: datetime | None = None
                         for correction in added:
@@ -1329,7 +1534,10 @@ def _correction_history_errors(
                                 raise ValueError(
                                     f"{indicator_id}:{observation_date}: correction timestamp must include timezone"
                                 )
-                            if previous_added_time is not None and added_time <= previous_added_time:
+                            if (
+                                previous_added_time is not None
+                                and added_time <= previous_added_time
+                            ):
                                 raise ValueError(
                                     f"{indicator_id}:{observation_date}: each correction must have a strictly later timestamp"
                                 )
@@ -1354,7 +1562,10 @@ def _correction_history_errors(
                         }
                         if prior["verification_status"] in {"verified", "rejected"}:
                             prior_reviewed_at = prior.get("reviewed_at")
-                            if not isinstance(prior_reviewed_at, str) or not prior_reviewed_at.strip():
+                            if (
+                                not isinstance(prior_reviewed_at, str)
+                                or not prior_reviewed_at.strip()
+                            ):
                                 raise ValueError(
                                     f"{indicator_id}:{observation_date}: prior reviewed observation "
                                     "has no review timestamp"
@@ -1381,7 +1592,12 @@ def _correction_history_errors(
                                     "the reviewed decision it supersedes"
                                 )
                         for field, expected in expected_previous.items():
-                            if correction.get(field, [] if field == "previous_reviewed_attachments" else None) != expected:
+                            if (
+                                correction.get(
+                                    field, [] if field == "previous_reviewed_attachments" else None
+                                )
+                                != expected
+                            ):
                                 raise ValueError(
                                     f"{indicator_id}:{observation_date}: correction does not match prior revision field {field}"
                                 )
@@ -1390,8 +1606,6 @@ def _correction_history_errors(
                         if not isinstance(correction, dict):
                             raise ValueError("correction entry must be an object")
                         corrected_at = correction.get("corrected_at")
-                        corrected_by = correction.get("corrected_by")
-                        reason = correction.get("reason")
                         previous_value = correction.get("previous_value")
                         corrected_value = correction.get("corrected_value")
                         if (
@@ -1406,21 +1620,32 @@ def _correction_history_errors(
                                 f"{indicator_id}:{observation_date}: correction {correction_index} has invalid numeric values"
                             )
                         for field in (
-                            "previous_source_reference", "corrected_source_reference",
-                            "previous_verification_method", "corrected_method",
-                            "corrected_by", "reason", "corrected_at",
+                            "previous_source_reference",
+                            "corrected_source_reference",
+                            "previous_verification_method",
+                            "corrected_method",
+                            "corrected_by",
+                            "reason",
+                            "corrected_at",
                         ):
-                            if not isinstance(correction.get(field), str) or not correction[field].strip():
+                            if (
+                                not isinstance(correction.get(field), str)
+                                or not correction[field].strip()
+                            ):
                                 raise ValueError(
                                     f"{indicator_id}:{observation_date}: correction {correction_index} missing {field}"
                                 )
                         if correction.get("previous_verification_status") not in {
-                            "recorded_unverified", "verified", "rejected"
+                            "recorded_unverified",
+                            "verified",
+                            "rejected",
                         }:
                             raise ValueError(
                                 f"{indicator_id}:{observation_date}: correction {correction_index} has invalid prior status"
                             )
-                        corrected_at_dt = datetime.fromisoformat(corrected_at.replace("Z", "+00:00"))
+                        corrected_at_dt = datetime.fromisoformat(
+                            corrected_at.replace("Z", "+00:00")
+                        )
                         if corrected_at_dt.tzinfo is None:
                             raise ValueError(
                                 f"{indicator_id}:{observation_date}: correction timestamp must include timezone"
@@ -1453,7 +1678,9 @@ def _correction_history_errors(
                             earlier = corrections[correction_index - 1]
                             chain_fields = {
                                 "previous_value": earlier.get("corrected_value"),
-                                "previous_source_reference": earlier.get("corrected_source_reference"),
+                                "previous_source_reference": earlier.get(
+                                    "corrected_source_reference"
+                                ),
                                 "previous_verification_method": earlier.get("corrected_method"),
                             }
                             for field, expected in chain_fields.items():
@@ -1465,8 +1692,10 @@ def _correction_history_errors(
                         latest = corrections[-1]
                         if (
                             observation.get("value") != latest.get("corrected_value")
-                            or observation.get("source_reference") != latest.get("corrected_source_reference")
-                            or observation.get("verification_method") != latest.get("corrected_method")
+                            or observation.get("source_reference")
+                            != latest.get("corrected_source_reference")
+                            or observation.get("verification_method")
+                            != latest.get("corrected_method")
                         ):
                             raise ValueError(
                                 f"{indicator_id}:{observation_date}: latest correction does not match observation values"
@@ -1475,7 +1704,9 @@ def _correction_history_errors(
                             observation.get("reviewed_by") != latest.get("corrected_by")
                             or observation.get("reviewed_at") != latest.get("corrected_at")
                             or not isinstance(observation.get("review_notes"), str)
-                            or not observation["review_notes"].startswith("Corrected; new evidence requires independent review.")
+                            or not observation["review_notes"].startswith(
+                                "Corrected; new evidence requires independent review."
+                            )
                             or observation.get("review_checklist") != latest.get("review_checklist")
                         ):
                             raise ValueError(
@@ -1507,10 +1738,12 @@ def _correction_history_errors(
                 )
             previous = current
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
-            failures.append({
-                "type": "correction_history",
-                "detail": f"{plan_id}:v{version}:{error}",
-            })
+            failures.append(
+                {
+                    "type": "correction_history",
+                    "detail": f"{plan_id}:v{version}:{error}",
+                }
+            )
     return failures
 
 
@@ -1545,16 +1778,22 @@ def _review_decision_history_errors(
                         raise ValueError(f"{indicator_id}: observation date is invalid")
                     key = (indicator_id, observation_date)
                     if key in current:
-                        raise ValueError(f"{indicator_id}:{observation_date}: duplicate observation")
+                        raise ValueError(
+                            f"{indicator_id}:{observation_date}: duplicate observation"
+                        )
                     status = observation.get("verification_status")
                     reviewer = observation.get("reviewed_by")
                     reviewed_at = observation.get("reviewed_at")
                     notes = observation.get("review_notes")
                     if status not in {"recorded_unverified", "verified", "rejected"}:
-                        raise ValueError(f"{indicator_id}:{observation_date}: invalid review status")
+                        raise ValueError(
+                            f"{indicator_id}:{observation_date}: invalid review status"
+                        )
                     if status in {"verified", "rejected"}:
-                        if not all(isinstance(value, str) and value.strip()
-                                   for value in (reviewer, reviewed_at, notes)):
+                        if not all(
+                            isinstance(value, str) and value.strip()
+                            for value in (reviewer, reviewed_at, notes)
+                        ):
                             raise ValueError(
                                 f"{indicator_id}:{observation_date}: reviewer, timestamp and decision notes required"
                             )
@@ -1566,7 +1805,8 @@ def _review_decision_history_errors(
                     elif any(value is not None for value in (reviewer, reviewed_at, notes)):
                         corrections = observation.get("correction_history", [])
                         latest_correction = (
-                            corrections[-1] if isinstance(corrections, list) and corrections
+                            corrections[-1]
+                            if isinstance(corrections, list) and corrections
                             else None
                         )
                         correction_review_valid = (
@@ -1587,8 +1827,11 @@ def _review_decision_history_errors(
                             )
                     corrections = observation.get("correction_history", [])
                     latest_correction = (
-                        corrections[-1] if isinstance(corrections, list) and corrections
-                        and isinstance(corrections[-1], dict) else None
+                        corrections[-1]
+                        if isinstance(corrections, list)
+                        and corrections
+                        and isinstance(corrections[-1], dict)
+                        else None
                     )
                     current[key] = {
                         "status": status,
@@ -1635,17 +1878,20 @@ def _review_decision_history_errors(
                                 f"{key[0]}:{key[1]}: independent post-correction review "
                                 "must have a later timestamp"
                             )
-                        if decision["reviewer"].strip().casefold() == str(
-                            correction["corrected_by"]
-                        ).strip().casefold():
+                        if (
+                            decision["reviewer"].strip().casefold()
+                            == str(correction["corrected_by"]).strip().casefold()
+                        ):
                             raise ValueError(
                                 f"{key[0]}:{key[1]}: post-correction review must be completed "
                                 "by a reviewer other than the correction author"
                             )
                         checklist = decision.get("review_checklist")
                         required_checks = {
-                            "source_material_examined", "site_and_date_match",
-                            "indicator_and_unit_match", "method_matches_indicator",
+                            "source_material_examined",
+                            "site_and_date_match",
+                            "indicator_and_unit_match",
+                            "method_matches_indicator",
                             "transcription_reconciled",
                         }
                         if (
@@ -1659,10 +1905,12 @@ def _review_decision_history_errors(
                             )
             previous = current
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
-            failures.append({
-                "type": "review_decision_history",
-                "detail": f"{plan_id}:v{version}:{error}",
-            })
+            failures.append(
+                {
+                    "type": "review_decision_history",
+                    "detail": f"{plan_id}:v{version}:{error}",
+                }
+            )
     return failures
 
 
@@ -1675,9 +1923,7 @@ def _verify_reviewed_attachment_objects(
         f"file:{Path(monitoring_database_path).resolve()}?mode=ro", uri=True
     )
     monitoring.row_factory = sqlite3.Row
-    evidence = sqlite3.connect(
-        f"file:{Path(evidence_database_path).resolve()}?mode=ro", uri=True
-    )
+    evidence = sqlite3.connect(f"file:{Path(evidence_database_path).resolve()}?mode=ro", uri=True)
     evidence.row_factory = sqlite3.Row
     failures: list[dict[str, str]] = []
     checked = 0
@@ -1714,47 +1960,69 @@ def _verify_reviewed_attachment_objects(
                 manifest = json.loads(event["manifest_json"])
                 for indicator in manifest["indicators"]:
                     indicator_id = indicator["indicator_id"]
-                    for observation in indicator["observations"]:
+                    for observation in indicator.get("observations", []):
                         for reference in observation.get("reviewed_attachments", []):
                             attachment_id = reference["attachment_id"]
                             checksum_time_text = reference.get("checksum_verified_at")
                             review_time_text = observation.get("reviewed_at")
                             try:
-                                if not isinstance(checksum_time_text, str) or not checksum_time_text.strip():
+                                if (
+                                    not isinstance(checksum_time_text, str)
+                                    or not checksum_time_text.strip()
+                                ):
                                     raise ValueError("checksum verification timestamp is required")
                                 checksum_time = datetime.fromisoformat(
                                     checksum_time_text.replace("Z", "+00:00")
                                 )
-                                if checksum_time.tzinfo is None or checksum_time.utcoffset() is None:
+                                if (
+                                    checksum_time.tzinfo is None
+                                    or checksum_time.utcoffset() is None
+                                ):
                                     raise ValueError("checksum timestamp must include timezone")
                                 if review_time_text is not None:
-                                    if not isinstance(review_time_text, str) or not review_time_text.strip():
-                                        raise ValueError("review timestamp must be a non-empty string")
+                                    if (
+                                        not isinstance(review_time_text, str)
+                                        or not review_time_text.strip()
+                                    ):
+                                        raise ValueError(
+                                            "review timestamp must be a non-empty string"
+                                        )
                                     review_time = datetime.fromisoformat(
                                         review_time_text.replace("Z", "+00:00")
                                     )
-                                    if review_time.tzinfo is None or review_time.utcoffset() is None:
+                                    if (
+                                        review_time.tzinfo is None
+                                        or review_time.utcoffset() is None
+                                    ):
                                         raise ValueError("review timestamp must include timezone")
                                     if checksum_time > review_time:
-                                        raise ValueError("attachment checksum was recorded after the review")
+                                        raise ValueError(
+                                            "attachment checksum was recorded after the review"
+                                        )
                             except ValueError as error:
-                                failures.append({
-                                    "type": "reviewed_attachment_timestamp_invalid",
-                                    "detail": f"{plan_id}:v{version}:{attachment_id}:{error}",
-                                })
+                                failures.append(
+                                    {
+                                        "type": "reviewed_attachment_timestamp_invalid",
+                                        "detail": f"{plan_id}:v{version}:{attachment_id}:{error}",
+                                    }
+                                )
                             if attachment_id in snapshot_ids:
-                                failures.append({
-                                    "type": "duplicate_reviewed_attachment_reference",
-                                    "detail": f"{plan_id}:v{version}:{attachment_id}",
-                                })
+                                failures.append(
+                                    {
+                                        "type": "duplicate_reviewed_attachment_reference",
+                                        "detail": f"{plan_id}:v{version}:{attachment_id}",
+                                    }
+                                )
                                 continue
                             snapshot_ids.add(attachment_id)
                             row = attachments.get(attachment_id)
                             if row is None:
-                                failures.append({
-                                    "type": "reviewed_attachment_missing_from_evidence_store",
-                                    "detail": f"{plan_id}:v{version}:{attachment_id}",
-                                })
+                                failures.append(
+                                    {
+                                        "type": "reviewed_attachment_missing_from_evidence_store",
+                                        "detail": f"{plan_id}:v{version}:{attachment_id}",
+                                    }
+                                )
                                 continue
                             expected = {
                                 "plan_id": plan_id,
@@ -1765,17 +2033,18 @@ def _verify_reviewed_attachment_objects(
                                 "sha256": reference["sha256"],
                             }
                             mismatches = [
-                                field for field, value in expected.items()
-                                if row[field] != value
+                                field for field, value in expected.items() if row[field] != value
                             ]
                             if mismatches:
-                                failures.append({
-                                    "type": "reviewed_attachment_metadata_mismatch",
-                                    "detail": (
-                                        f"{plan_id}:v{version}:{attachment_id}:"
-                                        f"{','.join(mismatches)}"
-                                    ),
-                                })
+                                failures.append(
+                                    {
+                                        "type": "reviewed_attachment_metadata_mismatch",
+                                        "detail": (
+                                            f"{plan_id}:v{version}:{attachment_id}:"
+                                            f"{','.join(mismatches)}"
+                                        ),
+                                    }
+                                )
                             else:
                                 checked += 1
                         corrections = observation.get("correction_history", [])
@@ -1784,13 +2053,17 @@ def _verify_reviewed_attachment_objects(
                         for correction_index, correction in enumerate(corrections):
                             if not isinstance(correction, dict):
                                 raise ValueError("correction history entry must be an object")
-                            previous_references = correction.get("previous_reviewed_attachments", [])
+                            previous_references = correction.get(
+                                "previous_reviewed_attachments", []
+                            )
                             if not isinstance(previous_references, list):
                                 raise ValueError("previous_reviewed_attachments must be an array")
                             correction_attachment_ids: set[str] = set()
                             for reference in previous_references:
                                 if not isinstance(reference, dict):
-                                    raise ValueError("prior reviewed attachment reference must be an object")
+                                    raise ValueError(
+                                        "prior reviewed attachment reference must be an object"
+                                    )
                                 attachment_id = reference.get("attachment_id")
                                 if not isinstance(attachment_id, str) or not attachment_id.strip():
                                     raise ValueError("prior reviewed attachment ID is invalid")
@@ -1800,14 +2073,19 @@ def _verify_reviewed_attachment_objects(
                                     if not isinstance(checksum_time_text, str) or not isinstance(
                                         corrected_at_text, str
                                     ):
-                                        raise ValueError("checksum and correction timestamps are required")
+                                        raise ValueError(
+                                            "checksum and correction timestamps are required"
+                                        )
                                     checksum_time = datetime.fromisoformat(
                                         checksum_time_text.replace("Z", "+00:00")
                                     )
                                     corrected_time = datetime.fromisoformat(
                                         corrected_at_text.replace("Z", "+00:00")
                                     )
-                                    if checksum_time.tzinfo is None or corrected_time.tzinfo is None:
+                                    if (
+                                        checksum_time.tzinfo is None
+                                        or corrected_time.tzinfo is None
+                                    ):
                                         raise ValueError(
                                             "checksum and correction timestamps must include timezone"
                                         )
@@ -1816,32 +2094,38 @@ def _verify_reviewed_attachment_objects(
                                             "prior attachment checksum was recorded after the correction"
                                         )
                                 except ValueError as error:
-                                    failures.append({
-                                        "type": "correction_attachment_timestamp_invalid",
-                                        "detail": (
-                                            f"{plan_id}:v{version}:{indicator_id}:"
-                                            f"{observation['date']}:{attachment_id}:{error}"
-                                        ),
-                                    })
+                                    failures.append(
+                                        {
+                                            "type": "correction_attachment_timestamp_invalid",
+                                            "detail": (
+                                                f"{plan_id}:v{version}:{indicator_id}:"
+                                                f"{observation['date']}:{attachment_id}:{error}"
+                                            ),
+                                        }
+                                    )
                                 if attachment_id in correction_attachment_ids:
-                                    failures.append({
-                                        "type": "duplicate_correction_attachment_reference",
-                                        "detail": (
-                                            f"{plan_id}:v{version}:{indicator_id}:"
-                                            f"{observation['date']}:c{correction_index}:{attachment_id}"
-                                        ),
-                                    })
+                                    failures.append(
+                                        {
+                                            "type": "duplicate_correction_attachment_reference",
+                                            "detail": (
+                                                f"{plan_id}:v{version}:{indicator_id}:"
+                                                f"{observation['date']}:c{correction_index}:{attachment_id}"
+                                            ),
+                                        }
+                                    )
                                     continue
                                 correction_attachment_ids.add(attachment_id)
                                 row = attachments.get(attachment_id)
                                 if row is None:
-                                    failures.append({
-                                        "type": "correction_attachment_missing_from_evidence_store",
-                                        "detail": (
-                                            f"{plan_id}:v{version}:{indicator_id}:"
-                                            f"{observation['date']}:c{correction_index}:{attachment_id}"
-                                        ),
-                                    })
+                                    failures.append(
+                                        {
+                                            "type": "correction_attachment_missing_from_evidence_store",
+                                            "detail": (
+                                                f"{plan_id}:v{version}:{indicator_id}:"
+                                                f"{observation['date']}:c{correction_index}:{attachment_id}"
+                                            ),
+                                        }
+                                    )
                                     continue
                                 expected = {
                                     "plan_id": plan_id,
@@ -1852,24 +2136,29 @@ def _verify_reviewed_attachment_objects(
                                     "sha256": reference.get("sha256"),
                                 }
                                 mismatches = [
-                                    field for field, value in expected.items()
+                                    field
+                                    for field, value in expected.items()
                                     if row[field] != value
                                 ]
                                 if mismatches:
-                                    failures.append({
-                                        "type": "correction_attachment_metadata_mismatch",
-                                        "detail": (
-                                            f"{plan_id}:v{version}:{attachment_id}:"
-                                            f"{','.join(mismatches)}"
-                                        ),
-                                    })
+                                    failures.append(
+                                        {
+                                            "type": "correction_attachment_metadata_mismatch",
+                                            "detail": (
+                                                f"{plan_id}:v{version}:{attachment_id}:"
+                                                f"{','.join(mismatches)}"
+                                            ),
+                                        }
+                                    )
                                 else:
                                     correction_checked += 1
             except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
-                failures.append({
-                    "type": "reviewed_attachment_manifest_invalid",
-                    "detail": f"{plan_id}:v{version}:{error}",
-                })
+                failures.append(
+                    {
+                        "type": "reviewed_attachment_manifest_invalid",
+                        "detail": f"{plan_id}:v{version}:{error}",
+                    }
+                )
     finally:
         monitoring.close()
         evidence.close()
@@ -1902,7 +2191,9 @@ def restore_coordinated_backup_to_staging(
         raise CoordinatedBackupError("Restore source and destination must be separate")
     backup_check = verify_coordinated_backup(source)
     if backup_check["status"] != "verified":
-        raise CoordinatedBackupError("Coordinated backup verification failed; restore was not started")
+        raise CoordinatedBackupError(
+            "Coordinated backup verification failed; restore was not started"
+        )
     target.parent.mkdir(parents=True, exist_ok=True)
     staging = target.with_name(f".{target.name}.{uuid4().hex}.restore")
     staging.mkdir()
@@ -1910,12 +2201,14 @@ def restore_coordinated_backup_to_staging(
         staged_monitoring = staging / "monitoring.sqlite3"
         shutil.copy2(source / "monitoring.sqlite3", staged_monitoring)
         monitoring_check = sqlite3.connect(
-            f"file:{staged_monitoring}?mode=ro", uri=True,
+            f"file:{staged_monitoring}?mode=ro",
+            uri=True,
         )
         try:
             integrity = monitoring_check.execute("PRAGMA integrity_check").fetchone()
             tables = {
-                row[0] for row in monitoring_check.execute(
+                row[0]
+                for row in monitoring_check.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 ).fetchall()
             }
@@ -1926,27 +2219,31 @@ def restore_coordinated_backup_to_staging(
             (source / "COORDINATED-BACKUP.json").read_text(encoding="utf-8")
         )
         staged_snapshot_inventory = _monitoring_snapshot_inventory(
-            staged_monitoring, str(backup_manifest.get("created_at", "")),
+            staged_monitoring,
+            str(backup_manifest.get("created_at", "")),
         )
         recorded_snapshot_inventory = backup_manifest.get("monitoring_snapshot_inventory")
         snapshot_assessment = {
             "status": (
-                "verified" if staged_snapshot_inventory == recorded_snapshot_inventory
-                else "hold"
+                "verified" if staged_snapshot_inventory == recorded_snapshot_inventory else "hold"
             ),
             "plans_checked": len(staged_snapshot_inventory),
         }
         if (
-            not integrity or integrity[0] != "ok"
+            not integrity
+            or integrity[0] != "ok"
             or history_check["status"] != "verified"
             or snapshot_assessment["status"] != "verified"
         ):
             raise CoordinatedBackupError(
                 "Staged monitoring database failed integrity, history, alert-review or snapshot identity checks: "
-                + json.dumps({
-                    "history_failures": history_check.get("failures", []),
-                    "snapshot_assessment": snapshot_assessment,
-                }, ensure_ascii=False)
+                + json.dumps(
+                    {
+                        "history_failures": history_check.get("failures", []),
+                        "snapshot_assessment": snapshot_assessment,
+                    },
+                    ensure_ascii=False,
+                )
             )
         evidence_result = restore_evidence_backup_to_staging(
             source / "evidence-store",
@@ -1954,7 +2251,8 @@ def restore_coordinated_backup_to_staging(
             monitoring_database_path=staged_monitoring,
         )
         reviewed_attachment_assessment = _verify_reviewed_attachment_objects(
-            staged_monitoring, staging / "evidence-store" / "evidence.sqlite3",
+            staged_monitoring,
+            staging / "evidence-store" / "evidence.sqlite3",
         )
         if reviewed_attachment_assessment["status"] != "consistent":
             raise CoordinatedBackupError(
@@ -1975,7 +2273,9 @@ def restore_coordinated_backup_to_staging(
             outer_inventory_failures={
                 "missing_files": backup_check["outer_inventory"]["missing_files"],
                 "unexpected_files": backup_check["outer_inventory"]["unexpected_files"],
-                "checksum_or_size_mismatches": backup_check["outer_inventory"]["checksum_or_size_mismatches"],
+                "checksum_or_size_mismatches": backup_check["outer_inventory"][
+                    "checksum_or_size_mismatches"
+                ],
             },
             evidence_result={
                 "status": "verified"
@@ -1985,8 +2285,10 @@ def restore_coordinated_backup_to_staging(
             },
             monitoring_integrity="ok" if integrity and integrity[0] == "ok" else "hold",
             schema_valid={
-                "monitoring_records", "monitoring_events",
-                "monitoring_alert_reviews", "monitoring_import_batches",
+                "monitoring_records",
+                "monitoring_events",
+                "monitoring_alert_reviews",
+                "monitoring_import_batches",
             }.issubset(tables),
             history_check=history_check,
             snapshot_inventory_check=snapshot_assessment,
@@ -2008,7 +2310,9 @@ def restore_coordinated_backup_to_staging(
                 },
                 {
                     "check": "staged_reviewed_attachment_references",
-                    "status": "passed" if reviewed_attachment_assessment["status"] == "consistent" else "hold",
+                    "status": "passed"
+                    if reviewed_attachment_assessment["status"] == "consistent"
+                    else "hold",
                     "detail": (
                         f"Reviewed references checked: "
                         f"{reviewed_attachment_assessment.get('reviewed_attachment_references_checked', 0)}; "
@@ -2050,8 +2354,11 @@ def restore_coordinated_backup_to_staging(
         ],
     }
 
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Create, verify or stage-restore coordinated monitoring recovery backups")
+    parser = argparse.ArgumentParser(
+        description="Create, verify or stage-restore coordinated monitoring recovery backups"
+    )
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--backup-to", type=Path)
     action.add_argument("--verify", type=Path)
@@ -2073,7 +2380,9 @@ def main() -> None:
             if args.from_backup is None:
                 parser.error("--from-backup is required with --restore-to")
             result = restore_coordinated_backup_to_staging(
-                args.from_backup, args.restore_to, writes_paused=args.writes_paused,
+                args.from_backup,
+                args.restore_to,
+                writes_paused=args.writes_paused,
             )
         print(json.dumps(result, indent=2, ensure_ascii=False))
         if result["status"] == "hold":

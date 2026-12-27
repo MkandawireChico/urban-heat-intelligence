@@ -220,7 +220,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             if result["valid_csv_structure"] is False:
                 exit_code = 1
 
-
         elif args.command == "summarise-worldpop-by-area":
             import geopandas as gpd
 
@@ -314,8 +313,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "temperature.",
                     "The indicator is not a health-risk estimate or clinical outcome.",
                     "Population values are modelled people-per-cell estimates, not census counts.",
-                    "Both rasters must have exactly matching CRS, dimensions and affine "
-                    "transform.",
+                    "Both rasters must have exactly matching CRS, dimensions and affine transform.",
                     "NoData and non-finite cells are excluded; valid zero-population "
                     "cells are retained.",
                     "Population support fraction is based on modelled population in valid "
@@ -335,7 +333,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     encoding="utf-8",
                 )
             if any(
-                area["status"] in {
+                area["status"]
+                in {
                     "no_raster_pixels",
                     "no_valid_population",
                     "no_joint_valid_pixels",
@@ -429,10 +428,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     json.dumps(result, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8",
                 )
-            if (
-                result["alignment_status"] == "hold"
-                or result["valid_data_assessment"] == "hold"
-            ):
+            if result["alignment_status"] == "hold" or result["valid_data_assessment"] == "hold":
                 exit_code = 1
         elif args.command == "inspect-worldpop-raster":
             from heatadapt.raster import inspect_worldpop_population_raster

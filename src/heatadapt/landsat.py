@@ -37,9 +37,8 @@ def landsat_surface_temperature_celsius(
     for index, (digital_number, qa_value) in enumerate(zip(digital_numbers, qa_pixel, strict=True)):
         if digital_number < 0 or qa_value < 0:
             raise ValueError("Raster values must be non-negative integers")
-        invalid = (
-            digital_number == LANDSAT_C2_FILL_VALUE
-            or bool(qa_value & LANDSAT_C2_EXCLUDED_QA_PIXEL_BITS)
+        invalid = digital_number == LANDSAT_C2_FILL_VALUE or bool(
+            qa_value & LANDSAT_C2_EXCLUDED_QA_PIXEL_BITS
         )
         if qa_radsat is not None:
             saturation = qa_radsat[index]

@@ -102,9 +102,7 @@ def process_landsat_surface_temperature(
             or record.get("file") != assets[name].name
             or record.get("sha256") != source_hashes[name]
         ):
-            raise ValueError(
-                f"scene metadata does not verify downloaded asset {assets[name].name}"
-            )
+            raise ValueError(f"scene metadata does not verify downloaded asset {assets[name].name}")
     scene_metadata_hash = _sha256(scene_metadata_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
@@ -133,9 +131,7 @@ def process_landsat_surface_temperature(
                 raise ValueError("All Landsat input assets must contain exactly one band")
             if temperature.crs is None:
                 raise ValueError("Surface-temperature asset must declare a CRS")
-            for name, dataset in zip(
-                ("qa_pixel", "qa_radsat", "st_qa"), datasets, strict=True
-            ):
+            for name, dataset in zip(("qa_pixel", "qa_radsat", "st_qa"), datasets, strict=True):
                 if (
                     dataset.crs != temperature.crs
                     or dataset.width != temperature.width
@@ -155,7 +151,6 @@ def process_landsat_surface_temperature(
                 dtype="float32",
                 nodata=OUTPUT_NODATA,
                 compress="deflate",
-                predictor=3,
                 tiled=True,
                 BIGTIFF="IF_SAFER",
             )
@@ -177,9 +172,8 @@ def process_landsat_surface_temperature(
                         | np.ma.getmaskarray(pixel_qa)
                         | ((pixel_values & 1) != 0)
                     )
-                    contaminated = (
-                        np.ma.getmaskarray(pixel_qa)
-                        | ((pixel_values & QA_PIXEL_EXCLUDED_BITS) != 0)
+                    contaminated = np.ma.getmaskarray(pixel_qa) | (
+                        (pixel_values & QA_PIXEL_EXCLUDED_BITS) != 0
                     )
                     radsat_invalid = (
                         np.ma.getmaskarray(saturation_qa)
@@ -215,9 +209,7 @@ def process_landsat_surface_temperature(
                             if maximum_celsius is None
                             else max(maximum_celsius, current_maximum)
                         )
-                    output_values = np.where(invalid, OUTPUT_NODATA, celsius).astype(
-                        np.float32
-                    )
+                    output_values = np.where(invalid, OUTPUT_NODATA, celsius).astype(np.float32)
                     destination.write(output_values, 1, window=window)
 
                     total_pixels += int(raw_values.size)

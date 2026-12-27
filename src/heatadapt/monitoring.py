@@ -1,4 +1,5 @@
 """Traceable intervention monitoring plans and observed-result registers."""
+
 from __future__ import annotations
 
 import argparse
@@ -13,8 +14,11 @@ DIRECTIONS = {"higher", "lower", "monitor_only"}
 BASELINE_STATUSES = {"measured", "unavailable", "not_applicable"}
 OBSERVATION_STATUSES = {"recorded_unverified", "verified", "rejected"}
 OBSERVATION_REVIEW_CHECKS = {
-    "source_material_examined", "site_and_date_match", "indicator_and_unit_match",
-    "method_matches_indicator", "transcription_reconciled",
+    "source_material_examined",
+    "site_and_date_match",
+    "indicator_and_unit_match",
+    "method_matches_indicator",
+    "transcription_reconciled",
 }
 REVIEW_CHECKLIST_KEYS = (
     "source_material_examined",
@@ -65,7 +69,11 @@ def _validate_reviewed_attachments(value: Any, field: str) -> list[dict[str, Any
     validated: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     expected = {
-        "attachment_id", "filename", "media_type", "sha256", "checksum_verified_at",
+        "attachment_id",
+        "filename",
+        "media_type",
+        "sha256",
+        "checksum_verified_at",
     }
     for index, item in enumerate(value):
         path = f"{field}[{index}]"
@@ -86,9 +94,7 @@ def _validate_reviewed_attachments(value: Any, field: str) -> list[dict[str, Any
         try:
             parsed = datetime.fromisoformat(checked_at.replace("Z", "+00:00"))
         except ValueError as error:
-            raise MonitoringError(
-                f"{path}.checksum_verified_at must be an ISO datetime"
-            ) from error
+            raise MonitoringError(f"{path}.checksum_verified_at must be an ISO datetime") from error
         if parsed.tzinfo is None:
             raise MonitoringError(f"{path}.checksum_verified_at must include a timezone")
         validated.append(dict(item))
@@ -99,16 +105,24 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     """Validate a plan and summarise observations without claiming effectiveness."""
     if not isinstance(manifest, dict) or manifest.get("schema_version") != "1.0":
         raise MonitoringError("schema_version must be 1.0")
-    for field in ("plan_id", "intervention_id", "site_id", "geography",
-                  "boundary_version", "feasibility_assessment_id"):
+    for field in (
+        "plan_id",
+        "intervention_id",
+        "site_id",
+        "geography",
+        "boundary_version",
+        "feasibility_assessment_id",
+    ):
         _text(manifest.get(field), field)
     decision_id = manifest.get("decision_id")
     if decision_id is not None:
         _text(decision_id, "decision_id")
     evidence_refs = manifest.get("evidence_references", [])
-    if not isinstance(evidence_refs, list) or any(
-        not isinstance(x, str) or not x.strip() for x in evidence_refs
-    ) or len(set(evidence_refs)) != len(evidence_refs):
+    if (
+        not isinstance(evidence_refs, list)
+        or any(not isinstance(x, str) or not x.strip() for x in evidence_refs)
+        or len(set(evidence_refs)) != len(evidence_refs)
+    ):
         raise MonitoringError("evidence_references must be unique non-empty text values")
 
     decision_version = manifest.get("decision_record_version")
@@ -116,10 +130,16 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     if decision_version is not None or decision_hash is not None:
         if decision_id is None:
             raise MonitoringError("decision record version and hash require a decision_id")
-        if isinstance(decision_version, bool) or not isinstance(decision_version, int) or decision_version < 1:
+        if (
+            isinstance(decision_version, bool)
+            or not isinstance(decision_version, int)
+            or decision_version < 1
+        ):
             raise MonitoringError("decision_record_version must be a positive integer")
-        if not isinstance(decision_hash, str) or len(decision_hash) != 64 or any(
-            character not in "0123456789abcdef" for character in decision_hash.lower()
+        if (
+            not isinstance(decision_hash, str)
+            or len(decision_hash) != 64
+            or any(character not in "0123456789abcdef" for character in decision_hash.lower())
         ):
             raise MonitoringError("decision_record_hash must be a 64-character hexadecimal digest")
 
@@ -133,13 +153,20 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             raise MonitoringError(f"{field} must be an object")
         evidence_id = _text(item.get("evidence_id"), f"{field}.evidence_id")
         if evidence_id in snapshot_ids or evidence_id not in evidence_refs:
-            raise MonitoringError(f"{field}.evidence_id must be unique and present in evidence_references")
+            raise MonitoringError(
+                f"{field}.evidence_id must be unique and present in evidence_references"
+            )
         snapshot_ids.add(evidence_id)
         _text(item.get("source_version"), f"{field}.source_version")
         _text(item.get("decision_source_version"), f"{field}.decision_source_version")
         if item.get("review_status") not in {"unreviewed", "screened", "appraised", "excluded"}:
             raise MonitoringError(f"{field}.review_status is invalid")
-        if item.get("relevance_to_blantyre") not in {"direct", "contextual", "uncertain", "not_assessed"}:
+        if item.get("relevance_to_blantyre") not in {
+            "direct",
+            "contextual",
+            "uncertain",
+            "not_assessed",
+        }:
             raise MonitoringError(f"{field}.relevance_to_blantyre is invalid")
         if not isinstance(item.get("linked_to_decision"), bool):
             raise MonitoringError(f"{field}.linked_to_decision must be boolean")
@@ -164,8 +191,14 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         kind = item.get("indicator_type")
         if kind not in INDICATOR_TYPES:
             raise MonitoringError(f"{indicator_id}: indicator_type must be output or outcome")
-        for field in ("name", "unit", "measurement_method", "data_source",
-                      "collection_frequency", "responsible_party"):
+        for field in (
+            "name",
+            "unit",
+            "measurement_method",
+            "data_source",
+            "collection_frequency",
+            "responsible_party",
+        ):
             _text(item.get(field), f"{indicator_id}.{field}")
         direction = item.get("target_direction")
         if direction not in DIRECTIONS:
@@ -177,7 +210,9 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(observations, list):
             raise MonitoringError(f"{indicator_id}: observations must be an array")
         if len(observations) > 500:
-            raise MonitoringError(f"{indicator_id}: no more than 500 observations are allowed per indicator")
+            raise MonitoringError(
+                f"{indicator_id}: no more than 500 observations are allowed per indicator"
+            )
 
         baseline_status = baseline.get("status")
         if baseline_status not in BASELINE_STATUSES:
@@ -220,7 +255,8 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             reviewed_at = obs.get("reviewed_at")
             review_notes = obs.get("review_notes")
             reviewed_attachments = _validate_reviewed_attachments(
-                obs.get("reviewed_attachments", []), f"{op}.reviewed_attachments",
+                obs.get("reviewed_attachments", []),
+                f"{op}.reviewed_attachments",
             )
             review_checklist = obs.get("review_checklist")
             if review_checklist is not None:
@@ -272,9 +308,13 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 _number(correction.get("previous_value"), f"{cp}.previous_value")
                 _number(correction.get("corrected_value"), f"{cp}.corrected_value")
                 for key in (
-                    "corrected_by", "corrected_at", "reason",
-                    "previous_source_reference", "corrected_source_reference",
-                    "previous_verification_method", "corrected_method",
+                    "corrected_by",
+                    "corrected_at",
+                    "reason",
+                    "previous_source_reference",
+                    "corrected_source_reference",
+                    "previous_verification_method",
+                    "corrected_method",
                 ):
                     _text(correction.get(key), f"{cp}.{key}")
                 if correction.get("previous_verification_status") not in OBSERVATION_STATUSES:
@@ -296,56 +336,88 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             notes = obs.get("notes")
             if notes is not None and not isinstance(notes, str):
                 raise MonitoringError(f"{op}.notes must be text or null")
-            rows.append({
-                "date": obs_date, "value": value, "verification_status": verification,
-                "source_reference": source, "verification_method": method,
-                "verified_by": reviewer, "notes": notes,
-                "reviewed_by": reviewed_by, "reviewed_at": reviewed_at,
-                "review_notes": review_notes,
-                "review_checklist": review_checklist,
-                "reviewed_attachments": reviewed_attachments,
-                "correction_history": corrections,
-            })
+            rows.append(
+                {
+                    "date": obs_date,
+                    "value": value,
+                    "verification_status": verification,
+                    "source_reference": source,
+                    "verification_method": method,
+                    "verified_by": reviewer,
+                    "notes": notes,
+                    "reviewed_by": reviewed_by,
+                    "reviewed_at": reviewed_at,
+                    "review_notes": review_notes,
+                    "review_checklist": review_checklist,
+                    "reviewed_attachments": reviewed_attachments,
+                    "correction_history": corrections,
+                }
+            )
         rows.sort(key=lambda row: row["date"])
         verified = sum(row["verification_status"] == "verified" for row in rows)
         rejected = sum(row["verification_status"] == "rejected" for row in rows)
         unverified = sum(row["verification_status"] == "recorded_unverified" for row in rows)
         progress = (
-            "planned_no_observations" if not rows else
-            "observations_verified" if verified == len(rows) else
-            "observations_rejected" if rejected == len(rows) else
-            "observations_unverified" if verified == 0 and rejected == 0 else
-            "observations_reviewed_with_rejections" if unverified == 0 else
-            "mixed_verification"
+            "planned_no_observations"
+            if not rows
+            else "observations_verified"
+            if verified == len(rows)
+            else "observations_rejected"
+            if rejected == len(rows)
+            else "observations_unverified"
+            if verified == 0 and rejected == 0
+            else "observations_reviewed_with_rejections"
+            if unverified == 0
+            else "mixed_verification"
         )
-        compiled.append({
-            "indicator_id": indicator_id, "indicator_type": kind,
-            "name": item["name"].strip(), "unit": item["unit"].strip(),
-            "measurement_method": item["measurement_method"].strip(),
-            "data_source": item["data_source"].strip(),
-            "collection_frequency": item["collection_frequency"].strip(),
-            "responsible_party": item["responsible_party"].strip(),
-            "target_direction": direction,
-            "baseline": {"date": baseline_date, "value": baseline_value,
-                         "status": baseline_status,
-                         "source_reference": baseline.get("source_reference")},
-            "target": {"date": target_date.isoformat(), "value": target_value,
-                       "rationale": target["rationale"].strip()},
-            "observations": rows, "latest_observation": rows[-1] if rows else None,
-            "observation_count": len(rows), "verified_observation_count": verified,
-            "rejected_observation_count": rejected,
-            "reviewed_observation_count": sum(row.get("reviewed_by") is not None for row in rows),
-            "progress_status": progress, "target_attainment": "not_assessed",
-        })
+        compiled.append(
+            {
+                "indicator_id": indicator_id,
+                "indicator_type": kind,
+                "name": item["name"].strip(),
+                "unit": item["unit"].strip(),
+                "measurement_method": item["measurement_method"].strip(),
+                "data_source": item["data_source"].strip(),
+                "collection_frequency": item["collection_frequency"].strip(),
+                "responsible_party": item["responsible_party"].strip(),
+                "target_direction": direction,
+                "baseline": {
+                    "date": baseline_date,
+                    "value": baseline_value,
+                    "status": baseline_status,
+                    "source_reference": baseline.get("source_reference"),
+                },
+                "target": {
+                    "date": target_date.isoformat(),
+                    "value": target_value,
+                    "rationale": target["rationale"].strip(),
+                },
+                "observations": rows,
+                "latest_observation": rows[-1] if rows else None,
+                "observation_count": len(rows),
+                "verified_observation_count": verified,
+                "rejected_observation_count": rejected,
+                "reviewed_observation_count": sum(
+                    row.get("reviewed_by") is not None for row in rows
+                ),
+                "progress_status": progress,
+                "target_attainment": "not_assessed",
+            }
+        )
     return {
-        "record_type": "intervention_monitoring_assessment", "schema_version": "1.0",
-        "plan_id": manifest["plan_id"], "intervention_id": manifest["intervention_id"],
-        "site_id": manifest["site_id"], "decision_id": decision_id,
+        "record_type": "intervention_monitoring_assessment",
+        "schema_version": "1.0",
+        "plan_id": manifest["plan_id"],
+        "intervention_id": manifest["intervention_id"],
+        "site_id": manifest["site_id"],
+        "decision_id": decision_id,
         "feasibility_assessment_id": manifest["feasibility_assessment_id"],
-        "geography": manifest["geography"], "boundary_version": manifest["boundary_version"],
+        "geography": manifest["geography"],
+        "boundary_version": manifest["boundary_version"],
         "evidence_references": evidence_refs,
-        "status": "monitoring_started" if any(x["observation_count"] for x in compiled)
-                  else "plan_registered_no_observations",
+        "status": "monitoring_started"
+        if any(x["observation_count"] for x in compiled)
+        else "plan_registered_no_observations",
         "indicators": compiled,
         "summary": {
             "indicator_count": len(compiled),
@@ -360,10 +432,14 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             "Plans, baselines, targets, observations and references are operator-supplied.",
             "A registered plan does not prove implementation or delivery.",
             "Recorded observations are not independently verified by this compiler.",
-            ("Verified means a named reviewer and method were recorded; "
-             "source evidence is not inspected."),
-            ("Target attainment is not calculated; comparability and evidence quality "
-             "require review."),
+            (
+                "Verified means a named reviewer and method were recorded; "
+                "source evidence is not inspected."
+            ),
+            (
+                "Target attainment is not calculated; comparability and evidence quality "
+                "require review."
+            ),
             "No cooling, air-temperature, personal-exposure, health or causal effect is inferred.",
             "Outcome indicators need a defensible evaluation design before causal attribution.",
             "No automatic update is made to the decision register or feasibility assessment.",
@@ -393,8 +469,16 @@ def main(argv: list[str] | None = None) -> int:
         output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, MonitoringError) as error:
         parser.exit(1, f"Monitoring assessment failed: {error}\n")
-    print(json.dumps({"status": result["status"], "plan_id": result["plan_id"],
-                      "indicator_count": result["summary"]["indicator_count"]}, indent=2))
+    print(
+        json.dumps(
+            {
+                "status": result["status"],
+                "plan_id": result["plan_id"],
+                "indicator_count": result["summary"]["indicator_count"],
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

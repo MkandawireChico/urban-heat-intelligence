@@ -123,11 +123,13 @@ def inspect_polygon_partition(
         for right_index in range(left_index + 1, len(geometries)):
             intersection_area = float(left.intersection(geometries[right_index]).area)
             if intersection_area > 0:
-                overlaps.append({
-                    "left_id": names[left_index],
-                    "right_id": names[right_index],
-                    "overlap_area_m2": intersection_area,
-                })
+                overlaps.append(
+                    {
+                        "left_id": names[left_index],
+                        "right_id": names[right_index],
+                        "overlap_area_m2": intersection_area,
+                    }
+                )
 
     union = equal_area.geometry.union_all()
     summed_area = float(sum(geometry.area for geometry in geometries))
@@ -167,9 +169,7 @@ def inspect_polygon_partition(
             "gap_area_m2": gap_area,
             "outside_area_m2": outside_area,
             "coverage_fraction": (
-                float(union.intersection(extent).area / extent_area)
-                if extent_area > 0
-                else None
+                float(union.intersection(extent).area / extent_area) if extent_area > 0 else None
             ),
             "extent_feature_count": len(study_area),
         }

@@ -65,36 +65,41 @@ def _quality_report(tmp_path, *, second_origin=500000):
             )
         second_hash = hashlib.sha256(second.read_bytes()).hexdigest()
     report = tmp_path / "quality.json"
-    report.write_text(json.dumps({
-        "record_type": "landsat_scene_quality_assessment",
-        "status": "candidate_set_ready_for_manual_review",
-        "exact_grid_compatibility": second_origin == 500000,
-        "eligible_scene_count": 2,
-        "scenes": [
+    report.write_text(
+        json.dumps(
             {
-                "scene_id": "scene-a",
-                "status": "candidate_for_composite_review",
-                "rejection_reasons": [],
-                "processed_raster": str(first.resolve()),
-                "processed_raster_sha256": first_hash,
-                "acquired_at": "2025-10-15T07:40:00Z",
-                "platform": "landsat-8",
-                "scene_cloud_cover_percent": 10.0,
-                "valid_pixel_fraction": 0.8,
-            },
-            {
-                "scene_id": "scene-b",
-                "status": "candidate_for_composite_review",
-                "rejection_reasons": [],
-                "processed_raster": str(second.resolve()),
-                "processed_raster_sha256": second_hash,
-                "acquired_at": "2025-11-15T07:40:00Z",
-                "platform": "landsat-9",
-                "scene_cloud_cover_percent": 12.0,
-                "valid_pixel_fraction": 0.8,
-            },
-        ],
-    }), encoding="utf-8")
+                "record_type": "landsat_scene_quality_assessment",
+                "status": "candidate_set_ready_for_manual_review",
+                "exact_grid_compatibility": second_origin == 500000,
+                "eligible_scene_count": 2,
+                "scenes": [
+                    {
+                        "scene_id": "scene-a",
+                        "status": "candidate_for_composite_review",
+                        "rejection_reasons": [],
+                        "processed_raster": str(first.resolve()),
+                        "processed_raster_sha256": first_hash,
+                        "acquired_at": "2025-10-15T07:40:00Z",
+                        "platform": "landsat-8",
+                        "scene_cloud_cover_percent": 10.0,
+                        "valid_pixel_fraction": 0.8,
+                    },
+                    {
+                        "scene_id": "scene-b",
+                        "status": "candidate_for_composite_review",
+                        "rejection_reasons": [],
+                        "processed_raster": str(second.resolve()),
+                        "processed_raster_sha256": second_hash,
+                        "acquired_at": "2025-11-15T07:40:00Z",
+                        "platform": "landsat-9",
+                        "scene_cloud_cover_percent": 12.0,
+                        "valid_pixel_fraction": 0.8,
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
     return report, first, second
 
 

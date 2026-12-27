@@ -87,9 +87,7 @@ def _audit_indicators(
     boundary_path: Path,
 ) -> list[dict[str, Any]]:
     review_by_id = {
-        item["indicator_id"]: item
-        for item in review["indicators"]
-        if isinstance(item, dict)
+        item["indicator_id"]: item for item in review["indicators"] if isinstance(item, dict)
     }
 
     audits: list[dict[str, Any]] = []
@@ -129,9 +127,7 @@ def _audit_indicators(
 
         if indicator_id.startswith("worldpop_"):
             data_status = "observed_with_missing_pixel_support"
-            evidence_gaps.append(
-                "Valid-pixel coverage is below 95% in 13 planning areas."
-            )
+            evidence_gaps.append("Valid-pixel coverage is below 95% in 13 planning areas.")
             recommended_action = (
                 "Run population sensitivity analysis against valid-pixel exclusion "
                 "and obtain census or authoritative population validation."
@@ -171,9 +167,7 @@ def _audit_indicators(
             missingness = f"{missing_count} missing values"
             spatial_ready = True
         elif indicator_id.startswith("worldcover_"):
-            evidence_gaps.append(
-                "Independent local WorldCover accuracy validation is absent."
-            )
+            evidence_gaps.append("Independent local WorldCover accuracy validation is absent.")
             recommended_action = (
                 "Validate representative WorldCover classes with independent "
                 "local reference data before analytical promotion."
@@ -185,9 +179,7 @@ def _audit_indicators(
             missingness = f"{missing_count} missing values"
             spatial_ready = True
         elif indicator_id.startswith("osm_"):
-            evidence_gaps.append(
-                "OSM completeness and local positional accuracy are unverified."
-            )
+            evidence_gaps.append("OSM completeness and local positional accuracy are unverified.")
             evidence_gaps.append(
                 "Boundary-crossing features may contribute to adjacent planning areas."
             )
@@ -200,8 +192,7 @@ def _audit_indicators(
             temporal_status = "2026_osm_extract_snapshot"
             denominator_status = (
                 "epsg32736_planning_area_area"
-                if "density" in indicator_id
-                or indicator_id == "osm_building_footprint_fraction"
+                if "density" in indicator_id or indicator_id == "osm_building_footprint_fraction"
                 else "mapping_not_applicable"
             )
             missingness = f"{missing_count} missing values"
@@ -214,39 +205,41 @@ def _audit_indicators(
             missingness = f"{missing_count} missing values"
             spatial_ready = False
 
-        audits.append({
-            "indicator_id": indicator_id,
-            "source_dataset": indicator["source_id"],
-            "source_version": indicator["source_version"],
-            "source_file": indicator["source_file"],
-            "source_sha256": indicator["source_sha256"],
-            "source_field": source_field,
-            "unit": indicator["unit"],
-            "construct": indicator["construct_id"],
-            "higher_value_means": indicator["higher_value_means"],
-            "reference_period": indicator["reference_period"],
-            "spatial_method": indicator["spatial_method"],
-            "denominator": indicator.get("denominator_definition"),
-            "numerator": indicator.get("numerator_definition"),
-            "coverage_field": coverage_field,
-            "coverage_min": min(coverage_values) if coverage_values else None,
-            "coverage_max": max(coverage_values) if coverage_values else None,
-            "areas_below_95_percent": below_95,
-            "missing_value_count": missing_count,
-            "missingness_concern": missingness,
-            "current_review_status": review_item["status"],
-            "data_quality_status": data_status,
-            "construct_readiness": construct_status,
-            "spatial_readiness": spatial_status,
-            "temporal_readiness": temporal_status,
-            "denominator_readiness": denominator_status,
-            "comparison_eligibility": "blocked_until_review_and_construct_evidence",
-            "evidence_gaps": evidence_gaps,
-            "recommended_next_action": recommended_action,
-            "limitations": indicator["limitations"],
-            "spatially_ready": spatial_ready,
-            "planning_area_count": len(integrated_rows),
-        })
+        audits.append(
+            {
+                "indicator_id": indicator_id,
+                "source_dataset": indicator["source_id"],
+                "source_version": indicator["source_version"],
+                "source_file": indicator["source_file"],
+                "source_sha256": indicator["source_sha256"],
+                "source_field": source_field,
+                "unit": indicator["unit"],
+                "construct": indicator["construct_id"],
+                "higher_value_means": indicator["higher_value_means"],
+                "reference_period": indicator["reference_period"],
+                "spatial_method": indicator["spatial_method"],
+                "denominator": indicator.get("denominator_definition"),
+                "numerator": indicator.get("numerator_definition"),
+                "coverage_field": coverage_field,
+                "coverage_min": min(coverage_values) if coverage_values else None,
+                "coverage_max": max(coverage_values) if coverage_values else None,
+                "areas_below_95_percent": below_95,
+                "missing_value_count": missing_count,
+                "missingness_concern": missingness,
+                "current_review_status": review_item["status"],
+                "data_quality_status": data_status,
+                "construct_readiness": construct_status,
+                "spatial_readiness": spatial_status,
+                "temporal_readiness": temporal_status,
+                "denominator_readiness": denominator_status,
+                "comparison_eligibility": "blocked_until_review_and_construct_evidence",
+                "evidence_gaps": evidence_gaps,
+                "recommended_next_action": recommended_action,
+                "limitations": indicator["limitations"],
+                "spatially_ready": spatial_ready,
+                "planning_area_count": len(integrated_rows),
+            }
+        )
 
     return audits
 
@@ -288,21 +281,23 @@ def build_comparison_readiness_matrix(
     }
     rows = []
     for audit in audits:
-        rows.append({
-            "indicator_id": audit["indicator_id"],
-            "review_status": audit["current_review_status"],
-            "technical_comparison_status": (
-                "potential_only"
-                if audit["indicator_id"] in {"ndvi_sep_mean", "ndvi_oct_mean"}
-                else "blocked_by_unit_construct_or_approval"
-            ),
-            "approved_for_comparison": False,
-            "comparison_note": (
-                "Potential temporal-change pair with the other NDVI scene"
-                if audit["indicator_id"] in {"ndvi_sep_mean", "ndvi_oct_mean"}
-                else "No same-period/construct-equivalent registered pair is currently ready."
-            ),
-        })
+        rows.append(
+            {
+                "indicator_id": audit["indicator_id"],
+                "review_status": audit["current_review_status"],
+                "technical_comparison_status": (
+                    "potential_only"
+                    if audit["indicator_id"] in {"ndvi_sep_mean", "ndvi_oct_mean"}
+                    else "blocked_by_unit_construct_or_approval"
+                ),
+                "approved_for_comparison": False,
+                "comparison_note": (
+                    "Potential temporal-change pair with the other NDVI scene"
+                    if audit["indicator_id"] in {"ndvi_sep_mean", "ndvi_oct_mean"}
+                    else "No same-period/construct-equivalent registered pair is currently ready."
+                ),
+            }
+        )
     return {
         "approved_comparisons": 0,
         "matrix": rows,
@@ -371,9 +366,7 @@ def assess_indicator_analytical_readiness(
             "integrated_csv_sha256": _sha256(integrated),
             "boundary_sha256": _sha256(boundary),
             "source_report_sha256": {
-                name: _sha256(path)
-                for name, path in source_report_paths.items()
-                if path.is_file()
+                name: _sha256(path) for name, path in source_report_paths.items() if path.is_file()
             },
         },
     }
@@ -415,26 +408,30 @@ def write_readiness_reports(
     for item in report["indicators"]:
         lines.append(
             "| "
-            + " | ".join([
-                item["indicator_id"],
-                item["current_review_status"],
-                item["data_quality_status"],
-                item["spatial_readiness"],
-                item["temporal_readiness"],
-                item["denominator_readiness"],
-                item["comparison_eligibility"],
-            ])
+            + " | ".join(
+                [
+                    item["indicator_id"],
+                    item["current_review_status"],
+                    item["data_quality_status"],
+                    item["spatial_readiness"],
+                    item["temporal_readiness"],
+                    item["denominator_readiness"],
+                    item["comparison_eligibility"],
+                ]
+            )
             + " |"
         )
-    lines.extend([
-        "",
-        "## Comparison readiness",
-        "",
-        f"- Approved comparisons: {report['comparison_readiness']['approved_comparisons']}",
-        "",
-        "## Scientific safeguards",
-        "",
-    ])
+    lines.extend(
+        [
+            "",
+            "## Comparison readiness",
+            "",
+            f"- Approved comparisons: {report['comparison_readiness']['approved_comparisons']}",
+            "",
+            "## Scientific safeguards",
+            "",
+        ]
+    )
     lines.extend(f"- {item}" for item in report["scientific_safeguards"])
     markdown_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -483,13 +480,18 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"Indicator analytical readiness failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "status": report["status"],
-        "indicator_count": report["indicator_count"],
-        "json_output": args.json_output,
-        "markdown_output": args.markdown_output,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "status": report["status"],
+                "indicator_count": report["indicator_count"],
+                "json_output": args.json_output,
+                "markdown_output": args.markdown_output,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

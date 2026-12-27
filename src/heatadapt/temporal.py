@@ -28,12 +28,15 @@ def _period(start: str, end: str, label: str) -> dict[str, Any]:
         raise ValueError("Period dates must use ISO YYYY-MM-DD format") from error
     if last < first:
         raise ValueError(f"Period {label!r} end date precedes start date")
-    months = sorted({
-        month for year in range(first.year, last.year + 1)
-        for month in range(1, 13)
-        if (year, month) >= (first.year, first.month)
-        and (year, month) <= (last.year, last.month)
-    })
+    months = sorted(
+        {
+            month
+            for year in range(first.year, last.year + 1)
+            for month in range(1, 13)
+            if (year, month) >= (first.year, first.month)
+            and (year, month) <= (last.year, last.month)
+        }
+    )
     return {
         "label": label,
         "start_date": first.isoformat(),
@@ -64,20 +67,27 @@ def compare_lst_periods(
     Pixels are compared only where both period composites meet the explicit
     valid-observation count threshold.
     """
-    if not baseline_label.strip() or not comparison_label.strip() or baseline_label == comparison_label:
+    if (
+        not baseline_label.strip()
+        or not comparison_label.strip()
+        or baseline_label == comparison_label
+    ):
         raise ValueError("Period labels must be non-empty and distinct")
     baseline = _period(baseline_start, baseline_end, baseline_label)
     comparison = _period(comparison_start, comparison_end, comparison_label)
-    if not (baseline["end_date"] < comparison["start_date"]
-            or comparison["end_date"] < baseline["start_date"]):
+    if not (
+        baseline["end_date"] < comparison["start_date"]
+        or comparison["end_date"] < baseline["start_date"]
+    ):
         raise ValueError("Comparison periods must not overlap")
     if baseline["months"] != comparison["months"]:
-        raise ValueError("Periods must cover the same calendar months to limit seasonal confounding")
+        raise ValueError(
+            "Periods must cover the same calendar months to limit seasonal confounding"
+        )
     if minimum_observations < 1:
         raise ValueError("minimum_observations must be at least 1")
 
-    paths = [Path(baseline_lst), Path(baseline_count), Path(comparison_lst),
-             Path(comparison_count)]
+    paths = [Path(baseline_lst), Path(baseline_count), Path(comparison_lst), Path(comparison_count)]
     output = Path(output_delta)
     if output.exists() and not force:
         raise FileExistsError(f"Refusing to overwrite existing output: {output}")
@@ -93,8 +103,12 @@ def compare_lst_periods(
     insufficient_both = 0
     minimum_delta: float | None = None
     maximum_delta: float | None = None
-    with rasterio.open(paths[0]) as base, rasterio.open(paths[1]) as base_count, \
-         rasterio.open(paths[2]) as comp, rasterio.open(paths[3]) as comp_count:
+    with (
+        rasterio.open(paths[0]) as base,
+        rasterio.open(paths[1]) as base_count,
+        rasterio.open(paths[2]) as comp,
+        rasterio.open(paths[3]) as comp_count,
+    ):
         datasets = (base, base_count, comp, comp_count)
         reference = (base.width, base.height, base.crs, base.transform)
         for dataset in datasets:
@@ -104,11 +118,22 @@ def compare_lst_periods(
                 raise ValueError("All period and count rasters must share an exact grid")
         for dataset in (base, comp):
             tags = dataset.tags(1)
-            if tags.get("units") != "degrees_Celsius" or tags.get("quantity") != "satellite_land_surface_temperature":
-                raise ValueError("Period composites must be tagged as Celsius satellite land-surface temperature")
+            if (
+                tags.get("units") != "degrees_Celsius"
+                or tags.get("quantity") != "satellite_land_surface_temperature"
+            ):
+                raise ValueError(
+                    "Period composites must be tagged as Celsius satellite land-surface temperature"
+                )
         profile = base.profile.copy()
-        profile.update(driver="GTiff", count=1, dtype="float32", nodata=-9999.0,
-                       compress="deflate", predictor=3)
+        profile.update(
+            driver="GTiff",
+            count=1,
+            dtype="float32",
+            nodata=-9999.0,
+            compress="deflate",
+            predictor=3,
+        )
         with rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True):
             with rasterio.open(output, "w", **profile) as destination:
                 for _, window in base.block_windows(1):
@@ -120,8 +145,18 @@ def compare_lst_periods(
                     cv = np.asarray(c.data, dtype=np.float32)
                     bnv = np.asarray(bn.data)
                     cnv = np.asarray(cn.data)
-                    bvalid = ~np.ma.getmaskarray(b) & np.isfinite(bv) & ~np.ma.getmaskarray(bn) & (bnv >= minimum_observations)
-                    cvalid = ~np.ma.getmaskarray(c) & np.isfinite(cv) & ~np.ma.getmaskarray(cn) & (cnv >= minimum_observations)
+                    bvalid = (
+                        ~np.ma.getmaskarray(b)
+                        & np.isfinite(bv)
+                        & ~np.ma.getmaskarray(bn)
+                        & (bnv >= minimum_observations)
+                    )
+                    cvalid = (
+                        ~np.ma.getmaskarray(c)
+                        & np.isfinite(cv)
+                        & ~np.ma.getmaskarray(cn)
+                        & (cnv >= minimum_observations)
+                    )
                     accepted = bvalid & cvalid
                     delta = np.full(bv.shape, -9999.0, dtype=np.float32)
                     delta[accepted] = cv[accepted] - bv[accepted]
@@ -137,7 +172,9 @@ def compare_lst_periods(
                         minimum_delta = low if minimum_delta is None else min(minimum_delta, low)
                         maximum_delta = high if maximum_delta is None else max(maximum_delta, high)
                 destination.update_tags(
-                    1, units="degrees_Celsius", quantity="satellite_land_surface_temperature_difference",
+                    1,
+                    units="degrees_Celsius",
+                    quantity="satellite_land_surface_temperature_difference",
                     direction="comparison_minus_baseline",
                     baseline_period=json.dumps(baseline, sort_keys=True),
                     comparison_period=json.dumps(comparison, sort_keys=True),
@@ -156,8 +193,12 @@ def compare_lst_periods(
         "comparison_period": comparison,
         "direction": "comparison_minus_baseline",
         "minimum_observations_per_period_pixel": minimum_observations,
-        "grid": {"crs": str(base.crs), "width": base.width, "height": base.height,
-                 "transform": list(base.transform)},
+        "grid": {
+            "crs": str(base.crs),
+            "width": base.width,
+            "height": base.height,
+            "transform": list(base.transform),
+        },
         "valid_comparison_pixels": valid_pixels,
         "valid_comparison_fraction": valid_pixels / total if total else 0.0,
         "baseline_only_support_pixels": baseline_only,
@@ -192,11 +233,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         result = compare_lst_periods(
-            args.baseline_lst, args.baseline_count, args.comparison_lst, args.comparison_count,
-            args.output, baseline_start=args.baseline_start, baseline_end=args.baseline_end,
-            comparison_start=args.comparison_start, comparison_end=args.comparison_end,
+            args.baseline_lst,
+            args.baseline_count,
+            args.comparison_lst,
+            args.comparison_count,
+            args.output,
+            baseline_start=args.baseline_start,
+            baseline_end=args.baseline_end,
+            comparison_start=args.comparison_start,
+            comparison_end=args.comparison_end,
             minimum_observations=args.minimum_observations,
-            baseline_label=args.baseline_label, comparison_label=args.comparison_label,
+            baseline_label=args.baseline_label,
+            comparison_label=args.comparison_label,
             force=args.force,
         )
     except (OSError, ValueError) as error:

@@ -20,18 +20,20 @@ def _report(boundary_hash: str) -> dict:
         "reference_year": 2021,
         "product_version": "v200",
         "class_legend": {code: f"class_{code}" for code in codes},
-        "records": [{
-            "area_id": "A1",
-            "class_area_km2": {code: 0.01 for code in codes},
-            "valid_classified_area_km2": 0.11,
-            "class_fraction": {code: (1 / 11) for code in codes},
-            "valid_pixel_count": 11,
-            "nodata_pixel_count": 0,
-            "unsupported_class_pixel_count": 0,
-            "polygon_pixel_count": 11,
-            "valid_pixel_fraction": 1.0,
-            "status": "review_required",
-        }],
+        "records": [
+            {
+                "area_id": "A1",
+                "class_area_km2": {code: 0.01 for code in codes},
+                "valid_classified_area_km2": 0.11,
+                "class_fraction": {code: (1 / 11) for code in codes},
+                "valid_pixel_count": 11,
+                "nodata_pixel_count": 0,
+                "unsupported_class_pixel_count": 0,
+                "polygon_pixel_count": 11,
+                "valid_pixel_fraction": 1.0,
+                "status": "review_required",
+            }
+        ],
         "provenance": {
             "clipped_raster_sha256": "a" * 64,
             "clipped_report_sha256": "b" * 64,
@@ -65,9 +67,14 @@ def _client(monkeypatch, tmp_path, report):
     boundary = tmp_path / "boundary.geojson"
     boundary.write_text("active boundary", encoding="utf-8")
     boundary_metadata = boundary.with_suffix(boundary.suffix + ".json")
-    boundary_metadata.write_text(json.dumps({
-        "planning_areas": {"output_sha256": "c" * 64},
-    }), encoding="utf-8")
+    boundary_metadata.write_text(
+        json.dumps(
+            {
+                "planning_areas": {"output_sha256": "c" * 64},
+            }
+        ),
+        encoding="utf-8",
+    )
     report["provenance"]["boundary_metadata_sha256"] = hashlib.sha256(
         boundary_metadata.read_bytes()
     ).hexdigest()
@@ -121,7 +128,7 @@ def test_worldcover_endpoint_holds_when_summary_missing(monkeypatch, tmp_path):
 
 def test_worldcover_csv_exports_all_classes_and_guards_formula_ids(monkeypatch, tmp_path):
     report = _report("0" * 64)
-    report["records"][0]["area_id"] = "=HYPERLINK(\"https://example.org\")"
+    report["records"][0]["area_id"] = '=HYPERLINK("https://example.org")'
     client, digest, report_path = _client(monkeypatch, tmp_path, report)
     report["provenance"]["boundary_sha256"] = digest
     _stamp(report, api.get_planning_areas_path())
@@ -161,7 +168,9 @@ def test_worldcover_endpoint_holds_without_registered_planning_areas(monkeypatch
     boundary = api.get_boundary_path()
     boundary.with_suffix(boundary.suffix + ".json").write_text(json.dumps({}), encoding="utf-8")
     report["provenance"]["boundary_sha256"] = digest
-    metadata_hash = hashlib.sha256(boundary.with_suffix(boundary.suffix + ".json").read_bytes()).hexdigest()
+    metadata_hash = hashlib.sha256(
+        boundary.with_suffix(boundary.suffix + ".json").read_bytes()
+    ).hexdigest()
     report["provenance"]["boundary_metadata_sha256"] = metadata_hash
     report["provenance"]["planning_areas_metadata_sha256"] = metadata_hash
     summary.write_text(json.dumps(report), encoding="utf-8")

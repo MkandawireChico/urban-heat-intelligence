@@ -94,11 +94,7 @@ def population_in_area(
         raise ValueError(
             f"WorldPop returned year {estimate.data_year}, but year {year} was requested"
         )
-    if (
-        estimate.total_population < 0
-        or estimate.area_km2 <= 0
-        or estimate.population_density < 0
-    ):
+    if estimate.total_population < 0 or estimate.area_km2 <= 0 or estimate.population_density < 0:
         raise ValueError("WorldPop returned negative population or non-positive area")
     return estimate
 
@@ -241,6 +237,7 @@ def _validate_geometry(geometry: dict[str, Any]) -> None:
     coordinates = geometry.get("coordinates")
     if not isinstance(coordinates, list) or not coordinates:
         raise ValueError("geometry must contain non-empty coordinates")
+
     # Coordinate ranges are checked recursively without altering source geometry.
     def visit(value: Any) -> None:
         if (

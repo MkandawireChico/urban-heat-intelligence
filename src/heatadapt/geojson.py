@@ -21,7 +21,6 @@ class BoundarySummary:
     bounds: tuple[float, float, float, float]
 
 
-
 @dataclass(frozen=True, slots=True)
 class GeoJSONInspection:
     """File-aware GeoJSON inspection summary; not a topology or authority certificate."""

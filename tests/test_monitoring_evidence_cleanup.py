@@ -11,15 +11,14 @@ def test_evidence_storage_cleanup_is_dry_run_by_default(tmp_path, monkeypatch):
     orphan = root / "objects" / "ab" / ("ab" * 32)
     orphan.parent.mkdir(parents=True)
     orphan.write_bytes(b"orphaned-content")
-    stale_temp = root / "objects" / "cd" / (
-        "." + ("cd" * 32) + "." + ("ab" * 16) + ".tmp"
-    )
+    stale_temp = root / "objects" / "cd" / ("." + ("cd" * 32) + "." + ("ab" * 16) + ".tmp")
     stale_temp.parent.mkdir(parents=True)
     stale_temp.write_bytes(b"partial")
     unrelated_temp = root / "objects" / "cd" / ".operator-notes.tmp"
     unrelated_temp.write_bytes(b"keep this file")
     old = (datetime.now(UTC) - timedelta(hours=30)).timestamp()
     import os
+
     os.utime(orphan, (old, old))
     os.utime(stale_temp, (old, old))
 
@@ -30,8 +29,7 @@ def test_evidence_storage_cleanup_is_dry_run_by_default(tmp_path, monkeypatch):
     assert orphan.exists() and stale_temp.exists()
     assert unrelated_temp.exists()
     assert all(
-        item["storage_path"] != "objects/cd/.operator-notes.tmp"
-        for item in report["candidates"]
+        item["storage_path"] != "objects/cd/.operator-notes.tmp" for item in report["candidates"]
     )
 
 
@@ -46,6 +44,7 @@ def test_evidence_storage_cleanup_apply_removes_only_old_orphans(tmp_path, monke
     recent.write_bytes(b"recent-object")
     old = (datetime.now(UTC) - timedelta(hours=30)).timestamp()
     import os
+
     os.utime(orphan, (old, old))
 
     report = inspect_and_cleanup_evidence_storage(apply=True)
@@ -58,14 +57,15 @@ def test_evidence_storage_cleanup_apply_removes_only_old_orphans(tmp_path, monke
 def test_evidence_storage_cleanup_rejects_unsafe_age(tmp_path, monkeypatch):
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence"))
     import pytest
+
     from heatadapt.monitoring_evidence import MonitoringEvidenceError
+
     with pytest.raises(MonitoringEvidenceError, match="between 24 and 8,760"):
         inspect_and_cleanup_evidence_storage(minimum_age_hours=1, apply=True)
 
 
 def test_cleanup_never_removes_database_referenced_storage_key(tmp_path, monkeypatch):
     import os
-    import sqlite3
     from datetime import UTC, datetime, timedelta
 
     from heatadapt.monitoring_evidence import _connect
@@ -84,9 +84,20 @@ def test_cleanup_never_removes_database_referenced_storage_key(tmp_path, monkeyp
              media_type, byte_size, sha256, source_description, uploaded_by,
              recorded_at, storage_key)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            ("attachment-1", "plan-1", "indicator-1", "2026-05-01",
-             "source.pdf", "application/pdf", 10, "ef" * 32, "Source",
-             "Officer", "2026-05-01T00:00:00+00:00", storage_key),
+            (
+                "attachment-1",
+                "plan-1",
+                "indicator-1",
+                "2026-05-01",
+                "source.pdf",
+                "application/pdf",
+                10,
+                "ef" * 32,
+                "Source",
+                "Officer",
+                "2026-05-01T00:00:00+00:00",
+                storage_key,
+            ),
         )
         connection.commit()
     finally:
@@ -100,6 +111,7 @@ def test_cleanup_never_removes_database_referenced_storage_key(tmp_path, monkeyp
 
 def test_evidence_backup_creation_and_verification(tmp_path, monkeypatch):
     import sqlite3
+
     from heatadapt.monitoring_evidence import create_evidence_backup, verify_evidence_backup
 
     root = tmp_path / "live-evidence"
@@ -122,18 +134,26 @@ def test_evidence_backup_creation_and_verification(tmp_path, monkeypatch):
 
 def test_backup_verification_rejects_manifest_paths_outside_store(tmp_path, monkeypatch):
     import json
+
     import pytest
+
     from heatadapt.monitoring_evidence import (
-        MonitoringEvidenceError, create_evidence_backup, verify_evidence_backup,
+        MonitoringEvidenceError,
+        create_evidence_backup,
+        verify_evidence_backup,
     )
 
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "live-evidence"))
     create_evidence_backup(tmp_path / "backup")
     manifest_path = tmp_path / "backup" / "BACKUP-MANIFEST.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["files"].append({
-        "path": "operator-notes.txt", "sha256": "0" * 64, "byte_size": 0,
-    })
+    manifest["files"].append(
+        {
+            "path": "operator-notes.txt",
+            "sha256": "0" * 64,
+            "byte_size": 0,
+        }
+    )
     manifest["file_count"] = len(manifest["files"])
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
@@ -143,15 +163,14 @@ def test_backup_verification_rejects_manifest_paths_outside_store(tmp_path, monk
 
 def test_backup_verification_requires_database_in_manifest(tmp_path, monkeypatch):
     import json
+
     from heatadapt.monitoring_evidence import create_evidence_backup, verify_evidence_backup
 
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "live-evidence"))
     create_evidence_backup(tmp_path / "backup")
     manifest_path = tmp_path / "backup" / "BACKUP-MANIFEST.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["files"] = [
-        item for item in manifest["files"] if item["path"] != "evidence.sqlite3"
-    ]
+    manifest["files"] = [item for item in manifest["files"] if item["path"] != "evidence.sqlite3"]
     manifest["file_count"] = len(manifest["files"])
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
@@ -161,7 +180,8 @@ def test_backup_verification_requires_database_in_manifest(tmp_path, monkeypatch
 
 
 def test_evidence_backup_verification_detects_tampering_and_missing_files(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     from heatadapt.monitoring_evidence import create_evidence_backup, verify_evidence_backup
 
@@ -184,7 +204,8 @@ def test_evidence_backup_verification_detects_tampering_and_missing_files(
 
 def test_evidence_backup_restores_to_isolated_staging_directory(tmp_path, monkeypatch):
     from heatadapt.monitoring_evidence import (
-        create_evidence_backup, restore_evidence_backup_to_staging,
+        create_evidence_backup,
+        restore_evidence_backup_to_staging,
     )
 
     root = tmp_path / "live-evidence"
@@ -192,32 +213,66 @@ def test_evidence_backup_restores_to_isolated_staging_directory(tmp_path, monkey
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(root))
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(monitoring_db))
     manifest = {
-        "schema_version": "1.0", "plan_id": "restore-plan",
-        "intervention_id": "shade", "site_id": "site-01", "decision_id": None,
-        "feasibility_assessment_id": "feasibility-01", "geography": "Blantyre",
-        "boundary_version": "provisional", "evidence_references": [],
-        "indicators": [{
-            "indicator_id": "OUT-01", "indicator_type": "output", "name": "Trees",
-            "unit": "count", "measurement_method": "Count", "data_source": "Register",
-            "collection_frequency": "Monthly", "responsible_party": "Team",
-            "target_direction": "higher",
-            "baseline": {"status": "unavailable", "date": None, "value": None, "source_reference": None},
-            "target": {"date": "2027-01-01", "value": 10, "rationale": "Plan"},
-            "observations": [{"date": "2026-05-01", "value": 1,
-                "verification_status": "recorded_unverified", "source_reference": "register",
-                "verification_method": "Count"}],
-        }],
+        "schema_version": "1.0",
+        "plan_id": "restore-plan",
+        "intervention_id": "shade",
+        "site_id": "site-01",
+        "decision_id": None,
+        "feasibility_assessment_id": "feasibility-01",
+        "geography": "Blantyre",
+        "boundary_version": "provisional",
+        "evidence_references": [],
+        "indicators": [
+            {
+                "indicator_id": "OUT-01",
+                "indicator_type": "output",
+                "name": "Trees",
+                "unit": "count",
+                "measurement_method": "Count",
+                "data_source": "Register",
+                "collection_frequency": "Monthly",
+                "responsible_party": "Team",
+                "target_direction": "higher",
+                "baseline": {
+                    "status": "unavailable",
+                    "date": None,
+                    "value": None,
+                    "source_reference": None,
+                },
+                "target": {"date": "2027-01-01", "value": 10, "rationale": "Plan"},
+                "observations": [
+                    {
+                        "date": "2026-05-01",
+                        "value": 1,
+                        "verification_status": "recorded_unverified",
+                        "source_reference": "register",
+                        "verification_method": "Count",
+                    }
+                ],
+            }
+        ],
     }
     from heatadapt.monitoring_store import create_monitoring_record
+
     create_monitoring_record(manifest)
     from heatadapt.monitoring_evidence import register_observation_attachment
+
     register_observation_attachment(
-        "restore-plan", "OUT-01", "2026-05-01", "source.pdf", "application/pdf",
-        b"%PDF-1.7\\nsource", "Source", "Officer", expected_version=1,
+        "restore-plan",
+        "OUT-01",
+        "2026-05-01",
+        "source.pdf",
+        "application/pdf",
+        b"%PDF-1.7\\nsource",
+        "Source",
+        "Officer",
+        expected_version=1,
     )
     create_evidence_backup(tmp_path / "backup")
     restored = restore_evidence_backup_to_staging(
-        tmp_path / "backup", tmp_path / "restored-evidence", monitoring_db,
+        tmp_path / "backup",
+        tmp_path / "restored-evidence",
+        monitoring_db,
     )
     assert restored["status"] == "staged_restore_verified"
     assert restored["attachment_objects_checked"] == 1
@@ -229,8 +284,10 @@ def test_evidence_backup_restores_to_isolated_staging_directory(tmp_path, monkey
 
 def test_restore_refuses_corrupt_backup_and_existing_destination(tmp_path, monkeypatch):
     import pytest
+
     from heatadapt.monitoring_evidence import (
-        MonitoringEvidenceError, create_evidence_backup,
+        MonitoringEvidenceError,
+        create_evidence_backup,
         restore_evidence_backup_to_staging,
     )
 
@@ -245,13 +302,16 @@ def test_restore_refuses_corrupt_backup_and_existing_destination(tmp_path, monke
     assert not (tmp_path / "restore").exists()
 
 
-
 def test_restore_rejects_metadata_event_chain_tampering(tmp_path, monkeypatch):
     import sqlite3
+
     import pytest
+
     from heatadapt.monitoring_evidence import (
-        MonitoringEvidenceError, create_evidence_backup,
-        register_observation_attachment, restore_evidence_backup_to_staging,
+        MonitoringEvidenceError,
+        create_evidence_backup,
+        register_observation_attachment,
+        restore_evidence_backup_to_staging,
     )
     from heatadapt.monitoring_store import create_monitoring_record
 
@@ -259,28 +319,55 @@ def test_restore_rejects_metadata_event_chain_tampering(tmp_path, monkeypatch):
     root = tmp_path / "live-evidence"
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(root))
     manifest = {
-        "schema_version": "1.0", "plan_id": "tampered-chain-plan",
-        "intervention_id": "shade", "site_id": "site-01", "decision_id": None,
-        "feasibility_assessment_id": "feasibility-01", "geography": "Blantyre",
-        "boundary_version": "provisional", "evidence_references": [],
-        "indicators": [{
-            "indicator_id": "OUT-01", "indicator_type": "output", "name": "Trees",
-            "unit": "count", "measurement_method": "Count", "data_source": "Register",
-            "collection_frequency": "Monthly", "responsible_party": "Team",
-            "target_direction": "higher",
-            "baseline": {"status": "unavailable", "date": None, "value": None, "source_reference": None},
-            "target": {"date": "2027-01-01", "value": 10, "rationale": "Plan"},
-            "observations": [{
-                "date": "2026-05-01", "value": 1,
-                "verification_status": "recorded_unverified",
-                "source_reference": "register", "verification_method": "Count",
-            }],
-        }],
+        "schema_version": "1.0",
+        "plan_id": "tampered-chain-plan",
+        "intervention_id": "shade",
+        "site_id": "site-01",
+        "decision_id": None,
+        "feasibility_assessment_id": "feasibility-01",
+        "geography": "Blantyre",
+        "boundary_version": "provisional",
+        "evidence_references": [],
+        "indicators": [
+            {
+                "indicator_id": "OUT-01",
+                "indicator_type": "output",
+                "name": "Trees",
+                "unit": "count",
+                "measurement_method": "Count",
+                "data_source": "Register",
+                "collection_frequency": "Monthly",
+                "responsible_party": "Team",
+                "target_direction": "higher",
+                "baseline": {
+                    "status": "unavailable",
+                    "date": None,
+                    "value": None,
+                    "source_reference": None,
+                },
+                "target": {"date": "2027-01-01", "value": 10, "rationale": "Plan"},
+                "observations": [
+                    {
+                        "date": "2026-05-01",
+                        "value": 1,
+                        "verification_status": "recorded_unverified",
+                        "source_reference": "register",
+                        "verification_method": "Count",
+                    }
+                ],
+            }
+        ],
     }
     create_monitoring_record(manifest)
     register_observation_attachment(
-        "tampered-chain-plan", "OUT-01", "2026-05-01", "source.pdf",
-        "application/pdf", b"%PDF-1.7\\nsource", "Source", "Officer",
+        "tampered-chain-plan",
+        "OUT-01",
+        "2026-05-01",
+        "source.pdf",
+        "application/pdf",
+        b"%PDF-1.7\\nsource",
+        "Source",
+        "Officer",
         expected_version=1,
     )
     database = root / "evidence.sqlite3"
@@ -295,15 +382,16 @@ def test_restore_rejects_metadata_event_chain_tampering(tmp_path, monkeypatch):
     create_evidence_backup(tmp_path / "backup")
     with pytest.raises(MonitoringEvidenceError, match="metadata history failed"):
         restore_evidence_backup_to_staging(
-            tmp_path / "backup", tmp_path / "restored-evidence",
+            tmp_path / "backup",
+            tmp_path / "restored-evidence",
         )
     assert not (tmp_path / "restored-evidence").exists()
 
 
-
 def test_backup_recovery_assessment_checks_objects_and_metadata_chains(tmp_path, monkeypatch):
     from heatadapt.monitoring_evidence import (
-        assess_evidence_backup_recovery, create_evidence_backup,
+        assess_evidence_backup_recovery,
+        create_evidence_backup,
         register_observation_attachment,
     )
     from heatadapt.monitoring_store import create_monitoring_record
@@ -311,28 +399,55 @@ def test_backup_recovery_assessment_checks_objects_and_metadata_chains(tmp_path,
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "monitoring.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "live-evidence"))
     manifest = {
-        "schema_version": "1.0", "plan_id": "recovery-assessment-plan",
-        "intervention_id": "shade", "site_id": "site-01", "decision_id": None,
-        "feasibility_assessment_id": "feasibility-01", "geography": "Blantyre",
-        "boundary_version": "provisional", "evidence_references": [],
-        "indicators": [{
-            "indicator_id": "OUT-01", "indicator_type": "output", "name": "Trees",
-            "unit": "count", "measurement_method": "Count", "data_source": "Register",
-            "collection_frequency": "Monthly", "responsible_party": "Team",
-            "target_direction": "higher",
-            "baseline": {"status": "unavailable", "date": None, "value": None, "source_reference": None},
-            "target": {"date": "2027-01-01", "value": 10, "rationale": "Plan"},
-            "observations": [{
-                "date": "2026-05-01", "value": 1,
-                "verification_status": "recorded_unverified",
-                "source_reference": "register", "verification_method": "Count",
-            }],
-        }],
+        "schema_version": "1.0",
+        "plan_id": "recovery-assessment-plan",
+        "intervention_id": "shade",
+        "site_id": "site-01",
+        "decision_id": None,
+        "feasibility_assessment_id": "feasibility-01",
+        "geography": "Blantyre",
+        "boundary_version": "provisional",
+        "evidence_references": [],
+        "indicators": [
+            {
+                "indicator_id": "OUT-01",
+                "indicator_type": "output",
+                "name": "Trees",
+                "unit": "count",
+                "measurement_method": "Count",
+                "data_source": "Register",
+                "collection_frequency": "Monthly",
+                "responsible_party": "Team",
+                "target_direction": "higher",
+                "baseline": {
+                    "status": "unavailable",
+                    "date": None,
+                    "value": None,
+                    "source_reference": None,
+                },
+                "target": {"date": "2027-01-01", "value": 10, "rationale": "Plan"},
+                "observations": [
+                    {
+                        "date": "2026-05-01",
+                        "value": 1,
+                        "verification_status": "recorded_unverified",
+                        "source_reference": "register",
+                        "verification_method": "Count",
+                    }
+                ],
+            }
+        ],
     }
     create_monitoring_record(manifest)
     register_observation_attachment(
-        "recovery-assessment-plan", "OUT-01", "2026-05-01", "source.pdf",
-        "application/pdf", b"%PDF-1.7\\nsource", "Source", "Officer",
+        "recovery-assessment-plan",
+        "OUT-01",
+        "2026-05-01",
+        "source.pdf",
+        "application/pdf",
+        b"%PDF-1.7\\nsource",
+        "Source",
+        "Officer",
         expected_version=1,
     )
     create_evidence_backup(tmp_path / "backup")
@@ -349,11 +464,10 @@ def test_backup_recovery_assessment_checks_objects_and_metadata_chains(tmp_path,
     assert report["recovery_summary"]["monitoring_link_status"] == "consistent"
 
 
-
-
 def test_backup_recovery_reports_unreferenced_object_files(tmp_path, monkeypatch):
     from heatadapt.monitoring_evidence import (
-        assess_evidence_backup_recovery, create_evidence_backup,
+        assess_evidence_backup_recovery,
+        create_evidence_backup,
         restore_evidence_backup_to_staging,
     )
 
@@ -368,16 +482,13 @@ def test_backup_recovery_reports_unreferenced_object_files(tmp_path, monkeypatch
 
     assert report["status"] == "ready_for_staged_restore"
     assert report["attachment_count"] == 0
-    assert report["unreferenced_object_files"] == [
-        "aa/" + ("aa" * 32)
-    ]
-    assert report["unreferenced_object_bytes"] == len(
-        b"leftover object without metadata"
-    )
+    assert report["unreferenced_object_files"] == ["aa/" + ("aa" * 32)]
+    assert report["unreferenced_object_bytes"] == len(b"leftover object without metadata")
     assert report["recovery_summary"]["unreferenced_object_count"] == 1
 
     restored = restore_evidence_backup_to_staging(
-        tmp_path / "backup", tmp_path / "staged-evidence",
+        tmp_path / "backup",
+        tmp_path / "staged-evidence",
     )
     assert restored["unreferenced_object_files"] == report["unreferenced_object_files"]
     assert restored["unreferenced_object_bytes"] == report["unreferenced_object_bytes"]
@@ -385,14 +496,18 @@ def test_backup_recovery_reports_unreferenced_object_files(tmp_path, monkeypatch
 
 
 def test_restore_rejects_database_missing_metadata_event_table_even_with_valid_backup_manifest(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     import hashlib
     import json
     import sqlite3
+
     import pytest
+
     from heatadapt.monitoring_evidence import (
-        MonitoringEvidenceError, create_evidence_backup,
+        MonitoringEvidenceError,
+        create_evidence_backup,
         restore_evidence_backup_to_staging,
     )
 
@@ -411,11 +526,13 @@ def test_restore_rejects_database_missing_metadata_event_table_even_with_valid_b
     for path in sorted(backup.rglob("*")):
         if path.is_file() and path != manifest_path:
             payload = path.read_bytes()
-            entries.append({
-                "path": path.relative_to(backup).as_posix(),
-                "sha256": hashlib.sha256(payload).hexdigest(),
-                "byte_size": len(payload),
-            })
+            entries.append(
+                {
+                    "path": path.relative_to(backup).as_posix(),
+                    "sha256": hashlib.sha256(payload).hexdigest(),
+                    "byte_size": len(payload),
+                }
+            )
     manifest["files"] = entries
     manifest["file_count"] = len(entries)
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -425,28 +542,26 @@ def test_restore_rejects_database_missing_metadata_event_table_even_with_valid_b
     assert not (tmp_path / "restored").exists()
 
 
-
-
 def _monitoring_link_fixture(database, observation_dates):
-    import json
     import sqlite3
+
     from heatadapt.monitoring_store import _canonical, _hash_event
 
     plan_id = "plan-link-check"
     manifest = {
         "plan_id": plan_id,
-        "indicators": [{
-            "indicator_id": "OUT-01",
-            "observations": [{"date": value} for value in observation_dates],
-        }],
+        "indicators": [
+            {
+                "indicator_id": "OUT-01",
+                "observations": [{"date": value} for value in observation_dates],
+            }
+        ],
     }
     assessment = {"status": "review_required"}
     manifest_json = _canonical(manifest)
     assessment_json = _canonical(assessment)
     recorded_at = "2026-06-01T10:00:00+00:00"
-    event_hash = _hash_event(
-        plan_id, 1, "created", manifest_json, assessment_json, "", recorded_at
-    )
+    event_hash = _hash_event(plan_id, 1, "created", manifest_json, assessment_json, "", recorded_at)
     with sqlite3.connect(database) as connection:
         connection.execute("""
             CREATE TABLE monitoring_records (
@@ -468,12 +583,15 @@ def _monitoring_link_fixture(database, observation_dates):
             "INSERT INTO monitoring_records VALUES (?, ?, ?, ?, ?)",
             (plan_id, 1, event_hash, manifest_json, assessment_json),
         )
-        connection.execute("""
+        connection.execute(
+            """
             INSERT INTO monitoring_events
             (plan_id, version, action, manifest_json, assessment_json,
              previous_hash, event_hash, recorded_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """, (plan_id, 1, "created", manifest_json, assessment_json, "", event_hash, recorded_at))
+        """,
+            (plan_id, 1, "created", manifest_json, assessment_json, "", event_hash, recorded_at),
+        )
     return plan_id
 
 
@@ -491,12 +609,14 @@ def test_attachment_observation_link_status_detects_missing_observation(tmp_path
     result = _attachment_observation_link_status([attachment], database)
     assert result["status"] == "review_required"
     assert result["history_checks"][0]["status"] == "intact"
-    assert result["missing_observations"] == [{
-        "attachment_id": "attachment-01",
-        "plan_id": "plan-link-check",
-        "indicator_id": "OUT-01",
-        "observation_date": "2026-05-02",
-    }]
+    assert result["missing_observations"] == [
+        {
+            "attachment_id": "attachment-01",
+            "plan_id": "plan-link-check",
+            "indicator_id": "OUT-01",
+            "observation_date": "2026-05-02",
+        }
+    ]
 
 
 def test_attachment_observation_link_status_accepts_exact_observation(tmp_path):
@@ -504,12 +624,17 @@ def test_attachment_observation_link_status_accepts_exact_observation(tmp_path):
 
     database = tmp_path / "monitoring.sqlite3"
     _monitoring_link_fixture(database, ["2026-05-01"])
-    result = _attachment_observation_link_status([{
-        "attachment_id": "attachment-01",
-        "plan_id": "plan-link-check",
-        "indicator_id": "OUT-01",
-        "observation_date": "2026-05-01",
-    }], database)
+    result = _attachment_observation_link_status(
+        [
+            {
+                "attachment_id": "attachment-01",
+                "plan_id": "plan-link-check",
+                "indicator_id": "OUT-01",
+                "observation_date": "2026-05-01",
+            }
+        ],
+        database,
+    )
     assert result["status"] == "consistent"
     assert result["attachments_checked"] == 1
     assert result["history_checks"][0]["status"] == "intact"
@@ -517,6 +642,7 @@ def test_attachment_observation_link_status_accepts_exact_observation(tmp_path):
 
 def test_attachment_observation_link_status_rejects_corrupt_monitoring_history(tmp_path):
     import sqlite3
+
     from heatadapt.monitoring_evidence import _attachment_observation_link_status
 
     database = tmp_path / "monitoring.sqlite3"
@@ -526,12 +652,17 @@ def test_attachment_observation_link_status_rejects_corrupt_monitoring_history(t
             "UPDATE monitoring_events SET event_hash = ? WHERE plan_id = ?",
             ("0" * 64, "plan-link-check"),
         )
-    result = _attachment_observation_link_status([{
-        "attachment_id": "attachment-01",
-        "plan_id": "plan-link-check",
-        "indicator_id": "OUT-01",
-        "observation_date": "2026-05-01",
-    }], database)
+    result = _attachment_observation_link_status(
+        [
+            {
+                "attachment_id": "attachment-01",
+                "plan_id": "plan-link-check",
+                "indicator_id": "OUT-01",
+                "observation_date": "2026-05-01",
+            }
+        ],
+        database,
+    )
     assert result["status"] == "review_required"
     assert result["history_checks"][0]["status"] == "failed"
     assert "event hash mismatch" in result["history_checks"][0]["failure_reason"]

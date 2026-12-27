@@ -1,4 +1,5 @@
 """API contract tests for equity metric calculations."""
+
 from fastapi.testclient import TestClient
 
 from heatadapt.api import app

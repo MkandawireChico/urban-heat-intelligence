@@ -29,11 +29,7 @@ def _json_records(path: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         raise ValueError(f"{path} does not contain an areas or records array")
     if not all(isinstance(record, dict) for record in records):
         raise ValueError(f"{path} contains a non-object record")
-    metadata = {
-        key: value
-        for key, value in payload.items()
-        if key not in {"areas", "records"}
-    }
+    metadata = {key: value for key, value in payload.items() if key not in {"areas", "records"}}
     return records, metadata
 
 
@@ -133,9 +129,7 @@ def compile_planning_area_integrated_dataset(
         sources[name] = metadata
         indexed[name] = _index_records(name, records)
     if osm_metadata_path is None:
-        osm_metadata_path = Path(
-            "data/processed/osm/blantyre_osm_area_indicators.json"
-        )
+        osm_metadata_path = Path("data/processed/osm/blantyre_osm_area_indicators.json")
     osm_metadata = Path(osm_metadata_path)
     if not osm_metadata.is_file():
         raise FileNotFoundError(f"Missing OSM metadata report: {osm_metadata}")
@@ -154,20 +148,22 @@ def compile_planning_area_integrated_dataset(
         if identifiers != reference:
             missing = sorted(reference - identifiers)
             unexpected = sorted(identifiers - reference)
-            raise ValueError(
-                f"{name} ID_ mismatch: missing={missing}, unexpected={unexpected}"
-            )
+            raise ValueError(f"{name} ID_ mismatch: missing={missing}, unexpected={unexpected}")
 
-    worldcover_ids = sorted({
-        str(class_code)
-        for record in indexed["worldcover"].values()
-        for class_code in (record.get("class_area_km2") or {})
-    })
-    amenity_ids = sorted({
-        str(category)
-        for record in indexed["osm"].values()
-        for category in (record.get("mapped_amenity_counts_by_type") or {})
-    })
+    worldcover_ids = sorted(
+        {
+            str(class_code)
+            for record in indexed["worldcover"].values()
+            for class_code in (record.get("class_area_km2") or {})
+        }
+    )
+    amenity_ids = sorted(
+        {
+            str(category)
+            for record in indexed["osm"].values()
+            for category in (record.get("mapped_amenity_counts_by_type") or {})
+        }
+    )
     osm_landuse_fields = (
         "mapped_landuse_polygon_area_m2_by_type",
         "mapped_landuse_polygon_area_percent_by_type",
@@ -176,18 +172,22 @@ def compile_planning_area_integrated_dataset(
         "mapped_natural_polygon_area_m2_by_type",
         "mapped_natural_polygon_area_percent_by_type",
     )
-    osm_landuse_ids = sorted({
-        str(category)
-        for record in indexed["osm"].values()
-        for field in osm_landuse_fields
-        for category in (record.get(field) or {})
-    })
-    osm_natural_ids = sorted({
-        str(category)
-        for record in indexed["osm"].values()
-        for field in osm_natural_fields
-        for category in (record.get(field) or {})
-    })
+    osm_landuse_ids = sorted(
+        {
+            str(category)
+            for record in indexed["osm"].values()
+            for field in osm_landuse_fields
+            for category in (record.get(field) or {})
+        }
+    )
+    osm_natural_ids = sorted(
+        {
+            str(category)
+            for record in indexed["osm"].values()
+            for field in osm_natural_fields
+            for category in (record.get(field) or {})
+        }
+    )
 
     records: list[dict[str, Any]] = []
     for identifier in sorted(reference):
@@ -198,50 +198,48 @@ def compile_planning_area_integrated_dataset(
         osm = indexed["osm"][identifier]
 
         record: dict[str, Any] = {"ID_": identifier}
-        record.update({
-            "worldpop_population_estimate_people": _finite_number(
-                worldpop.get("population_estimate_people")
-            ),
-            "worldpop_valid_fraction": _finite_number(worldpop.get("valid_fraction")),
-            "worldpop_valid_pixels": _finite_number(worldpop.get("valid_pixels")),
-            "worldpop_pixels_in_area": _finite_number(worldpop.get("pixels_in_area")),
-            "worldpop_nodata_pixels": _finite_number(worldpop.get("nodata_pixels")),
-            "worldpop_zero_population_pixels": _finite_number(
-                worldpop.get("zero_population_pixels")
-            ),
-            "worldpop_below_95_percent_valid": (
-                worldpop.get("valid_fraction") is not None
-                and float(worldpop["valid_fraction"]) < 0.95
-            ),
-            "worldpop_data_year": _finite_number(worldpop.get("data_year")),
-            "worldpop_resolution": worldpop.get("resolution"),
-            "worldpop_status": worldpop.get("status"),
-            "ndvi_sep_mean": _finite_number(sep.get("ndvi_mean")),
-            "ndvi_sep_median": _finite_number(sep.get("ndvi_median")),
-            "ndvi_sep_p10": _finite_number(sep.get("ndvi_p10")),
-            "ndvi_sep_p90": _finite_number(sep.get("ndvi_p90")),
-            "ndvi_sep_valid_pixel_fraction": _finite_number(
-                sep.get("valid_pixel_fraction")
-            ),
-            "ndvi_sep_valid_pixel_count": _finite_number(sep.get("valid_pixel_count")),
-            "ndvi_sep_status": sep.get("status"),
-            "ndvi_oct_mean": _finite_number(oct.get("ndvi_mean")),
-            "ndvi_oct_median": _finite_number(oct.get("ndvi_median")),
-            "ndvi_oct_p10": _finite_number(oct.get("ndvi_p10")),
-            "ndvi_oct_p90": _finite_number(oct.get("ndvi_p90")),
-            "ndvi_oct_valid_pixel_fraction": _finite_number(
-                oct.get("valid_pixel_fraction")
-            ),
-            "ndvi_oct_valid_pixel_count": _finite_number(oct.get("valid_pixel_count")),
-            "ndvi_oct_status": oct.get("status"),
-            "worldcover_valid_classified_area_km2": _finite_number(
-                worldcover.get("valid_classified_area_km2")
-            ),
-            "worldcover_valid_pixel_fraction": _finite_number(
-                worldcover.get("valid_pixel_fraction")
-            ),
-            "worldcover_status": worldcover.get("status"),
-        })
+        record.update(
+            {
+                "worldpop_population_estimate_people": _finite_number(
+                    worldpop.get("population_estimate_people")
+                ),
+                "worldpop_valid_fraction": _finite_number(worldpop.get("valid_fraction")),
+                "worldpop_valid_pixels": _finite_number(worldpop.get("valid_pixels")),
+                "worldpop_pixels_in_area": _finite_number(worldpop.get("pixels_in_area")),
+                "worldpop_nodata_pixels": _finite_number(worldpop.get("nodata_pixels")),
+                "worldpop_zero_population_pixels": _finite_number(
+                    worldpop.get("zero_population_pixels")
+                ),
+                "worldpop_below_95_percent_valid": (
+                    worldpop.get("valid_fraction") is not None
+                    and float(worldpop["valid_fraction"]) < 0.95
+                ),
+                "worldpop_data_year": _finite_number(worldpop.get("data_year")),
+                "worldpop_resolution": worldpop.get("resolution"),
+                "worldpop_status": worldpop.get("status"),
+                "ndvi_sep_mean": _finite_number(sep.get("ndvi_mean")),
+                "ndvi_sep_median": _finite_number(sep.get("ndvi_median")),
+                "ndvi_sep_p10": _finite_number(sep.get("ndvi_p10")),
+                "ndvi_sep_p90": _finite_number(sep.get("ndvi_p90")),
+                "ndvi_sep_valid_pixel_fraction": _finite_number(sep.get("valid_pixel_fraction")),
+                "ndvi_sep_valid_pixel_count": _finite_number(sep.get("valid_pixel_count")),
+                "ndvi_sep_status": sep.get("status"),
+                "ndvi_oct_mean": _finite_number(oct.get("ndvi_mean")),
+                "ndvi_oct_median": _finite_number(oct.get("ndvi_median")),
+                "ndvi_oct_p10": _finite_number(oct.get("ndvi_p10")),
+                "ndvi_oct_p90": _finite_number(oct.get("ndvi_p90")),
+                "ndvi_oct_valid_pixel_fraction": _finite_number(oct.get("valid_pixel_fraction")),
+                "ndvi_oct_valid_pixel_count": _finite_number(oct.get("valid_pixel_count")),
+                "ndvi_oct_status": oct.get("status"),
+                "worldcover_valid_classified_area_km2": _finite_number(
+                    worldcover.get("valid_classified_area_km2")
+                ),
+                "worldcover_valid_pixel_fraction": _finite_number(
+                    worldcover.get("valid_pixel_fraction")
+                ),
+                "worldcover_status": worldcover.get("status"),
+            }
+        )
 
         class_area = worldcover.get("class_area_km2") or {}
         class_fraction = worldcover.get("class_fraction") or {}
@@ -253,47 +251,39 @@ def compile_planning_area_integrated_dataset(
                 class_fraction.get(class_code)
             )
 
-        record.update({
-            "osm_planning_area_km2": _finite_number(osm.get("planning_area_km2")),
-            "osm_mapped_feature_count": _finite_number(
-                osm.get("mapped_osm_feature_count")
-            ),
-            "osm_mapped_feature_count_per_km2": _finite_number(
-                osm.get("mapped_osm_feature_count_per_km2")
-            ),
-            "osm_mapped_building_count": _finite_number(
-                osm.get("mapped_building_count")
-            ),
-            "osm_mapped_building_count_per_km2": _finite_number(
-                osm.get("mapped_building_count_per_km2")
-            ),
-            "osm_mapped_building_footprint_m2": _finite_number(
-                osm.get("mapped_building_footprint_m2")
-            ),
-            "osm_mapped_building_footprint_fraction": _finite_number(
-                osm.get("mapped_building_footprint_fraction")
-            ),
-            "osm_mapped_building_footprint_percent": _finite_number(
-                osm.get("mapped_building_footprint_percent")
-            ),
-            "osm_mapped_road_way_count": _finite_number(
-                osm.get("mapped_road_way_count")
-            ),
-            "osm_mapped_road_length_km": _finite_number(
-                osm.get("mapped_road_length_km")
-            ),
-            "osm_mapped_road_length_km_per_km2": _finite_number(
-                osm.get("mapped_road_length_km_per_km2")
-            ),
-            "osm_mapped_amenity_count": _finite_number(
-                osm.get("mapped_amenity_count")
-            ),
-            "osm_mapped_amenity_count_per_km2": _finite_number(
-                osm.get("mapped_amenity_count_per_km2")
-            ),
-            "osm_completeness_status": osm.get("osm_completeness_status"),
-            "osm_record_status": osm.get("record_status"),
-        })
+        record.update(
+            {
+                "osm_planning_area_km2": _finite_number(osm.get("planning_area_km2")),
+                "osm_mapped_feature_count": _finite_number(osm.get("mapped_osm_feature_count")),
+                "osm_mapped_feature_count_per_km2": _finite_number(
+                    osm.get("mapped_osm_feature_count_per_km2")
+                ),
+                "osm_mapped_building_count": _finite_number(osm.get("mapped_building_count")),
+                "osm_mapped_building_count_per_km2": _finite_number(
+                    osm.get("mapped_building_count_per_km2")
+                ),
+                "osm_mapped_building_footprint_m2": _finite_number(
+                    osm.get("mapped_building_footprint_m2")
+                ),
+                "osm_mapped_building_footprint_fraction": _finite_number(
+                    osm.get("mapped_building_footprint_fraction")
+                ),
+                "osm_mapped_building_footprint_percent": _finite_number(
+                    osm.get("mapped_building_footprint_percent")
+                ),
+                "osm_mapped_road_way_count": _finite_number(osm.get("mapped_road_way_count")),
+                "osm_mapped_road_length_km": _finite_number(osm.get("mapped_road_length_km")),
+                "osm_mapped_road_length_km_per_km2": _finite_number(
+                    osm.get("mapped_road_length_km_per_km2")
+                ),
+                "osm_mapped_amenity_count": _finite_number(osm.get("mapped_amenity_count")),
+                "osm_mapped_amenity_count_per_km2": _finite_number(
+                    osm.get("mapped_amenity_count_per_km2")
+                ),
+                "osm_completeness_status": osm.get("osm_completeness_status"),
+                "osm_record_status": osm.get("record_status"),
+            }
+        )
 
         amenity_counts = osm.get("mapped_amenity_counts_by_type") or {}
         landuse_area = osm.get("mapped_landuse_polygon_area_m2_by_type") or {}
@@ -301,20 +291,14 @@ def compile_planning_area_integrated_dataset(
         natural_area = osm.get("mapped_natural_polygon_area_m2_by_type") or {}
         natural_percent = osm.get("mapped_natural_polygon_area_percent_by_type") or {}
         for category in amenity_ids:
-            record[f"osm_amenity_{category}_count"] = _finite_number(
-                amenity_counts.get(category)
-            )
+            record[f"osm_amenity_{category}_count"] = _finite_number(amenity_counts.get(category))
         for category in osm_landuse_ids:
-            record[f"osm_landuse_{category}_area_m2"] = _finite_number(
-                landuse_area.get(category)
-            )
+            record[f"osm_landuse_{category}_area_m2"] = _finite_number(landuse_area.get(category))
             record[f"osm_landuse_{category}_percent"] = _finite_number(
                 landuse_percent.get(category)
             )
         for category in osm_natural_ids:
-            record[f"osm_natural_{category}_area_m2"] = _finite_number(
-                natural_area.get(category)
-            )
+            record[f"osm_natural_{category}_area_m2"] = _finite_number(natural_area.get(category))
             record[f"osm_natural_{category}_percent"] = _finite_number(
                 natural_percent.get(category)
             )
@@ -323,9 +307,7 @@ def compile_planning_area_integrated_dataset(
         area_km2 = record["osm_planning_area_km2"]
         record["worldpop_population_density_people_per_km2"] = (
             population / area_km2
-            if population is not None
-            and area_km2 is not None
-            and area_km2 > 0
+            if population is not None and area_km2 is not None and area_km2 > 0
             else None
         )
         record["overall_status"] = "review_required"
@@ -439,14 +421,19 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"Planning-area integration failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "record_type": dataset["record_type"],
-        "area_count": dataset["area_count"],
-        "overall_status": dataset["overall_status"],
-        "json_output": args.json_output,
-        "csv_output": args.csv_output,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "record_type": dataset["record_type"],
+                "area_count": dataset["area_count"],
+                "overall_status": dataset["overall_status"],
+                "json_output": args.json_output,
+                "csv_output": args.csv_output,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

@@ -48,13 +48,18 @@ def _inputs(tmp_path):
         units="degrees_Celsius",
     )
     metadata = tmp_path / "population.tif.json"
-    metadata.write_text(json.dumps({
-        "metadata": {
-            "data_source": "WorldPop",
-            "file_sha256": population_hash,
-        },
-        "request": {"layer": "population", "year": 2025},
-    }), encoding="utf-8")
+    metadata.write_text(
+        json.dumps(
+            {
+                "metadata": {
+                    "data_source": "WorldPop",
+                    "file_sha256": population_hash,
+                },
+                "request": {"layer": "population", "year": 2025},
+            }
+        ),
+        encoding="utf-8",
+    )
     boundary = tmp_path / "areas.geojson"
     areas = gpd.GeoDataFrame(
         {"area_code": ["A1"]},

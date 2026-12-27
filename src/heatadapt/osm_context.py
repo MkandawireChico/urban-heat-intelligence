@@ -68,13 +68,8 @@ def _build_query(
     timeout_seconds: int,
 ) -> str:
     south, west, north, east = bounds
-    bbox = ",".join(
-        f"{value:.7f}"
-        for value in (south, west, north, east)
-    )
-    amenity_values = (
-        "hospital|clinic|doctors|health_centre|school|college|university"
-    )
+    bbox = ",".join(f"{value:.7f}" for value in (south, west, north, east))
+    amenity_values = "hospital|clinic|doctors|health_centre|school|college|university"
     return (
         f"[out:json][timeout:{timeout_seconds}];\n"
         "(\n"
@@ -108,10 +103,12 @@ def _build_batch_queries(
         for column in range(BATCH_COLUMNS):
             batch_west = west + column * longitude_step
             batch_east = west + (column + 1) * longitude_step
-            queries.append(_build_query(
-                (batch_south, batch_west, batch_north, batch_east),
-                timeout_seconds=timeout_seconds,
-            ))
+            queries.append(
+                _build_query(
+                    (batch_south, batch_west, batch_north, batch_east),
+                    timeout_seconds=timeout_seconds,
+                )
+            )
     return queries
 
 
@@ -225,7 +222,8 @@ def _normalise_elements(
         if clipped.is_empty:
             continue
         categories = [
-            key for key in (
+            key
+            for key in (
                 "building",
                 "highway",
                 "amenity",
@@ -248,12 +246,14 @@ def _normalise_elements(
             "source": "OpenStreetMap contributors",
             "boundary_relation": "clipped_to_provisional_study_boundary",
         }
-        features.append({
-            "type": "Feature",
-            "id": osm_id,
-            "properties": properties,
-            "geometry": mapping(clipped),
-        })
+        features.append(
+            {
+                "type": "Feature",
+                "id": osm_id,
+                "properties": properties,
+                "geometry": mapping(clipped),
+            }
+        )
         for category in categories:
             counts[category] += 1
     return features, counts, skipped
@@ -325,9 +325,7 @@ def acquire_osm_context(
                 timeout_seconds=timeout_seconds,
             )
             if not isinstance(response.get("elements"), list):
-                raise ValueError(
-                    f"Overpass batch {batch_index} does not contain an elements array"
-                )
+                raise ValueError(f"Overpass batch {batch_index} does not contain an elements array")
             batch_temporary = output.parent / (
                 f".{output.name}.osm_batch_{batch_index:02d}.tmp.json"
             )
@@ -337,28 +335,23 @@ def acquire_osm_context(
                 encoding="utf-8",
             )
             validated = json.loads(batch_temporary.read_text(encoding="utf-8"))
-            if (
-                not isinstance(validated, dict)
-                or not isinstance(validated.get("elements"), list)
-            ):
-                raise ValueError(
-                    f"Overpass batch {batch_index} failed temporary JSON validation"
-                )
+            if not isinstance(validated, dict) or not isinstance(validated.get("elements"), list):
+                raise ValueError(f"Overpass batch {batch_index} failed temporary JSON validation")
             elements = validated["elements"]
             batch_elements.extend(elements)
             osm_base = validated.get("osm3s")
             osm_timestamp = (
-                osm_base.get("timestamp_osm_base")
-                if isinstance(osm_base, dict)
-                else None
+                osm_base.get("timestamp_osm_base") if isinstance(osm_base, dict) else None
             )
             if isinstance(osm_timestamp, str):
                 osm_timestamps.append(osm_timestamp)
-            batch_results.append({
-                "batch": batch_index,
-                "elements_received": len(elements),
-                "temporary_sha256": _sha256(batch_temporary),
-            })
+            batch_results.append(
+                {
+                    "batch": batch_index,
+                    "elements_received": len(elements),
+                    "temporary_sha256": _sha256(batch_temporary),
+                }
+            )
     except Exception:
         for batch_temporary in batch_temporaries:
             batch_temporary.unlink(missing_ok=True)
@@ -498,13 +491,18 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"OpenStreetMap context acquisition failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "output": str(args.output),
-        "features_written": result["results"]["features_written"],
-        "category_feature_counts": result["results"]["category_feature_counts"],
-        "osm_base_timestamp": result["source"]["osm_base_timestamp"],
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "output": str(args.output),
+                "features_written": result["results"]["features_written"],
+                "category_feature_counts": result["results"]["category_feature_counts"],
+                "osm_base_timestamp": result["source"]["osm_base_timestamp"],
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

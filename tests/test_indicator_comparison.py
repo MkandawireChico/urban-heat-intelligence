@@ -17,6 +17,7 @@ def _write(path, data):
 
 def _refresh_review(path, profile_path):
     import hashlib
+
     data = json.loads(path.read_text())
     data["profile_sha256"] = hashlib.sha256(profile_path.read_bytes()).hexdigest()
     path.write_text(json.dumps(data))
@@ -27,20 +28,37 @@ def _fixture(tmp_path):
     left = {
         "record_type": "multi_source_heat_vulnerability_profile",
         "boundary": boundary,
-        "indicators": [{
-            "indicator_id": "heat", "domain": "heat_hazard", "unit": "degrees_Celsius",
-            "spatial_method": "cell-centre mean", "boundary_version": "v1",
-            "reference_period": "2020-JJA", "temporal_granularity": "season",
-            "construct_id": "satellite_lst", "numerator_definition": "sum of valid pixel values",
-            "denominator_definition": "valid pixels", "spatial_resolution": "30m",
-            "aggregation_method": "arithmetic mean", "source_id": "landsat",
-            "source_version": "C2",
-        }],
+        "indicators": [
+            {
+                "indicator_id": "heat",
+                "domain": "heat_hazard",
+                "unit": "degrees_Celsius",
+                "spatial_method": "cell-centre mean",
+                "boundary_version": "v1",
+                "reference_period": "2020-JJA",
+                "temporal_granularity": "season",
+                "construct_id": "satellite_lst",
+                "numerator_definition": "sum of valid pixel values",
+                "denominator_definition": "valid pixels",
+                "spatial_resolution": "30m",
+                "aggregation_method": "arithmetic mean",
+                "source_id": "landsat",
+                "source_version": "C2",
+            }
+        ],
         "records": [
-            {"ward_code": "W1", "heat": 30.0, "indicator_statuses": {"heat": "observed"},
-             "indicator_coverage": {"heat": 0.9}},
-            {"ward_code": "W2", "heat": 0.0, "indicator_statuses": {"heat": "observed"},
-             "indicator_coverage": {"heat": 1.0}},
+            {
+                "ward_code": "W1",
+                "heat": 30.0,
+                "indicator_statuses": {"heat": "observed"},
+                "indicator_coverage": {"heat": 0.9},
+            },
+            {
+                "ward_code": "W2",
+                "heat": 0.0,
+                "indicator_statuses": {"heat": "observed"},
+                "indicator_coverage": {"heat": 1.0},
+            },
         ],
     }
     right = json.loads(json.dumps(left))
@@ -55,24 +73,38 @@ def _fixture(tmp_path):
     left_path = _write(tmp_path / "left.json", left)
     right_path = _write(tmp_path / "right.json", right)
     import hashlib
-    left_review = _write(tmp_path / "left-review.json", {
-        "record_type": "indicator_review_assessment",
-        "profile_sha256": hashlib.sha256(left_path.read_bytes()).hexdigest(),
-        "indicators": [{"indicator_id": "heat", "status": "approved_for_screening"}]
-    })
-    right_review = _write(tmp_path / "right-review.json", {
-        "record_type": "indicator_review_assessment",
-        "profile_sha256": hashlib.sha256(right_path.read_bytes()).hexdigest(),
-        "indicators": [{"indicator_id": "heat", "status": "approved_for_screening"}]
-    })
-    request = _write(tmp_path / "request.json", {
-        "schema_version": "1.0",
-        "comparisons": [{
-            "comparison_id": "heat-year-change", "intent": "temporal_change",
-            "left_indicator_id": "heat", "right_indicator_id": "heat",
-            "minimum_coverage_fraction": 0.8,
-        }],
-    })
+
+    left_review = _write(
+        tmp_path / "left-review.json",
+        {
+            "record_type": "indicator_review_assessment",
+            "profile_sha256": hashlib.sha256(left_path.read_bytes()).hexdigest(),
+            "indicators": [{"indicator_id": "heat", "status": "approved_for_screening"}],
+        },
+    )
+    right_review = _write(
+        tmp_path / "right-review.json",
+        {
+            "record_type": "indicator_review_assessment",
+            "profile_sha256": hashlib.sha256(right_path.read_bytes()).hexdigest(),
+            "indicators": [{"indicator_id": "heat", "status": "approved_for_screening"}],
+        },
+    )
+    request = _write(
+        tmp_path / "request.json",
+        {
+            "schema_version": "1.0",
+            "comparisons": [
+                {
+                    "comparison_id": "heat-year-change",
+                    "intent": "temporal_change",
+                    "left_indicator_id": "heat",
+                    "right_indicator_id": "heat",
+                    "minimum_coverage_fraction": 0.8,
+                }
+            ],
+        },
+    )
     return left_path, right_path, request, left_review, right_review
 
 
@@ -89,11 +121,15 @@ def test_compares_approved_temporally_compatible_indicators(tmp_path):
 def test_missing_review_blocks_comparison(tmp_path):
     paths = list(_fixture(tmp_path))
     import hashlib
-    paths[3] = _write(tmp_path / "left-review.json", {
-        "record_type": "indicator_review_assessment",
-        "profile_sha256": hashlib.sha256(paths[0].read_bytes()).hexdigest(),
-        "indicators": [],
-    })
+
+    paths[3] = _write(
+        tmp_path / "left-review.json",
+        {
+            "record_type": "indicator_review_assessment",
+            "profile_sha256": hashlib.sha256(paths[0].read_bytes()).hexdigest(),
+            "indicators": [],
+        },
+    )
     result = compare_indicator_profiles(*paths)
     assert result["status"] == "not_comparable"
     assert any("left indicator" in reason for reason in result["comparisons"][0]["blockers"])
@@ -118,7 +154,9 @@ def test_temporal_change_requires_denominator_metadata(tmp_path):
     _refresh_review(paths[4], paths[1])
     result = compare_indicator_profiles(*paths)
     assert result["comparisons"][0]["compatibility"] == "not_comparable"
-    assert any("denominator_definition is required" in x for x in result["comparisons"][0]["blockers"])
+    assert any(
+        "denominator_definition is required" in x for x in result["comparisons"][0]["blockers"]
+    )
 
 
 def test_same_period_requires_matching_reference_period(tmp_path):

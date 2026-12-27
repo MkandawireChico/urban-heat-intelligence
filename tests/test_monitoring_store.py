@@ -7,16 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from heatadapt.monitoring import MonitoringError
 import heatadapt.monitoring_store as monitoring_store
+from heatadapt.monitoring import MonitoringError
 from heatadapt.monitoring_store import (
     MonitoringRecordConflict,
     create_monitoring_record,
     get_monitoring_history,
     get_monitoring_record,
     get_monitoring_snapshot,
-    record_monitoring_alert_review,
     list_monitoring_records,
+    record_monitoring_alert_review,
     update_monitoring_record,
     verify_monitoring_history,
 )
@@ -24,22 +24,36 @@ from heatadapt.monitoring_store import (
 
 def sample() -> dict[str, object]:
     return {
-        "schema_version": "1.0", "plan_id": "persistent-001",
-        "intervention_id": "tree-canopy", "site_id": "site-A",
-        "decision_id": None, "feasibility_assessment_id": "feasibility-1",
-        "geography": "Blantyre, Malawi", "boundary_version": "provisional-2018",
+        "schema_version": "1.0",
+        "plan_id": "persistent-001",
+        "intervention_id": "tree-canopy",
+        "site_id": "site-A",
+        "decision_id": None,
+        "feasibility_assessment_id": "feasibility-1",
+        "geography": "Blantyre, Malawi",
+        "boundary_version": "provisional-2018",
         "evidence_references": [],
-        "indicators": [{
-            "indicator_id": "OUT-01", "indicator_type": "output",
-            "name": "Trees planted", "unit": "trees",
-            "measurement_method": "Count", "data_source": "Site register",
-            "collection_frequency": "Monthly", "responsible_party": "Implementer",
-            "target_direction": "higher",
-            "baseline": {"status": "unavailable", "date": None, "value": None,
-                         "source_reference": None},
-            "target": {"date": "2027-01-01", "value": 100, "rationale": "Project plan"},
-            "observations": [],
-        }],
+        "indicators": [
+            {
+                "indicator_id": "OUT-01",
+                "indicator_type": "output",
+                "name": "Trees planted",
+                "unit": "trees",
+                "measurement_method": "Count",
+                "data_source": "Site register",
+                "collection_frequency": "Monthly",
+                "responsible_party": "Implementer",
+                "target_direction": "higher",
+                "baseline": {
+                    "status": "unavailable",
+                    "date": None,
+                    "value": None,
+                    "source_reference": None,
+                },
+                "target": {"date": "2027-01-01", "value": 100, "rationale": "Project plan"},
+                "observations": [],
+            }
+        ],
     }
 
 
@@ -50,6 +64,7 @@ def database(tmp_path, monkeypatch):
 
 def test_legacy_import_batch_schema_migrates_without_losing_records(tmp_path: Path) -> None:
     from datetime import datetime, timedelta
+
     from heatadapt.monitoring_store import IMPORT_BATCH_TTL_DAYS, _initialise
 
     database_path = tmp_path / "legacy-monitoring.sqlite3"
@@ -73,16 +88,20 @@ def test_legacy_import_batch_schema_migrates_without_losing_records(tmp_path: Pa
             (batch_id, plan_id, csv_sha256, preview_json, status, created_at, committed_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (
-                "legacy-batch", "legacy-plan", "a" * 64, '{"plan_id":"legacy-plan"}',
-                "ready_for_review", created_at, None,
+                "legacy-batch",
+                "legacy-plan",
+                "a" * 64,
+                '{"plan_id":"legacy-plan"}',
+                "ready_for_review",
+                created_at,
+                None,
             ),
         )
         _initialise(connection)
         _initialise(connection)
         columns = {
-            row[1] for row in connection.execute(
-                "PRAGMA table_info(monitoring_import_batches)"
-            ).fetchall()
+            row[1]
+            for row in connection.execute("PRAGMA table_info(monitoring_import_batches)").fetchall()
         }
         row = connection.execute(
             """SELECT batch_id, plan_id, csv_sha256, preview_json, status,
@@ -96,16 +115,29 @@ def test_legacy_import_batch_schema_migrates_without_losing_records(tmp_path: Pa
         connection.close()
 
     expected_expiry = (
-        datetime.fromisoformat(created_at)
-        + timedelta(days=IMPORT_BATCH_TTL_DAYS)
+        datetime.fromisoformat(created_at) + timedelta(days=IMPORT_BATCH_TTL_DAYS)
     ).isoformat()
     assert {
-        "expires_at", "committed_by", "commit_note",
-        "cancelled_at", "cancelled_by", "cancellation_reason",
+        "expires_at",
+        "committed_by",
+        "commit_note",
+        "cancelled_at",
+        "cancelled_by",
+        "cancellation_reason",
     }.issubset(columns)
     assert row == (
-        "legacy-batch", "legacy-plan", "a" * 64, '{"plan_id":"legacy-plan"}',
-        "ready_for_review", created_at, expected_expiry, None, None, None, None, None,
+        "legacy-batch",
+        "legacy-plan",
+        "a" * 64,
+        '{"plan_id":"legacy-plan"}',
+        "ready_for_review",
+        created_at,
+        expected_expiry,
+        None,
+        None,
+        None,
+        None,
+        None,
     )
 
 
@@ -126,11 +158,15 @@ def test_duplicate_plan_id_is_rejected(database) -> None:
 def test_update_appends_version_and_preserves_history(database) -> None:
     create_monitoring_record(sample())
     revised = sample()
-    revised["indicators"][0]["observations"] = [{
-        "date": "2026-02-01", "value": 0,
-        "verification_status": "recorded_unverified",
-        "source_reference": "field-log-1", "verification_method": "Pending check",
-    }]
+    revised["indicators"][0]["observations"] = [
+        {
+            "date": "2026-02-01",
+            "value": 0,
+            "verification_status": "recorded_unverified",
+            "source_reference": "field-log-1",
+            "verification_method": "Pending check",
+        }
+    ]
     result = update_monitoring_record("persistent-001", revised, 1)
     assert result["version"] == 2
     assert len(get_monitoring_history("persistent-001")) == 2
@@ -166,7 +202,6 @@ def test_missing_record_history_is_none(database) -> None:
     assert not verify_monitoring_history("unknown")
 
 
-
 def test_hash_chain_detects_event_tampering(database) -> None:
     create_monitoring_record(sample())
     database_path = Path(os.environ["HEATADAPT_MONITORING_DB"])
@@ -181,19 +216,29 @@ def test_hash_chain_detects_event_tampering(database) -> None:
 def test_persistence_round_trips_multiple_indicator_histories(database) -> None:
     plan = sample()
     second = dict(plan["indicators"][0])
-    second.update({
-        "indicator_id": "OUT-02", "name": "Shade structures installed",
-        "unit": "structures",
-        "baseline": {"status": "unavailable", "date": None, "value": None,
-                     "source_reference": None},
-        "target": {"date": "2027-06-01", "value": 8, "rationale": "Site plan"},
-        "observations": [{
-            "date": "2026-03-01", "value": 2,
-            "verification_status": "recorded_unverified",
-            "source_reference": "installation-log",
-            "verification_method": "Register review",
-        }],
-    })
+    second.update(
+        {
+            "indicator_id": "OUT-02",
+            "name": "Shade structures installed",
+            "unit": "structures",
+            "baseline": {
+                "status": "unavailable",
+                "date": None,
+                "value": None,
+                "source_reference": None,
+            },
+            "target": {"date": "2027-06-01", "value": 8, "rationale": "Site plan"},
+            "observations": [
+                {
+                    "date": "2026-03-01",
+                    "value": 2,
+                    "verification_status": "recorded_unverified",
+                    "source_reference": "installation-log",
+                    "verification_method": "Register review",
+                }
+            ],
+        }
+    )
     plan["indicators"].append(second)
     create_monitoring_record(plan)
     saved = get_monitoring_record("persistent-001")
@@ -204,7 +249,6 @@ def test_persistence_round_trips_multiple_indicator_histories(database) -> None:
     assert verify_monitoring_history("persistent-001")
 
 
-
 def test_monitoring_snapshot_freezes_alert_review_dispositions(database) -> None:
     create_monitoring_record(sample())
     before_review = get_monitoring_snapshot("persistent-001")
@@ -212,8 +256,12 @@ def test_monitoring_snapshot_freezes_alert_review_dispositions(database) -> None
     assert before_review["alert_reviews"] == []
 
     record_monitoring_alert_review(
-        "alert-001", "persistent-001", "OUT-01",
-        "action_required", "Reviewer A", "Follow-up required.",
+        "alert-001",
+        "persistent-001",
+        "OUT-01",
+        "action_required",
+        "Reviewer A",
+        "Follow-up required.",
     )
     after_review = get_monitoring_snapshot("persistent-001")
     assert after_review is not None
@@ -222,26 +270,38 @@ def test_monitoring_snapshot_freezes_alert_review_dispositions(database) -> None
     assert after_review["alert_reviews"][0]["disposition"] == "action_required"
     assert after_review["snapshot_id"] != before_review["snapshot_id"]
 
+
 def test_postgres_monitoring_snapshot_includes_alert_reviews_and_import_batches(
-    database, monkeypatch,
+    database,
+    monkeypatch,
 ) -> None:
     created = create_monitoring_record(sample())
     history = get_monitoring_history("persistent-001")
     assert history is not None
     review = {
-        "review_id": "review-001", "alert_id": "alert-001",
-        "plan_id": "persistent-001", "indicator_id": "OUT-01",
-        "disposition": "action_required", "reviewer": "Reviewer A",
-        "notes": "Follow-up required.", "reviewed_at": "2026-02-01T10:00:00+00:00",
+        "review_id": "review-001",
+        "alert_id": "alert-001",
+        "plan_id": "persistent-001",
+        "indicator_id": "OUT-01",
+        "disposition": "action_required",
+        "reviewer": "Reviewer A",
+        "notes": "Follow-up required.",
+        "reviewed_at": "2026-02-01T10:00:00+00:00",
     }
     batch = {
-        "batch_id": "batch-001", "plan_id": "persistent-001",
-        "csv_sha256": "a" * 64, "preview": {"plan_version": 1},
-        "status": "committed", "created_at": "2026-02-01T09:00:00+00:00",
+        "batch_id": "batch-001",
+        "plan_id": "persistent-001",
+        "csv_sha256": "a" * 64,
+        "preview": {"plan_version": 1},
+        "status": "committed",
+        "created_at": "2026-02-01T09:00:00+00:00",
         "expires_at": "2026-03-03T09:00:00+00:00",
         "committed_at": "2026-02-01T11:00:00+00:00",
-        "committed_by": "Reviewer A", "commit_note": "Approved.",
-        "cancelled_at": None, "cancelled_by": None, "cancellation_reason": None,
+        "committed_by": "Reviewer A",
+        "commit_note": "Approved.",
+        "cancelled_at": None,
+        "cancelled_by": None,
+        "cancellation_reason": None,
     }
     monkeypatch.setattr(monitoring_store, "postgres_enabled", lambda: True)
     monkeypatch.setattr(
@@ -276,49 +336,72 @@ def test_postgres_monitoring_snapshot_includes_alert_reviews_and_import_batches(
     assert snapshot["import_batches"][0]["batch_id"] == "batch-001"
     assert snapshot["import_batches"][0]["committed_by"] == "Reviewer A"
 
+
 def test_postgres_import_commit_updates_plan_and_batch_atomically(
-    database, monkeypatch,
+    database,
+    monkeypatch,
 ) -> None:
     created = create_monitoring_record(sample())
     manifest = created["manifest"]
-    manifest["indicators"][0]["observations"].append({
-        "date": "2026-02-10", "value": 12,
-        "verification_status": "recorded_unverified",
-        "source_reference": "site-register-2026-02",
-        "verification_method": "CSV import; site register review",
-        "verified_by": None, "notes": "Approved by Reviewer A.",
-    })
+    manifest["indicators"][0]["observations"].append(
+        {
+            "date": "2026-02-10",
+            "value": 12,
+            "verification_status": "recorded_unverified",
+            "source_reference": "site-register-2026-02",
+            "verification_method": "CSV import; site register review",
+            "verified_by": None,
+            "notes": "Approved by Reviewer A.",
+        }
+    )
     csv_hash = "a" * 64
     preview = {
         "record_type": "monitoring_csv_import_preview",
-        "plan_id": "persistent-001", "plan_version": 1,
-        "csv_sha256": csv_hash, "status": "ready_for_review",
-        "row_count": 1, "valid_row_count": 1, "rejected_row_count": 0,
-        "rows": [{
-            "row_number": 2, "plan_id": "persistent-001",
-            "indicator_id": "OUT-01", "date": "2026-02-10", "value": 12,
-            "source_reference": "site-register-2026-02",
-            "verification_method": "site register review",
-            "status": "valid", "errors": [],
-        }],
+        "plan_id": "persistent-001",
+        "plan_version": 1,
+        "csv_sha256": csv_hash,
+        "status": "ready_for_review",
+        "row_count": 1,
+        "valid_row_count": 1,
+        "rejected_row_count": 0,
+        "rows": [
+            {
+                "row_number": 2,
+                "plan_id": "persistent-001",
+                "indicator_id": "OUT-01",
+                "date": "2026-02-10",
+                "value": 12,
+                "source_reference": "site-register-2026-02",
+                "verification_method": "site register review",
+                "status": "valid",
+                "errors": [],
+            }
+        ],
     }
     plan_record = {
         "version": 1,
         "payload": {
-            "manifest": created["manifest"], "assessment": created["assessment"],
+            "manifest": created["manifest"],
+            "assessment": created["assessment"],
             "current_hash": created["record_hash"],
         },
     }
     batch_record = {
         "version": 1,
         "payload": {
-            "batch_id": "batch-001", "plan_id": "persistent-001",
-            "csv_sha256": csv_hash, "preview": preview,
+            "batch_id": "batch-001",
+            "plan_id": "persistent-001",
+            "csv_sha256": csv_hash,
+            "preview": preview,
             "status": "ready_for_review",
             "created_at": "2026-02-01T09:00:00+00:00",
             "expires_at": "2027-02-01T09:00:00+00:00",
-            "committed_at": None, "committed_by": None, "commit_note": None,
-            "cancelled_at": None, "cancelled_by": None, "cancellation_reason": None,
+            "committed_at": None,
+            "committed_by": None,
+            "commit_note": None,
+            "cancelled_at": None,
+            "cancelled_by": None,
+            "cancellation_reason": None,
         },
     }
     updates = []
@@ -333,23 +416,29 @@ def test_postgres_import_commit_updates_plan_and_batch_atomically(
 
     monkeypatch.setattr(monitoring_store, "pg_get_record", get_record)
     monkeypatch.setattr(
-        monitoring_store, "pg_update_records_atomically",
+        monitoring_store,
+        "pg_update_records_atomically",
         lambda records: updates.extend(records),
     )
 
     saved = monitoring_store.commit_monitoring_import_record(
-        "persistent-001", manifest, 1, "batch-001",
-        "Reviewer A", "Approved for import.", [2],
+        "persistent-001",
+        manifest,
+        1,
+        "batch-001",
+        "Reviewer A",
+        "Approved for import.",
+        [2],
     )
 
     assert saved["version"] == 2
     assert len(updates) == 2
     assert {item["collection"] for item in updates} == {
-        "monitoring_plans", "monitoring_import_batches",
+        "monitoring_plans",
+        "monitoring_import_batches",
     }
     batch_update = next(
         item for item in updates if item["collection"] == "monitoring_import_batches"
     )
     assert batch_update["payload"]["status"] == "committed"
     assert batch_update["payload"]["preview"]["commit_receipt"]["selected_row_numbers"] == [2]
-

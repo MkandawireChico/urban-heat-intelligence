@@ -191,23 +191,18 @@ def generate_registry_sources(
         source_rows: list[dict[str, Any]] = []
         for row in rows:
             value = _finite(row.get(field))
-            status = (
-                fixed_status
-                or ("observed" if value is not None else "missing")
-            )
-            coverage = (
-                _finite(row.get(coverage_field))
-                if coverage_field
-                else None
-            )
+            status = fixed_status or ("observed" if value is not None else "missing")
+            coverage = _finite(row.get(coverage_field)) if coverage_field else None
             if status == "observed" and value is None:
                 status = "missing"
-            source_rows.append({
-                "ID_": row["ID_"],
-                "value": "" if value is None else str(value),
-                "status": status,
-                "coverage": "" if coverage is None else str(coverage),
-            })
+            source_rows.append(
+                {
+                    "ID_": row["ID_"],
+                    "value": "" if value is None else str(value),
+                    "status": status,
+                    "coverage": "" if coverage is None else str(coverage),
+                }
+            )
         source_path = _write_source_csv(destination, indicator_id, source_rows)
         definitions[indicator_id] = {
             "domain": domain,
@@ -620,20 +615,22 @@ def build_review_manifest(
     for indicator in indicators:
         source_id = indicator["source_id"]
         coverage_field = indicator.get("coverage_field")
-        reviews.append({
-            "indicator_id": indicator["indicator_id"],
-            "reviewer": REVIEWER,
-            "review_date": REVIEW_DATE,
-            "rationale": (
-                "Conservative screening review; no scientific approval or "
-                "composite vulnerability claim is made."
-            ),
-            "criteria": _review_criteria(
-                source_id,
-                indicator["indicator_id"],
-                coverage_field,
-            ),
-        })
+        reviews.append(
+            {
+                "indicator_id": indicator["indicator_id"],
+                "reviewer": REVIEWER,
+                "review_date": REVIEW_DATE,
+                "rationale": (
+                    "Conservative screening review; no scientific approval or "
+                    "composite vulnerability claim is made."
+                ),
+                "criteria": _review_criteria(
+                    source_id,
+                    indicator["indicator_id"],
+                    coverage_field,
+                ),
+            }
+        )
     manifest = {
         "schema_version": "1.0",
         "profile_sha256": profile_sha256,
@@ -726,8 +723,7 @@ def run_registry_pipeline(
             "summary": review["summary"],
         },
         "source_checksums": {
-            indicator["indicator_id"]: indicator["source_sha256"]
-            for indicator in indicators
+            indicator["indicator_id"]: indicator["source_sha256"] for indicator in indicators
         },
         "integrated_dataset_sha256": _sha256(Path(integrated_csv)),
         "boundary_sha256": _sha256(Path(boundary_path)),

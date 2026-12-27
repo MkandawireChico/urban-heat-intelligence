@@ -18,10 +18,8 @@ def test_analytical_readiness_audits_all_15_indicators(tmp_path: Path) -> None:
     report = assess_indicator_analytical_readiness(
         profile_path=ROOT / "data/processed/indicators/indicator_profile.json",
         review_path=ROOT / "data/processed/indicators/indicator_review_report.json",
-        integrated_csv=ROOT
-        / "data/processed/blantyre_26_area_integrated_dataset.csv",
-        boundary_path=ROOT
-        / "data/boundaries/processed/blantyre_wards_2018.geojson",
+        integrated_csv=ROOT / "data/processed/blantyre_26_area_integrated_dataset.csv",
+        boundary_path=ROOT / "data/boundaries/processed/blantyre_wards_2018.geojson",
     )
 
     assert report["indicator_count"] == 15
@@ -58,10 +56,8 @@ def test_analytical_readiness_writes_json_and_markdown(tmp_path: Path) -> None:
     report = assess_indicator_analytical_readiness(
         profile_path=ROOT / "data/processed/indicators/indicator_profile.json",
         review_path=ROOT / "data/processed/indicators/indicator_review_report.json",
-        integrated_csv=ROOT
-        / "data/processed/blantyre_26_area_integrated_dataset.csv",
-        boundary_path=ROOT
-        / "data/boundaries/processed/blantyre_wards_2018.geojson",
+        integrated_csv=ROOT / "data/processed/blantyre_26_area_integrated_dataset.csv",
+        boundary_path=ROOT / "data/boundaries/processed/blantyre_wards_2018.geojson",
     )
     json_path = tmp_path / "readiness.json"
     md_path = tmp_path / "readiness.md"
@@ -81,12 +77,8 @@ def test_analytical_readiness_writes_json_and_markdown(tmp_path: Path) -> None:
 def test_registry_definitions_are_conservative_and_ndvi_comparison_is_blocked(
     tmp_path: Path,
 ) -> None:
-    profile = json.loads(
-        (ROOT / "data/processed/indicators/indicator_profile.json").read_text()
-    )
-    manifest = json.loads(
-        (ROOT / "data/processed/indicators/indicator_manifest.json").read_text()
-    )
+    profile = json.loads((ROOT / "data/processed/indicators/indicator_profile.json").read_text())
+    manifest = json.loads((ROOT / "data/processed/indicators/indicator_manifest.json").read_text())
 
     by_id = {item["indicator_id"]: item for item in manifest["indicators"]}
     for indicator_id in (
@@ -118,27 +110,27 @@ def test_registry_definitions_are_conservative_and_ndvi_comparison_is_blocked(
 
     left_review_data = json.loads(json.dumps(review))
     right_review_data = json.loads(json.dumps(review))
-    left_review_data["profile_sha256"] = hashlib.sha256(
-        left_profile.read_bytes()
-    ).hexdigest()
-    right_review_data["profile_sha256"] = hashlib.sha256(
-        right_profile.read_bytes()
-    ).hexdigest()
+    left_review_data["profile_sha256"] = hashlib.sha256(left_profile.read_bytes()).hexdigest()
+    right_review_data["profile_sha256"] = hashlib.sha256(right_profile.read_bytes()).hexdigest()
     left_review.write_text(json.dumps(left_review_data), encoding="utf-8")
     right_review.write_text(json.dumps(right_review_data), encoding="utf-8")
 
     request = tmp_path / "comparison-request.json"
     request.write_text(
-        json.dumps({
-            "schema_version": "1.0",
-            "comparisons": [{
-                "comparison_id": "ndvi-sep-to-oct",
-                "intent": "temporal_change",
-                "left_indicator_id": "ndvi_sep_mean",
-                "right_indicator_id": "ndvi_oct_mean",
-                "minimum_coverage_fraction": 0.95,
-            }],
-        }),
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "comparisons": [
+                    {
+                        "comparison_id": "ndvi-sep-to-oct",
+                        "intent": "temporal_change",
+                        "left_indicator_id": "ndvi_sep_mean",
+                        "right_indicator_id": "ndvi_oct_mean",
+                        "minimum_coverage_fraction": 0.95,
+                    }
+                ],
+            }
+        ),
         encoding="utf-8",
     )
 

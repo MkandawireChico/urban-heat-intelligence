@@ -46,37 +46,39 @@ def _review_fixture(root: Path) -> tuple[Path, Path, Path, Path]:
         },
         "validation": {
             "geojson": {
-                "coordinate_reference_system": (
-                    "EPSG:4326 (as described by the publication)"
-                )
+                "coordinate_reference_system": ("EPSG:4326 (as described by the publication)")
             }
         },
     }
-    manifest_path = source_dir / (
-        "blantyre_residential_locations_zenodo_15487740.manifest.json"
-    )
+    manifest_path = source_dir / ("blantyre_residential_locations_zenodo_15487740.manifest.json")
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     boundary_path = root / "boundary.geojson"
     polygon = {
         "type": "Polygon",
-        "coordinates": [[
-            [34.9, -15.8],
-            [35.2, -15.8],
-            [35.2, -15.5],
-            [34.9, -15.5],
-            [34.9, -15.8],
-        ]],
+        "coordinates": [
+            [
+                [34.9, -15.8],
+                [35.2, -15.8],
+                [35.2, -15.5],
+                [34.9, -15.5],
+                [34.9, -15.8],
+            ]
+        ],
     }
     boundary_path.write_text(
-        json.dumps({
-            "type": "FeatureCollection",
-            "features": [{
-                "type": "Feature",
-                "properties": {},
-                "geometry": polygon,
-            }],
-        }),
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "properties": {},
+                        "geometry": polygon,
+                    }
+                ],
+            }
+        ),
         encoding="utf-8",
     )
     boundary_metadata = {
@@ -119,22 +121,17 @@ def test_geographic_review_classifies_inside_outside_and_boundary_points(
     assert report["status"] == "geographic_review_completed_using_provisional_boundary"
     assert source_path.read_bytes() == original_source
 
-    classified_path = (
-        output_dir / "blantyre_residential_locations_boundary_review.geojson"
-    )
+    classified_path = output_dir / "blantyre_residential_locations_boundary_review.geojson"
     classified = json.loads(classified_path.read_text(encoding="utf-8"))
     relations = [
-        feature["properties"]["uhi_boundary_relation"]
-        for feature in classified["features"]
+        feature["properties"]["uhi_boundary_relation"] for feature in classified["features"]
     ]
     assert relations == [
         "inside_provisional_city_outline",
         "outside_provisional_city_outline",
         "inside_provisional_city_outline",
     ]
-    city_only_path = (
-        output_dir / "blantyre_residential_locations_inside_provisional_city.geojson"
-    )
+    city_only_path = output_dir / "blantyre_residential_locations_inside_provisional_city.geojson"
     city_only = json.loads(city_only_path.read_text(encoding="utf-8"))
     assert len(city_only["features"]) == 2
     assert "bbox" not in city_only

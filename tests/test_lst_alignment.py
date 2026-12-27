@@ -91,9 +91,7 @@ def test_operator_threshold_masks_cells_below_valid_support(tmp_path):
     _write_lst(source, values)
     _write_grid(target)
 
-    report = aggregate_landsat_lst_to_grid(
-        source, target, output, minimum_valid_fraction=0.8
-    )
+    report = aggregate_landsat_lst_to_grid(source, target, output, minimum_valid_fraction=0.8)
 
     assert report["target_cells_with_any_valid_support"] == 4
     assert report["target_valid_pixels"] == 3
@@ -155,6 +153,7 @@ def test_rejects_invalid_coverage_threshold(tmp_path):
             minimum_valid_fraction=0,
         )
 
+
 def test_landsat_aggregation_cli_writes_outputs_and_report(tmp_path):
     source = tmp_path / "lst.tif"
     target = tmp_path / "analysis_grid.tif"
@@ -164,19 +163,22 @@ def test_landsat_aggregation_cli_writes_outputs_and_report(tmp_path):
 
     from heatadapt.validation import main
 
-    exit_code = main([
-        "aggregate-lst-to-grid",
-        str(source),
-        str(target),
-        str(output),
-        "--minimum-valid-fraction",
-        "0.75",
-    ])
+    exit_code = main(
+        [
+            "aggregate-lst-to-grid",
+            str(source),
+            str(target),
+            str(output),
+            "--minimum-valid-fraction",
+            "0.75",
+        ]
+    )
 
     assert exit_code == 0
     assert output.exists()
     assert (tmp_path / "lst_aggregated_valid_fraction.tif").exists()
     assert (tmp_path / "lst_aggregated.tif.json").exists()
+
 
 def test_rejects_target_grid_finer_in_one_dimension_even_when_area_is_coarser(tmp_path):
     source = tmp_path / "lst.tif"
@@ -198,6 +200,7 @@ def test_rejects_target_grid_finer_in_one_dimension_even_when_area_is_coarser(tm
     with pytest.raises(ValueError, match="finer than the Landsat source"):
         aggregate_landsat_lst_to_grid(source, target, tmp_path / "out.tif")
 
+
 def test_holds_when_no_source_temperature_pixels_are_valid(tmp_path):
     source = tmp_path / "lst.tif"
     target = tmp_path / "analysis_grid.tif"
@@ -206,4 +209,3 @@ def test_holds_when_no_source_temperature_pixels_are_valid(tmp_path):
 
     with pytest.raises(ValueError, match="no valid temperature pixels"):
         aggregate_landsat_lst_to_grid(source, target, tmp_path / "out.tif")
-

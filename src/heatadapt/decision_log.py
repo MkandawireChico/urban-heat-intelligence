@@ -3,6 +3,7 @@
 The ledger is an application foundation. Deployments must place the database on
 persistent storage and protect write endpoints with authenticated role controls.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -17,14 +18,12 @@ from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-from heatadapt.postgres_store import (
-    create_record as pg_create_record,
-    get_events as pg_get_events,
-    get_record as pg_get_record,
-    list_records as pg_list_records,
-    postgres_enabled,
-    update_record as pg_update_record,
-)
+from heatadapt.postgres_store import create_record as pg_create_record
+from heatadapt.postgres_store import get_events as pg_get_events
+from heatadapt.postgres_store import get_record as pg_get_record
+from heatadapt.postgres_store import list_records as pg_list_records
+from heatadapt.postgres_store import postgres_enabled
+from heatadapt.postgres_store import update_record as pg_update_record
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = PROJECT_ROOT / "schemas" / "decision-log.schema.json"
@@ -160,21 +159,31 @@ def create_decision_record(record: dict[str, Any]) -> dict[str, Any]:
     decision_id = record["decision_id"]
     record_json = _canonical_json(record)
     recorded_at = datetime.now(UTC).isoformat()
-    event_hash = _event_hash(
-        decision_id, 1, "created", record_json, "", recorded_at
-    )
+    event_hash = _event_hash(decision_id, 1, "created", record_json, "", recorded_at)
 
     if postgres_enabled():
         try:
             pg_create_record(
-                "decisions", decision_id,
+                "decisions",
+                decision_id,
                 {"record": record, "current_hash": event_hash},
-                {"version": 1, "action": "created", "record": record,
-                 "previous_hash": "", "event_hash": event_hash, "recorded_at": recorded_at},
+                {
+                    "version": 1,
+                    "action": "created",
+                    "record": record,
+                    "previous_hash": "",
+                    "event_hash": event_hash,
+                    "recorded_at": recorded_at,
+                },
             )
         except ValueError as error:
             raise DecisionConflictError(f"Decision ID already exists: {decision_id}") from error
-        return {"decision_id": decision_id, "version": 1, "record_hash": event_hash, "record": record}
+        return {
+            "decision_id": decision_id,
+            "version": 1,
+            "record_hash": event_hash,
+            "record": record,
+        }
 
     with _connect() as connection:
         _initialise(connection)
@@ -242,17 +251,32 @@ def update_decision_record(
         previous_hash = str(stored["payload"]["current_hash"])
         record_json = _canonical_json(record)
         recorded_at = datetime.now(UTC).isoformat()
-        event_hash = _event_hash(decision_id, version, "updated", record_json, previous_hash, recorded_at)
+        event_hash = _event_hash(
+            decision_id, version, "updated", record_json, previous_hash, recorded_at
+        )
         try:
             pg_update_record(
-                "decisions", decision_id, expected_version,
+                "decisions",
+                decision_id,
+                expected_version,
                 {"record": record, "current_hash": event_hash},
-                {"version": version, "action": "updated", "record": record,
-                 "previous_hash": previous_hash, "event_hash": event_hash, "recorded_at": recorded_at},
+                {
+                    "version": version,
+                    "action": "updated",
+                    "record": record,
+                    "previous_hash": previous_hash,
+                    "event_hash": event_hash,
+                    "recorded_at": recorded_at,
+                },
             )
         except ValueError as error:
             raise DecisionConflictError(str(error)) from error
-        return {"decision_id": decision_id, "version": version, "record_hash": event_hash, "record": record}
+        return {
+            "decision_id": decision_id,
+            "version": version,
+            "record_hash": event_hash,
+            "record": record,
+        }
 
     with _connect() as connection:
         _initialise(connection)
@@ -322,9 +346,12 @@ def get_decision_record(decision_id: str) -> dict[str, Any] | None:
         stored = pg_get_record("decisions", decision_id)
         if stored is None:
             return None
-        return {"decision_id": decision_id, "version": stored["version"],
-                "record_hash": stored["payload"]["current_hash"],
-                "record": stored["payload"]["record"]}
+        return {
+            "decision_id": decision_id,
+            "version": stored["version"],
+            "record_hash": stored["payload"]["current_hash"],
+            "record": stored["payload"]["record"],
+        }
 
     with _connect() as connection:
         _initialise(connection)
@@ -347,8 +374,12 @@ def list_decision_records() -> list[dict[str, Any]]:
     """Return latest versions ordered by stable decision ID."""
     if postgres_enabled():
         return [
-            {"decision_id": item["record_id"], "version": item["version"],
-             "record_hash": item["payload"]["current_hash"], "record": item["payload"]["record"]}
+            {
+                "decision_id": item["record_id"],
+                "version": item["version"],
+                "record_hash": item["payload"]["current_hash"],
+                "record": item["payload"]["record"],
+            }
             for item in pg_list_records("decisions")
         ]
 

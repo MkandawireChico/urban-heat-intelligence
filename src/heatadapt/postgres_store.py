@@ -1,4 +1,5 @@
 """PostgreSQL persistence primitives for the UHI application role."""
+
 from __future__ import annotations
 
 import logging
@@ -97,6 +98,7 @@ def _database_error_reason(error: psycopg.Error) -> str:
         return "database_programming_error"
     return "postgresql_error"
 
+
 def check_database_connection() -> None:
     """Check the restricted application role and required UHI tables."""
     if not os.environ.get("DATABASE_URL"):
@@ -117,7 +119,10 @@ def check_database_connection() -> None:
         detail = re.sub(r"(?i)(user\s*[=:]\s*)[^\s,;]+", r"\1[REDACTED]", detail)
         logger.error(
             "Database health check failed: category=%s exception=%s sqlstate=%s detail=%s",
-            reason, type(error).__name__, error.sqlstate, detail[:400],
+            reason,
+            type(error).__name__,
+            error.sqlstate,
+            detail[:400],
         )
         raise DatabaseConnectionError(reason, error.sqlstate) from error
     if row is None or row["role"] != "uhi_app":
@@ -145,8 +150,10 @@ def list_records(collection: str) -> list[dict[str, Any]]:
                WHERE collection = %s ORDER BY record_id""",
             (collection,),
         ).fetchall()
-    return [{"record_id": row["record_id"], "payload": row["payload"],
-             "version": row["version"]} for row in rows]
+    return [
+        {"record_id": row["record_id"], "payload": row["payload"], "version": row["version"]}
+        for row in rows
+    ]
 
 
 def get_events(collection: str, record_id: str) -> list[dict[str, Any]]:
@@ -160,8 +167,11 @@ def get_events(collection: str, record_id: str) -> list[dict[str, Any]]:
 
 
 def create_record(
-    collection: str, record_id: str, payload: dict[str, Any],
-    event: dict[str, Any], action: str = "created",
+    collection: str,
+    record_id: str,
+    payload: dict[str, Any],
+    event: dict[str, Any],
+    action: str = "created",
 ) -> None:
     try:
         with _connect() as connection:
@@ -182,8 +192,11 @@ def create_record(
 
 
 def update_record(
-    collection: str, record_id: str, expected_version: int,
-    payload: dict[str, Any], event: dict[str, Any],
+    collection: str,
+    record_id: str,
+    expected_version: int,
+    payload: dict[str, Any],
+    event: dict[str, Any],
 ) -> None:
     with _connect() as connection:
         current = connection.execute(
@@ -210,6 +223,7 @@ def update_record(
             (collection, record_id, Jsonb(event)),
         )
 
+
 def get_related_records_snapshot(
     collection: str,
     record_id: str,
@@ -217,9 +231,7 @@ def get_related_records_snapshot(
 ) -> dict[str, Any] | None:
     """Read a record, its audit chain and related collections from one MVCC snapshot."""
     with _connect() as connection:
-        connection.execute(
-            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
-        )
+        connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         current = connection.execute(
             """SELECT payload, version FROM uhi.application_records
                WHERE collection = %s AND record_id = %s""",
@@ -241,8 +253,11 @@ def get_related_records_snapshot(
                 (related_collection,),
             ).fetchall()
             related[related_collection] = [
-                {"record_id": row["record_id"], "payload": row["payload"],
-                 "version": row["version"]}
+                {
+                    "record_id": row["record_id"],
+                    "payload": row["payload"],
+                    "version": row["version"],
+                }
                 for row in rows
             ]
     return {
@@ -256,16 +271,10 @@ def update_records_atomically(updates: list[dict[str, Any]]) -> None:
     """Version-check and update multiple records with audit events in one transaction."""
     if not updates:
         raise ValueError("At least one record update is required")
-    identities = [
-        (str(item["collection"]), str(item["record_id"]))
-        for item in updates
-    ]
+    identities = [(str(item["collection"]), str(item["record_id"])) for item in updates]
     if len(set(identities)) != len(identities):
         raise ValueError("A record must appear only once in an atomic update")
-    by_identity = {
-        (str(item["collection"]), str(item["record_id"])): item
-        for item in updates
-    }
+    by_identity = {(str(item["collection"]), str(item["record_id"])): item for item in updates}
     with _connect() as connection:
         current_versions: dict[tuple[str, str], int] = {}
         for identity in sorted(by_identity):
@@ -297,7 +306,11 @@ def update_records_atomically(updates: list[dict[str, Any]]) -> None:
                 """INSERT INTO uhi.audit_events
                    (collection, record_id, action, actor, event_payload)
                    VALUES (%s, %s, %s, %s, %s)""",
-                (identity[0], identity[1], item.get("action", "updated"),
-                 item.get("actor", "api"), Jsonb(item["event"])),
+                (
+                    identity[0],
+                    identity[1],
+                    item.get("action", "updated"),
+                    item.get("actor", "api"),
+                    Jsonb(item["event"]),
+                ),
             )
-

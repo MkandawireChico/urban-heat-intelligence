@@ -51,7 +51,6 @@ def test_results_are_sorted_deterministically() -> None:
     assert [item.option_id for item in result] == ["a", "b"]
 
 
-
 def test_weight_sensitivity_reports_rank_variation_without_probabilities() -> None:
     areas = [
         PlanningArea("a", "Area A", 0.9, 0.2, 0.3),
@@ -62,10 +61,12 @@ def test_weight_sensitivity_reports_rank_variation_without_probabilities() -> No
         InterventionOption("shade-b", "b", "shade", 100, 10, 0.8, 0.8),
     ]
     scenarios = {
-        "heat-led": ScoringWeights(heat=0.7, population=0.1, vulnerability=0.1,
-                                   feasibility=0.05, co_benefit=0.05),
-        "equity-led": ScoringWeights(heat=0.05, population=0.2, vulnerability=0.6,
-                                     feasibility=0.1, co_benefit=0.05),
+        "heat-led": ScoringWeights(
+            heat=0.7, population=0.1, vulnerability=0.1, feasibility=0.05, co_benefit=0.05
+        ),
+        "equity-led": ScoringWeights(
+            heat=0.05, population=0.2, vulnerability=0.6, feasibility=0.1, co_benefit=0.05
+        ),
     }
 
     result = compare_weight_scenarios(areas, options, scenarios)

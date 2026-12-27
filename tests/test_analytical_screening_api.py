@@ -97,9 +97,7 @@ def test_analytical_screening_api_preserves_spatial_readiness_assessment(
     assert readiness["areas"][0]["area_id"] == "A1"
 
 
-def test_analytical_screening_api_returns_503_when_report_is_missing(
-    monkeypatch, tmp_path
-) -> None:
+def test_analytical_screening_api_returns_503_when_report_is_missing(monkeypatch, tmp_path) -> None:
     from fastapi.testclient import TestClient
 
     from heatadapt import api
@@ -107,18 +105,14 @@ def test_analytical_screening_api_returns_503_when_report_is_missing(
     boundary = tmp_path / "boundary.geojson"
     boundary.write_text("boundary", encoding="utf-8")
     monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
-    monkeypatch.setattr(
-        api, "get_analytical_screening_path", lambda: tmp_path / "missing.json"
-    )
+    monkeypatch.setattr(api, "get_analytical_screening_path", lambda: tmp_path / "missing.json")
 
     response = TestClient(api.app).get("/api/v1/analytical-screening")
 
     assert response.status_code == 503
 
 
-def test_analytical_screening_api_rejects_stale_boundary_version(
-    monkeypatch, tmp_path
-) -> None:
+def test_analytical_screening_api_rejects_stale_boundary_version(monkeypatch, tmp_path) -> None:
     from fastapi.testclient import TestClient
 
     from heatadapt import api
@@ -136,9 +130,7 @@ def test_analytical_screening_api_rejects_stale_boundary_version(
     assert "different boundary version" in response.json()["detail"]
 
 
-def test_analytical_screening_api_rejects_duplicate_area_ids(
-    monkeypatch, tmp_path
-) -> None:
+def test_analytical_screening_api_rejects_duplicate_area_ids(monkeypatch, tmp_path) -> None:
     from fastapi.testclient import TestClient
 
     from heatadapt import api

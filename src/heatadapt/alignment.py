@@ -49,8 +49,17 @@ def assess_raster_boundary_compatibility(
         if dataset.width <= 0 or dataset.height <= 0:
             raise ValueError("Raster dimensions must be positive")
         transform = dataset.transform
-        if not all(value == value for value in (transform.a, transform.b, transform.c,
-                                                transform.d, transform.e, transform.f)):
+        if not all(
+            value == value
+            for value in (
+                transform.a,
+                transform.b,
+                transform.c,
+                transform.d,
+                transform.e,
+                transform.f,
+            )
+        ):
             raise ValueError("Raster affine transform contains non-finite values")
         if transform.a == 0 or transform.e == 0:
             raise ValueError("Raster pixel dimensions must be non-zero")
@@ -119,40 +128,43 @@ def assess_raster_boundary_compatibility(
             else:
                 valid_data_status = "complete_valid_data"
 
-            area_results.append({
-                id_field: identifier,
-                "status": status,
-                "area_coverage_fraction": fraction,
-                "area_sq_m": total_area,
-                "overlap_area_sq_m": overlap_area,
-                "pixels_in_area": pixel_count,
-                "valid_pixels": valid_count,
-                "nodata_or_nonfinite_pixels": pixel_count - valid_count,
-                "valid_pixel_fraction": valid_fraction,
-                "valid_data_status": valid_data_status,
-                "pixel_inclusion_rule": "cell_centre_all_touched_false",
-            })
+            area_results.append(
+                {
+                    id_field: identifier,
+                    "status": status,
+                    "area_coverage_fraction": fraction,
+                    "area_sq_m": total_area,
+                    "overlap_area_sq_m": overlap_area,
+                    "pixels_in_area": pixel_count,
+                    "valid_pixels": valid_count,
+                    "nodata_or_nonfinite_pixels": pixel_count - valid_count,
+                    "valid_pixel_fraction": valid_fraction,
+                    "valid_data_status": valid_data_status,
+                    "pixel_inclusion_rule": "cell_centre_all_touched_false",
+                }
+            )
 
         areas_with_valid_data = sum(
             item["valid_data_status"] in {"complete_valid_data", "incomplete_valid_data"}
             for item in area_results
         )
         valid_data_assessment = (
-            "hold" if areas_with_valid_data == 0 else
-            "review_required" if any(
-                item["valid_data_status"] != "complete_valid_data"
-                for item in area_results
-            ) else
-            "complete"
+            "hold"
+            if areas_with_valid_data == 0
+            else "review_required"
+            if any(item["valid_data_status"] != "complete_valid_data" for item in area_results)
+            else "complete"
         )
         all_covered = all(item["status"] == "within_raster" for item in area_results)
         any_overlap = any(item["status"] != "outside_raster" for item in area_results)
         north_up = transform.b == 0 and transform.d == 0 and transform.a > 0 and transform.e < 0
         same_crs = raster_crs.equals(boundary_crs)
         alignment_status = (
-            "hold" if not any_overlap else
-            "aligned" if same_crs and all_covered and north_up else
-            "review_required"
+            "hold"
+            if not any_overlap
+            else "aligned"
+            if same_crs and all_covered and north_up
+            else "review_required"
         )
         return {
             "record_type": "raster_boundary_compatibility",
@@ -162,8 +174,12 @@ def assess_raster_boundary_compatibility(
                 "height": dataset.height,
                 "band_count": dataset.count,
                 "crs": raster_crs.to_string(),
-                "bounds": [dataset.bounds.left, dataset.bounds.bottom,
-                           dataset.bounds.right, dataset.bounds.top],
+                "bounds": [
+                    dataset.bounds.left,
+                    dataset.bounds.bottom,
+                    dataset.bounds.right,
+                    dataset.bounds.top,
+                ],
                 "transform": list(transform)[:6],
                 "pixel_size": [transform.a, transform.e],
                 "north_up_grid": north_up,

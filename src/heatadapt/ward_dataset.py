@@ -46,22 +46,39 @@ def compile_planning_area_dataset(
     )
 
     readiness = assess_analysis_readiness(
-        grid_path, boundary_path, population_path, population_sidecar_path,
-        lst_path, lst_sidecar_path, lst_coverage_path, id_field=id_field,
+        grid_path,
+        boundary_path,
+        population_path,
+        population_sidecar_path,
+        lst_path,
+        lst_sidecar_path,
+        lst_coverage_path,
+        id_field=id_field,
     )
     if readiness["overall_status"] == "hold":
-        raise ValueError("Spatial readiness returned hold; planning-area dataset compilation stopped")
+        raise ValueError(
+            "Spatial readiness returned hold; planning-area dataset compilation stopped"
+        )
 
     areas = gpd.read_file(boundary_path)
     population = summarise_worldpop_population_by_area(
-        population_path, areas, id_field, boundary_file=boundary_path,
+        population_path,
+        areas,
+        id_field,
+        boundary_file=boundary_path,
         metadata_path=population_sidecar_path,
     )
     temperature = summarise_landsat_temperature_by_area(
-        lst_path, areas, id_field, boundary_file=boundary_path,
+        lst_path,
+        areas,
+        id_field,
+        boundary_file=boundary_path,
     )
     weighted = summarise_population_weighted_lst_by_area(
-        population_path, lst_path, areas, id_field,
+        population_path,
+        lst_path,
+        areas,
+        id_field,
         population_metadata_path=population_sidecar_path,
         boundary_file=boundary_path,
     )
@@ -80,7 +97,13 @@ def compile_planning_area_dataset(
     weighted_by_id = index_rows(weighted)
     readiness_by_id = {str(row["area_id"]): row for row in readiness["areas"]}
     identifiers = [str(value) for value in areas[id_field].tolist()]
-    if not (set(identifiers) == set(pop_by_id) == set(lst_by_id) == set(weighted_by_id) == set(readiness_by_id)):
+    if not (
+        set(identifiers)
+        == set(pop_by_id)
+        == set(lst_by_id)
+        == set(weighted_by_id)
+        == set(readiness_by_id)
+    ):
         raise ValueError("Summary outputs do not contain exactly the boundary's unique area IDs")
 
     records: list[dict[str, Any]] = []
@@ -95,7 +118,9 @@ def compile_planning_area_dataset(
         elif lst.get("status") in {"outside_raster", "no_valid_pixels", "no_raster_pixels"}:
             status = "hold"
         elif weighted_lst.get("status") in {
-            "no_valid_population", "no_joint_valid_pixels", "zero_population_support",
+            "no_valid_population",
+            "no_joint_valid_pixels",
+            "zero_population_support",
             "no_raster_pixels",
         }:
             status = "hold"
@@ -106,34 +131,38 @@ def compile_planning_area_dataset(
         ):
             status = "review_required"
 
-        records.append({
-            id_field: identifier,
-            "record_status": status,
-            "population_estimate_people": pop.get("population_estimate_people"),
-            "population_valid_pixels": pop.get("valid_pixels"),
-            "population_valid_fraction": pop.get("valid_fraction"),
-            "population_zero_pixels": pop.get("zero_population_pixels"),
-            "lst_mean_celsius": lst.get("mean_celsius"),
-            "lst_median_celsius": lst.get("median_celsius"),
-            "lst_p10_celsius": lst.get("p10_celsius"),
-            "lst_p90_celsius": lst.get("p90_celsius"),
-            "lst_valid_pixels": lst.get("valid_pixels"),
-            "lst_valid_fraction": lst.get("valid_fraction"),
-            "lst_source_support_fraction": support.get("mean_lst_source_valid_fraction"),
-            "population_weighted_lst_celsius": weighted_lst.get("population_weighted_lst_celsius"),
-            "represented_population_people": weighted_lst.get("represented_population_people"),
-            "population_support_fraction": weighted_lst.get("population_support_fraction"),
-            "joint_valid_pixels": weighted_lst.get("joint_valid_pixels"),
-            "population_data_year": pop.get("data_year"),
-            "population_source_product": pop.get("source_product"),
-            "population_unit": "people_per_cell",
-            "temperature_unit": "degrees_Celsius",
-            "temperature_quantity": "satellite_land_surface_temperature",
-            "population_missingness_status": pop.get("status"),
-            "temperature_missingness_status": lst.get("status"),
-            "weighted_temperature_status": weighted_lst.get("status"),
-            "grid_support_status": support.get("status"),
-        })
+        records.append(
+            {
+                id_field: identifier,
+                "record_status": status,
+                "population_estimate_people": pop.get("population_estimate_people"),
+                "population_valid_pixels": pop.get("valid_pixels"),
+                "population_valid_fraction": pop.get("valid_fraction"),
+                "population_zero_pixels": pop.get("zero_population_pixels"),
+                "lst_mean_celsius": lst.get("mean_celsius"),
+                "lst_median_celsius": lst.get("median_celsius"),
+                "lst_p10_celsius": lst.get("p10_celsius"),
+                "lst_p90_celsius": lst.get("p90_celsius"),
+                "lst_valid_pixels": lst.get("valid_pixels"),
+                "lst_valid_fraction": lst.get("valid_fraction"),
+                "lst_source_support_fraction": support.get("mean_lst_source_valid_fraction"),
+                "population_weighted_lst_celsius": weighted_lst.get(
+                    "population_weighted_lst_celsius"
+                ),
+                "represented_population_people": weighted_lst.get("represented_population_people"),
+                "population_support_fraction": weighted_lst.get("population_support_fraction"),
+                "joint_valid_pixels": weighted_lst.get("joint_valid_pixels"),
+                "population_data_year": pop.get("data_year"),
+                "population_source_product": pop.get("source_product"),
+                "population_unit": "people_per_cell",
+                "temperature_unit": "degrees_Celsius",
+                "temperature_quantity": "satellite_land_surface_temperature",
+                "population_missingness_status": pop.get("status"),
+                "temperature_missingness_status": lst.get("status"),
+                "weighted_temperature_status": weighted_lst.get("status"),
+                "grid_support_status": support.get("status"),
+            }
+        )
 
     return {
         "record_type": "planning_area_analytical_screening_dataset",
@@ -218,19 +247,30 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         dataset = compile_planning_area_dataset(
-            args.grid, args.boundary, args.population, args.population_sidecar,
-            args.lst, args.lst_sidecar, args.lst_coverage, id_field=args.id_field,
+            args.grid,
+            args.boundary,
+            args.population,
+            args.population_sidecar,
+            args.lst,
+            args.lst_sidecar,
+            args.lst_coverage,
+            id_field=args.id_field,
         )
         write_dataset(dataset, args.json_output, args.csv_output, force=args.force)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         parser.exit(1, f"Planning-area dataset compilation failed: {error}\n")
-    print(json.dumps({
-        "record_type": dataset["record_type"],
-        "overall_status": dataset["overall_status"],
-        "area_count": dataset["area_count"],
-        "json_output": args.json_output,
-        "csv_output": args.csv_output,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "record_type": dataset["record_type"],
+                "overall_status": dataset["overall_status"],
+                "area_count": dataset["area_count"],
+                "json_output": args.json_output,
+                "csv_output": args.csv_output,
+            },
+            indent=2,
+        )
+    )
     return 0 if dataset["overall_status"] == "ready_for_review" else 1
 
 

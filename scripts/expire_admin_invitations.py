@@ -3,6 +3,7 @@
 Run with the API environment's restricted PostgreSQL connection:
     PYTHONPATH=src python scripts/expire_admin_invitations.py --limit 200
 """
+
 from __future__ import annotations
 
 import argparse

@@ -1,4 +1,5 @@
 """Persistent, versioned monitoring records with an append-only hash chain."""
+
 from __future__ import annotations
 
 import hashlib
@@ -14,16 +15,14 @@ from pathlib import Path
 from typing import Any
 
 from heatadapt.monitoring import MonitoringError, assess_monitoring_plan
-from heatadapt.postgres_store import (
-    create_record as pg_create_record,
-    get_events as pg_get_events,
-    get_record as pg_get_record,
-    get_related_records_snapshot as pg_get_related_records_snapshot,
-    list_records as pg_list_records,
-    postgres_enabled,
-    update_record as pg_update_record,
-    update_records_atomically as pg_update_records_atomically,
-)
+from heatadapt.postgres_store import create_record as pg_create_record
+from heatadapt.postgres_store import get_events as pg_get_events
+from heatadapt.postgres_store import get_record as pg_get_record
+from heatadapt.postgres_store import get_related_records_snapshot as pg_get_related_records_snapshot
+from heatadapt.postgres_store import list_records as pg_list_records
+from heatadapt.postgres_store import postgres_enabled
+from heatadapt.postgres_store import update_record as pg_update_record
+from heatadapt.postgres_store import update_records_atomically as pg_update_records_atomically
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATABASE_PATH = PROJECT_ROOT / "data" / "intervention_monitoring.sqlite3"
@@ -61,13 +60,22 @@ def _canonical(value: dict[str, Any]) -> str:
 
 
 def _hash_event(
-    plan_id: str, version: int, action: str, manifest_json: str,
-    assessment_json: str, previous_hash: str, recorded_at: str,
+    plan_id: str,
+    version: int,
+    action: str,
+    manifest_json: str,
+    assessment_json: str,
+    previous_hash: str,
+    recorded_at: str,
 ) -> str:
     payload = {
-        "plan_id": plan_id, "version": version, "action": action,
-        "manifest_json": manifest_json, "assessment_json": assessment_json,
-        "previous_hash": previous_hash, "recorded_at": recorded_at,
+        "plan_id": plan_id,
+        "version": version,
+        "action": action,
+        "manifest_json": manifest_json,
+        "assessment_json": assessment_json,
+        "previous_hash": previous_hash,
+        "recorded_at": recorded_at,
     }
     return hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
 
@@ -128,30 +136,20 @@ def _initialise(connection: sqlite3.Connection) -> None:
         """
     )
     columns = {
-        row["name"] for row in connection.execute(
-            "PRAGMA table_info(monitoring_import_batches)"
-        ).fetchall()
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(monitoring_import_batches)").fetchall()
     }
     if "committed_by" not in columns:
-        connection.execute(
-            "ALTER TABLE monitoring_import_batches ADD COLUMN committed_by TEXT"
-        )
+        connection.execute("ALTER TABLE monitoring_import_batches ADD COLUMN committed_by TEXT")
     if "commit_note" not in columns:
-        connection.execute(
-            "ALTER TABLE monitoring_import_batches ADD COLUMN commit_note TEXT"
-        )
+        connection.execute("ALTER TABLE monitoring_import_batches ADD COLUMN commit_note TEXT")
     if "expires_at" not in columns:
-        connection.execute(
-            "ALTER TABLE monitoring_import_batches ADD COLUMN expires_at TEXT"
-        )
+        connection.execute("ALTER TABLE monitoring_import_batches ADD COLUMN expires_at TEXT")
         legacy_rows = connection.execute(
-            "SELECT batch_id, created_at FROM monitoring_import_batches "
-            "WHERE expires_at IS NULL"
+            "SELECT batch_id, created_at FROM monitoring_import_batches WHERE expires_at IS NULL"
         ).fetchall()
         for legacy in legacy_rows:
-            created = datetime.fromisoformat(
-                legacy["created_at"].replace("Z", "+00:00")
-            )
+            created = datetime.fromisoformat(legacy["created_at"].replace("Z", "+00:00"))
             connection.execute(
                 "UPDATE monitoring_import_batches SET expires_at = ? WHERE batch_id = ?",
                 (
@@ -161,10 +159,7 @@ def _initialise(connection: sqlite3.Connection) -> None:
             )
     for column in ("cancelled_at", "cancelled_by", "cancellation_reason"):
         if column not in columns:
-            connection.execute(
-                f"ALTER TABLE monitoring_import_batches ADD COLUMN {column} TEXT"
-            )
-
+            connection.execute(f"ALTER TABLE monitoring_import_batches ADD COLUMN {column} TEXT")
 
 
 def _envelope(row: sqlite3.Row) -> dict[str, Any]:
@@ -177,7 +172,6 @@ def _envelope(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-
 def _validate_observation_changes(
     previous: dict[str, Any] | None,
     current: dict[str, Any],
@@ -186,23 +180,17 @@ def _validate_observation_changes(
     """Keep new records unverified and protect existing observations from generic edits."""
     if allow_review:
         return
-    old_indicators = {
-        item["indicator_id"]: item for item in (previous or {}).get("indicators", [])
-    }
-    current_indicators = {
-        item["indicator_id"]: item for item in current.get("indicators", [])
-    }
+    old_indicators = {item["indicator_id"]: item for item in (previous or {}).get("indicators", [])}
+    current_indicators = {item["indicator_id"]: item for item in current.get("indicators", [])}
     removed_ids = set(old_indicators) - set(current_indicators)
     if removed_ids:
-        raise MonitoringError(
-            "Existing indicator IDs cannot be removed from a monitoring plan"
-        )
+        raise MonitoringError("Existing indicator IDs cannot be removed from a monitoring plan")
     for indicator in current.get("indicators", []):
         indicator_id = indicator["indicator_id"]
         old = old_indicators.get(indicator_id)
-        old_by_date = {
-            row["date"]: row for row in old.get("observations", [])
-        } if old is not None else {}
+        old_by_date = (
+            {row["date"]: row for row in old.get("observations", [])} if old is not None else {}
+        )
         for observation in indicator.get("observations", []):
             prior = old_by_date.pop(observation["date"], None)
             if prior is not None:
@@ -225,9 +213,7 @@ def _validate_observation_changes(
                     "use the observation review endpoint for verification"
                 )
         if old_by_date:
-            raise MonitoringError(
-                "Existing observations cannot be removed through plan edits"
-            )
+            raise MonitoringError("Existing observations cannot be removed through plan edits")
 
 
 def create_monitoring_record(manifest: dict[str, Any]) -> dict[str, Any]:
@@ -241,16 +227,30 @@ def create_monitoring_record(manifest: dict[str, Any]) -> dict[str, Any]:
     if postgres_enabled():
         try:
             pg_create_record(
-                "monitoring_plans", plan_id,
+                "monitoring_plans",
+                plan_id,
                 {"manifest": manifest, "assessment": assessment, "current_hash": event_hash},
-                {"version": 1, "action": "created", "manifest": manifest,
-                 "assessment": assessment, "previous_hash": "", "event_hash": event_hash,
-                 "recorded_at": recorded_at},
+                {
+                    "version": 1,
+                    "action": "created",
+                    "manifest": manifest,
+                    "assessment": assessment,
+                    "previous_hash": "",
+                    "event_hash": event_hash,
+                    "recorded_at": recorded_at,
+                },
             )
         except ValueError as error:
-            raise MonitoringRecordConflict(f"Monitoring plan ID already exists: {plan_id}") from error
-        return {"plan_id": plan_id, "version": 1, "record_hash": event_hash,
-                "manifest": manifest, "assessment": assessment}
+            raise MonitoringRecordConflict(
+                f"Monitoring plan ID already exists: {plan_id}"
+            ) from error
+        return {
+            "plan_id": plan_id,
+            "version": 1,
+            "record_hash": event_hash,
+            "manifest": manifest,
+            "assessment": assessment,
+        }
 
     with _connect() as connection:
         _initialise(connection)
@@ -273,13 +273,18 @@ def create_monitoring_record(manifest: dict[str, Any]) -> dict[str, Any]:
             (plan_id, manifest_json, assessment_json, event_hash, recorded_at),
         )
     return {
-        "plan_id": plan_id, "version": 1, "record_hash": event_hash,
-        "manifest": manifest, "assessment": assessment,
+        "plan_id": plan_id,
+        "version": 1,
+        "record_hash": event_hash,
+        "manifest": manifest,
+        "assessment": assessment,
     }
 
 
 def update_monitoring_record(
-    plan_id: str, manifest: dict[str, Any], expected_version: int,
+    plan_id: str,
+    manifest: dict[str, Any],
+    expected_version: int,
     allow_observation_review: bool = False,
 ) -> dict[str, Any]:
     """Append a new version, preserving prior records and rejecting stale writes."""
@@ -308,23 +313,37 @@ def update_monitoring_record(
         )
         try:
             pg_update_record(
-                "monitoring_plans", plan_id, expected_version,
+                "monitoring_plans",
+                plan_id,
+                expected_version,
                 {"manifest": manifest, "assessment": assessment, "current_hash": event_hash},
-                {"version": version, "action": "updated", "manifest": manifest,
-                 "assessment": assessment, "previous_hash": previous_hash,
-                 "event_hash": event_hash, "recorded_at": recorded_at},
+                {
+                    "version": version,
+                    "action": "updated",
+                    "manifest": manifest,
+                    "assessment": assessment,
+                    "previous_hash": previous_hash,
+                    "event_hash": event_hash,
+                    "recorded_at": recorded_at,
+                },
             )
         except ValueError as error:
             raise MonitoringRecordConflict(str(error)) from error
-        return {"plan_id": plan_id, "version": version, "record_hash": event_hash,
-                "manifest": manifest, "assessment": assessment}
+        return {
+            "plan_id": plan_id,
+            "version": version,
+            "record_hash": event_hash,
+            "manifest": manifest,
+            "assessment": assessment,
+        }
 
     with _connect() as connection:
         _initialise(connection)
         connection.execute("BEGIN IMMEDIATE")
         current = connection.execute(
             "SELECT current_version, current_hash, manifest_json FROM monitoring_records "
-            "WHERE plan_id = ?", (plan_id,),
+            "WHERE plan_id = ?",
+            (plan_id,),
         ).fetchone()
         if current is None:
             raise KeyError(plan_id)
@@ -342,16 +361,28 @@ def update_monitoring_record(
         previous_hash = str(current["current_hash"])
         recorded_at = datetime.now(UTC).isoformat()
         event_hash = _hash_event(
-            plan_id, version, "updated", manifest_json, assessment_json,
-            previous_hash, recorded_at,
+            plan_id,
+            version,
+            "updated",
+            manifest_json,
+            assessment_json,
+            previous_hash,
+            recorded_at,
         )
         connection.execute(
             """INSERT INTO monitoring_events
             (plan_id, version, action, manifest_json, assessment_json,
              previous_hash, event_hash, recorded_at)
             VALUES (?, ?, 'updated', ?, ?, ?, ?, ?)""",
-            (plan_id, version, manifest_json, assessment_json,
-             previous_hash, event_hash, recorded_at),
+            (
+                plan_id,
+                version,
+                manifest_json,
+                assessment_json,
+                previous_hash,
+                event_hash,
+                recorded_at,
+            ),
         )
         connection.execute(
             """UPDATE monitoring_records SET current_version = ?, current_hash = ?,
@@ -359,8 +390,11 @@ def update_monitoring_record(
             (version, event_hash, manifest_json, assessment_json, plan_id),
         )
     return {
-        "plan_id": plan_id, "version": version, "record_hash": event_hash,
-        "manifest": manifest, "assessment": assessment,
+        "plan_id": plan_id,
+        "version": version,
+        "record_hash": event_hash,
+        "manifest": manifest,
+        "assessment": assessment,
     }
 
 
@@ -369,10 +403,13 @@ def get_monitoring_record(plan_id: str) -> dict[str, Any] | None:
         stored = pg_get_record("monitoring_plans", plan_id)
         if stored is None:
             return None
-        return {"plan_id": plan_id, "version": stored["version"],
-                "record_hash": stored["payload"]["current_hash"],
-                "manifest": stored["payload"]["manifest"],
-                "assessment": stored["payload"]["assessment"]}
+        return {
+            "plan_id": plan_id,
+            "version": stored["version"],
+            "record_hash": stored["payload"]["current_hash"],
+            "manifest": stored["payload"]["manifest"],
+            "assessment": stored["payload"]["assessment"],
+        }
     with _connect() as connection:
         _initialise(connection)
         row = connection.execute(
@@ -384,17 +421,18 @@ def get_monitoring_record(plan_id: str) -> dict[str, Any] | None:
 def list_monitoring_records() -> list[dict[str, Any]]:
     if postgres_enabled():
         return [
-            {"plan_id": item["record_id"], "version": item["version"],
-             "record_hash": item["payload"]["current_hash"],
-             "manifest": item["payload"]["manifest"],
-             "assessment": item["payload"]["assessment"]}
+            {
+                "plan_id": item["record_id"],
+                "version": item["version"],
+                "record_hash": item["payload"]["current_hash"],
+                "manifest": item["payload"]["manifest"],
+                "assessment": item["payload"]["assessment"],
+            }
             for item in pg_list_records("monitoring_plans")
         ]
     with _connect() as connection:
         _initialise(connection)
-        rows = connection.execute(
-            "SELECT * FROM monitoring_records ORDER BY plan_id"
-        ).fetchall()
+        rows = connection.execute("SELECT * FROM monitoring_records ORDER BY plan_id").fetchall()
     return [_envelope(row) for row in rows]
 
 
@@ -415,13 +453,18 @@ def get_monitoring_history(plan_id: str) -> list[dict[str, Any]] | None:
             "event_hash, recorded_at FROM monitoring_events WHERE plan_id = ? ORDER BY version",
             (plan_id,),
         ).fetchall()
-    return [{
-        "version": row["version"], "action": row["action"],
-        "manifest": json.loads(row["manifest_json"]),
-        "assessment": json.loads(row["assessment_json"]),
-        "previous_hash": row["previous_hash"], "event_hash": row["event_hash"],
-        "recorded_at": row["recorded_at"],
-    } for row in rows]
+    return [
+        {
+            "version": row["version"],
+            "action": row["action"],
+            "manifest": json.loads(row["manifest_json"]),
+            "assessment": json.loads(row["assessment_json"]),
+            "previous_hash": row["previous_hash"],
+            "event_hash": row["event_hash"],
+            "recorded_at": row["recorded_at"],
+        }
+        for row in rows
+    ]
 
 
 def verify_monitoring_history(plan_id: str) -> bool:
@@ -435,8 +478,13 @@ def verify_monitoring_history(plan_id: str) -> bool:
         manifest_json = _canonical(event["manifest"])
         assessment_json = _canonical(event["assessment"])
         expected_hash = _hash_event(
-            plan_id, expected_version, event["action"], manifest_json,
-            assessment_json, previous_hash, event["recorded_at"],
+            plan_id,
+            expected_version,
+            event["action"],
+            manifest_json,
+            assessment_json,
+            previous_hash,
+            event["recorded_at"],
         )
         if expected_hash != event["event_hash"]:
             return False
@@ -446,13 +494,20 @@ def verify_monitoring_history(plan_id: str) -> bool:
 
 
 def record_monitoring_alert_review(
-    alert_id: str, plan_id: str, indicator_id: str, disposition: str,
-    reviewer: str, notes: str,
+    alert_id: str,
+    plan_id: str,
+    indicator_id: str,
+    disposition: str,
+    reviewer: str,
+    notes: str,
 ) -> dict[str, Any]:
     """Append a reviewer disposition for a monitoring alert."""
     values = {
-        "alert_id": alert_id, "plan_id": plan_id, "indicator_id": indicator_id,
-        "reviewer": reviewer, "notes": notes,
+        "alert_id": alert_id,
+        "plan_id": plan_id,
+        "indicator_id": indicator_id,
+        "reviewer": reviewer,
+        "notes": notes,
     }
     for field, value in values.items():
         if not isinstance(value, str) or not value.strip():
@@ -461,16 +516,22 @@ def record_monitoring_alert_review(
         raise MonitoringError("disposition must be reviewed, action_required or not_applicable")
     reviewed_at = datetime.now(UTC).isoformat()
     payload = {
-        "alert_id": alert_id.strip(), "plan_id": plan_id.strip(),
-        "indicator_id": indicator_id.strip(), "disposition": disposition,
-        "reviewer": reviewer.strip(), "notes": notes.strip(),
+        "alert_id": alert_id.strip(),
+        "plan_id": plan_id.strip(),
+        "indicator_id": indicator_id.strip(),
+        "disposition": disposition,
+        "reviewer": reviewer.strip(),
+        "notes": notes.strip(),
         "reviewed_at": reviewed_at,
     }
     if postgres_enabled():
         review_id = str(uuid.uuid4())
         pg_create_record(
-            "monitoring_alert_reviews", review_id, payload,
-            {"review_id": review_id, **payload}, action="created",
+            "monitoring_alert_reviews",
+            review_id,
+            payload,
+            {"review_id": review_id, **payload},
+            action="created",
         )
         return {"review_id": review_id, **payload}
     with _connect() as connection:
@@ -479,8 +540,15 @@ def record_monitoring_alert_review(
             """INSERT INTO monitoring_alert_reviews
             (alert_id, plan_id, indicator_id, disposition, reviewer, notes, reviewed_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (payload["alert_id"], payload["plan_id"], payload["indicator_id"],
-             disposition, payload["reviewer"], payload["notes"], reviewed_at),
+            (
+                payload["alert_id"],
+                payload["plan_id"],
+                payload["indicator_id"],
+                disposition,
+                payload["reviewer"],
+                payload["notes"],
+                reviewed_at,
+            ),
         )
         review_id = connection.execute("SELECT last_insert_rowid()").fetchone()[0]
     return {"review_id": review_id, **payload}
@@ -496,10 +564,9 @@ def list_monitoring_alert_reviews() -> list[dict[str, Any]]:
             if not isinstance(alert_id, str):
                 continue
             current = latest.get(alert_id)
-            if current is None or (
-                str(payload.get("reviewed_at", "")), item["record_id"]
-            ) > (
-                str(current.get("reviewed_at", "")), str(current.get("review_id", ""))
+            if current is None or (str(payload.get("reviewed_at", "")), item["record_id"]) > (
+                str(current.get("reviewed_at", "")),
+                str(current.get("review_id", "")),
             ):
                 latest[alert_id] = {"review_id": item["record_id"], **payload}
         return sorted(
@@ -522,20 +589,33 @@ def list_monitoring_alert_reviews() -> list[dict[str, Any]]:
 
 
 def _monitoring_import_payload(
-    batch_id: str, plan_id: str, csv_sha256: str, preview: dict[str, Any],
-    created_at: str, expires_at: str,
+    batch_id: str,
+    plan_id: str,
+    csv_sha256: str,
+    preview: dict[str, Any],
+    created_at: str,
+    expires_at: str,
 ) -> dict[str, Any]:
     return {
-        "batch_id": batch_id, "plan_id": plan_id, "csv_sha256": csv_sha256,
-        "preview": preview, "status": "ready_for_review",
-        "created_at": created_at, "expires_at": expires_at,
-        "committed_at": None, "committed_by": None, "commit_note": None,
-        "cancelled_at": None, "cancelled_by": None, "cancellation_reason": None,
+        "batch_id": batch_id,
+        "plan_id": plan_id,
+        "csv_sha256": csv_sha256,
+        "preview": preview,
+        "status": "ready_for_review",
+        "created_at": created_at,
+        "expires_at": expires_at,
+        "committed_at": None,
+        "committed_by": None,
+        "commit_note": None,
+        "cancelled_at": None,
+        "cancelled_by": None,
+        "cancellation_reason": None,
     }
 
 
 def _monitoring_import_status(
-    payload: dict[str, Any], current_version: int | None,
+    payload: dict[str, Any],
+    current_version: int | None,
 ) -> str:
     status = str(payload.get("status", "unavailable"))
     if payload.get("cancelled_at") is not None:
@@ -551,7 +631,8 @@ def _monitoring_import_status(
             return "unavailable"
         preview = payload.get("preview")
         if (
-            current_version is None or not isinstance(preview, dict)
+            current_version is None
+            or not isinstance(preview, dict)
             or preview.get("plan_version") != current_version
         ):
             return "superseded"
@@ -559,19 +640,30 @@ def _monitoring_import_status(
 
 
 def stage_monitoring_import(
-    batch_id: str, plan_id: str, csv_sha256: str, preview: dict[str, Any],
+    batch_id: str,
+    plan_id: str,
+    csv_sha256: str,
+    preview: dict[str, Any],
 ) -> dict[str, Any]:
     """Persist a validated import preview until reviewed or committed."""
     created = datetime.now(UTC)
     created_at = created.isoformat()
     expires_at = (created + timedelta(days=IMPORT_BATCH_TTL_DAYS)).isoformat()
     payload = _monitoring_import_payload(
-        batch_id, plan_id, csv_sha256, preview, created_at, expires_at,
+        batch_id,
+        plan_id,
+        csv_sha256,
+        preview,
+        created_at,
+        expires_at,
     )
     if postgres_enabled():
         pg_create_record(
-            "monitoring_import_batches", batch_id, payload,
-            {"batch_id": batch_id, "action": "staged", **payload}, action="created",
+            "monitoring_import_batches",
+            batch_id,
+            payload,
+            {"batch_id": batch_id, "action": "staged", **payload},
+            action="created",
         )
     else:
         with _connect() as connection:
@@ -583,8 +675,11 @@ def stage_monitoring_import(
                 (batch_id, plan_id, csv_sha256, _canonical(preview), created_at, expires_at),
             )
     return {
-        "batch_id": batch_id, "plan_id": plan_id, "csv_sha256": csv_sha256,
-        "status": "ready_for_review", "created_at": created_at,
+        "batch_id": batch_id,
+        "plan_id": plan_id,
+        "csv_sha256": csv_sha256,
+        "status": "ready_for_review",
+        "created_at": created_at,
         "expires_at": expires_at,
     }
 
@@ -627,18 +722,26 @@ def get_monitoring_import(batch_id: str) -> dict[str, Any] | None:
         elif current_version is None or preview.get("plan_version") != current_version:
             status = "superseded"
     return {
-        "batch_id": row["batch_id"], "plan_id": row["plan_id"],
-        "csv_sha256": row["csv_sha256"], "preview": preview,
-        "status": status, "created_at": row["created_at"],
-        "expires_at": row["expires_at"], "committed_at": row["committed_at"],
-        "committed_by": row["committed_by"], "commit_note": row["commit_note"],
-        "cancelled_at": row["cancelled_at"], "cancelled_by": row["cancelled_by"],
+        "batch_id": row["batch_id"],
+        "plan_id": row["plan_id"],
+        "csv_sha256": row["csv_sha256"],
+        "preview": preview,
+        "status": status,
+        "created_at": row["created_at"],
+        "expires_at": row["expires_at"],
+        "committed_at": row["committed_at"],
+        "committed_by": row["committed_by"],
+        "commit_note": row["commit_note"],
+        "cancelled_at": row["cancelled_at"],
+        "cancelled_by": row["cancelled_by"],
         "cancellation_reason": row["cancellation_reason"],
     }
 
 
 def cancel_monitoring_import(
-    batch_id: str, reviewer: str, reason: str,
+    batch_id: str,
+    reviewer: str,
+    reason: str,
 ) -> dict[str, Any]:
     """Cancel an uncommitted import preview without changing its monitoring plan."""
     if not reviewer.strip() or not reason.strip():
@@ -651,7 +754,9 @@ def cancel_monitoring_import(
         payload = stored["payload"]
         status = _monitoring_import_status(
             payload,
-            (pg_get_record("monitoring_plans", str(payload.get("plan_id", ""))) or {}).get("version"),
+            (pg_get_record("monitoring_plans", str(payload.get("plan_id", ""))) or {}).get(
+                "version"
+            ),
         )
         if payload.get("committed_at") is not None or payload.get("status") == "committed":
             raise MonitoringRecordConflict("Committed import batches cannot be cancelled")
@@ -662,13 +767,19 @@ def cancel_monitoring_import(
         if status != "ready_for_review":
             raise MonitoringRecordConflict("Import batch is not pending review")
         updated = {
-            **payload, "cancelled_at": cancelled_at,
-            "cancelled_by": reviewer.strip(), "cancellation_reason": reason.strip(),
+            **payload,
+            "cancelled_at": cancelled_at,
+            "cancelled_by": reviewer.strip(),
+            "cancellation_reason": reason.strip(),
         }
         event = {"batch_id": batch_id, "action": "cancelled", **updated}
         try:
             pg_update_record(
-                "monitoring_import_batches", batch_id, stored["version"], updated, event,
+                "monitoring_import_batches",
+                batch_id,
+                stored["version"],
+                updated,
+                event,
             )
         except ValueError as error:
             raise MonitoringRecordConflict(str(error)) from error
@@ -708,7 +819,10 @@ def cancel_monitoring_import(
 
 
 def _validate_import_preview_for_commit(
-    preview: Any, batch_plan_id: str, batch_sha256: str, expected_version: int,
+    preview: Any,
+    batch_plan_id: str,
+    batch_sha256: str,
+    expected_version: int,
 ) -> set[int]:
     """Validate the complete persisted preview before selected rows enter a plan."""
     if not isinstance(preview, dict):
@@ -742,8 +856,10 @@ def _validate_import_preview_for_commit(
             raise MonitoringRecordConflict("Persisted import preview contains an invalid row")
         number = row.get("row_number")
         if (
-            not isinstance(number, int) or isinstance(number, bool)
-            or number < 2 or number in row_numbers
+            not isinstance(number, int)
+            or isinstance(number, bool)
+            or number < 2
+            or number in row_numbers
         ):
             raise MonitoringRecordConflict("Persisted import preview row numbers are invalid")
         row_numbers.add(number)
@@ -755,6 +871,7 @@ def _validate_import_preview_for_commit(
             value = row.get("value")
             try:
                 from datetime import date
+
                 parsed_date = date.fromisoformat(str(row.get("date", "")))
                 numeric_value = float(value)
             except (OverflowError, TypeError, ValueError) as error:
@@ -782,7 +899,9 @@ def _validate_import_preview_for_commit(
                 raise MonitoringRecordConflict("Rejected preview row has no rejection reason")
             rejected_count += 1
         else:
-            raise MonitoringRecordConflict("Persisted import preview contains an unknown row status")
+            raise MonitoringRecordConflict(
+                "Persisted import preview contains an unknown row status"
+            )
     if (
         len(valid_numbers) != preview["valid_row_count"]
         or rejected_count != preview["rejected_row_count"]
@@ -822,12 +941,17 @@ def commit_monitoring_import_record(
         )
         if batch_payload.get("cancelled_at") is not None or batch_status == "cancelled":
             raise MonitoringRecordConflict("Import batch has been cancelled")
-        if batch_payload.get("status") != "ready_for_review" or batch_payload.get("plan_id") != plan_id:
+        if (
+            batch_payload.get("status") != "ready_for_review"
+            or batch_payload.get("plan_id") != plan_id
+        ):
             raise MonitoringRecordConflict("Import batch is no longer available for this plan")
         if batch_status == "expired":
             raise MonitoringRecordConflict("Import batch has expired; create a new preview")
         if batch_status == "superseded":
-            raise MonitoringRecordConflict("Monitoring plan changed after preview; create a fresh preview")
+            raise MonitoringRecordConflict(
+                "Monitoring plan changed after preview; create a fresh preview"
+            )
         current = pg_get_record("monitoring_plans", plan_id)
         if current is None:
             raise KeyError(plan_id)
@@ -840,11 +964,18 @@ def commit_monitoring_import_record(
         _validate_observation_changes(previous_manifest, manifest)
         preview = batch_payload.get("preview")
         valid_row_numbers = _validate_import_preview_for_commit(
-            preview, plan_id, str(batch_payload.get("csv_sha256", "")), expected_version,
+            preview,
+            plan_id,
+            str(batch_payload.get("csv_sha256", "")),
+            expected_version,
         )
         if (
-            not isinstance(selected_row_numbers, list) or not selected_row_numbers
-            or any(not isinstance(number, int) or isinstance(number, bool) for number in selected_row_numbers)
+            not isinstance(selected_row_numbers, list)
+            or not selected_row_numbers
+            or any(
+                not isinstance(number, int) or isinstance(number, bool)
+                for number in selected_row_numbers
+            )
             or len(set(selected_row_numbers)) != len(selected_row_numbers)
             or any(number not in valid_row_numbers for number in selected_row_numbers)
         ):
@@ -857,8 +988,13 @@ def commit_monitoring_import_record(
         version = expected_version + 1
         previous_hash = str(current["payload"]["current_hash"])
         event_hash = _hash_event(
-            plan_id, version, "updated", manifest_json, assessment_json,
-            previous_hash, recorded_at,
+            plan_id,
+            version,
+            "updated",
+            manifest_json,
+            assessment_json,
+            previous_hash,
+            recorded_at,
         )
         updated_preview = dict(preview)
         updated_preview["commit_receipt"] = {
@@ -868,46 +1004,66 @@ def commit_monitoring_import_record(
             "imported_observation_count": len(selected_row_numbers),
         }
         updated_batch = {
-            **batch_payload, "status": "committed", "committed_at": recorded_at,
-            "committed_by": reviewer.strip(), "commit_note": approval_note.strip(),
+            **batch_payload,
+            "status": "committed",
+            "committed_at": recorded_at,
+            "committed_by": reviewer.strip(),
+            "commit_note": approval_note.strip(),
             "preview": updated_preview,
         }
         plan_event = {
-            "version": version, "action": "updated", "manifest": manifest,
-            "assessment": assessment, "previous_hash": previous_hash,
-            "event_hash": event_hash, "recorded_at": recorded_at,
+            "version": version,
+            "action": "updated",
+            "manifest": manifest,
+            "assessment": assessment,
+            "previous_hash": previous_hash,
+            "event_hash": event_hash,
+            "recorded_at": recorded_at,
         }
         batch_event = {
-            "batch_id": batch_id, "action": "committed",
-            "committed_version": version, "committed_record_hash": event_hash,
+            "batch_id": batch_id,
+            "action": "committed",
+            "committed_version": version,
+            "committed_record_hash": event_hash,
             "selected_row_numbers": selected_row_numbers,
             "imported_observation_count": len(selected_row_numbers),
-            "committed_at": recorded_at, "committed_by": reviewer.strip(),
+            "committed_at": recorded_at,
+            "committed_by": reviewer.strip(),
             "commit_note": approval_note.strip(),
         }
         try:
-            pg_update_records_atomically([
-                {
-                    "collection": "monitoring_plans", "record_id": plan_id,
-                    "expected_version": expected_version,
-                    "payload": {
-                        "manifest": manifest, "assessment": assessment,
-                        "current_hash": event_hash,
+            pg_update_records_atomically(
+                [
+                    {
+                        "collection": "monitoring_plans",
+                        "record_id": plan_id,
+                        "expected_version": expected_version,
+                        "payload": {
+                            "manifest": manifest,
+                            "assessment": assessment,
+                            "current_hash": event_hash,
+                        },
+                        "event": plan_event,
+                        "action": "updated",
                     },
-                    "event": plan_event, "action": "updated",
-                },
-                {
-                    "collection": "monitoring_import_batches", "record_id": batch_id,
-                    "expected_version": batch_record["version"],
-                    "payload": updated_batch, "event": batch_event,
-                    "action": "updated",
-                },
-            ])
+                    {
+                        "collection": "monitoring_import_batches",
+                        "record_id": batch_id,
+                        "expected_version": batch_record["version"],
+                        "payload": updated_batch,
+                        "event": batch_event,
+                        "action": "updated",
+                    },
+                ]
+            )
         except ValueError as error:
             raise MonitoringRecordConflict(str(error)) from error
         return {
-            "plan_id": plan_id, "version": version, "record_hash": event_hash,
-            "manifest": manifest, "assessment": assessment,
+            "plan_id": plan_id,
+            "version": version,
+            "record_hash": event_hash,
+            "manifest": manifest,
+            "assessment": assessment,
         }
     with _connect() as connection:
         _initialise(connection)
@@ -945,7 +1101,10 @@ def commit_monitoring_import_record(
         except (TypeError, ValueError) as error:
             raise MonitoringRecordConflict("Persisted import preview is unreadable") from error
         valid_row_numbers = _validate_import_preview_for_commit(
-            preview, plan_id, batch["csv_sha256"], expected_version,
+            preview,
+            plan_id,
+            batch["csv_sha256"],
+            expected_version,
         )
         selected_numbers = selected_row_numbers
         if (
@@ -967,8 +1126,13 @@ def commit_monitoring_import_record(
         version = expected_version + 1
         previous_hash = str(current["current_hash"])
         event_hash = _hash_event(
-            plan_id, version, "updated", manifest_json, assessment_json,
-            previous_hash, recorded_at,
+            plan_id,
+            version,
+            "updated",
+            manifest_json,
+            assessment_json,
+            previous_hash,
+            recorded_at,
         )
         connection.execute(
             """INSERT INTO monitoring_events
@@ -976,8 +1140,13 @@ def commit_monitoring_import_record(
              previous_hash, event_hash, recorded_at)
             VALUES (?, ?, 'updated', ?, ?, ?, ?, ?)""",
             (
-                plan_id, version, manifest_json, assessment_json,
-                previous_hash, event_hash, recorded_at,
+                plan_id,
+                version,
+                manifest_json,
+                assessment_json,
+                previous_hash,
+                event_hash,
+                recorded_at,
             ),
         )
         connection.execute(
@@ -1005,8 +1174,11 @@ def commit_monitoring_import_record(
             (_canonical(preview), batch_id),
         )
     return {
-        "plan_id": plan_id, "version": version, "record_hash": event_hash,
-        "manifest": manifest, "assessment": assessment,
+        "plan_id": plan_id,
+        "version": version,
+        "record_hash": event_hash,
+        "manifest": manifest,
+        "assessment": assessment,
     }
 
 
@@ -1014,14 +1186,16 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
     """Read the current record and complete event history from one database snapshot."""
     if postgres_enabled():
         stored = pg_get_related_records_snapshot(
-            "monitoring_plans", plan_id,
+            "monitoring_plans",
+            plan_id,
             ["monitoring_alert_reviews", "monitoring_import_batches"],
         )
         if stored is None:
             return None
         current = stored["record"]
         record = {
-            "plan_id": plan_id, "version": current["version"],
+            "plan_id": plan_id,
+            "version": current["version"],
             "record_hash": current["payload"]["current_hash"],
             "manifest": current["payload"]["manifest"],
             "assessment": current["payload"]["assessment"],
@@ -1034,16 +1208,21 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
                 verified = False
                 break
             expected_hash = _hash_event(
-                plan_id, expected_version, event["action"],
-                _canonical(event["manifest"]), _canonical(event["assessment"]),
-                previous_hash, event["recorded_at"],
+                plan_id,
+                expected_version,
+                event["action"],
+                _canonical(event["manifest"]),
+                _canonical(event["assessment"]),
+                previous_hash,
+                event["recorded_at"],
             )
             if expected_hash != event["event_hash"]:
                 verified = False
                 break
             previous_hash = expected_hash
         verified = bool(
-            verified and record["version"] == len(events)
+            verified
+            and record["version"] == len(events)
             and record["record_hash"] == previous_hash
             and events[-1]["manifest"] == record["manifest"]
             and events[-1]["assessment"] == record["assessment"]
@@ -1059,10 +1238,9 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
             candidate = {"review_id": item["record_id"], **payload}
             existing = review_latest.get(alert_id)
             if existing is None or (
-                str(candidate.get("reviewed_at", "")), str(candidate["review_id"])
-            ) > (
-                str(existing.get("reviewed_at", "")), str(existing["review_id"])
-            ):
+                str(candidate.get("reviewed_at", "")),
+                str(candidate["review_id"]),
+            ) > (str(existing.get("reviewed_at", "")), str(existing["review_id"])):
                 review_latest[alert_id] = candidate
         alert_reviews = sorted(
             review_latest.values(),
@@ -1085,17 +1263,23 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
             }
             import_batches.append(batch)
         snapshot_payload = {
-            "plan_id": plan_id, "version": record["version"],
+            "plan_id": plan_id,
+            "version": record["version"],
             "record_hash": record["record_hash"],
             "history_hashes": [event["event_hash"] for event in events],
             "alert_reviews": alert_reviews,
             "import_batches": [
                 {
-                    "batch_id": item["batch_id"], "plan_id": item["plan_id"],
-                    "csv_sha256": item["csv_sha256"], "preview": item["preview"],
-                    "status": item["status"], "created_at": item["created_at"],
-                    "expires_at": item["expires_at"], "committed_at": item.get("committed_at"),
-                    "committed_by": item.get("committed_by"), "commit_note": item.get("commit_note"),
+                    "batch_id": item["batch_id"],
+                    "plan_id": item["plan_id"],
+                    "csv_sha256": item["csv_sha256"],
+                    "preview": item["preview"],
+                    "status": item["status"],
+                    "created_at": item["created_at"],
+                    "expires_at": item["expires_at"],
+                    "committed_at": item.get("committed_at"),
+                    "committed_by": item.get("committed_by"),
+                    "commit_note": item.get("commit_note"),
                     "cancelled_at": item.get("cancelled_at"),
                     "cancelled_by": item.get("cancelled_by"),
                     "cancellation_reason": item.get("cancellation_reason"),
@@ -1104,8 +1288,7 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
             ],
         }
         capture_times = [
-            datetime.fromisoformat(event["recorded_at"].replace("Z", "+00:00"))
-            for event in events
+            datetime.fromisoformat(event["recorded_at"].replace("Z", "+00:00")) for event in events
         ]
         capture_times.extend(
             datetime.fromisoformat(item["reviewed_at"].replace("Z", "+00:00"))
@@ -1116,23 +1299,24 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
                 value = item.get(field)
                 if value:
                     capture_times.append(datetime.fromisoformat(value.replace("Z", "+00:00")))
-            if (
-                item["status"] == "expired" and isinstance(item.get("expires_at"), str)
-            ):
+            if item["status"] == "expired" and isinstance(item.get("expires_at"), str):
                 capture_times.append(
                     datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00"))
                 )
         captured_at = (
             max(capture_times).astimezone(UTC).isoformat()
-            if capture_times else datetime.now(UTC).isoformat()
+            if capture_times
+            else datetime.now(UTC).isoformat()
         )
-        snapshot_id = hashlib.sha256(
-            _canonical(snapshot_payload).encode("utf-8")
-        ).hexdigest()
+        snapshot_id = hashlib.sha256(_canonical(snapshot_payload).encode("utf-8")).hexdigest()
         return {
-            "snapshot_id": snapshot_id, "captured_at": captured_at,
-            "record": record, "history": events, "history_verified": verified,
-            "alert_reviews": alert_reviews, "import_batches": snapshot_payload["import_batches"],
+            "snapshot_id": snapshot_id,
+            "captured_at": captured_at,
+            "record": record,
+            "history": events,
+            "history_verified": verified,
+            "alert_reviews": alert_reviews,
+            "import_batches": snapshot_payload["import_batches"],
         }
     with _connect() as connection:
         _initialise(connection)
@@ -1172,27 +1356,33 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
             (plan_id,),
         ).fetchall()
         record = _envelope(row)
-        events = [{
-            "version": item["version"], "action": item["action"],
-            "manifest": json.loads(item["manifest_json"]),
-            "assessment": json.loads(item["assessment_json"]),
-            "previous_hash": item["previous_hash"], "event_hash": item["event_hash"],
-            "recorded_at": item["recorded_at"],
-        } for item in event_rows]
+        events = [
+            {
+                "version": item["version"],
+                "action": item["action"],
+                "manifest": json.loads(item["manifest_json"]),
+                "assessment": json.loads(item["assessment_json"]),
+                "previous_hash": item["previous_hash"],
+                "event_hash": item["event_hash"],
+                "recorded_at": item["recorded_at"],
+            }
+            for item in event_rows
+        ]
 
     previous_hash = ""
     verified = bool(events)
     for expected_version, event in enumerate(events, start=1):
-        if (
-            event["version"] != expected_version
-            or event["previous_hash"] != previous_hash
-        ):
+        if event["version"] != expected_version or event["previous_hash"] != previous_hash:
             verified = False
             break
         expected_hash = _hash_event(
-            plan_id, expected_version, event["action"],
-            _canonical(event["manifest"]), _canonical(event["assessment"]),
-            previous_hash, event["recorded_at"],
+            plan_id,
+            expected_version,
+            event["action"],
+            _canonical(event["manifest"]),
+            _canonical(event["assessment"]),
+            previous_hash,
+            event["recorded_at"],
         )
         if expected_hash != event["event_hash"]:
             verified = False
@@ -1209,7 +1399,8 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
     # snapshot timestamp is derived from persisted state so repeated reads agree.
     snapshot_evaluated_at = datetime.now(UTC)
     snapshot_payload = {
-        "plan_id": plan_id, "version": record["version"],
+        "plan_id": plan_id,
+        "version": record["version"],
         "record_hash": record["record_hash"],
         "history_hashes": [event["event_hash"] for event in events],
         "alert_reviews": [dict(item) for item in alert_rows],
@@ -1220,10 +1411,14 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
                 "csv_sha256": item["csv_sha256"],
                 "preview": json.loads(item["preview_json"]),
                 "status": (
-                    "cancelled" if item["cancelled_at"] is not None
-                    else "expired" if item["status"] == "ready_for_review"
-                    and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")) <= snapshot_evaluated_at
-                    else "superseded" if item["status"] == "ready_for_review"
+                    "cancelled"
+                    if item["cancelled_at"] is not None
+                    else "expired"
+                    if item["status"] == "ready_for_review"
+                    and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00"))
+                    <= snapshot_evaluated_at
+                    else "superseded"
+                    if item["status"] == "ready_for_review"
                     and item["plan_version"] != json.loads(item["preview_json"]).get("plan_version")
                     else item["status"]
                 ),
@@ -1240,27 +1435,21 @@ def get_monitoring_snapshot(plan_id: str) -> dict[str, Any] | None:
         ],
     }
     capture_times = [
-        datetime.fromisoformat(event["recorded_at"].replace("Z", "+00:00"))
-        for event in events
+        datetime.fromisoformat(event["recorded_at"].replace("Z", "+00:00")) for event in events
     ]
     capture_times.extend(
-        datetime.fromisoformat(item["reviewed_at"].replace("Z", "+00:00"))
-        for item in alert_rows
+        datetime.fromisoformat(item["reviewed_at"].replace("Z", "+00:00")) for item in alert_rows
     )
     for item in import_rows:
         for field in ("created_at", "committed_at", "cancelled_at"):
             if item[field]:
-                capture_times.append(
-                    datetime.fromisoformat(item[field].replace("Z", "+00:00"))
-                )
+                capture_times.append(datetime.fromisoformat(item[field].replace("Z", "+00:00")))
         if (
             item["status"] == "ready_for_review"
             and datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00"))
             <= snapshot_evaluated_at
         ):
-            capture_times.append(
-                datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00"))
-            )
+            capture_times.append(datetime.fromisoformat(item["expires_at"].replace("Z", "+00:00")))
     captured_at = max(capture_times).astimezone(UTC).isoformat()
     snapshot_id = hashlib.sha256(_canonical(snapshot_payload).encode("utf-8")).hexdigest()
     return {

@@ -174,6 +174,7 @@ def test_population_alignment_keeps_valid_zero_population_distinct(tmp_path):
     assert report["aligned_population_sum_people"] == 0
     assert report["source_valid_zero_cells"] == 4
 
+
 def test_population_alignment_cli_writes_report(tmp_path):
     population = tmp_path / "population.tif"
     target = tmp_path / "target.tif"
@@ -201,14 +202,16 @@ def test_population_alignment_cli_writes_report(tmp_path):
 
     from heatadapt.validation import main
 
-    exit_code = main([
-        "align-population-raster",
-        str(population),
-        str(target),
-        str(output),
-        "--population-metadata-sidecar",
-        str(sidecar),
-    ])
+    exit_code = main(
+        [
+            "align-population-raster",
+            str(population),
+            str(target),
+            str(output),
+            "--population-metadata-sidecar",
+            str(sidecar),
+        ]
+    )
 
     assert exit_code == 0
     assert output.exists()
@@ -250,6 +253,7 @@ def test_population_alignment_excludes_nodata_but_retains_valid_zero(tmp_path):
     assert report["source_valid_cells"] == 3
     assert report["source_valid_zero_cells"] == 1
 
+
 def test_population_alignment_rejects_finer_target_grid(tmp_path):
     population = tmp_path / "population.tif"
     target = tmp_path / "target.tif"
@@ -282,6 +286,7 @@ def test_population_alignment_rejects_finer_target_grid(tmp_path):
             population_metadata_path=sidecar,
         )
 
+
 def test_population_alignment_rejects_grid_finer_in_one_dimension(tmp_path):
     population = tmp_path / "population.tif"
     target = tmp_path / "target.tif"
@@ -313,4 +318,3 @@ def test_population_alignment_rejects_grid_finer_in_one_dimension(tmp_path):
             tmp_path / "aligned.tif",
             population_metadata_path=sidecar,
         )
-

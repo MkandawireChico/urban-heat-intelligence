@@ -4,8 +4,8 @@ import hashlib
 import json
 
 import numpy as np
-import rasterio
 import pytest
+import rasterio
 from rasterio.transform import from_origin
 
 from heatadapt.scene_quality import assess_landsat_scene_quality
@@ -36,25 +36,30 @@ def _scene_sidecar(tmp_path, scene_id, *, fraction=0.8, x_origin=500000):
         )
     digest = hashlib.sha256(raster_path.read_bytes()).hexdigest()
     sidecar_path = tmp_path / f"{scene_id}_lst.tif.json"
-    sidecar_path.write_text(json.dumps({
-        "record_type": "landsat_surface_temperature_processing",
-        "scene": {
-            "item_id": scene_id,
-            "acquired_at": "2025-10-15T07:40:00Z",
-            "platform": "landsat-8",
-            "processing_level": "L2SP",
-            "cloud_cover_percent": 12.0,
-        },
-        "output": {
-            "file": raster_path.name,
-            "sha256": digest,
-            "valid_pixel_fraction": fraction,
-        },
-        "inputs": {
-            key: {"sha256": "a" * 64}
-            for key in ("surface_temperature", "qa_pixel", "qa_radsat", "st_qa")
-        },
-    }), encoding="utf-8")
+    sidecar_path.write_text(
+        json.dumps(
+            {
+                "record_type": "landsat_surface_temperature_processing",
+                "scene": {
+                    "item_id": scene_id,
+                    "acquired_at": "2025-10-15T07:40:00Z",
+                    "platform": "landsat-8",
+                    "processing_level": "L2SP",
+                    "cloud_cover_percent": 12.0,
+                },
+                "output": {
+                    "file": raster_path.name,
+                    "sha256": digest,
+                    "valid_pixel_fraction": fraction,
+                },
+                "inputs": {
+                    key: {"sha256": "a" * 64}
+                    for key in ("surface_temperature", "qa_pixel", "qa_radsat", "st_qa")
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
     return sidecar_path, raster_path
 
 
@@ -72,10 +77,7 @@ def test_scene_quality_gate_accepts_matching_verified_scene_candidates(tmp_path)
     assert result["status"] == "candidate_set_ready_for_manual_review"
     assert result["eligible_scene_count"] == 2
     assert result["exact_grid_compatibility"] is True
-    assert all(
-        item["status"] == "candidate_for_composite_review"
-        for item in result["scenes"]
-    )
+    assert all(item["status"] == "candidate_for_composite_review" for item in result["scenes"])
     assert json.loads(output.read_text())["record_type"] == "landsat_scene_quality_assessment"
 
 

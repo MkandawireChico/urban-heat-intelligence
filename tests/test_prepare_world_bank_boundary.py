@@ -20,12 +20,14 @@ def _frame() -> gpd.GeoDataFrame:
         west = 500000 + column * 1000
         south = 8240000 + row * 1000
         polygons.append(
-            Polygon([
-                (west, south),
-                (west + 1000, south),
-                (west + 1000, south + 1000),
-                (west, south + 1000),
-            ])
+            Polygon(
+                [
+                    (west, south),
+                    (west + 1000, south),
+                    (west + 1000, south + 1000),
+                    (west, south + 1000),
+                ]
+            )
         )
         names.append(f"Ward {index + 1}")
     return gpd.GeoDataFrame({"TA_NAME": names}, geometry=polygons, crs="EPSG:32736")
@@ -39,7 +41,9 @@ def test_boundary_preparation_checks_hash_feature_count_and_dissolves(tmp_path, 
     monkeypatch.setattr(
         gpd,
         "read_file",
-        lambda path, **kwargs: _frame() if Path(path) == archive else original_read_file(path, **kwargs),
+        lambda path, **kwargs: (
+            _frame() if Path(path) == archive else original_read_file(path, **kwargs)
+        ),
     )
     output = tmp_path / "boundary.geojson"
 
@@ -59,16 +63,15 @@ def test_boundary_preparation_checks_hash_feature_count_and_dissolves(tmp_path, 
 
     planning_areas_path = tmp_path / "boundary_planning_areas.geojson"
     planning_areas = gpd.read_file(planning_areas_path)
-    planning_metadata = json.loads(
-        planning_areas_path.with_suffix(".geojson.json").read_text()
-    )
+    planning_metadata = json.loads(planning_areas_path.with_suffix(".geojson.json").read_text())
     assert len(planning_areas) == 26
     assert planning_areas.crs.to_epsg() == 4326
     assert "TA_NAME" in planning_areas.columns
     assert planning_metadata["processing"]["feature_count"] == 26
-    assert planning_metadata["processing"]["output_sha256"] == hashlib.sha256(
-        planning_areas_path.read_bytes()
-    ).hexdigest()
+    assert (
+        planning_metadata["processing"]["output_sha256"]
+        == hashlib.sha256(planning_areas_path.read_bytes()).hexdigest()
+    )
     assert result["planning_areas"]["feature_count"] == 26
     assert (
         metadata["planning_areas"]["output_sha256"]

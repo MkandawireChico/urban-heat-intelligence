@@ -73,107 +73,164 @@ def assess_metadata(
     hard_failure = False
 
     checksum_valid = re.fullmatch(r"[0-9a-fA-F]{64}", sha256) is not None
-    checks.append(QualityCheck(
-        "checksum_format", "SHA-256 format",
-        "pass" if checksum_valid else "fail",
-        "A 64-character hexadecimal digest was supplied."
-        if checksum_valid else "The supplied digest is not a valid SHA-256 string.",
-    ))
+    checks.append(
+        QualityCheck(
+            "checksum_format",
+            "SHA-256 format",
+            "pass" if checksum_valid else "fail",
+            "A 64-character hexadecimal digest was supplied."
+            if checksum_valid
+            else "The supplied digest is not a valid SHA-256 string.",
+        )
+    )
     if not checksum_valid:
         hard_failure = True
 
-    checks.append(QualityCheck(
-        "file_size", "File size",
-        "pass" if file_size_bytes > 0 else "fail",
-        f"Reported file size: {file_size_bytes} bytes.",
-    ))
+    checks.append(
+        QualityCheck(
+            "file_size",
+            "File size",
+            "pass" if file_size_bytes > 0 else "fail",
+            f"Reported file size: {file_size_bytes} bytes.",
+        )
+    )
     if file_size_bytes <= 0:
         hard_failure = True
 
     if data_start is None and data_end is None:
-        checks.append(QualityCheck(
-            "temporal_coverage", "Temporal coverage", "not_assessed",
-            "No observation-period dates were supplied.",
-        ))
+        checks.append(
+            QualityCheck(
+                "temporal_coverage",
+                "Temporal coverage",
+                "not_assessed",
+                "No observation-period dates were supplied.",
+            )
+        )
     elif data_start is None or data_end is None:
-        checks.append(QualityCheck(
-            "temporal_coverage", "Temporal coverage", "warning",
-            "Only one endpoint of the observation period was supplied.",
-        ))
+        checks.append(
+            QualityCheck(
+                "temporal_coverage",
+                "Temporal coverage",
+                "warning",
+                "Only one endpoint of the observation period was supplied.",
+            )
+        )
     else:
         valid_dates = data_start <= data_end and data_end <= retrieved_date
-        checks.append(QualityCheck(
-            "temporal_coverage", "Temporal coverage",
-            "pass" if valid_dates else "fail",
-            f"Reported period: {data_start.isoformat()} to {data_end.isoformat()}.",
-        ))
+        checks.append(
+            QualityCheck(
+                "temporal_coverage",
+                "Temporal coverage",
+                "pass" if valid_dates else "fail",
+                f"Reported period: {data_start.isoformat()} to {data_end.isoformat()}.",
+            )
+        )
         if not valid_dates:
             hard_failure = True
 
     if expected_crs is None:
-        checks.append(QualityCheck(
-            "coordinate_reference_system", "Coordinate reference system",
-            "not_assessed", "No expected CRS was specified.",
-        ))
+        checks.append(
+            QualityCheck(
+                "coordinate_reference_system",
+                "Coordinate reference system",
+                "not_assessed",
+                "No expected CRS was specified.",
+            )
+        )
     elif declared_crs is None:
-        checks.append(QualityCheck(
-            "coordinate_reference_system", "Coordinate reference system",
-            "warning", "Expected CRS is known but the file CRS was not supplied.",
-        ))
+        checks.append(
+            QualityCheck(
+                "coordinate_reference_system",
+                "Coordinate reference system",
+                "warning",
+                "Expected CRS is known but the file CRS was not supplied.",
+            )
+        )
     else:
         crs_matches = declared_crs.strip().casefold() == expected_crs.strip().casefold()
-        checks.append(QualityCheck(
-            "coordinate_reference_system", "Coordinate reference system",
-            "pass" if crs_matches else "fail",
-            f"Declared CRS: {declared_crs}; expected CRS: {expected_crs}.",
-        ))
+        checks.append(
+            QualityCheck(
+                "coordinate_reference_system",
+                "Coordinate reference system",
+                "pass" if crs_matches else "fail",
+                f"Declared CRS: {declared_crs}; expected CRS: {expected_crs}.",
+            )
+        )
         if not crs_matches:
             hard_failure = True
 
     if feature_count is not None:
         if feature_count <= 0:
-            checks.append(QualityCheck(
-                "feature_count", "Vector feature count", "fail",
-                "No vector features were reported.",
-            ))
+            checks.append(
+                QualityCheck(
+                    "feature_count",
+                    "Vector feature count",
+                    "fail",
+                    "No vector features were reported.",
+                )
+            )
             hard_failure = True
         else:
-            checks.append(QualityCheck(
-                "feature_count", "Vector feature count", "warning",
-                f"{feature_count} features reported; uniqueness and completeness "
-                "are not established.",
-            ))
+            checks.append(
+                QualityCheck(
+                    "feature_count",
+                    "Vector feature count",
+                    "warning",
+                    f"{feature_count} features reported; uniqueness and completeness "
+                    "are not established.",
+                )
+            )
     else:
-        checks.append(QualityCheck(
-            "feature_count", "Vector feature count", "not_assessed",
-            "No vector feature count supplied.",
-        ))
+        checks.append(
+            QualityCheck(
+                "feature_count",
+                "Vector feature count",
+                "not_assessed",
+                "No vector feature count supplied.",
+            )
+        )
 
     if invalid_geometry_count is not None:
         if invalid_geometry_count < 0 or (
             feature_count is not None and invalid_geometry_count > feature_count
         ):
-            checks.append(QualityCheck(
-                "invalid_geometries", "Invalid geometries", "fail",
-                "Invalid geometry count is negative or exceeds the reported feature count.",
-            ))
+            checks.append(
+                QualityCheck(
+                    "invalid_geometries",
+                    "Invalid geometries",
+                    "fail",
+                    "Invalid geometry count is negative or exceeds the reported feature count.",
+                )
+            )
             hard_failure = True
         elif invalid_geometry_count > 0:
-            checks.append(QualityCheck(
-                "invalid_geometries", "Invalid geometries", "fail",
-                f"{invalid_geometry_count} invalid geometries reported.",
-            ))
+            checks.append(
+                QualityCheck(
+                    "invalid_geometries",
+                    "Invalid geometries",
+                    "fail",
+                    f"{invalid_geometry_count} invalid geometries reported.",
+                )
+            )
             hard_failure = True
         else:
-            checks.append(QualityCheck(
-                "invalid_geometries", "Invalid geometries", "pass",
-                "No invalid geometries reported by the supplied summary.",
-            ))
+            checks.append(
+                QualityCheck(
+                    "invalid_geometries",
+                    "Invalid geometries",
+                    "pass",
+                    "No invalid geometries reported by the supplied summary.",
+                )
+            )
     else:
-        checks.append(QualityCheck(
-            "invalid_geometries", "Invalid geometries", "not_assessed",
-            "No geometry validation summary supplied.",
-        ))
+        checks.append(
+            QualityCheck(
+                "invalid_geometries",
+                "Invalid geometries",
+                "not_assessed",
+                "No geometry validation summary supplied.",
+            )
+        )
 
     if missing_required_count is not None or required_value_count is not None:
         if (
@@ -181,55 +238,85 @@ def assess_metadata(
             or required_value_count is None
             or required_value_count <= 0
         ):
-            checks.append(QualityCheck(
-                "required_attributes", "Required attribute completeness", "warning",
-                "Missing and total required-value counts must both be supplied, "
-                "with a positive total.",
-            ))
+            checks.append(
+                QualityCheck(
+                    "required_attributes",
+                    "Required attribute completeness",
+                    "warning",
+                    "Missing and total required-value counts must both be supplied, "
+                    "with a positive total.",
+                )
+            )
         elif missing_required_count > required_value_count:
-            checks.append(QualityCheck(
-                "required_attributes", "Required attribute completeness", "fail",
-                "Missing required values exceed the reported total.",
-            ))
+            checks.append(
+                QualityCheck(
+                    "required_attributes",
+                    "Required attribute completeness",
+                    "fail",
+                    "Missing required values exceed the reported total.",
+                )
+            )
             hard_failure = True
         else:
             missing_pct = 100 * missing_required_count / required_value_count
-            checks.append(QualityCheck(
-                "required_attributes", "Required attribute completeness",
-                "pass" if missing_required_count == 0 else "warning",
-                f"{missing_required_count} of {required_value_count} required values "
-                f"missing ({missing_pct:.1f}%).",
-            ))
+            checks.append(
+                QualityCheck(
+                    "required_attributes",
+                    "Required attribute completeness",
+                    "pass" if missing_required_count == 0 else "warning",
+                    f"{missing_required_count} of {required_value_count} required values "
+                    f"missing ({missing_pct:.1f}%).",
+                )
+            )
     else:
-        checks.append(QualityCheck(
-            "required_attributes", "Required attribute completeness", "not_assessed",
-            "No required-attribute completeness counts supplied.",
-        ))
+        checks.append(
+            QualityCheck(
+                "required_attributes",
+                "Required attribute completeness",
+                "not_assessed",
+                "No required-attribute completeness counts supplied.",
+            )
+        )
 
     if nodata_cell_count is not None or total_cell_count is not None:
         if nodata_cell_count is None or total_cell_count is None or total_cell_count <= 0:
-            checks.append(QualityCheck(
-                "raster_nodata", "Raster NoData coverage", "warning",
-                "NoData and total-cell counts must both be supplied, with a positive total.",
-            ))
+            checks.append(
+                QualityCheck(
+                    "raster_nodata",
+                    "Raster NoData coverage",
+                    "warning",
+                    "NoData and total-cell counts must both be supplied, with a positive total.",
+                )
+            )
         elif nodata_cell_count > total_cell_count:
-            checks.append(QualityCheck(
-                "raster_nodata", "Raster NoData coverage", "fail",
-                "NoData cell count exceeds the reported total cell count.",
-            ))
+            checks.append(
+                QualityCheck(
+                    "raster_nodata",
+                    "Raster NoData coverage",
+                    "fail",
+                    "NoData cell count exceeds the reported total cell count.",
+                )
+            )
             hard_failure = True
         else:
             nodata_pct = 100 * nodata_cell_count / total_cell_count
-            checks.append(QualityCheck(
-                "raster_nodata", "Raster NoData coverage",
-                "pass" if nodata_cell_count == 0 else "warning",
-                f"{nodata_cell_count} of {total_cell_count} cells are NoData ({nodata_pct:.1f}%).",
-            ))
+            checks.append(
+                QualityCheck(
+                    "raster_nodata",
+                    "Raster NoData coverage",
+                    "pass" if nodata_cell_count == 0 else "warning",
+                    f"{nodata_cell_count} of {total_cell_count} cells are NoData ({nodata_pct:.1f}%).",
+                )
+            )
     else:
-        checks.append(QualityCheck(
-            "raster_nodata", "Raster NoData coverage", "not_assessed",
-            "No raster cell counts supplied.",
-        ))
+        checks.append(
+            QualityCheck(
+                "raster_nodata",
+                "Raster NoData coverage",
+                "not_assessed",
+                "No raster cell counts supplied.",
+            )
+        )
 
     return QualityAssessment(
         assessment_status="metadata_assessment",
@@ -251,7 +338,6 @@ def assess_metadata(
             "No automated verification or promotion to the verified catalogue state occurs.",
         ),
     )
-
 
 
 REQUIRED_REPORT_CATEGORIES = (
@@ -344,18 +430,20 @@ def compile_unified_assessment(
         elif effective_status != "passed" and gate != "hold":
             gate = "review_required"
 
-        records.append({
-            "check_id": check_id,
-            "category": category,
-            "status": effective_status,
-            "declared_status": status,
-            "source_sha256": digest,
-            "summary": summary.strip(),
-            "limitations": limitations,
-            "reviewed_by": reviewer.strip() if isinstance(reviewer, str) else None,
-            "reviewed_at": reviewed_at,
-            "review_note": review_note,
-        })
+        records.append(
+            {
+                "check_id": check_id,
+                "category": category,
+                "status": effective_status,
+                "declared_status": status,
+                "source_sha256": digest,
+                "summary": summary.strip(),
+                "limitations": limitations,
+                "reviewed_by": reviewer.strip() if isinstance(reviewer, str) else None,
+                "reviewed_at": reviewed_at,
+                "review_note": review_note,
+            }
+        )
 
     missing = sorted(set(REQUIRED_REPORT_CATEGORIES) - categories)
     if missing and gate != "hold":
@@ -388,8 +476,8 @@ def compile_unified_assessment(
 
 def compile_assessment_file(path: str) -> dict[str, object]:
     """Read a JSON manifest, hash its exact bytes and compile its check records."""
-    from pathlib import Path
     import json
+    from pathlib import Path
 
     source = Path(path)
     raw_bytes = source.read_bytes()

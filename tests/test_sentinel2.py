@@ -12,36 +12,44 @@ from heatadapt.stac import SceneRecord
 
 def _boundary(path: Path) -> Path:
     path.write_text(
-        json.dumps({
-            "type": "FeatureCollection",
-            "features": [{
-                "type": "Feature",
-                "properties": {},
-                "geometry": {
-                    "type": "Polygon",
-                    "coordinates": [[
-                        [34.9, -15.8],
-                        [35.2, -15.8],
-                        [35.2, -15.5],
-                        [34.9, -15.5],
-                        [34.9, -15.8],
-                    ]],
-                },
-            }],
-        }),
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "properties": {},
+                        "geometry": {
+                            "type": "Polygon",
+                            "coordinates": [
+                                [
+                                    [34.9, -15.8],
+                                    [35.2, -15.8],
+                                    [35.2, -15.5],
+                                    [34.9, -15.5],
+                                    [34.9, -15.8],
+                                ]
+                            ],
+                        },
+                    }
+                ],
+            }
+        ),
         encoding="utf-8",
     )
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     path.with_suffix(path.suffix + ".json").write_text(
-        json.dumps({
-            "status": "provisional_for_pipeline_development_and_initial_city_wide_screening",
-            "source": {"layer": "MWI_BlantyreCity", "feature_count": 26},
-            "processing": {
-                "output_crs": "EPSG:4326",
-                "feature_count": 1,
-                "output_sha256": digest,
-            },
-        }),
+        json.dumps(
+            {
+                "status": "provisional_for_pipeline_development_and_initial_city_wide_screening",
+                "source": {"layer": "MWI_BlantyreCity", "feature_count": 26},
+                "processing": {
+                    "output_crs": "EPSG:4326",
+                    "feature_count": 1,
+                    "output_sha256": digest,
+                },
+            }
+        ),
         encoding="utf-8",
     )
     return path

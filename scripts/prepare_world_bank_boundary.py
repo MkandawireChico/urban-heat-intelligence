@@ -13,7 +13,9 @@ from typing import Any
 SOURCE_LAYER = "MWI_BlantyreCity"
 EXPECTED_FEATURE_COUNT = 26
 EXPECTED_SOURCE_SHA256 = "8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7"
-SOURCE_URL = "https://datacatalogfiles.worldbank.org/ddh-published/0042046/1/DR0052566/mwi_blantyrecity.zip"
+SOURCE_URL = (
+    "https://datacatalogfiles.worldbank.org/ddh-published/0042046/1/DR0052566/mwi_blantyrecity.zip"
+)
 
 
 def sha256_file(path: Path) -> str:
@@ -51,12 +53,14 @@ def prepare_boundary_archive(
     if not archive.is_file():
         raise FileNotFoundError(archive)
     existing_outputs = [
-        path for path in (
+        path
+        for path in (
             output,
             metadata_path,
             planning_areas_output,
             planning_areas_metadata_path,
-        ) if path.exists()
+        )
+        if path.exists()
     ]
     if existing_outputs and not force:
         raise FileExistsError(
@@ -145,9 +149,7 @@ def prepare_boundary_archive(
                 "area_km2_equal_area_epsg6933": round(area_km2, 4),
                 "output_sha256": output_hash,
             },
-            "status": (
-                "provisional_for_pipeline_development_and_initial_city_wide_screening"
-            ),
+            "status": ("provisional_for_pipeline_development_and_initial_city_wide_screening"),
             "limitations": [
                 "The source archive was last updated in 2018 and is not confirmed as the current legal or planning boundary.",
                 "The source contains 26 polygons; correspondence with the 23 NSO 2018 census wards is unresolved.",
@@ -170,13 +172,12 @@ def prepare_boundary_archive(
                 "feature_count": len(prepared_areas),
                 "output_sha256": planning_areas_hash,
                 "attribute_fields": [
-                    str(column)
-                    for column in prepared_areas.columns
-                    if column != "geometry"
+                    str(column) for column in prepared_areas.columns if column != "geometry"
                 ],
             },
             "status": metadata["status"],
-            "limitations": metadata["limitations"] + [
+            "limitations": metadata["limitations"]
+            + [
                 "The original source polygons are provisional planning areas, not confirmed NSO census wards.",
                 "Original source attributes are preserved; select and validate an identifier field before analysis.",
             ],
@@ -231,17 +232,22 @@ def main() -> int:
     except (OSError, RuntimeError, ValueError) as error:
         print(f"Boundary preparation failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "output": str(args.output),
-        "metadata": str(args.output.with_suffix(args.output.suffix + ".json")),
-        "feature_count": result["processing"]["feature_count"],
-        "source_feature_count": result["source"]["feature_count"],
-        "area_km2": result["processing"]["area_km2_equal_area_epsg6933"],
-        "status": result["status"],
-        "planning_areas_output": result["planning_areas"]["output_path"],
-        "planning_areas_feature_count": result["planning_areas"]["feature_count"],
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "output": str(args.output),
+                "metadata": str(args.output.with_suffix(args.output.suffix + ".json")),
+                "feature_count": result["processing"]["feature_count"],
+                "source_feature_count": result["source"]["feature_count"],
+                "area_km2": result["processing"]["area_km2_equal_area_epsg6933"],
+                "status": result["status"],
+                "planning_areas_output": result["planning_areas"]["output_path"],
+                "planning_areas_feature_count": result["planning_areas"]["feature_count"],
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

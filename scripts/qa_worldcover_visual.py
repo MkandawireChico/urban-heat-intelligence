@@ -8,15 +8,9 @@ from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.patches import Patch
 from rasterio.plot import plotting_extent
 
-RASTER = Path(
-    "data/processed/worldcover/worldcover_2021_blantyre.tif"
-)
-BOUNDARY = Path(
-    "data/boundaries/processed/blantyre_wards_2018.geojson"
-)
-OUTPUT = Path(
-    "data/processed/worldcover/qa_worldcover_2021.png"
-)
+RASTER = Path("data/processed/worldcover/worldcover_2021_blantyre.tif")
+BOUNDARY = Path("data/boundaries/processed/blantyre_wards_2018.geojson")
+OUTPUT = Path("data/processed/worldcover/qa_worldcover_2021.png")
 
 CLASSES = {
     10: ("Tree cover", "#006400"),
@@ -49,9 +43,7 @@ if "TA_NAME" not in areas.columns:
 
 areas = areas.to_crs(raster_crs)
 
-valid = raster != nodata if nodata is not None else np.ones(
-    raster.shape, dtype=bool
-)
+valid = raster != nodata if nodata is not None else np.ones(raster.shape, dtype=bool)
 
 observed = set(np.unique(raster[valid]).tolist())
 unsupported = observed - set(CLASSES)
@@ -116,9 +108,7 @@ for _, area in areas.iterrows():
         },
     )
 
-axes[1].set_title(
-    "WorldCover with 26 Planning-Area Boundaries"
-)
+axes[1].set_title("WorldCover with 26 Planning-Area Boundaries")
 
 legend = [
     Patch(

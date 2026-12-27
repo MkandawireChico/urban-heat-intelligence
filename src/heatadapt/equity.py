@@ -3,6 +3,7 @@
 This module calculates arithmetic only. Callers must supply validated, comparable
 inputs and retain provenance and review state alongside every result.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -149,12 +150,7 @@ def calculate_equity_metric(observation: EquityObservation) -> EquityResult:
     denominator = observation.denominator
 
     if observation.metric_id == "EQ-03":
-        invalid_share = (
-            denominator <= 0
-            or numerator < 0
-            or numerator > 1
-            or denominator > 1
-        )
+        invalid_share = denominator <= 0 or numerator < 0 or numerator > 1 or denominator > 1
         if invalid_share:
             return _result(
                 observation,
@@ -185,10 +181,7 @@ def calculate_equity_metric(observation: EquityObservation) -> EquityResult:
                 "not_calculable",
                 "Each group numerator must be between zero and its denominator.",
             )
-        value = (
-            numerator / denominator
-            - comparison_numerator / comparison_denominator
-        )
+        value = numerator / denominator - comparison_numerator / comparison_denominator
     else:
         if denominator <= 0:
             return _result(

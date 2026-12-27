@@ -27,11 +27,13 @@ def _scene(scene_id, acquired, cloud, *, platform="landsat-8", level="L2SP"):
 
 def _discovery(path, scenes):
     path.write_text(
-        json.dumps({
-            "record_type": "landsat_stac_scene_discovery",
-            "retrieved_at_utc": "2026-12-20T00:00:00+00:00",
-            "scenes": scenes,
-        }),
+        json.dumps(
+            {
+                "record_type": "landsat_stac_scene_discovery",
+                "retrieved_at_utc": "2026-12-20T00:00:00+00:00",
+                "scenes": scenes,
+            }
+        ),
         encoding="utf-8",
     )
 
@@ -39,14 +41,17 @@ def _discovery(path, scenes):
 def test_selection_applies_platform_cloud_level_and_season_rules(tmp_path):
     discovery = tmp_path / "scenes.json"
     output = tmp_path / "selection.json"
-    _discovery(discovery, [
-        _scene("scene-b", "2025-11-15T07:40:00Z", 18),
-        _scene("scene-a", "2025-10-15T07:40:00Z", 12),
-        _scene("cloudy", "2025-10-25T07:40:00Z", 65),
-        _scene("wrong-platform", "2025-10-20T07:40:00Z", 10, platform="landsat-7"),
-        _scene("wrong-level", "2025-10-22T07:40:00Z", 10, level="L1TP"),
-        _scene("outside-window", "2025-12-15T07:40:00Z", 10),
-    ])
+    _discovery(
+        discovery,
+        [
+            _scene("scene-b", "2025-11-15T07:40:00Z", 18),
+            _scene("scene-a", "2025-10-15T07:40:00Z", 12),
+            _scene("cloudy", "2025-10-25T07:40:00Z", 65),
+            _scene("wrong-platform", "2025-10-20T07:40:00Z", 10, platform="landsat-7"),
+            _scene("wrong-level", "2025-10-22T07:40:00Z", 10, level="L1TP"),
+            _scene("outside-window", "2025-12-15T07:40:00Z", 10),
+        ],
+    )
 
     result = select_landsat_scenes(
         discovery,
@@ -114,12 +119,16 @@ def test_selection_refuses_to_overwrite_existing_report(tmp_path):
             end_date="2025-11-30",
         )
 
+
 def test_selection_writes_empty_report_when_no_scenes_meet_criteria(tmp_path):
     discovery = tmp_path / "scenes.json"
     output = tmp_path / "selection.json"
-    _discovery(discovery, [
-        _scene("too-cloudy", "2025-10-15T07:40:00Z", 80),
-    ])
+    _discovery(
+        discovery,
+        [
+            _scene("too-cloudy", "2025-10-15T07:40:00Z", 80),
+        ],
+    )
 
     result = select_landsat_scenes(
         discovery,

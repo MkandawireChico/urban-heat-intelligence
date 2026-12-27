@@ -71,10 +71,7 @@ def run_selected_landsat_pipeline(
         raise FileExistsError("Pipeline report already exists. Pass --force to replace it.")
 
     selection = json.loads(selection_file.read_text(encoding="utf-8"))
-    if (
-        not isinstance(selection, dict)
-        or selection.get("record_type") != "landsat_scene_selection"
-    ):
+    if not isinstance(selection, dict) or selection.get("record_type") != "landsat_scene_selection":
         raise ValueError("Input is not a Landsat scene-selection report")
     if selection.get("selection_status") != "candidate_set_meets_minimum_count":
         raise ValueError(
@@ -82,9 +79,7 @@ def run_selected_landsat_pipeline(
         )
     selected = selection.get("selected_scenes")
     if not isinstance(selected, list) or len(selected) < minimum_scenes:
-        raise ValueError(
-            f"Selection report must contain at least {minimum_scenes} selected scenes"
-        )
+        raise ValueError(f"Selection report must contain at least {minimum_scenes} selected scenes")
 
     scene_ids: set[str] = set()
     for index, scene in enumerate(selected):
@@ -132,19 +127,23 @@ def run_selected_landsat_pipeline(
             )
             metadata_path = output_raster.with_suffix(output_raster.suffix + ".json")
             metadata_paths.append(metadata_path)
-            scene_result.update({
-                "status": "processed",
-                "downloaded_assets": list(download_result["assets"]),
-                "processed_raster": str(output_raster),
-                "processed_raster_sha256": process_result["output"]["sha256"],
-                "valid_pixel_fraction": process_result["output"]["valid_pixel_fraction"],
-                "processing_metadata": str(metadata_path),
-            })
+            scene_result.update(
+                {
+                    "status": "processed",
+                    "downloaded_assets": list(download_result["assets"]),
+                    "processed_raster": str(output_raster),
+                    "processed_raster_sha256": process_result["output"]["sha256"],
+                    "valid_pixel_fraction": process_result["output"]["valid_pixel_fraction"],
+                    "processing_metadata": str(metadata_path),
+                }
+            )
         except (OSError, RuntimeError, ValueError) as error:
-            scene_result.update({
-                "status": "failed",
-                "error": f"{type(error).__name__}: {error}",
-            })
+            scene_result.update(
+                {
+                    "status": "failed",
+                    "error": f"{type(error).__name__}: {error}",
+                }
+            )
         scene_results.append(scene_result)
 
     quality_assessment: dict[str, Any] | None = None
@@ -219,14 +218,19 @@ def main() -> int:
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"Landsat pipeline failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "status": result["status"],
-        "selected_scene_count": result["selected_scene_count"],
-        "processed_scene_count": result["processed_scene_count"],
-        "failed_scene_count": result["failed_scene_count"],
-        "run_report": str(args.run_output),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "status": result["status"],
+                "selected_scene_count": result["selected_scene_count"],
+                "processed_scene_count": result["processed_scene_count"],
+                "failed_scene_count": result["failed_scene_count"],
+                "run_report": str(args.run_output),
+            },
+            indent=2,
+        )
+    )
     return 0 if result["status"] == "candidate_set_ready_for_manual_review" else 2
 
 

@@ -70,7 +70,6 @@ def test_rejects_missing_crs(tmp_path):
         process_landsat_surface_temperature(st, qa, tmp_path / "out.tif")
 
 
-
 def _write_population_raster(path, values, *, nodata=-99999.0, crs="EPSG:4326"):
     array = np.asarray(values, dtype="float32")
     with rasterio.open(

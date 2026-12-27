@@ -21,7 +21,7 @@ from pyproj import Geod, Transformer
 from rasterio.features import geometry_mask  # type: ignore[import-untyped]
 from rasterio.mask import mask as raster_mask  # type: ignore[import-untyped]
 from rasterio.merge import merge  # type: ignore[import-untyped]
-from shapely.geometry import shape, mapping
+from shapely.geometry import mapping, shape
 from shapely.ops import transform as transform_geometry
 
 from heatadapt.worldcover import CLASS_LEGEND
@@ -40,7 +40,9 @@ def _sha256(path: Path) -> str:
 
 def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+    with tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", dir=path.parent, delete=False
+    ) as stream:
         temporary = Path(stream.name)
         json.dump(payload, stream, indent=2, sort_keys=True)
         stream.write("\n")
@@ -48,8 +50,11 @@ def _atomic_json(path: Path, payload: dict[str, Any]) -> None:
 
 
 def download_worldcover_tiles(
-    discovery_path: str | Path, output_dir: str | Path, *,
-    timeout_seconds: int = 90, max_tile_bytes: int = MAX_TILE_BYTES,
+    discovery_path: str | Path,
+    output_dir: str | Path,
+    *,
+    timeout_seconds: int = 90,
+    max_tile_bytes: int = MAX_TILE_BYTES,
     force: bool = False,
 ) -> dict[str, Any]:
     """Download original WorldCover map COGs and record local SHA-256 receipts."""
@@ -107,7 +112,9 @@ def download_worldcover_tiles(
             or item_tile_match is None
             or item_tile_match.group(1) != tile_code
         ):
-            raise ValueError(f"WorldCover tile {item_id} does not reference its official unsigned ESA 2021 v200 COG")
+            raise ValueError(
+                f"WorldCover tile {item_id} does not reference its official unsigned ESA 2021 v200 COG"
+            )
         target = destination / f"{item_id}.tif"
         if target.exists() and not force:
             raise FileExistsError(f"Tile exists: {target}; pass --force to replace")
@@ -116,20 +123,32 @@ def download_worldcover_tiles(
         digest = hashlib.sha256()
         total = 0
         try:
-            with urllib.request.urlopen(request, timeout=timeout_seconds) as response, temporary.open("wb") as stream:
+            with (
+                urllib.request.urlopen(request, timeout=timeout_seconds) as response,
+                temporary.open("wb") as stream,
+            ):
                 if response.status != 200:
                     raise ValueError(f"WorldCover server returned HTTP {response.status}")
                 final_url = urlsplit(response.geturl())
-                if final_url.scheme != "https" or final_url.hostname != "esa-worldcover.s3.eu-central-1.amazonaws.com":
-                    raise ValueError("WorldCover download redirected outside the official ESA HTTPS host")
+                if (
+                    final_url.scheme != "https"
+                    or final_url.hostname != "esa-worldcover.s3.eu-central-1.amazonaws.com"
+                ):
+                    raise ValueError(
+                        "WorldCover download redirected outside the official ESA HTTPS host"
+                    )
                 declared = response.headers.get("Content-Length")
                 if declared:
                     try:
                         declared_bytes = int(declared)
                     except (TypeError, ValueError) as error:
-                        raise ValueError("WorldCover server returned an invalid Content-Length") from error
+                        raise ValueError(
+                            "WorldCover server returned an invalid Content-Length"
+                        ) from error
                     if declared_bytes < 0 or declared_bytes > max_tile_bytes:
-                        raise ValueError(f"WorldCover tile exceeds or violates the {max_tile_bytes} byte limit")
+                        raise ValueError(
+                            f"WorldCover tile exceeds or violates the {max_tile_bytes} byte limit"
+                        )
                 while chunk := response.read(1024 * 1024):
                     total += len(chunk)
                     if total > max_tile_bytes:
@@ -137,7 +156,11 @@ def download_worldcover_tiles(
                     digest.update(chunk)
                     stream.write(chunk)
             with rasterio.open(temporary) as raster:
-                if raster.count != 1 or raster.crs is None or raster.dtypes[0] not in {"uint8", "int16", "uint16"}:
+                if (
+                    raster.count != 1
+                    or raster.crs is None
+                    or raster.dtypes[0] not in {"uint8", "int16", "uint16"}
+                ):
                     raise ValueError("WorldCover map asset is not a single-band categorical raster")
                 if raster.crs.to_epsg() != 4326:
                     raise ValueError("WorldCover source tile is not in EPSG:4326")
@@ -148,16 +171,24 @@ def download_worldcover_tiles(
                     block = raster.read(1, window=window, masked=True)
                     observed_codes.update(int(value) for value in np.unique(block.compressed()))
                     if not observed_codes.issubset(set(CLASS_LEGEND)):
-                        raise ValueError("WorldCover tile contains class codes outside the published legend")
+                        raise ValueError(
+                            "WorldCover tile contains class codes outside the published legend"
+                        )
             temporary.replace(target)
         except Exception:
             temporary.unlink(missing_ok=True)
             raise
-        receipts.append({
-            "item_id": item_id, "file": target.name, "bytes": total,
-            "sha256": digest.hexdigest(), "map_asset": href,
-            "bbox": tile.get("bbox"), "epsg": 4326,
-        })
+        receipts.append(
+            {
+                "item_id": item_id,
+                "file": target.name,
+                "bytes": total,
+                "sha256": digest.hexdigest(),
+                "map_asset": href,
+                "bbox": tile.get("bbox"),
+                "epsg": 4326,
+            }
+        )
     manifest = {
         "record_type": "esa_worldcover_download_manifest",
         "schema_version": "1.0",
@@ -173,11 +204,18 @@ def download_worldcover_tiles(
 
 
 def clip_worldcover_mosaic(
-    manifest_path: str | Path, boundary_path: str | Path, output_path: str | Path, *,
+    manifest_path: str | Path,
+    boundary_path: str | Path,
+    output_path: str | Path,
+    *,
     force: bool = False,
 ) -> dict[str, Any]:
     """Mosaic verified tiles and clip them to the provisional Blantyre boundary."""
-    manifest_file, boundary_file, output = Path(manifest_path), Path(boundary_path), Path(output_path)
+    manifest_file, boundary_file, output = (
+        Path(manifest_path),
+        Path(boundary_path),
+        Path(output_path),
+    )
     sidecar = boundary_file.with_suffix(boundary_file.suffix + ".json")
     if not manifest_file.is_file() or not boundary_file.is_file() or not sidecar.is_file():
         raise FileNotFoundError("WorldCover manifest, boundary and boundary sidecar are required")
@@ -200,10 +238,17 @@ def clip_worldcover_mosaic(
         raise ValueError("Boundary checksum does not match its sidecar")
     if manifest.get("source", {}).get("boundary_sha256") != boundary_hash:
         raise ValueError("WorldCover discovery used a different boundary version")
-    if boundary_meta.get("status") != "provisional_for_pipeline_development_and_initial_city_wide_screening":
+    if (
+        boundary_meta.get("status")
+        != "provisional_for_pipeline_development_and_initial_city_wide_screening"
+    ):
         raise ValueError("Boundary is not the declared provisional boundary")
     document = json.loads(boundary_file.read_text(encoding="utf-8"))
-    if not isinstance(document, dict) or document.get("type") != "FeatureCollection" or len(document.get("features", [])) != 1:
+    if (
+        not isinstance(document, dict)
+        or document.get("type") != "FeatureCollection"
+        or len(document.get("features", [])) != 1
+    ):
         raise ValueError("Boundary must contain one dissolved polygon feature")
     geometry = document["features"][0].get("geometry")
     if not isinstance(geometry, dict) or geometry.get("type") not in {"Polygon", "MultiPolygon"}:
@@ -238,7 +283,12 @@ def clip_worldcover_mosaic(
         first = datasets[0]
         if first.crs is None or first.crs.to_epsg() != 4326 or first.count != 1:
             raise ValueError("WorldCover tiles must be single-band EPSG:4326 rasters")
-        if first.transform.b != 0 or first.transform.d != 0 or first.transform.a <= 0 or first.transform.e >= 0:
+        if (
+            first.transform.b != 0
+            or first.transform.d != 0
+            or first.transform.a <= 0
+            or first.transform.e >= 0
+        ):
             raise ValueError("WorldCover tile grid must be north-up and unrotated")
         nodata = first.nodata if first.nodata is not None else 0
         for dataset in datasets[1:]:
@@ -250,14 +300,23 @@ def clip_worldcover_mosaic(
                 or dataset.transform.e != first.transform.e
                 or dataset.nodata != first.nodata
             ):
-                raise ValueError("WorldCover tiles do not share one compatible categorical raster grid")
+                raise ValueError(
+                    "WorldCover tiles do not share one compatible categorical raster grid"
+                )
         profile = first.profile.copy()
         merge(datasets, nodata=nodata, dst_path=str(mosaic_path), mem_limit=64)
         with rasterio.open(mosaic_path) as source:
-            clipped, clipped_transform = raster_mask(source, [geometry], crop=True, filled=True, nodata=nodata)
+            clipped, clipped_transform = raster_mask(
+                source, [geometry], crop=True, filled=True, nodata=nodata
+            )
             profile.update(
-                driver="GTiff", height=clipped.shape[1], width=clipped.shape[2],
-                transform=clipped_transform, nodata=nodata, compress="deflate", tiled=True,
+                driver="GTiff",
+                height=clipped.shape[1],
+                width=clipped.shape[2],
+                transform=clipped_transform,
+                nodata=nodata,
+                compress="deflate",
+                tiled=True,
             )
             with rasterio.open(temporary, "w", **profile) as target:
                 target.write(clipped)
@@ -305,42 +364,72 @@ def clip_worldcover_mosaic(
 
 
 def compile_worldcover_area_summary(
-    clipped_path: str | Path, clipped_report_path: str | Path,
-    planning_areas_path: str | Path, boundary_path: str | Path,
-    output_path: str | Path, *, area_id_field: str, force: bool = False,
+    clipped_path: str | Path,
+    clipped_report_path: str | Path,
+    planning_areas_path: str | Path,
+    boundary_path: str | Path,
+    output_path: str | Path,
+    *,
+    area_id_field: str,
+    force: bool = False,
 ) -> dict[str, Any]:
     """Calculate class area and fractions with geodesic pixel-area weighting."""
     raster_path, report_path = Path(clipped_path), Path(clipped_report_path)
-    areas_path, boundary_file, output = Path(planning_areas_path), Path(boundary_path), Path(output_path)
+    areas_path, boundary_file, output = (
+        Path(planning_areas_path),
+        Path(boundary_path),
+        Path(output_path),
+    )
     boundary_sidecar = boundary_file.with_suffix(boundary_file.suffix + ".json")
     area_sidecar = areas_path.with_suffix(areas_path.suffix + ".json")
-    if not all(path.is_file() for path in (raster_path, report_path, areas_path, boundary_file, boundary_sidecar, area_sidecar)):
-        raise FileNotFoundError("WorldCover raster, reports, boundary and planning-area lineage files are required")
+    if not all(
+        path.is_file()
+        for path in (
+            raster_path,
+            report_path,
+            areas_path,
+            boundary_file,
+            boundary_sidecar,
+            area_sidecar,
+        )
+    ):
+        raise FileNotFoundError(
+            "WorldCover raster, reports, boundary and planning-area lineage files are required"
+        )
     if output.exists() and not force:
         raise FileExistsError(f"Output exists: {output}; pass --force to replace")
     raster_report = json.loads(report_path.read_text(encoding="utf-8"))
     boundary_meta = json.loads(boundary_sidecar.read_text(encoding="utf-8"))
     area_meta = json.loads(area_sidecar.read_text(encoding="utf-8"))
     boundary_hash, areas_hash = _sha256(boundary_file), _sha256(areas_path)
-    if raster_report.get("record_type") != "esa_worldcover_clipped_raster" or raster_report.get("status") != "clipped_pending_local_accuracy_review":
+    if (
+        raster_report.get("record_type") != "esa_worldcover_clipped_raster"
+        or raster_report.get("status") != "clipped_pending_local_accuracy_review"
+    ):
         raise ValueError("WorldCover clipped-raster report failed validation")
     if raster_report.get("provenance", {}).get("clipped_raster_sha256") != _sha256(raster_path):
         raise ValueError("WorldCover clipped raster checksum does not match report")
     if raster_report.get("provenance", {}).get("boundary_sha256") != boundary_hash:
         raise ValueError("WorldCover raster uses a different boundary version")
     if (
-        boundary_meta.get("status") != "provisional_for_pipeline_development_and_initial_city_wide_screening"
+        boundary_meta.get("status")
+        != "provisional_for_pipeline_development_and_initial_city_wide_screening"
         or boundary_meta.get("processing", {}).get("output_sha256") != boundary_hash
-        or raster_report.get("provenance", {}).get("boundary_metadata_sha256") != _sha256(boundary_sidecar)
+        or raster_report.get("provenance", {}).get("boundary_metadata_sha256")
+        != _sha256(boundary_sidecar)
     ):
-        raise ValueError("Boundary metadata or checksum does not match the WorldCover processing lineage")
+        raise ValueError(
+            "Boundary metadata or checksum does not match the WorldCover processing lineage"
+        )
     if (
         boundary_meta.get("planning_areas", {}).get("output_sha256") != areas_hash
         or area_meta.get("processing", {}).get("output_sha256") != areas_hash
     ):
         raise ValueError("Planning-area file is not registered in the active boundary lineage")
     area_doc = json.loads(areas_path.read_text(encoding="utf-8"))
-    if area_doc.get("type") != "FeatureCollection" or not isinstance(area_doc.get("features"), list):
+    if area_doc.get("type") != "FeatureCollection" or not isinstance(
+        area_doc.get("features"), list
+    ):
         raise ValueError("Planning areas must be a GeoJSON FeatureCollection")
     source_crs = area_meta.get("processing", {}).get("output_crs")
     if not isinstance(source_crs, str) or not source_crs:
@@ -349,25 +438,43 @@ def compile_worldcover_area_summary(
     with rasterio.open(raster_path) as raster:
         if raster.count != 1 or raster.crs is None or raster.crs.to_epsg() != 4326:
             raise ValueError("WorldCover clipped raster must have one band in EPSG:4326")
-        if abs(raster.transform.b) > 1e-12 or abs(raster.transform.d) > 1e-12 or raster.transform.a <= 0 or raster.transform.e >= 0:
+        if (
+            abs(raster.transform.b) > 1e-12
+            or abs(raster.transform.d) > 1e-12
+            or raster.transform.a <= 0
+            or raster.transform.e >= 0
+        ):
             raise ValueError("WorldCover area summaries require an unrotated north-up raster grid")
         for index, feature in enumerate(area_doc["features"]):
             props, geom_doc = feature.get("properties"), feature.get("geometry")
-            if not isinstance(props, dict) or not isinstance(props.get(area_id_field), (str, int)) or not isinstance(geom_doc, dict):
+            if (
+                not isinstance(props, dict)
+                or not isinstance(props.get(area_id_field), (str, int))
+                or not isinstance(geom_doc, dict)
+            ):
                 raise ValueError(f"Planning-area feature {index + 1} lacks its ID or geometry")
             area_id = str(props[area_id_field]).strip()
             if not area_id:
                 raise ValueError("Planning-area ID must not be empty")
             geometry = shape(geom_doc)
-            if geometry.is_empty or not geometry.is_valid or geometry.geom_type not in {"Polygon", "MultiPolygon"}:
+            if (
+                geometry.is_empty
+                or not geometry.is_valid
+                or geometry.geom_type not in {"Polygon", "MultiPolygon"}
+            ):
                 raise ValueError(f"Planning-area feature {index + 1} has invalid geometry")
             transformer = Transformer.from_crs(source_crs, raster.crs, always_xy=True)
             projected = transform_geometry(transformer.transform, geometry)
             try:
-                values, window_transform = raster_mask(raster, [mapping(projected)], crop=True, filled=False)
+                values, window_transform = raster_mask(
+                    raster, [mapping(projected)], crop=True, filled=False
+                )
                 inside = geometry_mask(
-                    [mapping(projected)], out_shape=values[0].shape,
-                    transform=window_transform, invert=True, all_touched=False,
+                    [mapping(projected)],
+                    out_shape=values[0].shape,
+                    transform=window_transform,
+                    invert=True,
+                    all_touched=False,
                 )
             except ValueError:
                 values = np.ma.masked_all((1, 0, 0), dtype=np.uint8)
@@ -375,7 +482,9 @@ def compile_worldcover_area_summary(
                 inside = np.zeros((0, 0), dtype=bool)
             data = np.asarray(values[0].data)
             nodata_mask = inside & np.ma.getmaskarray(values[0])
-            unsupported_mask = inside & ~np.ma.getmaskarray(values[0]) & ~np.isin(data, list(CLASS_LEGEND))
+            unsupported_mask = (
+                inside & ~np.ma.getmaskarray(values[0]) & ~np.isin(data, list(CLASS_LEGEND))
+            )
             valid = inside & ~np.ma.getmaskarray(values[0]) & np.isin(data, list(CLASS_LEGEND))
             class_areas: dict[str, float] = {str(code): 0.0 for code in CLASS_LEGEND}
             valid_area = 0.0
@@ -398,22 +507,33 @@ def compile_worldcover_area_summary(
                     class_areas[str(code)] += cell_area * int(np.count_nonzero(row_values == code))
                 valid_area += cell_area * len(row_values)
                 valid_pixel_count += len(row_values)
-            fractions = {code: (area / valid_area if valid_area else None) for code, area in class_areas.items()}
+            fractions = {
+                code: (area / valid_area if valid_area else None)
+                for code, area in class_areas.items()
+            }
             polygon_pixel_count = int(inside.sum())
             nodata_pixel_count = int(nodata_mask.sum())
             unsupported_pixel_count = int(unsupported_mask.sum())
-            output_records.append({
-                area_id_field: area_id,
-                "valid_classified_area_km2": valid_area / 1_000_000,
-                "class_area_km2": {code: area / 1_000_000 for code, area in class_areas.items()},
-                "class_fraction": fractions,
-                "valid_pixel_count": valid_pixel_count,
-                "nodata_pixel_count": nodata_pixel_count,
-                "unsupported_class_pixel_count": unsupported_pixel_count,
-                "polygon_pixel_count": polygon_pixel_count,
-                "valid_pixel_fraction": valid_pixel_count / polygon_pixel_count if polygon_pixel_count else None,
-                "status": "review_required" if valid_pixel_count else "no_valid_land_cover_pixels",
-            })
+            output_records.append(
+                {
+                    area_id_field: area_id,
+                    "valid_classified_area_km2": valid_area / 1_000_000,
+                    "class_area_km2": {
+                        code: area / 1_000_000 for code, area in class_areas.items()
+                    },
+                    "class_fraction": fractions,
+                    "valid_pixel_count": valid_pixel_count,
+                    "nodata_pixel_count": nodata_pixel_count,
+                    "unsupported_class_pixel_count": unsupported_pixel_count,
+                    "polygon_pixel_count": polygon_pixel_count,
+                    "valid_pixel_fraction": valid_pixel_count / polygon_pixel_count
+                    if polygon_pixel_count
+                    else None,
+                    "status": "review_required"
+                    if valid_pixel_count
+                    else "no_valid_land_cover_pixels",
+                }
+            )
     ids = [row[area_id_field] for row in output_records]
     if len(ids) != len(set(ids)):
         raise ValueError("Planning-area identifiers must be unique")
@@ -442,7 +562,8 @@ def compile_worldcover_area_summary(
             "fractions_denominator": "valid classified pixel area only",
             "missing_values": "excluded from class fractions; never coerced to a class",
         },
-        "limitations": raster_report.get("limitations", []) + [
+        "limitations": raster_report.get("limitations", [])
+        + [
             "Class proportions describe the ESA 2021 classification, not verified current ground conditions.",
             "Planning areas are provisional and are not confirmed NSO census wards.",
             "No local accuracy assessment or field validation has been completed.",
@@ -463,7 +584,12 @@ def _download_main() -> int:
     except (OSError, ValueError, urllib.error.URLError, json.JSONDecodeError) as error:
         print(f"WorldCover download failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({"success": True, "tile_count": len(result["tiles"]), "status": result["status"]}, indent=2))
+    print(
+        json.dumps(
+            {"success": True, "tile_count": len(result["tiles"]), "status": result["status"]},
+            indent=2,
+        )
+    )
     return 0
 
 
@@ -479,12 +605,18 @@ def _clip_main() -> int:
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"WorldCover clipping failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({"success": True, "status": result["status"], "output": str(args.output)}, indent=2))
+    print(
+        json.dumps(
+            {"success": True, "status": result["status"], "output": str(args.output)}, indent=2
+        )
+    )
     return 0
 
 
 def summary_main() -> int:
-    parser = argparse.ArgumentParser(description="Compile geodesic WorldCover class-area summaries.")
+    parser = argparse.ArgumentParser(
+        description="Compile geodesic WorldCover class-area summaries."
+    )
     parser.add_argument("--raster", required=True, type=Path)
     parser.add_argument("--raster-report", required=True, type=Path)
     parser.add_argument("--planning-areas", required=True, type=Path)
@@ -495,13 +627,23 @@ def summary_main() -> int:
     args = parser.parse_args()
     try:
         result = compile_worldcover_area_summary(
-            args.raster, args.raster_report, args.planning_areas, args.boundary,
-            args.output, area_id_field=args.area_id_field, force=args.force,
+            args.raster,
+            args.raster_report,
+            args.planning_areas,
+            args.boundary,
+            args.output,
+            area_id_field=args.area_id_field,
+            force=args.force,
         )
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"WorldCover summary failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({"success": True, "area_count": result["area_count"], "status": result["status"]}, indent=2))
+    print(
+        json.dumps(
+            {"success": True, "area_count": result["area_count"], "status": result["status"]},
+            indent=2,
+        )
+    )
     return 0
 
 

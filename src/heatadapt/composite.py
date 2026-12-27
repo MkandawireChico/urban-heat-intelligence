@@ -79,9 +79,7 @@ def median_composite(
                         "file": source_path.name,
                         "sha256": _sha256(source_path),
                         "acquired_at": dataset.tags().get("acquired_at", "not_recorded"),
-                        "source_scene_id": dataset.tags().get(
-                            "source_scene_id", "not_recorded"
-                        ),
+                        "source_scene_id": dataset.tags().get("source_scene_id", "not_recorded"),
                     }
                 )
 
@@ -121,13 +119,9 @@ def median_composite(
                 median = median_values.filled(OUTPUT_NODATA).astype(np.float32)
                 median[~accepted] = OUTPUT_NODATA
                 median_dst.write(median, 1, window=window)
-                median_dst.write_mask(
-                    accepted.astype(np.uint8) * 255, window=window
-                )
+                median_dst.write_mask(accepted.astype(np.uint8) * 255, window=window)
                 count_dst.write(counts, 1, window=window)
-                count_dst.write_mask(
-                    (counts > 0).astype(np.uint8) * 255, window=window
-                )
+                count_dst.write_mask((counts > 0).astype(np.uint8) * 255, window=window)
                 valid_values = median[accepted]
                 valid_pixels += int(accepted.sum())
                 insufficient_observation_pixels += int((~accepted).sum())
@@ -146,9 +140,7 @@ def median_composite(
                         else max(maximum_median, block_maximum)
                     )
 
-            provenance_json = json.dumps(
-                provenance, sort_keys=True, separators=(",", ":")
-            )
+            provenance_json = json.dumps(provenance, sort_keys=True, separators=(",", ":"))
             common_tags = {
                 **{
                     key: reference_band_tags[key]
@@ -185,15 +177,12 @@ def median_composite(
         "insufficient_observation_pixels": insufficient_observation_pixels,
         "zero_observation_pixels": zero_observation_pixels,
         "valid_fraction": valid_pixels / total_pixels if total_pixels else 0.0,
-        "minimum_median": (
-            minimum_median if minimum_median is not None else float("nan")
-        ),
-        "maximum_median": (
-            maximum_median if maximum_median is not None else float("nan")
-        ),
+        "minimum_median": (minimum_median if minimum_median is not None else float("nan")),
+        "maximum_median": (maximum_median if maximum_median is not None else float("nan")),
         "input_provenance": provenance,
         "processing_mode": "native_block_windows",
     }
+
 
 def _validate_source(dataset: Any, path: Path) -> None:
     if dataset.count != 1:
@@ -201,9 +190,7 @@ def _validate_source(dataset: Any, path: Path) -> None:
     if dataset.crs is None:
         raise ValueError(f"Input raster {path} must declare a CRS")
     if dataset.nodata is None:
-        raise ValueError(
-            f"Input raster {path} must declare nodata; do not infer missing values"
-        )
+        raise ValueError(f"Input raster {path} must declare nodata; do not infer missing values")
 
 
 def _read_valid(dataset: Any, window: Any) -> np.ma.MaskedArray:

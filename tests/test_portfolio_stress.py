@@ -18,15 +18,33 @@ def _base() -> dict[str, object]:
                 "maximum_budget_share_per_area": 0.7,
             },
             "candidates": [
-                {"option_id": "a", "area_id": "A", "lifecycle_cost": 40, "benefit_score": 0.8,
-                 "benefit_evidence_reference": "e:a", "feasibility_status": "feasible_for_review",
-                 "screening_status": "approved_for_portfolio_screening"},
-                {"option_id": "b", "area_id": "B", "lifecycle_cost": 40, "benefit_score": 0.7,
-                 "benefit_evidence_reference": "e:b", "feasibility_status": "feasible_for_review",
-                 "screening_status": "approved_for_portfolio_screening"},
-                {"option_id": "c", "area_id": "C", "lifecycle_cost": 30, "benefit_score": 0.6,
-                 "benefit_evidence_reference": "e:c", "feasibility_status": "feasible_for_review",
-                 "screening_status": "approved_for_portfolio_screening"},
+                {
+                    "option_id": "a",
+                    "area_id": "A",
+                    "lifecycle_cost": 40,
+                    "benefit_score": 0.8,
+                    "benefit_evidence_reference": "e:a",
+                    "feasibility_status": "feasible_for_review",
+                    "screening_status": "approved_for_portfolio_screening",
+                },
+                {
+                    "option_id": "b",
+                    "area_id": "B",
+                    "lifecycle_cost": 40,
+                    "benefit_score": 0.7,
+                    "benefit_evidence_reference": "e:b",
+                    "feasibility_status": "feasible_for_review",
+                    "screening_status": "approved_for_portfolio_screening",
+                },
+                {
+                    "option_id": "c",
+                    "area_id": "C",
+                    "lifecycle_cost": 30,
+                    "benefit_score": 0.6,
+                    "benefit_evidence_reference": "e:c",
+                    "feasibility_status": "feasible_for_review",
+                    "screening_status": "approved_for_portfolio_screening",
+                },
             ],
         },
         "scenarios": [
@@ -48,12 +66,9 @@ def test_stress_test_compares_declared_scenarios_and_recurrence() -> None:
 def test_feasibility_override_removes_candidate_from_eligible_set() -> None:
     result = stress_test_portfolios(_base())
     disrupted = next(
-        row for row in result["scenario_results"]
-        if row["scenario_id"] == "delivery_disruption"
+        row for row in result["scenario_results"] if row["scenario_id"] == "delivery_disruption"
     )
-    assert any(
-        item["option_id"] == "a" for item in disrupted["excluded_candidates"]
-    )
+    assert any(item["option_id"] == "a" for item in disrupted["excluded_candidates"])
 
 
 def test_benefit_factor_is_capped_and_cost_factor_changes_budget_fit() -> None:

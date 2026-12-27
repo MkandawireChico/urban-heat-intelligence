@@ -10,22 +10,35 @@ from rasterio.io import MemoryFile
 from rasterio.transform import Affine, from_origin
 from rasterio.warp import transform_geom
 
-from heatadapt.artifact_intake import compare_raster_grids, compare_raster_validity_support, inspect_artifact, validate_dataset_profile
-
 from heatadapt.api import app
+from heatadapt.artifact_intake import (
+    compare_raster_grids,
+    compare_raster_validity_support,
+    inspect_artifact,
+    validate_dataset_profile,
+)
 
 client = TestClient(app)
 
 
 def _tiny_geotiff_bytes(
-    *, resolution: float = 100.0, dtype: str = "float32", count: int = 1,
-    crs: str | None = "EPSG:32736", nodata: float = -9999.0, fill_value: float = 1.0,
+    *,
+    resolution: float = 100.0,
+    dtype: str = "float32",
+    count: int = 1,
+    crs: str | None = "EPSG:32736",
+    nodata: float = -9999.0,
+    fill_value: float = 1.0,
     rotation: float = 0.0,
 ) -> bytes:
     """Build a small in-memory GeoTIFF fixture for metadata-only intake tests."""
     profile = {
-        "driver": "GTiff", "width": 10, "height": 10, "count": count,
-        "dtype": dtype, "transform": Affine(resolution, rotation, 500000, 0, -resolution, 8000000),
+        "driver": "GTiff",
+        "width": 10,
+        "height": 10,
+        "count": count,
+        "dtype": dtype,
+        "transform": Affine(resolution, rotation, 500000, 0, -resolution, 8000000),
         "nodata": nodata,
     }
     if crs:
@@ -63,9 +76,7 @@ def test_database_health_endpoint_reports_connected_schema(monkeypatch) -> None:
     response = client.get("/health/database")
 
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "ok", "database": "connected", "schema": "uhi"
-    }
+    assert response.json() == {"status": "ok", "database": "connected", "schema": "uhi"}
 
 
 def test_database_health_endpoint_returns_safe_diagnostic(monkeypatch) -> None:
@@ -197,9 +208,9 @@ def test_integrated_dataset_malformed_json_is_422(monkeypatch, tmp_path) -> None
 def test_integrated_dataset_rejects_nonfinite_value(monkeypatch, tmp_path) -> None:
     path = tmp_path / "integrated.json"
     payload = json.loads(
-        __import__("pathlib").Path(
-            "data/processed/blantyre_26_area_integrated_dataset.json"
-        ).read_text()
+        __import__("pathlib")
+        .Path("data/processed/blantyre_26_area_integrated_dataset.json")
+        .read_text()
     )
     payload["records"][0]["worldpop_population_estimate_people"] = float("inf")
     path.write_text(json.dumps(payload), encoding="utf-8")
@@ -212,9 +223,9 @@ def test_integrated_dataset_rejects_nonfinite_value(monkeypatch, tmp_path) -> No
 def test_integrated_dataset_source_checksum_mismatch_is_409(monkeypatch, tmp_path) -> None:
     path = tmp_path / "integrated.json"
     payload = json.loads(
-        __import__("pathlib").Path(
-            "data/processed/blantyre_26_area_integrated_dataset.json"
-        ).read_text()
+        __import__("pathlib")
+        .Path("data/processed/blantyre_26_area_integrated_dataset.json")
+        .read_text()
     )
     payload["sources"]["worldpop"]["sha256"] = "0" * 64
     path.write_text(json.dumps(payload), encoding="utf-8")
@@ -227,9 +238,9 @@ def test_integrated_dataset_source_checksum_mismatch_is_409(monkeypatch, tmp_pat
 def test_integrated_dataset_json_csv_id_mismatch_is_422(monkeypatch, tmp_path) -> None:
     path = tmp_path / "integrated.json"
     payload = json.loads(
-        __import__("pathlib").Path(
-            "data/processed/blantyre_26_area_integrated_dataset.json"
-        ).read_text()
+        __import__("pathlib")
+        .Path("data/processed/blantyre_26_area_integrated_dataset.json")
+        .read_text()
     )
     csv_path = tmp_path / "integrated.csv"
     csv_path.write_text("ID_\nUNKNOWN\n", encoding="utf-8")
@@ -322,8 +333,7 @@ def test_boundary_endpoint_returns_only_structurally_validated_geojson(
         "properties": {"TA_NAME": "Test Ward"},
         "geometry": {
             "type": "Polygon",
-            "coordinates": [[[34.0, -15.7], [34.1, -15.7], [34.1, -15.8],
-                             [34.0, -15.7]]],
+            "coordinates": [[[34.0, -15.7], [34.1, -15.7], [34.1, -15.8], [34.0, -15.7]]],
         },
     }
     payload = {
@@ -417,12 +427,18 @@ def test_rank_sensitivity_endpoint_returns_user_defined_scenarios() -> None:
         ],
         "scenarios": {
             "heat-led": {
-                "heat": 0.6, "population": 0.1, "vulnerability": 0.1,
-                "feasibility": 0.1, "co_benefit": 0.1,
+                "heat": 0.6,
+                "population": 0.1,
+                "vulnerability": 0.1,
+                "feasibility": 0.1,
+                "co_benefit": 0.1,
             },
             "delivery-led": {
-                "heat": 0.1, "population": 0.1, "vulnerability": 0.1,
-                "feasibility": 0.6, "co_benefit": 0.1,
+                "heat": 0.1,
+                "population": 0.1,
+                "vulnerability": 0.1,
+                "feasibility": 0.6,
+                "co_benefit": 0.1,
             },
         },
         "maintenance_years": 4,
@@ -446,11 +462,26 @@ def test_rank_sensitivity_rejects_single_scenario() -> None:
     response = client.post(
         "/api/v1/scenarios/rank-sensitivity",
         json={
-            "planning_areas": [{"area_id": "a", "name": "A", "heat_exposure": 0.5,
-                                "population_exposure": 0.5, "social_vulnerability": 0.5}],
-            "options": [{"option_id": "o", "area_id": "a", "intervention_type": "shade",
-                         "capital_cost": 10, "annual_maintenance_cost": 1,
-                         "benefit_potential": 0.5, "feasibility": 0.5}],
+            "planning_areas": [
+                {
+                    "area_id": "a",
+                    "name": "A",
+                    "heat_exposure": 0.5,
+                    "population_exposure": 0.5,
+                    "social_vulnerability": 0.5,
+                }
+            ],
+            "options": [
+                {
+                    "option_id": "o",
+                    "area_id": "a",
+                    "intervention_type": "shade",
+                    "capital_cost": 10,
+                    "annual_maintenance_cost": 1,
+                    "benefit_potential": 0.5,
+                    "feasibility": 0.5,
+                }
+            ],
             "scenarios": {"only": {"heat": 1}},
         },
     )
@@ -461,11 +492,26 @@ def test_rank_sensitivity_rejects_unknown_planning_area() -> None:
     response = client.post(
         "/api/v1/scenarios/rank-sensitivity",
         json={
-            "planning_areas": [{"area_id": "a", "name": "A", "heat_exposure": 0.5,
-                                "population_exposure": 0.5, "social_vulnerability": 0.5}],
-            "options": [{"option_id": "o", "area_id": "missing", "intervention_type": "shade",
-                         "capital_cost": 10, "annual_maintenance_cost": 1,
-                         "benefit_potential": 0.5, "feasibility": 0.5}],
+            "planning_areas": [
+                {
+                    "area_id": "a",
+                    "name": "A",
+                    "heat_exposure": 0.5,
+                    "population_exposure": 0.5,
+                    "social_vulnerability": 0.5,
+                }
+            ],
+            "options": [
+                {
+                    "option_id": "o",
+                    "area_id": "missing",
+                    "intervention_type": "shade",
+                    "capital_cost": 10,
+                    "annual_maintenance_cost": 1,
+                    "benefit_potential": 0.5,
+                    "feasibility": 0.5,
+                }
+            ],
             "scenarios": {"first": {"heat": 1}, "second": {"vulnerability": 1}},
         },
     )
@@ -490,33 +536,37 @@ def test_evidence_register_validates_local_relevance_and_review_status(
 
     path = tmp_path / "evidence.json"
     path.write_text(
-        json.dumps({
-            "schema_version": "1.0.0",
-            "status": "evidence_register",
-            "notice": "Test register.",
-            "records": [{
-                "evidence_id": "study-001",
-                "title": "Illustrative study record",
-                "authors": ["Research Group"],
-                "publication_year": 2024,
-                "publisher": "Example publisher",
-                "source_url": "https://example.org/study",
-                "evidence_type": "observational",
-                "geography": "Example city",
-                "climate_context": "Tropical",
-                "spatial_temporal_scope": "City scale, 2020-2022",
-                "method_summary": "Cross-sectional analysis",
-                "population_or_setting": "Urban residents",
-                "findings_summary": "Example finding, not a real evidence claim.",
-                "limitations": ["Illustrative test data only"],
-                "relevance_to_blantyre": "uncertain",
-                "review_status": "screened",
-                "linked_decisions": ["heat indicator selection"],
-                "source_version": "Version 1",
-                "last_reviewed": None,
-                "reviewer_notes": "Test fixture.",
-            }],
-        }),
+        json.dumps(
+            {
+                "schema_version": "1.0.0",
+                "status": "evidence_register",
+                "notice": "Test register.",
+                "records": [
+                    {
+                        "evidence_id": "study-001",
+                        "title": "Illustrative study record",
+                        "authors": ["Research Group"],
+                        "publication_year": 2024,
+                        "publisher": "Example publisher",
+                        "source_url": "https://example.org/study",
+                        "evidence_type": "observational",
+                        "geography": "Example city",
+                        "climate_context": "Tropical",
+                        "spatial_temporal_scope": "City scale, 2020-2022",
+                        "method_summary": "Cross-sectional analysis",
+                        "population_or_setting": "Urban residents",
+                        "findings_summary": "Example finding, not a real evidence claim.",
+                        "limitations": ["Illustrative test data only"],
+                        "relevance_to_blantyre": "uncertain",
+                        "review_status": "screened",
+                        "linked_decisions": ["heat indicator selection"],
+                        "source_version": "Version 1",
+                        "last_reviewed": None,
+                        "reviewer_notes": "Test fixture.",
+                    }
+                ],
+            }
+        ),
         encoding="utf-8",
     )
     monkeypatch.setattr(api, "EVIDENCE_PATH", path)
@@ -581,8 +631,7 @@ def test_data_quality_endpoint_holds_crs_mismatch() -> None:
     payload = response.json()
     assert payload["decision_gate"] == "hold"
     crs_check = next(
-        item for item in payload["checks"]
-        if item["check_id"] == "coordinate_reference_system"
+        item for item in payload["checks"] if item["check_id"] == "coordinate_reference_system"
     )
     assert crs_check["status"] == "fail"
 
@@ -616,19 +665,30 @@ def _geojson_upload_form(dataset_id: str = "blantyre-wards-test") -> dict[str, s
 
 
 def _geojson_upload_bytes() -> bytes:
-    return json.dumps({
-        "type": "FeatureCollection",
-        "features": [{
-            "type": "Feature",
-            "id": "ward-001",
-            "properties": {"source_id": "ward-001", "ward_name": "Illustrative Ward"},
-            "geometry": {
-                "type": "Polygon",
-                "coordinates": [[[34.0, -15.7], [34.1, -15.7], [34.1, -15.8],
-                                 [34.0, -15.7], [34.0, -15.7]]],
-            },
-        }],
-    }).encode("utf-8")
+    return json.dumps(
+        {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "id": "ward-001",
+                    "properties": {"source_id": "ward-001", "ward_name": "Illustrative Ward"},
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [
+                            [
+                                [34.0, -15.7],
+                                [34.1, -15.7],
+                                [34.1, -15.8],
+                                [34.0, -15.7],
+                                [34.0, -15.7],
+                            ]
+                        ],
+                    },
+                }
+            ],
+        }
+    ).encode("utf-8")
 
 
 def test_geojson_intake_stores_file_and_provenance_without_promoting_catalogue(
@@ -688,9 +748,7 @@ def test_geojson_intake_rejects_invalid_geometry_and_unsafe_dataset_id(
     assert not (tmp_path / "outside.json").exists()
 
 
-def test_geojson_intake_rejects_duplicate_dataset_and_content(
-    monkeypatch, tmp_path
-) -> None:
+def test_geojson_intake_rejects_duplicate_dataset_and_content(monkeypatch, tmp_path) -> None:
     from heatadapt import api
 
     monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", tmp_path / "intake")
@@ -714,9 +772,7 @@ def test_geojson_intake_rejects_duplicate_dataset_and_content(
     assert duplicate_content.status_code == 409
 
 
-def test_geojson_intake_requires_https_source_and_geojson_extension(
-    monkeypatch, tmp_path
-) -> None:
+def test_geojson_intake_requires_https_source_and_geojson_extension(monkeypatch, tmp_path) -> None:
     from heatadapt import api
 
     monkeypatch.setattr(api, "INTAKE_STORAGE_PATH", tmp_path / "intake")
@@ -833,8 +889,6 @@ def test_unified_data_quality_api_rejects_duplicate_categories() -> None:
     assert response.status_code == 422
 
 
-
-
 def test_database_connection_classifies_operational_error_without_sqlstate() -> None:
     import psycopg
 
@@ -860,7 +914,6 @@ def test_database_connection_classifies_libpq_operational_messages_safely() -> N
     for message, expected in cases.items():
         error = psycopg.OperationalError(message)
         assert _database_error_reason(error) == expected
-
 
 
 def test_database_connection_classifies_programming_errors_safely() -> None:
@@ -912,22 +965,33 @@ def test_source_provenance_register_exposes_missing_lineage_without_inference() 
     assert all("source_sha256" in item["missing_fields"] for item in payload["items"])
 
 
-def test_source_provenance_reports_partial_records_and_missing_fields(monkeypatch, tmp_path) -> None:
+def test_source_provenance_reports_partial_records_and_missing_fields(
+    monkeypatch, tmp_path
+) -> None:
     manifest = tmp_path / "source_provenance.json"
-    manifest.write_text(json.dumps({
-        "schema_version": "1.0.0",
-        "records": [{
-            "dataset_id": "worldpop-population",
-            "source_version": "Global2 R2025A",
-            "validation_status": "not_started",
-        }],
-    }), encoding="utf-8")
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0.0",
+                "records": [
+                    {
+                        "dataset_id": "worldpop-population",
+                        "source_version": "Global2 R2025A",
+                        "validation_status": "not_started",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
 
     response = client.get("/api/v1/source-provenance")
 
     assert response.status_code == 200
-    item = next(row for row in response.json()["items"] if row["dataset_id"] == "worldpop-population")
+    item = next(
+        row for row in response.json()["items"] if row["dataset_id"] == "worldpop-population"
+    )
     assert item["provenance_status"] == "partial"
     assert item["source_version"] == "Global2 R2025A"
     assert "source_sha256" in item["missing_fields"]
@@ -937,27 +1001,36 @@ def test_source_provenance_reports_partial_records_and_missing_fields(monkeypatc
 def test_source_provenance_marks_fully_documented_record_complete(monkeypatch, tmp_path) -> None:
     manifest = tmp_path / "source_provenance.json"
     digest = "a" * 64
-    manifest.write_text(json.dumps({
-        "schema_version": "1.0.0",
-        "records": [{
-            "dataset_id": "worldpop-population",
-            "source_version": "Global2 R2025A",
-            "acquired_at": "2026-12-21T09:00:00+02:00",
-            "source_sha256": digest,
-            "artifact_reference": "data/intake/worldpop/blantyre.tif",
-            "validation_status": "passed",
-            "validation_report_sha256": "b" * 64,
-            "reviewed_at": "2026-12-21T10:00:00+02:00",
-            "reviewer": "Data reviewer",
-            "review_notes": "Checksum and raster metadata reviewed.",
-        }],
-    }), encoding="utf-8")
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0.0",
+                "records": [
+                    {
+                        "dataset_id": "worldpop-population",
+                        "source_version": "Global2 R2025A",
+                        "acquired_at": "2026-12-21T09:00:00+02:00",
+                        "source_sha256": digest,
+                        "artifact_reference": "data/intake/worldpop/blantyre.tif",
+                        "validation_status": "passed",
+                        "validation_report_sha256": "b" * 64,
+                        "reviewed_at": "2026-12-21T10:00:00+02:00",
+                        "reviewer": "Data reviewer",
+                        "review_notes": "Checksum and raster metadata reviewed.",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
 
     response = client.get("/api/v1/source-provenance")
 
     assert response.status_code == 200
-    item = next(row for row in response.json()["items"] if row["dataset_id"] == "worldpop-population")
+    item = next(
+        row for row in response.json()["items"] if row["dataset_id"] == "worldpop-population"
+    )
     assert item["provenance_status"] == "complete"
     assert item["missing_fields"] == []
     assert response.json()["complete_sources"] == 1
@@ -965,10 +1038,15 @@ def test_source_provenance_marks_fully_documented_record_complete(monkeypatch, t
 
 def test_source_provenance_rejects_unknown_dataset_ids(monkeypatch, tmp_path) -> None:
     manifest = tmp_path / "source_provenance.json"
-    manifest.write_text(json.dumps({
-        "schema_version": "1.0.0",
-        "records": [{"dataset_id": "unknown-source"}],
-    }), encoding="utf-8")
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0.0",
+                "records": [{"dataset_id": "unknown-source"}],
+            }
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
 
     response = client.get("/api/v1/source-provenance")
@@ -978,13 +1056,18 @@ def test_source_provenance_rejects_unknown_dataset_ids(monkeypatch, tmp_path) ->
 
 def test_source_provenance_rejects_duplicate_dataset_ids(monkeypatch, tmp_path) -> None:
     manifest = tmp_path / "source_provenance.json"
-    manifest.write_text(json.dumps({
-        "schema_version": "1.0.0",
-        "records": [
-            {"dataset_id": "worldpop-population"},
-            {"dataset_id": "worldpop-population"},
-        ],
-    }), encoding="utf-8")
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0.0",
+                "records": [
+                    {"dataset_id": "worldpop-population"},
+                    {"dataset_id": "worldpop-population"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
 
     response = client.get("/api/v1/source-provenance")
@@ -992,16 +1075,25 @@ def test_source_provenance_rejects_duplicate_dataset_ids(monkeypatch, tmp_path) 
     assert response.status_code == 422
 
 
-def test_source_provenance_requires_timezone_aware_timestamps_and_safe_paths(monkeypatch, tmp_path) -> None:
+def test_source_provenance_requires_timezone_aware_timestamps_and_safe_paths(
+    monkeypatch, tmp_path
+) -> None:
     manifest = tmp_path / "source_provenance.json"
-    manifest.write_text(json.dumps({
-        "schema_version": "1.0.0",
-        "records": [{
-            "dataset_id": "worldpop-population",
-            "acquired_at": "2026-12-21T09:00:00",
-            "artifact_reference": "../outside.tif",
-        }],
-    }), encoding="utf-8")
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0.0",
+                "records": [
+                    {
+                        "dataset_id": "worldpop-population",
+                        "acquired_at": "2026-12-21T09:00:00",
+                        "artifact_reference": "../outside.tif",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
 
     response = client.get("/api/v1/source-provenance")
@@ -1011,10 +1103,15 @@ def test_source_provenance_requires_timezone_aware_timestamps_and_safe_paths(mon
 
 def test_source_provenance_rejects_blank_metadata_values(monkeypatch, tmp_path) -> None:
     manifest = tmp_path / "source_provenance.json"
-    manifest.write_text(json.dumps({
-        "schema_version": "1.0.0",
-        "records": [{"dataset_id": "worldpop-population", "source_version": "   "}],
-    }), encoding="utf-8")
+    manifest.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0.0",
+                "records": [{"dataset_id": "worldpop-population", "source_version": "   "}],
+            }
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setattr("heatadapt.api.SOURCE_PROVENANCE_PATH", manifest)
 
     response = client.get("/api/v1/source-provenance")
@@ -1139,7 +1236,9 @@ def test_artifact_intake_rejects_non_tiff_raster_candidate(monkeypatch, tmp_path
     assert "TIFF" in response.json()["detail"]
 
 
-def test_worldpop_raster_profile_requires_release_grid_and_boundary_provenance(monkeypatch, tmp_path) -> None:
+def test_worldpop_raster_profile_requires_release_grid_and_boundary_provenance(
+    monkeypatch, tmp_path
+) -> None:
     _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
@@ -1160,7 +1259,13 @@ def test_worldpop_raster_profile_requires_release_grid_and_boundary_provenance(m
             "nodata_value": "-99999",
             "boundary_sha256": "a" * 64,
         },
-        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0, nodata=-99999.0), "image/tiff")},
+        files={
+            "file": (
+                "population.tif",
+                _tiny_geotiff_bytes(resolution=100.0, nodata=-99999.0),
+                "image/tiff",
+            )
+        },
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
@@ -1169,7 +1274,9 @@ def test_worldpop_raster_profile_requires_release_grid_and_boundary_provenance(m
     assert "CRS" in report["notice"]
 
 
-def test_worldpop_table_profile_flags_duplicate_ids_and_invalid_population(monkeypatch, tmp_path) -> None:
+def test_worldpop_table_profile_flags_duplicate_ids_and_invalid_population(
+    monkeypatch, tmp_path
+) -> None:
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
         "/api/v1/data-intake/artifacts",
@@ -1185,7 +1292,9 @@ def test_worldpop_table_profile_flags_duplicate_ids_and_invalid_population(monke
             "data_year": "2025",
             "population_type": "total population",
         },
-        files={"file": ("population.csv", b"area_id,population\nA,10\nA,-2\nB,unknown\n", "text/csv")},
+        files={
+            "file": ("population.csv", b"area_id,population\nA,10\nA,-2\nB,unknown\n", "text/csv")
+        },
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
@@ -1211,7 +1320,13 @@ def test_landsat_scene_profile_checks_scene_dates_and_cloud_cover(monkeypatch, t
             "source_product": "Landsat Collection 2 Level-2",
             "stac_collection": "landsat-c2-l2",
         },
-        files={"file": ("scenes.csv", b"item_id,acquired_at,cloud_cover_percent,platform,collection_id\nscene-1,not-a-date,120,Landsat 8,landsat-c2-l2\n", "text/csv")},
+        files={
+            "file": (
+                "scenes.csv",
+                b"item_id,acquired_at,cloud_cover_percent,platform,collection_id\nscene-1,not-a-date,120,Landsat 8,landsat-c2-l2\n",
+                "text/csv",
+            )
+        },
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
@@ -1221,7 +1336,9 @@ def test_landsat_scene_profile_checks_scene_dates_and_cloud_cover(monkeypatch, t
     assert "invalid_cloud_cover_percent" in failed
 
 
-def test_landsat_lst_raster_profile_accepts_complete_declarations_as_unverified(monkeypatch, tmp_path) -> None:
+def test_landsat_lst_raster_profile_accepts_complete_declarations_as_unverified(
+    monkeypatch, tmp_path
+) -> None:
     _install_test_boundary(monkeypatch, tmp_path, "b" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
@@ -1254,7 +1371,9 @@ def test_landsat_lst_raster_profile_accepts_complete_declarations_as_unverified(
     assert response.json()["catalogue_promoted"] is False
 
 
-def test_worldpop_table_profile_accepts_valid_rows_without_imputation(monkeypatch, tmp_path) -> None:
+def test_worldpop_table_profile_accepts_valid_rows_without_imputation(
+    monkeypatch, tmp_path
+) -> None:
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
         "/api/v1/data-intake/artifacts",
@@ -1278,7 +1397,9 @@ def test_worldpop_table_profile_accepts_valid_rows_without_imputation(monkeypatc
     assert all(item["status"] != "fail" for item in report["checks"])
 
 
-def test_sentinel2_ndvi_table_profile_checks_ranges_and_pixel_support(monkeypatch, tmp_path) -> None:
+def test_sentinel2_ndvi_table_profile_checks_ranges_and_pixel_support(
+    monkeypatch, tmp_path
+) -> None:
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
         "/api/v1/data-intake/artifacts",
@@ -1294,7 +1415,13 @@ def test_sentinel2_ndvi_table_profile_checks_ranges_and_pixel_support(monkeypatc
             "index_definition": "(B08-B04)/(B08+B04)",
             "cloud_mask_asset": "SCL",
         },
-        files={"file": ("ndvi.csv", b"planning_area_id,mean,median,p10,p90,valid_pixel_count,polygon_pixel_count,valid_fraction\nA,0.4,0.5,0.2,0.8,80,100,0.8\nB,1.4,0.5,0.2,0.8,80,100,0.8\n", "text/csv")},
+        files={
+            "file": (
+                "ndvi.csv",
+                b"planning_area_id,mean,median,p10,p90,valid_pixel_count,polygon_pixel_count,valid_fraction\nA,0.4,0.5,0.2,0.8,80,100,0.8\nB,1.4,0.5,0.2,0.8,80,100,0.8\n",
+                "text/csv",
+            )
+        },
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
@@ -1319,15 +1446,26 @@ def test_worldcover_class_table_profile_rejects_unknown_class_code(monkeypatch, 
             "classification_year": "2021",
             "worldcover_version": "v200",
         },
-        files={"file": ("worldcover.csv", b"planning_area_id,class_code,class_name,pixel_count,area_km2,area_fraction\nA,999,Unknown,100,1.2,0.5\n", "text/csv")},
+        files={
+            "file": (
+                "worldcover.csv",
+                b"planning_area_id,class_code,class_name,pixel_count,area_km2,area_fraction\nA,999,Unknown,100,1.2,0.5\n",
+                "text/csv",
+            )
+        },
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
     assert report["status"] == "hold"
-    assert any(item["check"] == "invalid_class_or_area_values" and item["status"] == "fail" for item in report["checks"])
+    assert any(
+        item["check"] == "invalid_class_or_area_values" and item["status"] == "fail"
+        for item in report["checks"]
+    )
 
 
-def test_worldcover_raster_profile_requires_historical_release_metadata(monkeypatch, tmp_path) -> None:
+def test_worldcover_raster_profile_requires_historical_release_metadata(
+    monkeypatch, tmp_path
+) -> None:
     _install_test_boundary(monkeypatch, tmp_path, "b" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
@@ -1348,7 +1486,13 @@ def test_worldcover_raster_profile_requires_historical_release_metadata(monkeypa
             "class_scheme": "ESA_WorldCover_11_class",
             "boundary_sha256": "b" * 64,
         },
-        files={"file": ("worldcover.tif", _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0, fill_value=10), "image/tiff")},
+        files={
+            "file": (
+                "worldcover.tif",
+                _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0, fill_value=10),
+                "image/tiff",
+            )
+        },
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
@@ -1381,7 +1525,9 @@ def test_geotiff_inspection_records_actual_raster_metadata() -> None:
     assert response.json()["inspection"]["pixel_values_inspected"] is False
 
 
-def test_worldpop_profile_holds_when_declared_resolution_disagrees_with_raster(monkeypatch, tmp_path) -> None:
+def test_worldpop_profile_holds_when_declared_resolution_disagrees_with_raster(
+    monkeypatch, tmp_path
+) -> None:
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
         "/api/v1/data-intake/artifacts",
@@ -1406,10 +1552,15 @@ def test_worldpop_profile_holds_when_declared_resolution_disagrees_with_raster(m
     assert response.status_code == 201
     report = response.json()["profile_report"]
     assert report["status"] == "hold"
-    assert any(item["check"] == "declared_spatial_resolution" and item["status"] == "fail" for item in report["checks"])
+    assert any(
+        item["check"] == "declared_spatial_resolution" and item["status"] == "fail"
+        for item in report["checks"]
+    )
 
 
-def test_worldpop_raster_profile_holds_for_missing_crs_and_multiple_bands(monkeypatch, tmp_path) -> None:
+def test_worldpop_raster_profile_holds_for_missing_crs_and_multiple_bands(
+    monkeypatch, tmp_path
+) -> None:
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
         "/api/v1/data-intake/artifacts",
@@ -1429,7 +1580,13 @@ def test_worldpop_raster_profile_holds_for_missing_crs_and_multiple_bands(monkey
             "nodata_value": "-9999",
             "boundary_sha256": "c" * 64,
         },
-        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0, count=2, crs=None), "image/tiff")},
+        files={
+            "file": (
+                "population.tif",
+                _tiny_geotiff_bytes(resolution=100.0, count=2, crs=None),
+                "image/tiff",
+            )
+        },
     )
     assert response.status_code == 201
     report = response.json()["profile_report"]
@@ -1442,33 +1599,52 @@ def test_worldpop_raster_profile_holds_for_missing_crs_and_multiple_bands(monkey
 def _boundary_geojson_for_test(*, overlaps: bool = True) -> dict:
     """Return a WGS84 polygon inside or outside the small fixture raster."""
     if overlaps:
-        coordinates = [[
-            [500010, 7999990], [500090, 7999990],
-            [500090, 7999910], [500010, 7999910], [500010, 7999990],
-        ]]
+        coordinates = [
+            [
+                [500010, 7999990],
+                [500090, 7999990],
+                [500090, 7999910],
+                [500010, 7999910],
+                [500010, 7999990],
+            ]
+        ]
     else:
-        coordinates = [[
-            [600000, 7999900], [600900, 7999900],
-            [600900, 7999100], [600000, 7999100], [600000, 7999900],
-        ]]
+        coordinates = [
+            [
+                [600000, 7999900],
+                [600900, 7999900],
+                [600900, 7999100],
+                [600000, 7999100],
+                [600000, 7999900],
+            ]
+        ]
     geometry = transform_geom(
-        "EPSG:32736", "EPSG:4326",
+        "EPSG:32736",
+        "EPSG:4326",
         {"type": "Polygon", "coordinates": coordinates},
     )
-    return {"type": "FeatureCollection", "features": [
-        {"type": "Feature", "properties": {"area_id": "test-area"}, "geometry": geometry}
-    ]}
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {"type": "Feature", "properties": {"area_id": "test-area"}, "geometry": geometry}
+        ],
+    }
 
 
 def test_raster_alignment_checks_active_boundary_checksum_and_overlap() -> None:
     raw = _tiny_geotiff_bytes(resolution=100.0)
     inspection = inspect_artifact(raw, ".tif")
     report = validate_dataset_profile(
-        raw, ".tif", "worldpop_population_raster",
+        raw,
+        ".tif",
+        "worldpop_population_raster",
         {
-            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
-            "spatial_resolution": "100m", "raster_variable": "population",
-            "units": "people_per_cell", "nodata_value": "-9999",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
             "boundary_sha256": "a" * 64,
         },
         inspection,
@@ -1484,11 +1660,16 @@ def test_raster_alignment_checks_active_boundary_checksum_and_overlap() -> None:
 def test_raster_alignment_holds_for_boundary_checksum_mismatch() -> None:
     raw = _tiny_geotiff_bytes(resolution=100.0)
     report = validate_dataset_profile(
-        raw, ".tif", "worldpop_population_raster",
+        raw,
+        ".tif",
+        "worldpop_population_raster",
         {
-            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
-            "spatial_resolution": "100m", "raster_variable": "population",
-            "units": "people_per_cell", "nodata_value": "-9999",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
             "boundary_sha256": "b" * 64,
         },
         inspect_artifact(raw, ".tif"),
@@ -1496,17 +1677,25 @@ def test_raster_alignment_holds_for_boundary_checksum_mismatch() -> None:
         active_boundary_sha256="a" * 64,
     )
     assert report["status"] == "hold"
-    assert any(item["check"] == "active_boundary_checksum" and item["status"] == "fail" for item in report["checks"])
+    assert any(
+        item["check"] == "active_boundary_checksum" and item["status"] == "fail"
+        for item in report["checks"]
+    )
 
 
 def test_raster_alignment_holds_when_boundary_is_outside_raster_extent() -> None:
     raw = _tiny_geotiff_bytes(resolution=100.0)
     report = validate_dataset_profile(
-        raw, ".tif", "worldpop_population_raster",
+        raw,
+        ".tif",
+        "worldpop_population_raster",
         {
-            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
-            "spatial_resolution": "100m", "raster_variable": "population",
-            "units": "people_per_cell", "nodata_value": "-9999",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
             "boundary_sha256": "a" * 64,
         },
         inspect_artifact(raw, ".tif"),
@@ -1514,7 +1703,10 @@ def test_raster_alignment_holds_when_boundary_is_outside_raster_extent() -> None
         active_boundary_sha256="a" * 64,
     )
     assert report["status"] == "hold"
-    assert any(item["check"] == "study_boundary_pixel_coverage" and item["status"] == "fail" for item in report["checks"])
+    assert any(
+        item["check"] == "study_boundary_pixel_coverage" and item["status"] == "fail"
+        for item in report["checks"]
+    )
 
 
 def _install_test_boundary(monkeypatch, tmp_path, checksum: str) -> None:
@@ -1526,24 +1718,42 @@ def _install_test_boundary(monkeypatch, tmp_path, checksum: str) -> None:
     monkeypatch.setattr("heatadapt.api.get_boundary_path", lambda: boundary_path)
     monkeypatch.setattr(
         "heatadapt.api._file_sha256",
-        lambda path: checksum if path == boundary_path else hashlib.sha256(path.read_bytes()).hexdigest(),
+        lambda path: (
+            checksum if path == boundary_path else hashlib.sha256(path.read_bytes()).hexdigest()
+        ),
     )
     from rasterio.warp import transform_geom
 
     small_boundary = transform_geom(
-        "EPSG:32736", "EPSG:4326",
-        {"type": "Polygon", "coordinates": [[
-            [500010, 7999910], [500090, 7999910],
-            [500090, 7999990], [500010, 7999990], [500010, 7999910],
-        ]]},
+        "EPSG:32736",
+        "EPSG:4326",
+        {
+            "type": "Polygon",
+            "coordinates": [
+                [
+                    [500010, 7999910],
+                    [500090, 7999910],
+                    [500090, 7999990],
+                    [500010, 7999990],
+                    [500010, 7999910],
+                ]
+            ],
+        },
     )
     monkeypatch.setattr(
         "heatadapt.api.get_boundary",
         lambda: SimpleNamespace(
             status="available",
-            geojson={"type": "FeatureCollection", "features": [
-                {"type": "Feature", "properties": {"area_id": "api-test-area"}, "geometry": small_boundary}
-            ]},
+            geojson={
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "properties": {"area_id": "api-test-area"},
+                        "geometry": small_boundary,
+                    }
+                ],
+            },
         ),
     )
 
@@ -1551,11 +1761,16 @@ def _install_test_boundary(monkeypatch, tmp_path, checksum: str) -> None:
 def test_raster_alignment_holds_for_rotated_pixel_grid() -> None:
     raw = _tiny_geotiff_bytes(resolution=100.0, rotation=5.0)
     report = validate_dataset_profile(
-        raw, ".tif", "worldpop_population_raster",
+        raw,
+        ".tif",
+        "worldpop_population_raster",
         {
-            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
-            "spatial_resolution": "100m", "raster_variable": "population",
-            "units": "people_per_cell", "nodata_value": "-9999",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
             "boundary_sha256": "a" * 64,
         },
         inspect_artifact(raw, ".tif"),
@@ -1563,7 +1778,10 @@ def test_raster_alignment_holds_for_rotated_pixel_grid() -> None:
         active_boundary_sha256="a" * 64,
     )
     assert report["status"] == "hold"
-    assert any(item["check"] == "north_up_square_pixel_grid" and item["status"] == "fail" for item in report["checks"])
+    assert any(
+        item["check"] == "north_up_square_pixel_grid" and item["status"] == "fail"
+        for item in report["checks"]
+    )
 
 
 def test_raster_alignment_holds_when_boundary_pixel_coverage_is_below_threshold() -> None:
@@ -1571,35 +1789,50 @@ def test_raster_alignment_holds_when_boundary_pixel_coverage_is_below_threshold(
     # The test boundary extends beyond the raster footprint while retaining overlap.
     partial = {
         "type": "FeatureCollection",
-        "features": [{
-            "type": "Feature",
-            "properties": {"area_id": "partial-area"},
-            "geometry": {
-                "type": "Polygon",
-                "coordinates": [[
-                    [499500, 7999900], [500900, 7999900],
-                    [500900, 7999100], [499500, 7999100], [499500, 7999900],
-                ]],
-            },
-        }],
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"area_id": "partial-area"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [
+                            [499500, 7999900],
+                            [500900, 7999900],
+                            [500900, 7999100],
+                            [499500, 7999100],
+                            [499500, 7999900],
+                        ]
+                    ],
+                },
+            }
+        ],
     }
     from rasterio.warp import transform_geom
+
     partial["features"][0]["geometry"] = transform_geom(
         "EPSG:32736", "EPSG:4326", partial["features"][0]["geometry"]
     )
     report = validate_dataset_profile(
-        raw, ".tif", "worldpop_population_raster",
+        raw,
+        ".tif",
+        "worldpop_population_raster",
         {
-            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
-            "spatial_resolution": "100m", "raster_variable": "population",
-            "units": "people_per_cell", "nodata_value": "-9999",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
             "boundary_sha256": "a" * 64,
         },
         inspect_artifact(raw, ".tif"),
         boundary_geojson=partial,
         active_boundary_sha256="a" * 64,
     )
-    check = next(item for item in report["checks"] if item["check"] == "study_boundary_pixel_coverage")
+    check = next(
+        item for item in report["checks"] if item["check"] == "study_boundary_pixel_coverage"
+    )
     assert check["status"] == "fail"
     assert check["observed"]["coverage_fraction"] < 0.99
 
@@ -1607,11 +1840,16 @@ def test_raster_alignment_holds_when_boundary_pixel_coverage_is_below_threshold(
 def test_worldpop_raster_pixel_screening_rejects_negative_population() -> None:
     raw = _tiny_geotiff_bytes(resolution=100.0, fill_value=-2.0)
     report = validate_dataset_profile(
-        raw, ".tif", "worldpop_population_raster",
+        raw,
+        ".tif",
+        "worldpop_population_raster",
         {
-            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
-            "spatial_resolution": "100m", "raster_variable": "population",
-            "units": "people_per_cell", "nodata_value": "-9999",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
             "boundary_sha256": "a" * 64,
         },
         inspect_artifact(raw, ".tif"),
@@ -1627,23 +1865,47 @@ def test_worldpop_raster_pixel_screening_rejects_negative_population() -> None:
 def test_ndvi_raster_pixel_screening_rejects_values_outside_unit_interval() -> None:
     raw = _tiny_geotiff_bytes(resolution=10.0, fill_value=1.2)
     from rasterio.warp import transform_geom
+
     ndvi_boundary_geometry = transform_geom(
-        "EPSG:32736", "EPSG:4326",
-        {"type": "Polygon", "coordinates": [[
-            [500010, 7999910], [500090, 7999910],
-            [500090, 7999990], [500010, 7999990], [500010, 7999910],
-        ]]},
-    )
-    ndvi_boundary = {"type": "FeatureCollection", "features": [
-        {"type": "Feature", "properties": {"area_id": "ndvi-area"}, "geometry": ndvi_boundary_geometry}
-    ]}
-    report = validate_dataset_profile(
-        raw, ".tif", "sentinel2_ndvi_raster",
+        "EPSG:32736",
+        "EPSG:4326",
         {
-            "source_product": "Sentinel-2", "scene_id": "scene-1",
-            "acquired_at": "2025-10-01", "raster_variable": "ndvi",
-            "red_asset": "B04", "nir_asset": "B08", "cloud_mask_asset": "SCL",
-            "index_definition": "(B08-B04)/(B08+B04)", "boundary_sha256": "a" * 64,
+            "type": "Polygon",
+            "coordinates": [
+                [
+                    [500010, 7999910],
+                    [500090, 7999910],
+                    [500090, 7999990],
+                    [500010, 7999990],
+                    [500010, 7999910],
+                ]
+            ],
+        },
+    )
+    ndvi_boundary = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"area_id": "ndvi-area"},
+                "geometry": ndvi_boundary_geometry,
+            }
+        ],
+    }
+    report = validate_dataset_profile(
+        raw,
+        ".tif",
+        "sentinel2_ndvi_raster",
+        {
+            "source_product": "Sentinel-2",
+            "scene_id": "scene-1",
+            "acquired_at": "2025-10-01",
+            "raster_variable": "ndvi",
+            "red_asset": "B04",
+            "nir_asset": "B08",
+            "cloud_mask_asset": "SCL",
+            "index_definition": "(B08-B04)/(B08+B04)",
+            "boundary_sha256": "a" * 64,
         },
         inspect_artifact(raw, ".tif"),
         boundary_geojson=ndvi_boundary,
@@ -1657,11 +1919,16 @@ def test_ndvi_raster_pixel_screening_rejects_values_outside_unit_interval() -> N
 def test_raster_pixel_screening_holds_when_all_boundary_pixels_are_nodata() -> None:
     raw = _tiny_geotiff_bytes(resolution=100.0, nodata=1.0, fill_value=1.0)
     report = validate_dataset_profile(
-        raw, ".tif", "worldpop_population_raster",
+        raw,
+        ".tif",
+        "worldpop_population_raster",
         {
-            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
-            "spatial_resolution": "100m", "raster_variable": "population",
-            "units": "people_per_cell", "nodata_value": "1",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "1",
             "boundary_sha256": "a" * 64,
         },
         inspect_artifact(raw, ".tif"),
@@ -1677,22 +1944,44 @@ def test_raster_pixel_screening_holds_when_all_boundary_pixels_are_nodata() -> N
 def test_worldcover_raster_pixel_screening_rejects_undocumented_class_code() -> None:
     raw = _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0, fill_value=999)
     from rasterio.warp import transform_geom
+
     class_boundary_geometry = transform_geom(
-        "EPSG:32736", "EPSG:4326",
-        {"type": "Polygon", "coordinates": [[
-            [500010, 7999910], [500090, 7999910],
-            [500090, 7999990], [500010, 7999990], [500010, 7999910],
-        ]]},
-    )
-    class_boundary = {"type": "FeatureCollection", "features": [
-        {"type": "Feature", "properties": {"area_id": "class-area"}, "geometry": class_boundary_geometry}
-    ]}
-    report = validate_dataset_profile(
-        raw, ".tif", "worldcover_class_raster",
+        "EPSG:32736",
+        "EPSG:4326",
         {
-            "source_product": "ESA WorldCover", "classification_year": "2021",
-            "worldcover_version": "v200", "spatial_resolution": "10m",
-            "raster_variable": "land_cover_class", "class_scheme": "ESA_WorldCover_11_class",
+            "type": "Polygon",
+            "coordinates": [
+                [
+                    [500010, 7999910],
+                    [500090, 7999910],
+                    [500090, 7999990],
+                    [500010, 7999990],
+                    [500010, 7999910],
+                ]
+            ],
+        },
+    )
+    class_boundary = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {"area_id": "class-area"},
+                "geometry": class_boundary_geometry,
+            }
+        ],
+    }
+    report = validate_dataset_profile(
+        raw,
+        ".tif",
+        "worldcover_class_raster",
+        {
+            "source_product": "ESA WorldCover",
+            "classification_year": "2021",
+            "worldcover_version": "v200",
+            "spatial_resolution": "10m",
+            "raster_variable": "land_cover_class",
+            "class_scheme": "ESA_WorldCover_11_class",
             "boundary_sha256": "a" * 64,
         },
         inspect_artifact(raw, ".tif"),
@@ -1704,14 +1993,15 @@ def test_worldcover_raster_pixel_screening_rejects_undocumented_class_code() -> 
     assert check["observed"]["invalid_pixel_count"] > 0
 
 
-
 def test_raster_grid_comparison_identifies_integer_pixel_origin_offset() -> None:
     candidate = {
-        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "crs": "EPSG:32736",
+        "resolution": [10.0, 10.0],
         "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
     }
     reference = {
-        "crs": "urn:ogc:def:crs:EPSG::32736", "resolution": [10.0, 10.0],
+        "crs": "urn:ogc:def:crs:EPSG::32736",
+        "resolution": [10.0, 10.0],
         "transform": [10.0, 0.0, 500100.0, 0.0, -10.0, 7999900.0],
     }
     report = compare_raster_grids(candidate, reference)
@@ -1722,11 +2012,13 @@ def test_raster_grid_comparison_identifies_integer_pixel_origin_offset() -> None
 
 def test_raster_grid_comparison_requires_resampling_for_different_resolution() -> None:
     candidate = {
-        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "crs": "EPSG:32736",
+        "resolution": [10.0, 10.0],
         "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
     }
     reference = {
-        "crs": "EPSG:32736", "resolution": [30.0, 30.0],
+        "crs": "EPSG:32736",
+        "resolution": [30.0, 30.0],
         "transform": [30.0, 0.0, 500000.0, 0.0, -30.0, 8000000.0],
     }
     report = compare_raster_grids(candidate, reference)
@@ -1736,11 +2028,13 @@ def test_raster_grid_comparison_requires_resampling_for_different_resolution() -
 
 def test_raster_grid_comparison_detects_fractional_pixel_origin_mismatch() -> None:
     candidate = {
-        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "crs": "EPSG:32736",
+        "resolution": [10.0, 10.0],
         "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
     }
     reference = {
-        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "crs": "EPSG:32736",
+        "resolution": [10.0, 10.0],
         "transform": [10.0, 0.0, 500005.0, 0.0, -10.0, 8000000.0],
     }
     report = compare_raster_grids(candidate, reference)
@@ -1750,11 +2044,13 @@ def test_raster_grid_comparison_detects_fractional_pixel_origin_mismatch() -> No
 
 def test_raster_grid_comparison_requires_reprojection_for_different_crs() -> None:
     candidate = {
-        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "crs": "EPSG:32736",
+        "resolution": [10.0, 10.0],
         "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
     }
     reference = {
-        "crs": "EPSG:4326", "resolution": [0.0001, 0.0001],
+        "crs": "EPSG:4326",
+        "resolution": [0.0001, 0.0001],
         "transform": [0.0001, 0.0, 35.0, 0.0, -0.0001, -15.0],
     }
     report = compare_raster_grids(candidate, reference)
@@ -1762,7 +2058,9 @@ def test_raster_grid_comparison_requires_reprojection_for_different_crs() -> Non
     assert report["grid_aligned"] is False
 
 
-def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monkeypatch, tmp_path) -> None:
+def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(
+    monkeypatch, tmp_path
+) -> None:
     _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     test_identities = {
@@ -1792,7 +2090,9 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
         token = authorization.removeprefix("Bearer ")
         return test_identities[token]
 
-    monkeypatch.setattr("heatadapt.api._supabase_identity_from_authorization", fake_supabase_identity)
+    monkeypatch.setattr(
+        "heatadapt.api._supabase_identity_from_authorization", fake_supabase_identity
+    )
     uploader_headers = {"Authorization": "Bearer uploader-session"}
     reviewer_headers = {"Authorization": "Bearer reviewer-session"}
     same_reviewer_approver_headers = {"Authorization": "Bearer same-reviewer-approver-session"}
@@ -1806,15 +2106,25 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     first = client.post(
         "/api/v1/data-intake/artifacts",
         data={
-            **common, "dataset_id": "grid-reference-worldpop",
+            **common,
+            "dataset_id": "grid-reference-worldpop",
             "intended_use": "Population screening",
             "profile": "worldpop_population_raster",
-            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
-            "spatial_resolution": "100m", "raster_variable": "population",
-            "units": "people_per_cell", "nodata_value": "-9999",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
             "boundary_sha256": "a" * 64,
         },
-        files={"file": ("population.tif", _tiny_geotiff_bytes(resolution=100.0, fill_value=2.0), "image/tiff")},
+        files={
+            "file": (
+                "population.tif",
+                _tiny_geotiff_bytes(resolution=100.0, fill_value=2.0),
+                "image/tiff",
+            )
+        },
         headers=uploader_headers,
     )
     assert first.status_code == 201
@@ -1822,16 +2132,27 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     second = client.post(
         "/api/v1/data-intake/artifacts",
         data={
-            **common, "dataset_id": "grid-candidate-ndvi",
+            **common,
+            "dataset_id": "grid-candidate-ndvi",
             "intended_use": "Vegetation indicator screening",
             "profile": "sentinel2_ndvi_raster",
-            "source_product": "Sentinel-2", "scene_id": "scene-grid-test",
-            "acquired_at": "2025-10-01", "raster_variable": "ndvi",
-            "red_asset": "B04", "nir_asset": "B08", "cloud_mask_asset": "SCL",
+            "source_product": "Sentinel-2",
+            "scene_id": "scene-grid-test",
+            "acquired_at": "2025-10-01",
+            "raster_variable": "ndvi",
+            "red_asset": "B04",
+            "nir_asset": "B08",
+            "cloud_mask_asset": "SCL",
             "index_definition": "(B08-B04)/(B08+B04)",
             "boundary_sha256": "a" * 64,
         },
-        files={"file": ("ndvi.tif", _tiny_geotiff_bytes(resolution=10.0, fill_value=0.25), "image/tiff")},
+        files={
+            "file": (
+                "ndvi.tif",
+                _tiny_geotiff_bytes(resolution=10.0, fill_value=0.25),
+                "image/tiff",
+            )
+        },
         headers=uploader_headers,
     )
     assert second.status_code == 201
@@ -1846,9 +2167,12 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     assert evidence["candidate"]["sha256"] == second.json()["sha256"]
     assert len(evidence["reference"]["sha256"]) == 64
     evidence_digest = evidence.pop("evidence_sha256")
-    assert evidence_digest == hashlib.sha256(
-        json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
+    assert (
+        evidence_digest
+        == hashlib.sha256(
+            json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+    )
 
     monkeypatch.setattr("heatadapt.api.ARTIFACT_REVIEW_PATH", tmp_path / "reviews")
     review_payload = {
@@ -1937,13 +2261,13 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(monke
     event = json.loads(event_path.read_text(encoding="utf-8"))
     event["reason"] = "tampered reviewer rationale"
     event_path.write_text(json.dumps(event), encoding="utf-8")
-    tampered_history = client.get(
-        "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews"
-    )
+    tampered_history = client.get("/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews")
     assert tampered_history.status_code == 409
 
 
-def test_artifact_grid_comparison_excludes_rasters_with_different_boundary_hash(monkeypatch, tmp_path) -> None:
+def test_artifact_grid_comparison_excludes_rasters_with_different_boundary_hash(
+    monkeypatch, tmp_path
+) -> None:
     _install_test_boundary(monkeypatch, tmp_path, "a" * 64)
     monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     common = {
@@ -1955,34 +2279,58 @@ def test_artifact_grid_comparison_excludes_rasters_with_different_boundary_hash(
     first = client.post(
         "/api/v1/data-intake/artifacts",
         data={
-            **common, "dataset_id": "boundary-a-raster",
+            **common,
+            "dataset_id": "boundary-a-raster",
             "intended_use": "Population screening",
             "profile": "worldpop_population_raster",
-            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
-            "spatial_resolution": "100m", "raster_variable": "population",
-            "units": "people_per_cell", "nodata_value": "-9999",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
             "boundary_sha256": "a" * 64,
         },
-        files={"file": ("population-a.tif", _tiny_geotiff_bytes(resolution=100.0, fill_value=3.0), "image/tiff")},
+        files={
+            "file": (
+                "population-a.tif",
+                _tiny_geotiff_bytes(resolution=100.0, fill_value=3.0),
+                "image/tiff",
+            )
+        },
     )
     assert first.status_code == 201
 
     monkeypatch.setattr(
         "heatadapt.api._file_sha256",
-        lambda path: "b" * 64 if path.name == "active-boundary.geojson" else hashlib.sha256(path.read_bytes()).hexdigest(),
+        lambda path: (
+            "b" * 64
+            if path.name == "active-boundary.geojson"
+            else hashlib.sha256(path.read_bytes()).hexdigest()
+        ),
     )
     second = client.post(
         "/api/v1/data-intake/artifacts",
         data={
-            **common, "dataset_id": "boundary-b-raster",
+            **common,
+            "dataset_id": "boundary-b-raster",
             "intended_use": "Population screening",
             "profile": "worldpop_population_raster",
-            "source_product": "WorldPop Global2 R2025A", "data_year": "2025",
-            "spatial_resolution": "100m", "raster_variable": "population",
-            "units": "people_per_cell", "nodata_value": "-9999",
+            "source_product": "WorldPop Global2 R2025A",
+            "data_year": "2025",
+            "spatial_resolution": "100m",
+            "raster_variable": "population",
+            "units": "people_per_cell",
+            "nodata_value": "-9999",
             "boundary_sha256": "b" * 64,
         },
-        files={"file": ("population-b.tif", _tiny_geotiff_bytes(resolution=100.0, fill_value=4.0), "image/tiff")},
+        files={
+            "file": (
+                "population-b.tif",
+                _tiny_geotiff_bytes(resolution=100.0, fill_value=4.0),
+                "image/tiff",
+            )
+        },
     )
     assert second.status_code == 201
     comparison = second.json()["grid_compatibility"]
@@ -1993,14 +2341,20 @@ def test_artifact_grid_comparison_excludes_rasters_with_different_boundary_hash(
 
 def test_raster_grid_comparison_reports_dimensions_and_extent_overlap() -> None:
     candidate = {
-        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "crs": "EPSG:32736",
+        "resolution": [10.0, 10.0],
         "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
-        "width": 100, "height": 80, "bounds": [500000.0, 7999200.0, 501000.0, 8000000.0],
+        "width": 100,
+        "height": 80,
+        "bounds": [500000.0, 7999200.0, 501000.0, 8000000.0],
     }
     reference = {
-        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "crs": "EPSG:32736",
+        "resolution": [10.0, 10.0],
         "transform": [10.0, 0.0, 500100.0, 0.0, -10.0, 7999900.0],
-        "width": 40, "height": 30, "bounds": [500100.0, 7999600.0, 500500.0, 7999900.0],
+        "width": 40,
+        "height": 30,
+        "bounds": [500100.0, 7999600.0, 500500.0, 7999900.0],
     }
     report = compare_raster_grids(candidate, reference)
     assert report["status"] == "grid_aligned"
@@ -2011,14 +2365,20 @@ def test_raster_grid_comparison_reports_dimensions_and_extent_overlap() -> None:
 
 def test_raster_grid_comparison_flags_aligned_but_disjoint_extents() -> None:
     candidate = {
-        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "crs": "EPSG:32736",
+        "resolution": [10.0, 10.0],
         "transform": [10.0, 0.0, 500000.0, 0.0, -10.0, 8000000.0],
-        "width": 10, "height": 10, "bounds": [500000.0, 7999900.0, 500100.0, 8000000.0],
+        "width": 10,
+        "height": 10,
+        "bounds": [500000.0, 7999900.0, 500100.0, 8000000.0],
     }
     reference = {
-        "crs": "EPSG:32736", "resolution": [10.0, 10.0],
+        "crs": "EPSG:32736",
+        "resolution": [10.0, 10.0],
         "transform": [10.0, 0.0, 501000.0, 0.0, -10.0, 7999000.0],
-        "width": 10, "height": 10, "bounds": [501000.0, 7998900.0, 501100.0, 7999000.0],
+        "width": 10,
+        "height": 10,
+        "bounds": [501000.0, 7998900.0, 501100.0, 7999000.0],
     }
     report = compare_raster_grids(candidate, reference)
     assert report["status"] == "grid_aligned_no_overlap"
@@ -2028,9 +2388,14 @@ def test_raster_grid_comparison_flags_aligned_but_disjoint_extents() -> None:
 
 def _masked_test_raster_bytes(values: np.ndarray, *, origin_x: float = 500000.0) -> bytes:
     profile = {
-        "driver": "GTiff", "width": int(values.shape[1]), "height": int(values.shape[0]),
-        "count": 1, "dtype": "float32", "crs": "EPSG:32736",
-        "transform": from_origin(origin_x, 8000000.0, 10.0, 10.0), "nodata": -9999.0,
+        "driver": "GTiff",
+        "width": int(values.shape[1]),
+        "height": int(values.shape[0]),
+        "count": 1,
+        "dtype": "float32",
+        "crs": "EPSG:32736",
+        "transform": from_origin(origin_x, 8000000.0, 10.0, 10.0),
+        "nodata": -9999.0,
     }
     with MemoryFile() as memory_file:
         with memory_file.open(**profile) as dataset:
@@ -2084,11 +2449,13 @@ def test_supabase_identity_uses_verified_app_metadata_not_user_metadata(monkeypa
             return False
 
         def read(self):
-            return json.dumps({
-                "id": "44444444-4444-4444-8444-444444444444",
-                "app_metadata": {"heatadapt_roles": ["artifact_reviewer"]},
-                "user_metadata": {"heatadapt_roles": ["artifact_approver"]},
-            }).encode("utf-8")
+            return json.dumps(
+                {
+                    "id": "44444444-4444-4444-8444-444444444444",
+                    "app_metadata": {"heatadapt_roles": ["artifact_reviewer"]},
+                    "user_metadata": {"heatadapt_roles": ["artifact_approver"]},
+                }
+            ).encode("utf-8")
 
     def fake_urlopen(request, timeout):
         captured["url"] = request.full_url
@@ -2110,8 +2477,9 @@ def test_supabase_identity_uses_verified_app_metadata_not_user_metadata(monkeypa
     assert captured["timeout"] == 8
 
 
-
-def test_reviewer_admin_role_assignment_preserves_metadata_and_records_audit(monkeypatch, tmp_path) -> None:
+def test_reviewer_admin_role_assignment_preserves_metadata_and_records_audit(
+    monkeypatch, tmp_path
+) -> None:
     from heatadapt import api as api_module
 
     target_id = "55555555-5555-4555-8555-555555555555"
@@ -2177,7 +2545,8 @@ def test_reviewer_admin_rejects_self_role_change(monkeypatch) -> None:
 
     subject = "77777777-7777-4777-8777-777777777777"
     monkeypatch.setattr(
-        api_module, "_require_platform_admin",
+        api_module,
+        "_require_platform_admin",
         lambda authorization: {"subject": subject, "roles": ["platform_admin"]},
     )
     response = client.put(
@@ -2206,20 +2575,30 @@ def test_reviewer_role_audit_detects_tampering(monkeypatch, tmp_path) -> None:
     from heatadapt import api as api_module
 
     monkeypatch.setattr(
-        api_module, "_require_platform_admin",
-        lambda authorization: {"subject": "88888888-8888-4888-8888-888888888888", "roles": ["platform_admin"]},
+        api_module,
+        "_require_platform_admin",
+        lambda authorization: {
+            "subject": "88888888-8888-4888-8888-888888888888",
+            "roles": ["platform_admin"],
+        },
     )
     audit_path = tmp_path / "reviewer_roles.jsonl"
-    audit_path.write_text(json.dumps({
-        "schema_version": "1.0",
-        "changed_at_utc": "2026-12-21T10:00:00+00:00",
-        "actor_subject": "88888888-8888-4888-8888-888888888888",
-        "target_subject": "99999999-9999-4999-8999-999999999999",
-        "previous_roles": [],
-        "new_roles": ["artifact_reviewer"],
-        "previous_event_sha256": None,
-        "event_sha256": "0" * 64,
-    }) + "\n", encoding="utf-8")
+    audit_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "changed_at_utc": "2026-12-21T10:00:00+00:00",
+                "actor_subject": "88888888-8888-4888-8888-888888888888",
+                "target_subject": "99999999-9999-4999-8999-999999999999",
+                "previous_roles": [],
+                "new_roles": ["artifact_reviewer"],
+                "previous_event_sha256": None,
+                "event_sha256": "0" * 64,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     monkeypatch.setattr(api_module, "ADMIN_ROLE_AUDIT_PATH", audit_path)
 
     response = client.get(
@@ -2229,7 +2608,6 @@ def test_reviewer_role_audit_detects_tampering(monkeypatch, tmp_path) -> None:
     assert response.status_code == 200
     assert response.json()["verified"] is False
     assert response.json()["invalid_event_version"] == 1
-
 
 
 def test_supabase_identity_recognizes_platform_admin_only_from_app_metadata(monkeypatch) -> None:
@@ -2246,11 +2624,13 @@ def test_supabase_identity_recognizes_platform_admin_only_from_app_metadata(monk
             return False
 
         def read(self):
-            return json.dumps({
-                "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-                "app_metadata": {"heatadapt_roles": ["platform_admin"]},
-                "user_metadata": {"heatadapt_roles": []},
-            }).encode("utf-8")
+            return json.dumps(
+                {
+                    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                    "app_metadata": {"heatadapt_roles": ["platform_admin"]},
+                    "user_metadata": {"heatadapt_roles": []},
+                }
+            ).encode("utf-8")
 
     monkeypatch.setattr("heatadapt.api.urlopen", lambda request, timeout: FakeResponse())
     identity = _supabase_identity_from_authorization("Bearer verified-admin-session")
@@ -2258,4 +2638,3 @@ def test_supabase_identity_recognizes_platform_admin_only_from_app_metadata(monk
         "subject": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         "roles": ["platform_admin"],
     }
-

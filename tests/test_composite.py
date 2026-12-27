@@ -98,9 +98,9 @@ def test_composite_records_input_checksums_and_uses_windowed_processing(tmp_path
     summary = median_composite([first, second], median, counts)
 
     assert summary["processing_mode"] == "native_block_windows"
-    assert summary["input_provenance"][0]["sha256"] == hashlib.sha256(
-        first.read_bytes()
-    ).hexdigest()
+    assert (
+        summary["input_provenance"][0]["sha256"] == hashlib.sha256(first.read_bytes()).hexdigest()
+    )
     assert summary["input_provenance"][1]["source_scene_id"] == "scene-two"
     with rasterio.open(median) as dataset:
         assert dataset.tags(1)["processing_mode"] == "native_block_windows"

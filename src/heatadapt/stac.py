@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
-import re
 from typing import Any
 
 from pystac_client import Client
@@ -116,9 +116,7 @@ def search_stac_scenes(
                 item_id=str(item.get("id", "")),
                 collection_id=item.get("collection"),
                 acquired_at=properties.get("datetime") or properties.get("start_datetime"),
-                cloud_cover_percent=(
-                    float(cloud_cover) if cloud_cover is not None else None
-                ),
+                cloud_cover_percent=(float(cloud_cover) if cloud_cover is not None else None),
                 platform=properties.get("platform"),
                 instruments=tuple(properties.get("instruments") or ()),
                 processing_level=(
@@ -127,9 +125,7 @@ def search_stac_scenes(
                     or infer_landsat_processing_level(str(item.get("id", "")))
                 ),
                 epsg=int(epsg_value) if epsg_value is not None else None,
-                ground_sample_distance_meters=(
-                    float(gsd_value) if gsd_value is not None else None
-                ),
+                ground_sample_distance_meters=(float(gsd_value) if gsd_value is not None else None),
                 bbox=tuple(item["bbox"]) if isinstance(item.get("bbox"), list) else None,
                 assets=asset_hrefs,
                 asset_metadata=asset_metadata,
@@ -197,9 +193,7 @@ def select_comparable_scenes(
         acquired = None
         if reason is None and scene.acquired_at:
             try:
-                acquired = datetime.fromisoformat(
-                    scene.acquired_at.replace("Z", "+00:00")
-                )
+                acquired = datetime.fromisoformat(scene.acquired_at.replace("Z", "+00:00"))
                 if acquired.tzinfo is None:
                     acquired = acquired.replace(tzinfo=UTC)
                 acquired = acquired.astimezone(UTC)
@@ -212,7 +206,12 @@ def select_comparable_scenes(
             reason = "missing_acquisition_timestamp"
         if reason is None and acquired is not None and not (start <= acquired.date() <= end):
             reason = "outside_date_window"
-        if reason is None and acquired is not None and months is not None and acquired.month not in months:
+        if (
+            reason is None
+            and acquired is not None
+            and months is not None
+            and acquired.month not in months
+        ):
             reason = "outside_target_months"
         cloud_cover = scene.cloud_cover_percent
         if reason is None and cloud_cover is None:

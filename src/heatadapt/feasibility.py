@@ -3,6 +3,7 @@
 The assessment records site-specific evidence supplied by an analyst. It does not
 infer local feasibility or estimate intervention benefits.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -59,7 +60,11 @@ def assess_intervention_feasibility(manifest: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(item, dict):
             raise FeasibilityAssessmentError("Each criterion must be an object")
         criterion_id = item.get("criterion_id")
-        if not isinstance(criterion_id, str) or criterion_id not in CRITERIA or criterion_id in by_id:
+        if (
+            not isinstance(criterion_id, str)
+            or criterion_id not in CRITERIA
+            or criterion_id in by_id
+        ):
             raise FeasibilityAssessmentError(f"Unknown or duplicate criterion: {criterion_id!r}")
         verdict = item.get("verdict")
         if not isinstance(verdict, str) or verdict not in VERDICTS:
@@ -83,13 +88,13 @@ def assess_intervention_feasibility(manifest: dict[str, Any]) -> dict[str, Any]:
     missing_criteria = sorted(CRITERIA - set(by_id))
     failed = sorted(key for key, value in by_id.items() if value["verdict"] == "failed")
     incomplete = sorted(
-        key for key in CRITERIA
+        key
+        for key in CRITERIA
         if key not in by_id or by_id[key]["verdict"] in {"partial", "unverified"}
     )
     if any(value["verdict"] == "not_applicable" for value in by_id.values()):
         incomplete.extend(
-            key for key, value in by_id.items()
-            if value["verdict"] == "not_applicable"
+            key for key, value in by_id.items() if value["verdict"] == "not_applicable"
         )
 
     raw_costs = manifest.get("lifecycle_costs")
@@ -97,31 +102,52 @@ def assess_intervention_feasibility(manifest: dict[str, Any]) -> dict[str, Any]:
         raise FeasibilityAssessmentError("lifecycle_costs must be an object")
     unknown_costs = set(raw_costs) - COST_CATEGORIES
     if unknown_costs:
-        raise FeasibilityAssessmentError(f"Unknown lifecycle cost categories: {sorted(unknown_costs)}")
+        raise FeasibilityAssessmentError(
+            f"Unknown lifecycle cost categories: {sorted(unknown_costs)}"
+        )
     costs: dict[str, float | None] = {}
     for category in sorted(COST_CATEGORIES):
         value = raw_costs.get(category)
         if value is None:
             costs[category] = None
             continue
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
-            raise FeasibilityAssessmentError(f"{category} must be a finite non-negative amount or null")
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value < 0
+        ):
+            raise FeasibilityAssessmentError(
+                f"{category} must be a finite non-negative amount or null"
+            )
         costs[category] = float(value)
 
-    required_costs = ("installation", "annual_maintenance", "water_and_operations",
-                      "staffing", "replacement", "land_and_access", "monitoring")
+    required_costs = (
+        "installation",
+        "annual_maintenance",
+        "water_and_operations",
+        "staffing",
+        "replacement",
+        "land_and_access",
+        "monitoring",
+    )
     missing_costs = [key for key in required_costs if costs[key] is None]
     known_total = (
         float(costs["installation"] or 0)
         + years * float(costs["annual_maintenance"] or 0)
         + float(costs["land_and_access"] or 0)
         + float(costs["replacement"] or 0)
-        + years * sum(float(costs[key] or 0) for key in (
-            "water_and_operations", "staffing", "monitoring"
-        ))
+        + years
+        * sum(float(costs[key] or 0) for key in ("water_and_operations", "staffing", "monitoring"))
     )
-    status = "not_feasible" if failed else (
-        "review_required" if missing_criteria or incomplete or missing_costs else "feasible_for_review"
+    status = (
+        "not_feasible"
+        if failed
+        else (
+            "review_required"
+            if missing_criteria or incomplete or missing_costs
+            else "feasible_for_review"
+        )
     )
     return {
         "record_type": "intervention_feasibility_assessment",
@@ -137,7 +163,9 @@ def assess_intervention_feasibility(manifest: dict[str, Any]) -> dict[str, Any]:
                 "criterion_id": key,
                 "verdict": by_id[key]["verdict"] if key in by_id else "unverified",
                 "rationale": by_id[key]["rationale"] if key in by_id else "No assessment supplied",
-                "evidence_reference": by_id[key].get("evidence_reference") if key in by_id else None,
+                "evidence_reference": by_id[key].get("evidence_reference")
+                if key in by_id
+                else None,
             }
             for key in sorted(CRITERIA)
         ],
@@ -184,7 +212,9 @@ def main(argv: list[str] | None = None) -> int:
         output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, FeasibilityAssessmentError) as error:
         parser.exit(1, f"Feasibility assessment failed: {error}\n")
-    print(json.dumps({"status": result["status"], "assessment_id": result["assessment_id"]}, indent=2))
+    print(
+        json.dumps({"status": result["status"], "assessment_id": result["assessment_id"]}, indent=2)
+    )
     return 0
 
 

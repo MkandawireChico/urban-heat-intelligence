@@ -50,8 +50,15 @@ def assess_analysis_readiness(
     """
     import geopandas as gpd  # type: ignore[import-untyped]
 
-    paths = [grid_path, boundary_path, population_path, population_sidecar_path,
-             lst_path, lst_sidecar_path, lst_coverage_path]
+    paths = [
+        grid_path,
+        boundary_path,
+        population_path,
+        population_sidecar_path,
+        lst_path,
+        lst_sidecar_path,
+        lst_coverage_path,
+    ]
     missing = [str(path) for path in paths if not Path(path).is_file()]
     if missing:
         raise FileNotFoundError(f"Required readiness inputs are missing: {missing}")
@@ -87,7 +94,11 @@ def assess_analysis_readiness(
         raise ValueError(f"Boundary ID field is missing: {id_field}")
     if areas[id_field].isna().any() or areas[id_field].astype(str).duplicated().any():
         raise ValueError("Boundary IDs must be non-null and unique")
-    if areas.geometry.isna().any() or areas.geometry.is_empty.any() or not areas.geometry.is_valid.all():
+    if (
+        areas.geometry.isna().any()
+        or areas.geometry.is_empty.any()
+        or not areas.geometry.is_valid.all()
+    ):
         raise ValueError("Boundary contains null, empty or invalid geometries")
     if not set(areas.geometry.geom_type.unique()).issubset({"Polygon", "MultiPolygon"}):
         raise ValueError("Boundary must contain Polygon or MultiPolygon features")
@@ -112,7 +123,10 @@ def assess_analysis_readiness(
         if population.tags(1).get("units") != "people_per_cell":
             raise ValueError("Population raster must declare units=people_per_cell")
         lst_tags = lst.tags(1)
-        if lst_tags.get("units") != "degrees_Celsius" or lst_tags.get("quantity") != "satellite_land_surface_temperature":
+        if (
+            lst_tags.get("units") != "degrees_Celsius"
+            or lst_tags.get("quantity") != "satellite_land_surface_temperature"
+        ):
             raise ValueError("LST raster must declare Celsius satellite surface temperature")
         if coverage.tags(1).get("units") != "fraction":
             raise ValueError("LST coverage raster must declare units=fraction")
@@ -129,15 +143,17 @@ def assess_analysis_readiness(
             except WindowError:
                 window = Window(0, 0, 0, 0)
             if window.width <= 0 or window.height <= 0:
-                reports.append({
-                    "area_id": str(area[id_field]),
-                    "status": "hold",
-                    "reason": "outside_analysis_grid",
-                    "grid_cells": 0,
-                    "population_valid_cells": 0,
-                    "lst_valid_cells": 0,
-                    "lst_mean_valid_fraction": None,
-                })
+                reports.append(
+                    {
+                        "area_id": str(area[id_field]),
+                        "status": "hold",
+                        "reason": "outside_analysis_grid",
+                        "grid_cells": 0,
+                        "population_valid_cells": 0,
+                        "lst_valid_cells": 0,
+                        "lst_mean_valid_fraction": None,
+                    }
+                )
                 continue
             shape = (int(window.height), int(window.width))
             inside = geometry_mask(
@@ -155,7 +171,9 @@ def assess_analysis_readiness(
             coverage_data = np.asarray(coverage_values.data, dtype=np.float64)
             pop_valid = inside & ~np.ma.getmaskarray(pop_values) & np.isfinite(pop_data)
             lst_valid = inside & ~np.ma.getmaskarray(lst_values) & np.isfinite(lst_data)
-            fraction_valid = inside & ~np.ma.getmaskarray(coverage_values) & np.isfinite(coverage_data)
+            fraction_valid = (
+                inside & ~np.ma.getmaskarray(coverage_values) & np.isfinite(coverage_data)
+            )
             fraction_valid &= (coverage_data > 0) & (coverage_data <= 1)
             cell_count = int(inside.sum())
             pop_count = int(pop_valid.sum())
@@ -166,26 +184,32 @@ def assess_analysis_readiness(
                 pop_count < cell_count or lst_count < cell_count or fraction_count < cell_count
             ):
                 status = "review_required"
-            reports.append({
-                "area_id": str(area[id_field]),
-                "status": status,
-                "grid_cells": cell_count,
-                "population_valid_cells": pop_count,
-                "population_valid_cell_fraction": pop_count / cell_count if cell_count else None,
-                "lst_valid_cells": lst_count,
-                "lst_valid_cell_fraction": lst_count / cell_count if cell_count else None,
-                "lst_cells_with_valid_source_support": fraction_count,
-                "mean_lst_source_valid_fraction": (
-                    float(coverage_data[fraction_valid].mean()) if fraction_count else None
-                ),
-                "zero_population_cells": int(np.count_nonzero(pop_valid & (pop_data == 0))),
-                "interpretation": "Cell-centre inclusion; support counts are not population coverage or representativeness.",
-            })
+            reports.append(
+                {
+                    "area_id": str(area[id_field]),
+                    "status": status,
+                    "grid_cells": cell_count,
+                    "population_valid_cells": pop_count,
+                    "population_valid_cell_fraction": pop_count / cell_count
+                    if cell_count
+                    else None,
+                    "lst_valid_cells": lst_count,
+                    "lst_valid_cell_fraction": lst_count / cell_count if cell_count else None,
+                    "lst_cells_with_valid_source_support": fraction_count,
+                    "mean_lst_source_valid_fraction": (
+                        float(coverage_data[fraction_valid].mean()) if fraction_count else None
+                    ),
+                    "zero_population_cells": int(np.count_nonzero(pop_valid & (pop_data == 0))),
+                    "interpretation": "Cell-centre inclusion; support counts are not population coverage or representativeness.",
+                }
+            )
 
         statuses = [item["status"] for item in reports]
         overall = (
-            "hold" if not statuses or all(status == "hold" for status in statuses)
-            else "review_required" if any(status != "ready_for_review" for status in statuses)
+            "hold"
+            if not statuses or all(status == "hold" for status in statuses)
+            else "review_required"
+            if any(status != "ready_for_review" for status in statuses)
             else "ready_for_review"
         )
         return {
@@ -201,7 +225,12 @@ def assess_analysis_readiness(
                 "width": grid.width,
                 "height": grid.height,
                 "transform": list(grid.transform)[:6],
-                "bounds": [grid.bounds.left, grid.bounds.bottom, grid.bounds.right, grid.bounds.top],
+                "bounds": [
+                    grid.bounds.left,
+                    grid.bounds.bottom,
+                    grid.bounds.right,
+                    grid.bounds.top,
+                ],
             },
             "exact_grid_compatibility": compatibility,
             "boundary_crs": str(areas.crs),
@@ -233,8 +262,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         result = assess_analysis_readiness(
-            args.grid, args.boundary, args.population, args.population_sidecar,
-            args.lst, args.lst_sidecar, args.lst_coverage, id_field=args.id_field,
+            args.grid,
+            args.boundary,
+            args.population,
+            args.population_sidecar,
+            args.lst,
+            args.lst_sidecar,
+            args.lst_coverage,
+            id_field=args.id_field,
         )
     except (OSError, ValueError, json.JSONDecodeError) as error:
         parser.exit(1, f"Analysis readiness assessment failed: {error}\n")

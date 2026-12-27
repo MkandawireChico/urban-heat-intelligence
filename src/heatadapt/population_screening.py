@@ -92,9 +92,7 @@ def run_population_weighted_lst_screening(
     report_path = Path(report_output_path)
 
     if not confirm_area_boundary_review:
-        raise ValueError(
-            "Explicit area-boundary review confirmation is required before screening"
-        )
+        raise ValueError("Explicit area-boundary review confirmation is required before screening")
     if (
         not math.isfinite(minimum_population_support_fraction)
         or not 0 < minimum_population_support_fraction <= 1
@@ -109,8 +107,12 @@ def run_population_weighted_lst_screening(
     output_paths = {csv_path.resolve(), report_path.resolve()}
     if len(output_paths) != 2 or output_paths.intersection(input_paths):
         raise ValueError("Output paths must be distinct from each other and all inputs")
-    if not all(path.is_file() for path in (population_path, lst_path, boundary_path, metadata_path)):
-        raise FileNotFoundError("Population, LST, boundary and population metadata files are required")
+    if not all(
+        path.is_file() for path in (population_path, lst_path, boundary_path, metadata_path)
+    ):
+        raise FileNotFoundError(
+            "Population, LST, boundary and population metadata files are required"
+        )
     if not force and any(path.exists() for path in (csv_path, report_path)):
         raise FileExistsError("Screening output exists. Pass --force to replace it.")
 
@@ -226,16 +228,21 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"Population-weighted LST screening failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "status": result["status"],
-        "area_count": result["area_count"],
-        "areas_meeting_support_threshold": result["areas_meeting_support_threshold"],
-        "areas_below_support_threshold": result["areas_below_support_threshold"],
-        "areas_not_assessable": result["areas_not_assessable"],
-        "csv_output": str(args.csv_output),
-        "report_output": str(args.report_output),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "status": result["status"],
+                "area_count": result["area_count"],
+                "areas_meeting_support_threshold": result["areas_meeting_support_threshold"],
+                "areas_below_support_threshold": result["areas_below_support_threshold"],
+                "areas_not_assessable": result["areas_not_assessable"],
+                "csv_output": str(args.csv_output),
+                "report_output": str(args.report_output),
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

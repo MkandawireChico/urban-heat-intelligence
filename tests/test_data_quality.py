@@ -86,7 +86,8 @@ def test_missing_quality_inputs_are_marked_not_assessed() -> None:
     assert all(
         item.status == "not_assessed"
         for item in result.checks
-        if item.check_id in {
+        if item.check_id
+        in {
             "temporal_coverage",
             "coordinate_reference_system",
             "feature_count",

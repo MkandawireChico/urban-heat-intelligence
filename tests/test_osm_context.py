@@ -13,35 +13,39 @@ from heatadapt import osm_context
 def _boundary(path: Path) -> Path:
     document = {
         "type": "FeatureCollection",
-        "features": [{
-            "type": "Feature",
-            "properties": {},
-            "geometry": {
-                "type": "Polygon",
-                "coordinates": [[
-                    [34.9, -15.8],
-                    [35.2, -15.8],
-                    [35.2, -15.5],
-                    [34.9, -15.5],
-                    [34.9, -15.8],
-                ]],
-            },
-        }],
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [
+                            [34.9, -15.8],
+                            [35.2, -15.8],
+                            [35.2, -15.5],
+                            [34.9, -15.5],
+                            [34.9, -15.8],
+                        ]
+                    ],
+                },
+            }
+        ],
     }
     path.write_text(json.dumps(document), encoding="utf-8")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     path.with_suffix(path.suffix + ".json").write_text(
-        json.dumps({
-            "status": (
-                "provisional_for_pipeline_development_and_initial_city_wide_screening"
-            ),
-            "source": {"layer": "MWI_BlantyreCity", "feature_count": 26},
-            "processing": {
-                "output_crs": "EPSG:4326",
-                "feature_count": 1,
-                "output_sha256": digest,
-            },
-        }),
+        json.dumps(
+            {
+                "status": ("provisional_for_pipeline_development_and_initial_city_wide_screening"),
+                "source": {"layer": "MWI_BlantyreCity", "feature_count": 26},
+                "processing": {
+                    "output_crs": "EPSG:4326",
+                    "feature_count": 1,
+                    "output_sha256": digest,
+                },
+            }
+        ),
         encoding="utf-8",
     )
     return path
@@ -263,18 +267,28 @@ def test_osm_context_rejects_non_https_endpoint(tmp_path: Path) -> None:
 
 
 def test_osm_geometry_rejects_invalid_coordinate_values() -> None:
-    assert osm_context._element_geometry({
-        "type": "node",
-        "id": 99,
-        "lon": 500,
-        "lat": -15.6,
-    }) is None
-    assert osm_context._element_geometry({
-        "type": "way",
-        "id": 100,
-        "tags": {"highway": "residential"},
-        "geometry": [
-            {"lon": 35.0, "lat": -15.6},
-            {"lon": float("nan"), "lat": -15.7},
-        ],
-    }) is None
+    assert (
+        osm_context._element_geometry(
+            {
+                "type": "node",
+                "id": 99,
+                "lon": 500,
+                "lat": -15.6,
+            }
+        )
+        is None
+    )
+    assert (
+        osm_context._element_geometry(
+            {
+                "type": "way",
+                "id": 100,
+                "tags": {"highway": "residential"},
+                "geometry": [
+                    {"lon": 35.0, "lat": -15.6},
+                    {"lon": float("nan"), "lat": -15.7},
+                ],
+            }
+        )
+        is None
+    )

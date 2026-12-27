@@ -6,8 +6,12 @@ from heatadapt.portfolio import PortfolioError, optimise_portfolios
 
 
 def _candidate(
-    option_id: str, area_id: str, cost: float, benefit: float,
-    *, feasibility: str = "feasible_for_review",
+    option_id: str,
+    area_id: str,
+    cost: float,
+    benefit: float,
+    *,
+    feasibility: str = "feasible_for_review",
     screening: str = "approved_for_portfolio_screening",
 ) -> dict[str, object]:
     return {
@@ -36,35 +40,45 @@ def _manifest(candidates: list[dict[str, object]]) -> dict[str, object]:
 
 
 def test_enumerates_budget_and_equity_constrained_portfolios() -> None:
-    result = optimise_portfolios([
-        _manifest([
-            _candidate("a1", "A", 40, 0.8),
-            _candidate("b1", "B", 40, 0.7),
-            _candidate("c1", "C", 30, 0.6),
-        ])
-    ][0])
+    result = optimise_portfolios(
+        [
+            _manifest(
+                [
+                    _candidate("a1", "A", 40, 0.8),
+                    _candidate("b1", "B", 40, 0.7),
+                    _candidate("c1", "C", 30, 0.6),
+                ]
+            )
+        ][0]
+    )
     assert result["status"] == "portfolios_available_for_review"
     assert result["feasible_portfolio_count"] == 3
     assert all(item["area_count"] >= 2 for item in result["pareto_frontier"])
 
 
 def test_excludes_unreviewed_and_failed_candidates() -> None:
-    result = optimise_portfolios(_manifest([
-        _candidate("a1", "A", 20, 0.8, screening="review_required"),
-        _candidate("b1", "B", 20, 0.7, feasibility="not_feasible"),
-        _candidate("c1", "C", 20, 0.6),
-        _candidate("d1", "D", 20, 0.5),
-    ]))
+    result = optimise_portfolios(
+        _manifest(
+            [
+                _candidate("a1", "A", 20, 0.8, screening="review_required"),
+                _candidate("b1", "B", 20, 0.7, feasibility="not_feasible"),
+                _candidate("c1", "C", 20, 0.6),
+                _candidate("d1", "D", 20, 0.5),
+            ]
+        )
+    )
     assert result["eligible_candidate_count"] == 2
     assert len(result["excluded_candidates"]) == 2
     assert result["feasible_portfolio_count"] == 1
 
 
 def test_rejects_area_budget_concentration() -> None:
-    manifest = _manifest([
-        _candidate("a1", "A", 70, 0.8),
-        _candidate("b1", "B", 30, 0.6),
-    ])
+    manifest = _manifest(
+        [
+            _candidate("a1", "A", 70, 0.8),
+            _candidate("b1", "B", 30, 0.6),
+        ]
+    )
     manifest["constraints"]["maximum_budget_share_per_area"] = 0.6
     result = optimise_portfolios(manifest)
     assert result["feasible_portfolio_count"] == 0
@@ -72,10 +86,12 @@ def test_rejects_area_budget_concentration() -> None:
 
 
 def test_rejects_duplicate_ids_and_bad_benefit() -> None:
-    duplicate = _manifest([
-        _candidate("same", "A", 10, 0.5),
-        _candidate("same", "B", 10, 0.6),
-    ])
+    duplicate = _manifest(
+        [
+            _candidate("same", "A", 10, 0.5),
+            _candidate("same", "B", 10, 0.6),
+        ]
+    )
     with pytest.raises(PortfolioError, match="unique"):
         optimise_portfolios(duplicate)
     bad = _manifest([_candidate("x", "A", 10, 1.2)])

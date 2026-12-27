@@ -1,4 +1,5 @@
 """Controlled CSV intake for intervention monitoring observations."""
+
 from __future__ import annotations
 
 import csv
@@ -17,14 +18,20 @@ class MonitoringImportError(ValueError):
 MAX_CSV_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 1000
 REQUIRED_COLUMNS = {
-    "plan_id", "indicator_id", "date", "value", "source_reference",
+    "plan_id",
+    "indicator_id",
+    "date",
+    "value",
+    "source_reference",
     "verification_method",
 }
 OPTIONAL_COLUMNS = {"notes"}
 
 
 def preview_monitoring_csv(
-    content: bytes, records: list[dict[str, Any]], as_of: date | None = None,
+    content: bytes,
+    records: list[dict[str, Any]],
+    as_of: date | None = None,
 ) -> dict[str, Any]:
     """Validate a CSV against current saved plans without changing observations."""
     if not content:
@@ -61,9 +68,8 @@ def preview_monitoring_csv(
         if row_number > MAX_ROWS + 1:
             raise MonitoringImportError(f"CSV exceeds the {MAX_ROWS}-row limit")
         if raw is None or (
-            not any(
-                (value or "").strip() for key, value in raw.items() if key is not None
-            ) and not raw.get(None)
+            not any((value or "").strip() for key, value in raw.items() if key is not None)
+            and not raw.get(None)
         ):
             continue
         row: dict[str, Any] = {"row_number": row_number, "status": "rejected", "errors": []}
@@ -81,8 +87,11 @@ def preview_monitoring_csv(
         indicator = None
         if record is not None:
             indicator = next(
-                (item for item in record["manifest"]["indicators"]
-                 if item["indicator_id"] == indicator_id),
+                (
+                    item
+                    for item in record["manifest"]["indicators"]
+                    if item["indicator_id"] == indicator_id
+                ),
                 None,
             )
         if not indicator_id:
@@ -122,16 +131,19 @@ def preview_monitoring_csv(
             seen.add(key)
             if any(item["date"] == parsed_date.isoformat() for item in indicator["observations"]):
                 row["errors"].append("an observation already exists for this indicator and date")
-        row.update({
-            "date": parsed_date.isoformat() if parsed_date else raw_date,
-            "value": value, "source_reference": source,
-            "verification_method": method, "notes": (raw.get("notes") or "").strip() or None,
-        })
+        row.update(
+            {
+                "date": parsed_date.isoformat() if parsed_date else raw_date,
+                "value": value,
+                "source_reference": source,
+                "verification_method": method,
+                "notes": (raw.get("notes") or "").strip() or None,
+            }
+        )
         if not row["errors"]:
             row["status"] = "valid"
         rows.append(row)
     nonblank_plan_ids = {value for value in plan_ids if value}
-    batch_plan_id = next(iter(nonblank_plan_ids)) if len(nonblank_plan_ids) == 1 else None
     if not rows:
         raise MonitoringImportError("CSV contains no observation rows")
     if len(nonblank_plan_ids) > 1:
@@ -152,16 +164,18 @@ def preview_monitoring_csv(
             )
             remaining = max(0, 500 - len(indicator["observations"]))
             if offered > remaining:
-                capacity_warnings.append({
-                    "indicator_id": indicator["indicator_id"],
-                    "indicator_name": indicator["name"],
-                    "remaining_capacity": remaining,
-                    "valid_rows_offered": offered,
-                    "message": (
-                        f"Select no more than {remaining} rows for this indicator "
-                        "to stay within the 500-observation limit."
-                    ),
-                })
+                capacity_warnings.append(
+                    {
+                        "indicator_id": indicator["indicator_id"],
+                        "indicator_name": indicator["name"],
+                        "remaining_capacity": remaining,
+                        "valid_rows_offered": offered,
+                        "message": (
+                            f"Select no more than {remaining} rows for this indicator "
+                            "to stay within the 500-observation limit."
+                        ),
+                    }
+                )
     return {
         "record_type": "monitoring_csv_import_preview",
         "status": "ready_for_review" if any(row["status"] == "valid" for row in rows) else "hold",
@@ -178,21 +192,22 @@ def preview_monitoring_csv(
             "Imported observations always enter as recorded_unverified.",
             "Import review does not constitute observation verification.",
             "The batch is limited to one existing monitoring plan.",
-            ("CSV source references and measurement values are operator-supplied and not "
-             "independently inspected."),
+            (
+                "CSV source references and measurement values are operator-supplied and not "
+                "independently inspected."
+            ),
         ],
     }
 
 
 def select_import_rows(
-    preview: dict[str, Any], selected_row_numbers: list[int],
+    preview: dict[str, Any],
+    selected_row_numbers: list[int],
 ) -> list[dict[str, Any]]:
     """Return selected valid rows, rejecting duplicates and invalid selections."""
     if not selected_row_numbers or len(set(selected_row_numbers)) != len(selected_row_numbers):
         raise MonitoringImportError("Select one or more unique CSV row numbers")
-    valid = {
-        row["row_number"]: row for row in preview["rows"] if row["status"] == "valid"
-    }
+    valid = {row["row_number"]: row for row in preview["rows"] if row["status"] == "valid"}
     unknown = set(selected_row_numbers) - set(valid)
     if unknown:
         raise MonitoringImportError(f"Selected rows are not valid: {sorted(unknown)}")

@@ -7,52 +7,72 @@ import sqlite3
 import zipfile
 
 import pytest
-
 from fastapi.testclient import TestClient
 
 import heatadapt.api as api_module
 from heatadapt.api import app
 from heatadapt.monitoring_export import (
-    MonitoringExportError, main, verify_monitoring_audit_export,
+    MonitoringExportError,
+    main,
+    verify_monitoring_audit_export,
 )
 from heatadapt.monitoring_store import record_monitoring_alert_review
 
 
 def _manifest(plan_id: str) -> dict:
     return {
-        "schema_version": "1.0", "plan_id": plan_id,
-        "intervention_id": "shade", "site_id": "site-01",
-        "decision_id": None, "feasibility_assessment_id": "feasibility-01",
-        "geography": "Blantyre, Malawi", "boundary_version": "provisional",
+        "schema_version": "1.0",
+        "plan_id": plan_id,
+        "intervention_id": "shade",
+        "site_id": "site-01",
+        "decision_id": None,
+        "feasibility_assessment_id": "feasibility-01",
+        "geography": "Blantyre, Malawi",
+        "boundary_version": "provisional",
         "evidence_references": [],
-        "indicators": [{
-            "indicator_id": "OUT-01", "indicator_type": "output",
-            "name": "Trees planted", "unit": "trees",
-            "measurement_method": "Count", "data_source": "Site register",
-            "collection_frequency": "Monthly", "responsible_party": "Implementer",
-            "target_direction": "higher",
-            "baseline": {"status": "unavailable", "date": None, "value": None,
-                         "source_reference": None},
-            "target": {"date": "2027-01-01", "value": 100, "rationale": "Plan"},
-            "observations": [{
-                "date": "2026-11-20", "value": 14,
-                "verification_status": "recorded_unverified",
-                "source_reference": "site-register:page-4",
-                "verification_method": "Initial transcription",
-            }],
-        }],
+        "indicators": [
+            {
+                "indicator_id": "OUT-01",
+                "indicator_type": "output",
+                "name": "Trees planted",
+                "unit": "trees",
+                "measurement_method": "Count",
+                "data_source": "Site register",
+                "collection_frequency": "Monthly",
+                "responsible_party": "Implementer",
+                "target_direction": "higher",
+                "baseline": {
+                    "status": "unavailable",
+                    "date": None,
+                    "value": None,
+                    "source_reference": None,
+                },
+                "target": {"date": "2027-01-01", "value": 100, "rationale": "Plan"},
+                "observations": [
+                    {
+                        "date": "2026-11-20",
+                        "value": 14,
+                        "verification_status": "recorded_unverified",
+                        "source_reference": "site-register:page-4",
+                        "verification_method": "Initial transcription",
+                    }
+                ],
+            }
+        ],
     }
 
 
 def test_monitoring_audit_export_contains_history_evidence_and_checksum_manifest(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "monitoring.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence"))
     client = TestClient(app)
     plan_id = "audit-export-plan"
     created = client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+        "/api/v1/monitoring-plans",
+        json={"manifest": _manifest(plan_id)},
     )
     assert created.status_code == 201
 
@@ -60,7 +80,11 @@ def test_monitoring_audit_export_contains_history_evidence_and_checksum_manifest
     uploaded = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("source.pdf", source, "application/pdf")},
-        data={"source_description": "Site register scan", "uploaded_by": "Field Officer", "expected_version": "1"},
+        data={
+            "source_description": "Site register scan",
+            "uploaded_by": "Field Officer",
+            "expected_version": "1",
+        },
     )
     assert uploaded.status_code == 201
     attachment = uploaded.json()
@@ -68,7 +92,8 @@ def test_monitoring_audit_export_contains_history_evidence_and_checksum_manifest
     reviewed = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/review",
         json={
-            "action": "accept", "reviewer": "Reviewer A",
+            "action": "accept",
+            "reviewer": "Reviewer A",
             "notes": "Compared with the signed register.",
             "expected_version": 1,
             "reviewed_attachment_ids": [attachment["attachment_id"]],
@@ -139,23 +164,31 @@ def test_monitoring_audit_export_returns_not_found_for_unknown_plan(tmp_path, mo
     assert response.status_code == 404
 
 
-
 def test_monitoring_audit_export_omits_checksum_mismatch_but_preserves_manifest(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "monitoring.sqlite3"))
     evidence_root = tmp_path / "evidence"
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
     client = TestClient(app)
     plan_id = "audit-export-corrupt"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     source = b"%PDF-1.7\nsource bytes"
     uploaded = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("source.pdf", source, "application/pdf")},
-        data={"source_description": "Site register", "uploaded_by": "Officer", "expected_version": "1"},
+        data={
+            "source_description": "Site register",
+            "uploaded_by": "Officer",
+            "expected_version": "1",
+        },
     )
     assert uploaded.status_code == 201
     digest = uploaded.json()["sha256"]
@@ -174,13 +207,15 @@ def test_monitoring_audit_export_omits_checksum_mismatch_but_preserves_manifest(
         assert report["attachment_integrity"]["checksum_failures"] == 1
         assert report["attachment_integrity"]["omitted_from_export"] == 1
 
+
 def test_verifier_checks_package_checksums_and_plan_history(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "verify-monitoring.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "verify-evidence"))
     client = TestClient(app)
     plan_id = "verify-package-plan"
     created = client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+        "/api/v1/monitoring-plans",
+        json={"manifest": _manifest(plan_id)},
     )
     assert created.status_code == 201
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
@@ -200,9 +235,13 @@ def test_verifier_rejects_changed_package_entry(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "verify-tamper-evidence"))
     client = TestClient(app)
     plan_id = "verify-tamper-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
     original = zipfile.ZipFile(io.BytesIO(response.content))
     archive_path = tmp_path / "tampered-audit.zip"
@@ -230,9 +269,13 @@ def test_verifier_cli_writes_report_without_overwriting(tmp_path, monkeypatch) -
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "cli-evidence"))
     client = TestClient(app)
     plan_id = "verify-cli-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
     archive_path = tmp_path / "cli-audit.zip"
     archive_path.write_bytes(response.content)
@@ -241,16 +284,22 @@ def test_verifier_cli_writes_report_without_overwriting(tmp_path, monkeypatch) -
     assert json.loads(report_path.read_text(encoding="utf-8"))["status"] == "verified"
     assert main([str(archive_path), "--output", str(report_path)]) == 1
 
+
 def test_verifier_separates_valid_package_checksums_from_broken_plan_history(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "verify-history.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "verify-history-evidence"))
     client = TestClient(app)
     plan_id = "verify-history-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
     source = zipfile.ZipFile(io.BytesIO(response.content))
     entries = {name: source.read(name) for name in source.namelist()}
@@ -291,19 +340,28 @@ def test_verifier_separates_valid_package_checksums_from_broken_plan_history(
     assert report["plan_history_chain_verified"] is False
     assert report["status"] == "review_required"
 
+
 def test_audit_export_omits_attachment_with_tampered_metadata(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "metadata-export.sqlite3"))
     evidence_root = tmp_path / "metadata-export-evidence"
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
     client = TestClient(app)
     plan_id = "metadata-export-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     uploaded = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("source.pdf", b"%PDF-1.7\nsource", "application/pdf")},
-        data={"source_description": "Original register", "uploaded_by": "Officer", "expected_version": "1"},
+        data={
+            "source_description": "Original register",
+            "uploaded_by": "Officer",
+            "expected_version": "1",
+        },
     )
     assert uploaded.status_code == 201
     attachment_id = uploaded.json()["attachment_id"]
@@ -325,17 +383,21 @@ def test_audit_export_omits_attachment_with_tampered_metadata(tmp_path, monkeypa
         assert report["attachment_integrity"]["omitted_from_export"] == 1
 
 
-
 def test_export_verifier_rejects_snapshot_id_mismatch_even_with_rebuilt_checksums(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "snapshot-verify.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "snapshot-verify-evidence"))
     client = TestClient(app)
     plan_id = "snapshot-verifier-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
     source = zipfile.ZipFile(io.BytesIO(response.content))
     entries = {name: source.read(name) for name in source.namelist()}
@@ -369,21 +431,26 @@ def test_export_verifier_rejects_snapshot_id_mismatch_even_with_rebuilt_checksum
         verify_monitoring_audit_export(tampered_path)
 
 
-
 def test_audit_export_snapshot_verifies_captured_alert_review_dispositions(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "alert-snapshot.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "alert-snapshot-evidence"))
     client = TestClient(app)
     plan_id = "alert-snapshot-export-plan"
     created = client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+        "/api/v1/monitoring-plans",
+        json={"manifest": _manifest(plan_id)},
     )
     assert created.status_code == 201
     record_monitoring_alert_review(
-        "alert-snapshot-01", plan_id, "OUT-01",
-        "action_required", "Reviewer A", "Follow-up is required.",
+        "alert-snapshot-01",
+        plan_id,
+        "OUT-01",
+        "action_required",
+        "Reviewer A",
+        "Follow-up is required.",
     )
 
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
@@ -403,28 +470,34 @@ def test_audit_export_snapshot_verifies_captured_alert_review_dispositions(
     assert verification["snapshot_id"] == response.headers["x-monitoring-snapshot-id"]
 
 
-
 def test_audit_export_uses_exact_bytes_captured_before_file_changes(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "captured-bytes.sqlite3"))
     evidence_root = tmp_path / "captured-bytes-evidence"
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(evidence_root))
     client = TestClient(app)
     plan_id = "captured-evidence-bytes-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     original_bytes = b"%PDF-1.7\noriginal evidence"
     upload = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("register.pdf", original_bytes, "application/pdf")},
-        data={"source_description": "Original register", "uploaded_by": "Officer", "expected_version": "1"},
+        data={
+            "source_description": "Original register",
+            "uploaded_by": "Officer",
+            "expected_version": "1",
+        },
     )
     assert upload.status_code == 201
-    object_path = (
-        evidence_root / "objects" / upload.json()["sha256"][:2] / upload.json()["sha256"]
-    )
+    object_path = evidence_root / "objects" / upload.json()["sha256"][:2] / upload.json()["sha256"]
     original_builder = api_module.build_monitoring_audit_export
     mutation_results = []
 
@@ -433,7 +506,9 @@ def test_audit_export_uses_exact_bytes_captured_before_file_changes(
         mutation_results.append(captured)
         object_path.write_bytes(b"%PDF-1.7\nchanged after capture")
         return original_builder(
-            plan_id_arg, snapshot=snapshot, evidence_snapshot=evidence_snapshot,
+            plan_id_arg,
+            snapshot=snapshot,
+            evidence_snapshot=evidence_snapshot,
         )
 
     monkeypatch.setattr(api_module, "build_monitoring_audit_export", mutate_after_capture)
@@ -454,22 +529,31 @@ def test_audit_export_uses_exact_bytes_captured_before_file_changes(
 
 
 def test_new_attachment_changes_evidence_and_combined_report_snapshot_ids(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "evidence-identity.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence-identity-store"))
     client = TestClient(app)
     plan_id = "evidence-snapshot-identity-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     first = client.get(
         f"/api/v1/monitoring-plans/{plan_id}/report-consistency",
     ).json()
     upload = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("register.pdf", b"%PDF-1.7\nregister", "application/pdf")},
-        data={"source_description": "Original register", "uploaded_by": "Officer", "expected_version": "1"},
+        data={
+            "source_description": "Original register",
+            "uploaded_by": "Officer",
+            "expected_version": "1",
+        },
     )
     assert upload.status_code == 201
     second = client.get(
@@ -480,21 +564,31 @@ def test_new_attachment_changes_evidence_and_combined_report_snapshot_ids(
     assert second["report_snapshot_id"] != first["report_snapshot_id"]
 
 
-
 def test_export_verifier_rejects_evidence_inventory_tampering_after_package_rehash(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
-    monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "evidence-inventory-verify.sqlite3"))
+    monkeypatch.setenv(
+        "HEATADAPT_MONITORING_DB", str(tmp_path / "evidence-inventory-verify.sqlite3")
+    )
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "evidence-inventory-verify-store"))
     client = TestClient(app)
     plan_id = "evidence-inventory-tamper-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     upload = client.post(
         f"/api/v1/monitoring-plans/{plan_id}/observations/OUT-01/2026-11-20/evidence",
         files={"file": ("register.pdf", b"%PDF-1.7\nregister", "application/pdf")},
-        data={"source_description": "Original register", "uploaded_by": "Officer", "expected_version": "1"},
+        data={
+            "source_description": "Original register",
+            "uploaded_by": "Officer",
+            "expected_version": "1",
+        },
     )
     assert upload.status_code == 201
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
@@ -531,26 +625,33 @@ def test_export_verifier_rejects_evidence_inventory_tampering_after_package_reha
         for name, content in entries.items():
             archive.writestr(name, content)
 
-    with pytest.raises(MonitoringExportError, match="evidence or combined report snapshot identity"):
+    with pytest.raises(
+        MonitoringExportError, match="evidence or combined report snapshot identity"
+    ):
         verify_monitoring_audit_export(tampered_path)
 
 
 def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     database = tmp_path / "import-batch-export.sqlite3"
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(database))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "import-batch-evidence"))
     client = TestClient(app)
     plan_id = "import-batch-snapshot-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
 
     csv_content = (
         "plan_id,indicator_id,date,value,source_reference,verification_method,notes\n"
         f"{plan_id},OUT-01,2026-11-21,18,site-register:page-5,Field count,Imported row\n"
-    ).encode("utf-8")
+    ).encode()
     preview_response = client.post(
         "/api/v1/monitoring-imports/preview",
         files={"file": ("observations.csv", csv_content, "text/csv")},
@@ -589,8 +690,12 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
         (batch_id, plan_id, csv_sha256, preview_json, status, created_at, expires_at)
         VALUES (?, ?, ?, ?, 'ready_for_review', ?, ?)""",
         (
-            "batch-other-plan", "unrelated-plan", other_digest, json.dumps(other_preview),
-            "2026-11-25T12:00:00+00:00", "2026-12-25T12:00:00+00:00",
+            "batch-other-plan",
+            "unrelated-plan",
+            other_digest,
+            json.dumps(other_preview),
+            "2026-11-25T12:00:00+00:00",
+            "2026-12-25T12:00:00+00:00",
         ),
     )
     connection.commit()
@@ -648,18 +753,27 @@ def test_audit_export_captures_only_plan_import_batches_and_verifies_snapshot(
 
 
 def test_export_verifier_rejects_alert_review_tampering_after_package_rehash(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "alert-review-tamper.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "alert-review-tamper-evidence"))
     client = TestClient(app)
     plan_id = "alert-review-tamper-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     record_monitoring_alert_review(
-        "alert-tamper-01", plan_id, "OUT-01",
-        "reviewed", "Reviewer", "Checked source records.",
+        "alert-tamper-01",
+        plan_id,
+        "OUT-01",
+        "reviewed",
+        "Reviewer",
+        "Checked source records.",
     )
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
     assert response.status_code == 200
@@ -700,15 +814,20 @@ def test_export_verifier_rejects_alert_review_tampering_after_package_rehash(
 
 
 def test_export_verifier_rejects_commit_receipt_not_linked_to_history_even_after_rehash(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "receipt-history.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "receipt-history-evidence"))
     client = TestClient(app)
     plan_id = "receipt-history-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     csv_content = (
         "plan_id,indicator_id,date,value,source_reference,verification_method\n"
         f"{plan_id},OUT-01,2026-11-21,18,site-register:page-5,Field count\n"
@@ -720,8 +839,10 @@ def test_export_verifier_rejects_commit_receipt_not_linked_to_history_even_after
     committed = client.post(
         f"/api/v1/monitoring-imports/{preview['batch_id']}/commit",
         json={
-            "expected_version": 1, "selected_row_numbers": [2],
-            "reviewer": "Reviewer", "approval_note": "Approved.",
+            "expected_version": 1,
+            "selected_row_numbers": [2],
+            "reviewer": "Reviewer",
+            "approval_note": "Approved.",
         },
     )
     assert committed.status_code == 200
@@ -749,7 +870,10 @@ def test_export_verifier_rejects_commit_receipt_not_linked_to_history_even_after
     }
     export_manifest["snapshot_id"] = hashlib.sha256(
         json.dumps(
-            snapshot_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            snapshot_payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
         ).encode("utf-8")
     ).hexdigest()
     checksums = {
@@ -785,17 +909,23 @@ def test_audit_export_preserves_expired_pending_import_state(tmp_path, monkeypat
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "expired-import-evidence"))
     client = TestClient(app)
     plan_id = "expired-export-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     preview = client.post(
         "/api/v1/monitoring-imports/preview",
-        files={"file": (
-            "expired.csv",
-            "plan_id,indicator_id,date,value,source_reference,verification_method\n"
-            f"{plan_id},OUT-01,2026-11-22,9,register,Count\n",
-            "text/csv",
-        )},
+        files={
+            "file": (
+                "expired.csv",
+                "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+                f"{plan_id},OUT-01,2026-11-22,9,register,Count\n",
+                "text/csv",
+            )
+        },
     ).json()
     batch_id = preview["batch_id"]
     connection = sqlite3.connect(database)
@@ -824,19 +954,25 @@ def test_audit_export_preserves_cancelled_import_reason_and_verifies(tmp_path, m
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "cancelled-import-evidence"))
     client = TestClient(app)
     plan_id = "cancelled-export-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     preview_response = client.post(
         "/api/v1/monitoring-imports/preview",
-        files={"file": (
-            "cancelled.csv",
-            (
-                "plan_id,indicator_id,date,value,source_reference,verification_method\n"
-                f"{plan_id},OUT-01,2026-11-22,11,register,Field count\n"
-            ).encode("utf-8"),
-            "text/csv",
-        )},
+        files={
+            "file": (
+                "cancelled.csv",
+                (
+                    "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+                    f"{plan_id},OUT-01,2026-11-22,11,register,Field count\n"
+                ).encode(),
+                "text/csv",
+            )
+        },
     )
     assert preview_response.status_code == 200
     batch_id = preview_response.json()["batch_id"]
@@ -861,26 +997,31 @@ def test_audit_export_preserves_cancelled_import_reason_and_verifies(tmp_path, m
     assert verified["import_batches_checked"] == 1
 
 
-def test_audit_export_marks_pending_preview_superseded_after_plan_revision(tmp_path, monkeypatch) -> None:
+def test_audit_export_marks_pending_preview_superseded_after_plan_revision(
+    tmp_path, monkeypatch
+) -> None:
     database = tmp_path / "superseded-import-export.sqlite3"
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(database))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "superseded-import-evidence"))
     client = TestClient(app)
     plan_id = "superseded-export-plan"
     created = client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
+        "/api/v1/monitoring-plans",
+        json={"manifest": _manifest(plan_id)},
     )
     assert created.status_code == 201
     preview_response = client.post(
         "/api/v1/monitoring-imports/preview",
-        files={"file": (
-            "stale.csv",
-            (
-                "plan_id,indicator_id,date,value,source_reference,verification_method\n"
-                f"{plan_id},OUT-01,2026-11-22,13,register,Field count\n"
-            ).encode("utf-8"),
-            "text/csv",
-        )},
+        files={
+            "file": (
+                "stale.csv",
+                (
+                    "plan_id,indicator_id,date,value,source_reference,verification_method\n"
+                    f"{plan_id},OUT-01,2026-11-22,13,register,Field count\n"
+                ).encode(),
+                "text/csv",
+            )
+        },
     )
     assert preview_response.status_code == 200
     batch_id = preview_response.json()["batch_id"]
@@ -905,7 +1046,6 @@ def test_audit_export_marks_pending_preview_superseded_after_plan_revision(tmp_p
     assert verified["status"] == "verified"
 
 
-
 def _exported_correction_history(review_reviewer: str) -> tuple[list[dict], dict, dict]:
     from heatadapt.monitoring_store import _canonical, _hash_event
 
@@ -918,28 +1058,41 @@ def _exported_correction_history(review_reviewer: str) -> tuple[list[dict], dict
         "transcription_reconciled": True,
     }
     original = {
-        "date": "2026-11-20", "value": 12.0,
-        "source_reference": "source-a", "verification_method": "manual",
-        "verification_status": "recorded_unverified", "reviewed_attachments": [],
+        "date": "2026-11-20",
+        "value": 12.0,
+        "source_reference": "source-a",
+        "verification_method": "manual",
+        "verification_status": "recorded_unverified",
+        "reviewed_attachments": [],
     }
     correction = {
-        "previous_value": 12.0, "corrected_value": 13.0,
-        "previous_source_reference": "source-a", "corrected_source_reference": "source-b",
-        "previous_verification_method": "manual", "corrected_method": "calibrated",
+        "previous_value": 12.0,
+        "corrected_value": 13.0,
+        "previous_source_reference": "source-a",
+        "corrected_source_reference": "source-b",
+        "previous_verification_method": "manual",
+        "corrected_method": "calibrated",
         "corrected_by": "Correction Reviewer",
         "corrected_at": "2026-11-24T10:00:00+00:00",
-        "reason": "Corrected transcription", "previous_verification_status": "recorded_unverified",
-        "review_checklist": checklist, "previous_reviewed_attachments": [],
+        "reason": "Corrected transcription",
+        "previous_verification_status": "recorded_unverified",
+        "review_checklist": checklist,
+        "previous_reviewed_attachments": [],
     }
     corrected = {
-        **original, "value": 13.0, "source_reference": "source-b",
-        "verification_method": "calibrated", "reviewed_by": "Correction Reviewer",
+        **original,
+        "value": 13.0,
+        "source_reference": "source-b",
+        "verification_method": "calibrated",
+        "reviewed_by": "Correction Reviewer",
         "reviewed_at": correction["corrected_at"],
         "review_notes": "Corrected; new evidence requires independent review. Corrected transcription.",
-        "review_checklist": checklist, "correction_history": [correction],
+        "review_checklist": checklist,
+        "correction_history": [correction],
     }
     reviewed = {
-        **corrected, "verification_status": "verified",
+        **corrected,
+        "verification_status": "verified",
         "reviewed_by": review_reviewer,
         "reviewed_at": "2026-11-24T11:00:00+00:00",
         "review_notes": "Independent review of corrected source.",
@@ -956,17 +1109,30 @@ def _exported_correction_history(review_reviewer: str) -> tuple[list[dict], dict
         manifest_json = _canonical(manifest)
         assessment_json = _canonical({})
         event_hash = _hash_event(
-            plan_id, version, "created" if version == 1 else "updated",
-            manifest_json, assessment_json, previous_hash, recorded_at,
+            plan_id,
+            version,
+            "created" if version == 1 else "updated",
+            manifest_json,
+            assessment_json,
+            previous_hash,
+            recorded_at,
         )
-        events.append({
-            "version": version, "action": "created" if version == 1 else "updated",
-            "manifest": manifest, "assessment": {}, "previous_hash": previous_hash,
-            "event_hash": event_hash, "recorded_at": recorded_at,
-        })
+        events.append(
+            {
+                "version": version,
+                "action": "created" if version == 1 else "updated",
+                "manifest": manifest,
+                "assessment": {},
+                "previous_hash": previous_hash,
+                "event_hash": event_hash,
+                "recorded_at": recorded_at,
+            }
+        )
         previous_hash = event_hash
     current_record = {
-        "version": 3, "record_hash": previous_hash, "assessment": {},
+        "version": 3,
+        "record_hash": previous_hash,
+        "assessment": {},
     }
     return events, current_record, manifests[-1]
 
@@ -976,7 +1142,10 @@ def test_audit_export_history_verifies_correction_and_independent_review_semanti
 
     events, record, manifest = _exported_correction_history("Independent Reviewer")
     assert _verify_exported_history(
-        "export-correction-semantics", events, record, manifest,
+        "export-correction-semantics",
+        events,
+        record,
+        manifest,
     )
 
 
@@ -985,71 +1154,106 @@ def test_audit_export_history_rejects_correction_author_reapproving_own_correcti
 
     events, record, manifest = _exported_correction_history("Correction Reviewer")
     assert not _verify_exported_history(
-        "export-correction-semantics", events, record, manifest,
+        "export-correction-semantics",
+        events,
+        record,
+        manifest,
     )
-
 
 
 def test_export_assessment_inventory_matches_manifest() -> None:
     from heatadapt.monitoring_export import _assert_export_assessment_matches_manifest
 
     manifest = {
-        "indicators": [{
-            "indicator_id": "OUT-01", "indicator_type": "output",
-            "observations": [{
-                "date": "2026-11-20", "value": 14,
-                "verification_status": "recorded_unverified",
-                "source_reference": "register:4", "verification_method": "Count",
-            }],
-        }],
+        "indicators": [
+            {
+                "indicator_id": "OUT-01",
+                "indicator_type": "output",
+                "observations": [
+                    {
+                        "date": "2026-11-20",
+                        "value": 14,
+                        "verification_status": "recorded_unverified",
+                        "source_reference": "register:4",
+                        "verification_method": "Count",
+                    }
+                ],
+            }
+        ],
     }
     assessment = {
-        "indicators": [{
-            "indicator_id": "OUT-01",
-            "observations": [{
-                "date": "2026-11-20", "value": 14,
-                "verification_status": "recorded_unverified",
-                "source_reference": "register:4", "verification_method": "Count",
-            }],
-        }],
+        "indicators": [
+            {
+                "indicator_id": "OUT-01",
+                "observations": [
+                    {
+                        "date": "2026-11-20",
+                        "value": 14,
+                        "verification_status": "recorded_unverified",
+                        "source_reference": "register:4",
+                        "verification_method": "Count",
+                    }
+                ],
+            }
+        ],
         "summary": {
-            "indicator_count": 1, "output_indicator_count": 1,
-            "outcome_indicator_count": 0, "verified_observation_count": 0,
+            "indicator_count": 1,
+            "output_indicator_count": 1,
+            "outcome_indicator_count": 0,
+            "verified_observation_count": 0,
             "rejected_observation_count": 0,
         },
     }
     assert _assert_export_assessment_matches_manifest(manifest, assessment) == {
-        "verified": 0, "recorded_unverified": 1, "rejected": 0,
+        "verified": 0,
+        "recorded_unverified": 1,
+        "rejected": 0,
     }
 
 
 def test_export_assessment_inventory_rejects_review_status_mismatch() -> None:
     from heatadapt.monitoring_export import (
-        MonitoringExportError, _assert_export_assessment_matches_manifest,
+        MonitoringExportError,
+        _assert_export_assessment_matches_manifest,
     )
 
     manifest = {
-        "indicators": [{
-            "indicator_id": "OUT-01", "indicator_type": "output",
-            "observations": [{
-                "date": "2026-11-20", "value": 14,
-                "verification_status": "recorded_unverified",
-                "source_reference": "register:4", "verification_method": "Count",
-            }],
-        }],
+        "indicators": [
+            {
+                "indicator_id": "OUT-01",
+                "indicator_type": "output",
+                "observations": [
+                    {
+                        "date": "2026-11-20",
+                        "value": 14,
+                        "verification_status": "recorded_unverified",
+                        "source_reference": "register:4",
+                        "verification_method": "Count",
+                    }
+                ],
+            }
+        ],
     }
     assessment = {
-        "indicators": [{
-            "indicator_id": "OUT-01",
-            "observations": [{
-                "date": "2026-11-20", "value": 14,
-                "verification_status": "verified",
-                "source_reference": "register:4", "verification_method": "Count",
-            }],
-        }],
+        "indicators": [
+            {
+                "indicator_id": "OUT-01",
+                "observations": [
+                    {
+                        "date": "2026-11-20",
+                        "value": 14,
+                        "verification_status": "verified",
+                        "source_reference": "register:4",
+                        "verification_method": "Count",
+                    }
+                ],
+            }
+        ],
         "summary": {
-            "indicator_count": 1, "output_indicator_count": 1,
-            "outcome_indicator_count": 0, "verified_observation_count": 1,
+            "indicator_count": 1,
+            "output_indicator_count": 1,
+            "outcome_indicator_count": 0,
+            "verified_observation_count": 1,
             "rejected_observation_count": 0,
         },
     }
@@ -1057,79 +1261,113 @@ def test_export_assessment_inventory_rejects_review_status_mismatch() -> None:
         _assert_export_assessment_matches_manifest(manifest, assessment)
 
 
-
 def test_export_verifier_reconciles_reviewed_attachments_in_history() -> None:
     from heatadapt.monitoring_export import _assert_export_attachment_references
 
     attachment = {
-        "attachment_id": "att-001", "plan_id": "plan-a", "indicator_id": "OUT-01",
-        "observation_date": "2026-11-20", "filename": "register.pdf",
-        "media_type": "application/pdf", "sha256": "a" * 64,
-        "integrity_status": "intact", "metadata_integrity_status": "intact",
+        "attachment_id": "att-001",
+        "plan_id": "plan-a",
+        "indicator_id": "OUT-01",
+        "observation_date": "2026-11-20",
+        "filename": "register.pdf",
+        "media_type": "application/pdf",
+        "sha256": "a" * 64,
+        "integrity_status": "intact",
+        "metadata_integrity_status": "intact",
         "archive_status": "included_checksum_verified",
     }
-    history = [{
-        "manifest": {
-            "plan_id": "plan-a",
-            "indicators": [{
-                "indicator_id": "OUT-01",
-                "observations": [{
-                    "date": "2026-11-20",
-                    "reviewed_attachments": [{
-                        "attachment_id": "att-001", "filename": "register.pdf",
-                        "media_type": "application/pdf", "sha256": "a" * 64,
-                    }],
-                    "correction_history": [],
-                }],
-            }],
-        },
-    }]
+    history = [
+        {
+            "manifest": {
+                "plan_id": "plan-a",
+                "indicators": [
+                    {
+                        "indicator_id": "OUT-01",
+                        "observations": [
+                            {
+                                "date": "2026-11-20",
+                                "reviewed_attachments": [
+                                    {
+                                        "attachment_id": "att-001",
+                                        "filename": "register.pdf",
+                                        "media_type": "application/pdf",
+                                        "sha256": "a" * 64,
+                                    }
+                                ],
+                                "correction_history": [],
+                            }
+                        ],
+                    }
+                ],
+            },
+        }
+    ]
     assert _assert_export_attachment_references(history, [attachment]) == 1
 
 
 def test_export_verifier_rejects_reviewed_attachment_metadata_mismatch() -> None:
     from heatadapt.monitoring_export import (
-        MonitoringExportError, _assert_export_attachment_references,
+        MonitoringExportError,
+        _assert_export_attachment_references,
     )
 
     attachment = {
-        "attachment_id": "att-001", "plan_id": "plan-a", "indicator_id": "OUT-01",
-        "observation_date": "2026-11-20", "filename": "register.pdf",
-        "media_type": "application/pdf", "sha256": "b" * 64,
-        "integrity_status": "intact", "metadata_integrity_status": "intact",
+        "attachment_id": "att-001",
+        "plan_id": "plan-a",
+        "indicator_id": "OUT-01",
+        "observation_date": "2026-11-20",
+        "filename": "register.pdf",
+        "media_type": "application/pdf",
+        "sha256": "b" * 64,
+        "integrity_status": "intact",
+        "metadata_integrity_status": "intact",
         "archive_status": "included_checksum_verified",
     }
-    history = [{
-        "manifest": {
-            "plan_id": "plan-a",
-            "indicators": [{
-                "indicator_id": "OUT-01",
-                "observations": [{
-                    "date": "2026-11-20",
-                    "reviewed_attachments": [{
-                        "attachment_id": "att-001", "filename": "register.pdf",
-                        "media_type": "application/pdf", "sha256": "a" * 64,
-                    }],
-                    "correction_history": [],
-                }],
-            }],
-        },
-    }]
+    history = [
+        {
+            "manifest": {
+                "plan_id": "plan-a",
+                "indicators": [
+                    {
+                        "indicator_id": "OUT-01",
+                        "observations": [
+                            {
+                                "date": "2026-11-20",
+                                "reviewed_attachments": [
+                                    {
+                                        "attachment_id": "att-001",
+                                        "filename": "register.pdf",
+                                        "media_type": "application/pdf",
+                                        "sha256": "a" * 64,
+                                    }
+                                ],
+                                "correction_history": [],
+                            }
+                        ],
+                    }
+                ],
+            },
+        }
+    ]
     with pytest.raises(MonitoringExportError, match="mismatched sha256"):
         _assert_export_attachment_references(history, [attachment])
 
 
-
 def test_export_verifier_rejects_integrity_report_drift_after_package_rehash(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "integrity-report.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "integrity-report-evidence"))
     client = TestClient(app)
     plan_id = "integrity-report-reconciliation-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
     assert response.status_code == 200
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
@@ -1172,18 +1410,27 @@ def test_export_verifier_rejects_integrity_report_drift_after_package_rehash(
 
 
 def test_export_verifier_rejects_timezone_naive_alert_review_after_rehash(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ) -> None:
     monkeypatch.setenv("HEATADAPT_MONITORING_DB", str(tmp_path / "naive-review.sqlite3"))
     monkeypatch.setenv("HEATADAPT_EVIDENCE_DIR", str(tmp_path / "naive-review-evidence"))
     client = TestClient(app)
     plan_id = "naive-review-export-plan"
-    assert client.post(
-        "/api/v1/monitoring-plans", json={"manifest": _manifest(plan_id)},
-    ).status_code == 201
+    assert (
+        client.post(
+            "/api/v1/monitoring-plans",
+            json={"manifest": _manifest(plan_id)},
+        ).status_code
+        == 201
+    )
     record_monitoring_alert_review(
-        "naive-alert", plan_id, "OUT-01", "reviewed",
-        "Reviewer", "Reviewed source evidence.",
+        "naive-alert",
+        plan_id,
+        "OUT-01",
+        "reviewed",
+        "Reviewer",
+        "Reviewed source evidence.",
     )
     response = client.get(f"/api/v1/monitoring-plans/{plan_id}/audit-export")
     assert response.status_code == 200
@@ -1212,8 +1459,7 @@ def test_export_verifier_rejects_timezone_naive_alert_review_after_rehash(
         ).hexdigest(),
     }
     entries["SHA256SUMS.txt"] = "".join(
-        f"{digest}  {name}{chr(10)}"
-        for name, digest in sorted(complete_checksums.items())
+        f"{digest}  {name}{chr(10)}" for name, digest in sorted(complete_checksums.items())
     ).encode("utf-8")
     tampered_path = tmp_path / "naive-review-tampered.zip"
     with zipfile.ZipFile(tampered_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:

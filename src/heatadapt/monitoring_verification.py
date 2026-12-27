@@ -8,7 +8,9 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from heatadapt.monitoring import (
-    MonitoringError, REVIEW_CHECKLIST_KEYS, assess_monitoring_plan,
+    REVIEW_CHECKLIST_KEYS,
+    MonitoringError,
+    assess_monitoring_plan,
 )
 
 ReviewAction = Literal["accept", "reject", "correct"]
@@ -36,15 +38,21 @@ def apply_observation_review(
     if action not in {"accept", "reject", "correct"}:
         raise MonitoringError("action must be accept, reject or correct")
     indicator = next(
-        (item for item in revised.get("indicators", [])
-         if item.get("indicator_id") == indicator_id),
+        (
+            item
+            for item in revised.get("indicators", [])
+            if item.get("indicator_id") == indicator_id
+        ),
         None,
     )
     if indicator is None:
         raise KeyError(indicator_id)
     observation = next(
-        (item for item in indicator.get("observations", [])
-         if item.get("date") == observation_date),
+        (
+            item
+            for item in indicator.get("observations", [])
+            if item.get("date") == observation_date
+        ),
         None,
     )
     if observation is None:
@@ -61,10 +69,7 @@ def apply_observation_review(
             raise MonitoringError(
                 "acceptance and correction require the complete evidence review checklist"
             )
-        incomplete = [
-            key for key in REVIEW_CHECKLIST_KEYS
-            if review_checklist[key] is not True
-        ]
+        incomplete = [key for key in REVIEW_CHECKLIST_KEYS if review_checklist[key] is not True]
         if incomplete:
             raise MonitoringError(
                 "all evidence checks must be confirmed before acceptance or correction: "
@@ -78,7 +83,11 @@ def apply_observation_review(
         raise MonitoringError("reviewed attachment IDs must be unique")
     for item in reviewed_attachments:
         if set(item) != {
-            "attachment_id", "filename", "media_type", "sha256", "checksum_verified_at",
+            "attachment_id",
+            "filename",
+            "media_type",
+            "sha256",
+            "checksum_verified_at",
         }:
             raise MonitoringError(
                 "reviewed attachment metadata is incomplete or contains extra fields"
@@ -123,22 +132,24 @@ def apply_observation_review(
         history = observation.setdefault("correction_history", [])
         if not isinstance(history, list) or len(history) >= 50:
             raise MonitoringError("correction history must contain fewer than 50 entries")
-        history.append({
-            "previous_value": observation["value"],
-            "corrected_value": float(corrected_value),
-            "previous_source_reference": observation["source_reference"],
-            "corrected_source_reference": corrected_source_reference.strip(),
-            "previous_verification_method": observation["verification_method"],
-            "corrected_method": corrected_method.strip(),
-            "corrected_by": reviewer.strip(),
-            "corrected_at": now,
-            "reason": notes.strip(),
-            "previous_verification_status": current_status,
-            "review_checklist": review_checklist,
-            "previous_reviewed_attachments": [
-                dict(item) for item in observation.get("reviewed_attachments", [])
-            ],
-        })
+        history.append(
+            {
+                "previous_value": observation["value"],
+                "corrected_value": float(corrected_value),
+                "previous_source_reference": observation["source_reference"],
+                "corrected_source_reference": corrected_source_reference.strip(),
+                "previous_verification_method": observation["verification_method"],
+                "corrected_method": corrected_method.strip(),
+                "corrected_by": reviewer.strip(),
+                "corrected_at": now,
+                "reason": notes.strip(),
+                "previous_verification_status": current_status,
+                "review_checklist": review_checklist,
+                "previous_reviewed_attachments": [
+                    dict(item) for item in observation.get("reviewed_attachments", [])
+                ],
+            }
+        )
         observation["value"] = float(corrected_value)
         observation["source_reference"] = corrected_source_reference.strip()
         observation["verification_method"] = corrected_method.strip()
@@ -147,8 +158,7 @@ def apply_observation_review(
         observation["reviewed_by"] = reviewer.strip()
         observation["reviewed_at"] = now
         observation["review_notes"] = (
-            "Corrected; new evidence requires independent review. "
-            f"{notes.strip()}"
+            f"Corrected; new evidence requires independent review. {notes.strip()}"
         )
         observation["review_checklist"] = dict(review_checklist or {})
         observation["reviewed_attachments"] = [dict(item) for item in reviewed_attachments]

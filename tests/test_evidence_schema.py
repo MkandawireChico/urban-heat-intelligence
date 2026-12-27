@@ -64,12 +64,14 @@ def test_direct_local_relevance_requires_blantyre_geography() -> None:
 def test_evidence_register_rejects_duplicate_ids() -> None:
     record = EvidenceRecordResponse.model_validate(valid_record())
     with pytest.raises(ValidationError, match="IDs must be unique"):
-        EvidenceRegisterResponse.model_validate({
-            "schema_version": "1.0.0",
-            "status": "evidence_register",
-            "notice": "Test register.",
-            "records": [record, record],
-        })
+        EvidenceRegisterResponse.model_validate(
+            {
+                "schema_version": "1.0.0",
+                "status": "evidence_register",
+                "notice": "Test register.",
+                "records": [record, record],
+            }
+        )
 
 
 def test_evidence_record_rejects_implausible_publication_year() -> None:
@@ -79,6 +81,4 @@ def test_evidence_record_rejects_implausible_publication_year() -> None:
 
 def test_evidence_record_rejects_future_review_date() -> None:
     with pytest.raises(ValidationError, match="cannot be in the future"):
-        EvidenceRecordResponse.model_validate(
-            valid_record(last_reviewed="2099-01-01")
-        )
+        EvidenceRecordResponse.model_validate(valid_record(last_reviewed="2099-01-01"))

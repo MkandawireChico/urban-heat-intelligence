@@ -111,21 +111,22 @@ def discover_sentinel2_scenes(
     for scene in scenes:
         asset_names = sorted(scene.assets)
         available = [asset for asset in REQUIRED_NDVI_ASSETS if asset in scene.assets]
-        output_scenes.append({
-            **scene.to_dict(),
-            "assets": {
-                name: _safe_href(href)
-                for name, href in scene.assets.items()
-            },
-            "available_ndvi_assets": available,
-            "ndvi_asset_pair_available": len(available) == len(REQUIRED_NDVI_ASSETS),
-            "scl_asset_available": REQUIRED_SCL_ASSET in scene.assets,
-            "ndvi_processing_assets_available": len(available) == len(REQUIRED_NDVI_ASSETS) and REQUIRED_SCL_ASSET in scene.assets,
-            "missing_ndvi_assets": [
-                asset for asset in REQUIRED_NDVI_ASSETS if asset not in scene.assets
-            ] + ([REQUIRED_SCL_ASSET] if REQUIRED_SCL_ASSET not in scene.assets else []),
-            "asset_names": asset_names,
-        })
+        output_scenes.append(
+            {
+                **scene.to_dict(),
+                "assets": {name: _safe_href(href) for name, href in scene.assets.items()},
+                "available_ndvi_assets": available,
+                "ndvi_asset_pair_available": len(available) == len(REQUIRED_NDVI_ASSETS),
+                "scl_asset_available": REQUIRED_SCL_ASSET in scene.assets,
+                "ndvi_processing_assets_available": len(available) == len(REQUIRED_NDVI_ASSETS)
+                and REQUIRED_SCL_ASSET in scene.assets,
+                "missing_ndvi_assets": [
+                    asset for asset in REQUIRED_NDVI_ASSETS if asset not in scene.assets
+                ]
+                + ([REQUIRED_SCL_ASSET] if REQUIRED_SCL_ASSET not in scene.assets else []),
+                "asset_names": asset_names,
+            }
+        )
 
     result: dict[str, Any] = {
         "record_type": "sentinel2_l2a_stac_scene_discovery",
@@ -146,20 +147,20 @@ def discover_sentinel2_scenes(
         "scenes": output_scenes,
         "limitations": [
             (
-                "Scene-level cloud cover is not a substitute for pixel-level cloud, " 
+                "Scene-level cloud cover is not a substitute for pixel-level cloud, "
                 "shadow and cirrus masking."
             ),
             (
-                "B04, B08 and SCL availability indicates candidate NDVI inputs only; " 
+                "B04, B08 and SCL availability indicates candidate NDVI inputs only; "
                 "no index has been calculated."
             ),
             "Sentinel-2 surface reflectance does not provide land-surface temperature.",
             (
-                "Asset URLs are recorded without query strings; re-resolve or sign " 
+                "Asset URLs are recorded without query strings; re-resolve or sign "
                 "assets when downloading."
             ),
             (
-                "Scene discovery does not validate seasonal comparability, geometric " 
+                "Scene discovery does not validate seasonal comparability, geometric "
                 "alignment or valid-pixel coverage."
             ),
             "No Sentinel-2 imagery is downloaded by this command.",
@@ -203,14 +204,19 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"Sentinel-2 scene discovery failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "output": str(args.output),
-        "scene_count": result["source"]["returned_scene_count"],
-        "ndvi_asset_pairs": sum(
-            1 for scene in result["scenes"] if scene["ndvi_asset_pair_available"]
-        ),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "output": str(args.output),
+                "scene_count": result["source"]["returned_scene_count"],
+                "ndvi_asset_pairs": sum(
+                    1 for scene in result["scenes"] if scene["ndvi_asset_pair_available"]
+                ),
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

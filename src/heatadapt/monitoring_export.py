@@ -7,8 +7,8 @@ import hashlib
 import io
 import json
 import re
-import stat
 import sqlite3
+import stat
 import sys
 import zipfile
 import zlib
@@ -37,6 +37,7 @@ def build_monitoring_audit_export(
     """Build a ZIP from one immutable record/history snapshot."""
     if snapshot is None:
         from heatadapt.monitoring_store import get_monitoring_snapshot
+
         snapshot = get_monitoring_snapshot(plan_id)
     if snapshot is None:
         raise KeyError(plan_id)
@@ -51,7 +52,9 @@ def build_monitoring_audit_export(
             for observation in indicator["observations"]
         }
         evidence_snapshot = capture_plan_evidence_snapshot(
-            plan_id, snapshot["snapshot_id"], observation_refs,
+            plan_id,
+            snapshot["snapshot_id"],
+            observation_refs,
         )
     if (
         evidence_snapshot.get("plan_id") != plan_id
@@ -65,9 +68,7 @@ def build_monitoring_audit_export(
     total_attachment_bytes = 0
     for captured in integrity_rows:
         content = captured.get("content_bytes")
-        item = {
-            key: value for key, value in captured.items() if key != "content_bytes"
-        }
+        item = {key: value for key, value in captured.items() if key != "content_bytes"}
         item.update({"archive_path": None, "archive_status": "not_exported"})
         if (
             captured["integrity_status"] == "intact"
@@ -116,7 +117,8 @@ def build_monitoring_audit_export(
                     }
                     for indicator in event["manifest"]["indicators"]
                     for observation in indicator["observations"]
-                    if observation.get("reviewed_by") or observation.get("verified_by")
+                    if observation.get("reviewed_by")
+                    or observation.get("verified_by")
                     or observation.get("correction_history")
                     or observation.get("verification_status") == "rejected"
                 ],
@@ -223,33 +225,36 @@ def build_monitoring_audit_export(
             "Attachment checksums establish byte integrity only. They do not prove "
             "authenticity, authorship, measurement accuracy or intervention impact. "
             "Unverified observations remain unverified.\n"
-        ).encode("utf-8"),
+        ).encode(),
         "monitoring/manifest.json": _json_bytes(manifest),
-        "monitoring/current-record.json": _json_bytes({
-            "plan_id": record["plan_id"],
-            "version": record["version"],
-            "record_hash": record["record_hash"],
-            "assessment": record["assessment"],
-        }),
+        "monitoring/current-record.json": _json_bytes(
+            {
+                "plan_id": record["plan_id"],
+                "version": record["version"],
+                "record_hash": record["record_hash"],
+                "assessment": record["assessment"],
+            }
+        ),
         "history/versions.json": _json_bytes(history),
         "audit/reviewer-decisions.json": _json_bytes(reviewer_decisions),
-        "audit/import-batches.json": _json_bytes({
-            "monitoring_plan_id": plan_id,
-            "batches": snapshot["import_batches"],
-            "limitations": [
-                "The original CSV bytes are not retained in the monitoring database.",
-                "The CSV checksum is compared with the stored preview, not recomputed "
-                "from the original file.",
-            ],
-        }),
+        "audit/import-batches.json": _json_bytes(
+            {
+                "monitoring_plan_id": plan_id,
+                "batches": snapshot["import_batches"],
+                "limitations": [
+                    "The original CSV bytes are not retained in the monitoring database.",
+                    "The CSV checksum is compared with the stored preview, not recomputed "
+                    "from the original file.",
+                ],
+            }
+        ),
         "audit/attachment-manifest.json": _json_bytes(attachment_manifest),
         "audit/integrity-report.json": _json_bytes(plan_integrity),
     }
     entries.update(archive_entries)
 
     checksums = {
-        name: hashlib.sha256(content).hexdigest()
-        for name, content in sorted(entries.items())
+        name: hashlib.sha256(content).hexdigest() for name, content in sorted(entries.items())
     }
     export_manifest = {
         "package_type": "urban_heat_intelligence_monitoring_audit_export",
@@ -301,13 +306,20 @@ def build_monitoring_audit_export(
     safe_plan_id = re.sub(r"[^A-Za-z0-9._-]", "_", plan_id)[:100] or "plan"
     return f"monitoring-audit-{safe_plan_id}.zip", buffer.getvalue()
 
+
 MAX_PACKAGE_UNCOMPRESSED_BYTES = 125 * 1024 * 1024
 MAX_PACKAGE_ENTRIES = 10_000
 _REQUIRED_EXPORT_ENTRIES = {
-    "README.txt", "monitoring/manifest.json", "monitoring/current-record.json",
-    "history/versions.json", "audit/reviewer-decisions.json", "audit/import-batches.json",
-    "audit/attachment-manifest.json", "audit/integrity-report.json",
-    "audit/export-manifest.json", "SHA256SUMS.txt",
+    "README.txt",
+    "monitoring/manifest.json",
+    "monitoring/current-record.json",
+    "history/versions.json",
+    "audit/reviewer-decisions.json",
+    "audit/import-batches.json",
+    "audit/attachment-manifest.json",
+    "audit/integrity-report.json",
+    "audit/export-manifest.json",
+    "SHA256SUMS.txt",
 }
 
 
@@ -349,20 +361,30 @@ def _verify_exported_history(
         ):
             return False
         manifest_json = json.dumps(
-            event.get("manifest"), sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            event.get("manifest"),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
         )
         assessment_json = json.dumps(
-            event.get("assessment"), sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            event.get("assessment"),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
         )
         payload = {
-            "plan_id": plan_id, "version": event["version"],
-            "action": event["action"], "manifest_json": manifest_json,
-            "assessment_json": assessment_json, "previous_hash": previous_hash,
+            "plan_id": plan_id,
+            "version": event["version"],
+            "action": event["action"],
+            "manifest_json": manifest_json,
+            "assessment_json": assessment_json,
+            "previous_hash": previous_hash,
             "recorded_at": event["recorded_at"],
         }
         expected_hash = hashlib.sha256(
-            json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-            .encode("utf-8")
+            json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+                "utf-8"
+            )
         ).hexdigest()
         if expected_hash != event.get("event_hash"):
             return False
@@ -398,7 +420,9 @@ def _verify_exported_history(
                     plan_id,
                     event["version"],
                     json.dumps(
-                        event["manifest"], sort_keys=True, separators=(",", ":"),
+                        event["manifest"],
+                        sort_keys=True,
+                        separators=(",", ":"),
                         ensure_ascii=False,
                     ),
                     event["recorded_at"],
@@ -409,10 +433,9 @@ def _verify_exported_history(
         semantic_events = connection.execute(
             "SELECT * FROM exported_events ORDER BY version"
         ).fetchall()
-        semantic_errors = (
-            _correction_history_errors(semantic_events)
-            + _review_decision_history_errors(semantic_events)
-        )
+        semantic_errors = _correction_history_errors(
+            semantic_events
+        ) + _review_decision_history_errors(semantic_events)
         connection.close()
         return not semantic_errors
     except (ImportError, KeyError, TypeError, ValueError, sqlite3.Error):
@@ -431,7 +454,11 @@ def _assert_export_attachment_references(
         if not isinstance(item, dict):
             raise MonitoringExportError("Audit attachment manifest contains an invalid row")
         attachment_id = item.get("attachment_id")
-        if not isinstance(attachment_id, str) or not attachment_id or attachment_id in evidence_by_id:
+        if (
+            not isinstance(attachment_id, str)
+            or not attachment_id
+            or attachment_id in evidence_by_id
+        ):
             raise MonitoringExportError("Audit attachment IDs must be unique non-empty strings")
         evidence_by_id[attachment_id] = item
 
@@ -444,7 +471,9 @@ def _assert_export_attachment_references(
         if not isinstance(indicators, list):
             raise MonitoringExportError("History event indicator inventory is invalid")
         for indicator in indicators:
-            if not isinstance(indicator, dict) or not isinstance(indicator.get("observations"), list):
+            if not isinstance(indicator, dict) or not isinstance(
+                indicator.get("observations"), list
+            ):
                 raise MonitoringExportError("History event observation inventory is invalid")
             indicator_id = indicator.get("indicator_id")
             for observation in indicator["observations"]:
@@ -471,8 +500,14 @@ def _assert_export_attachment_references(
                     if not isinstance(reference, dict):
                         raise MonitoringExportError("Reviewed attachment reference is invalid")
                     attachment_id = reference.get("attachment_id")
-                    if not isinstance(attachment_id, str) or not attachment_id or attachment_id in seen:
-                        raise MonitoringExportError("Duplicate or invalid reviewed attachment reference")
+                    if (
+                        not isinstance(attachment_id, str)
+                        or not attachment_id
+                        or attachment_id in seen
+                    ):
+                        raise MonitoringExportError(
+                            "Duplicate or invalid reviewed attachment reference"
+                        )
                     seen.add(attachment_id)
                     evidence = evidence_by_id.get(attachment_id)
                     if evidence is None:
@@ -507,7 +542,8 @@ def _assert_export_attachment_references(
 
 
 def _assert_export_assessment_matches_manifest(
-    manifest: dict[str, Any], assessment: dict[str, Any],
+    manifest: dict[str, Any],
+    assessment: dict[str, Any],
 ) -> dict[str, int]:
     """Reconcile the exported compiled assessment with its exact observation manifest."""
     source_indicators = manifest.get("indicators")
@@ -534,12 +570,8 @@ def _assert_export_assessment_matches_manifest(
         assessed_rows = assessed.get("observations")
         if not isinstance(source_rows, list) or not isinstance(assessed_rows, list):
             raise MonitoringExportError(f"Observation inventory is invalid for {indicator_id}")
-        source_by_date = {
-            row.get("date"): row for row in source_rows if isinstance(row, dict)
-        }
-        assessed_by_date = {
-            row.get("date"): row for row in assessed_rows if isinstance(row, dict)
-        }
+        source_by_date = {row.get("date"): row for row in source_rows if isinstance(row, dict)}
+        assessed_by_date = {row.get("date"): row for row in assessed_rows if isinstance(row, dict)}
         if (
             len(source_by_date) != len(source_rows)
             or len(assessed_by_date) != len(assessed_rows)
@@ -548,7 +580,12 @@ def _assert_export_assessment_matches_manifest(
             raise MonitoringExportError(f"Assessment observation dates differ for {indicator_id}")
         for observation_date, source_row in source_by_date.items():
             assessed_row = assessed_by_date[observation_date]
-            for field in ("value", "verification_status", "source_reference", "verification_method"):
+            for field in (
+                "value",
+                "verification_status",
+                "source_reference",
+                "verification_method",
+            ):
                 if source_row.get(field) != assessed_row.get(field):
                     raise MonitoringExportError(
                         f"Assessment observation {indicator_id}/{observation_date} "
@@ -658,7 +695,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     if (
         export_manifest.get("package_type") != "urban_heat_intelligence_monitoring_audit_export"
         or export_manifest.get("schema_version") != "1.2"
-        or not isinstance(plan_id, str) or not plan_id
+        or not isinstance(plan_id, str)
+        or not plan_id
         or current_record.get("plan_id") != plan_id
         or current_manifest.get("plan_id") != plan_id
         or integrity_report.get("monitoring_plan_id") != plan_id
@@ -679,14 +717,13 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     if not isinstance(history, list):
         raise MonitoringExportError("Audit export version history must be a list")
     reviewed_attachment_references_checked = _assert_export_attachment_references(
-        history, attachment_manifest,
+        history,
+        attachment_manifest,
     )
     snapshot_id = export_manifest.get("snapshot_id")
     snapshot_captured_at = export_manifest.get("snapshot_captured_at")
     try:
-        snapshot_time = datetime.fromisoformat(
-            str(snapshot_captured_at).replace("Z", "+00:00")
-        )
+        snapshot_time = datetime.fromisoformat(str(snapshot_captured_at).replace("Z", "+00:00"))
     except ValueError as error:
         raise MonitoringExportError("Audit export snapshot timestamp is invalid") from error
     if snapshot_time.tzinfo is None or snapshot_time.utcoffset() is None:
@@ -705,9 +742,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         not isinstance(reviewer_decisions, dict)
         or reviewer_decisions.get("monitoring_plan_id") != plan_id
     ):
-        raise MonitoringExportError(
-            "Audit export reviewer decisions are outside the plan scope"
-        )
+        raise MonitoringExportError("Audit export reviewer decisions are outside the plan scope")
     if (
         not isinstance(import_batch_export, dict)
         or import_batch_export.get("monitoring_plan_id") != plan_id
@@ -723,14 +758,18 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         preview = batch.get("preview")
         digest = batch.get("csv_sha256")
         if (
-            not isinstance(batch_id, str) or not batch_id or batch_id in batch_ids
+            not isinstance(batch_id, str)
+            or not batch_id
+            or batch_id in batch_ids
             or batch.get("plan_id") != plan_id
-            or not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+            or not isinstance(digest, str)
+            or re.fullmatch(r"[0-9a-f]{64}", digest) is None
             or not isinstance(preview, dict)
             or preview.get("record_type") != "monitoring_csv_import_preview"
             or preview.get("plan_id") != plan_id
             or preview.get("csv_sha256") != digest
-            or batch.get("status") not in {"ready_for_review", "expired", "superseded", "cancelled", "committed"}
+            or batch.get("status")
+            not in {"ready_for_review", "expired", "superseded", "cancelled", "committed"}
             or not isinstance(batch.get("created_at"), str)
             or not batch["created_at"]
             or not isinstance(batch.get("expires_at"), str)
@@ -741,16 +780,16 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             created_at = datetime.fromisoformat(batch["created_at"].replace("Z", "+00:00"))
             expires_at = datetime.fromisoformat(batch["expires_at"].replace("Z", "+00:00"))
             if (
-                created_at.tzinfo is None or created_at.utcoffset() is None
-                or expires_at.tzinfo is None or expires_at.utcoffset() is None
+                created_at.tzinfo is None
+                or created_at.utcoffset() is None
+                or expires_at.tzinfo is None
+                or expires_at.utcoffset() is None
             ):
                 raise ValueError("lifecycle timestamps must include a timezone")
             if expires_at <= created_at and batch["status"] != "expired":
                 raise ValueError("expiry must follow creation unless the batch is expired")
         except ValueError as error:
-            raise MonitoringExportError(
-                "Import batch lifecycle timestamps are invalid"
-            ) from error
+            raise MonitoringExportError("Import batch lifecycle timestamps are invalid") from error
         batch_ids.add(batch_id)
         if batch["status"] in {"ready_for_review", "expired", "superseded", "cancelled"}:
             if batch["status"] == "cancelled":
@@ -771,9 +810,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                     or cancelled_at >= expires_at
                     or cancelled_at > snapshot_time
                 ):
-                    raise MonitoringExportError(
-                        "Cancelled import batch metadata is inconsistent"
-                    )
+                    raise MonitoringExportError("Cancelled import batch metadata is inconsistent")
             elif any(
                 batch.get(field) is not None
                 for field in ("cancelled_at", "cancelled_by", "cancellation_reason")
@@ -798,9 +835,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                 for field in ("committed_at", "committed_by", "commit_note")
             )
             if has_commit_metadata or preview.get("status") != "ready_for_review":
-                raise MonitoringExportError(
-                    "Pending import batch contains commit metadata"
-                )
+                raise MonitoringExportError("Pending import batch contains commit metadata")
         else:
             if (
                 not all(
@@ -811,9 +846,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             ):
                 raise MonitoringExportError("Committed import batch metadata is incomplete")
             try:
-                committed_at = datetime.fromisoformat(
-                    batch["committed_at"].replace("Z", "+00:00")
-                )
+                committed_at = datetime.fromisoformat(batch["committed_at"].replace("Z", "+00:00"))
                 if committed_at >= expires_at:
                     raise ValueError("batch committed after expiry")
             except ValueError as error:
@@ -844,14 +877,18 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             ):
                 raise MonitoringExportError("Committed import batch receipt is invalid")
             valid_rows = {
-                row.get("row_number"): row for row in preview_rows
+                row.get("row_number"): row
+                for row in preview_rows
                 if isinstance(row, dict) and row.get("status") == "valid"
             }
             if any(number not in valid_rows for number in selected_numbers):
-                raise MonitoringExportError("Import receipt selects rows absent from the saved preview")
+                raise MonitoringExportError(
+                    "Import receipt selects rows absent from the saved preview"
+                )
             committed_event = next(
                 (
-                    event for event in history
+                    event
+                    for event in history
                     if isinstance(event, dict)
                     and event.get("version") == receipt["committed_version"]
                 ),
@@ -863,9 +900,7 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                 or committed_event.get("event_hash") != receipt["committed_record_hash"]
                 or committed_event.get("recorded_at") != batch["committed_at"]
             ):
-                raise MonitoringExportError(
-                    "Committed import receipt does not match plan history"
-                )
+                raise MonitoringExportError("Committed import receipt does not match plan history")
             committed_manifest = committed_event.get("manifest")
             if not isinstance(committed_manifest, dict):
                 raise MonitoringExportError("Committed import history manifest is invalid")
@@ -887,7 +922,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                     f"{batch['commit_note']}."
                 )
                 matches = [
-                    observation for observation in observations
+                    observation
+                    for observation in observations
                     if isinstance(observation, dict)
                     and observation.get("date") == source_row.get("date")
                     and observation.get("value") == source_row.get("value")
@@ -902,7 +938,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                     )
 
     indicator_ids = {
-        item.get("indicator_id") for item in current_manifest.get("indicators", [])
+        item.get("indicator_id")
+        for item in current_manifest.get("indicators", [])
         if isinstance(item, dict)
     }
     alert_ids: set[str] = set()
@@ -928,13 +965,9 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         ):
             raise MonitoringExportError("Audit export alert-review snapshot is inconsistent")
         try:
-            reviewed_at = datetime.fromisoformat(
-                review["reviewed_at"].replace("Z", "+00:00")
-            )
+            reviewed_at = datetime.fromisoformat(review["reviewed_at"].replace("Z", "+00:00"))
         except ValueError as error:
-            raise MonitoringExportError(
-                "Audit export alert-review timestamp is invalid"
-            ) from error
+            raise MonitoringExportError("Audit export alert-review timestamp is invalid") from error
         if reviewed_at.tzinfo is None or reviewed_at.utcoffset() is None:
             raise MonitoringExportError(
                 "Audit export alert-review timestamp must include a timezone"
@@ -952,7 +985,10 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     }
     expected_snapshot_id = hashlib.sha256(
         json.dumps(
-            snapshot_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            snapshot_payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
         ).encode("utf-8")
     ).hexdigest()
     if (
@@ -977,22 +1013,38 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         )
 
     if (
-        not isinstance(history, list) or not isinstance(attachment_manifest, list)
+        not isinstance(history, list)
+        or not isinstance(attachment_manifest, list)
         or any(not isinstance(item, dict) for item in attachment_manifest)
     ):
         raise MonitoringExportError("Audit export history or attachment manifest is invalid")
     evidence_identity_fields = (
-        "attachment_id", "plan_id", "indicator_id", "observation_date", "filename",
-        "media_type", "byte_size", "sha256", "source_description", "uploaded_by",
-        "recorded_at", "evidence_status", "metadata_integrity_status",
-        "metadata_event_count", "metadata_event_hashes", "integrity_status",
-        "captured_content_sha256", "duplicate_checksum",
+        "attachment_id",
+        "plan_id",
+        "indicator_id",
+        "observation_date",
+        "filename",
+        "media_type",
+        "byte_size",
+        "sha256",
+        "source_description",
+        "uploaded_by",
+        "recorded_at",
+        "evidence_status",
+        "metadata_integrity_status",
+        "metadata_event_count",
+        "metadata_event_hashes",
+        "integrity_status",
+        "captured_content_sha256",
+        "duplicate_checksum",
         "observation_reference_exists",
     )
     evidence_identity_rows = []
     for item in attachment_manifest:
         if any(field not in item for field in evidence_identity_fields):
-            raise MonitoringExportError("Attachment manifest lacks evidence snapshot identity fields")
+            raise MonitoringExportError(
+                "Attachment manifest lacks evidence snapshot identity fields"
+            )
         event_hashes = item["metadata_event_hashes"]
         if (
             not isinstance(event_hashes, list)
@@ -1003,13 +1055,13 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             )
         ):
             raise MonitoringExportError("Attachment metadata event inventory is invalid")
-        evidence_identity_rows.append({
-            field: item[field] for field in evidence_identity_fields
-        })
+        evidence_identity_rows.append({field: item[field] for field in evidence_identity_fields})
     expected_evidence_snapshot_id = hashlib.sha256(
         json.dumps(
             {"plan_id": plan_id, "attachments": evidence_identity_rows},
-            sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
         ).encode("utf-8")
     ).hexdigest()
     evidence_snapshot_id = export_manifest.get("evidence_snapshot_id")
@@ -1021,7 +1073,9 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
                 "plan_snapshot_id": snapshot_id,
                 "evidence_snapshot_id": expected_evidence_snapshot_id,
             },
-            sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
         ).encode("utf-8")
     ).hexdigest()
     try:
@@ -1037,7 +1091,9 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         or report_snapshot_id != expected_report_snapshot_id
         or integrity_report.get("generated_at") != evidence_snapshot_captured_at
     ):
-        raise MonitoringExportError("Export evidence or combined report snapshot identity is inconsistent")
+        raise MonitoringExportError(
+            "Export evidence or combined report snapshot identity is inconsistent"
+        )
     if (
         export_manifest.get("attachment_count") != len(attachment_manifest)
         or export_manifest.get("import_batch_count") != len(import_batches)
@@ -1065,17 +1121,41 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     expected_integrity_counts = {
         "attachments": len(attachment_manifest),
         "intact": sum(item.get("integrity_status") == "intact" for item in attachment_manifest),
-        "missing_objects": sum(item.get("integrity_status") == "missing_object" for item in attachment_manifest),
-        "checksum_failures": sum(item.get("integrity_status") == "checksum_mismatch" for item in attachment_manifest),
-        "unsupported_types": sum(item.get("integrity_status") == "unsupported_type" for item in attachment_manifest),
-        "orphan_attachments": sum(not item.get("observation_reference_exists") for item in attachment_manifest),
-        "missing_metadata_events": sum(item.get("metadata_integrity_status") == "missing_event" for item in attachment_manifest),
-        "metadata_chain_failures": sum(item.get("metadata_integrity_status") == "invalid_event" for item in attachment_manifest),
-        "metadata_mismatches": sum(item.get("metadata_integrity_status") == "metadata_mismatch" for item in attachment_manifest),
-        "unreadable_objects": sum(item.get("integrity_status") == "unreadable_object" for item in attachment_manifest),
-        "oversized_objects": sum(item.get("integrity_status") == "oversized_object" for item in attachment_manifest),
-        "capture_limit_exceeded": sum(item.get("integrity_status") == "capture_limit_exceeded" for item in attachment_manifest),
-        "omitted_from_export": sum(item.get("archive_status") != "included_checksum_verified" for item in attachment_manifest),
+        "missing_objects": sum(
+            item.get("integrity_status") == "missing_object" for item in attachment_manifest
+        ),
+        "checksum_failures": sum(
+            item.get("integrity_status") == "checksum_mismatch" for item in attachment_manifest
+        ),
+        "unsupported_types": sum(
+            item.get("integrity_status") == "unsupported_type" for item in attachment_manifest
+        ),
+        "orphan_attachments": sum(
+            not item.get("observation_reference_exists") for item in attachment_manifest
+        ),
+        "missing_metadata_events": sum(
+            item.get("metadata_integrity_status") == "missing_event" for item in attachment_manifest
+        ),
+        "metadata_chain_failures": sum(
+            item.get("metadata_integrity_status") == "invalid_event" for item in attachment_manifest
+        ),
+        "metadata_mismatches": sum(
+            item.get("metadata_integrity_status") == "metadata_mismatch"
+            for item in attachment_manifest
+        ),
+        "unreadable_objects": sum(
+            item.get("integrity_status") == "unreadable_object" for item in attachment_manifest
+        ),
+        "oversized_objects": sum(
+            item.get("integrity_status") == "oversized_object" for item in attachment_manifest
+        ),
+        "capture_limit_exceeded": sum(
+            item.get("integrity_status") == "capture_limit_exceeded" for item in attachment_manifest
+        ),
+        "omitted_from_export": sum(
+            item.get("archive_status") != "included_checksum_verified"
+            for item in attachment_manifest
+        ),
     }
     if any(integrity_counts.get(key) != value for key, value in expected_integrity_counts.items()):
         raise MonitoringExportError("Integrity report attachment counts do not reconcile")
@@ -1091,7 +1171,8 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     ]
     attached_refs = {
         (item.get("indicator_id"), item.get("observation_date"))
-        for item in attachment_manifest if item.get("observation_reference_exists")
+        for item in attachment_manifest
+        if item.get("observation_reference_exists")
     }
     expected_coverage = {
         "observations": len(observations),
@@ -1104,12 +1185,10 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             for _, observation in observations
         ),
         "verified_observations": sum(
-            observation.get("verification_status") == "verified"
-            for _, observation in observations
+            observation.get("verification_status") == "verified" for _, observation in observations
         ),
         "rejected_observations": sum(
-            observation.get("verification_status") == "rejected"
-            for _, observation in observations
+            observation.get("verification_status") == "rejected" for _, observation in observations
         ),
     }
     if any(coverage.get(key) != value for key, value in expected_coverage.items()):
@@ -1118,7 +1197,9 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
     for attachment in attachment_manifest:
         archive_status = attachment.get("archive_status")
         if not isinstance(archive_status, str) or archive_status not in {
-            "included_checksum_verified", "omitted_integrity_error", "not_exported",
+            "included_checksum_verified",
+            "omitted_integrity_error",
+            "not_exported",
         }:
             raise MonitoringExportError("Attachment manifest contains an unknown export status")
         archive_name = attachment.get("archive_path")
@@ -1140,25 +1221,25 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
             included_paths.add(archive_name)
         elif archive_name is not None:
             raise MonitoringExportError("Omitted attachment unexpectedly has an archive path")
-    archived_attachments = {
-        name for name in entries if name.startswith("attachments/")
-    }
+    archived_attachments = {name for name in entries if name.startswith("attachments/")}
     if archived_attachments != included_paths:
         raise MonitoringExportError(
             "Archive attachment entries do not match the attachment manifest"
         )
-    if (
-        export_manifest.get("attachments_included") != len(included_paths)
-        or export_manifest.get("attachments_omitted")
-        != len(attachment_manifest) - len(included_paths)
-    ):
+    if export_manifest.get("attachments_included") != len(included_paths) or export_manifest.get(
+        "attachments_omitted"
+    ) != len(attachment_manifest) - len(included_paths):
         raise MonitoringExportError("Export manifest attachment counts do not match the archive")
 
     history_verified = _verify_exported_history(
-        plan_id, history, current_record, current_manifest,
+        plan_id,
+        history,
+        current_record,
+        current_manifest,
     )
     verification_counts = _assert_export_assessment_matches_manifest(
-        current_manifest, current_record.get("assessment", {}),
+        current_manifest,
+        current_record.get("assessment", {}),
     )
     if export_manifest.get("history_chain_verified") is not history_verified:
         history_verified = False
@@ -1176,8 +1257,6 @@ def verify_monitoring_audit_export(archive_path: str | Path) -> dict[str, Any]:
         "report_snapshot_id": report_snapshot_id,
         "observation_counts": verification_counts,
         "reviewed_attachment_references_checked": reviewed_attachment_references_checked,
-        "alert_reviews_checked": len(alert_reviews),
-        "import_batches_checked": len(import_batches),
         "entries_checked": len(expected_names),
         "attachments_included": len(included_paths),
         "attachments_omitted": len(attachment_manifest) - len(included_paths),

@@ -4,6 +4,7 @@ Search uses the provisional World Bank 2018 Blantyre bounding box recorded in
 data/boundaries/world_bank/blantyre_city_2018.json. It does not assert current
 legal boundary status or exact city-polygon intersection.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -27,13 +28,15 @@ def _bbox_polygon(bounds: tuple[float, float, float, float]) -> dict[str, Any]:
     west, south, east, north = bounds
     return {
         "type": "Polygon",
-        "coordinates": [[
-            [west, south],
-            [east, south],
-            [east, north],
-            [west, north],
-            [west, south],
-        ]],
+        "coordinates": [
+            [
+                [west, south],
+                [east, south],
+                [east, north],
+                [west, north],
+                [west, south],
+            ]
+        ],
     }
 
 
@@ -87,7 +90,10 @@ def discover(output: Path, *, limit: int, endpoint: str, force: bool) -> dict[st
             "maximum_scene_cloud_cover_percent": 20.0,
             "cloud_cover_scope": "whole scene metadata, not Blantyre-only pixel cloud fraction",
             "required_asset_keys_for_temperature_processing": [
-                "lwir11", "qa_pixel", "qa_radsat", "qa"
+                "lwir11",
+                "qa_pixel",
+                "qa_radsat",
+                "qa",
             ],
             "maximum_items": limit,
         },
@@ -132,14 +138,19 @@ def main() -> int:
         print(f"Landsat discovery failed: {error}", file=sys.stderr)
         return 1
     digest = hashlib.sha256(args.output.read_bytes()).hexdigest()
-    print(json.dumps({
-        "success": True,
-        "output": str(args.output),
-        "scene_count": result["scene_count"],
-        "sha256": digest,
-        "date_window": [START, END],
-        "maximum_scene_cloud_cover_percent": 20.0,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "output": str(args.output),
+                "scene_count": result["scene_count"],
+                "sha256": digest,
+                "date_window": [START, END],
+                "maximum_scene_cloud_cover_percent": 20.0,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

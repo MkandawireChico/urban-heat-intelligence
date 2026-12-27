@@ -61,14 +61,11 @@ def rank_interventions(
             "feasibility": option.feasibility,
             "co_benefit": option.co_benefit,
         }
-        score = sum(
-            getattr(active_weights, key) * value
-            for key, value in components.items()
-        ) / weight_total
-        lifecycle_cost = (
-            option.capital_cost
-            + maintenance_years * option.annual_maintenance_cost
+        score = (
+            sum(getattr(active_weights, key) * value for key, value in components.items())
+            / weight_total
         )
+        lifecycle_cost = option.capital_cost + maintenance_years * option.annual_maintenance_cost
         ranked.append(
             RankedOption(
                 option_id=option.option_id,
@@ -89,7 +86,6 @@ def rank_interventions(
             item.option_id,
         ),
     )
-
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,12 +126,8 @@ def compare_weight_scenarios(
     if any(not scenario_id.strip() for scenario_id in scenarios):
         raise ValueError("Scenario identifiers must not be empty")
 
-    ranks_by_option: dict[str, dict[str, int]] = {
-        option.option_id: {} for option in options
-    }
-    scores_by_option: dict[str, dict[str, float]] = {
-        option.option_id: {} for option in options
-    }
+    ranks_by_option: dict[str, dict[str, int]] = {option.option_id: {} for option in options}
+    scores_by_option: dict[str, dict[str, float]] = {option.option_id: {} for option in options}
     option_by_id = {option.option_id: option for option in options}
     if len(option_by_id) != len(options):
         raise ValueError("Intervention option IDs must be unique")
@@ -170,8 +162,7 @@ def compare_weight_scenarios(
                 mean_rank=round(sum(rank_values) / len(rank_values), 2),
                 top_rank_count=sum(rank == 1 for rank in rank_values),
                 lifecycle_cost=(
-                    option.capital_cost
-                    + maintenance_years * option.annual_maintenance_cost
+                    option.capital_cost + maintenance_years * option.annual_maintenance_cost
                 ),
             )
         )

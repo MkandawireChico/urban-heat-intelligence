@@ -13,8 +13,10 @@ import geopandas as gpd  # type: ignore[import-untyped]
 import numpy as np
 import rasterio  # type: ignore[import-untyped]
 from rasterio.errors import WindowError  # type: ignore[import-untyped]
-from rasterio.features import geometry_mask  # type: ignore[import-untyped]
-from rasterio.features import geometry_window  # type: ignore[import-untyped]
+from rasterio.features import (
+    geometry_mask,  # type: ignore[import-untyped]
+    geometry_window,  # type: ignore[import-untyped]
+)
 from rasterio.windows import transform as window_transform  # type: ignore[import-untyped]
 from shapely.geometry import box, mapping  # type: ignore[import-untyped]
 
@@ -39,9 +41,10 @@ def summarise_trends_by_area(
     near_zero_threshold_celsius_per_year: float = 0.01,
 ) -> dict[str, Any]:
     """Summarise supported pixel trends using cell-centre polygon inclusion."""
-    paths = [Path(value).resolve() for value in (
-        slope_path, year_count_path, r_squared_path, boundary_path
-    )]
+    paths = [
+        Path(value).resolve()
+        for value in (slope_path, year_count_path, r_squared_path, boundary_path)
+    ]
     slope_file, count_file, r2_file, boundary_file = paths
     if len(set(paths)) != 4:
         raise ValueError("Trend rasters and boundary must be separate files")
@@ -49,7 +52,10 @@ def summarise_trends_by_area(
         raise ValueError("minimum_years must be at least three")
     if not 0 <= minimum_valid_fraction <= 1:
         raise ValueError("minimum_valid_fraction must be between zero and one")
-    if not np.isfinite(near_zero_threshold_celsius_per_year) or near_zero_threshold_celsius_per_year < 0:
+    if (
+        not np.isfinite(near_zero_threshold_celsius_per_year)
+        or near_zero_threshold_celsius_per_year < 0
+    ):
         raise ValueError("near_zero_threshold must be finite and non-negative")
 
     areas = gpd.read_file(boundary_file)
@@ -60,22 +66,35 @@ def summarise_trends_by_area(
     identifiers = areas[id_field]
     if identifiers.isna().any() or identifiers.astype(str).duplicated().any():
         raise ValueError("Planning area IDs must be non-null and unique")
-    if areas.geometry.isna().any() or areas.geometry.is_empty.any() or not areas.geometry.is_valid.all():
+    if (
+        areas.geometry.isna().any()
+        or areas.geometry.is_empty.any()
+        or not areas.geometry.is_valid.all()
+    ):
         raise ValueError("Planning areas must have non-empty valid geometries")
     if not set(areas.geometry.geom_type.unique()).issubset({"Polygon", "MultiPolygon"}):
         raise ValueError("Planning areas must contain only Polygon or MultiPolygon features")
 
     checksums = {path.name: _sha256(path) for path in paths}
     summaries: list[dict[str, Any]] = []
-    with rasterio.open(slope_file) as slope, rasterio.open(count_file) as counts, rasterio.open(r2_file) as r2:
+    with (
+        rasterio.open(slope_file) as slope,
+        rasterio.open(count_file) as counts,
+        rasterio.open(r2_file) as r2,
+    ):
         reference = slope
         for source in (slope, counts, r2):
             if source.count != 1 or source.crs is None or source.nodata is None:
                 raise ValueError("Each trend raster must have one band, CRS and declared NoData")
             if (source.width, source.height, source.crs, source.transform) != (
-                reference.width, reference.height, reference.crs, reference.transform
+                reference.width,
+                reference.height,
+                reference.crs,
+                reference.transform,
             ):
-                raise ValueError("Trend slope, year-count and R-squared rasters must share an exact grid")
+                raise ValueError(
+                    "Trend slope, year-count and R-squared rasters must share an exact grid"
+                )
         if slope.tags(1).get("units") != "degrees_Celsius_per_year":
             raise ValueError("Slope raster must declare degrees_Celsius_per_year")
         if counts.tags(1).get("quantity") != "valid_annual_period_count":
@@ -94,9 +113,7 @@ def summarise_trends_by_area(
             equal_area = projected.to_crs("EPSG:6933")
             footprint_geometries = equal_area.geometry.tolist()
             footprint_measure = (
-                gpd.GeoSeries([raster_footprint], crs=reference.crs)
-                .to_crs("EPSG:6933")
-                .iloc[0]
+                gpd.GeoSeries([raster_footprint], crs=reference.crs).to_crs("EPSG:6933").iloc[0]
             )
 
         for (identifier, geometry), area_measure_geometry in zip(
@@ -107,27 +124,37 @@ def summarise_trends_by_area(
             area_size = float(area_measure_geometry.area)
             footprint_fraction = (
                 float(area_measure_geometry.intersection(footprint_measure).area / area_size)
-                if area_size > 0 else 0.0
+                if area_size > 0
+                else 0.0
             )
             try:
                 window = geometry_window(reference, [mapping(geometry)])
             except WindowError:
                 window = None
             if window is None or window.width <= 0 or window.height <= 0:
-                summaries.append({
-                    id_field: identifier, "status": "outside_raster",
-                    "pixels_in_area": 0, "valid_trend_pixels": 0,
-                    "valid_trend_fraction": None, "raster_footprint_fraction": footprint_fraction,
-                    "mean_slope_celsius_per_year": None,
-                    "median_slope_celsius_per_year": None, "p10_slope_celsius_per_year": None,
-                    "p90_slope_celsius_per_year": None, "mean_r_squared": None,
-                    "positive_slope_pixels": 0, "negative_slope_pixels": 0,
-                    "near_zero_slope_pixels": 0, "mean_valid_years": None,
-                    "minimum_valid_fraction": minimum_valid_fraction,
-                    "minimum_years_per_pixel": minimum_years,
-                    "near_zero_threshold_celsius_per_year": near_zero_threshold_celsius_per_year,
-                    "r_squared_interpretation": "descriptive_fit_statistic_not_significance",
-                })
+                summaries.append(
+                    {
+                        id_field: identifier,
+                        "status": "outside_raster",
+                        "pixels_in_area": 0,
+                        "valid_trend_pixels": 0,
+                        "valid_trend_fraction": None,
+                        "raster_footprint_fraction": footprint_fraction,
+                        "mean_slope_celsius_per_year": None,
+                        "median_slope_celsius_per_year": None,
+                        "p10_slope_celsius_per_year": None,
+                        "p90_slope_celsius_per_year": None,
+                        "mean_r_squared": None,
+                        "positive_slope_pixels": 0,
+                        "negative_slope_pixels": 0,
+                        "near_zero_slope_pixels": 0,
+                        "mean_valid_years": None,
+                        "minimum_valid_fraction": minimum_valid_fraction,
+                        "minimum_years_per_pixel": minimum_years,
+                        "near_zero_threshold_celsius_per_year": near_zero_threshold_celsius_per_year,
+                        "r_squared_interpretation": "descriptive_fit_statistic_not_significance",
+                    }
+                )
                 continue
 
             inside = geometry_mask(
@@ -169,27 +196,41 @@ def summarise_trends_by_area(
                     status = "partial_raster_footprint"
                 elif fraction is not None and fraction < minimum_valid_fraction:
                     status = "insufficient_coverage"
-            summaries.append({
-                id_field: identifier,
-                "status": status,
-                "pixels_in_area": total,
-                "valid_trend_pixels": valid_count,
-                "valid_trend_fraction": fraction,
-                "raster_footprint_fraction": footprint_fraction,
-                "minimum_valid_fraction": minimum_valid_fraction,
-                "minimum_years_per_pixel": minimum_years,
-                "mean_slope_celsius_per_year": float(selected.mean()) if valid_count else None,
-                "median_slope_celsius_per_year": float(np.median(selected)) if valid_count else None,
-                "p10_slope_celsius_per_year": float(np.percentile(selected, 10)) if valid_count else None,
-                "p90_slope_celsius_per_year": float(np.percentile(selected, 90)) if valid_count else None,
-                "mean_r_squared": float(selected_r2.mean()) if valid_count else None,
-                "positive_slope_pixels": int((selected > near_zero_threshold_celsius_per_year).sum()),
-                "negative_slope_pixels": int((selected < -near_zero_threshold_celsius_per_year).sum()),
-                "near_zero_slope_pixels": int((np.abs(selected) <= near_zero_threshold_celsius_per_year).sum()),
-                "near_zero_threshold_celsius_per_year": near_zero_threshold_celsius_per_year,
-                "mean_valid_years": float(selected_years.mean()) if valid_count else None,
-                "r_squared_interpretation": "descriptive_fit_statistic_not_significance",
-            })
+            summaries.append(
+                {
+                    id_field: identifier,
+                    "status": status,
+                    "pixels_in_area": total,
+                    "valid_trend_pixels": valid_count,
+                    "valid_trend_fraction": fraction,
+                    "raster_footprint_fraction": footprint_fraction,
+                    "minimum_valid_fraction": minimum_valid_fraction,
+                    "minimum_years_per_pixel": minimum_years,
+                    "mean_slope_celsius_per_year": float(selected.mean()) if valid_count else None,
+                    "median_slope_celsius_per_year": float(np.median(selected))
+                    if valid_count
+                    else None,
+                    "p10_slope_celsius_per_year": float(np.percentile(selected, 10))
+                    if valid_count
+                    else None,
+                    "p90_slope_celsius_per_year": float(np.percentile(selected, 90))
+                    if valid_count
+                    else None,
+                    "mean_r_squared": float(selected_r2.mean()) if valid_count else None,
+                    "positive_slope_pixels": int(
+                        (selected > near_zero_threshold_celsius_per_year).sum()
+                    ),
+                    "negative_slope_pixels": int(
+                        (selected < -near_zero_threshold_celsius_per_year).sum()
+                    ),
+                    "near_zero_slope_pixels": int(
+                        (np.abs(selected) <= near_zero_threshold_celsius_per_year).sum()
+                    ),
+                    "near_zero_threshold_celsius_per_year": near_zero_threshold_celsius_per_year,
+                    "mean_valid_years": float(selected_years.mean()) if valid_count else None,
+                    "r_squared_interpretation": "descriptive_fit_statistic_not_significance",
+                }
+            )
 
     status = "review_required"
     if not any(row["valid_trend_pixels"] for row in summaries):
@@ -264,19 +305,30 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         report = summarise_trends_by_area(
-            args.slope, args.year_count, args.r_squared, args.boundary,
-            id_field=args.id_field, minimum_years=args.minimum_years,
+            args.slope,
+            args.year_count,
+            args.r_squared,
+            args.boundary,
+            id_field=args.id_field,
+            minimum_years=args.minimum_years,
             minimum_valid_fraction=args.minimum_valid_fraction,
             near_zero_threshold_celsius_per_year=args.near_zero_threshold,
         )
         write_summary(report, args.json_output, args.csv_output, force=args.force)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Trend area summary failed: {error}\n")
-    print(json.dumps({
-        "record_type": report["record_type"], "status": report["status"],
-        "area_count": report["area_count"], "json_output": args.json_output,
-        "csv_output": args.csv_output,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "record_type": report["record_type"],
+                "status": report["status"],
+                "area_count": report["area_count"],
+                "json_output": args.json_output,
+                "csv_output": args.csv_output,
+            },
+            indent=2,
+        )
+    )
     return 0 if report["status"] == "review_required" else 1
 
 

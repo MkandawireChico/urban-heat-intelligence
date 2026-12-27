@@ -49,8 +49,7 @@ def aggregate_landsat_lst_to_grid(
     if len(outputs) != 3 or outputs.intersection(inputs):
         raise ValueError("Output paths must be distinct from each other and all inputs")
     if minimum_valid_fraction is not None and (
-        not math.isfinite(minimum_valid_fraction)
-        or not 0 < minimum_valid_fraction <= 1
+        not math.isfinite(minimum_valid_fraction) or not 0 < minimum_valid_fraction <= 1
     ):
         raise ValueError("minimum_valid_fraction must be greater than 0 and at most 1")
     if not source_path.is_file() or not target_path.is_file():
@@ -110,10 +109,9 @@ def aggregate_landsat_lst_to_grid(
                 raise ValueError("Target analysis grid must use metre-based projected units")
             source_cell_area = abs(source_transform.a * source_transform.e)
             target_cell_area = abs(target_transform.a * target_transform.e)
-            if (
-                target_transform.a + 1e-8 < source_transform.a
-                or abs(target_transform.e) + 1e-8 < abs(source_transform.e)
-            ):
+            if target_transform.a + 1e-8 < source_transform.a or abs(
+                target_transform.e
+            ) + 1e-8 < abs(source_transform.e):
                 raise ValueError(
                     "Target grid is finer than the Landsat source. "
                     "The target must not be finer in either dimension; this operation "
@@ -194,10 +192,14 @@ def aggregate_landsat_lst_to_grid(
                     rasterio.open(valid_temp) as validity_src,
                 ):
                     temperature_values = np.full(
-                        (target.height, target.width), -9999.0, dtype=np.float32,
+                        (target.height, target.width),
+                        -9999.0,
+                        dtype=np.float32,
                     )
                     coverage_values = np.full(
-                        (target.height, target.width), -9999.0, dtype=np.float32,
+                        (target.height, target.width),
+                        -9999.0,
+                        dtype=np.float32,
                     )
                     reproject(
                         source=rasterio.band(source, 1),

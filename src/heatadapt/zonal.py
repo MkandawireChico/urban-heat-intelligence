@@ -76,16 +76,10 @@ def summarise_raster_by_area(
                     "raster_crs": dataset.crs.to_string(),
                     "pixels_in_area": inside_count,
                     "valid_pixels": valid_count,
-                    "valid_fraction": (
-                        valid_count / inside_count if inside_count else 0.0
-                    ),
+                    "valid_fraction": (valid_count / inside_count if inside_count else 0.0),
                     "mean": float(valid_values.mean()) if valid_count else None,
                     "median": float(np.median(valid_values)) if valid_count else None,
-                    "p90": (
-                        float(np.percentile(valid_values, 90))
-                        if valid_count
-                        else None
-                    ),
+                    "p90": (float(np.percentile(valid_values, 90)) if valid_count else None),
                     "minimum": float(valid_values.min()) if valid_count else None,
                     "maximum": float(valid_values.max()) if valid_count else None,
                 }
@@ -180,10 +174,7 @@ def summarise_worldpop_population_by_area(
             if isinstance(nested_source_boundary, dict)
             else None
         )
-        if (
-            boundary_hash is not None
-            and declared_boundary is not None
-        ):
+        if boundary_hash is not None and declared_boundary is not None:
             if declared_boundary != boundary_hash:
                 raise ValueError("Boundary file checksum does not match WorldPop sidecar")
 
@@ -224,31 +215,34 @@ def summarise_worldpop_population_by_area(
                         "boundary_sha256": boundary_hash,
                         "data_year": (
                             nested_request.get("year")
-                            if isinstance(nested_request, dict)
-                            and nested_request
+                            if isinstance(nested_request, dict) and nested_request
                             else sidecar.get("data_year")
-                        ) if sidecar else None,
+                        )
+                        if sidecar
+                        else None,
                         "resolution": (
                             nested_request.get("resolution")
-                            if isinstance(nested_request, dict)
-                            and nested_request
+                            if isinstance(nested_request, dict) and nested_request
                             else (
                                 "100m"
                                 if "100m" in str(sidecar.get("nominal_resolution", "")).lower()
                                 or "100 m" in str(sidecar.get("nominal_resolution", "")).lower()
                                 else sidecar.get("nominal_resolution")
                             )
-                        ) if sidecar else None,
+                        )
+                        if sidecar
+                        else None,
                         "source_product": (
                             nested_metadata.get("data_source")
-                            if isinstance(nested_metadata, dict)
-                            and nested_metadata
+                            if isinstance(nested_metadata, dict) and nested_metadata
                             else (
                                 f"{sidecar.get('provider')} {sidecar.get('release')}"
                                 if sidecar.get("provider")
                                 else sidecar.get("dataset_id")
                             )
-                        ) if sidecar else None,
+                        )
+                        if sidecar
+                        else None,
                         "unit": "people_per_cell",
                     }
                 )
@@ -290,31 +284,34 @@ def summarise_worldpop_population_by_area(
                     "boundary_sha256": boundary_hash,
                     "data_year": (
                         nested_request.get("year")
-                        if isinstance(nested_request, dict)
-                        and nested_request
+                        if isinstance(nested_request, dict) and nested_request
                         else sidecar.get("data_year")
-                    ) if sidecar else None,
+                    )
+                    if sidecar
+                    else None,
                     "resolution": (
                         nested_request.get("resolution")
-                        if isinstance(nested_request, dict)
-                        and nested_request
+                        if isinstance(nested_request, dict) and nested_request
                         else (
                             "100m"
                             if "100m" in str(sidecar.get("nominal_resolution", "")).lower()
                             or "100 m" in str(sidecar.get("nominal_resolution", "")).lower()
                             else sidecar.get("nominal_resolution")
                         )
-                    ) if sidecar else None,
+                    )
+                    if sidecar
+                    else None,
                     "source_product": (
                         nested_metadata.get("data_source")
-                        if isinstance(nested_metadata, dict)
-                        and nested_metadata
+                        if isinstance(nested_metadata, dict) and nested_metadata
                         else (
                             f"{sidecar.get('provider')} {sidecar.get('release')}"
                             if sidecar.get("provider")
                             else sidecar.get("dataset_id")
                         )
-                    ) if sidecar else None,
+                    )
+                    if sidecar
+                    else None,
                     "unit": "people_per_cell",
                 }
             )
@@ -402,22 +399,24 @@ def summarise_landsat_temperature_by_area(
             except WindowError:
                 window = None
             if window is None or window.width <= 0 or window.height <= 0:
-                summaries.append({
-                    id_field: identifier,
-                    "status": "outside_raster",
-                    "pixels_in_area": 0,
-                    "valid_pixels": 0,
-                    "valid_fraction": None,
-                    "mean_celsius": None,
-                    "median_celsius": None,
-                    "p10_celsius": None,
-                    "p90_celsius": None,
-                    "minimum_celsius": None,
-                    "maximum_celsius": None,
-                    "raster_sha256": raster_hash,
-                    "boundary_sha256": boundary_hash,
-                    "units": "degrees_Celsius",
-                })
+                summaries.append(
+                    {
+                        id_field: identifier,
+                        "status": "outside_raster",
+                        "pixels_in_area": 0,
+                        "valid_pixels": 0,
+                        "valid_fraction": None,
+                        "mean_celsius": None,
+                        "median_celsius": None,
+                        "p10_celsius": None,
+                        "p90_celsius": None,
+                        "minimum_celsius": None,
+                        "maximum_celsius": None,
+                        "raster_sha256": raster_hash,
+                        "boundary_sha256": boundary_hash,
+                        "units": "degrees_Celsius",
+                    }
+                )
                 continue
 
             masked = dataset.read(1, window=window, masked=True)
@@ -444,25 +443,27 @@ def summarise_landsat_temperature_by_area(
                     and valid_fraction < minimum_valid_fraction
                     else "review_required"
                 )
-            summaries.append({
-                id_field: identifier,
-                "status": status,
-                "minimum_valid_fraction": minimum_valid_fraction,
-                "pixels_in_area": pixels,
-                "valid_pixels": valid_count,
-                "valid_fraction": valid_fraction,
-                "mean_celsius": float(valid_values.mean()) if valid_count else None,
-                "median_celsius": float(np.median(valid_values)) if valid_count else None,
-                "p10_celsius": (
-                    float(np.percentile(valid_values, 10)) if valid_count else None
-                ),
-                "p90_celsius": (
-                    float(np.percentile(valid_values, 90)) if valid_count else None
-                ),
-                "minimum_celsius": float(valid_values.min()) if valid_count else None,
-                "maximum_celsius": float(valid_values.max()) if valid_count else None,
-                "raster_sha256": raster_hash,
-                "boundary_sha256": boundary_hash,
-                "units": "degrees_Celsius",
-            })
+            summaries.append(
+                {
+                    id_field: identifier,
+                    "status": status,
+                    "minimum_valid_fraction": minimum_valid_fraction,
+                    "pixels_in_area": pixels,
+                    "valid_pixels": valid_count,
+                    "valid_fraction": valid_fraction,
+                    "mean_celsius": float(valid_values.mean()) if valid_count else None,
+                    "median_celsius": float(np.median(valid_values)) if valid_count else None,
+                    "p10_celsius": (
+                        float(np.percentile(valid_values, 10)) if valid_count else None
+                    ),
+                    "p90_celsius": (
+                        float(np.percentile(valid_values, 90)) if valid_count else None
+                    ),
+                    "minimum_celsius": float(valid_values.min()) if valid_count else None,
+                    "maximum_celsius": float(valid_values.max()) if valid_count else None,
+                    "raster_sha256": raster_hash,
+                    "boundary_sha256": boundary_hash,
+                    "units": "degrees_Celsius",
+                }
+            )
     return summaries

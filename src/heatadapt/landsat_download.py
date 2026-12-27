@@ -114,8 +114,8 @@ def download_landsat_scene_assets(
                     if content_length and content_length.isdigit():
                         expected_bytes = int(content_length)
                     print(
-                        f"Downloading {key} for {scene_id} "
-                        f"({expected_bytes:,} bytes expected)" if expected_bytes is not None
+                        f"Downloading {key} for {scene_id} ({expected_bytes:,} bytes expected)"
+                        if expected_bytes is not None
                         else f"Downloading {key} for {scene_id} (size unknown)",
                         file=sys.stderr,
                         flush=True,
@@ -136,9 +136,7 @@ def download_landsat_scene_assets(
                                     f"({bytes_downloaded / expected_bytes:.0%})"
                                 )
                             else:
-                                _progress(
-                                    f"  {key}: {bytes_downloaded:,} bytes received"
-                                )
+                                _progress(f"  {key}: {bytes_downloaded:,} bytes received")
                         temporary_file.flush()
                         os.fsync(temporary_file.fileno())
             except HTTPError as exc:
@@ -148,13 +146,9 @@ def download_landsat_scene_assets(
 
             if key == "mtl.json":
                 try:
-                    mtl_document = json.loads(
-                        Path(temporary_name).read_text(encoding="utf-8")
-                    )
+                    mtl_document = json.loads(Path(temporary_name).read_text(encoding="utf-8"))
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise ValueError(
-                        "Asset 'mtl.json' did not return valid UTF-8 JSON"
-                    ) from exc
+                    raise ValueError("Asset 'mtl.json' did not return valid UTF-8 JSON") from exc
                 if not isinstance(mtl_document, dict):
                     raise ValueError("Asset 'mtl.json' must contain a JSON object")
             elif not _is_tiff(signature):
@@ -165,9 +159,7 @@ def download_landsat_scene_assets(
             if os.path.exists(temporary_name):
                 os.unlink(temporary_name)
 
-        _progress(
-            f"Finished {key}: {bytes_downloaded:,} bytes, SHA-256 {digest.hexdigest()}"
-        )
+        _progress(f"Finished {key}: {bytes_downloaded:,} bytes, SHA-256 {digest.hexdigest()}")
         downloaded[key] = {
             "file": filename,
             "bytes": bytes_downloaded,
@@ -188,9 +180,7 @@ def download_landsat_scene_assets(
             "instruments": scene.get("instruments", []),
             "processing_level": scene.get("processing_level"),
             "epsg": scene.get("epsg"),
-            "ground_sample_distance_meters": scene.get(
-                "ground_sample_distance_meters"
-            ),
+            "ground_sample_distance_meters": scene.get("ground_sample_distance_meters"),
             "bbox": scene.get("bbox"),
             "asset_metadata": scene.get("asset_metadata", {}),
         },
@@ -240,14 +230,10 @@ def main() -> int:
         if document.get("record_type") != "landsat_stac_scene_discovery":
             raise ValueError("Input is not a Landsat STAC discovery file")
         matches = [
-            scene
-            for scene in document.get("scenes", [])
-            if scene.get("item_id") == args.scene_id
+            scene for scene in document.get("scenes", []) if scene.get("item_id") == args.scene_id
         ]
         if len(matches) != 1:
-            raise ValueError(
-                f"Expected one scene matching {args.scene_id!r}; found {len(matches)}"
-            )
+            raise ValueError(f"Expected one scene matching {args.scene_id!r}; found {len(matches)}")
         result = download_landsat_scene_assets(
             matches[0],
             args.output_dir,

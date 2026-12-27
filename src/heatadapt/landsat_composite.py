@@ -42,9 +42,7 @@ def build_reviewed_landsat_composite(
     if not quality_path.is_file():
         raise FileNotFoundError(quality_path)
     if not manual_review_confirmed:
-        raise ValueError(
-            "Manual review confirmation is required before building a composite"
-        )
+        raise ValueError("Manual review confirmation is required before building a composite")
     if minimum_observations < 1:
         raise ValueError("minimum_observations must be positive")
     outputs = {median_path.resolve(), count_path.resolve(), report_path.resolve()}
@@ -69,7 +67,8 @@ def build_reviewed_landsat_composite(
     if not isinstance(scenes, list) or not isinstance(eligible_count, int):
         raise ValueError("Scene-quality report is missing its scene list or eligible count")
     eligible = [
-        scene for scene in scenes
+        scene
+        for scene in scenes
         if isinstance(scene, dict)
         and scene.get("status") == "candidate_for_composite_review"
         and not scene.get("rejection_reasons")
@@ -93,7 +92,9 @@ def build_reviewed_landsat_composite(
             raise ValueError(f"Scene {scene_id} is missing its processed raster path")
         raster_path = Path(raster_value)
         if not raster_path.is_file():
-            raise FileNotFoundError(f"Processed raster is missing for scene {scene_id}: {raster_path}")
+            raise FileNotFoundError(
+                f"Processed raster is missing for scene {scene_id}: {raster_path}"
+            )
         actual_hash = _sha256(raster_path)
         if not isinstance(expected_hash, str) or actual_hash != expected_hash:
             raise ValueError(f"Processed raster checksum mismatch for scene {scene_id}")
@@ -109,15 +110,17 @@ def build_reviewed_landsat_composite(
             ):
                 raise ValueError(f"Processed raster metadata is invalid for scene {scene_id}")
         input_paths.append(raster_path)
-        provenance.append({
-            "scene_id": scene_id,
-            "acquired_at": scene.get("acquired_at"),
-            "platform": scene.get("platform"),
-            "scene_cloud_cover_percent": scene.get("scene_cloud_cover_percent"),
-            "valid_pixel_fraction": scene.get("valid_pixel_fraction"),
-            "raster": str(raster_path.resolve()),
-            "raster_sha256": actual_hash,
-        })
+        provenance.append(
+            {
+                "scene_id": scene_id,
+                "acquired_at": scene.get("acquired_at"),
+                "platform": scene.get("platform"),
+                "scene_cloud_cover_percent": scene.get("scene_cloud_cover_percent"),
+                "valid_pixel_fraction": scene.get("valid_pixel_fraction"),
+                "raster": str(raster_path.resolve()),
+                "raster_sha256": actual_hash,
+            }
+        )
 
     composite_result = median_composite(
         input_paths,
@@ -138,7 +141,9 @@ def build_reviewed_landsat_composite(
     report: dict[str, Any] = {
         "record_type": "manually_reviewed_landsat_median_composite",
         "created_at_utc": datetime.now(UTC).isoformat(),
-        "status": "review_required" if composite_result["valid_pixels"] else "hold_no_valid_composite_pixels",
+        "status": "review_required"
+        if composite_result["valid_pixels"]
+        else "hold_no_valid_composite_pixels",
         "manual_review_confirmed": True,
         "quality_report_file": str(quality_path.resolve()),
         "quality_report_sha256": _sha256(quality_path),
@@ -199,13 +204,18 @@ def main() -> int:
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"Landsat composite build failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "status": result["status"],
-        "input_scene_count": result["input_scene_count"],
-        "valid_fraction": result["composite"]["valid_fraction"],
-        "report": str(args.report_output),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "status": result["status"],
+                "input_scene_count": result["input_scene_count"],
+                "valid_fraction": result["composite"]["valid_fraction"],
+                "report": str(args.report_output),
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

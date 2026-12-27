@@ -17,10 +17,17 @@ from heatadapt.stac import DEFAULT_STAC_ENDPOINT, search_stac_scenes
 COLLECTION = "esa-worldcover"
 SUPPORTED_YEARS = {2021}
 CLASS_LEGEND = {
-    10: "tree_cover", 20: "shrubland", 30: "grassland", 40: "cropland",
-    50: "built_up", 60: "bare_or_sparse_vegetation", 70: "snow_and_ice",
-    80: "permanent_water_bodies", 90: "herbaceous_wetland",
-    95: "mangroves", 100: "moss_and_lichen",
+    10: "tree_cover",
+    20: "shrubland",
+    30: "grassland",
+    40: "cropland",
+    50: "built_up",
+    60: "bare_or_sparse_vegetation",
+    70: "snow_and_ice",
+    80: "permanent_water_bodies",
+    90: "herbaceous_wetland",
+    95: "mangroves",
+    100: "moss_and_lichen",
 }
 
 
@@ -38,9 +45,13 @@ def _unsigned_href(href: str) -> str:
 
 
 def discover_worldcover_tiles(
-    boundary_path: str | Path, output_path: str | Path, *,
-    year: int = 2021, endpoint: str = DEFAULT_STAC_ENDPOINT,
-    limit: int = 100, force: bool = False,
+    boundary_path: str | Path,
+    output_path: str | Path,
+    *,
+    year: int = 2021,
+    endpoint: str = DEFAULT_STAC_ENDPOINT,
+    limit: int = 100,
+    force: bool = False,
 ) -> dict[str, Any]:
     """Discover ESA WorldCover tile metadata; does not download or classify imagery."""
     boundary_file, output = Path(boundary_path), Path(output_path)
@@ -50,17 +61,22 @@ def discover_worldcover_tiles(
     if output.exists() and not force:
         raise FileExistsError(f"Output exists: {output}; pass --force to replace")
     if year not in SUPPORTED_YEARS:
-        raise ValueError("The integrated acquisition workflow supports ESA WorldCover 2021 v200 only")
+        raise ValueError(
+            "The integrated acquisition workflow supports ESA WorldCover 2021 v200 only"
+        )
     if not 1 <= limit <= 1000:
         raise ValueError("limit must be between 1 and 1000")
     boundary_hash = _sha256(boundary_file)
     metadata = json.loads(sidecar.read_text(encoding="utf-8"))
     if (
-        metadata.get("status") != "provisional_for_pipeline_development_and_initial_city_wide_screening"
+        metadata.get("status")
+        != "provisional_for_pipeline_development_and_initial_city_wide_screening"
         or metadata.get("processing", {}).get("output_crs") != "EPSG:4326"
         or metadata.get("processing", {}).get("output_sha256") != boundary_hash
     ):
-        raise ValueError("Boundary sidecar or checksum is not the expected provisional WGS84 version")
+        raise ValueError(
+            "Boundary sidecar or checksum is not the expected provisional WGS84 version"
+        )
     document = json.loads(boundary_file.read_text(encoding="utf-8"))
     if not isinstance(document, dict) or document.get("type") != "FeatureCollection":
         raise ValueError("Boundary must be a GeoJSON FeatureCollection")
@@ -72,9 +88,12 @@ def discover_worldcover_tiles(
         raise ValueError("Boundary geometry must be Polygon or MultiPolygon")
 
     scenes = search_stac_scenes(
-        collection_ids=[COLLECTION], intersects=geometry,
+        collection_ids=[COLLECTION],
+        intersects=geometry,
         datetime_range=f"{year}-01-01T00:00:00Z/{year}-12-31T23:59:59Z",
-        max_cloud_cover=None, limit=limit, endpoint=endpoint,
+        max_cloud_cover=None,
+        limit=limit,
+        endpoint=endpoint,
     )
     tiles: list[dict[str, Any]] = []
     for scene in scenes:
@@ -89,22 +108,26 @@ def discover_worldcover_tiles(
             "https://esa-worldcover.s3.eu-central-1.amazonaws.com/"
             f"v200/2021/map/ESA_WorldCover_10m_2021_v200_{tile_code}_Map.tif"
         )
-        tiles.append({
-            "item_id": scene.item_id,
-            "tile_code": tile_code,
-            "collection_id": scene.collection_id,
-            "acquired_at": scene.acquired_at,
-            "epsg": scene.epsg,
-            "ground_sample_distance_meters": scene.ground_sample_distance_meters,
-            "bbox": list(scene.bbox) if scene.bbox else None,
-            "map_asset": _unsigned_href(href),
-            "asset_metadata": scene.asset_metadata.get("map", {}),
-        })
+        tiles.append(
+            {
+                "item_id": scene.item_id,
+                "tile_code": tile_code,
+                "collection_id": scene.collection_id,
+                "acquired_at": scene.acquired_at,
+                "epsg": scene.epsg,
+                "ground_sample_distance_meters": scene.ground_sample_distance_meters,
+                "bbox": list(scene.bbox) if scene.bbox else None,
+                "map_asset": _unsigned_href(href),
+                "asset_metadata": scene.asset_metadata.get("map", {}),
+            }
+        )
     result: dict[str, Any] = {
         "record_type": "esa_worldcover_stac_tile_discovery",
         "schema_version": "1.0",
         "retrieved_at_utc": datetime.now(UTC).isoformat(),
-        "status": "tile_metadata_discovered_pending_download_and_pixel_review" if tiles else "hold_no_intersecting_tiles",
+        "status": "tile_metadata_discovered_pending_download_and_pixel_review"
+        if tiles
+        else "hold_no_intersecting_tiles",
         "source": {
             "provider": "European Space Agency WorldCover",
             "collection": COLLECTION,
@@ -117,7 +140,9 @@ def discover_worldcover_tiles(
             "tile_count": len(tiles),
             "licence": "CC BY 4.0",
             "attribution": f"© ESA WorldCover project {year} / Contains modified Copernicus Sentinel data ({year}) processed by ESA WorldCover consortium",
-            "doi": "https://doi.org/10.5281/zenodo.5571936" if year == 2020 else "https://doi.org/10.5281/zenodo.7254221",
+            "doi": "https://doi.org/10.5281/zenodo.5571936"
+            if year == 2020
+            else "https://doi.org/10.5281/zenodo.7254221",
         },
         "class_legend": {str(key): value for key, value in CLASS_LEGEND.items()},
         "tiles": tiles,
@@ -147,14 +172,27 @@ def main() -> int:
     args = parser.parse_args()
     try:
         result = discover_worldcover_tiles(
-            args.boundary, args.output, year=args.year, endpoint=args.endpoint,
-            limit=args.limit, force=args.force,
+            args.boundary,
+            args.output,
+            year=args.year,
+            endpoint=args.endpoint,
+            limit=args.limit,
+            force=args.force,
         )
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"ESA WorldCover discovery failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({"success": True, "tile_count": result["source"]["tile_count"],
-                      "status": result["status"], "output": str(args.output)}, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "tile_count": result["source"]["tile_count"],
+                "status": result["status"],
+                "output": str(args.output),
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

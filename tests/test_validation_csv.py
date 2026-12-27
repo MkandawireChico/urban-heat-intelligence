@@ -9,16 +9,18 @@ def test_inspect_csv_command_reports_key_duplicates(tmp_path, capsys) -> None:
     path = tmp_path / "ward-data.csv"
     path.write_text("ward_id,population\n01,100\n01,120\n", encoding="utf-8")
 
-    exit_code = main([
-        "inspect-csv",
-        str(path),
-        "--required-column",
-        "ward_id",
-        "--required-column",
-        "population",
-        "--key-column",
-        "ward_id",
-    ])
+    exit_code = main(
+        [
+            "inspect-csv",
+            str(path),
+            "--required-column",
+            "ward_id",
+            "--required-column",
+            "population",
+            "--key-column",
+            "ward_id",
+        ]
+    )
     output = json.loads(capsys.readouterr().out)
 
     assert exit_code == 1
@@ -27,18 +29,18 @@ def test_inspect_csv_command_reports_key_duplicates(tmp_path, capsys) -> None:
     assert len(output["sha256"]) == 64
 
 
-def test_inspect_csv_command_returns_nonzero_for_missing_required_column(
-    tmp_path, capsys
-) -> None:
+def test_inspect_csv_command_returns_nonzero_for_missing_required_column(tmp_path, capsys) -> None:
     path = tmp_path / "partial.csv"
     path.write_text("ward_id\n01\n", encoding="utf-8")
 
-    exit_code = main([
-        "inspect-csv",
-        str(path),
-        "--required-column",
-        "population",
-    ])
+    exit_code = main(
+        [
+            "inspect-csv",
+            str(path),
+            "--required-column",
+            "population",
+        ]
+    )
     output = json.loads(capsys.readouterr().out)
 
     assert exit_code == 1
@@ -68,17 +70,19 @@ def test_inspect_worldpop_raster_command_reports_file_hash_and_review_gate(
     ) as dataset:
         dataset.write(np.array([[10.0, 0.0], [5.0, -99999.0]], dtype="float32"), 1)
 
-    exit_code = main([
-        "inspect-worldpop-raster",
-        str(path),
-        "--expected-total-population",
-        "15",
-        "--expected-bounds",
-        "33.699",
-        "-15.803",
-        "33.704",
-        "-15.799",
-    ])
+    exit_code = main(
+        [
+            "inspect-worldpop-raster",
+            str(path),
+            "--expected-total-population",
+            "15",
+            "--expected-bounds",
+            "33.699",
+            "-15.803",
+            "33.704",
+            "-15.799",
+        ]
+    )
     output = json.loads(capsys.readouterr().out)
 
     assert exit_code == 0
@@ -89,9 +93,7 @@ def test_inspect_worldpop_raster_command_reports_file_hash_and_review_gate(
     assert len(output["file_sha256"]) == 64
 
 
-def test_inspect_worldpop_raster_command_returns_hold_for_all_nodata(
-    tmp_path, capsys
-) -> None:
+def test_inspect_worldpop_raster_command_returns_hold_for_all_nodata(tmp_path, capsys) -> None:
     import numpy as np
     import rasterio
     from rasterio.transform import from_origin
@@ -151,13 +153,15 @@ def test_summarise_worldpop_by_area_cli_writes_reproducible_report(tmp_path, cap
                         "properties": {"ward_code": "A"},
                         "geometry": {
                             "type": "Polygon",
-                            "coordinates": [[
-                                [33.7, -15.801],
-                                [33.702, -15.801],
-                                [33.702, -15.8],
-                                [33.7, -15.8],
-                                [33.7, -15.801],
-                            ]],
+                            "coordinates": [
+                                [
+                                    [33.7, -15.801],
+                                    [33.702, -15.801],
+                                    [33.702, -15.8],
+                                    [33.7, -15.8],
+                                    [33.7, -15.801],
+                                ]
+                            ],
                         },
                     }
                 ],
@@ -166,15 +170,17 @@ def test_summarise_worldpop_by_area_cli_writes_reproducible_report(tmp_path, cap
         encoding="utf-8",
     )
 
-    exit_code = main([
-        "summarise-worldpop-by-area",
-        str(raster),
-        str(boundary),
-        "--id-field",
-        "ward_code",
-        "--output",
-        str(report_path),
-    ])
+    exit_code = main(
+        [
+            "summarise-worldpop-by-area",
+            str(raster),
+            str(boundary),
+            "--id-field",
+            "ward_code",
+            "--output",
+            str(report_path),
+        ]
+    )
     printed = json.loads(capsys.readouterr().out)
     saved = json.loads(report_path.read_text(encoding="utf-8"))
 
@@ -214,16 +220,18 @@ def test_median_composite_cli_writes_median_and_observation_count(tmp_path, caps
 
     median = tmp_path / "median.tif"
     counts = tmp_path / "counts.tif"
-    exit_code = main([
-        "median-composite",
-        "--inputs",
-        str(first),
-        str(second),
-        "--output",
-        str(median),
-        "--observation-count-output",
-        str(counts),
-    ])
+    exit_code = main(
+        [
+            "median-composite",
+            "--inputs",
+            str(first),
+            str(second),
+            "--output",
+            str(median),
+            "--observation-count-output",
+            str(counts),
+        ]
+    )
     output = json.loads(capsys.readouterr().out)
 
     assert exit_code == 0
@@ -264,17 +272,19 @@ def test_median_composite_cli_accepts_minimum_observations(tmp_path, capsys):
 
     median = tmp_path / "median.tif"
     counts = tmp_path / "counts.tif"
-    exit_code = main([
-        "median-composite",
-        "--inputs",
-        *(str(path) for path in inputs),
-        "--output",
-        str(median),
-        "--observation-count-output",
-        str(counts),
-        "--minimum-observations",
-        "2",
-    ])
+    exit_code = main(
+        [
+            "median-composite",
+            "--inputs",
+            *(str(path) for path in inputs),
+            "--output",
+            str(median),
+            "--observation-count-output",
+            str(counts),
+            "--minimum-observations",
+            "2",
+        ]
+    )
     output = json.loads(capsys.readouterr().out)
 
     assert exit_code == 0
@@ -323,15 +333,17 @@ def test_summarise_lst_by_area_cli_writes_report(tmp_path, capsys):
         crs="EPSG:32636",
     ).to_file(boundary, driver="GeoJSON")
 
-    exit_code = main([
-        "summarise-lst-by-area",
-        str(raster),
-        str(boundary),
-        "--id-field",
-        "ward_code",
-        "--output",
-        str(report),
-    ])
+    exit_code = main(
+        [
+            "summarise-lst-by-area",
+            str(raster),
+            str(boundary),
+            "--id-field",
+            "ward_code",
+            "--output",
+            str(report),
+        ]
+    )
     capsys.readouterr()
     result = json.loads(report.read_text(encoding="utf-8"))
 
@@ -342,9 +354,7 @@ def test_summarise_lst_by_area_cli_writes_report(tmp_path, capsys):
     assert result["areas"][1]["valid_fraction"] == 0.5
 
 
-def test_inspect_boundary_partition_cli_reports_overlaps_and_study_area_gaps(
-    tmp_path, capsys
-):
+def test_inspect_boundary_partition_cli_reports_overlaps_and_study_area_gaps(tmp_path, capsys):
     def feature(code, coordinates):
         return {
             "type": "Feature",
@@ -355,33 +365,37 @@ def test_inspect_boundary_partition_cli_reports_overlaps_and_study_area_gaps(
     boundary = tmp_path / "wards.geojson"
     extent = tmp_path / "study-area.geojson"
     boundary.write_text(
-        json.dumps({
-            "type": "FeatureCollection",
-            "features": [
-                feature("A", [[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]),
-                feature("B", [[1, 0], [3, 0], [3, 2], [1, 2], [1, 0]]),
-            ],
-        }),
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    feature("A", [[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]]),
+                    feature("B", [[1, 0], [3, 0], [3, 2], [1, 2], [1, 0]]),
+                ],
+            }
+        ),
         encoding="utf-8",
     )
     extent.write_text(
-        json.dumps({
-            "type": "FeatureCollection",
-            "features": [
-                feature("study", [[0, 0], [4, 0], [4, 2], [0, 2], [0, 0]])
-            ],
-        }),
+        json.dumps(
+            {
+                "type": "FeatureCollection",
+                "features": [feature("study", [[0, 0], [4, 0], [4, 2], [0, 2], [0, 0]])],
+            }
+        ),
         encoding="utf-8",
     )
 
-    exit_code = main([
-        "inspect-boundary-partition",
-        str(boundary),
-        "--id-field",
-        "ward_code",
-        "--study-area",
-        str(extent),
-    ])
+    exit_code = main(
+        [
+            "inspect-boundary-partition",
+            str(boundary),
+            "--id-field",
+            "ward_code",
+            "--study-area",
+            str(extent),
+        ]
+    )
     output = json.loads(capsys.readouterr().out)
 
     assert exit_code == 0
@@ -413,12 +427,14 @@ def test_compile_data_quality_cli_writes_manifest_hash_and_review_gate(tmp_path,
     raw = json.dumps({"checks": checks}).encode()
     manifest.write_bytes(raw)
 
-    exit_code = main([
-        "compile-data-quality",
-        str(manifest),
-        "--output",
-        str(report_path),
-    ])
+    exit_code = main(
+        [
+            "compile-data-quality",
+            str(manifest),
+            "--output",
+            str(report_path),
+        ]
+    )
     printed = json.loads(capsys.readouterr().out)
     saved = json.loads(report_path.read_text(encoding="utf-8"))
 
@@ -428,9 +444,7 @@ def test_compile_data_quality_cli_writes_manifest_hash_and_review_gate(tmp_path,
     assert saved["check_count"] == len(REQUIRED_REPORT_CATEGORIES)
 
 
-def test_compile_data_quality_cli_holds_when_required_checks_are_missing(
-    tmp_path, capsys
-):
+def test_compile_data_quality_cli_holds_when_required_checks_are_missing(tmp_path, capsys):
     manifest = tmp_path / "incomplete.json"
     manifest.write_text('{"checks": []}', encoding="utf-8")
 

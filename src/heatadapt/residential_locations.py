@@ -37,7 +37,9 @@ def _request_json(url: str, timeout: float) -> dict[str, Any]:
     return payload
 
 
-def _download_verified(file_record: dict[str, Any], destination: Path, timeout: float) -> dict[str, Any]:
+def _download_verified(
+    file_record: dict[str, Any], destination: Path, timeout: float
+) -> dict[str, Any]:
     key = file_record.get("key")
     expected_size = file_record.get("size")
     checksum = file_record.get("checksum")
@@ -59,7 +61,9 @@ def _download_verified(file_record: dict[str, Any], destination: Path, timeout: 
     if not isinstance(checksum, str) or ":" not in checksum:
         raise ValueError(f"Zenodo returned no recognised checksum for {key}")
     algorithm, expected_digest = checksum.split(":", 1)
-    if algorithm not in {"md5", "sha256"} or not re.fullmatch(r"[0-9a-fA-F]{32}" if algorithm == "md5" else r"[0-9a-fA-F]{64}", expected_digest):
+    if algorithm not in {"md5", "sha256"} or not re.fullmatch(
+        r"[0-9a-fA-F]{32}" if algorithm == "md5" else r"[0-9a-fA-F]{64}", expected_digest
+    ):
         raise ValueError(f"Zenodo returned an unsupported checksum for {key}")
 
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -70,7 +74,9 @@ def _download_verified(file_record: dict[str, Any], destination: Path, timeout: 
     request = Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urlopen(request, timeout=timeout) as response:
-            with tempfile.NamedTemporaryFile(mode="wb", dir=destination.parent, prefix=f".{key}.", delete=False) as temporary:
+            with tempfile.NamedTemporaryFile(
+                mode="wb", dir=destination.parent, prefix=f".{key}.", delete=False
+            ) as temporary:
                 temporary_path = temporary.name
                 while chunk := response.read(1024 * 1024):
                     byte_count += len(chunk)
@@ -82,7 +88,9 @@ def _download_verified(file_record: dict[str, Any], destination: Path, timeout: 
                 temporary.flush()
                 os.fsync(temporary.fileno())
         if byte_count != expected_size:
-            raise ValueError(f"Downloaded {key} has {byte_count} bytes; Zenodo declares {expected_size}")
+            raise ValueError(
+                f"Downloaded {key} has {byte_count} bytes; Zenodo declares {expected_size}"
+            )
         if digest.hexdigest().lower() != expected_digest.lower():
             raise ValueError(f"Publisher checksum mismatch for {key}")
         os.replace(temporary_path, destination)
@@ -122,11 +130,14 @@ def _validate_geojson(path: Path) -> dict[str, Any]:
             raise ValueError(f"Feature {index} has invalid point coordinates")
         longitude, latitude = coordinates[:2]
         if (
-            isinstance(longitude, bool) or isinstance(latitude, bool)
+            isinstance(longitude, bool)
+            or isinstance(latitude, bool)
             or not isinstance(longitude, (int, float))
             or not isinstance(latitude, (int, float))
-            or not math.isfinite(longitude) or not math.isfinite(latitude)
-            or not -180 <= longitude <= 180 or not -90 <= latitude <= 90
+            or not math.isfinite(longitude)
+            or not math.isfinite(latitude)
+            or not -180 <= longitude <= 180
+            or not -90 <= latitude <= 90
         ):
             raise ValueError(f"Feature {index} has coordinates outside valid WGS84 ranges")
         pair = (float(longitude), float(latitude))
@@ -157,7 +168,9 @@ def _validate_csv(path: Path) -> dict[str, Any]:
     return {"row_count": row_count, "columns": headers, "structural_status": "passed"}
 
 
-def acquire_dataset(output_dir: Path, *, timeout: float = 60.0, force: bool = False) -> dict[str, Any]:
+def acquire_dataset(
+    output_dir: Path, *, timeout: float = 60.0, force: bool = False
+) -> dict[str, Any]:
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("timeout must be a positive finite number")
     metadata = _request_json(RECORD_API, timeout)
@@ -174,7 +187,9 @@ def acquire_dataset(output_dir: Path, *, timeout: float = 60.0, force: bool = Fa
         suffix = Path(item["key"]).suffix.lower()
         if suffix in {".csv", ".geojson"}:
             if suffix in selected:
-                raise ValueError(f"Zenodo record has multiple candidate {suffix} files; manual selection is required")
+                raise ValueError(
+                    f"Zenodo record has multiple candidate {suffix} files; manual selection is required"
+                )
             selected[suffix] = item
     if set(selected) != {".csv", ".geojson"}:
         raise ValueError("Zenodo record must contain exactly one CSV and one GeoJSON source file")
@@ -221,14 +236,18 @@ def acquire_dataset(output_dir: Path, *, timeout: float = 60.0, force: bool = Fa
         "status": "source_downloaded_structurally_validated_pending_geographic_review",
     }
     temporary_manifest = manifest_path.with_suffix(manifest_path.suffix + ".tmp")
-    temporary_manifest.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary_manifest.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     temporary_manifest.replace(manifest_path)
     return manifest
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=Path("data/raw/blantyre_residential_locations"))
+    parser.add_argument(
+        "--output-dir", type=Path, default=Path("data/raw/blantyre_residential_locations")
+    )
     parser.add_argument("--timeout", type=float, default=60.0)
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
@@ -237,13 +256,18 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"Residential-location acquisition failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "status": result["status"],
-        "files": {key: value["filename"] for key, value in result["files"].items()},
-        "feature_count": result["validation"]["geojson"]["feature_count"],
-        "manifest": str(args.output_dir / "blantyre_residential_locations_zenodo_15487740.manifest.json"),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "status": result["status"],
+                "files": {key: value["filename"] for key, value in result["files"].items()},
+                "feature_count": result["validation"]["geojson"]["feature_count"],
+                "manifest": str(
+                    args.output_dir / "blantyre_residential_locations_zenodo_15487740.manifest.json"
+                ),
+            },
+            indent=2,
+        )
+    )
     return 0
-
-

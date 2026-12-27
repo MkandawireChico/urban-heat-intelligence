@@ -85,9 +85,10 @@ def summarise_population_weighted_lst_by_area(
             raise ValueError("Boundary file checksum does not match population sidecar")
 
     results: list[dict[str, str | int | float | None]] = []
-    with rasterio.open(population_raster_path) as population, rasterio.open(
-        lst_raster_path
-    ) as temperature:
+    with (
+        rasterio.open(population_raster_path) as population,
+        rasterio.open(lst_raster_path) as temperature,
+    ):
         if population.count != 1 or temperature.count != 1:
             raise ValueError("Population and LST rasters must each contain one band")
         if population.crs is None or temperature.crs is None:
@@ -126,22 +127,24 @@ def summarise_population_weighted_lst_by_area(
             except WindowError:
                 window = None
             if window is None or window.width <= 0 or window.height <= 0:
-                results.append({
-                    id_field: identifier,
-                    "status": "no_raster_pixels",
-                    "pixels_in_area": 0,
-                    "valid_population_pixels": 0,
-                    "joint_valid_pixels": 0,
-                    "valid_population_people": None,
-                    "represented_population_people": None,
-                    "population_support_fraction": None,
-                    "population_weighted_lst_celsius": None,
-                    "population_raster_sha256": population_hash,
-                    "lst_raster_sha256": lst_hash,
-                    "boundary_sha256": boundary_hash,
-                    "population_data_year": request.get("year"),
-                    "temperature_units": "degrees_Celsius",
-                })
+                results.append(
+                    {
+                        id_field: identifier,
+                        "status": "no_raster_pixels",
+                        "pixels_in_area": 0,
+                        "valid_population_pixels": 0,
+                        "joint_valid_pixels": 0,
+                        "valid_population_people": None,
+                        "represented_population_people": None,
+                        "population_support_fraction": None,
+                        "population_weighted_lst_celsius": None,
+                        "population_raster_sha256": population_hash,
+                        "lst_raster_sha256": lst_hash,
+                        "boundary_sha256": boundary_hash,
+                        "population_data_year": request.get("year"),
+                        "temperature_units": "degrees_Celsius",
+                    }
+                )
                 continue
 
             window_shape = (int(window.height), int(window.width))
@@ -156,16 +159,8 @@ def summarise_population_weighted_lst_by_area(
             lst_masked = temperature.read(1, window=window, masked=True)
             pop_values = np.asarray(pop_masked.data, dtype=np.float64)
             lst_values = np.asarray(lst_masked.data, dtype=np.float64)
-            pop_valid = (
-                inside
-                & ~np.ma.getmaskarray(pop_masked)
-                & np.isfinite(pop_values)
-            )
-            lst_valid = (
-                inside
-                & ~np.ma.getmaskarray(lst_masked)
-                & np.isfinite(lst_values)
-            )
+            pop_valid = inside & ~np.ma.getmaskarray(pop_masked) & np.isfinite(pop_values)
+            lst_valid = inside & ~np.ma.getmaskarray(lst_masked) & np.isfinite(lst_values)
             if np.any(pop_values[pop_valid] < 0):
                 raise ValueError(
                     f"Population raster contains negative values in area {identifier!r}"
@@ -194,24 +189,26 @@ def summarise_population_weighted_lst_by_area(
             else:
                 status = "review_required"
 
-            results.append({
-                id_field: identifier,
-                "status": status,
-                "pixels_in_area": int(inside.sum()),
-                "valid_population_pixels": int(pop_valid.sum()),
-                "joint_valid_pixels": joint_count,
-                "zero_population_pixels": int(np.count_nonzero(pop_values[pop_valid] == 0)),
-                "valid_population_people": valid_people if pop_valid.any() else None,
-                "represented_population_people": represented_people,
-                "population_support_fraction": (
-                    represented_people / valid_people if valid_people > 0 else None
-                ),
-                "population_weighted_lst_celsius": weighted_mean,
-                "population_raster_sha256": population_hash,
-                "lst_raster_sha256": _sha256(lst_raster_path),
-                "boundary_sha256": boundary_hash,
-                "population_data_year": request.get("year"),
-                "temperature_units": "degrees_Celsius",
-                "pixel_inclusion_rule": "cell_centre_all_touched_false",
-            })
+            results.append(
+                {
+                    id_field: identifier,
+                    "status": status,
+                    "pixels_in_area": int(inside.sum()),
+                    "valid_population_pixels": int(pop_valid.sum()),
+                    "joint_valid_pixels": joint_count,
+                    "zero_population_pixels": int(np.count_nonzero(pop_values[pop_valid] == 0)),
+                    "valid_population_people": valid_people if pop_valid.any() else None,
+                    "represented_population_people": represented_people,
+                    "population_support_fraction": (
+                        represented_people / valid_people if valid_people > 0 else None
+                    ),
+                    "population_weighted_lst_celsius": weighted_mean,
+                    "population_raster_sha256": population_hash,
+                    "lst_raster_sha256": _sha256(lst_raster_path),
+                    "boundary_sha256": boundary_hash,
+                    "population_data_year": request.get("year"),
+                    "temperature_units": "degrees_Celsius",
+                    "pixel_inclusion_rule": "cell_centre_all_touched_false",
+                }
+            )
     return results

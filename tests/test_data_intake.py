@@ -50,17 +50,20 @@ def test_worldpop_cli_writes_provenance_and_aggregates(tmp_path, monkeypatch, ca
         )
 
     monkeypatch.setattr(data_intake, "population_by_areas", fake_population)
-    assert data_intake.main(
-        [
-            "worldpop",
-            "--boundary",
-            str(boundary),
-            "--year",
-            "2025",
-            "--output",
-            str(output),
-        ]
-    ) == 0
+    assert (
+        data_intake.main(
+            [
+                "worldpop",
+                "--boundary",
+                str(boundary),
+                "--year",
+                "2025",
+                "--output",
+                str(output),
+            ]
+        )
+        == 0
+    )
 
     payload = json.loads(output.read_text())
     assert payload["feature_count"] == 2
@@ -73,9 +76,7 @@ def test_worldpop_cli_writes_provenance_and_aggregates(tmp_path, monkeypatch, ca
     assert json.loads(capsys.readouterr().out)["success"] is True
 
 
-def test_landsat_cli_uses_single_city_geometry_and_redacts_asset_queries(
-    tmp_path, monkeypatch
-):
+def test_landsat_cli_uses_single_city_geometry_and_redacts_asset_queries(tmp_path, monkeypatch):
     boundary = _write_boundary(tmp_path / "city.geojson", wards=False)
     output = tmp_path / "scenes.json"
 
@@ -95,19 +96,22 @@ def test_landsat_cli_uses_single_city_geometry_and_redacts_asset_queries(
         ]
 
     monkeypatch.setattr(data_intake, "search_stac_scenes", fake_search)
-    assert data_intake.main(
-        [
-            "landsat",
-            "--boundary",
-            str(boundary),
-            "--start",
-            "2025-10-01",
-            "--end",
-            "2025-11-01",
-            "--output",
-            str(output),
-        ]
-    ) == 0
+    assert (
+        data_intake.main(
+            [
+                "landsat",
+                "--boundary",
+                str(boundary),
+                "--start",
+                "2025-10-01",
+                "--end",
+                "2025-11-01",
+                "--output",
+                str(output),
+            ]
+        )
+        == 0
+    )
 
     payload = json.loads(output.read_text())
     assert payload["scene_count"] == 1
@@ -124,19 +128,22 @@ def test_landsat_cli_rejects_ward_collection_as_study_geometry(tmp_path, monkeyp
         "search_stac_scenes",
         lambda **_kwargs: (_ for _ in ()).throw(AssertionError("search must not run")),
     )
-    assert data_intake.main(
-        [
-            "landsat",
-            "--boundary",
-            str(boundary),
-            "--start",
-            "2025-10-01",
-            "--end",
-            "2025-11-01",
-            "--output",
-            str(tmp_path / "scenes.json"),
-        ]
-    ) == 1
+    assert (
+        data_intake.main(
+            [
+                "landsat",
+                "--boundary",
+                str(boundary),
+                "--start",
+                "2025-10-01",
+                "--end",
+                "2025-11-01",
+                "--output",
+                str(tmp_path / "scenes.json"),
+            ]
+        )
+        == 1
+    )
     assert "single dissolved city-outline GeoJSON" in capsys.readouterr().err
 
 

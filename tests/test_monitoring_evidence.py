@@ -8,38 +8,55 @@ import pytest
 from heatadapt import monitoring_evidence as evidence_module
 from heatadapt.monitoring_evidence import (
     MonitoringEvidenceError,
+    build_evidence_integrity_report,
     list_observation_attachments,
     read_observation_attachment,
     register_observation_attachment,
     verify_observation_evidence_history,
-    build_evidence_integrity_report,
 )
 from heatadapt.monitoring_store import create_monitoring_record
 
 
 def _plan() -> dict:
     return {
-        "schema_version": "1.0", "plan_id": "evidence-plan",
-        "intervention_id": "shade", "site_id": "site-01",
-        "decision_id": None, "feasibility_assessment_id": "feasibility-01",
-        "geography": "Blantyre", "boundary_version": "provisional",
+        "schema_version": "1.0",
+        "plan_id": "evidence-plan",
+        "intervention_id": "shade",
+        "site_id": "site-01",
+        "decision_id": None,
+        "feasibility_assessment_id": "feasibility-01",
+        "geography": "Blantyre",
+        "boundary_version": "provisional",
         "evidence_references": [],
-        "indicators": [{
-            "indicator_id": "OUT-01", "indicator_type": "output",
-            "name": "Trees planted", "unit": "trees",
-            "measurement_method": "Count", "data_source": "Site register",
-            "collection_frequency": "Monthly", "responsible_party": "Implementer",
-            "target_direction": "higher",
-            "baseline": {"status": "unavailable", "date": None, "value": None,
-                         "source_reference": None},
-            "target": {"date": "2027-01-01", "value": 100, "rationale": "Plan"},
-            "observations": [{
-                "date": "2026-05-01", "value": 12,
-                "verification_status": "recorded_unverified",
-                "source_reference": "register:page-2",
-                "verification_method": "Register count",
-            }],
-        }],
+        "indicators": [
+            {
+                "indicator_id": "OUT-01",
+                "indicator_type": "output",
+                "name": "Trees planted",
+                "unit": "trees",
+                "measurement_method": "Count",
+                "data_source": "Site register",
+                "collection_frequency": "Monthly",
+                "responsible_party": "Implementer",
+                "target_direction": "higher",
+                "baseline": {
+                    "status": "unavailable",
+                    "date": None,
+                    "value": None,
+                    "source_reference": None,
+                },
+                "target": {"date": "2027-01-01", "value": 100, "rationale": "Plan"},
+                "observations": [
+                    {
+                        "date": "2026-05-01",
+                        "value": 12,
+                        "verification_status": "recorded_unverified",
+                        "source_reference": "register:page-2",
+                        "verification_method": "Register count",
+                    }
+                ],
+            }
+        ],
     }
 
 
@@ -53,8 +70,15 @@ def evidence_environment(tmp_path, monkeypatch):
 def test_registers_content_addressed_evidence_for_observation(evidence_environment):
     content = b"%PDF-1.7\nfield evidence"
     item = register_observation_attachment(
-        "evidence-plan", "OUT-01", "2026-05-01", "field-record.pdf",
-        "application/pdf", content, "Signed site register extract", "Reviewer A", expected_version=1,
+        "evidence-plan",
+        "OUT-01",
+        "2026-05-01",
+        "field-record.pdf",
+        "application/pdf",
+        content,
+        "Signed site register extract",
+        "Reviewer A",
+        expected_version=1,
     )
     assert item["sha256"] == hashlib.sha256(content).hexdigest()
     assert item["evidence_status"] == "attached_not_independently_verified"
@@ -71,46 +95,89 @@ def test_registers_content_addressed_evidence_for_observation(evidence_environme
 def test_rejects_attachment_for_unknown_observation(evidence_environment):
     with pytest.raises(MonitoringEvidenceError, match="Observation reference not found"):
         register_observation_attachment(
-            "evidence-plan", "OUT-01", "2026-05-02", "field.pdf",
-            "application/pdf", b"%PDF-1.7\nsource", "Source record", "Reviewer A", expected_version=1,
+            "evidence-plan",
+            "OUT-01",
+            "2026-05-02",
+            "field.pdf",
+            "application/pdf",
+            b"%PDF-1.7\nsource",
+            "Source record",
+            "Reviewer A",
+            expected_version=1,
         )
 
 
 def test_rejects_mime_mismatch_and_oversized_attachment(evidence_environment):
     with pytest.raises(MonitoringEvidenceError, match="content does not match"):
         register_observation_attachment(
-            "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-            "application/pdf", b"not a pdf", "Source record", "Reviewer A", expected_version=1,
+            "evidence-plan",
+            "OUT-01",
+            "2026-05-01",
+            "field.pdf",
+            "application/pdf",
+            b"not a pdf",
+            "Source record",
+            "Reviewer A",
+            expected_version=1,
         )
     with pytest.raises(MonitoringEvidenceError, match="between 1 byte and 10 MiB"):
         register_observation_attachment(
-            "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-            "application/pdf", b"", "Source record", "Reviewer A", expected_version=1,
+            "evidence-plan",
+            "OUT-01",
+            "2026-05-01",
+            "field.pdf",
+            "application/pdf",
+            b"",
+            "Source record",
+            "Reviewer A",
+            expected_version=1,
         )
 
 
 def test_rejects_missing_provenance_metadata(evidence_environment):
     with pytest.raises(MonitoringEvidenceError, match="Source description is required"):
         register_observation_attachment(
-            "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-            "application/pdf", b"%PDF-1.7\nsource", " ", "Reviewer A", expected_version=1,
+            "evidence-plan",
+            "OUT-01",
+            "2026-05-01",
+            "field.pdf",
+            "application/pdf",
+            b"%PDF-1.7\nsource",
+            " ",
+            "Reviewer A",
+            expected_version=1,
         )
 
 
 def test_detects_tampered_stored_attachment(evidence_environment, tmp_path, monkeypatch):
     item = register_observation_attachment(
-        "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-        "application/pdf", b"%PDF-1.7\noriginal", "Source record", "Reviewer A", expected_version=1,
+        "evidence-plan",
+        "OUT-01",
+        "2026-05-01",
+        "field.pdf",
+        "application/pdf",
+        b"%PDF-1.7\noriginal",
+        "Source record",
+        "Reviewer A",
+        expected_version=1,
     )
     path = tmp_path / "evidence" / "objects" / item["sha256"][:2] / item["sha256"]
     path.write_bytes(b"%PDF-1.7\ntampered")
     with pytest.raises(MonitoringEvidenceError, match="checksum verification failed"):
         read_observation_attachment(item["attachment_id"])
 
+
 def test_detects_tampered_attachment_metadata(evidence_environment, tmp_path, monkeypatch):
     item = register_observation_attachment(
-        "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-        "application/pdf", b"%PDF-1.7\\nsource", "Original source description", "Reviewer A", expected_version=1,
+        "evidence-plan",
+        "OUT-01",
+        "2026-05-01",
+        "field.pdf",
+        "application/pdf",
+        b"%PDF-1.7\\nsource",
+        "Original source description",
+        "Reviewer A",
+        expected_version=1,
     )
     database = tmp_path / "evidence" / "evidence.sqlite3"
     with sqlite3.connect(database) as connection:
@@ -128,8 +195,15 @@ def test_detects_tampered_attachment_metadata(evidence_environment, tmp_path, mo
 
 def test_evidence_metadata_event_log_is_append_only(evidence_environment, tmp_path):
     item = register_observation_attachment(
-        "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-        "application/pdf", b"%PDF-1.7\\nsource", "Source description", "Reviewer A", expected_version=1,
+        "evidence-plan",
+        "OUT-01",
+        "2026-05-01",
+        "field.pdf",
+        "application/pdf",
+        b"%PDF-1.7\\nsource",
+        "Source description",
+        "Reviewer A",
+        expected_version=1,
     )
     database = tmp_path / "evidence" / "evidence.sqlite3"
     with sqlite3.connect(database) as connection:
@@ -141,9 +215,10 @@ def test_evidence_metadata_event_log_is_append_only(evidence_environment, tmp_pa
     assert verify_observation_evidence_history(item["attachment_id"]) is True
 
 
-
 def test_registration_rolls_back_if_plan_changes_during_upload(
-    evidence_environment, tmp_path, monkeypatch,
+    evidence_environment,
+    tmp_path,
+    monkeypatch,
 ):
     original_lookup = evidence_module.get_monitoring_record
     calls = 0
@@ -159,20 +234,27 @@ def test_registration_rolls_back_if_plan_changes_during_upload(
     monkeypatch.setattr(evidence_module, "get_monitoring_record", changing_lookup)
     with pytest.raises(MonitoringEvidenceError, match="changed during attachment registration"):
         register_observation_attachment(
-            "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-            "application/pdf", b"%PDF-1.7\\nsource", "Source record", "Reviewer A", expected_version=1,
+            "evidence-plan",
+            "OUT-01",
+            "2026-05-01",
+            "field.pdf",
+            "application/pdf",
+            b"%PDF-1.7\\nsource",
+            "Source record",
+            "Reviewer A",
+            expected_version=1,
         )
 
     database = tmp_path / "evidence" / "evidence.sqlite3"
     with sqlite3.connect(database) as connection:
-        count = connection.execute(
-            "SELECT COUNT(*) FROM observation_evidence"
-        ).fetchone()[0]
+        count = connection.execute("SELECT COUNT(*) FROM observation_evidence").fetchone()[0]
     assert count == 0
 
 
 def test_registration_rechecks_plan_before_commit(
-    evidence_environment, tmp_path, monkeypatch,
+    evidence_environment,
+    tmp_path,
+    monkeypatch,
 ):
     original_lookup = evidence_module.get_monitoring_record
     calls = 0
@@ -188,20 +270,26 @@ def test_registration_rechecks_plan_before_commit(
     monkeypatch.setattr(evidence_module, "get_monitoring_record", changing_lookup)
     with pytest.raises(MonitoringEvidenceError, match="changed while attachment registration"):
         register_observation_attachment(
-            "evidence-plan", "OUT-01", "2026-05-01", "field.pdf",
-            "application/pdf", b"%PDF-1.7\\nsource", "Source record", "Reviewer A", expected_version=1,
+            "evidence-plan",
+            "OUT-01",
+            "2026-05-01",
+            "field.pdf",
+            "application/pdf",
+            b"%PDF-1.7\\nsource",
+            "Source record",
+            "Reviewer A",
+            expected_version=1,
         )
 
     database = tmp_path / "evidence" / "evidence.sqlite3"
     with sqlite3.connect(database) as connection:
-        count = connection.execute(
-            "SELECT COUNT(*) FROM observation_evidence"
-        ).fetchone()[0]
+        count = connection.execute("SELECT COUNT(*) FROM observation_evidence").fetchone()[0]
     assert count == 0
 
 
 def test_evidence_backup_holds_metadata_writer_lock_across_object_copy(
-    tmp_path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     evidence_root, _database = evidence_module._paths()
     (evidence_root / "objects").mkdir(exist_ok=True)

@@ -1,4 +1,5 @@
 """Rule-based monitoring follow-up alerts, not intervention-effectiveness judgements."""
+
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -35,23 +36,26 @@ def _alert(
     action: str,
     observed_date: str | None = None,
 ) -> None:
-    alerts.append({
-        "alert_id": alert_id,
-        "alert_type": alert_type,
-        "severity": severity,
-        "plan_id": plan_id,
-        "site_id": site_id,
-        "indicator_id": indicator_id,
-        "indicator_name": indicator_name,
-        "observed_date": observed_date,
-        "message": message,
-        "recommended_action": action,
-        "is_effectiveness_finding": False,
-    })
+    alerts.append(
+        {
+            "alert_id": alert_id,
+            "alert_type": alert_type,
+            "severity": severity,
+            "plan_id": plan_id,
+            "site_id": site_id,
+            "indicator_id": indicator_id,
+            "indicator_name": indicator_name,
+            "observed_date": observed_date,
+            "message": message,
+            "recommended_action": action,
+            "is_effectiveness_finding": False,
+        }
+    )
 
 
 def build_monitoring_alerts(
-    records: list[dict[str, Any]], as_of: date | None = None,
+    records: list[dict[str, Any]],
+    as_of: date | None = None,
 ) -> dict[str, Any]:
     """Generate transparent follow-up flags from saved monitoring records."""
     reference_date = as_of or date.today()
@@ -148,9 +152,7 @@ def build_monitoring_alerts(
                 previous, current = observations[-2], observations[-1]
                 direction = indicator.get("target_direction")
                 previous_value, current_value = previous.get("value"), current.get("value")
-                adverse = (
-                    direction == "higher" and current_value < previous_value
-                ) or (
+                adverse = (direction == "higher" and current_value < previous_value) or (
                     direction == "lower" and current_value > previous_value
                 )
                 if adverse:
@@ -174,15 +176,21 @@ def build_monitoring_alerts(
                         ),
                     )
 
-    alerts.sort(key=lambda item: (
-        {"follow_up": 0, "review": 1}.get(item["severity"], 2),
-        item["alert_type"], item["plan_id"], item["indicator_id"],
-    ))
+    alerts.sort(
+        key=lambda item: (
+            {"follow_up": 0, "review": 1}.get(item["severity"], 2),
+            item["alert_type"],
+            item["plan_id"],
+            item["indicator_id"],
+        )
+    )
     counts = {
         alert_type: sum(item["alert_type"] == alert_type for item in alerts)
         for alert_type in (
-            "missing_measurement", "overdue_measurement",
-            "unverified_observation", "directional_change_review",
+            "missing_measurement",
+            "overdue_measurement",
+            "unverified_observation",
+            "directional_change_review",
         )
     }
     return {
@@ -195,17 +203,27 @@ def build_monitoring_alerts(
         "cadence_not_assessed_count": cadence_unassessed,
         "alerts": alerts,
         "limitations": [
-            ("Alerts are administrative and directional review prompts, not findings of "
-             "intervention failure or effectiveness."),
+            (
+                "Alerts are administrative and directional review prompts, not findings of "
+                "intervention failure or effectiveness."
+            ),
             "No observation is not treated as a measured zero.",
-            ("Overdue screening uses supported collection-frequency labels only; monthly and "
-             "longer intervals are approximate day counts."),
-            ("Unsupported schedules, including event-based or custom frequencies, are not "
-             "assigned an inferred due date."),
-            ("A directional change is not a statistical trend and may reflect measurement "
-             "error, seasonality or context."),
-            ("Verification flags reflect recorded workflow status; source evidence is not "
-             "independently inspected."),
+            (
+                "Overdue screening uses supported collection-frequency labels only; monthly and "
+                "longer intervals are approximate day counts."
+            ),
+            (
+                "Unsupported schedules, including event-based or custom frequencies, are not "
+                "assigned an inferred due date."
+            ),
+            (
+                "A directional change is not a statistical trend and may reflect measurement "
+                "error, seasonality or context."
+            ),
+            (
+                "Verification flags reflect recorded workflow status; source evidence is not "
+                "independently inspected."
+            ),
             "Target attainment, cooling, exposure and health effects are not calculated.",
         ],
     }

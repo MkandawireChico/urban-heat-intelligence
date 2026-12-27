@@ -51,21 +51,20 @@ def test_downloads_assets_and_never_persists_signature_tokens(tmp_path, monkeypa
         requested.append((request.full_url, timeout))
         return FakeResponse()
 
-    monkeypatch.setitem(
-        sys.modules, "planetary_computer", SimpleNamespace(sign=fake_sign)
-    )
+    monkeypatch.setitem(sys.modules, "planetary_computer", SimpleNamespace(sign=fake_sign))
     monkeypatch.setattr(landsat_download, "urlopen", fake_urlopen)
 
     result = landsat_download.download_landsat_scene_assets(SCENE, tmp_path)
 
     scene_dir = tmp_path / SCENE["item_id"]
     assert set(result["assets"]) == {"lwir11", "qa_pixel", "qa_radsat", "qa"}
-    assert all((scene_dir / record["file"]).read_bytes() == TIFF for record in result["assets"].values())
+    assert all(
+        (scene_dir / record["file"]).read_bytes() == TIFF for record in result["assets"].values()
+    )
     assert len(signed) == 4
     assert all("?sig=secret-token" in url for url, _ in requested)
     assert all(
-        record["sha256"] == hashlib.sha256(TIFF).hexdigest()
-        for record in result["assets"].values()
+        record["sha256"] == hashlib.sha256(TIFF).hexdigest() for record in result["assets"].values()
     )
     metadata_text = (scene_dir / "scene_metadata.json").read_text()
     assert "secret-token" not in metadata_text
@@ -85,17 +84,13 @@ def test_requires_all_requested_assets_before_network(tmp_path, monkeypatch):
 
 
 def test_rejects_non_tiff_asset(tmp_path, monkeypatch):
-    monkeypatch.setitem(
-        sys.modules, "planetary_computer", SimpleNamespace(sign=lambda href: href)
-    )
+    monkeypatch.setitem(sys.modules, "planetary_computer", SimpleNamespace(sign=lambda href: href))
 
     class InvalidResponse(FakeResponse):
         def read(self):
             return b"not a raster"
 
-    monkeypatch.setattr(
-        landsat_download, "urlopen", lambda *_args, **_kwargs: InvalidResponse()
-    )
+    monkeypatch.setattr(landsat_download, "urlopen", lambda *_args, **_kwargs: InvalidResponse())
     with pytest.raises(ValueError, match="valid TIFF signature"):
         landsat_download.download_landsat_scene_assets(SCENE, tmp_path)
 

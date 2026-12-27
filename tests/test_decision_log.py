@@ -1,4 +1,5 @@
 """Tests for versioned decision records and tamper-evident history."""
+
 import copy
 
 import pytest
@@ -42,9 +43,7 @@ def valid_record():
             "version": "1.0",
             "parameters": {},
         },
-        "constraints": [
-            {"constraint": "Land access", "status": "pending"}
-        ],
+        "constraints": [{"constraint": "Land access", "status": "pending"}],
         "equity_assessment": {
             "status": "not_assessed",
             "assessment_id": "",

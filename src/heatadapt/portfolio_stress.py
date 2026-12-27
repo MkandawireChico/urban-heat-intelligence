@@ -3,6 +3,7 @@
 Scenario ranges are explicit analyst assumptions. Results are deterministic
 stress tests, not probabilities, forecasts or measured intervention outcomes.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -48,17 +49,25 @@ def stress_test_portfolios(manifest: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(scenario, dict):
             raise PortfolioStressError("Each scenario must be an object")
         scenario_id = scenario.get("scenario_id")
-        if not isinstance(scenario_id, str) or not scenario_id.strip() or scenario_id in scenario_ids:
+        if (
+            not isinstance(scenario_id, str)
+            or not scenario_id.strip()
+            or scenario_id in scenario_ids
+        ):
             raise PortfolioStressError("Scenario IDs must be non-empty and unique")
         scenario_ids.add(scenario_id)
         budget_factor = _finite(scenario.get("budget_factor", 1.0), f"{scenario_id}.budget_factor")
         cost_factor = _finite(scenario.get("cost_factor", 1.0), f"{scenario_id}.cost_factor")
-        benefit_factor = _finite(scenario.get("benefit_factor", 1.0), f"{scenario_id}.benefit_factor")
+        benefit_factor = _finite(
+            scenario.get("benefit_factor", 1.0), f"{scenario_id}.benefit_factor"
+        )
         feasibility_overrides = scenario.get("feasibility_overrides", [])
         if not isinstance(feasibility_overrides, list) or any(
             not isinstance(value, str) or value not in base_ids for value in feasibility_overrides
         ):
-            raise PortfolioStressError(f"{scenario_id}: feasibility_overrides must reference known candidates")
+            raise PortfolioStressError(
+                f"{scenario_id}: feasibility_overrides must reference known candidates"
+            )
         if len(set(feasibility_overrides)) != len(feasibility_overrides):
             raise PortfolioStressError(f"{scenario_id}: duplicate feasibility override")
         constraints_override = scenario.get("constraints")
@@ -72,9 +81,10 @@ def stress_test_portfolios(manifest: dict[str, Any]) -> dict[str, Any]:
         }
         for candidate in base_candidates:
             item = dict(candidate)
-            item["lifecycle_cost"] = _finite(
-                item.get("lifecycle_cost"), f"{item.get('option_id')}.lifecycle_cost"
-            ) * cost_factor
+            item["lifecycle_cost"] = (
+                _finite(item.get("lifecycle_cost"), f"{item.get('option_id')}.lifecycle_cost")
+                * cost_factor
+            )
             item["benefit_score"] = min(
                 1.0,
                 _finite(item.get("benefit_score"), f"{item.get('option_id')}.benefit_score")
@@ -87,21 +97,23 @@ def stress_test_portfolios(manifest: dict[str, Any]) -> dict[str, Any]:
             outcome = optimise_portfolios(request)
         except PortfolioError as error:
             raise PortfolioStressError(f"{scenario_id}: {error}") from error
-        results.append({
-            "scenario_id": scenario_id,
-            "assumptions": {
-                "budget_factor": budget_factor,
-                "cost_factor": cost_factor,
-                "benefit_factor": benefit_factor,
-                "feasibility_overrides": sorted(feasibility_overrides),
-                "constraints": request["constraints"],
-            },
-            "budget": outcome["budget"],
-            "status": outcome["status"],
-            "feasible_portfolio_count": outcome["feasible_portfolio_count"],
-            "pareto_frontier": outcome["pareto_frontier"],
-            "excluded_candidates": outcome["excluded_candidates"],
-        })
+        results.append(
+            {
+                "scenario_id": scenario_id,
+                "assumptions": {
+                    "budget_factor": budget_factor,
+                    "cost_factor": cost_factor,
+                    "benefit_factor": benefit_factor,
+                    "feasibility_overrides": sorted(feasibility_overrides),
+                    "constraints": request["constraints"],
+                },
+                "budget": outcome["budget"],
+                "status": outcome["status"],
+                "feasible_portfolio_count": outcome["feasible_portfolio_count"],
+                "pareto_frontier": outcome["pareto_frontier"],
+                "excluded_candidates": outcome["excluded_candidates"],
+            }
+        )
     portfolio_keys: set[tuple[str, ...]] = set()
     for result in results:
         for portfolio in result["pareto_frontier"]:
@@ -113,16 +125,16 @@ def stress_test_portfolios(manifest: dict[str, Any]) -> dict[str, Any]:
             for result in results
             if any(tuple(item["option_ids"]) == key for item in result["pareto_frontier"])
         ]
-        stability.append({
-            "option_ids": list(key),
-            "frontier_scenario_count": len(present),
-            "scenario_count": len(results),
-            "frontier_scenario_fraction": round(len(present) / len(results), 6),
-            "present_in_scenarios": present,
-        })
-    stability.sort(key=lambda item: (
-        -item["frontier_scenario_count"], item["option_ids"]
-    ))
+        stability.append(
+            {
+                "option_ids": list(key),
+                "frontier_scenario_count": len(present),
+                "scenario_count": len(results),
+                "frontier_scenario_fraction": round(len(present) / len(results), 6),
+                "present_in_scenarios": present,
+            }
+        )
+    stability.sort(key=lambda item: (-item["frontier_scenario_count"], item["option_ids"]))
     return {
         "record_type": "intervention_portfolio_stress_test",
         "schema_version": "1.0",
@@ -156,12 +168,17 @@ def main(argv: list[str] | None = None) -> int:
         output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, PortfolioStressError) as error:
         parser.exit(1, f"Portfolio stress testing failed: {error}\n")
-    print(json.dumps({
-        "status": result["status"],
-        "scenario_count": result["scenario_count"],
-        "frontier_recurrence_count": len(result["frontier_recurrence"]),
-        "output": args.output,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "status": result["status"],
+                "scenario_count": result["scenario_count"],
+                "frontier_recurrence_count": len(result["frontier_recurrence"]),
+                "output": args.output,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

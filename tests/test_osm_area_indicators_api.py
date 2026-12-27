@@ -28,15 +28,17 @@ def _report(boundary_hash: str) -> dict:
             "osm_attribution": "© OpenStreetMap contributors",
             "osm_licence": "Open Database License (ODbL)",
         },
-        "records": [{
-            "area_id": "A1",
-            "record_status": "review_required",
-            "mapped_building_count": 3,
-            "mapped_building_footprint_percent": 12.5,
-            "mapped_road_length_km_per_km2": 4.2,
-            "mapped_amenity_count": 2,
-            "osm_completeness_status": "unknown_volunteered_geographic_information",
-        }],
+        "records": [
+            {
+                "area_id": "A1",
+                "record_status": "review_required",
+                "mapped_building_count": 3,
+                "mapped_building_footprint_percent": 12.5,
+                "mapped_road_length_km_per_km2": 4.2,
+                "mapped_amenity_count": 2,
+                "osm_completeness_status": "unknown_volunteered_geographic_information",
+            }
+        ],
         "method": {"area_measurement_crs": "EPSG:32736"},
         "limitations": ["OSM coverage is incomplete and unknown."],
     }
@@ -47,7 +49,9 @@ def _client_report(monkeypatch, tmp_path, payload: dict):
     boundary.write_text("boundary", encoding="utf-8")
     boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
     sidecar = boundary.with_suffix(boundary.suffix + ".json")
-    sidecar.write_text(json.dumps({"processing": {"output_sha256": boundary_hash}}), encoding="utf-8")
+    sidecar.write_text(
+        json.dumps({"processing": {"output_sha256": boundary_hash}}), encoding="utf-8"
+    )
     sidecar_hash = hashlib.sha256(sidecar.read_bytes()).hexdigest()
     payload["provenance"]["planning_areas_sha256"] = boundary_hash
     payload["provenance"]["planning_areas_metadata_sha256"] = sidecar_hash

@@ -86,10 +86,7 @@ def _validate_area_metadata(boundary_path: Path, metadata_path: Path) -> dict[st
     if not isinstance(processing, dict):
         raise ValueError("Planning-area metadata must contain processing metadata")
     expected_hash = processing.get("output_sha256")
-    if (
-        not isinstance(processing.get("feature_count"), int)
-        or processing["feature_count"] <= 0
-    ):
+    if not isinstance(processing.get("feature_count"), int) or processing["feature_count"] <= 0:
         raise ValueError("Planning-area metadata must declare a positive feature count")
     if not isinstance(expected_hash, str) or expected_hash != _sha256(boundary_path):
         raise ValueError("Planning-area boundary checksum is missing or does not match its sidecar")
@@ -120,11 +117,13 @@ def _osm_geodataframe(gpd: Any, document: dict[str, Any]) -> Any:
         if not isinstance(tags, dict):
             raise ValueError(f"OSM feature {index} tags must be a JSON object")
         geometry = shape(geometry_document)
-        rows.append({
-            "osm_reference": reference,
-            "tags": tags,
-            "geometry": geometry,
-        })
+        rows.append(
+            {
+                "osm_reference": reference,
+                "tags": tags,
+                "geometry": geometry,
+            }
+        )
     if not rows:
         return gpd.GeoDataFrame(
             {"osm_reference": [], "tags": []},
@@ -221,11 +220,9 @@ def compile_osm_area_indicators(
     study_boundary = osm_boundary.to_crs("EPSG:32736").geometry.iloc[0]
     area_shapes = list(area_projected.geometry)
     for left_index, left in enumerate(area_shapes):
-        for right in area_shapes[left_index + 1:]:
+        for right in area_shapes[left_index + 1 :]:
             if left.intersection(right).area > 1.0:
-                raise ValueError(
-                    "Planning-area polygons overlap by more than one square metre"
-                )
+                raise ValueError("Planning-area polygons overlap by more than one square metre")
     from shapely.ops import unary_union
 
     combined_areas = unary_union(area_shapes)
@@ -265,10 +262,10 @@ def compile_osm_area_indicators(
             if not geometry.intersects(polygon):
                 continue
             mapped_feature_refs.add(str(reference))
-            if (
-                tags.get("building") not in {None, "no", "false", "0"}
-                and geometry.geom_type in {"Polygon", "MultiPolygon"}
-            ):
+            if tags.get("building") not in {None, "no", "false", "0"} and geometry.geom_type in {
+                "Polygon",
+                "MultiPolygon",
+            }:
                 clipped = geometry.intersection(polygon)
                 if not clipped.is_empty and clipped.area > 0:
                     building_refs.add(str(reference))
@@ -282,15 +279,15 @@ def compile_osm_area_indicators(
                 clipped = geometry.intersection(polygon)
                 if not clipped.is_empty and clipped.area > 0:
                     value = str(tags["landuse"])
-                    landuse_area_by_type[value] = (
-                        landuse_area_by_type.get(value, 0.0) + float(clipped.area)
+                    landuse_area_by_type[value] = landuse_area_by_type.get(value, 0.0) + float(
+                        clipped.area
                     )
             if tags.get("natural") and geometry.geom_type in {"Polygon", "MultiPolygon"}:
                 clipped = geometry.intersection(polygon)
                 if not clipped.is_empty and clipped.area > 0:
                     value = str(tags["natural"])
-                    natural_area_by_type[value] = (
-                        natural_area_by_type.get(value, 0.0) + float(clipped.area)
+                    natural_area_by_type[value] = natural_area_by_type.get(value, 0.0) + float(
+                        clipped.area
                     )
             if "amenity" in tags:
                 representative = geometry.representative_point()
@@ -303,49 +300,47 @@ def compile_osm_area_indicators(
         road_count = len(road_refs)
         amenity_total = len(amenity_refs)
         building_coverage = _safe_ratio(building_footprint_m2, area_km2 * 1_000_000)
-        records.append({
-            id_field: str(identifiers.iloc[position]),
-            "record_status": "review_required",
-            "planning_area_km2": area_km2,
-            "mapped_osm_feature_count": len(mapped_feature_refs),
-            "mapped_osm_feature_count_per_km2": _safe_ratio(
-                len(mapped_feature_refs), area_km2
-            ),
-            "mapped_building_count": building_count,
-            "mapped_building_count_per_km2": _safe_ratio(building_count, area_km2),
-            "mapped_building_footprint_m2": building_footprint_m2,
-            "mapped_building_footprint_fraction": building_coverage,
-            "mapped_building_footprint_percent": (
-                building_coverage * 100 if building_coverage is not None else None
-            ),
-            "building_footprint_overlap_flag": (
-                building_coverage is not None and building_coverage > 1.000001
-            ),
-            "mapped_road_way_count": road_count,
-            "mapped_road_length_km": road_length_m / 1000,
-            "mapped_road_length_km_per_km2": _safe_ratio(
-                road_length_m / 1000, area_km2
-            ),
-            "mapped_amenity_count": amenity_total,
-            "mapped_amenity_count_per_km2": _safe_ratio(amenity_total, area_km2),
-            "mapped_amenity_counts_by_type": dict(sorted(amenity_counts.items())),
-            "mapped_landuse_polygon_area_m2_by_type": dict(
-                sorted(landuse_area_by_type.items())
-            ),
-            "mapped_natural_polygon_area_m2_by_type": dict(
-                sorted(natural_area_by_type.items())
-            ),
-            "mapped_landuse_polygon_area_percent_by_type": {
-                key: value / (area_km2 * 10_000)
-                for key, value in sorted(landuse_area_by_type.items())
-            },
-            "mapped_natural_polygon_area_percent_by_type": {
-                key: value / (area_km2 * 10_000)
-                for key, value in sorted(natural_area_by_type.items())
-            },
-            "osm_completeness_status": "unknown_volunteered_geographic_information",
-            "osm_source_status": osm_metadata["status"],
-        })
+        records.append(
+            {
+                id_field: str(identifiers.iloc[position]),
+                "record_status": "review_required",
+                "planning_area_km2": area_km2,
+                "mapped_osm_feature_count": len(mapped_feature_refs),
+                "mapped_osm_feature_count_per_km2": _safe_ratio(len(mapped_feature_refs), area_km2),
+                "mapped_building_count": building_count,
+                "mapped_building_count_per_km2": _safe_ratio(building_count, area_km2),
+                "mapped_building_footprint_m2": building_footprint_m2,
+                "mapped_building_footprint_fraction": building_coverage,
+                "mapped_building_footprint_percent": (
+                    building_coverage * 100 if building_coverage is not None else None
+                ),
+                "building_footprint_overlap_flag": (
+                    building_coverage is not None and building_coverage > 1.000001
+                ),
+                "mapped_road_way_count": road_count,
+                "mapped_road_length_km": road_length_m / 1000,
+                "mapped_road_length_km_per_km2": _safe_ratio(road_length_m / 1000, area_km2),
+                "mapped_amenity_count": amenity_total,
+                "mapped_amenity_count_per_km2": _safe_ratio(amenity_total, area_km2),
+                "mapped_amenity_counts_by_type": dict(sorted(amenity_counts.items())),
+                "mapped_landuse_polygon_area_m2_by_type": dict(
+                    sorted(landuse_area_by_type.items())
+                ),
+                "mapped_natural_polygon_area_m2_by_type": dict(
+                    sorted(natural_area_by_type.items())
+                ),
+                "mapped_landuse_polygon_area_percent_by_type": {
+                    key: value / (area_km2 * 10_000)
+                    for key, value in sorted(landuse_area_by_type.items())
+                },
+                "mapped_natural_polygon_area_percent_by_type": {
+                    key: value / (area_km2 * 10_000)
+                    for key, value in sorted(natural_area_by_type.items())
+                },
+                "osm_completeness_status": "unknown_volunteered_geographic_information",
+                "osm_source_status": osm_metadata["status"],
+            }
+        )
 
     return {
         "record_type": "planning_area_osm_context_indicators",
@@ -522,19 +517,22 @@ def main(argv: list[str] | None = None) -> int:
             args.osm_study_boundary,
             id_field=args.id_field,
         )
-        write_osm_area_indicators(
-            report, args.json_output, args.csv_output, force=args.force
-        )
+        write_osm_area_indicators(report, args.json_output, args.csv_output, force=args.force)
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"OSM area indicator compilation failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "report": str(args.json_output),
-        "csv": str(args.csv_output),
-        "area_count": report["area_count"],
-        "overall_status": report["overall_status"],
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "report": str(args.json_output),
+                "csv": str(args.csv_output),
+                "area_count": report["area_count"],
+                "overall_status": report["overall_status"],
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

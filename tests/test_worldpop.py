@@ -191,9 +191,7 @@ def test_batch_queries_all_areas_and_preserves_ids(monkeypatch):
         (
             {
                 "type": "FeatureCollection",
-                "features": [
-                    {"type": "Feature", "properties": {}, "geometry": POLYGON}
-                ],
+                "features": [{"type": "Feature", "properties": {}, "geometry": POLYGON}],
             },
             "stable feature id",
         ),

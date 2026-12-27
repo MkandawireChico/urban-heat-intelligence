@@ -23,8 +23,12 @@ def test_grid_is_snapped_and_records_provenance(tmp_path):
     output = tmp_path / "grid.tif"
     _boundary(boundary)
     report = create_analysis_grid(
-        boundary, output, target_crs="EPSG:32736", resolution_m=100,
-        origin_x=0, origin_y=0,
+        boundary,
+        output,
+        target_crs="EPSG:32736",
+        resolution_m=100,
+        origin_x=0,
+        origin_y=0,
     )
     assert report["width"] == 3
     assert report["height"] == 2
@@ -38,14 +42,18 @@ def test_grid_rejects_geographic_crs(tmp_path):
     boundary = tmp_path / "areas.geojson"
     _boundary(boundary)
     with pytest.raises(ValueError, match="projected"):
-        create_analysis_grid(boundary, tmp_path / "grid.tif", target_crs="EPSG:4326", resolution_m=100)
+        create_analysis_grid(
+            boundary, tmp_path / "grid.tif", target_crs="EPSG:4326", resolution_m=100
+        )
 
 
 def test_grid_rejects_degree_units_and_invalid_resolution(tmp_path):
     boundary = tmp_path / "areas.geojson"
     _boundary(boundary)
     with pytest.raises(ValueError, match="positive"):
-        create_analysis_grid(boundary, tmp_path / "grid.tif", target_crs="EPSG:32736", resolution_m=0)
+        create_analysis_grid(
+            boundary, tmp_path / "grid.tif", target_crs="EPSG:32736", resolution_m=0
+        )
 
 
 def test_grid_refuses_overwrite_without_force(tmp_path):
@@ -61,8 +69,13 @@ def test_grid_applies_explicit_buffer_and_origin(tmp_path):
     boundary = tmp_path / "areas.geojson"
     _boundary(boundary)
     report = create_analysis_grid(
-        boundary, tmp_path / "grid.tif", target_crs="EPSG:32736",
-        resolution_m=100, origin_x=50, origin_y=50, buffer_m=25,
+        boundary,
+        tmp_path / "grid.tif",
+        target_crs="EPSG:32736",
+        resolution_m=100,
+        origin_x=50,
+        origin_y=50,
+        buffer_m=25,
     )
     assert report["buffer_m"] == 25
     assert report["bounds"]["west"] == -50

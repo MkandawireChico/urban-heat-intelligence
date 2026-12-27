@@ -15,8 +15,9 @@ def test_inspection_reports_file_hash_and_identifier_completeness(tmp_path) -> N
         "properties": {"ward_name": "Central"},
         "geometry": {
             "type": "Polygon",
-            "coordinates": [[[34.9, -15.9], [35.0, -15.9], [35.0, -15.8],
-                             [34.9, -15.8], [34.9, -15.9]]],
+            "coordinates": [
+                [[34.9, -15.9], [35.0, -15.9], [35.0, -15.8], [34.9, -15.8], [34.9, -15.9]]
+            ],
         },
     }
     payload = {"type": "FeatureCollection", "features": [feature, feature]}
@@ -38,15 +39,18 @@ def test_inspection_reports_file_hash_and_identifier_completeness(tmp_path) -> N
 def test_inspection_counts_missing_ids_and_names(tmp_path) -> None:
     payload = {
         "type": "FeatureCollection",
-        "features": [{
-            "type": "Feature",
-            "properties": {},
-            "geometry": {
-                "type": "Polygon",
-                "coordinates": [[[34.9, -15.9], [35.0, -15.9], [35.0, -15.8],
-                                 [34.9, -15.8], [34.9, -15.9]]],
-            },
-        }],
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [[34.9, -15.9], [35.0, -15.9], [35.0, -15.8], [34.9, -15.8], [34.9, -15.9]]
+                    ],
+                },
+            }
+        ],
     }
     path = tmp_path / "missing-fields.geojson"
     path.write_text(json.dumps(payload), encoding="utf-8")
@@ -61,15 +65,18 @@ def test_inspection_counts_missing_ids_and_names(tmp_path) -> None:
 def test_inspection_rejects_non_object_properties(tmp_path) -> None:
     payload = {
         "type": "FeatureCollection",
-        "features": [{
-            "type": "Feature",
-            "properties": ["not", "an", "object"],
-            "geometry": {
-                "type": "Polygon",
-                "coordinates": [[[34.9, -15.9], [35.0, -15.9], [35.0, -15.8],
-                                 [34.9, -15.8], [34.9, -15.9]]],
-            },
-        }],
+        "features": [
+            {
+                "type": "Feature",
+                "properties": ["not", "an", "object"],
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [[34.9, -15.9], [35.0, -15.9], [35.0, -15.8], [34.9, -15.8], [34.9, -15.9]]
+                    ],
+                },
+            }
+        ],
     }
     path = tmp_path / "bad-properties.geojson"
     path.write_text(json.dumps(payload), encoding="utf-8")

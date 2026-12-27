@@ -86,18 +86,14 @@ def review_residential_geography(
         )
     source_validation = source_manifest.get("validation")
     source_geojson_validation = (
-        source_validation.get("geojson")
-        if isinstance(source_validation, dict)
-        else None
+        source_validation.get("geojson") if isinstance(source_validation, dict) else None
     )
     if (
         not isinstance(source_geojson_validation, dict)
         or source_geojson_validation.get("coordinate_reference_system")
         != "EPSG:4326 (as described by the publication)"
     ):
-        raise ValueError(
-            "Residential source manifest does not declare the expected WGS84 CRS"
-        )
+        raise ValueError("Residential source manifest does not declare the expected WGS84 CRS")
     if source_file_metadata.get("sha256") != _sha256(source_path):
         raise ValueError(
             "Residential source GeoJSON checksum does not match its acquisition manifest"
@@ -172,7 +168,8 @@ def review_residential_geography(
             raise ValueError(f"Residential feature {index} has invalid coordinates")
         longitude, latitude = coordinates[:2]
         if (
-            isinstance(longitude, bool) or isinstance(latitude, bool)
+            isinstance(longitude, bool)
+            or isinstance(latitude, bool)
             or not isinstance(longitude, (int, float))
             or not isinstance(latitude, (int, float))
         ):
@@ -270,19 +267,19 @@ def review_residential_geography(
                     "not a confirmed current legal or planning boundary."
                 ),
                 (
-                    "Inside/outside classification is a spatial comparison, not confirmation " 
+                    "Inside/outside classification is a spatial comparison, not confirmation "
                     "of official city settlement status."
                 ),
                 (
-                    "The source points are landmarks within residential areas, not settlement " 
+                    "The source points are landmarks within residential areas, not settlement "
                     "polygons, population counts or heat observations."
                 ),
                 (
-                    "The source dataset is not a complete settlement census; do not infer " 
+                    "The source dataset is not a complete settlement census; do not infer "
                     "absence of settlements from missing points."
                 ),
                 (
-                    "No ward assignment, population allocation, heat-risk classification " 
+                    "No ward assignment, population allocation, heat-risk classification "
                     "or policy ranking is performed."
                 ),
                 "The original district-wide source files are not modified.",
@@ -345,12 +342,19 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(f"Residential geographic review failed: {error}", file=sys.stderr)
         return 1
-    print(json.dumps({
-        "success": True,
-        "status": report["status"],
-        "classification": report["classification"],
-        "report": str(args.output_dir / "blantyre_residential_locations_boundary_review.json"),
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "success": True,
+                "status": report["status"],
+                "classification": report["classification"],
+                "report": str(
+                    args.output_dir / "blantyre_residential_locations_boundary_review.json"
+                ),
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

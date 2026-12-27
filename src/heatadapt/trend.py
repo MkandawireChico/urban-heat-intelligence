@@ -48,7 +48,9 @@ def _read_manifest(path: Path) -> tuple[list[dict[str, Any]], dict[int, Path], d
         except (KeyError, TypeError, ValueError) as error:
             raise ValueError(f"Invalid period manifest entry: {error}") from error
         if start.year != year or end.year != year or end < start:
-            raise ValueError("Each date window must be valid and contained within its declared year")
+            raise ValueError(
+                "Each date window must be valid and contained within its declared year"
+            )
         months = set(range(start.month, end.month + 1)) if start.year == end.year else set()
         month_sets.append(months)
         date_windows.append(((start.month, start.day), (end.month, end.day)))
@@ -64,17 +66,25 @@ def _read_manifest(path: Path) -> tuple[list[dict[str, Any]], dict[int, Path], d
             raise ValueError(f"Observation-count checksum mismatch for year {year}")
         lst_paths[year] = lst
         count_paths[year] = count
-        records.append({
-            "year": year, "start_date": start.isoformat(), "end_date": end.isoformat(),
-            "lst_path": str(lst), "count_path": str(count),
-            "lst_sha256": _sha256(lst), "count_sha256": _sha256(count),
-        })
+        records.append(
+            {
+                "year": year,
+                "start_date": start.isoformat(),
+                "end_date": end.isoformat(),
+                "lst_path": str(lst),
+                "count_path": str(count),
+                "lst_sha256": _sha256(lst),
+                "count_sha256": _sha256(count),
+            }
+        )
     if len(set(lst_paths)) != len(records):
         raise ValueError("Annual years must be unique")
     all_inputs = list(lst_paths.values()) + list(count_paths.values())
     if len({item.resolve() for item in all_inputs}) != len(all_inputs):
         raise ValueError("Every annual LST and count input must be a distinct file")
-    if len(set().union(*month_sets)) == 0 or any(months != month_sets[0] for months in month_sets[1:]):
+    if len(set().union(*month_sets)) == 0 or any(
+        months != month_sets[0] for months in month_sets[1:]
+    ):
         raise ValueError("All annual periods must cover the same calendar months")
     if any(window != date_windows[0] for window in date_windows[1:]):
         raise ValueError("Annual periods must use identical start and end month/day boundaries")
@@ -107,8 +117,11 @@ def calculate_lst_trend(
     records, lst_paths, count_paths = _read_manifest(manifest)
     if minimum_years > len(records):
         raise ValueError("minimum_years exceeds the number of annual periods")
-    outputs = [Path(slope_output).resolve(), Path(year_count_output).resolve(),
-               Path(r_squared_output).resolve()]
+    outputs = [
+        Path(slope_output).resolve(),
+        Path(year_count_output).resolve(),
+        Path(r_squared_output).resolve(),
+    ]
     if len(set(outputs)) != 3:
         raise ValueError("Slope, year-count and R-squared outputs must be different files")
     inputs = {manifest, *lst_paths.values(), *count_paths.values()}
@@ -133,13 +146,18 @@ def calculate_lst_trend(
         for lst, count in zip(datasets, count_datasets, strict=True):
             for source in (lst, count):
                 if source.count != 1 or source.crs is None or source.nodata is None:
-                    raise ValueError("Every annual raster must have one band, CRS and declared NoData")
+                    raise ValueError(
+                        "Every annual raster must have one band, CRS and declared NoData"
+                    )
                 if (source.width, source.height, source.crs, source.transform) != grid:
                     raise ValueError("All annual LST and count rasters must share an exact grid")
             if count.dtypes[0] not in {"uint8", "uint16", "uint32", "int16", "int32", "int64"}:
                 raise ValueError("Observation-count rasters must use an integer data type")
             tags = lst.tags(1)
-            if tags.get("units") != "degrees_Celsius" or tags.get("quantity") != "satellite_land_surface_temperature":
+            if (
+                tags.get("units") != "degrees_Celsius"
+                or tags.get("quantity") != "satellite_land_surface_temperature"
+            ):
                 raise ValueError("Annual composites must be tagged as Celsius satellite LST")
         profile = reference.profile.copy()
         profile.update(driver="GTiff", count=1, compress="deflate")
@@ -148,13 +166,23 @@ def calculate_lst_trend(
         valid_trend_pixels = 0
         total_pixels = reference.width * reference.height
         grid_metadata = {
-            "crs": str(reference.crs), "width": reference.width, "height": reference.height,
+            "crs": str(reference.crs),
+            "width": reference.width,
+            "height": reference.height,
             "transform": list(reference.transform),
         }
         with rasterio.Env(GDAL_TIFF_INTERNAL_MASK=True):
-            with rasterio.open(temporary[0], "w", **{**profile, "dtype": "float32", "nodata": -9999.0}) as slope_dst, \
-                 rasterio.open(temporary[1], "w", **{**profile, "dtype": "uint16", "nodata": 0}) as count_dst, \
-                 rasterio.open(temporary[2], "w", **{**profile, "dtype": "float32", "nodata": -9999.0}) as r2_dst:
+            with (
+                rasterio.open(
+                    temporary[0], "w", **{**profile, "dtype": "float32", "nodata": -9999.0}
+                ) as slope_dst,
+                rasterio.open(
+                    temporary[1], "w", **{**profile, "dtype": "uint16", "nodata": 0}
+                ) as count_dst,
+                rasterio.open(
+                    temporary[2], "w", **{**profile, "dtype": "float32", "nodata": -9999.0}
+                ) as r2_dst,
+            ):
                 for _, window in reference.block_windows(1):
                     rows: list[np.ndarray] = []
                     masks: list[np.ndarray] = []
@@ -183,7 +211,6 @@ def calculate_lst_trend(
                     sy = y.sum(axis=0)
                     sxx = (valid * x3 * x3).sum(axis=0)
                     sxy = (y * x3).sum(axis=0)
-                    syy = (y * y).sum(axis=0)
                     denominator = n * sxx - sx * sx
                     accepted = (n >= minimum_years) & (denominator > 0)
                     slope = np.full(n.shape, -9999.0, dtype=np.float32)
@@ -199,11 +226,15 @@ def calculate_lst_trend(
                     ss_total = np.zeros(n.shape, dtype=np.float64)
                     ss_residual = np.zeros(n.shape, dtype=np.float64)
                     fitted = intercept[None, :, :] + slope_values[None, :, :] * x3
-                    ss_total = (np.where(valid, matrix - (sy / np.maximum(n, 1))[None, :, :], 0.0) ** 2).sum(axis=0)
+                    ss_total = (
+                        np.where(valid, matrix - (sy / np.maximum(n, 1))[None, :, :], 0.0) ** 2
+                    ).sum(axis=0)
                     ss_residual = (np.where(valid, matrix - fitted, 0.0) ** 2).sum(axis=0)
                     r2 = np.full(n.shape, -9999.0, dtype=np.float32)
                     variable = accepted & (ss_total > 0)
-                    r2[variable] = np.clip(1.0 - ss_residual[variable] / ss_total[variable], 0.0, 1.0)
+                    r2[variable] = np.clip(
+                        1.0 - ss_residual[variable] / ss_total[variable], 0.0, 1.0
+                    )
                     constant = accepted & (ss_total == 0)
                     r2[constant] = 1.0
                     slope_dst.write(slope, 1, window=window)
@@ -221,8 +252,12 @@ def calculate_lst_trend(
                     "interpretation": "Descriptive per-pixel ordinary least squares fit; not climate attribution or causal intervention effect",
                 }
                 slope_dst.update_tags(1, units="degrees_Celsius_per_year", **common)
-                count_dst.update_tags(1, **{**common, "units": "years", "quantity": "valid_annual_period_count"})
-                r2_dst.update_tags(1, **{**common, "units": "dimensionless", "quantity": "linear_fit_r_squared"})
+                count_dst.update_tags(
+                    1, **{**common, "units": "years", "quantity": "valid_annual_period_count"}
+                )
+                r2_dst.update_tags(
+                    1, **{**common, "units": "dimensionless", "quantity": "linear_fit_r_squared"}
+                )
         for temp, final in zip(temporary, outputs, strict=True):
             temp.replace(final)
     finally:
@@ -240,14 +275,18 @@ def calculate_lst_trend(
         "first_year": records[0]["year"],
         "last_year": records[-1]["year"],
         "calendar_months": sorted(set(range(first_start.month, first_end.month + 1))),
-        "annual_window": {"start_month_day": first_start.strftime("%m-%d"),
-                          "end_month_day": first_end.strftime("%m-%d")},
+        "annual_window": {
+            "start_month_day": first_start.strftime("%m-%d"),
+            "end_month_day": first_end.strftime("%m-%d"),
+        },
         "minimum_observations_per_period_pixel": minimum_observations,
         "minimum_years_per_pixel": minimum_years,
         "valid_trend_pixels": valid_trend_pixels,
         "valid_trend_fraction": valid_trend_pixels / total_pixels if total_pixels else 0.0,
         "outputs": {
-            "slope": str(outputs[0]), "year_count": str(outputs[1]), "r_squared": str(outputs[2]),
+            "slope": str(outputs[0]),
+            "year_count": str(outputs[1]),
+            "r_squared": str(outputs[2]),
             "sha256": {path.name: _sha256(path) for path in outputs},
         },
         "input_periods": records,
@@ -275,9 +314,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         result = calculate_lst_trend(
-            args.manifest, args.slope_output, args.year_count_output, args.r_squared_output,
+            args.manifest,
+            args.slope_output,
+            args.year_count_output,
+            args.r_squared_output,
             minimum_observations=args.minimum_observations,
-            minimum_years=args.minimum_years, force=args.force,
+            minimum_years=args.minimum_years,
+            force=args.force,
         )
     except (OSError, ValueError) as error:
         parser.exit(1, f"Temporal trend calculation failed: {error}\n")

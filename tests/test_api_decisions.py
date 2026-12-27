@@ -1,4 +1,5 @@
 """HTTP contract tests for decision record creation and audit history."""
+
 from fastapi.testclient import TestClient
 
 from heatadapt.api import app
@@ -125,13 +126,15 @@ def test_scenario_analysis_is_preserved_in_decision_audit_version(tmp_path, monk
         "result": {"status": "scenario_estimate", "results": []},
         "interpretation": "User-supplied assumptions only",
     }
-    revised["assumptions"].append({
-        "assumption_id": "SCENARIO-run-001",
-        "description": "Scenario sensitivity inputs and outputs",
-        "origin": "scenario_only",
-        "validation_status": "unvalidated",
-        "owner": "User-supplied",
-    })
+    revised["assumptions"].append(
+        {
+            "assumption_id": "SCENARIO-run-001",
+            "description": "Scenario sensitivity inputs and outputs",
+            "origin": "scenario_only",
+            "validation_status": "unvalidated",
+            "owner": "User-supplied",
+        }
+    )
     response = client.put(
         "/api/v1/decisions/HTTP-DEC-001",
         json={"record": revised, "expected_version": 1},
@@ -195,28 +198,32 @@ def test_equity_assessment_is_preserved_with_unvalidated_provenance(tmp_path, mo
     client.post("/api/v1/decisions", json={"record": record()})
     revised = record()
     revised["status"] = "evidence_review"
-    revised["method"]["parameters"]["equity_assessments"] = [{
-        "analysis_run_id": "equity-run-001",
-        "request": {
-            "metric_id": "EQ-01",
-            "source_ids": ["population-grid"],
-            "source_versions": ["2025-v1"],
-            "quality_gate_passed": True,
-        },
-        "result": {
-            "metric_id": "EQ-01",
-            "status": "calculated_provisional",
-            "value": 0.45,
-        },
-        "interpretation": "Review declarations are not independently verified",
-    }]
-    revised["assumptions"].append({
-        "assumption_id": "EQUITY-equity-run-001",
-        "description": "Attached EQ-01 assessment",
-        "origin": "user_supplied",
-        "validation_status": "unvalidated",
-        "owner": "User-supplied",
-    })
+    revised["method"]["parameters"]["equity_assessments"] = [
+        {
+            "analysis_run_id": "equity-run-001",
+            "request": {
+                "metric_id": "EQ-01",
+                "source_ids": ["population-grid"],
+                "source_versions": ["2025-v1"],
+                "quality_gate_passed": True,
+            },
+            "result": {
+                "metric_id": "EQ-01",
+                "status": "calculated_provisional",
+                "value": 0.45,
+            },
+            "interpretation": "Review declarations are not independently verified",
+        }
+    ]
+    revised["assumptions"].append(
+        {
+            "assumption_id": "EQUITY-equity-run-001",
+            "description": "Attached EQ-01 assessment",
+            "origin": "user_supplied",
+            "validation_status": "unvalidated",
+            "owner": "User-supplied",
+        }
+    )
     response = client.put(
         "/api/v1/decisions/HTTP-DEC-001",
         json={"record": revised, "expected_version": 1},

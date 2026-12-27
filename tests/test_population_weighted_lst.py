@@ -153,6 +153,7 @@ def test_population_weighted_lst_rejects_negative_population(tmp_path):
             population, lst, _areas(), "ward_code", population_metadata_path=sidecar
         )
 
+
 def test_population_weighted_lst_cli_writes_a_screening_report(tmp_path):
     population = tmp_path / "population.tif"
     lst = tmp_path / "lst.tif"
@@ -166,24 +167,27 @@ def test_population_weighted_lst_cli_writes_a_screening_report(tmp_path):
 
     from heatadapt.validation import main
 
-    exit_code = main([
-        "summarise-population-weighted-lst",
-        str(population),
-        str(lst),
-        str(boundary),
-        "--id-field",
-        "ward_code",
-        "--population-metadata-sidecar",
-        str(sidecar),
-        "--output",
-        str(output),
-    ])
+    exit_code = main(
+        [
+            "summarise-population-weighted-lst",
+            str(population),
+            str(lst),
+            str(boundary),
+            "--id-field",
+            "ward_code",
+            "--population-metadata-sidecar",
+            str(sidecar),
+            "--output",
+            str(output),
+        ]
+    )
 
     report = json.loads(output.read_text(encoding="utf-8"))
     assert exit_code == 0
     assert report["record_type"] == "population_weighted_satellite_lst_screening"
     assert report["areas"][0]["population_weighted_lst_celsius"] == pytest.approx(27.5)
     assert "not personal exposure" in " ".join(report["limitations"])
+
 
 def test_population_weighted_lst_returns_null_when_temperature_support_is_absent(tmp_path):
     population = tmp_path / "population.tif"

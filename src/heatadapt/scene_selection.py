@@ -36,8 +36,7 @@ def _scene_record(value: Any, index: int) -> SceneRecord:
         assets={str(key): str(href) for key, href in assets.items()},
         geometry=value.get("geometry"),
         processing_level=(
-            value.get("processing_level")
-            or infer_landsat_processing_level(str(value["item_id"]))
+            value.get("processing_level") or infer_landsat_processing_level(str(value["item_id"]))
         ),
         epsg=value.get("epsg"),
         ground_sample_distance_meters=value.get("ground_sample_distance_meters"),
@@ -70,7 +69,10 @@ def select_landsat_scenes(
         raise FileExistsError(f"Output already exists: {output}. Pass --force to replace it.")
 
     document = json.loads(source.read_text(encoding="utf-8"))
-    if not isinstance(document, dict) or document.get("record_type") != "landsat_stac_scene_discovery":
+    if (
+        not isinstance(document, dict)
+        or document.get("record_type") != "landsat_stac_scene_discovery"
+    ):
         raise ValueError("Input is not a Landsat STAC scene-discovery document")
     raw_scenes = document.get("scenes")
     if not isinstance(raw_scenes, list):

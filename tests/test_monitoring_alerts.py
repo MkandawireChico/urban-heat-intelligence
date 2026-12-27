@@ -15,22 +15,28 @@ def record(
         "plan_id": "plan-1",
         "assessment": {
             "site_id": "site-1",
-            "indicators": [{
-                "indicator_id": "IND-1",
-                "name": "Trees planted",
-                "target_direction": direction,
-                "collection_frequency": frequency,
-                "observations": observations or [],
-            }],
+            "indicators": [
+                {
+                    "indicator_id": "IND-1",
+                    "name": "Trees planted",
+                    "target_direction": direction,
+                    "collection_frequency": frequency,
+                    "observations": observations or [],
+                }
+            ],
         },
     }
 
 
 def observation(
-    day: str, value: float, status: str = "verified",
+    day: str,
+    value: float,
+    status: str = "verified",
 ) -> dict[str, object]:
     return {
-        "date": day, "value": value, "verification_status": status,
+        "date": day,
+        "value": value,
+        "verification_status": status,
     }
 
 
@@ -54,10 +60,14 @@ def test_overdue_uses_supported_collection_frequency() -> None:
 
 def test_unverified_observations_create_individual_review_alerts() -> None:
     result = build_monitoring_alerts(
-        [record(observations=[
-            observation("2026-11-10", 4, "recorded_unverified"),
-            observation("2026-11-17", 5, "recorded_unverified"),
-        ])],
+        [
+            record(
+                observations=[
+                    observation("2026-11-10", 4, "recorded_unverified"),
+                    observation("2026-11-17", 5, "recorded_unverified"),
+                ]
+            )
+        ],
         date(2026, 11, 18),
     )
     assert result["alert_counts"]["unverified_observation"] == 2
@@ -65,10 +75,14 @@ def test_unverified_observations_create_individual_review_alerts() -> None:
 
 def test_directional_change_is_a_review_prompt_not_failure() -> None:
     result = build_monitoring_alerts(
-        [record(observations=[
-            observation("2026-11-10", 10),
-            observation("2026-11-17", 8),
-        ])],
+        [
+            record(
+                observations=[
+                    observation("2026-11-10", 10),
+                    observation("2026-11-17", 8),
+                ]
+            )
+        ],
         date(2026, 11, 18),
     )
     assert result["alert_counts"]["directional_change_review"] == 1
@@ -100,9 +114,14 @@ def test_unsupported_collection_frequency_is_not_given_an_inferred_due_date() ->
 
 def test_equal_values_do_not_trigger_directional_change() -> None:
     result = build_monitoring_alerts(
-        [record(observations=[
-            observation("2026-11-10", 5), observation("2026-11-17", 5),
-        ])],
+        [
+            record(
+                observations=[
+                    observation("2026-11-10", 5),
+                    observation("2026-11-17", 5),
+                ]
+            )
+        ],
         date(2026, 11, 18),
     )
     assert result["alert_counts"]["directional_change_review"] == 0

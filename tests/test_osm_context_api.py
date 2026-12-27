@@ -12,18 +12,21 @@ def _write_extract(tmp_path, boundary_hash: str):
     extract = tmp_path / "osm.geojson"
     document = {
         "type": "FeatureCollection",
-        "features": [{
-            "type": "Feature",
-            "properties": {
-                "osm_reference": "way/123",
-                "tags": {"building": "yes"},
-            },
-            "geometry": {
-                "type": "Polygon",
-                "coordinates": [[[35.0, -15.8], [35.001, -15.8],
-                                 [35.001, -15.801], [35.0, -15.8]]],
-            },
-        }],
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {
+                    "osm_reference": "way/123",
+                    "tags": {"building": "yes"},
+                },
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [[35.0, -15.8], [35.001, -15.8], [35.001, -15.801], [35.0, -15.8]]
+                    ],
+                },
+            }
+        ],
     }
     extract.write_text(json.dumps(document), encoding="utf-8")
     digest = hashlib.sha256(extract.read_bytes()).hexdigest()

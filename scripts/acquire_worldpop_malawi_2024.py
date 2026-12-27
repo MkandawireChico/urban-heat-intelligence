@@ -5,6 +5,7 @@ repository root after installing the geo extra (rasterio). If the source host
 is unreachable from this environment, download the GeoTIFF from the WorldPop
 Hub in a browser and pass it with --input-file.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -60,7 +61,7 @@ def download_to(path: Path, source_url: str, attempts: int = 3) -> str:
             last_error = exc
             path.unlink(missing_ok=True)
             if attempt + 1 < attempts:
-                time.sleep(2 ** attempt)
+                time.sleep(2**attempt)
     raise RuntimeError(
         f"WorldPop download failed after {attempts} attempts: {last_error}. "
         f"Try downloading the GeoTIFF from {HUB_URL} in a browser, then rerun "
@@ -151,9 +152,7 @@ def main() -> int:
     output = args.output
     sidecar = output.with_suffix(output.suffix + ".json")
     if output.exists() or sidecar.exists():
-        raise FileExistsError(
-            f"Output already exists: {output}. Move it aside before reacquiring."
-        )
+        raise FileExistsError(f"Output already exists: {output}. Move it aside before reacquiring.")
     if args.input_file is not None and not args.input_file.is_file():
         raise FileNotFoundError(args.input_file)
 

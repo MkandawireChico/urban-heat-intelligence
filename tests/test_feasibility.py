@@ -19,12 +19,21 @@ def _manifest():
         "lifecycle_years": 5,
         "cost_unit": "MWK",
         "criteria": [
-            {"criterion_id": key, "verdict": "verified", "rationale": "Reviewed site record",
-             "evidence_reference": f"evidence://{key}"}
+            {
+                "criterion_id": key,
+                "verdict": "verified",
+                "rationale": "Reviewed site record",
+                "evidence_reference": f"evidence://{key}",
+            }
             for key in (
-                "land_access", "water_supply", "maintenance_capacity",
-                "delivery_responsibility", "infrastructure_safety",
-                "community_acceptance", "environmental_suitability", "equity_safeguards",
+                "land_access",
+                "water_supply",
+                "maintenance_capacity",
+                "delivery_responsibility",
+                "infrastructure_safety",
+                "community_acceptance",
+                "environmental_suitability",
+                "equity_safeguards",
             )
         ],
         "lifecycle_costs": {
@@ -88,12 +97,15 @@ def test_zero_cost_is_preserved_as_known_value():
     assert result["lifecycle_costs"]["land_and_access"] == 0
 
 
-@pytest.mark.parametrize("field,value", [
-    ("lifecycle_years", 0),
-    ("lifecycle_years", True),
-    ("cost_unit", ""),
-    ("schema_version", "2.0"),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("lifecycle_years", 0),
+        ("lifecycle_years", True),
+        ("cost_unit", ""),
+        ("schema_version", "2.0"),
+    ],
+)
 def test_rejects_invalid_manifest_fields(field, value):
     manifest = _manifest()
     manifest[field] = value

@@ -5,15 +5,16 @@ Selected transitions accept a caller-supplied Auth callback while holding the
 relevant row lock. Supabase Auth and PostgreSQL remain separate systems, so a
 successful Auth update followed by a failed database commit needs reconciliation.
 """
+
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
-from typing import Any, Callable, Iterable
+from typing import Any
 from uuid import UUID
 
 import psycopg
-from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from heatadapt.postgres_store import _connect, postgres_enabled
@@ -34,9 +35,7 @@ class AdminGovernanceNotFound(RuntimeError):
 INVITABLE_ROLES = frozenset({"artifact_reviewer", "artifact_approver"})
 INVITATION_STATES = frozenset({"pending", "accepted", "expired", "revoked"})
 ACCOUNT_STATES = frozenset({"active", "suspended"})
-RECOVERY_STATES = frozenset(
-    {"pending", "verified", "completed", "expired", "revoked", "rejected"}
-)
+RECOVERY_STATES = frozenset({"pending", "verified", "completed", "expired", "revoked", "rejected"})
 SUCCESSION_STATES = frozenset(
     {"pending", "approved", "rejected", "completed", "cancelled", "expired"}
 )
@@ -87,9 +86,13 @@ def bootstrap_first_platform_admin(
             """
         ).fetchone()
         if marker is None:
-            raise AdminGovernanceUnavailable("Bootstrap marker is missing; apply the governance migration")
+            raise AdminGovernanceUnavailable(
+                "Bootstrap marker is missing; apply the governance migration"
+            )
         if marker["completed"]:
-            raise AdminGovernanceConflict("First platform administrator has already been provisioned")
+            raise AdminGovernanceConflict(
+                "First platform administrator has already been provisioned"
+            )
 
         # The lock serializes concurrent bootstrap operators. PostgreSQL rolls
         # back the marker and audit if the Auth update raises an exception.
@@ -159,8 +162,16 @@ def _insert_audit(
                   encode(event_hash, 'hex') AS event_hash
         """,
         (
-            actor_subject, actor_email, action, target_subject, target_email,
-            outcome, reason, request_id, Jsonb(details or {}), bytes(32),
+            actor_subject,
+            actor_email,
+            action,
+            target_subject,
+            target_email,
+            outcome,
+            reason,
+            request_id,
+            Jsonb(details or {}),
+            bytes(32),
         ),
     ).fetchone()
     if row is None:
@@ -237,7 +248,7 @@ def list_admin_audit_events(
         )
         for row in events
     )
-    for previous, current in zip(events, events[1:]):
+    for previous, current in zip(events, events[1:], strict=False):
         if (
             current["chain_position"] != previous["chain_position"] + 1
             or current["previous_event_hash"] != previous["event_hash"]
@@ -302,13 +313,18 @@ def create_invitation(
                 raise AdminGovernanceUnavailable("Invitation insert returned no record")
             result = dict(row)
             _insert_audit(
-                connection, actor_subject=actor_subject,
-                action="administrator_invitation_created", outcome="succeeded",
-                target_email=normalized_email, request_id=request_id,
+                connection,
+                actor_subject=actor_subject,
+                action="administrator_invitation_created",
+                outcome="succeeded",
+                target_email=normalized_email,
+                request_id=request_id,
                 details={"invitation_id": str(result["invitation_id"]), "roles": selected_roles},
             )
     except psycopg.errors.UniqueViolation as error:
-        raise AdminGovernanceConflict("A pending invitation already exists for this email") from error
+        raise AdminGovernanceConflict(
+            "A pending invitation already exists for this email"
+        ) from error
     return result
 
 
@@ -326,8 +342,6 @@ def get_invitation_by_token(raw_token: str) -> dict[str, Any] | None:
             (digest,),
         ).fetchone()
     return dict(row) if row else None
-
-
 
 
 def get_invitation(invitation_id: UUID) -> dict[str, Any] | None:
@@ -381,8 +395,13 @@ def transition_invitation(
             raise AdminGovernanceNotFound("Invitation was not found")
         resend_transition = new_status == "pending"
         allowed_current_states = {"pending", "expired"} if resend_transition else {"pending"}
-        if current["version"] != expected_version or current["status"] not in allowed_current_states:
-            raise AdminGovernanceConflict("Invitation changed or is no longer eligible for this transition")
+        if (
+            current["version"] != expected_version
+            or current["status"] not in allowed_current_states
+        ):
+            raise AdminGovernanceConflict(
+                "Invitation changed or is no longer eligible for this transition"
+            )
         if new_status == "accepted" and current["expires_at"] <= datetime.now(UTC):
             raise AdminGovernanceConflict("Invitation has expired")
         if new_status == "expired" and current["expires_at"] > datetime.now(UTC):
@@ -427,15 +446,26 @@ def transition_invitation(
                 RETURNING invitation_id, email, assigned_roles, status, expires_at, version
                 """,
                 (
-                    new_status, accepted_subject, new_status, new_status, actor_subject,
-                    new_status, new_status, reason, invitation_id,
+                    new_status,
+                    accepted_subject,
+                    new_status,
+                    new_status,
+                    actor_subject,
+                    new_status,
+                    new_status,
+                    reason,
+                    invitation_id,
                 ),
             ).fetchone()
             action = f"administrator_invitation_{new_status}"
         _insert_audit(
-            connection, actor_subject=actor_subject, action=action,
-            outcome="succeeded", target_email=current["normalized_email"],
-            reason=reason, request_id=request_id,
+            connection,
+            actor_subject=actor_subject,
+            action=action,
+            outcome="succeeded",
+            target_email=current["normalized_email"],
+            reason=reason,
+            request_id=request_id,
             details={"invitation_id": str(invitation_id), "status": new_status},
         )
     return dict(row)
@@ -479,8 +509,16 @@ def set_account_state(
                         CASE WHEN %s = 'active' THEN now() ELSE NULL END)
                 RETURNING *
                 """,
-                (auth_subject, normalized_email, status, reason or None, actor_subject,
-                 status, actor_subject, status),
+                (
+                    auth_subject,
+                    normalized_email,
+                    status,
+                    reason or None,
+                    actor_subject,
+                    status,
+                    actor_subject,
+                    status,
+                ),
             ).fetchone()
         else:
             if expected_version is None or current["version"] != expected_version:
@@ -496,14 +534,26 @@ def set_account_state(
                  WHERE auth_subject = %s
                 RETURNING *
                 """,
-                (normalized_email, status, reason or None, actor_subject,
-                 status, actor_subject, status, auth_subject),
+                (
+                    normalized_email,
+                    status,
+                    reason or None,
+                    actor_subject,
+                    status,
+                    actor_subject,
+                    status,
+                    auth_subject,
+                ),
             ).fetchone()
         _insert_audit(
-            connection, actor_subject=actor_subject,
-            action=f"administrator_account_{status}", outcome="succeeded",
-            target_subject=auth_subject, target_email=normalized_email,
-            reason=reason, request_id=request_id,
+            connection,
+            actor_subject=actor_subject,
+            action=f"administrator_account_{status}",
+            outcome="succeeded",
+            target_subject=auth_subject,
+            target_email=normalized_email,
+            reason=reason,
+            request_id=request_id,
             details={"version": row["version"]},
         )
     return dict(row)
@@ -545,7 +595,9 @@ def create_recovery_request(
             outcome="succeeded",
             target_subject=auth_subject,
             target_email=normalized_email,
-            reason=str((request_context or {}).get("reason") or "Administrator-assisted account recovery"),
+            reason=str(
+                (request_context or {}).get("reason") or "Administrator-assisted account recovery"
+            ),
             details={"recovery_id": str(row["recovery_id"]), "expires_at": expires_at.isoformat()},
         )
     return dict(row)
@@ -669,7 +721,10 @@ def transition_recovery_request(
         ).fetchone()
         if current is None:
             raise AdminGovernanceNotFound("Recovery request was not found")
-        if current["version"] != expected_version or current["status"] not in {"pending", "verified"}:
+        if current["version"] != expected_version or current["status"] not in {
+            "pending",
+            "verified",
+        }:
             raise AdminGovernanceConflict("Recovery request changed or is not actionable")
         if new_status == "verified" and current["expires_at"] <= datetime.now(UTC):
             raise AdminGovernanceConflict("Recovery request has expired")
@@ -686,10 +741,14 @@ def transition_recovery_request(
             (new_status, new_status, new_status, actor_subject, reason, recovery_id),
         ).fetchone()
         _insert_audit(
-            connection, actor_subject=actor_subject,
-            action=f"administrator_recovery_{new_status}", outcome="succeeded",
-            target_subject=current["auth_subject"], target_email=current["normalized_email"],
-            reason=reason, request_id=request_id,
+            connection,
+            actor_subject=actor_subject,
+            action=f"administrator_recovery_{new_status}",
+            outcome="succeeded",
+            target_subject=current["auth_subject"],
+            target_email=current["normalized_email"],
+            reason=reason,
+            request_id=request_id,
             details={"recovery_id": str(recovery_id)},
         )
     return dict(row)
@@ -730,10 +789,17 @@ def create_succession_request(
         if row is None:
             raise AdminGovernanceUnavailable("Succession request insert returned no record")
         _insert_audit(
-            connection, actor_subject=actor_subject,
-            action="administrator_succession_requested", outcome="succeeded",
-            target_subject=incoming_subject, reason=reason, request_id=request_id,
-            details={"succession_id": str(row["succession_id"]), "outgoing_subject": outgoing_subject},
+            connection,
+            actor_subject=actor_subject,
+            action="administrator_succession_requested",
+            outcome="succeeded",
+            target_subject=incoming_subject,
+            reason=reason,
+            request_id=request_id,
+            details={
+                "succession_id": str(row["succession_id"]),
+                "outgoing_subject": outgoing_subject,
+            },
         )
     return dict(row)
 
@@ -758,11 +824,18 @@ def approve_succession_request(
         ).fetchone()
         if current is None:
             raise AdminGovernanceNotFound("Succession request was not found")
-        if current["version"] != expected_version or current["status"] not in {"pending", "approved"}:
+        if current["version"] != expected_version or current["status"] not in {
+            "pending",
+            "approved",
+        }:
             raise AdminGovernanceConflict("Succession request changed or is not actionable")
         if current["expires_at"] <= datetime.now(UTC):
             raise AdminGovernanceConflict("Succession request has expired")
-        if approver_subject in {current["requested_by"], current["outgoing_subject"], current["incoming_subject"]}:
+        if approver_subject in {
+            current["requested_by"],
+            current["outgoing_subject"],
+            current["incoming_subject"],
+        }:
             raise AdminGovernanceConflict("Requester and succession principals cannot approve")
         if current["first_approver"] is None:
             row = connection.execute(
@@ -791,13 +864,16 @@ def approve_succession_request(
             ).fetchone()
             action = "administrator_succession_second_approval"
         _insert_audit(
-            connection, actor_subject=approver_subject, action=action,
-            outcome="succeeded", target_subject=current["incoming_subject"],
-            reason=current["reason"], request_id=request_id,
+            connection,
+            actor_subject=approver_subject,
+            action=action,
+            outcome="succeeded",
+            target_subject=current["incoming_subject"],
+            reason=current["reason"],
+            request_id=request_id,
             details={"succession_id": str(succession_id), "status": row["status"]},
         )
     return dict(row)
-
 
 
 def record_reviewer_role_change(
@@ -816,7 +892,9 @@ def record_reviewer_role_change(
     _require_storage()
     if phase not in {"requested", "completed"}:
         raise ValueError("Reviewer role audit phase is invalid")
-    if not set(previous_roles).issubset(INVITABLE_ROLES) or not set(new_roles).issubset(INVITABLE_ROLES):
+    if not set(previous_roles).issubset(INVITABLE_ROLES) or not set(new_roles).issubset(
+        INVITABLE_ROLES
+    ):
         raise ValueError("Reviewer role audit contains an unsupported role")
     with _connect() as connection:
         return _insert_audit(
@@ -901,7 +979,9 @@ def read_reviewer_role_audit(*, limit: int = 10000) -> dict[str, Any]:
     page_complete = len(events) == total
     verified = page_complete and all(row["event_verified"] for row in events)
     if total == 0:
-        verified = bool(head and head["last_chain_position"] is None and head["last_event_hash"] is None)
+        verified = bool(
+            head and head["last_chain_position"] is None and head["last_event_hash"] is None
+        )
     elif page_complete and events:
         last = events[-1]
         verified = verified and (
@@ -918,7 +998,6 @@ def read_reviewer_role_audit(*, limit: int = 10000) -> dict[str, Any]:
     }
 
 
-
 def import_legacy_reviewer_role_events(events: list[dict[str, Any]]) -> dict[str, int]:
     """Import a pre-validated JSONL audit history once, preserving legacy evidence."""
     _require_storage()
@@ -929,9 +1008,10 @@ def import_legacy_reviewer_role_events(events: list[dict[str, Any]]) -> dict[str
             legacy_hash = event.get("event_sha256")
             actor_subject = event.get("actor_subject")
             target_subject = event.get("target_subject")
-            if not all(isinstance(value, str) and value for value in (
-                legacy_hash, actor_subject, target_subject
-            )):
+            if not all(
+                isinstance(value, str) and value
+                for value in (legacy_hash, actor_subject, target_subject)
+            ):
                 raise ValueError("Legacy audit event is missing required identity or digest fields")
             request_id = f"legacy-reviewer-role-audit:{legacy_hash}"
             existing = connection.execute(
@@ -975,9 +1055,9 @@ def import_legacy_reviewer_role_events(events: list[dict[str, Any]]) -> dict[str
     return {"imported": imported, "skipped": skipped}
 
 
-
-
-def expire_due_invitations(*, limit: int = 200, actor_subject: str = "system:invitation-expiry") -> dict[str, Any]:
+def expire_due_invitations(
+    *, limit: int = 200, actor_subject: str = "system:invitation-expiry"
+) -> dict[str, Any]:
     """Expire due pending invitations in a bounded, audited transaction."""
     _require_storage()
     if not 1 <= limit <= 500:
@@ -1022,7 +1102,9 @@ def expire_due_invitations(*, limit: int = 200, actor_subject: str = "system:inv
     return {"expired_count": len(expired), "invitations": expired}
 
 
-def list_invitations(*, limit: int = 100, before_created_at: datetime | None = None) -> dict[str, Any]:
+def list_invitations(
+    *, limit: int = 100, before_created_at: datetime | None = None
+) -> dict[str, Any]:
     """List invitation metadata without exposing token digests."""
     _require_storage()
     if not 1 <= limit <= 200:
@@ -1091,7 +1173,9 @@ def accept_invitation(
         if current["expires_at"] <= datetime.now(UTC):
             raise AdminGovernanceConflict("Invitation has expired")
         if current["normalized_email"] != email:
-            raise AdminGovernanceConflict("Invitation email does not match the authenticated account")
+            raise AdminGovernanceConflict(
+                "Invitation email does not match the authenticated account"
+            )
         roles = sorted(set(current["assigned_roles"]))
         if not roles or not set(roles).issubset(INVITABLE_ROLES):
             raise AdminGovernanceConflict("Invitation contains unsupported roles")
@@ -1236,8 +1320,19 @@ def transition_account_state_with_auth_update(
                           changed_by, changed_at, reinstated_by, reinstated_at,
                           roles_before_suspension, version
                 """,
-                (normalized_email, status, reason.strip(), actor_subject,
-                 status, actor_subject, status, status, Jsonb(restore_roles), status, subject),
+                (
+                    normalized_email,
+                    status,
+                    reason.strip(),
+                    actor_subject,
+                    status,
+                    actor_subject,
+                    status,
+                    status,
+                    Jsonb(restore_roles),
+                    status,
+                    subject,
+                ),
             ).fetchone()
 
         _insert_audit(
@@ -1256,7 +1351,6 @@ def transition_account_state_with_auth_update(
             },
         )
     return dict(row)
-
 
 
 def get_succession_request(succession_id: UUID) -> dict[str, Any]:
@@ -1327,7 +1421,10 @@ def transition_succession_request(
         ).fetchone()
         if current is None:
             raise AdminGovernanceNotFound("Succession request was not found")
-        if current["version"] != expected_version or current["status"] not in {"pending", "approved"}:
+        if current["version"] != expected_version or current["status"] not in {
+            "pending",
+            "approved",
+        }:
             raise AdminGovernanceConflict("Succession request changed or is no longer actionable")
         if new_status == "expired" and current["expires_at"] > datetime.now(UTC):
             raise AdminGovernanceConflict("Succession request has not expired")
@@ -1344,10 +1441,14 @@ def transition_succession_request(
             (new_status, reason.strip(), succession_id),
         ).fetchone()
         _insert_audit(
-            connection, actor_subject=actor_subject,
-            action=f"administrator_succession_{new_status}", outcome="succeeded",
-            target_subject=current["incoming_subject"], reason=reason.strip(),
-            request_id=request_id, details={"succession_id": str(succession_id), "version": row["version"]},
+            connection,
+            actor_subject=actor_subject,
+            action=f"administrator_succession_{new_status}",
+            outcome="succeeded",
+            target_subject=current["incoming_subject"],
+            reason=reason.strip(),
+            request_id=request_id,
+            details={"succession_id": str(succession_id), "version": row["version"]},
         )
     return dict(row)
 
@@ -1372,13 +1473,21 @@ def complete_succession_with_auth_update(
         if current is None:
             raise AdminGovernanceNotFound("Succession request was not found")
         if current["version"] != expected_version or current["status"] != "approved":
-            raise AdminGovernanceConflict("Succession requires two approvals and the current version")
+            raise AdminGovernanceConflict(
+                "Succession requires two approvals and the current version"
+            )
         if current["expires_at"] <= datetime.now(UTC):
             raise AdminGovernanceConflict("Succession request has expired")
-        if not current["first_approver"] or not current["second_approver"] or current["first_approver"] == current["second_approver"]:
+        if (
+            not current["first_approver"]
+            or not current["second_approver"]
+            or current["first_approver"] == current["second_approver"]
+        ):
             raise AdminGovernanceConflict("Two distinct approvals are required")
         if actor_subject not in {current["outgoing_subject"], current["requested_by"]}:
-            raise AdminGovernanceConflict("Only the outgoing administrator or requester may execute the approved transfer")
+            raise AdminGovernanceConflict(
+                "Only the outgoing administrator or requester may execute the approved transfer"
+            )
         update_auth(current["outgoing_subject"], current["incoming_subject"])
         row = connection.execute(
             """
@@ -1393,9 +1502,12 @@ def complete_succession_with_auth_update(
             (succession_id,),
         ).fetchone()
         _insert_audit(
-            connection, actor_subject=actor_subject,
-            action="administrator_succession_completed", outcome="succeeded",
-            target_subject=current["incoming_subject"], reason=current["reason"],
+            connection,
+            actor_subject=actor_subject,
+            action="administrator_succession_completed",
+            outcome="succeeded",
+            target_subject=current["incoming_subject"],
+            reason=current["reason"],
             request_id=request_id,
             details={
                 "succession_id": str(succession_id),
@@ -1406,4 +1518,3 @@ def complete_succession_with_auth_update(
             },
         )
     return dict(row)
-
