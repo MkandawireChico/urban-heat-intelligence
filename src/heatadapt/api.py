@@ -226,6 +226,9 @@ def _resolve_published_dataset_path(local_path: Path, group: str) -> Path:
     object_name = candidates[0]["name"]
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,220}", object_name):
         raise HTTPException(status_code=503, detail="Published dataset object name is invalid")
+    digest_prefix = object_name.split("-", 1)[0] if object_name != expected_name else None
+    if digest_prefix is not None and not re.fullmatch(r"[0-9a-f]{64}", digest_prefix):
+        raise HTTPException(status_code=503, detail="Published dataset checksum name is invalid")
     object_path = f"{prefix}/{object_name}"
     cache_root = Path(
         os.getenv(
@@ -233,8 +236,14 @@ def _resolve_published_dataset_path(local_path: Path, group: str) -> Path:
             str(Path(tempfile.gettempdir()) / "uhi-dataset-cache"),
         )
     )
-    cached_path = cache_root / group / object_name
-    if cached_path.is_file() and cached_path.stat().st_size > 0:
+    cached_path = cache_root / group / expected_name
+    marker_path = cached_path.with_name(f".{cached_path.name}.source")
+    if (
+        cached_path.is_file()
+        and cached_path.stat().st_size > 0
+        and marker_path.is_file()
+        and marker_path.read_text(encoding="utf-8") == object_name
+    ):
         return cached_path
 
     download_url = (
@@ -256,11 +265,14 @@ def _resolve_published_dataset_path(local_path: Path, group: str) -> Path:
 
     if not payload:
         raise HTTPException(status_code=503, detail="Published dataset object is empty")
+    if digest_prefix and hashlib.sha256(payload).hexdigest() != digest_prefix:
+        raise HTTPException(status_code=422, detail="Published dataset checksum does not match")
     try:
         cached_path.parent.mkdir(parents=True, exist_ok=True)
         temporary_path = cached_path.with_name(f".{cached_path.name}.tmp")
         temporary_path.write_bytes(payload)
         temporary_path.replace(cached_path)
+        marker_path.write_text(object_name, encoding="utf-8")
     except OSError as error:
         raise HTTPException(
             status_code=503, detail="Published dataset cache is not writable"
@@ -1943,8 +1955,12 @@ def get_vegetation_indicators() -> dict[str, Any]:
         raise HTTPException(
             status_code=409, detail="Vegetation indicators use a different study-boundary version"
         )
-    study_sidecar = study_boundary_path.with_suffix(study_boundary_path.suffix + ".json")
-    planning_sidecar = planning_areas_path.with_suffix(planning_areas_path.suffix + ".json")
+    study_sidecar = _resolve_published_dataset_path(
+        study_boundary_path.with_suffix(study_boundary_path.suffix + ".json"), "boundaries"
+    )
+    planning_sidecar = _resolve_published_dataset_path(
+        planning_areas_path.with_suffix(planning_areas_path.suffix + ".json"), "boundaries"
+    )
     if not study_sidecar.is_file() or not planning_sidecar.is_file():
         raise HTTPException(
             status_code=503, detail="Study-boundary or planning-area metadata is unavailable"
@@ -2098,7 +2114,9 @@ def get_worldcover_indicators() -> dict[str, Any]:
             status_code=503,
             detail="Study boundary or planning-area geometry is unavailable for WorldCover provenance",
         )
-    study_metadata_path = study_boundary_path.with_suffix(study_boundary_path.suffix + ".json")
+    study_metadata_path = _resolve_published_dataset_path(
+        study_boundary_path.with_suffix(study_boundary_path.suffix + ".json"), "boundaries"
+    )
     planning_metadata_path = planning_areas_path.with_suffix(planning_areas_path.suffix + ".json")
     if not study_metadata_path.is_file() or not planning_metadata_path.is_file():
         raise HTTPException(
@@ -2334,7 +2352,9 @@ def get_osm_context_extract_path() -> Path:
 def get_osm_context_extract() -> dict[str, Any]:
     """Return OSM geometries only after sidecar, file and active-boundary checks."""
     path = get_osm_context_extract_path()
-    sidecar_path = path.with_suffix(path.suffix + ".json")
+    sidecar_path = _resolve_published_dataset_path(
+        path.with_suffix(path.suffix + ".json"), "osm"
+    )
     boundary_path = get_study_boundary_path()
     if not path.is_file() or not sidecar_path.is_file():
         raise HTTPException(status_code=503, detail="No acquired OSM geometry extract is published")
