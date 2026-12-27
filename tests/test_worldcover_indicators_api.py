@@ -103,6 +103,7 @@ def test_worldcover_endpoint_rejects_invalid_class_fraction(monkeypatch, tmp_pat
     report["records"][0]["class_fraction"]["50"] = 1.5
     client, digest, report_path = _client(monkeypatch, tmp_path, report)
     report["provenance"]["boundary_sha256"] = digest
+    _stamp(report, api.get_planning_areas_path())
     report_path.write_text(json.dumps(report), encoding="utf-8")
 
     assert client.get("/api/v1/worldcover-indicators").status_code == 422
@@ -136,8 +137,6 @@ def test_worldcover_endpoint_rejects_stale_boundary_metadata(monkeypatch, tmp_pa
     client, _, summary = _client(monkeypatch, tmp_path, _report("0" * 64))
     report = json.loads(summary.read_text(encoding="utf-8"))
     report["provenance"]["boundary_metadata_sha256"] = "f" * 64
-    _stamp(report, api.get_planning_areas_path())
-    report["provenance"]["planning_areas_sha256"] = "f" * 64
     summary.write_text(json.dumps(report), encoding="utf-8")
 
     assert client.get("/api/v1/worldcover-indicators").status_code == 409
@@ -147,8 +146,8 @@ def test_worldcover_endpoint_rejects_unregistered_planning_area_version(monkeypa
     report = _report("0" * 64)
     client, digest, summary = _client(monkeypatch, tmp_path, report)
     report["provenance"]["boundary_sha256"] = digest
-    report["provenance"]["planning_areas_sha256"] = "f" * 64
     _stamp(report, api.get_planning_areas_path())
+    report["provenance"]["planning_areas_sha256"] = "f" * 64
     summary.write_text(json.dumps(report), encoding="utf-8")
 
     assert client.get("/api/v1/worldcover-indicators").status_code == 409
@@ -160,10 +159,9 @@ def test_worldcover_endpoint_holds_without_registered_planning_areas(monkeypatch
     boundary = api.get_boundary_path()
     boundary.with_suffix(boundary.suffix + ".json").write_text(json.dumps({}), encoding="utf-8")
     report["provenance"]["boundary_sha256"] = digest
-    report["provenance"]["boundary_metadata_sha256"] = hashlib.sha256(
-        boundary.with_suffix(boundary.suffix + ".json").read_bytes()
-    ).hexdigest()
-    _stamp(report, api.get_planning_areas_path())
+    metadata_hash = hashlib.sha256(boundary.with_suffix(boundary.suffix + ".json").read_bytes()).hexdigest()
+    report["provenance"]["boundary_metadata_sha256"] = metadata_hash
+    report["provenance"]["planning_areas_metadata_sha256"] = metadata_hash
     summary.write_text(json.dumps(report), encoding="utf-8")
 
     assert client.get("/api/v1/worldcover-indicators").status_code == 503
@@ -176,10 +174,9 @@ def test_worldcover_endpoint_rejects_non_object_boundary_metadata(monkeypatch, t
     metadata_path = boundary.with_suffix(boundary.suffix + ".json")
     metadata_path.write_text("[]", encoding="utf-8")
     report["provenance"]["boundary_sha256"] = digest
-    report["provenance"]["boundary_metadata_sha256"] = hashlib.sha256(
-        metadata_path.read_bytes()
-    ).hexdigest()
-    _stamp(report, api.get_planning_areas_path())
+    metadata_hash = hashlib.sha256(metadata_path.read_bytes()).hexdigest()
+    report["provenance"]["boundary_metadata_sha256"] = metadata_hash
+    report["provenance"]["planning_areas_metadata_sha256"] = metadata_hash
     summary.write_text(json.dumps(report), encoding="utf-8")
 
     assert client.get("/api/v1/worldcover-indicators").status_code == 422
