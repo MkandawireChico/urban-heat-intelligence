@@ -11,6 +11,7 @@ import ScenarioWorkbench from "./ScenarioWorkbench";
 import EvidenceLibrary from "./EvidenceLibrary";
 import DataQualityWorkbench from "./DataQualityWorkbench";
 import DataArtifactIntakeWorkbench from "./DataArtifactIntakeWorkbench";
+import DatasetStorageWorkbench from "./DatasetStorageWorkbench";
 import ReviewerAccessAdmin from "./ReviewerAccessAdmin";
 import InvitationAdmin from "./InvitationAdmin";
 import AdminGovernance from "./AdminGovernance";
@@ -51,6 +52,7 @@ const navItems: NavItem[] = [
   { label: "Invitations", path: "/admin/invitations", icon: ShieldCheck, group: "ADMINISTRATION" },
   { label: "Recovery & succession", path: "/admin/governance", icon: ShieldCheck, group: "ADMINISTRATION" },
   { label: "Audit workspace", path: "/admin/audit", icon: ShieldCheck, group: "ADMINISTRATION" },
+  { label: "Dataset storage", path: "/admin/datasets", icon: Database, group: "ADMINISTRATION" },
 ];
 const pageCopy: Record<string, { eyebrow: string; title: string; description: string; icon: typeof Activity }> = {
   "/integrated-indicators": { eyebrow: "INTEGRATED EVIDENCE", title: "Integrated indicators", description: "Explore the 26-area registry, source coverage and review-gated indicator values.", icon: BarChart3 },
@@ -465,7 +467,7 @@ function App() {
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <main id="main-content" className="main-area" tabIndex={-1}>
       <header className="topbar"><div className="topbar-left"><button className="mobile-menu" type="button" aria-label="Open navigation" aria-controls="primary-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><AuthControls/></div></header>
-      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<AdminRoute><ReviewerAccessAdmin/></AdminRoute>}/><Route path="/admin/invitations" element={<AdminRoute><InvitationAdmin/></AdminRoute>}/><Route path="/admin/governance" element={<AdminRoute><AdminGovernance/></AdminRoute>}/><Route path="/account/recovery" element={<AdminGovernance recoveryOnly/>}/><Route path="/admin/audit" element={<AdminRoute><AdminAuditWorkspace/></AdminRoute>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={["/adaptation", "/scenarios", "/equity", "/decisions", "/monitoring"].includes(path) ? <PlanningRoute><WorkspacePage path={path}/></PlanningRoute> : <WorkspacePage path={path}/>}/>)}<Route path="*" element={<NotFoundPage/>}/></Routes></div>
+      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<AdminRoute><ReviewerAccessAdmin/></AdminRoute>}/><Route path="/admin/invitations" element={<AdminRoute><InvitationAdmin/></AdminRoute>}/><Route path="/admin/governance" element={<AdminRoute><AdminGovernance/></AdminRoute>}/><Route path="/account/recovery" element={<AdminGovernance recoveryOnly/>}/><Route path="/admin/audit" element={<AdminRoute><AdminAuditWorkspace/></AdminRoute}/><Route path="/admin/datasets" element={<AdminRoute><div className="workspace-page"><div className="eyebrow">DATA GOVERNANCE <span className="eyebrow-line"/></div><div className="workspace-title-row"><div><h1>Dataset storage</h1><p className="page-subtitle">Manage private source intake and published spatial data products.</p></div><span className="page-icon"><Database size={21}/></span></div><DatasetStorageWorkbench/></div></AdminRoute>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={["/adaptation", "/scenarios", "/equity", "/decisions", "/monitoring"].includes(path) ? <PlanningRoute><WorkspacePage path={path}/></PlanningRoute> : <WorkspacePage path={path}/>}/>)}<Route path="*" element={<NotFoundPage/>}/></Routes></div>
       <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> BLANTYRE, MALAWI</span><span><span className="footer-status-dot"/> Research workspace</span></footer>
     </main>
   </div>;
