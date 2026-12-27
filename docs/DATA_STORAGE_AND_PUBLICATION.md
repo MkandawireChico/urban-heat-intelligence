@@ -1,6 +1,6 @@
 # Dataset storage and publication
 
-Status: Supabase Storage bucket provisioned; application intake workspace implemented. Dataset-to-map serving and scientific publication checks remain separate delivery steps.
+Status: Supabase Storage bucket and access policies provisioned; administrator intake workspace deployed; FastAPI published-object retrieval implemented for the existing spatial JSON and GeoJSON products. Actual files still need to be uploaded and reviewed.
 
 ## Storage location
 
@@ -57,13 +57,13 @@ If future map products exceed the included storage or upload limits, move bulk o
 4. Select the dataset group and upload the compact derivative. The object is placed under `incoming/<group>/`.
 5. Review the source licence, spatial and temporal coverage, CRS, units, NoData, valid-pixel support, checksum and boundary lineage. Record the review in the project's provenance and evidence registers.
 6. Use Publish only when the file is suitable for public read access. Publish moves the object to `published/<group>/`. This action changes access, not scientific approval.
-7. Connect a published object to its API endpoint and map layer only after its schema, provenance and analytical suitability checks pass.
+7. The FastAPI service checks the published prefix when a required local file is absent. It resolves the object by its original filename suffix, downloads it to a temporary cache and then runs the existing structural and provenance checks. A storage publication does not bypass those checks.
 
 ## Important current limitation
 
 The storage bucket, access policies and administrator upload interface are provisioned. The intake interface lists, uploads, deletes and moves files between the private intake and published prefixes.
 
-The current upload action does not automatically update `data/catalogue.json`, the source provenance register, analytical reports or the map endpoints. A file appearing in Published does not mean the website already uses it. API integration, per-dataset manifests, and scientific review remain separate steps.
+The upload action does not automatically update `data/catalogue.json`, the source provenance register or analytical reports. The API now retrieves the following published products when the corresponding local file is absent:\n\n| Group | Expected filename | API use |\n|---|---|---|\n| `boundaries` | `blantyre_wards_2018.geojson` | Planning-area boundary |\n| `boundaries` | `blantyre_city_2018.geojson` | Dissolved study boundary |\n| `integrated` | `planning_area_analytical_screening.json` | Analytical screening report |\n| `integrated` | `blantyre_26_area_integrated_dataset.json` | Integrated planning-area records |\n| `integrated` | `indicator_profile.json` | Registered indicator definitions |\n| `integrated` | `indicator_review_report.json` | Indicator review state |\n| `integrated` | `analytical_readiness.json` | Comparison readiness |\n| `sentinel2` | `ndvi_20251016_planning_areas.json` | Vegetation summaries |\n| `worldcover` | `worldcover_2021_planning_areas.json` | Land-cover summaries |\n| `osm` | `blantyre_osm_context.geojson` and its `.json` sidecar | OSM geometry and provenance |\n| `osm` | `blantyre_osm_area_indicators.json` | OSM area indicators |\n\nThe storage resolver accepts the exact expected filename or the upload interface's `<sha256>-<filename>` form. Render caches retrieved objects under `/tmp/uhi-dataset-cache`; the cache is temporary and is repopulated from Supabase after a restart. Published GeoTIFFs are stored, but this integration does not yet expose raw raster tiles. A file appearing in Published is not automatically a scientific approval or a completed raster map layer.
 
 ## Security notes
 
