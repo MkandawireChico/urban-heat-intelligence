@@ -45,12 +45,19 @@ def _report(boundary_hash: str) -> dict:
 def _client_report(monkeypatch, tmp_path, payload: dict):
     boundary = tmp_path / "boundary.geojson"
     boundary.write_text("boundary", encoding="utf-8")
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+    sidecar = boundary.with_suffix(boundary.suffix + ".json")
+    sidecar.write_text(json.dumps({"processing": {"output_sha256": boundary_hash}}), encoding="utf-8")
+    sidecar_hash = hashlib.sha256(sidecar.read_bytes()).hexdigest()
+    payload["provenance"]["planning_areas_sha256"] = boundary_hash
+    payload["provenance"]["planning_areas_metadata_sha256"] = sidecar_hash
     report = tmp_path / "osm.json"
     report.write_text(json.dumps(payload), encoding="utf-8")
     monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_planning_areas_path", lambda: boundary)
     monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
     monkeypatch.setattr(api, "get_osm_area_indicators_path", lambda: report)
-    return TestClient(api.app), hashlib.sha256(boundary.read_bytes()).hexdigest()
+    return TestClient(api.app), boundary_hash
 
 
 def test_osm_indicator_endpoint_returns_boundary_checked_report(monkeypatch, tmp_path):
