@@ -2750,12 +2750,21 @@ def datasets() -> list[DatasetResponse]:
     return get_catalogue()
 
 
+def _require_dataset_storage_admin(authorization: str | None) -> dict[str, Any]:
+    """Match the platform-admin claim used by the Storage object policies."""
+    principal = _supabase_identity_from_authorization(authorization)
+    assert principal is not None
+    if "platform_admin" not in principal["roles"]:
+        raise HTTPException(status_code=403, detail="Platform administrator role required")
+    return principal
+
+
 @app.post("/api/v1/dataset-storage/import-repository", tags=["data"])
 def import_repository_datasets(
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     """Copy the fixed allowlist of compact repository products into private intake."""
-    principal = _require_platform_admin(authorization)
+    principal = _require_dataset_storage_admin(authorization)
     assert authorization is not None
     try:
         return import_repository_dataset_assets(
@@ -2775,7 +2784,7 @@ def register_uploaded_dataset(
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, str]:
     """Register a browser-uploaded object as acquired and awaiting review."""
-    principal = _require_platform_admin(authorization)
+    principal = _require_dataset_storage_admin(authorization)
     bucket = os.getenv("HEATADAPT_STORAGE_BUCKET", "uhi-datasets")
     try:
         dataset_id = register_dataset_asset(
@@ -2816,7 +2825,7 @@ def publish_dataset_storage_object(
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     """Record publication access separately from scientific approval."""
-    _require_platform_admin(authorization)
+    _require_dataset_storage_admin(authorization)
     bucket = os.getenv("HEATADAPT_STORAGE_BUCKET", "uhi-datasets")
     try:
         dataset_id = publish_dataset_asset(
@@ -2840,7 +2849,7 @@ def delete_dataset_storage_metadata(
     authorization: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any]:
     """Remove a private intake registry row after its Storage object is deleted."""
-    _require_platform_admin(authorization)
+    _require_dataset_storage_admin(authorization)
     bucket = os.getenv("HEATADAPT_STORAGE_BUCKET", "uhi-datasets")
     try:
         dataset_id = delete_private_dataset_asset(bucket, payload.object_path)
