@@ -23,6 +23,7 @@ type AuthContextValue = {
   user: User | null;
   roles: ArtifactRole[];
   isPlatformAdmin: boolean;
+  recoverySession: boolean;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
@@ -49,13 +50,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [recoverySession, setRecoverySession] = useState(false);
 
   useEffect(() => {
     let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
+      setRecoverySession(event === "PASSWORD_RECOVERY");
       setLoading(false);
     });
 
@@ -95,12 +98,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     roles: readArtifactRoles(user),
     isPlatformAdmin: isPlatformAdministrator(user),
+    recoverySession,
     loading,
     signIn: async (email, password) => {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
       setSession(data.session);
       setUser(data.user);
+      setRecoverySession(false);
     },
     requestPasswordReset: async (email) => {
       const redirectTo = `${window.location.origin}/account/reset-password`;
@@ -117,8 +122,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) throw error;
       setSession(null);
       setUser(null);
+      setRecoverySession(false);
     },
-  }), [session, user, loading]);
+  }), [session, user, loading, recoverySession]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
