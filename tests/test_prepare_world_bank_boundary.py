@@ -98,5 +98,5 @@ def test_boundary_preparation_refuses_to_overwrite(tmp_path):
     output = tmp_path / "boundary.geojson"
     output.write_text("{}")
 
-    with pytest.raises(FileExistsError, match="already exists"):
+    with pytest.raises(FileExistsError, match="outputs already exist"):
         prepare_boundary_archive(archive, output, expected_sha256="")

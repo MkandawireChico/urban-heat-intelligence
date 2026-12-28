@@ -46,6 +46,7 @@ The decision register workspace includes validated record loading, audit-history
 - `src/heatadapt/`: core Python decision-support, input-validation and FastAPI service package.
 - `web/`: React + TypeScript application, responsive workspace and data-readiness interface.
 - `docs/API.md`: API setup, endpoint contract and data semantics.
+- `docs/DEPLOYMENT_DATA_PROVISIONING.md`: immutable API data bundle, checksum verification and Render setup.
 - `tests/`: automated tests.
 
 ## Development

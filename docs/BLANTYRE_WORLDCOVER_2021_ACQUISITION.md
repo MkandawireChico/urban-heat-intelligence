@@ -25,7 +25,7 @@ The following implementation already exists:
 - `heatadapt-clip-worldcover`: mosaic and boundary clipping.
 - `heatadapt-compile-worldcover`: geodesic area summaries.
 
-This delivery adds a single operational guide and makes the catalogue and provenance statuses explicit. It does not claim a successful live query or download.
+The local source tile, verified download manifest, clipped raster and processing report are present. The tile SHA-256 matches the download manifest, and the clipped raster checksum matches its report. This confirms local input integrity, not local classification accuracy.
 
 ## Boundary prerequisite
 
@@ -124,9 +124,16 @@ Before using class proportions in decisions, review:
 
 Do not interpret class 10 as a verified street-tree inventory. Do not treat built-up class 50 as building condition, occupancy, informal-settlement status or population. WorldCover does not measure shade access, tree health, water availability, air temperature, land-surface temperature or cooling benefit.
 
-## Acquisition status at commit
+## Current local acquisition and processing status
 
-No live STAC query or raster download was run in the current execution environment. Tile count, tile IDs, downloaded checksums, clipped raster checksum and local accuracy are unknown. The catalogue therefore records discovery pending. Do not mark WorldCover as acquired until the local commands produce and pass the corresponding manifests and raster review.
+- Source tile: `data/raw/worldcover/ESA_WorldCover_10m_2021_v200_S18E033.tif`
+- Download manifest: `data/raw/worldcover/worldcover_download_manifest.json`; the source tile checksum matches its manifest.
+- Clipped raster and report: `data/processed/worldcover/worldcover_2021_blantyre.tif` and `data/processed/worldcover/worldcover_2021_blantyre.tif.json`; the raster checksum matches the report.
+- Planning-area summaries: `data/processed/worldcover/worldcover_2021_planning_areas.json` and CSV.
+- Area coverage: 26 provisional planning areas; each has valid classified pixel fraction 1.0, zero NoData pixels and zero unsupported-class pixels.
+- Status: all area summaries remain `review_required`.
+
+The source is ESA WorldCover 2021 v200 item `ESA_WorldCover_10m_2021_v200_S18E033`. The boundaries remain provisional and the summary is not a locally validated land-cover inventory. Coverage and checksum success do not establish local classification accuracy or suitability for unqualified analytical use.
 
 ## Citation and attribution
 

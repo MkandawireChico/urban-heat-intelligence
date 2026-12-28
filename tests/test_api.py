@@ -961,6 +961,7 @@ def test_source_provenance_register_exposes_missing_lineage_without_inference() 
     assert payload["total_sources"] == len(payload["items"])
     assert payload["recorded_sources"] == 0
     assert payload["complete_sources"] == 0
+    assert payload["unrecognized_record_count"] == 9
     assert all(item["provenance_status"] == "not_recorded" for item in payload["items"])
     assert all("source_sha256" in item["missing_fields"] for item in payload["items"])
 
@@ -1427,7 +1428,7 @@ def test_sentinel2_ndvi_table_profile_checks_ranges_and_pixel_support(
     report = response.json()["profile_report"]
     assert report["status"] == "hold"
     failed = {item["check"] for item in report["checks"] if item["status"] == "fail"}
-    assert "invalid_ndvi_values_or_counts" in failed
+    assert "ndvi_range_or_quantile_order" in failed
 
 
 def test_worldcover_class_table_profile_rejects_unknown_class_code(monkeypatch, tmp_path) -> None:
@@ -1500,7 +1501,8 @@ def test_worldcover_raster_profile_requires_historical_release_metadata(
     assert "CRS" in report["notice"]
 
 
-def test_geotiff_inspection_records_actual_raster_metadata() -> None:
+def test_geotiff_inspection_records_actual_raster_metadata(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("heatadapt.api.ARTIFACT_INTAKE_PATH", tmp_path)
     response = client.post(
         "/api/v1/data-intake/artifacts",
         data={
@@ -1942,7 +1944,7 @@ def test_raster_pixel_screening_holds_when_all_boundary_pixels_are_nodata() -> N
 
 
 def test_worldcover_raster_pixel_screening_rejects_undocumented_class_code() -> None:
-    raw = _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0, fill_value=999)
+    raw = _tiny_geotiff_bytes(resolution=10.0, dtype="uint8", nodata=0, fill_value=101)
     from rasterio.warp import transform_geom
 
     class_boundary_geometry = transform_geom(
@@ -2248,7 +2250,7 @@ def test_artifact_intake_compares_only_verified_rasters_with_same_boundary(
     assert history.json()["current_version"] == 2
     assert history.json()["events"][0]["evidence_sha256"] == evidence_digest
     assert history.json()["events"][0]["reviewer_subject"] == "22222222-2222-4222-8222-222222222222"
-    assert history.json()["events"][1]["reviewer_subject"] == "independent-approver"
+    assert history.json()["events"][1]["reviewer_subject"] == "33333333-3333-4333-8333-333333333333"
 
     stale = client.post(
         "/api/v1/data-intake/artifacts/grid-candidate-ndvi/reviews",
@@ -2435,6 +2437,7 @@ def test_raster_validity_support_reports_non_overlapping_extents() -> None:
 
 
 def test_supabase_identity_uses_verified_app_metadata_not_user_metadata(monkeypatch) -> None:
+    from heatadapt import api as api_module
     from heatadapt.api import _supabase_identity_from_authorization
 
     monkeypatch.setenv("HEATADAPT_SUPABASE_URL", "https://uhi-test.supabase.co")
@@ -2465,10 +2468,16 @@ def test_supabase_identity_uses_verified_app_metadata_not_user_metadata(monkeypa
         return FakeResponse()
 
     monkeypatch.setattr("heatadapt.api.urlopen", fake_urlopen)
+    monkeypatch.setattr(
+        api_module, "get_account_state", lambda subject: {"status": "active", "version": 0}
+    )
     identity = _supabase_identity_from_authorization("Bearer supabase-user-access-token")
 
     assert identity == {
         "subject": "44444444-4444-4444-8444-444444444444",
+        "email": None,
+        "email_confirmed_at": None,
+        "app_metadata": {"heatadapt_roles": ["artifact_reviewer"]},
         "roles": ["artifact_reviewer"],
     }
     assert captured["url"] == "https://uhi-test.supabase.co/auth/v1/user"
@@ -2477,9 +2486,7 @@ def test_supabase_identity_uses_verified_app_metadata_not_user_metadata(monkeypa
     assert captured["timeout"] == 8
 
 
-def test_reviewer_admin_role_assignment_preserves_metadata_and_records_audit(
-    monkeypatch, tmp_path
-) -> None:
+def test_reviewer_admin_role_assignment_preserves_metadata_and_records_audit(monkeypatch) -> None:
     from heatadapt import api as api_module
 
     target_id = "55555555-5555-4555-8555-555555555555"
@@ -2488,6 +2495,7 @@ def test_reviewer_admin_role_assignment_preserves_metadata_and_records_audit(
         "roles": ["platform_admin"],
     }
     calls = []
+    audit_events = []
     account = {
         "id": target_id,
         "email": "reviewer@example.org",
@@ -2495,9 +2503,34 @@ def test_reviewer_admin_role_assignment_preserves_metadata_and_records_audit(
     }
 
     monkeypatch.setattr(api_module, "_require_platform_admin", lambda authorization: actor)
+    monkeypatch.setattr(
+        api_module, "get_account_state", lambda subject: {"status": "active", "version": 0}
+    )
+    monkeypatch.setattr(
+        api_module, "run_with_governance_lock", lambda operation: operation()
+    )
+
+    def read_audit():
+        return {
+            "verified": True,
+            "event_count": len(audit_events),
+            "events": list(audit_events),
+        }
+
+    def record_role_change(**event):
+        audit_events.append({"phase": event["phase"], "outcome": event["outcome"]})
+
+    monkeypatch.setattr(api_module, "read_reviewer_role_audit", read_audit)
+    monkeypatch.setattr(api_module, "record_reviewer_role_change", record_role_change)
 
     def fake_admin_request(method, path, payload=None):
         calls.append((method, path, payload))
+        if method == "GET" and path == f"users/{actor['subject']}":
+            return {
+                "id": actor["subject"],
+                "email": "admin@example.org",
+                "app_metadata": {"heatadapt_roles": ["platform_admin"]},
+            }
         if method == "GET" and path == f"users/{target_id}":
             return account
         if method == "PUT" and path == f"users/{target_id}":
@@ -2508,7 +2541,6 @@ def test_reviewer_admin_role_assignment_preserves_metadata_and_records_audit(
         raise AssertionError(f"Unexpected Supabase Admin request: {method} {path}")
 
     monkeypatch.setattr(api_module, "_supabase_admin_request", fake_admin_request)
-    monkeypatch.setattr(api_module, "ADMIN_ROLE_AUDIT_PATH", tmp_path / "reviewer_roles.jsonl")
 
     response = client.put(
         f"/api/v1/admin/reviewer-accounts/{target_id}/roles",
@@ -2522,7 +2554,7 @@ def test_reviewer_admin_role_assignment_preserves_metadata_and_records_audit(
     assert account["app_metadata"]["other_claim"] == "preserved"
     assert account["app_metadata"]["heatadapt_roles"] == ["artifact_approver", "artifact_reviewer"]
     assert calls[-1][0] == "PUT"
-    assert (tmp_path / "reviewer_roles.jsonl").is_file()
+    assert [event["phase"] for event in audit_events] == ["requested", "completed"]
 
     listing = client.get(
         "/api/v1/admin/reviewer-accounts?page=1&per_page=100",
@@ -2537,7 +2569,7 @@ def test_reviewer_admin_role_assignment_preserves_metadata_and_records_audit(
     )
     assert audit.status_code == 200
     assert audit.json()["verified"] is True
-    assert audit.json()["event_count"] == 1
+    assert audit.json()["event_count"] == 2
 
 
 def test_reviewer_admin_rejects_self_role_change(monkeypatch) -> None:
@@ -2548,6 +2580,11 @@ def test_reviewer_admin_rejects_self_role_change(monkeypatch) -> None:
         api_module,
         "_require_platform_admin",
         lambda authorization: {"subject": subject, "roles": ["platform_admin"]},
+    )
+    monkeypatch.setattr(
+        api_module,
+        "get_reviewer_role_audit",
+        lambda authorization: {"verified": True},
     )
     response = client.put(
         f"/api/v1/admin/reviewer-accounts/{subject}/roles",
@@ -2571,9 +2608,59 @@ def test_reviewer_admin_requires_platform_admin(monkeypatch) -> None:
     assert response.status_code == 403
 
 
-def test_reviewer_role_audit_detects_tampering(monkeypatch, tmp_path) -> None:
+def test_reviewer_role_audit_exposes_unverified_database_chain(monkeypatch) -> None:
+    from heatadapt import admin_governance_store
     from heatadapt import api as api_module
 
+    event_hash = "0" * 64
+    event = {
+        "event_id": 1,
+        "chain_position": 1,
+        "event_uuid": "77777777-7777-4777-8777-777777777777",
+        "occurred_at": "2026-12-21T10:00:00+00:00",
+        "actor_subject": "88888888-8888-4888-8888-888888888888",
+        "actor_email": None,
+        "action": "reviewer_roles_requested",
+        "target_subject": "99999999-9999-4999-8999-999999999999",
+        "target_email": None,
+        "outcome": "succeeded",
+        "reason": None,
+        "request_id": "tampered-test",
+        "details": {},
+        "previous_event_hash": None,
+        "event_hash": event_hash,
+        "event_verified": False,
+    }
+
+    class FakeCursor:
+        def __init__(self, *, rows=None, row=None):
+            self.rows = rows
+            self.row = row
+
+        def fetchall(self):
+            return self.rows
+
+        def fetchone(self):
+            return self.row
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, query, params=None):
+            if "WITH chain AS" in query:
+                return FakeCursor(rows=[event])
+            if "SELECT count(*)" in query:
+                return FakeCursor(row={"event_count": 1})
+            return FakeCursor(
+                row={"last_chain_position": 1, "last_event_hash": event_hash}
+            )
+
+    monkeypatch.setattr(admin_governance_store, "_require_storage", lambda: None)
+    monkeypatch.setattr(admin_governance_store, "_connect", lambda: FakeConnection())
     monkeypatch.setattr(
         api_module,
         "_require_platform_admin",
@@ -2582,24 +2669,6 @@ def test_reviewer_role_audit_detects_tampering(monkeypatch, tmp_path) -> None:
             "roles": ["platform_admin"],
         },
     )
-    audit_path = tmp_path / "reviewer_roles.jsonl"
-    audit_path.write_text(
-        json.dumps(
-            {
-                "schema_version": "1.0",
-                "changed_at_utc": "2026-12-21T10:00:00+00:00",
-                "actor_subject": "88888888-8888-4888-8888-888888888888",
-                "target_subject": "99999999-9999-4999-8999-999999999999",
-                "previous_roles": [],
-                "new_roles": ["artifact_reviewer"],
-                "previous_event_sha256": None,
-                "event_sha256": "0" * 64,
-            }
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(api_module, "ADMIN_ROLE_AUDIT_PATH", audit_path)
 
     response = client.get(
         "/api/v1/admin/reviewer-role-audit",
@@ -2607,10 +2676,11 @@ def test_reviewer_role_audit_detects_tampering(monkeypatch, tmp_path) -> None:
     )
     assert response.status_code == 200
     assert response.json()["verified"] is False
-    assert response.json()["invalid_event_version"] == 1
+    assert response.json()["event_count"] == 1
 
 
 def test_supabase_identity_recognizes_platform_admin_only_from_app_metadata(monkeypatch) -> None:
+    from heatadapt import api as api_module
     from heatadapt.api import _supabase_identity_from_authorization
 
     monkeypatch.setenv("HEATADAPT_SUPABASE_URL", "https://uhi-test.supabase.co")
@@ -2633,8 +2703,14 @@ def test_supabase_identity_recognizes_platform_admin_only_from_app_metadata(monk
             ).encode("utf-8")
 
     monkeypatch.setattr("heatadapt.api.urlopen", lambda request, timeout: FakeResponse())
+    monkeypatch.setattr(
+        api_module, "get_account_state", lambda subject: {"status": "active", "version": 0}
+    )
     identity = _supabase_identity_from_authorization("Bearer verified-admin-session")
     assert identity == {
         "subject": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "email": None,
+        "email_confirmed_at": None,
+        "app_metadata": {"heatadapt_roles": ["platform_admin"]},
         "roles": ["platform_admin"],
     }

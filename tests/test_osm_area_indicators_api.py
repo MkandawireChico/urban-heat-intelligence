@@ -118,6 +118,6 @@ def test_osm_indicator_csv_includes_attribution_and_structured_columns(monkeypat
     response = client.get("/api/v1/osm-area-indicators.csv")
 
     assert response.status_code == 200
-    assert response.headers["x-osm-attribution"] == "© OpenStreetMap contributors"
+    assert response.headers["x-osm-attribution"] == "Copyright OpenStreetMap contributors"
     assert "mapped_building_count" in response.text
     assert "A1" in response.text

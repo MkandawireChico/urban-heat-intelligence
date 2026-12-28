@@ -309,6 +309,8 @@ def clip_worldcover_mosaic(
             clipped, clipped_transform = raster_mask(
                 source, [geometry], crop=True, filled=True, nodata=nodata
             )
+            profile.pop("blockxsize", None)
+            profile.pop("blockysize", None)
             profile.update(
                 driver="GTiff",
                 height=clipped.shape[1],

@@ -137,6 +137,12 @@ def test_sentinel2_discovery_rejects_multi_feature_boundary(tmp_path: Path) -> N
     document = json.loads(boundary.read_text(encoding="utf-8"))
     document["features"].append(document["features"][0])
     boundary.write_text(json.dumps(document), encoding="utf-8")
+    sidecar_path = boundary.with_suffix(boundary.suffix + ".json")
+    sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    sidecar["processing"]["output_sha256"] = hashlib.sha256(
+        boundary.read_bytes()
+    ).hexdigest()
+    sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
     with pytest.raises(ValueError, match="one dissolved"):
         sentinel2.discover_sentinel2_scenes(
             boundary,

@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
 from heatadapt import api
@@ -41,11 +43,25 @@ def _write_extract(tmp_path, boundary_hash: str):
             "boundary_sha256": boundary_hash,
             "osm_base_timestamp": "2026-12-19T00:00:00Z",
         },
-        "results": {"output_sha256": digest, "features_written": 1},
+        "results": {
+            "output_sha256": digest,
+            "features_written": 1,
+            "category_feature_counts": {"building": 1},
+        },
         "limitations": ["OSM completeness is unknown."],
     }
     extract.with_suffix(".geojson.json").write_text(json.dumps(sidecar), encoding="utf-8")
     return extract
+
+
+def _rewrite_extract_with_sidecar(extract, document):
+    raw = json.dumps(document).encode("utf-8")
+    extract.write_bytes(raw)
+    sidecar_path = extract.with_suffix(extract.suffix + ".json")
+    sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    sidecar["results"]["output_sha256"] = hashlib.sha256(raw).hexdigest()
+    sidecar["results"]["features_written"] = len(document["features"])
+    sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
 
 
 def test_osm_geometry_endpoint_returns_extract_with_provenance(monkeypatch, tmp_path):
@@ -53,7 +69,7 @@ def test_osm_geometry_endpoint_returns_extract_with_provenance(monkeypatch, tmp_
     boundary.write_text("boundary", encoding="utf-8")
     boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
     extract = _write_extract(tmp_path, boundary_hash)
-    monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
     monkeypatch.setattr(api, "get_osm_context_extract_path", lambda: extract)
 
     response = TestClient(api.app).get("/api/v1/osm-context-geometry")
@@ -70,7 +86,7 @@ def test_osm_geometry_endpoint_rejects_stale_boundary(monkeypatch, tmp_path):
     boundary = tmp_path / "boundary.geojson"
     boundary.write_text("current boundary", encoding="utf-8")
     extract = _write_extract(tmp_path, "b" * 64)
-    monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
     monkeypatch.setattr(api, "get_osm_context_extract_path", lambda: extract)
 
     response = TestClient(api.app).get("/api/v1/osm-context-geometry")
@@ -84,7 +100,7 @@ def test_osm_geometry_endpoint_rejects_extract_checksum_mismatch(monkeypatch, tm
     boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
     extract = _write_extract(tmp_path, boundary_hash)
     extract.write_text(extract.read_text(encoding="utf-8") + " ", encoding="utf-8")
-    monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
     monkeypatch.setattr(api, "get_osm_context_extract_path", lambda: extract)
 
     response = TestClient(api.app).get("/api/v1/osm-context-geometry")
@@ -95,9 +111,223 @@ def test_osm_geometry_endpoint_rejects_extract_checksum_mismatch(monkeypatch, tm
 def test_osm_geometry_endpoint_holds_when_extract_missing(monkeypatch, tmp_path):
     boundary = tmp_path / "boundary.geojson"
     boundary.write_text("boundary", encoding="utf-8")
-    monkeypatch.setattr(api, "get_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
     monkeypatch.setattr(api, "get_osm_context_extract_path", lambda: tmp_path / "missing.geojson")
 
     response = TestClient(api.app).get("/api/v1/osm-context-geometry")
 
     assert response.status_code == 503
+
+
+def test_osm_geometry_endpoint_returns_gzip_extract_with_provenance(
+    monkeypatch, tmp_path
+):
+    boundary = tmp_path / "boundary.geojson"
+    boundary.write_text("boundary", encoding="utf-8")
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+
+    extract = _write_extract(tmp_path, boundary_hash)
+    compressed = extract.with_suffix(extract.suffix + ".gz")
+    compressed.write_bytes(gzip.compress(extract.read_bytes()))
+    expected_sha256 = hashlib.sha256(extract.read_bytes()).hexdigest()
+    extract.unlink()
+
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_osm_context_extract_path", lambda: compressed)
+    original_gzip_open = gzip.open
+    gzip_open_calls = 0
+
+    def count_gzip_open(*args, **kwargs):
+        nonlocal gzip_open_calls
+        gzip_open_calls += 1
+        return original_gzip_open(*args, **kwargs)
+
+    monkeypatch.setattr(api.gzip, "open", count_gzip_open)
+
+    response = TestClient(api.app).get("/api/v1/osm-context-geometry")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["feature_count"] == 1
+    assert payload["features"][0]["properties"]["tags"]["building"] == "yes"
+    assert payload["status"] == "review_required"
+    assert payload["provenance"]["osm_extract_sha256"] == expected_sha256
+    assert gzip_open_calls == 1
+
+
+def test_osm_geometry_endpoint_rejects_gzip_checksum_mismatch(
+    monkeypatch, tmp_path
+):
+    boundary = tmp_path / "boundary.geojson"
+    boundary.write_text("boundary", encoding="utf-8")
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+
+    extract = _write_extract(tmp_path, boundary_hash)
+    compressed = extract.with_suffix(extract.suffix + ".gz")
+    compressed.write_bytes(gzip.compress(extract.read_bytes() + b" "))
+    extract.unlink()
+
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_osm_context_extract_path", lambda: compressed)
+
+    response = TestClient(api.app).get("/api/v1/osm-context-geometry")
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("corruption", ["invalid_deflate", "truncated_footer"])
+def test_osm_geometry_endpoint_rejects_malformed_gzip(
+    monkeypatch, tmp_path, corruption
+):
+    boundary = tmp_path / "boundary.geojson"
+    boundary.write_text("boundary", encoding="utf-8")
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+    extract = _write_extract(tmp_path, boundary_hash)
+    valid_gzip = gzip.compress(extract.read_bytes())
+    compressed = extract.with_suffix(extract.suffix + ".gz")
+    if corruption == "invalid_deflate":
+        compressed.write_bytes(valid_gzip[:10] + b"\xff\xff\xff\xff" + valid_gzip[-8:])
+    else:
+        compressed.write_bytes(valid_gzip[:-3])
+    extract.unlink()
+
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_osm_context_extract_path", lambda: compressed)
+
+    response = TestClient(api.app).get("/api/v1/osm-context-geometry")
+
+    assert response.status_code == 422
+
+
+def test_osm_geometry_endpoint_rejects_oversized_decompressed_extract(
+    monkeypatch, tmp_path
+):
+    boundary = tmp_path / "boundary.geojson"
+    boundary.write_text("boundary", encoding="utf-8")
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+    extract = _write_extract(tmp_path, boundary_hash)
+    compressed = extract.with_suffix(extract.suffix + ".gz")
+    compressed.write_bytes(gzip.compress(extract.read_bytes()))
+    extract.unlink()
+    monkeypatch.setattr(api, "_OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES", 16)
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_osm_context_extract_path", lambda: compressed)
+
+    response = TestClient(api.app).get("/api/v1/osm-context-geometry")
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "sidecar",
+    [
+        [],
+        {
+            "record_type": "openstreetmap_context_extract",
+            "source": [],
+            "results": {},
+        },
+    ],
+)
+def test_osm_geometry_endpoint_rejects_malformed_sidecar_objects(
+    monkeypatch, tmp_path, sidecar
+):
+    boundary = tmp_path / "boundary.geojson"
+    boundary.write_text("boundary", encoding="utf-8")
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+    extract = _write_extract(tmp_path, boundary_hash)
+    extract.with_suffix(extract.suffix + ".json").write_text(
+        json.dumps(sidecar), encoding="utf-8"
+    )
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_osm_context_extract_path", lambda: extract)
+
+    response = TestClient(api.app).get("/api/v1/osm-context-geometry")
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("sidecar_path", "value"),
+    [
+        (("retrieved_at_utc",), "not-a-timestamp"),
+        (("source", "osm_base_timestamp"), ""),
+        (("source", "boundary_sha256"), "not-a-sha256"),
+        (("results", "features_written"), True),
+        (("results", "category_feature_counts"), []),
+        (("limitations",), []),
+    ],
+)
+def test_osm_geometry_endpoint_rejects_invalid_required_sidecar_fields(
+    monkeypatch, tmp_path, sidecar_path, value
+):
+    boundary = tmp_path / "boundary.geojson"
+    boundary.write_text("boundary", encoding="utf-8")
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+    extract = _write_extract(tmp_path, boundary_hash)
+    sidecar_path_on_disk = extract.with_suffix(extract.suffix + ".json")
+    sidecar = json.loads(sidecar_path_on_disk.read_text(encoding="utf-8"))
+    target = sidecar
+    for key in sidecar_path[:-1]:
+        target = target[key]
+    target[sidecar_path[-1]] = value
+    sidecar_path_on_disk.write_text(json.dumps(sidecar), encoding="utf-8")
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_osm_context_extract_path", lambda: extract)
+
+    response = TestClient(api.app).get("/api/v1/osm-context-geometry")
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "feature_type",
+        "properties_type",
+        "missing_geometry",
+        "unsupported_geometry",
+        "short_line",
+        "unclosed_polygon",
+        "out_of_range",
+        "non_finite",
+    ],
+)
+def test_osm_geometry_endpoint_rejects_malformed_geojson_geometry(
+    monkeypatch, tmp_path, mutation
+):
+    boundary = tmp_path / "boundary.geojson"
+    boundary.write_text("boundary", encoding="utf-8")
+    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
+    extract = _write_extract(tmp_path, boundary_hash)
+    document = json.loads(extract.read_text(encoding="utf-8"))
+    feature = document["features"][0]
+    if mutation == "feature_type":
+        feature["type"] = "NotFeature"
+    elif mutation == "properties_type":
+        feature["properties"] = []
+    elif mutation == "missing_geometry":
+        feature["geometry"] = None
+    elif mutation == "unsupported_geometry":
+        feature["geometry"] = {"type": "CircularString", "coordinates": []}
+    elif mutation == "short_line":
+        feature["geometry"] = {"type": "LineString", "coordinates": [[35, -15.8]]}
+    elif mutation == "unclosed_polygon":
+        feature["geometry"]["coordinates"][0] = [
+            [35.0, -15.8],
+            [35.001, -15.8],
+            [35.001, -15.801],
+            [35.0, -15.801],
+        ]
+    elif mutation == "out_of_range":
+        feature["geometry"] = {"type": "Point", "coordinates": [181, -15]}
+    else:
+        feature["geometry"] = {"type": "Point", "coordinates": [float("nan"), -15]}
+    _rewrite_extract_with_sidecar(extract, document)
+
+    monkeypatch.setattr(api, "get_study_boundary_path", lambda: boundary)
+    monkeypatch.setattr(api, "get_osm_context_extract_path", lambda: extract)
+
+    response = TestClient(api.app).get("/api/v1/osm-context-geometry")
+
+    assert response.status_code == 422

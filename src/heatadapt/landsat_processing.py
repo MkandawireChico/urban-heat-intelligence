@@ -145,6 +145,8 @@ def process_landsat_surface_temperature(
                 raise ValueError("QA assets must use 16-bit integer types")
 
             profile = temperature.profile.copy()
+            profile.pop("blockxsize", None)
+            profile.pop("blockysize", None)
             profile.update(
                 driver="GTiff",
                 count=1,

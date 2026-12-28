@@ -122,8 +122,7 @@ def discover_sentinel2_scenes(
                 and REQUIRED_SCL_ASSET in scene.assets,
                 "missing_ndvi_assets": [
                     asset for asset in REQUIRED_NDVI_ASSETS if asset not in scene.assets
-                ]
-                + ([REQUIRED_SCL_ASSET] if REQUIRED_SCL_ASSET not in scene.assets else []),
+                ],
                 "asset_names": asset_names,
             }
         )

@@ -7,11 +7,33 @@ from pathlib import Path
 import pytest
 
 from heatadapt.planning_area_integration import (
+    _csv_records,
     compile_planning_area_integrated_dataset,
     write_planning_area_integrated_dataset,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_csv_records_parses_worldcover_nested_summary_fields(tmp_path: Path) -> None:
+    path = tmp_path / "worldcover.csv"
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["ID_", "class_area_km2", "class_fraction"])
+        writer.writeheader()
+        writer.writerow(
+            {
+                "ID_": "A",
+                "class_area_km2": json.dumps({"50": 1.25}),
+                "class_fraction": json.dumps({"50": 0.4}),
+            }
+        )
+
+    records, metadata = _csv_records(path)
+
+    assert records == [
+        {"ID_": "A", "class_area_km2": {"50": 1.25}, "class_fraction": {"50": 0.4}}
+    ]
+    assert metadata == {}
 
 
 def test_compile_integrated_dataset_joins_all_real_sources(tmp_path: Path) -> None:

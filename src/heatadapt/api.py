@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -19,9 +20,11 @@ import secrets
 import tempfile
 import threading
 import uuid
+import zlib
 from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from tempfile import SpooledTemporaryFile
 from typing import Annotated, Any, Literal, TypedDict
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
@@ -36,9 +39,9 @@ from heatadapt.admin_governance_store import (
     AdminGovernanceConflict,
     AdminGovernanceNotFound,
     AdminGovernanceUnavailable,
-    bootstrap_first_platform_admin,
     accept_invitation,
     approve_succession_request,
+    bootstrap_first_platform_admin,
     complete_recovery_with_auth_update,
     complete_succession_with_auth_update,
     create_invitation,
@@ -413,6 +416,20 @@ class SourceProvenanceEntry(BaseModel):
     reviewer: str | None = Field(default=None, min_length=1, max_length=200)
     review_notes: str | None = Field(default=None, min_length=1, max_length=4000)
 
+    @field_validator(
+        "dataset_id",
+        "source_version",
+        "artifact_reference",
+        "reviewer",
+        "review_notes",
+        mode="before",
+    )
+    @classmethod
+    def reject_blank_provenance_text(cls, value: Any) -> Any:
+        if isinstance(value, str) and not value.strip():
+            raise ValueError("Provenance text fields must not be blank")
+        return value
+
     @model_validator(mode="after")
     def validate_provenance_event(self) -> SourceProvenanceEntry:
         for field_name in ("acquired_at", "reviewed_at"):
@@ -458,6 +475,7 @@ class SourceProvenanceResponse(BaseModel):
     total_sources: int
     recorded_sources: int
     complete_sources: int
+    unrecognized_record_count: int
     items: list[SourceProvenanceItem]
 
 
@@ -1304,19 +1322,35 @@ def get_source_provenance() -> SourceProvenanceResponse:
         raise HTTPException(
             status_code=422, detail="Source provenance manifest envelope is invalid"
         )
-    try:
-        entries = [SourceProvenanceEntry.model_validate(item) for item in payload["records"]]
-    except Exception as error:
-        raise HTTPException(
-            status_code=422, detail=f"Source provenance record is invalid: {error}"
-        ) from error
+    catalogue = get_catalogue()
+    catalogue_ids = {record.dataset_id for record in catalogue}
+    known_event_fields = set(SourceProvenanceEntry.model_fields)
+    entries: list[SourceProvenanceEntry] = []
+    unrecognized_record_count = 0
+    for item in payload["records"]:
+        if not isinstance(item, dict):
+            raise HTTPException(
+                status_code=422, detail="Source provenance record must be an object"
+            )
+        dataset_id = item.get("dataset_id")
+        if not isinstance(dataset_id, str) or not dataset_id.strip():
+            raise HTTPException(
+                status_code=422, detail="Source provenance record requires a dataset ID"
+            )
+        if dataset_id not in catalogue_ids and set(item) - known_event_fields:
+            unrecognized_record_count += 1
+            continue
+        try:
+            entries.append(SourceProvenanceEntry.model_validate(item))
+        except Exception as error:
+            raise HTTPException(
+                status_code=422, detail=f"Source provenance record is invalid: {error}"
+            ) from error
     ids = [entry.dataset_id for entry in entries]
     if len(ids) != len(set(ids)):
         raise HTTPException(
             status_code=422, detail="Source provenance contains duplicate dataset IDs"
         )
-    catalogue = get_catalogue()
-    catalogue_ids = {record.dataset_id for record in catalogue}
     unknown = set(ids) - catalogue_ids
     if unknown:
         raise HTTPException(
@@ -1371,11 +1405,13 @@ def get_source_provenance() -> SourceProvenanceResponse:
         notice=(
             "Catalogue status is not acquisition proof. A source is complete only when version, "
             "timezone-aware acquisition time, SHA-256, artifact reference, validation disposition "
-            "and reviewer history are recorded. No missing field is inferred."
+            "and reviewer history are recorded. No missing field is inferred. Records outside "
+            "the catalogue and review-event schema are excluded from lineage counts."
         ),
         total_sources=len(items),
         recorded_sources=sum(item.provenance_status != "not_recorded" for item in items),
         complete_sources=complete_count,
+        unrecognized_record_count=unrecognized_record_count,
         items=items,
     )
 
@@ -2415,22 +2451,221 @@ def get_worldcover_indicators() -> dict[str, Any]:
     return report
 
 
+_OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES = 512 * 1024 * 1024
+_OSM_CONTEXT_SPOOL_MEMORY_BYTES = 8 * 1024 * 1024
+
+
+class _OSMContextExtractTooLarge(ValueError):
+    pass
+
+
+def _reject_osm_json_constant(value: str) -> Any:
+    raise json.JSONDecodeError(f"Non-standard JSON constant: {value}", value, 0)
+
+
+def _read_osm_context_extract(path: Path) -> tuple[Any, str]:
+    """Read, hash and parse the decompressed bytes in one pass."""
+    digest = hashlib.sha256()
+    opener = gzip.open if path.suffix.lower() == ".gz" else open
+    uncompressed_size = 0
+    with SpooledTemporaryFile(max_size=_OSM_CONTEXT_SPOOL_MEMORY_BYTES, mode="w+b") as decoded:
+        with opener(path, "rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                uncompressed_size += len(chunk)
+                if uncompressed_size > _OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES:
+                    raise _OSMContextExtractTooLarge
+                digest.update(chunk)
+                decoded.write(chunk)
+        decoded.seek(0)
+        text_stream = io.TextIOWrapper(decoded, encoding="utf-8")
+        try:
+            document = json.load(text_stream, parse_constant=_reject_osm_json_constant)
+        finally:
+            text_stream.detach()
+    return document, digest.hexdigest()
+
+
+def _osm_timestamp_is_aware(value: Any) -> bool:
+    if not isinstance(value, str) or not value.strip():
+        return False
+    try:
+        timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return timestamp.tzinfo is not None and timestamp.utcoffset() is not None
+
+
+def _validate_osm_context_sidecar(
+    metadata: Any,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    if not isinstance(metadata, dict):
+        raise ValueError("OSM metadata must be an object")
+
+    source = metadata.get("source")
+    results = metadata.get("results")
+    if not isinstance(source, dict) or not isinstance(results, dict):
+        raise ValueError("OSM metadata source and results must be objects")
+    if (
+        metadata.get("record_type") != "openstreetmap_context_extract"
+        or metadata.get("status")
+        != "downloaded_spatially_clipped_pending_source_and_completeness_review"
+        or source.get("attribution") != "© OpenStreetMap contributors"
+        or source.get("licence") != "Open Database License (ODbL)"
+        or source.get("boundary_status") != "provisional_not_authoritative"
+        or not re.fullmatch(r"[a-f0-9]{64}", str(source.get("boundary_sha256", "")))
+        or not _osm_timestamp_is_aware(source.get("osm_base_timestamp"))
+        or not _osm_timestamp_is_aware(metadata.get("retrieved_at_utc"))
+        or not re.fullmatch(r"[a-f0-9]{64}", str(results.get("output_sha256", "")))
+        or type(results.get("features_written")) is not int
+        or results["features_written"] < 1
+    ):
+        raise ValueError("OSM extract provenance or required fields failed validation")
+
+    category_counts = results.get("category_feature_counts")
+    limitations = metadata.get("limitations")
+    if (
+        not isinstance(category_counts, dict)
+        or not category_counts
+        or any(
+            not isinstance(category, str)
+            or not category.strip()
+            or type(count) is not int
+            or count < 0
+            for category, count in category_counts.items()
+        )
+        or not isinstance(limitations, list)
+        or not limitations
+        or any(not isinstance(item, str) or not item.strip() for item in limitations)
+    ):
+        raise ValueError("OSM extract categories or limitations failed validation")
+    return source, results
+
+
+def _validate_osm_position(position: Any) -> None:
+    if not isinstance(position, list) or len(position) < 2:
+        raise ValueError("GeoJSON positions must contain longitude and latitude")
+    ordinates: list[float] = []
+    for ordinate in position:
+        if isinstance(ordinate, bool) or not isinstance(ordinate, (int, float)):
+            raise ValueError("GeoJSON position ordinates must be finite numbers")
+        try:
+            number = float(ordinate)
+        except OverflowError as error:
+            raise ValueError("GeoJSON position ordinates must be finite numbers") from error
+        if not math.isfinite(number):
+            raise ValueError("GeoJSON position ordinates must be finite numbers")
+        ordinates.append(number)
+    if not -180 <= ordinates[0] <= 180 or not -90 <= ordinates[1] <= 90:
+        raise ValueError("GeoJSON positions must use WGS84 longitude/latitude ranges")
+
+
+def _validate_osm_line(coordinates: Any, minimum_positions: int) -> None:
+    if not isinstance(coordinates, list) or len(coordinates) < minimum_positions:
+        raise ValueError("GeoJSON line coordinates contain too few positions")
+    for position in coordinates:
+        _validate_osm_position(position)
+
+
+def _validate_osm_polygon_rings(coordinates: Any) -> None:
+    if not isinstance(coordinates, list) or not coordinates:
+        raise ValueError("GeoJSON polygons must contain at least one ring")
+    for ring in coordinates:
+        _validate_osm_line(ring, 4)
+        if ring[0] != ring[-1]:
+            raise ValueError("GeoJSON polygon rings must be closed")
+
+
+def _validate_osm_geometry(geometry: Any) -> None:
+    if not isinstance(geometry, dict):
+        raise ValueError("GeoJSON feature geometry must be an object")
+    geometry_type = geometry.get("type")
+    coordinates = geometry.get("coordinates")
+    if geometry_type == "Point":
+        _validate_osm_position(coordinates)
+    elif geometry_type == "MultiPoint":
+        if not isinstance(coordinates, list) or not coordinates:
+            raise ValueError("GeoJSON MultiPoint coordinates must not be empty")
+        for position in coordinates:
+            _validate_osm_position(position)
+    elif geometry_type == "LineString":
+        _validate_osm_line(coordinates, 2)
+    elif geometry_type == "MultiLineString":
+        if not isinstance(coordinates, list) or not coordinates:
+            raise ValueError("GeoJSON MultiLineString coordinates must not be empty")
+        for line in coordinates:
+            _validate_osm_line(line, 2)
+    elif geometry_type == "Polygon":
+        _validate_osm_polygon_rings(coordinates)
+    elif geometry_type == "MultiPolygon":
+        if not isinstance(coordinates, list) or not coordinates:
+            raise ValueError("GeoJSON MultiPolygon coordinates must not be empty")
+        for polygon in coordinates:
+            _validate_osm_polygon_rings(polygon)
+    elif geometry_type == "GeometryCollection":
+        geometries = geometry.get("geometries")
+        if not isinstance(geometries, list) or not geometries:
+            raise ValueError("GeoJSON GeometryCollection must contain geometries")
+        for child in geometries:
+            _validate_osm_geometry(child)
+    else:
+        raise ValueError("GeoJSON geometry type is unsupported")
+
+
+def _validate_osm_feature_collection(document: Any, expected_count: int) -> list[dict[str, Any]]:
+    raw_features = document.get("features") if isinstance(document, dict) else None
+    if (
+        not isinstance(document, dict)
+        or document.get("type") != "FeatureCollection"
+        or not isinstance(raw_features, list)
+        or len(raw_features) != expected_count
+    ):
+        raise ValueError("OSM extract must be a matching GeoJSON FeatureCollection")
+
+    features: list[dict[str, Any]] = []
+    for feature in raw_features:
+        if not isinstance(feature, dict) or feature.get("type") != "Feature":
+            raise ValueError("OSM extract contains a malformed GeoJSON feature")
+        properties = feature.get("properties")
+        if properties is not None and not isinstance(properties, dict):
+            raise ValueError("GeoJSON feature properties must be an object or null")
+        feature_id = feature.get("id")
+        if feature_id is not None and (
+            isinstance(feature_id, bool)
+            or not isinstance(feature_id, (str, int, float))
+            or isinstance(feature_id, float) and not math.isfinite(feature_id)
+        ):
+            raise ValueError("GeoJSON feature id must be a string or finite number")
+        _validate_osm_geometry(feature.get("geometry"))
+        features.append(feature)
+    return features
+
+
 def get_osm_context_extract_path() -> Path:
     """Resolve the separately acquired, clipped OSM GeoJSON extract."""
     configured = os.getenv("HEATADAPT_OSM_CONTEXT_EXTRACT_PATH")
     return _resolve_published_dataset_path(
         Path(configured).expanduser()
         if configured
-        else PROJECT_ROOT / "data" / "raw" / "blantyre_osm_context.geojson",
+        else PROJECT_ROOT / "data" / "raw" / "blantyre_osm_context.geojson.gz",
         "osm",
     )
+
+
+def _osm_context_sidecar_path(extract_path: Path) -> Path:
+    """Resolve the sidecar beside the uncompressed GeoJSON name."""
+    data_path = (
+        extract_path.with_suffix("")
+        if extract_path.suffix.lower() == ".gz"
+        else extract_path
+    )
+    return data_path.with_name(f"{data_path.name}.json")
 
 
 def get_osm_context_extract() -> dict[str, Any]:
     """Return OSM geometries only after sidecar, file and active-boundary checks."""
     path = get_osm_context_extract_path()
     sidecar_path = _resolve_published_dataset_path(
-        path.with_suffix(path.suffix + ".json"), "osm"
+        _osm_context_sidecar_path(path), "osm"
     )
     boundary_path = get_study_boundary_path()
     if not path.is_file() or not sidecar_path.is_file():
@@ -2441,55 +2676,66 @@ def get_osm_context_extract() -> dict[str, Any]:
         )
     try:
         metadata = json.loads(sidecar_path.read_text(encoding="utf-8"))
-        document = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+    except (
+        OSError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        RecursionError,
+    ) as error:
         raise HTTPException(
-            status_code=422, detail="OSM extract or metadata is unreadable"
+            status_code=422, detail="OSM metadata is unreadable"
         ) from error
-    if (
-        metadata.get("record_type") != "openstreetmap_context_extract"
-        or metadata.get("status")
-        != "downloaded_spatially_clipped_pending_source_and_completeness_review"
-        or metadata.get("source", {}).get("attribution") != "© OpenStreetMap contributors"
-        or metadata.get("source", {}).get("licence") != "Open Database License (ODbL)"
-        or metadata.get("source", {}).get("boundary_status") != "provisional_not_authoritative"
-        or metadata.get("results", {}).get("output_sha256") != _file_sha256(path)
-    ):
+    try:
+        source, results = _validate_osm_context_sidecar(metadata)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=422, detail="OSM metadata structure failed validation"
+        ) from error
+    try:
+        document, extract_sha256 = _read_osm_context_extract(path)
+    except (
+        OSError,
+        EOFError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        RecursionError,
+        zlib.error,
+        _OSMContextExtractTooLarge,
+    ) as error:
+        raise HTTPException(
+            status_code=422, detail="OSM extract is unreadable or exceeds the size limit"
+        ) from error
+    if results["output_sha256"] != extract_sha256:
         raise HTTPException(
             status_code=422, detail="OSM extract provenance or checksum failed validation"
         )
-    if metadata.get("source", {}).get("boundary_sha256") != _file_sha256(boundary_path):
+    if source["boundary_sha256"] != _file_sha256(boundary_path):
         raise HTTPException(
             status_code=409, detail="OSM extract uses a different active boundary version"
         )
-    if (
-        not isinstance(document, dict)
-        or document.get("type") != "FeatureCollection"
-        or not isinstance(document.get("features"), list)
-        or len(document["features"]) != metadata.get("results", {}).get("features_written")
-    ):
+    try:
+        features = _validate_osm_feature_collection(document, results["features_written"])
+    except (ValueError, RecursionError) as error:
         raise HTTPException(
             status_code=422, detail="OSM extract geometry structure failed validation"
-        )
+        ) from error
     return {
         "record_type": "openstreetmap_context_geometry",
         "status": "review_required",
         "type": "FeatureCollection",
-        "features": document["features"],
-        "feature_count": len(document["features"]),
+        "features": features,
+        "feature_count": len(features),
         "provenance": {
-            "osm_extract_sha256": _file_sha256(path),
+            "osm_extract_sha256": extract_sha256,
             "osm_metadata_sha256": _file_sha256(sidecar_path),
-            "boundary_sha256": metadata["source"]["boundary_sha256"],
-            "osm_base_timestamp": metadata["source"].get("osm_base_timestamp"),
-            "attribution": metadata["source"]["attribution"],
-            "licence": metadata["source"]["licence"],
-            "retrieved_at_utc": metadata.get("retrieved_at_utc"),
-            "category_feature_counts": metadata.get("results", {}).get(
-                "category_feature_counts", {}
-            ),
+            "boundary_sha256": source["boundary_sha256"],
+            "osm_base_timestamp": source["osm_base_timestamp"],
+            "attribution": source["attribution"],
+            "licence": source["licence"],
+            "retrieved_at_utc": metadata["retrieved_at_utc"],
+            "category_feature_counts": results["category_feature_counts"],
         },
-        "limitations": metadata.get("limitations", []),
+        "limitations": metadata["limitations"],
     }
 
 
@@ -5260,6 +5506,9 @@ async def intake_data_artifact(
 ) -> dict[str, Any]:
     """Store a CSV or TIFF candidate with dataset-specific structural checks."""
     uploader = await asyncio.to_thread(_supabase_identity_from_authorization, authorization)
+    if not source_version.strip():
+        await file.close()
+        raise HTTPException(status_code=422, detail="source_version must not be blank")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", dataset_id):
         raise HTTPException(status_code=422, detail="Invalid dataset_id")
     parsed_url = urlparse(source_url)
@@ -5673,6 +5922,9 @@ async def intake_geojson(
     parsed_url = urlparse(source_url)
     if parsed_url.scheme != "https" or not parsed_url.netloc:
         raise HTTPException(status_code=422, detail="source_url must be a valid HTTPS URL")
+    if not source_version.strip():
+        await file.close()
+        raise HTTPException(status_code=422, detail="source_version must not be blank")
     if not id_field.strip() or not name_field.strip():
         raise HTTPException(status_code=422, detail="Identifier and name fields must not be blank")
     original_name = (file.filename or "uploaded.geojson").replace("\\", "/").rsplit("/", 1)[-1]
@@ -6875,6 +7127,10 @@ def download_worldcover_indicators_csv() -> Response:
                     "status": record["status"],
                 }
             )
+    attribution = (
+        "Copyright ESA WorldCover project 2021; "
+        "Contains modified Copernicus Sentinel data (2021), processed by ESA WorldCover consortium"
+    )
     return Response(
         content=buffer.getvalue(),
         media_type="text/csv; charset=utf-8",
@@ -6883,7 +7139,7 @@ def download_worldcover_indicators_csv() -> Response:
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
             "X-Screening-Boundary-SHA256": report["provenance"]["boundary_sha256"],
-            "X-Data-Attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+            "X-Data-Attribution": attribution,
             "X-Data-Licence": "CC BY 4.0",
         },
     )
@@ -6989,7 +7245,7 @@ def download_osm_area_indicators_csv() -> Response:
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
             "X-Screening-Boundary-SHA256": report.provenance["osm_study_boundary_sha256"],
-            "X-OSM-Attribution": "© OpenStreetMap contributors",
+            "X-OSM-Attribution": "Copyright OpenStreetMap contributors",
         },
     )
 

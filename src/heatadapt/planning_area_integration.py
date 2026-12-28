@@ -44,6 +44,8 @@ def _csv_records(path: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         raise ValueError(f"{path} is missing the ID_ join field")
 
     nested_fields = {
+        "class_area_km2",
+        "class_fraction",
         "mapped_amenity_counts_by_type",
         "mapped_landuse_polygon_area_m2_by_type",
         "mapped_natural_polygon_area_m2_by_type",

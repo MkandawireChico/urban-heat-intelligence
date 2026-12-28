@@ -548,5 +548,5 @@ def test_monitoring_evidence_snapshot_requires_decision_version() -> None:
             "linked_to_decision": True,
         }
     ]
-    with pytest.raises(MonitoringError, match="requires a versioned decision reference"):
+    with pytest.raises(MonitoringError, match="decision_source_version must be non-empty text"):
         assess_monitoring_plan(data)

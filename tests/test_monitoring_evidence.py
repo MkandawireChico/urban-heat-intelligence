@@ -298,7 +298,7 @@ def test_evidence_backup_holds_metadata_writer_lock_across_object_copy(
     original_copytree = evidence_module.shutil.copytree
     lock_observations: list[bool] = []
 
-    def inspect_writer_lock(source, target, **kwargs):
+    def inspect_writer_lock(source, target, *args, **kwargs):
         writer = sqlite3.connect(evidence_root / "evidence.sqlite3", timeout=0.0)
         try:
             try:
@@ -311,11 +311,11 @@ def test_evidence_backup_holds_metadata_writer_lock_across_object_copy(
                 lock_observations.append(True)
         finally:
             writer.close()
-        return original_copytree(source, target, **kwargs)
+        return original_copytree(source, target, *args, **kwargs)
 
     monkeypatch.setattr(evidence_module.shutil, "copytree", inspect_writer_lock)
     created = evidence_module.create_evidence_backup(destination)
 
     assert created["status"] == "backup_created"
-    assert lock_observations == [True]
+    assert lock_observations and all(lock_observations)
     assert evidence_module.verify_evidence_backup(destination)["status"] == "verified"

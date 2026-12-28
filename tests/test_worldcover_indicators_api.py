@@ -137,6 +137,9 @@ def test_worldcover_csv_exports_all_classes_and_guards_formula_ids(monkeypatch, 
     response = client.get("/api/v1/worldcover-indicators.csv")
 
     assert response.status_code == 200
+    assert response.headers["x-data-attribution"].startswith(
+        "Copyright ESA WorldCover project 2021"
+    )
     assert "CC BY 4.0" in response.headers["x-data-licence"]
     assert response.text.count("\n") == 12
     assert "'=HYPERLINK" in response.text

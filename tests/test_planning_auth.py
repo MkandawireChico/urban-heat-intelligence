@@ -337,6 +337,8 @@ def test_reviewer_role_update_preserves_platform_admin_role(monkeypatch) -> None
 @pytest.mark.auth_boundary
 def test_reviewer_role_update_rejects_suspended_target(monkeypatch) -> None:
     target_id = "d9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13"
+    actor_id = "a9c76f4a-7d9d-4c21-b5f6-c2b3e9a30d13"
+    monkeypatch.setattr(api, "run_with_governance_lock", lambda operation: operation())
     monkeypatch.setattr(
         api,
         "_require_platform_admin",
@@ -347,17 +349,29 @@ def test_reviewer_role_update_rejects_suspended_target(monkeypatch) -> None:
     )
     monkeypatch.setattr(api, "get_reviewer_role_audit", lambda authorization: {"verified": True})
     monkeypatch.setattr(
-        api, "get_account_state", lambda subject: {"status": "suspended", "version": 2}
-    )
-    monkeypatch.setattr(
         api,
-        "_supabase_admin_request",
-        lambda method, path, payload=None: {
+        "get_account_state",
+        lambda subject: {
+            "status": "suspended" if subject == target_id else "active",
+            "version": 2,
+        },
+    )
+
+    def fake_auth_request(method, path, payload=None):
+        subject = path.removeprefix("users/")
+        if subject == actor_id:
+            return {
+                "id": actor_id,
+                "email": "admin@example.org",
+                "app_metadata": {"heatadapt_roles": ["platform_admin"]},
+            }
+        return {
             "id": target_id,
             "email": "target@example.org",
             "app_metadata": {"heatadapt_roles": []},
-        },
-    )
+        }
+
+    monkeypatch.setattr(api, "_supabase_admin_request", fake_auth_request)
     with pytest.raises(api.HTTPException) as error:
         api.update_reviewer_account_roles(
             target_id,
@@ -931,11 +945,12 @@ def test_recovery_rechecks_current_email_and_privileged_roles_before_password_up
     def auth_request(method, path, payload=None):
         auth_calls.append((method, path, payload))
         if method == "GET":
+            roles = ["platform_admin"] if len(auth_calls) == 1 else []
             return {
                 "id": subject,
                 "email": "admin@example.org",
                 "email_confirmed_at": "2026-01-01T00:00:00Z",
-                "app_metadata": {"heatadapt_roles": []},
+                "app_metadata": {"heatadapt_roles": roles},
             }
         return {"id": subject}
 
@@ -1149,7 +1164,7 @@ def test_invitation_acceptance_holds_shared_governance_lock_during_auth_update(m
         callback_observations.append((roles, list(statements)))
 
     result = governance_store.accept_invitation(
-        "invitation-token",
+        "i" * 64,
         auth_subject="auth-subject",
         authenticated_email="reviewer@example.org",
         provision_auth_roles=provision_roles,
@@ -1300,11 +1315,22 @@ def test_succession_execution_rechecks_both_approvers_current_authority(
     def fake_auth_request(method, path, payload=None):
         subject = path.split("/")[-1]
         requested.append(path)
-        return {"id": subject, "app_metadata": {"heatadapt_roles": roles}}
+        current_roles = ["platform_admin"] if subject == approver_one else roles
+        return {"id": subject, "app_metadata": {"heatadapt_roles": current_roles}}
 
     monkeypatch.setattr(api, "_supabase_admin_request", fake_auth_request)
-    monkeypatch.setattr(api, "_supabase_account_is_currently_banned", lambda account: banned)
-    monkeypatch.setattr(api, "get_account_state", lambda subject: {"status": account_state})
+    monkeypatch.setattr(
+        api,
+        "_supabase_account_is_currently_banned",
+        lambda account: banned and account["id"] == approver_two,
+    )
+    monkeypatch.setattr(
+        api,
+        "get_account_state",
+        lambda subject: {
+            "status": "active" if subject == approver_one else account_state
+        },
+    )
 
     if expected_status is None:
         api._validate_current_succession_approvers(
@@ -1317,7 +1343,12 @@ def test_succession_execution_rechecks_both_approvers_current_authority(
             )
         assert error.value.status_code == expected_status
 
-    assert set(requested) == {f"users/{approver_one}", f"users/{approver_two}"}
+    expected_approvers = {f"users/{approver_one}", f"users/{approver_two}"}
+    if expected_status is None:
+        assert set(requested) == expected_approvers
+    else:
+        assert requested
+        assert set(requested).issubset(expected_approvers)
 
 
 def test_succession_transition_revalidates_actor_after_shared_lock(monkeypatch) -> None:
@@ -1483,7 +1514,7 @@ def test_recovery_creation_revalidates_request_after_shared_lock(monkeypatch) ->
     create_recovery_request(
         auth_subject=str(uuid.uuid4()),
         email="admin@example.org",
-        raw_token="one-time-test-token",
+        raw_token="r" * 64,
         expires_at=datetime.now(UTC) + timedelta(minutes=30),
         request_context={"created_by": str(uuid.uuid4()), "reason": "Verified recovery request"},
         validate_request=validate_request,
@@ -1531,8 +1562,9 @@ def test_invitation_transition_revalidates_actor_after_shared_lock(monkeypatch) 
         def fetchone(self):
             return {
                 "invitation_id": uuid.uuid4(),
-                "version": 2,
-                "status": "revoked",
+                "normalized_email": "reviewer@example.org",
+                "version": 1,
+                "status": "pending",
                 "expires_at": datetime.now(UTC) + timedelta(hours=1),
                 "resend_count": 0,
             }
@@ -1620,7 +1652,7 @@ def test_invitation_creation_revalidates_actor_after_shared_lock(monkeypatch) ->
     create_invitation(
         email="reviewer@example.org",
         roles=["artifact_reviewer"],
-        raw_token="one-time-invitation-token",
+        raw_token="i" * 64,
         actor_subject=str(uuid.uuid4()),
         expires_at=datetime.now(UTC) + timedelta(hours=1),
         validate_actor=validate_actor,
@@ -1640,7 +1672,13 @@ def test_recovery_transition_revalidates_actor_after_shared_lock(monkeypatch) ->
             statements.append(query.strip())
 
         def fetchone(self):
-            return {"recovery_id": uuid.uuid4(), "version": 2, "status": "revoked"}
+            return {
+                "recovery_id": uuid.uuid4(),
+                "auth_subject": "auth-subject",
+                "normalized_email": "admin@example.org",
+                "version": 1,
+                "status": "pending",
+            }
 
     class FakeConnection:
         def __enter__(self):

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -48,12 +49,13 @@ def test_published_dataset_resolver_downloads_sha_named_object(
 ) -> None:
     configure_storage(monkeypatch, tmp_path / "cache")
     expected_payload = b'{"record_type":"test"}'
+    object_name = f"{hashlib.sha256(expected_payload).hexdigest()}-dataset.json"
     calls: list[str] = []
 
     def fake_urlopen(request: Any, timeout: int) -> FakeResponse:
         calls.append(request.get_method())
         if request.get_method() == "POST":
-            listing = [{"name": f"{'a' * 64}-dataset.json"}]
+            listing = [{"name": object_name}]
             return FakeResponse(json.dumps(listing).encode("utf-8"))
         return FakeResponse(expected_payload)
 
@@ -65,7 +67,7 @@ def test_published_dataset_resolver_downloads_sha_named_object(
     assert resolved == tmp_path / "cache" / "integrated" / "dataset.json"
     assert resolved.read_bytes() == expected_payload
     assert resolved.with_name(".dataset.json.source").read_text(encoding="utf-8") == (
-        f"{'a' * 64}-dataset.json"
+        object_name
     )
     assert calls == ["POST", "GET"]
 

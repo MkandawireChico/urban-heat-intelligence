@@ -22,9 +22,14 @@ The Copernicus Data Space STAC API is a separate access route. The committed rep
 
 ## Current acquisition status
 
-The discovery, download and NDVI processing modules already exist in the repository. This record aligns the source catalogue and documents their execution order.
+Verified Sentinel-2 inputs and derived NDVI products are available locally:
 
-The live STAC query has not been run in the current execution environment. No scene IDs, scene counts, downloaded files, checksums, or NDVI outputs are claimed. The dataset remains discovery-workflow committed and query pending.
+| Scene | Acquisition | Local NDVI raster | Planning-area summary |
+|---|---|---|---|
+| `S2C_MSIL2A_20250904T073631_R092_T36LYH_20250904T124917` | 2025-09-04T07:36:31.025Z | `data/processed/sentinel2/ndvi_20250904.tif` | `data/processed/sentinel2/ndvi_20250904_planning_areas.json` and CSV |
+| `S2A_MSIL2A_20251016T075451_R092_T36LYH_20251016T103126` | 2025-10-16T07:54:51.024Z | `data/processed/sentinel2/ndvi_20251016.tif` | `data/processed/sentinel2/ndvi_20251016_planning_areas.json` and CSV |
+
+Per-scene metadata and processing reports record source-asset and output checksums. The NDVI rasters are EPSG:32736 at 10 m. All 26 planning areas contain valid pixels; the valid-pixel fraction ranges from 0.93189766 to 1.0 for the September scene and 0.99706954 to 1.0 for October. The area summaries and CSVs remain `review_required`; their reported spatial lineage uses the provisional 2018 boundary and planning-area set. These local products do not establish current authoritative administrative geography or local analytical validity.
 
 ## Prepare the boundary
 

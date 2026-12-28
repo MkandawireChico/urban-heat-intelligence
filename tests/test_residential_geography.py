@@ -144,7 +144,7 @@ def test_geographic_review_rejects_boundary_checksum_mismatch(
 ) -> None:
     source_dir, boundary, metadata, _source_path = _review_fixture(tmp_path)
     boundary.write_text(boundary.read_text(encoding="utf-8") + " ", encoding="utf-8")
-    with pytest.raises(ValueError, match="boundary GeoJSON checksum"):
+    with pytest.raises(ValueError, match="(?i)boundary GeoJSON checksum"):
         residential_geography.review_residential_geography(
             source_dir, boundary, metadata, tmp_path / "review"
         )

@@ -25,6 +25,7 @@ type Payload = {
   total_sources: number;
   recorded_sources: number;
   complete_sources: number;
+  unrecognized_record_count: number;
   items: Item[];
 };
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -38,7 +39,11 @@ function validate(value: unknown): Payload {
     payload.schema_version !== "1.0.0" || payload.status !== "source_provenance_register" ||
     typeof payload.notice !== "string" || !Array.isArray(payload.items) ||
     !Number.isInteger(payload.total_sources) || !Number.isInteger(payload.recorded_sources) ||
-    !Number.isInteger(payload.complete_sources) || payload.total_sources !== payload.items.length
+    !Number.isInteger(payload.complete_sources) ||
+    typeof payload.unrecognized_record_count !== "number" ||
+    !Number.isInteger(payload.unrecognized_record_count) ||
+    payload.unrecognized_record_count < 0 ||
+    payload.total_sources !== payload.items.length
   ) throw new Error("Source provenance summary failed validation.");
   const items = payload.items.map((value, index): Item => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -127,6 +132,9 @@ export default function SourceProvenanceWorkbench() {
         <span><strong>{payload.complete_sources}</strong> complete lineage records</span>
         <span><strong>{payload.total_sources - payload.recorded_sources}</strong> not recorded</span>
       </div>
+      {payload.unrecognized_record_count > 0 && <div className="dataset-state" role="status">
+        {payload.unrecognized_record_count} manifest records do not match the catalogue lineage-event schema and are excluded from lineage counts.
+      </div>}
       <div className="dataset-toolbar">
         <label className="dataset-filter"><span>Lineage status</span><select value={filter} onChange={event => setFilter(event.target.value as "all" | ProvenanceStatus)}><option value="all">All sources</option><option value="not_recorded">Not recorded</option><option value="partial">Partial</option><option value="complete">Complete</option></select></label>
       </div>

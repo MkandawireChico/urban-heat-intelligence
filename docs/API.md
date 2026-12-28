@@ -447,7 +447,7 @@ The cross-indicator evidence alignment workbench reads the existing analytical-s
 
 The response distinguishes `not_recorded`, `partial` and `complete`. Completeness requires explicit acquisition, integrity, validation and review metadata. The endpoint does not infer a download from a catalogue status and does not verify artifact bytes at request time.
 
-The manifest is `data/source_provenance.json`. Its initial `records` array is empty until an acquisition and review event has been documented. Invalid schema, duplicate or unknown dataset IDs, unsafe artifact references, invalid hashes and incomplete passed-validation metadata are rejected.
+The manifest is `data/source_provenance.json`. Review-event records must use catalogue dataset IDs and the documented event fields. Invalid normalized events, duplicate IDs, unsafe artifact references, invalid hashes and incomplete passed-validation metadata are rejected. Records with non-catalogue IDs and fields outside the review-event schema are not mapped into lineage; their count is exposed as `unrecognized_record_count` and the response notice identifies that they are excluded. No missing field is inferred from those records.
 
 
 ### File-aware GeoJSON intake integrity

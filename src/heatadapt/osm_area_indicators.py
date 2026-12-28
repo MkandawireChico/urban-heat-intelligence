@@ -215,33 +215,42 @@ def compile_osm_area_indicators(
     if not osm["tags"].map(lambda value: isinstance(value, dict)).all():
         raise ValueError("Every OSM feature must contain a tags object")
 
+    from pyproj import Geod
+    from shapely.ops import unary_union
+
+    geod = Geod(ellps="WGS84")
+    study_boundary_wgs84 = osm_boundary.geometry.iloc[0]
     area_projected = areas.to_crs("EPSG:32736")
     osm_projected = osm.to_crs("EPSG:32736")
-    study_boundary = osm_boundary.to_crs("EPSG:32736").geometry.iloc[0]
     area_shapes = list(area_projected.geometry)
     for left_index, left in enumerate(area_shapes):
         for right in area_shapes[left_index + 1 :]:
             if left.intersection(right).area > 1.0:
                 raise ValueError("Planning-area polygons overlap by more than one square metre")
-    from shapely.ops import unary_union
-
-    combined_areas = unary_union(area_shapes)
+    # Overlay before projection so shared geographic edges stay coincident.
+    combined_areas = unary_union(list(areas.geometry))
+    covered_geometry = combined_areas.intersection(study_boundary_wgs84)
     coverage_fraction = _safe_ratio(
-        combined_areas.intersection(study_boundary).area,
-        study_boundary.area,
+        abs(geod.geometry_area_perimeter(covered_geometry)[0]),
+        abs(geod.geometry_area_perimeter(study_boundary_wgs84)[0]),
     )
     osm_tags = list(osm_projected["tags"])
     osm_geometries = list(osm_projected.geometry)
+    osm_geometries_wgs84 = list(osm.geometry)
     osm_refs = list(osm_projected["osm_reference"])
     records: list[dict[str, Any]] = []
 
     for position, (_, area_row) in enumerate(area_projected.iterrows()):
         polygon = area_row.geometry
+        geographic_polygon = areas.geometry.iloc[position]
         area_km2 = float(polygon.area / 1_000_000)
         if not math.isfinite(area_km2) or area_km2 <= 0:
             raise ValueError(f"Planning area {identifiers.iloc[position]} has invalid area")
-        outside_area = polygon.difference(study_boundary).area
-        if outside_area / polygon.area > 0.000001:
+        outside_geometry = geographic_polygon.difference(study_boundary_wgs84)
+        outside_area = abs(geod.geometry_area_perimeter(outside_geometry)[0])
+        polygon_area = abs(geod.geometry_area_perimeter(geographic_polygon)[0])
+        outside_fraction = _safe_ratio(outside_area, polygon_area)
+        if outside_fraction is None or outside_fraction > 0.000001:
             raise ValueError(
                 f"Planning area {identifiers.iloc[position]} extends beyond the OSM study boundary"
             )
@@ -258,7 +267,9 @@ def compile_osm_area_indicators(
         road_refs: set[str] = set()
         amenity_refs: set[str] = set()
 
-        for reference, tags, geometry in zip(osm_refs, osm_tags, osm_geometries, strict=True):
+        for reference, tags, geometry, geographic_geometry in zip(
+            osm_refs, osm_tags, osm_geometries, osm_geometries_wgs84, strict=True
+        ):
             if not geometry.intersects(polygon):
                 continue
             mapped_feature_refs.add(str(reference))
@@ -290,8 +301,8 @@ def compile_osm_area_indicators(
                         clipped.area
                     )
             if "amenity" in tags:
-                representative = geometry.representative_point()
-                if polygon.contains(representative):
+                representative = geographic_geometry.representative_point()
+                if geographic_polygon.contains(representative):
                     value = str(tags["amenity"])
                     amenity_refs.add(str(reference))
                     amenity_counts[value] = amenity_counts.get(value, 0) + 1
@@ -381,7 +392,8 @@ def compile_osm_area_indicators(
                 "overlapping mapped polygons are not dissolved"
             ),
             "planning_area_coverage": (
-                "union of planning-area polygons divided by the OSM study-boundary area"
+                "geodesic area of the WGS84 planning-area union divided by "
+                "the OSM study-boundary area"
             ),
             "density_denominator": "projected planning-area polygon area in square kilometres",
             "mapped_osm_feature_count": (
