@@ -428,7 +428,7 @@ function AuthControls() {
       <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)}/></label>
       {error && <p role="alert">{error}</p>}
       <div><button type="button" onClick={() => setOpen(false)}>Cancel</button><button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button></div>
-      <NavLink className="auth-recovery-link" to="/account/recovery" onClick={() => setOpen(false)}>Forgot password or need account recovery?</NavLink>
+      <NavLink className="auth-recovery-link" to="/account/recovery" onClick={() => setOpen(false)}>Forgot password?</NavLink>
     </form>}
   </div>;
 }
