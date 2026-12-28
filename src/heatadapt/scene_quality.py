@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import rasterio  # type: ignore[import-untyped]
+import rasterio
 
 
 def _sha256(path: Path) -> str:
