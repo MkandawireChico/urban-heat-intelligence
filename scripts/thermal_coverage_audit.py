@@ -19,6 +19,7 @@ import rasterio
 from pyproj import Transformer
 from rasterio.features import geometry_mask
 from rasterio.warp import Resampling, reproject
+from rasterio.windows import Window
 from shapely.geometry import mapping, shape
 from shapely.ops import transform as transform_geometry
 
@@ -42,6 +43,18 @@ def reproject_valid_mask(path: Path, grid_path: Path) -> tuple[np.ndarray, dict[
         if source.crs is None or grid.crs is None:
             raise ValueError(f"Raster CRS is missing: {path}")
         source_mask = (source.read_masks(1) > 0).astype(np.uint8)
+        valid_rows = np.flatnonzero(source_mask.any(axis=1))
+        valid_columns = np.flatnonzero(source_mask.any(axis=0))
+        source_valid_pixels = int(source_mask.sum())
+        source_valid_bounds = None
+        if source_valid_pixels:
+            source_valid_window = Window(
+                int(valid_columns[0]),
+                int(valid_rows[0]),
+                int(valid_columns[-1] - valid_columns[0] + 1),
+                int(valid_rows[-1] - valid_rows[0] + 1),
+            )
+            source_valid_bounds = list(source.window_bounds(source_valid_window))
         destination = np.zeros((grid.height, grid.width), dtype=np.uint8)
         reproject(
             source=source_mask,
@@ -64,6 +77,9 @@ def reproject_valid_mask(path: Path, grid_path: Path) -> tuple[np.ndarray, dict[
             "bounds": list(source.bounds),
             "dtype": source.dtypes[0],
             "nodata": source.nodata,
+            "source_valid_pixels_total": source_valid_pixels,
+            "source_valid_pixel_fraction": fraction(source_valid_pixels, source.width * source.height),
+            "source_valid_pixel_bounds": source_valid_bounds,
         }
     return destination.astype(bool), metadata
 
