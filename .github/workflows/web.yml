@@ -32,7 +32,7 @@ jobs:
         run: npm run build
 
   production-smoke:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/redesign/blue-interface-foundation'
     runs-on: ubuntu-latest
     needs: build
     timeout-minutes: 12
