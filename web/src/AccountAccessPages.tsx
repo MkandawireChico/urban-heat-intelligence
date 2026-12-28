@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
-import { useAuth } from "./auth/AuthContext";
+import { supabase, useAuth } from "./auth/AuthContext";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
@@ -84,23 +84,55 @@ export function PasswordResetPage() {
 }
 
 export function AcceptInvitationPage() {
-  const { session, loading, updatePassword } = useAuth();
+  const { session, loading } = useAuth();
   const [params] = useSearchParams();
   const token = params.get("invitation_token") ?? "";
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
   const [complete, setComplete] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function createAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
-    if (!session?.access_token || !token) { setError("The invitation link is incomplete or your email confirmation has not completed."); return; }
+    if (!token) { setError("The invitation token is missing."); return; }
     if (password.length < 12) { setError("Use at least 12 characters."); return; }
     if (password !== confirmation) { setError("The passwords do not match."); return; }
     setBusy(true);
     try {
-      await updatePassword(password);
+      const redirectTo = window.location.origin + "/account/accept-invitation?invitation_token=" + encodeURIComponent(token);
+      const { data, error: signupError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { emailRedirectTo: redirectTo },
+      });
+      if (signupError) throw signupError;
+      if (data.session) {
+        setEmail(data.user?.email ?? email.trim());
+      } else {
+        setSent(true);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Account creation failed. If you already have an account, sign in below.");
+    } finally { setBusy(false); }
+  }
+
+  async function signInExisting(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); setBusy(true);
+    try {
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (signInError) throw signInError;
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Sign-in failed.");
+    } finally { setBusy(false); }
+  }
+
+  async function acceptInvitation() {
+    if (!session?.access_token || !token) return;
+    setBusy(true); setError("");
+    try {
       const response = await fetch(API_BASE + "/api/v1/admin/invitations/accept", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
@@ -110,21 +142,35 @@ export function AcceptInvitationPage() {
       if (!response.ok) throw new Error(payload.detail ?? "Invitation acceptance failed.");
       setComplete(true);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Account setup failed.");
+      setError(reason instanceof Error ? reason.message : "Invitation acceptance failed.");
     } finally { setBusy(false); }
   }
 
   if (loading) return <AccessFrame title="Checking invitation" description="Verifying your invitation session…"><p>Please wait.</p></AccessFrame>;
   if (!token) return <AccessFrame title="Invitation link is incomplete" description="The invitation token is missing. Ask the administrator to issue a new invitation." />;
-  if (!session) return <AccessFrame title="Confirm your email first" description="Open the invitation email and complete the email verification step. This page will then let you create your password." />;
-  if (complete) return <AccessFrame title="Account setup complete" description="Your password is set and your invited permissions are active. You may now sign in normally."><Link className="button button--secondary" to="/">Open workspace</Link></AccessFrame>;
+  if (complete) return <AccessFrame title="Account setup complete" description="Your account is ready and the invited permissions are active. You may now use your email and password to sign in."><Link className="button button--secondary" to="/">Open workspace</Link></AccessFrame>;
+  if (session) return <AccessFrame title="Accept your invitation" description={"Confirm the invitation for " + (session.user.email ?? "your account") + " to activate the assigned workspace permissions."}>
+    {error && <p className="auth-inline-error" role="alert">{error}</p>}
+    <button className="auth-button" type="button" onClick={() => void acceptInvitation()} disabled={busy}>{busy ? "Activating access…" : "Accept invitation"}</button>
+  </AccessFrame>;
+  if (sent) return <AccessFrame title="Check your email" description={"We sent a confirmation link to " + email + ". Open the link to verify your address, then return here to activate your invitation."}>
+    <p className="auth-help">Your invitation token is preserved in the confirmation redirect. After verification, this page will show the final activation step.</p>
+  </AccessFrame>;
 
-  return <AccessFrame title="Create your account password" description={"Finish setting up the invited account for " + (session.user.email ?? "your email address") + "."}>
-    <form className="account-access-form" onSubmit={submit}>
-      <label>New password<input type="password" required minLength={12} maxLength={256} autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)}/></label>
+  return <AccessFrame title="Set up your invited account" description="Create an account using the email address the administrator invited. Your permissions will activate only after email verification and invitation acceptance.">
+    <form className="account-access-form" onSubmit={createAccount}>
+      <label>Invited email address<input type="email" required autoComplete="email" value={email} onChange={event => setEmail(event.target.value)}/></label>
+      <label>Create password<input type="password" required minLength={12} maxLength={256} autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)}/></label>
       <label>Confirm password<input type="password" required minLength={12} maxLength={256} autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)}/></label>
+      <p className="auth-help">Use at least 12 characters. Account creation alone does not grant access to protected workspaces.</p>
       {error && <p className="auth-inline-error" role="alert">{error}</p>}
-      <button className="auth-button" type="submit" disabled={busy || password.length < 12 || password !== confirmation}>{busy ? "Creating account…" : "Create password and accept invitation"}</button>
+      <button className="auth-button" type="submit" disabled={busy || !email.trim() || password.length < 12 || password !== confirmation}>{busy ? "Creating account…" : "Create account and password"}</button>
+    </form>
+    <div className="account-access-divider">Already have an account?</div>
+    <form className="account-access-form" onSubmit={signInExisting}>
+      <label>Email address<input type="email" required autoComplete="username" value={email} onChange={event => setEmail(event.target.value)}/></label>
+      <label>Password<input type="password" required autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)}/></label>
+      <button className="auth-button" type="submit" disabled={busy || !email.trim() || !password}>{busy ? "Signing in…" : "Sign in and accept invitation"}</button>
     </form>
   </AccessFrame>;
 }
