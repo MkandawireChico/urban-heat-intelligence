@@ -388,3 +388,37 @@ Decision:
 
 Documentation:
 - Added the coverage and sensitivity calculation to `docs/GEOSPATIAL_PROCESSING.md`.
+
+## Entry 017. Align frontend language with the measured data limits
+
+Status: Code committed; build passed; preview deployment blocked
+
+Frontend changes:
+- The Heat & Exposure description now states that Landsat Collection 2 ST is withheld because ASTER GED emissivity gaps leave only 0.138% post-QA support.
+- The 503 message now gives the measured raw and post-QA support and identifies the ST_EMIS mask agreement.
+- The map caveat explicitly says the displayed fallback is vegetation context, not heat measurements.
+- The methodology page now labels Sentinel-3 as broad, review-required context at approximately 1 km.
+- The population-weighted LST formula is explicitly marked as a future method, not a currently published indicator.
+- The methodology link now points to the current delivery branch's geospatial protocol.
+
+Commits:
+- `0fc55828225d7f452880655151c6a74e558e2a94` Align methodology copy with verified thermal data limits.
+- `1b665b77df626d5f46b8121037a557196baa7230` Explain confirmed Landsat emissivity coverage hold.
+- `1b88e21443e1b9f80d6a8ba750963a35f51dfa22` Clarify withheld Landsat layer on map.
+
+Verification:
+- GitHub frontend TypeScript check and production build passed at commit `1b88e21443e1b9f80d6a8ba750963a35f51dfa22`.
+- No production frontend deployment was made.
+
+## Entry 018. Vercel preview deployment quota
+
+Status: Blocked by Vercel platform quota
+
+- The latest available preview deployment is READY at commit `13e380a74cf487ae554209798a10441182fe5e96`.
+- The latest frontend source commit is `1b88e21443e1b9f80d6a8ba750963a35f51dfa22`, so the available preview does not contain the latest scientific copy changes.
+- A preview deployment request for the latest commit was rejected with HTTP 402: the team reached Vercel's `api-deployments-free-per-day` limit of 100 deployments. Vercel reports a 24-hour retry period.
+- The existing production alias was not changed.
+- No local Vercel CLI, token or repository checkout is available in the remote execution environment, so the CLI fallback is not available.
+- Do not retry deployment creation until the quota resets or the team resolves the deployment limit.
+
+The latest frontend code is build-verified but not yet preview-deployed. This is an external deployment blocker, not a frontend build failure.
