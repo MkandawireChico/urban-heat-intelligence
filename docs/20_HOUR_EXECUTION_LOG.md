@@ -294,3 +294,17 @@ Commits:
 Verification:
 - Python checks, frontend build, production smoke and the new emissivity probe are queued on the latest commit.
 - Do not call the ASTER GED hypothesis confirmed until ST_B10 and ST_EMIS masks are compared.
+
+## Entry 013. Correct the emissivity probe's scene-selection input
+
+Status: Workflow corrected; rerun pending
+
+Review found that the downloader CLI accepts a STAC discovery document with a `scenes` array, while the committed selection report uses `record_type=landsat_scene_selection` and a `selected_scenes` array. Passing the selection report directly would fail validation.
+
+Correction:
+- The workflow now extracts the exact selected scene from the checksum-pinned selection report.
+- It writes a temporary one-scene STAC discovery document in the format expected by the downloader.
+- The emissivity and emissivity-standard-deviation assets are downloaded into a separate probe directory. The primary pipeline's ST_B10 file is linked read-only into that directory.
+- The probe compares all three masks on the same study-area grid.
+
+The earlier queued diagnostic runs still contain the incorrect invocation and may fail at the probe step. The newest workflow commit contains the correction. This was caught by static interface inspection before accepting any probe result.
