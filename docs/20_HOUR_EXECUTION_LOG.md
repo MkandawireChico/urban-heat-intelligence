@@ -488,3 +488,34 @@ Execution:
 - API routes were stubbed with controlled HTTP 503 responses so the browser suite tests frontend resilience and navigation without depending on the production API or real user credentials. Production API checks are recorded separately.
 
 This closes the basic browser-rendering and navigation gap. It does not replace authenticated end-to-end tests for invitations, reviewer decisions or persistence.
+
+## Entry 021. Implement administrator TOTP enrollment and verification
+
+Status: Code and simulated browser flow passed; real account enrollment required
+
+Database evidence:
+- The provisioned platform administrator has no verified MFA factor.
+- The backend's `_require_admin_mfa` guard rejects privileged actions unless the session is AAL2 and at least one MFA factor is verified.
+- The `/api/v1/admin/mfa/status` endpoint is intentionally available at AAL1 so an administrator can complete setup.
+
+Implementation:
+- Added `web/src/AdminMfaControls.tsx`.
+- Added a top-bar MFA status and setup control for platform administrators.
+- Added TOTP enrollment using Supabase Auth `mfa.enroll`, `mfa.challenge` and `mfa.verify`.
+- Displays the QR code and manual authenticator secret during setup.
+- Supports challenge of an existing verified TOTP factor.
+- Detects an incomplete unverified TOTP factor and offers an explicit restart.
+- Refreshes the MFA status after verification. Admin actions remain blocked until the API reports AAL2 and a verified factor.
+- The TOTP secret is held only in component state and is not logged or persisted by the app.
+- Added responsive styling for the top-bar control and centered setup dialog.
+
+Verification:
+- TypeScript and Vite production build passed.
+- Playwright run `52387588649` passed 4/4 browser tests.
+- The new test seeds a simulated platform-admin session and mocks Supabase Auth. It verifies that the no-factor state exposes the setup control, QR code, manual key and code input.
+- No real account, MFA factor, authenticator or production data was modified.
+
+Required owner action:
+- The platform administrator must sign in and complete the real TOTP enrollment with an authenticator app. Until this happens, privileged admin actions remain blocked.
+- Invitation acceptance, reviewer assignment, recovery and saved-work persistence still need a controlled live account test.
+- Supabase leaked-password protection remains disabled and has not been changed.
