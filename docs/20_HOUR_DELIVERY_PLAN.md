@@ -7,6 +7,7 @@
 **Baseline commit:** `2635946aa824a06eb45b71acb18aafb2df0a51dd`  
 **Execution budget:** 20 hours  
 **Plan owner:** ChatGPT, with the repository owner retaining approval of paid, destructive or externally consequential actions.
+**Execution record:** [docs/20_HOUR_EXECUTION_LOG.md](20_HOUR_EXECUTION_LOG.md)  
 
 > This is the active delivery plan. It replaces the older phase sequence as the execution authority for the next 20 hours. The audit below was completed before this plan was written. Status labels distinguish code present, local tests passed, production behaviour observed and scientific approval. Those are not interchangeable.
 
