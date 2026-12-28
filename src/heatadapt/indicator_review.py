@@ -91,7 +91,7 @@ def assess_indicator_reviews(
             raise IndicatorReviewError(f"Review references unknown indicator {indicator_id}")
         reviews_by_id[indicator_id] = review
 
-    results = []
+    results: list[dict[str, Any]] = []
     for indicator in profile.get("indicators", []):
         indicator_id = indicator["indicator_id"]
         review = reviews_by_id.get(indicator_id)
