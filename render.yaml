@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: urban-heat-intelligence-api
+    runtime: python
+    buildCommand: python -m pip install -e ".[api]"
+    startCommand: python -m heatadapt.deployment_data fetch-and-install && uvicorn heatadapt.api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: HEATADAPT_DATA_BUNDLE_SHA256
+        sync: false
