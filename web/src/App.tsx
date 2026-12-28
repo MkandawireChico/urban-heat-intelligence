@@ -276,6 +276,8 @@ function Dashboard() {
   const [screening, setScreening] = useState<DashboardScreening | null>(null);
   const [screeningError, setScreeningError] = useState("");
   const [screeningLoading, setScreeningLoading] = useState(true);
+  const [integratedPopulationAreas, setIntegratedPopulationAreas] = useState<number | null>(null);
+  const [integratedLoading, setIntegratedLoading] = useState(true);
   const [retryKey, setRetryKey] = useState(0);
   useEffect(() => {
     let active = true;
@@ -284,22 +286,77 @@ function Dashboard() {
     setScreening(null);
     fetch(`${API_BASE}/api/v1/analytical-screening`)
       .then(response => {
-        if (!response.ok) throw new Error("The analytical report is temporarily unavailable.");
+        if (response.status === 503) {
+          throw new Error("No compiled screening report is published. Citywide Landsat coverage has not met the spatial-support requirement, so heat indicators remain withheld.");
+        }
+        if (!response.ok) throw new Error("The published analytical report failed to load.");
         return response.json() as Promise<unknown>;
       })
       .then(data => { if (active) setScreening(validateDashboardScreening(data)); })
-      .catch(() => {
-        if (active) setScreeningError("The analytical report could not be loaded. Please try again.");
+      .catch(error => {
+        if (active) setScreeningError(error instanceof Error ? error.message : "The screening report is unavailable.");
       })
       .finally(() => { if (active) setScreeningLoading(false); });
+    return () => { active = false; };
+  }, [retryKey]);
+  useEffect(() => {
+    let active = true;
+    setIntegratedLoading(true);
+    setIntegratedPopulationAreas(null);
+    fetch(`${API_BASE}/api/v1/integrated-dataset`)
+      .then(response => {
+        if (!response.ok) throw new Error("Integrated contextual data is unavailable.");
+        return response.json() as Promise<unknown>;
+      })
+      .then(value => {
+        if (typeof value !== "object" || value === null || Array.isArray(value)) {
+          throw new Error("Integrated dataset envelope is invalid.");
+        }
+        const payload = value as Record<string, unknown>;
+        if (
+          payload.record_type !== "blantyre_planning_area_integrated_dataset" ||
+          payload.area_id_field !== "ID_" ||
+          payload.overall_status !== "review_required" ||
+          !Number.isInteger(payload.area_count) ||
+          !Array.isArray(payload.records) ||
+          payload.records.length !== payload.area_count
+        ) throw new Error("Integrated dataset metadata failed validation.");
+        const identifiers = new Set<string>();
+        let populationCount = 0;
+        for (const [index, item] of payload.records.entries()) {
+          if (typeof item !== "object" || item === null || Array.isArray(item)) {
+            throw new Error(`Integrated record ${index + 1} is invalid.`);
+          }
+          const record = item as Record<string, unknown>;
+          if (typeof record.ID_ !== "string" || !record.ID_.trim() || identifiers.has(record.ID_)) {
+            throw new Error("Integrated planning-area identifiers are missing or duplicated.");
+          }
+          identifiers.add(record.ID_);
+          const population = record.worldpop_population_estimate_people;
+          if (population !== null && population !== undefined) {
+            if (typeof population !== "number" || !Number.isFinite(population) || population < 0) {
+              throw new Error("Integrated population estimate is invalid.");
+            }
+            populationCount += 1;
+          }
+        }
+        if (identifiers.size !== payload.area_count) {
+          throw new Error("Integrated dataset area count does not reconcile.");
+        }
+        if (active) setIntegratedPopulationAreas(populationCount);
+      })
+      .catch(() => { if (active) setIntegratedPopulationAreas(null); })
+      .finally(() => { if (active) setIntegratedLoading(false); });
     return () => { active = false; };
   }, [retryKey]);
   const areasWithLST = screening?.records.filter(record =>
     typeof record.lst_mean_celsius === "number" && Number.isFinite(record.lst_mean_celsius)
   ).length ?? null;
-  const areasWithPopulation = screening?.records.filter(record =>
-    typeof record.population_estimate_people === "number" && Number.isFinite(record.population_estimate_people)
-  ).length ?? null;
+  const areasWithPopulation = screening
+    ? screening.records.filter(record =>
+        typeof record.population_estimate_people === "number" && Number.isFinite(record.population_estimate_people)
+      ).length
+    : integratedPopulationAreas;
   const areasWithWeightedLST = screening?.records.filter(record =>
     typeof record.population_weighted_lst_celsius === "number" && Number.isFinite(record.population_weighted_lst_celsius)
   ).length ?? null;
@@ -323,12 +380,12 @@ function Dashboard() {
   }
   return <>
     <div className="welcome-row"><div className="welcome-copy"><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">Explore Blantyre’s urban heat evidence, population context and adaptation planning readiness.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report" : "No published report is available"}><Download size={15}/> Export report</button></div>
-    {!screening && !screeningLoading && <div className="api-empty dashboard-api-error" role="alert"><AlertCircle size={18}/><div><strong>Analytical data is temporarily unavailable</strong><span>{screeningError || "The latest screening summary has not loaded."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Try again</button></div></div>}
+    {!screening && !screeningLoading && <div className="api-empty dashboard-api-error" role="status"><AlertCircle size={18}/><div><strong>Screening report not published</strong><span>{screeningError || "Citywide heat indicators remain withheld until the spatial coverage and review requirements pass. Available population and contextual indicators remain separate."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Refresh data status</button></div></div>}
     <div className="metric-grid" aria-busy={screeningLoading}>
-      <MetricCard label="Areas with LST" value={screeningLoading ? "Loading…" : areasWithLST === null ? "—" : String(areasWithLST)} unit={screening ? "Areas with valid summaries" : screeningLoading ? "Checking data" : "Awaiting report"} note="Satellite surface temperature" icon={ThermometerSun}/>
-      <MetricCard label="Areas with population" value={screeningLoading ? "Loading…" : areasWithPopulation === null ? "—" : String(areasWithPopulation)} unit={screening ? "Areas with estimates" : screeningLoading ? "Checking data" : "Awaiting report"} note="Modelled population data" icon={Users}/>
-      <MetricCard label="Areas with weighted LST" value={screeningLoading ? "Loading…" : areasWithWeightedLST === null ? "—" : String(areasWithWeightedLST)} unit={screening ? "Areas with summaries" : screeningLoading ? "Checking data" : "Awaiting report"} note="Population-weighted surface temperature" icon={Map}/>
-      <MetricCard label="Analytical status" value={screeningLoading ? "Loading…" : screening ? reportStatus : "—"} unit={screening ? `${screening.area_count} source areas` : screeningLoading ? "Checking report" : "Report not published"} note="Review status" icon={ShieldCheck}/>
+      <MetricCard label="Areas with LST" value={screeningLoading ? "Loading…" : areasWithLST === null ? "—" : String(areasWithLST)} unit={screening ? "Areas with valid summaries" : screeningLoading ? "Checking report" : "Withheld · coverage gate"} note="Satellite surface temperature" icon={ThermometerSun}/>
+      <MetricCard label="Areas with population" value={screeningLoading || integratedLoading ? "Loading…" : areasWithPopulation === null ? "—" : String(areasWithPopulation)} unit={screening ? "Areas with estimates" : integratedPopulationAreas !== null ? "Modelled estimates · review required" : "Population data unavailable"} note="WorldPop 2024 · modelled" icon={Users}/>
+      <MetricCard label="Areas with weighted LST" value={screeningLoading ? "Loading…" : areasWithWeightedLST === null ? "—" : String(areasWithWeightedLST)} unit={screening ? "Areas with summaries" : screeningLoading ? "Checking report" : "Withheld · coverage gate"} note="Population-weighted surface temperature" icon={Map}/>
+      <MetricCard label="Analytical status" value={screeningLoading ? "Loading…" : screening ? reportStatus : "Held"} unit={screening ? `${screening.area_count} source areas` : screeningLoading ? "Checking report" : "No compiled report"} note="Publication status" icon={ShieldCheck}/>
     </div>
     <div className="dashboard-grid">
       <section className="panel map-section"><SectionHeading title="Spatial overview" detail="Explore the geography and layers behind the analysis." action={<NavLink className="text-button" to="/heat-exposure">Open map <ChevronRight size={14}/></NavLink>}/><EmptyMap/></section>
@@ -337,7 +394,7 @@ function Dashboard() {
     <div className="bottom-grid">
       <section className="panel principles-panel"><SectionHeading title="Decision principles" detail="How this platform frames adaptation decisions."/><div className="principle-grid"><div><span className="principle-icon blue"><ShieldCheck size={16}/></span><strong>Evidence first</strong><p>Every indicator links to its source and method.</p></div><div><span className="principle-icon green"><Users size={16}/></span><strong>Equity explicit</strong><p>Show who benefits and who carries the implementation burden.</p></div><div><span className="principle-icon amber"><Trees size={16}/></span><strong>Locally feasible</strong><p>Account for land, water, maintenance and delivery capacity.</p></div></div></section>
       <section className="panel activity-panel"><SectionHeading title="Analytical publication" detail="Current compiled screening state."/>
-        {screening ? <div className="activity-empty"><div className="activity-icon"><FileCheck2 size={18}/></div><div><strong>Published screening report available</strong><p>{screening.area_count} planning areas · {reportStatus}. Source hashes and spatial readiness evidence are available in the analytical workspaces.</p><NavLink className="text-button" to="/wards">Review planning areas <ChevronRight size={14}/></NavLink></div></div> : <div className="activity-empty"><div className="activity-icon"><Activity size={18}/></div><div><strong>No compiled report published</strong><p>The screening report will appear here once the analytical pipeline publishes a validated result.</p></div></div>}
+        {screening ? <div className="activity-empty"><div className="activity-icon"><FileCheck2 size={18}/></div><div><strong>Published screening report available</strong><p>{screening.area_count} planning areas · {reportStatus}. Source hashes and spatial readiness evidence are available in the analytical workspaces.</p><NavLink className="text-button" to="/wards">Review planning areas <ChevronRight size={14}/></NavLink></div></div> : <div className="activity-empty"><div className="activity-icon"><Activity size={18}/></div><div><strong>Screening publication held</strong><p>Citywide Landsat coverage is insufficient for a defensible heat summary. LST and population-weighted LST stay unpublished. Population, NDVI, land cover and OSM context remain available as separate review-required evidence.</p><NavLink className="text-button" to="/integrated-indicators">Review available indicators <ChevronRight size={14}/></NavLink></div></div>}
       </section>
     </div>
   </>;
