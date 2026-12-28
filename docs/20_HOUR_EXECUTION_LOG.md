@@ -460,3 +460,31 @@ Decision:
 - Do not modify the unrelated public survey function.
 - Obtain approval before changing the leaked-password protection setting.
 - Still verify invitation acceptance, reviewer/approver role assignment, recovery and persistence through a controlled test account before calling governance flows production-ready.
+
+## Entry 020. Add and run remote browser smoke tests
+
+Status: Passed
+
+Added:
+- `web/playwright.config.cjs`
+- `web/e2e/smoke.spec.cjs`
+- A pinned Playwright 1.66.1 install and Chromium setup in `.github/workflows/web.yml`.
+- Failure-only browser trace and screenshot artifacts.
+
+Browser checks:
+1. Eight public workspace routes render.
+2. Five planning routes show the sign-in gate when no session exists.
+3. Five administration routes redirect unauthenticated users away from the protected workspace.
+4. The data-intake panel states that verified sign-in is required and anonymous uploads are disabled.
+5. The sign-in popover opens and the password-recovery route is reachable.
+6. The heat page does not request `/api/v1/osm-context-geometry` on initial load.
+
+Execution:
+- GitHub Actions run `52386352943`.
+- TypeScript check passed.
+- Vite production build passed.
+- Playwright ran 3 browser tests with 2 workers.
+- Result: 3 passed in 4.4 seconds.
+- API routes were stubbed with controlled HTTP 503 responses so the browser suite tests frontend resilience and navigation without depending on the production API or real user credentials. Production API checks are recorded separately.
+
+This closes the basic browser-rendering and navigation gap. It does not replace authenticated end-to-end tests for invitations, reviewer decisions or persistence.
