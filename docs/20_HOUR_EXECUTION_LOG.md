@@ -519,3 +519,21 @@ Required owner action:
 - The platform administrator must sign in and complete the real TOTP enrollment with an authenticator app. Until this happens, privileged admin actions remain blocked.
 - Invitation acceptance, reviewer assignment, recovery and saved-work persistence still need a controlled live account test.
 - Supabase leaked-password protection remains disabled and has not been changed.
+
+## Entry 022. Re-run the complete frontend suite after MFA cleanup
+
+Status: Passed
+
+- Cleared the temporary TOTP secret, QR data, factor ID, challenge ID and entered code when the setup dialog closes.
+- Cleared the same temporary values after the API confirms AAL2 and a verified factor.
+- Prevented dismissal while an enrollment or verification request is in progress.
+- Tightened top-bar MFA control sizing for small screens.
+- Extended the simulated administrator test to a 375 px mobile viewport and checked for horizontal overflow.
+
+Latest verification:
+- Commit: `9d055e206340ecd4370ecc05dc257e651d23ad16`.
+- GitHub Actions Python checks: passed.
+- TypeScript: passed.
+- Vite production build: passed.
+- Playwright: 4/4 passed in 4.1 seconds, including the mobile MFA dialog check.
+- The production smoke job was intentionally skipped on the delivery branch. The previously recorded controlled production smoke remains the latest live API check.
