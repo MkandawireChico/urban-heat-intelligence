@@ -19,6 +19,8 @@ def _valid_mask_on_grid(
     crs: rasterio.crs.CRS,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     with rasterio.open(path) as source:
+        if source.crs is None:
+            raise ValueError(f"Raster has no declared CRS: {path}")
         source_mask = (source.read_masks(1) > 0).astype(np.uint8)
         destination = np.zeros(shape, dtype=np.uint8)
         reproject(
