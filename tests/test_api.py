@@ -982,10 +982,14 @@ def test_source_provenance_register_exposes_missing_lineage_without_inference() 
     payload = response.json()
     assert payload["status"] == "source_provenance_register"
     assert payload["total_sources"] == len(payload["items"])
-    assert payload["recorded_sources"] == 0
+    assert payload["recorded_sources"] == 1
     assert payload["complete_sources"] == 0
     assert payload["unrecognized_record_count"] == 9
-    assert all(item["provenance_status"] == "not_recorded" for item in payload["items"])
+    sentinel3 = next(item for item in payload["items"] if item["dataset_id"] == "sentinel3-slstr-lst")
+    assert sentinel3["provenance_status"] == "partial"
+    assert sentinel3["validation_status"] == "not_started"
+    assert sentinel3["source_sha256"] is None
+    assert all(item["provenance_status"] == "not_recorded" for item in payload["items"] if item["dataset_id"] != "sentinel3-slstr-lst")
     assert all("source_sha256" in item["missing_fields"] for item in payload["items"])
 
 
