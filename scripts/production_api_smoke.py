@@ -133,9 +133,16 @@ def main() -> int:
 
     osm_geometry_status, osm_geometry = read_json("/api/v1/osm-context-geometry", {200, 503})
     if osm_geometry_status == 503:
-        if not isinstance(osm_geometry, dict) or osm_geometry.get("detail") != "No acquired OSM geometry extract is published":
+        expected_unavailable_details = {
+            "No acquired OSM geometry extract is published",
+            (
+                "OSM geometry overlay exceeds the memory-safe payload limit on this runtime; "
+                "area-level OSM indicators remain available"
+            ),
+        }
+        if not isinstance(osm_geometry, dict) or osm_geometry.get("detail") not in expected_unavailable_details:
             raise RuntimeError("OSM geometry returned an unexpected service-unavailable response.")
-        print("LIMITATION OSM map geometry extract is not published; optional overlay remains disabled")
+        print("LIMITATION OSM map geometry overlay is unavailable on this runtime; area-level indicators remain available")
     else:
         if not isinstance(osm_geometry, dict) or osm_geometry.get("type") != "FeatureCollection":
             raise RuntimeError("Published OSM geometry is not a GeoJSON FeatureCollection.")
