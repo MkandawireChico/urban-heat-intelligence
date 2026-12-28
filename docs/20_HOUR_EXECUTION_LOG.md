@@ -243,3 +243,24 @@ Release status:
 - The OSM geometry endpoint is still not validated under the proposed memory guard in production.
 - The Landsat evidence is still held and must not be used to publish a citywide thermal composite.
 - No production release or scientific approval has been made.
+
+## Entry 011. Expand Landsat source diagnostics
+
+Status: Committed; CI and artifact inspection pending
+
+The second diagnostic still found the same coverage gap. The source raster mask is valid across approximately 56% of each full Landsat scene, and its valid-pixel bounding box overlaps the Blantyre study-area bounds. Yet fewer than 0.4% of the study-area grid cells have raw ST_B10 support. This narrows the issue to the spatial distribution of valid pixels inside the study boundary, not a globally empty or wholly corrupt raster.
+
+Added to `scripts/thermal_coverage_audit.py`:
+- Full STAC scene metadata captured in the report.
+- Full MTL JSON captured in the report.
+- A raster showing the union of raw ST_B10 support inside the study boundary.
+- A raster showing the union of post-QA LST support inside the study boundary.
+
+These outputs will show whether the valid source data is spatially displaced, absent over most of the city, or constrained to a small part of the study area. The report will also preserve the source projection and band metadata needed to check georeferencing.
+
+Commit:
+- `889c688bb546ff86d227a7ba5c599ddf5560a51b` Add scene source metadata and support mask rasters.
+
+Verification:
+- GitHub Actions queued Python, web and Landsat diagnostic runs for this commit.
+- No conclusion about the source-data root cause has been made yet.
