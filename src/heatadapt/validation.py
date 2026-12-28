@@ -411,7 +411,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 ],
             }
         elif args.command == "inspect-raster-boundary":
-            import geopandas as gpd  # type: ignore[import-untyped]
+            import geopandas as gpd
 
             from heatadapt.alignment import assess_raster_boundary_compatibility
 

@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import rasterio  # type: ignore[import-untyped]
+import rasterio
 
 from heatadapt.composite import median_composite
 
