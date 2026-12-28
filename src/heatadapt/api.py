@@ -24,7 +24,7 @@ import zlib
 from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict, cast
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
@@ -2538,12 +2538,12 @@ class _OSMHashingReader:
         self.digest.update(chunk)
 
     def read(self, size: int = -1) -> bytes:
-        chunk = self.stream.read(size)
+        chunk = cast(bytes, self.stream.read(size))
         self._record(chunk)
         return chunk
 
     def readinto(self, buffer: Any) -> int | None:
-        count = self.stream.readinto(buffer)
+        count = cast(int | None, self.stream.readinto(buffer))
         if count:
             self._record(memoryview(buffer)[:count])
         return count
