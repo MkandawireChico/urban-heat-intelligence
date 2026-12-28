@@ -215,7 +215,11 @@ def test_osm_geometry_endpoint_rejects_oversized_decompressed_extract(
 
     response = TestClient(api.app).get("/api/v1/osm-context-geometry")
 
-    assert response.status_code == 422
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "OSM geometry overlay exceeds the memory-safe payload limit on this runtime; "
+        "area-level OSM indicators remain available"
+    )
 
 
 @pytest.mark.parametrize(
