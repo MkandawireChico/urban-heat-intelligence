@@ -15,7 +15,7 @@ test("all public workspaces render and protected workspaces show the sign-in gat
   page.on("pageerror", error => pageErrors.push(error.message));
 
   const publicRoutes = [
-    ["/", "Overview"],
+    ["/", "City overview"],
     ["/integrated-indicators", "Integrated indicators"],
     ["/heat-exposure", "Heat & exposure"],
     ["/population", "Population analysis"],
