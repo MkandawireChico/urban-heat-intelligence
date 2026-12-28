@@ -2614,7 +2614,7 @@ def _read_osm_context_extract(path: Path) -> tuple[dict[str, Any], str]:
                     )
                     if geometry.is_empty or geometry.geom_type not in supported_geometry_types:
                         continue
-                    simplified_geometry = shapely_mapping(geometry)
+                    simplified_geometry = json.loads(json.dumps(shapely_mapping(geometry), allow_nan=False))
                 except Exception as error:
                     raise ValueError("OSM map feature geometry could not be simplified") from error
 
