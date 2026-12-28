@@ -22,6 +22,7 @@ import EquityAssessmentWorkbench from "./EquityAssessmentWorkbench";
 import DecisionLogWorkbench from "./DecisionLogWorkbench";
 import InterventionMonitoringWorkbench from "./InterventionMonitoringWorkbench";
 import { useAuth } from "./auth/AuthContext";
+import AdminMfaControls from "./AdminMfaControls";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Activity, BarChart3, BookOpen, Check,
@@ -493,6 +494,7 @@ function AuthControls() {
   if (loading) return <span className="auth-loading">Checking account…</span>;
   if (session) return <div className="auth-controls">
     <div className="auth-account"><strong>{user?.email ?? "Signed in"}</strong><span>{isPlatformAdmin ? "Platform administrator" : roles.length ? roles.join(" · ") : "Project workspace access"}</span></div>
+    <AdminMfaControls/>
     <button type="button" className="auth-button" onClick={handleSignOut}>Sign out</button>
     {error && <span className="auth-inline-error" role="alert">{error}</span>}
   </div>;
