@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { supabase, useAuth } from "./auth/AuthContext";
 
 type AdminMfaStatus = {
@@ -166,7 +167,7 @@ export default function AdminMfaControls() {
     }
   }
 
-  async function handleVerify(event: React.FormEvent<HTMLFormElement>) {
+  async function handleVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!factorId || !challengeId || !/^\d{6}$/.test(code)) {
       setError("Enter the six-digit code from your authenticator app.");
