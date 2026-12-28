@@ -278,6 +278,8 @@ function Dashboard() {
   const [screeningError, setScreeningError] = useState("");
   const [screeningLoading, setScreeningLoading] = useState(true);
   const [integratedPopulationAreas, setIntegratedPopulationAreas] = useState<number | null>(null);
+  const [sentinel3LSTAreas, setSentinel3LSTAreas] = useState<number | null>(null);
+  const [sentinel3Loading, setSentinel3Loading] = useState(true);
   const [integratedLoading, setIntegratedLoading] = useState(true);
   const [retryKey, setRetryKey] = useState(0);
   useEffect(() => {
@@ -350,9 +352,26 @@ function Dashboard() {
       .finally(() => { if (active) setIntegratedLoading(false); });
     return () => { active = false; };
   }, [retryKey]);
-  const areasWithLST = screening?.records.filter(record =>
-    typeof record.lst_mean_celsius === "number" && Number.isFinite(record.lst_mean_celsius)
-  ).length ?? null;
+  useEffect(() => {
+    let active = true;
+    setSentinel3Loading(true);
+    setSentinel3LSTAreas(null);
+    fetch("/data/sentinel3_slstr_lst_2025_planning_areas.json")
+      .then(response => {
+        if (!response.ok) throw new Error("Sentinel-3 evidence is unavailable.");
+        return response.json() as Promise<unknown>;
+      })
+      .then(value => {
+        if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Sentinel-3 evidence envelope is invalid.");
+        const payload = value as Record<string, unknown>;
+        if (payload.record_type !== "sentinel3_slstr_lst_planning_area_screening" || payload.status !== "review_required" || !Array.isArray(payload.planning_area_summary) || payload.planning_area_summary.length !== 26) throw new Error("Sentinel-3 evidence failed validation.");
+        const count = payload.planning_area_summary.filter(item => typeof item === "object" && item !== null && typeof (item as Record<string, unknown>).mean_of_scene_means_c === "number" && (item as Record<string, unknown>).status === "review_required").length;
+        if (active) setSentinel3LSTAreas(count);
+      })
+      .catch(() => { if (active) setSentinel3LSTAreas(null); })
+      .finally(() => { if (active) setSentinel3Loading(false); });
+    return () => { active = false; };
+  }, [retryKey]);
   const areasWithPopulation = screening
     ? screening.records.filter(record =>
         typeof record.population_estimate_people === "number" && Number.isFinite(record.population_estimate_people)
@@ -383,7 +402,7 @@ function Dashboard() {
     <div className="welcome-row"><div className="welcome-copy"><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">Explore Blantyre’s urban heat evidence, population context and adaptation planning readiness.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report" : "No published report is available"}><Download size={15}/> Export report</button></div>
     {!screening && !screeningLoading && <div className="api-empty dashboard-api-error" role="status"><AlertCircle size={18}/><div><strong>Screening report not published</strong><span>{screeningError || "Citywide heat indicators remain withheld until the spatial coverage and review requirements pass. Available population and contextual indicators remain separate."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Refresh data status</button></div></div>}
     <div className="metric-grid" aria-busy={screeningLoading}>
-      <MetricCard label="Areas with LST" value={screeningLoading ? "Loading…" : areasWithLST === null ? "—" : String(areasWithLST)} unit={screening ? "Areas with valid summaries" : screeningLoading ? "Checking report" : "Withheld · coverage gate"} note="Satellite surface temperature" icon={ThermometerSun}/>
+      <MetricCard label="Areas with Sentinel-3 LST" value={sentinel3Loading ? "Loading…" : sentinel3LSTAreas === null ? "—" : String(sentinel3LSTAreas)} unit="1 km morning snapshots · review required" note="11 scenes · Sep–Oct 2025" icon={ThermometerSun}/>
       <MetricCard label="Areas with population" value={screeningLoading || integratedLoading ? "Loading…" : areasWithPopulation === null ? "—" : String(areasWithPopulation)} unit={screening ? "Areas with estimates" : integratedPopulationAreas !== null ? "Modelled estimates · review required" : "Population data unavailable"} note="WorldPop 2024 · modelled" icon={Users}/>
       <MetricCard label="Areas with weighted LST" value={screeningLoading ? "Loading…" : areasWithWeightedLST === null ? "—" : String(areasWithWeightedLST)} unit={screening ? "Areas with summaries" : screeningLoading ? "Checking report" : "Withheld · coverage gate"} note="Population-weighted surface temperature" icon={Map}/>
       <MetricCard label="Analytical status" value={screeningLoading ? "Loading…" : screening ? reportStatus : "Held"} unit={screening ? `${screening.area_count} source areas` : screeningLoading ? "Checking report" : "No compiled report"} note="Publication status" icon={ShieldCheck}/>
@@ -395,7 +414,7 @@ function Dashboard() {
     <div className="bottom-grid">
       <section className="panel principles-panel"><SectionHeading title="Decision principles" detail="How this platform frames adaptation decisions."/><div className="principle-grid"><div><span className="principle-icon blue"><ShieldCheck size={16}/></span><strong>Evidence first</strong><p>Every indicator links to its source and method.</p></div><div><span className="principle-icon green"><Users size={16}/></span><strong>Equity explicit</strong><p>Show who benefits and who carries the implementation burden.</p></div><div><span className="principle-icon amber"><Trees size={16}/></span><strong>Locally feasible</strong><p>Account for land, water, maintenance and delivery capacity.</p></div></div></section>
       <section className="panel activity-panel"><SectionHeading title="Analytical publication" detail="Current compiled screening state."/>
-        {screening ? <div className="activity-empty"><div className="activity-icon"><FileCheck2 size={18}/></div><div><strong>Published screening report available</strong><p>{screening.area_count} planning areas · {reportStatus}. Source hashes and spatial readiness evidence are available in the analytical workspaces.</p><NavLink className="text-button" to="/wards">Review planning areas <ChevronRight size={14}/></NavLink></div></div> : <div className="activity-empty"><div className="activity-icon"><Activity size={18}/></div><div><strong>Screening publication held</strong><p>Citywide Landsat coverage is insufficient for a defensible heat summary. LST and population-weighted LST stay unpublished. Population, NDVI, land cover and OSM context remain available as separate review-required evidence.</p><NavLink className="text-button" to="/integrated-indicators">Review available indicators <ChevronRight size={14}/></NavLink></div></div>}
+        {screening ? <div className="activity-empty"><div className="activity-icon"><FileCheck2 size={18}/></div><div><strong>Published screening report available</strong><p>{screening.area_count} planning areas · {reportStatus}. Source hashes and spatial readiness evidence are available in the analytical workspaces.</p><NavLink className="text-button" to="/wards">Review planning areas <ChevronRight size={14}/></NavLink></div></div> : <div className="activity-empty"><div className="activity-icon"><Activity size={18}/></div><div><strong>Screening publication held</strong><p>The Landsat surface-temperature analysis remains held because citywide valid-pixel coverage is insufficient. Separate Sentinel-3 observations provide coarse 1 km morning LST evidence across 26 planning areas. These snapshots do not represent daily maximum heat or personal exposure. Population, NDVI, land cover and OSM context remain separate review-required evidence.</p><NavLink className="text-button" to="/integrated-indicators">Review available indicators <ChevronRight size={14}/></NavLink></div></div>}
       </section>
     </div>
   </>;
@@ -417,7 +436,7 @@ function WorkspacePage({ path }: { path: string }) {
       : isEquity ? <EquityAssessmentWorkbench/>
       : isDecisions ? <DecisionLogWorkbench/>
       : isMonitoring ? <InterventionMonitoringWorkbench/>
-      : isMethod ? <><section className="panel method-formula-panel"><h2>Spatial indicator definitions</h2><p>These definitions describe the analytical fields exposed by the spatial workspaces. A value appears only after a compiled report passes the API's structural and boundary-provenance checks.</p><div className="method-formula-grid"><div><strong>Land-surface temperature</strong><span>Derived from Landsat Collection 2 Level-2 surface-temperature products after applying the documented scale and offset.</span><span>Cloud, cloud-shadow, cirrus and invalid pixels are excluded using quality flags.</span><span>Area summaries describe satellite-observed surface conditions, not air or personal heat exposure.</span></div><div><strong>Population estimates</strong><span>WorldPop gridded estimates are aggregated over the selected analysis geometry.</span><span>Values are modelled estimates, not enumerated census counts.</span><span>Population support and valid-cell coverage must accompany the reported estimate.</span></div></div><div className="method-formula-grid"><div><strong>Population-weighted LST</strong><span>Σ (valid pixel LST × population weight) ÷ Σ population weights over eligible pixels.</span><span>The denominator includes only pixels with valid LST and usable population support.</span></div><div><strong>Missing and partial support</strong><span>Missing raster values stay missing. They are not converted to zero.</span><span>Low coverage or incomplete population support requires review before interpretation.</span></div></div><p className="method-caveat">Boundary representativeness is part of the review process. The 26-polygon 2018 source geography has not been confirmed as equivalent to the 23 NSO census wards.</p><a className="method-doc-link" href="https://github.com/MkandawireChico/urban-heat-intelligence/blob/delivery/analytical-screening-api-ui/docs/GEOSPATIAL_PROCESSING.md" target="_blank" rel="noreferrer">Read the geospatial processing protocol</a></section></>
+      : isMethod ? <><section className="panel method-formula-panel"><h2>Spatial indicator definitions</h2><p>These definitions describe the analytical fields exposed by the spatial workspaces. A value appears only after a compiled report passes the API's structural and boundary-provenance checks.</p><div className="method-formula-grid"><div><strong>Land-surface temperature</strong><span>Derived from Landsat Collection 2 Level-2 surface-temperature products after applying the documented scale and offset.</span><span>Cloud, cloud-shadow, cirrus and invalid pixels are excluded using quality flags.</span><span>Area summaries describe satellite-observed surface conditions, not air or personal heat exposure.</span></div><div><strong>Sentinel-3 morning LST</strong><span>Copernicus SLSTR Level-2 land-surface temperature at approximately 1 km nominal resolution.</span><span>Eleven daytime observations provide coarse morning context across the 26 provisional planning areas.</span><span>These snapshots do not represent daily maximum heat, air temperature or personal exposure.</span></div><div><strong>Population estimates</strong><span>WorldPop gridded estimates are aggregated over the selected analysis geometry.</span><span>Values are modelled estimates, not enumerated census counts.</span><span>Population support and valid-cell coverage must accompany the reported estimate.</span></div></div><div className="method-formula-grid"><div><strong>Population-weighted LST</strong><span>Σ (valid pixel LST × population weight) ÷ Σ population weights over eligible pixels.</span><span>The denominator includes only pixels with valid LST and usable population support.</span></div><div><strong>Missing and partial support</strong><span>Missing raster values stay missing. They are not converted to zero.</span><span>Low coverage or incomplete population support requires review before interpretation.</span></div></div><p className="method-caveat">Boundary representativeness is part of the review process. The 26-polygon 2018 source geography has not been confirmed as equivalent to the 23 NSO census wards.</p><a className="method-doc-link" href="https://github.com/MkandawireChico/urban-heat-intelligence/blob/delivery/analytical-screening-api-ui/docs/GEOSPATIAL_PROCESSING.md" target="_blank" rel="noreferrer">Read the geospatial processing protocol</a></section></>
       : path === "/integrated-indicators" ? (
         <Suspense fallback={<section className="panel integrated-workspace-state">Loading integrated indicators…</section>}>
           <IntegratedIndicatorsWorkspace/>
