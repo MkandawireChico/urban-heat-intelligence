@@ -127,9 +127,9 @@ def compile_planning_area_integrated_dataset(
     sources: dict[str, dict[str, Any]] = {}
     indexed: dict[str, dict[str, dict[str, Any]]] = {}
     for name, path in paths.items():
-        records, metadata = _read_records(path)
+        source_records, metadata = _read_records(path)
         sources[name] = metadata
-        indexed[name] = _index_records(name, records)
+        indexed[name] = _index_records(name, source_records)
     if osm_metadata_path is None:
         osm_metadata_path = Path("data/processed/osm/blantyre_osm_area_indicators.json")
     osm_metadata = Path(osm_metadata_path)
@@ -145,8 +145,8 @@ def compile_planning_area_integrated_dataset(
     }
 
     reference = set(indexed["worldpop"])
-    for name, records in indexed.items():
-        identifiers = set(records)
+    for name, area_records in indexed.items():
+        identifiers = set(area_records)
         if identifiers != reference:
             missing = sorted(reference - identifiers)
             unexpected = sorted(identifiers - reference)
