@@ -216,7 +216,9 @@ def process_landsat_surface_temperature(
                     valid_pixels += int((~invalid).sum())
                     masked_fill += int(fill.sum())
                     masked_cloud_or_shadow += int((contaminated & ~fill).sum())
-                    masked_terrain_occlusion += int((radsat_invalid & ~fill & ~contaminated).sum())
+                    masked_terrain_occlusion += int(
+                        (radsat_invalid & ~fill & ~contaminated & ~uncertainty).sum()
+                    )
                     masked_uncertainty += int(
                         (uncertainty & ~fill & ~contaminated & ~radsat_invalid).sum()
                     )
