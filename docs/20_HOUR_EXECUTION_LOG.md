@@ -537,3 +537,43 @@ Latest verification:
 - Vite production build: passed.
 - Playwright: 4/4 passed in 4.1 seconds, including the mobile MFA dialog check.
 - The production smoke job was intentionally skipped on the delivery branch. The previously recorded controlled production smoke remains the latest live API check.
+
+## Entry 023. Replace the oversized OSM geometry response with a streamed map layer
+
+Status: Real deployment bundle verified; code and CI checks passed
+
+Evidence from the checksum-pinned deployment bundle:
+- Raw OSM extract: 198,545 features, 12,422,806 compressed bytes and 204,374,202 uncompressed bytes.
+- Category counts: 184,150 buildings, 13,524 highways, 236 amenities, 39 healthcare, 212 landuse, 133 leisure, 91 natural and 343 waterway. Counts overlap where a feature has multiple category tags.
+- OSM base timestamp: 26 December 2026, 06:32:34 UTC.
+- The earlier 8 MiB source-file cap was too restrictive. The raw extract is larger, but a full 204 MB JSON parse is unsuitable for a 512 MiB Render instance.
+
+Backend changes:
+- Added streaming parsing with ijson. The raw gzip source is read incrementally and SHA-256 is calculated during decompression.
+- Raw source limit is now 256 MiB. The returned map response has a separate 8 MiB ceiling.
+- The API verifies the uncompressed extract hash against the sidecar, checks raw feature and category counts, and verifies the sidecar boundary hash against the active boundary.
+- The response retains simplified highway, amenity and healthcare geometries only. Individual building polygons are omitted.
+- Road simplification tolerance: 0.00008 degrees. Amenity/healthcare tolerance: 0.00002 degrees. Coordinate precision grid: 0.00001 degrees.
+- The compact response is cached after the first request.
+
+Real-data verification:
+- GitHub Actions OSM payload audit passed against the pinned Supabase deployment bundle.
+- API helper produced 13,761 map features in 3,404,424 bytes (approximately 3.25 MiB), below the 8 MiB response ceiling.
+- The response included 13,524 highway, 236 amenity and 39 healthcare category memberships.
+- Source SHA-256, sidecar SHA-256 and boundary provenance checks passed.
+- The output artifact was inspected: 13,462 LineString, 63 MultiLineString, 88 Point, 147 Polygon and 1 MultiPolygon geometries.
+
+Frontend changes:
+- Removed the individual building-footprint geometry option. Area-level building footprint fraction and mapped building count indicators remain available.
+- Added simplified road and amenity/healthcare overlay options.
+- Added MultiLineString validation and rendering.
+- Fixed the selector so users can choose an overlay; previously the options were disabled while the geometry payload was null.
+- Geometry is fetched only after a user selects an overlay. The default map makes no geometry request.
+
+Verification:
+- Python: 911 passed.
+- Ruff: passed.
+- mypy: no issues in 71 source files.
+- TypeScript and Vite production build: passed.
+- Playwright: 5/5 passed, including opt-in OSM loading, no default OSM request, mobile MFA enrollment dialog and no horizontal overflow.
+- No production Render or Vercel deployment was performed in this step.
