@@ -89,6 +89,7 @@ test("the optional OSM geometry overlay is not requested on initial heat-page lo
 
 
 test("platform administrators receive a TOTP enrollment prompt when no verified factor exists", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   const now = Math.floor(Date.now() / 1000);
   const userId = "11111111-1111-4111-8111-111111111111";
   const user = {
@@ -189,4 +190,6 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
   await expect(page.getByAltText("Authenticator setup QR code")).toBeVisible();
   await expect(page.locator(".admin-mfa-secret")).toHaveText("JBSWY3DPEHPK3PXP");
   await expect(page.getByLabel("Authenticator code")).toBeVisible();
+  const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(hasHorizontalOverflow).toBe(false);
 });
