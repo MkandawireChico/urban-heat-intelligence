@@ -6,9 +6,9 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import rasterio  # type: ignore[import-untyped]
-from rasterio.features import geometry_mask  # type: ignore[import-untyped]
-from shapely.geometry import mapping  # type: ignore[import-untyped]
+import rasterio
+from rasterio.features import geometry_mask
+from shapely.geometry import mapping
 
 
 def summarise_raster_by_area(
@@ -105,9 +105,9 @@ def summarise_worldpop_population_by_area(
     import hashlib
     import json
 
-    from rasterio.errors import WindowError  # type: ignore[import-untyped]
-    from rasterio.features import geometry_window  # type: ignore[import-untyped]
-    from rasterio.windows import transform as window_transform  # type: ignore[import-untyped]
+    from rasterio.errors import WindowError
+    from rasterio.features import geometry_window
+    from rasterio.windows import transform as window_transform
 
     if areas.empty:
         raise ValueError("Planning-area layer contains no features")
