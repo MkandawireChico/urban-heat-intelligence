@@ -25,6 +25,8 @@ type AuthContextValue = {
   isPlatformAdmin: boolean;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -99,6 +101,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) throw error;
       setSession(data.session);
       setUser(data.user);
+    },
+    requestPasswordReset: async (email) => {
+      const redirectTo = `${window.location.origin}/account/reset-password`;
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+      if (error) throw error;
+    },
+    updatePassword: async (password) => {
+      const { data, error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      if (data.user) setUser(data.user);
     },
     signOut: async () => {
       const { error } = await supabase.auth.signOut();
