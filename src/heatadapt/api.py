@@ -2503,8 +2503,8 @@ def get_worldcover_indicators() -> dict[str, Any]:
     return report
 
 
-_OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES = 512 * 1024 * 1024
-_OSM_CONTEXT_SPOOL_MEMORY_BYTES = 8 * 1024 * 1024
+_OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES = 8 * 1024 * 1024
+_OSM_CONTEXT_SPOOL_MEMORY_BYTES = 1 * 1024 * 1024
 
 
 class _OSMContextExtractTooLarge(ValueError):
@@ -2745,6 +2745,14 @@ def get_osm_context_extract() -> dict[str, Any]:
         ) from error
     try:
         document, extract_sha256 = _read_osm_context_extract(path)
+    except _OSMContextExtractTooLarge as error:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "OSM geometry overlay exceeds the memory-safe payload limit on this runtime; "
+                "area-level OSM indicators remain available"
+            ),
+        ) from error
     except (
         OSError,
         EOFError,
@@ -2752,10 +2760,9 @@ def get_osm_context_extract() -> dict[str, Any]:
         json.JSONDecodeError,
         RecursionError,
         zlib.error,
-        _OSMContextExtractTooLarge,
     ) as error:
         raise HTTPException(
-            status_code=422, detail="OSM extract is unreadable or exceeds the size limit"
+            status_code=422, detail="OSM extract is unreadable"
         ) from error
     if results["output_sha256"] != extract_sha256:
         raise HTTPException(
