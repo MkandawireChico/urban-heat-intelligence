@@ -761,3 +761,26 @@ Decision for Blantyre:
 - Keep thermal evidence readiness held. Do not create a heat-risk score or intervention ranking from the current thermal data.
 
 The emissivity probe tested one selected scene. It does not claim that every selected scene has an identical pixel mask, although the five-scene raw-support audit independently confirms the same severe study-area coverage problem across the selected set.
+
+
+## Blantyre WorldPop valid-pixel coverage and sensitivity
+
+The current 2024 WorldPop R2025A 100 m planning-area summary contains 28,675 raster-cell centres across 26 provisional planning areas:
+- 24,855 valid cells.
+- 3,820 NoData cells (13.32%).
+- 13 of 26 areas have less than 95% valid-pixel coverage.
+- The lowest area coverage is 53.16%.
+
+The reported population estimate sums valid WorldPop people-per-cell values and excludes NoData. It does not impute missing cells. Valid zero-population cells remain distinct from NoData.
+
+A simple coverage-adjusted sensitivity calculation was also made for diagnostic purposes:
+
+`coverage_adjusted = observed_valid_population / valid_pixel_fraction`
+
+Across the 26 areas, the observed sum is approximately 977,271 people. The coverage-adjusted scenario is approximately 1,166,551 people, a 19.37% increase. This scenario assumes missing cells have the same average population density as valid cells. That assumption is unverified, so the adjusted figure is not a replacement population estimate, not a census estimate and not approved for ranking or weighting.
+
+Decision:
+- Keep the observed WorldPop estimates and their valid-pixel fractions visible together.
+- Preserve NoData without imputation.
+- Keep both WorldPop indicators review-required.
+- Do not use population-weighted heat screening or priority ranking until the missingness pattern is spatially explained and the estimates are checked against census or another authoritative population source.
