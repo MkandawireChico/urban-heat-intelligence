@@ -416,6 +416,7 @@ export default function IntegratedIndicatorsWorkspace() {
           <span><small>Review status</small><strong>Review required</strong></span>
         </div>
       </> : <p>Sentinel-3 screening evidence is not available in this deployment.</p>}
+      <a className="button button--secondary" href="/data/sentinel3_slstr_lst_2025_planning_areas.csv" download="sentinel3_slstr_lst_2025_planning_areas.csv">Export Sentinel-3 area summary</a>
       <p className="integrated-method"><strong>Interpretation limits</strong> These morning land-surface temperature snapshots do not represent daily maximum heat, near-surface air temperature, indoor temperature or personal heat exposure. The 1 km grid is too coarse for 30 m neighbourhood-level interpretation. Landsat-based temperature and population-weighted LST remain held.</p>
     </section>
     {indicator && <section className="panel integrated-catalogue-detail">
