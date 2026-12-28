@@ -784,3 +784,29 @@ Decision:
 - Preserve NoData without imputation.
 - Keep both WorldPop indicators review-required.
 - Do not use population-weighted heat screening or priority ranking until the missingness pattern is spatially explained and the estimates are checked against census or another authoritative population source.
+
+
+## OpenStreetMap context and interactive geometry
+
+The pinned OSM source extract supports area-level indicators and provenance checks. It is not returned in full to the browser.
+
+Audit of the deployment data bundle on 28 December 2026:
+- Raw extract: 198,545 features.
+- Compressed size: 12,422,806 bytes.
+- Uncompressed size: 204,374,202 bytes.
+- OSM base timestamp: 26 December 2026, 06:32:34 UTC.
+- Category counts: 184,150 buildings, 13,524 highways, 236 amenities, 39 healthcare features, 212 land-use, 133 leisure, 91 natural and 343 waterway features. Category counts overlap when one feature carries multiple tags.
+
+The API streams the raw gzip GeoJSON with ijson. It verifies the uncompressed SHA-256 against the acquisition sidecar and verifies the sidecar boundary hash against the active boundary. It does not load the 204 MB source document into one Python object.
+
+The interactive response retains only road, amenity and healthcare geometries. It simplifies roads at 0.00008 degrees and amenity/healthcare geometries at 0.00002 degrees, then applies a 0.00001-degree coordinate precision grid. The compact response is cached after the first request.
+
+Real-data CI verification:
+- 13,761 returned map features.
+- 3,404,424 response bytes, approximately 3.25 MiB.
+- 13,524 highway, 236 amenity and 39 healthcare category memberships.
+- Source checksum, sidecar checksum and boundary provenance checks passed.
+
+Individual building polygons are not drawn. The source contains 184,150 building features, which would make a full browser geometry response unnecessarily large. Use the area-level OSM building footprint fraction and mapped building count per km² indicators instead. Road and amenity geometry is optional and loads only after a user selects an overlay. The default map does not request the geometry endpoint.
+
+The map overlay is a review aid, not an authoritative road network or asset register. OSM completeness, positional accuracy and update frequency vary. The study boundary remains provisional. Preserve ODbL attribution and review share-alike obligations before redistributing derived databases.
