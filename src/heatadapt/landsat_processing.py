@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import rasterio  # type: ignore[import-untyped]
+import rasterio
 
 ST_SCALE = 0.00341802
 ST_OFFSET_K = 149.0
