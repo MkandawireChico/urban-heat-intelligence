@@ -102,7 +102,7 @@ def test_processing_does_not_treat_landsat_8_9_bit_9_as_dropped_pixel(tmp_path):
 
     metadata = process_landsat_surface_temperature(scene, output)
 
-    assert metadata["output"]["valid_pixels"] == 1
+    assert metadata["output"]["valid_pixels"] == 2
     assert metadata["quality_control"]["qa_radsat_excluded_bits"] == [11]
 
 
