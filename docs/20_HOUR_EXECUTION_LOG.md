@@ -117,3 +117,25 @@ Scientific release guardrails:
 - The delivery branch is not connected to the production Render service.
 - Do not merge or deploy delivery changes until the relevant CI, diagnostic and production verification evidence is reviewed.
 - Record every subsequent change, test result, artifact and release decision in this file.
+
+## Entry 006. Remove optional OSM geometry from the default production smoke path
+
+Status: Change committed; verification pending
+
+Reason:
+- Render recorded repeated 512 MiB OOM kills.
+- The production smoke script called the full OSM geometry endpoint before reaching the CSV checks.
+- The request timing and endpoint implementation make this a leading risk. The logs do not prove the request was the sole cause.
+
+Change:
+- The default production smoke run now skips the optional OSM geometry overlay.
+- A controlled geometry check remains available by setting `HEATADAPT_SMOKE_OSM_GEOMETRY=1`.
+- Core API endpoints, analytical screening hold behaviour and CSV exports remain part of the standard smoke run.
+- This prevents a nonessential map overlay from taking down the production API during routine release verification. It does not remove the endpoint or claim the underlying memory issue is resolved.
+
+Commit:
+- `230ec3faac801a533d7907eff73b36725cf7ff25` Keep optional OSM overlay out of core production smoke.
+
+Verification:
+- The file was re-read from GitHub after the update.
+- CI and production verification are pending.
