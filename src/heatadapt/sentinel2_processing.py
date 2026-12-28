@@ -14,9 +14,9 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import rasterio  # type: ignore[import-untyped]
+import rasterio
 from rasterio.enums import Resampling
-from rasterio.vrt import WarpedVRT  # type: ignore[import-untyped]
+from rasterio.vrt import WarpedVRT
 
 OUTPUT_NODATA = -9999.0
 # Exclude no-data, saturated/defective, cloud shadow, unclassified, clouds,
