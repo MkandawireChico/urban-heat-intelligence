@@ -275,6 +275,7 @@ def assess_monitoring_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             if verification == "rejected":
                 _text(reviewed_by, f"{op}.reviewed_by")
                 _text(reviewed_at, f"{op}.reviewed_at")
+                assert isinstance(reviewed_at, str)
                 _text(review_notes, f"{op}.review_notes")
                 _date(reviewed_at[:10], f"{op}.reviewed_at")
             elif reviewed_by is not None and (
