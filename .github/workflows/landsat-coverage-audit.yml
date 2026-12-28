@@ -97,8 +97,30 @@ jobs:
           probe_dir="data/raw/landsat_emissivity_probe/$scene_id"
           mkdir -p "$probe_dir"
           ln -s "$GITHUB_WORKSPACE/$source_dir/lwir11.tif" "$probe_dir/lwir11.tif"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          selection = json.loads(
+              Path("data/processed/landsat_scene_selection_2025.json").read_text(encoding="utf-8")
+          )
+          scene_id = "LC09_L2SP_167071_20250914_02_T1"
+          matches = [
+              scene for scene in selection.get("selected_scenes", [])
+              if scene.get("item_id") == scene_id
+          ]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one selected scene {scene_id}; found {len(matches)}")
+          discovery = {
+              "record_type": "landsat_stac_scene_discovery",
+              "scenes": matches,
+          }
+          Path("/tmp/landsat-emissivity-probe-discovery.json").write_text(
+              json.dumps(discovery), encoding="utf-8"
+          )
+          PY
           python -m heatadapt.landsat_download \
-            --scenes data/processed/landsat_scene_selection_2025.json \
+            --scenes /tmp/landsat-emissivity-probe-discovery.json \
             --scene-id "$scene_id" \
             --output-dir "$probe_dir" \
             --assets emis emsd mtl.json \
