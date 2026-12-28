@@ -478,21 +478,6 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         setLandCover(payload as unknown as LandCoverPayload);
       })
       .catch(() => { if (active) setLandCoverMessage("Land-cover data could not be loaded. Refresh to try again."); });
-    fetch(`${API_BASE}/api/v1/osm-context-geometry`)
-      .then(async response => {
-        if (response.status === 503) {
-          if (active) setOsmMessage("No acquired OSM geometry extract is published.");
-          return null;
-        }
-        if (response.status === 409) {
-          if (active) setOsmMessage("OSM geometry withheld because its boundary version is stale.");
-          return null;
-        }
-        if (!response.ok) throw new Error("OSM geometry failed provenance validation.");
-        return response.json() as Promise<unknown>;
-      })
-      .then(payload => { if (active && payload) { const validated = validateOSMPayload(payload); setOsm(validated); setOsmMessage(`${validated.feature_count} OpenStreetMap geometry features loaded · review required`); } })
-      .catch(() => { if (active) setOsmMessage("Map overlay data could not be loaded. Refresh to try again."); });
         fetch(`${API_BASE}/api/v1/analytical-screening`)
       .then(async response => {
         if (response.status === 503 || response.status === 404) {
@@ -519,6 +504,45 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       .catch(() => {});
     return () => { active = false; };
   }, [retryKey]);
+
+  useEffect(() => {
+    if (osmLayer === "none") {
+      setOsm(null);
+      setOsmMessage("Choose an OpenStreetMap layer to load optional mapped features.");
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    setOsm(null);
+    setOsmMessage("Loading the selected OpenStreetMap overlay…");
+    fetch(`${API_BASE}/api/v1/osm-context-geometry`, { signal: controller.signal })
+      .then(async response => {
+        if (response.status === 503) {
+          if (active) setOsmMessage("No acquired OSM geometry extract is published.");
+          return null;
+        }
+        if (response.status === 409) {
+          if (active) setOsmMessage("OSM geometry withheld because its boundary version is stale.");
+          return null;
+        }
+        if (!response.ok) throw new Error("OSM geometry failed provenance validation.");
+        return response.json() as Promise<unknown>;
+      })
+      .then(payload => {
+        if (active && payload) {
+          const validated = validateOSMPayload(payload);
+          setOsm(validated);
+          setOsmMessage(`${validated.feature_count} OpenStreetMap geometry features loaded · review required`);
+        }
+      })
+      .catch(() => {
+        if (active) setOsmMessage("Map overlay data could not be loaded. Other indicators remain available.");
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [osmLayer, retryKey]);
 
   useEffect(() => {
     if (metric === "lst_mean_celsius" && screening === null && vegetation !== null) {
