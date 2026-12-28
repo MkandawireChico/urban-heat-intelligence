@@ -106,7 +106,10 @@ def _normalise_record(record: dict[str, Any], index: int) -> dict[str, Any]:
             link_type = ""
             title = link_name
         elif isinstance(link, dict):
-            href = link.get("url") or link.get("href")
+            href_value = link.get("url") or link.get("href")
+            if not isinstance(href_value, str):
+                continue
+            href = href_value
             link_type = link.get("link_type") or link.get("type") or ""
             title = link.get("name") or link.get("title") or link.get("link_type") or link_name
         else:
