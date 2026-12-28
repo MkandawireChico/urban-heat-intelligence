@@ -7,7 +7,7 @@ import { useAuth } from "./auth/AuthContext";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
-function AccessFrame({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function AccessFrame({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
   return <section className="panel account-access-panel">
     <div className="large-empty-icon"><ShieldCheck size={25}/></div>
     <span className="section-eyebrow">ACCOUNT ACCESS</span>
