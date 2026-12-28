@@ -47,7 +47,7 @@ export function PasswordRecoveryRequestPage() {
 }
 
 export function PasswordResetPage() {
-  const { session, loading, updatePassword, signOut } = useAuth();
+  const { session, recoverySession, loading, updatePassword, signOut } = useAuth();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,7 +69,7 @@ export function PasswordResetPage() {
   }
 
   if (loading) return <AccessFrame title="Verifying reset link" description="Checking your secure password-reset session…"><p>Please wait.</p></AccessFrame>;
-  if (!session) return <AccessFrame title="Reset link unavailable" description="This link is invalid, expired or already used. Request a new password-reset email to continue."><Link className="button button--secondary" to="/account/recovery">Request a new link</Link></AccessFrame>;
+  if (!session || !recoverySession) return <AccessFrame title="Reset link unavailable" description="This link is invalid, expired or already used. Request a new password-reset email to continue."><Link className="button button--secondary" to="/account/recovery">Request a new link</Link></AccessFrame>;
   if (complete) return <AccessFrame title="Password updated" description="Your new password has been saved. Sign in using your email address and new password."><Link className="button button--secondary" to="/">Return to sign in</Link></AccessFrame>;
 
   return <AccessFrame title="Choose a new password" description="Create a new password for your Urban Heat Intelligence account.">
