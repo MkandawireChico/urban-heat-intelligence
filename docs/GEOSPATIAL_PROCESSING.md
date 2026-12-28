@@ -14,8 +14,10 @@ numbers to Kelvin using:
 
 Convert Kelvin to Celsius by subtracting 273.15. Collection 2 fill value is 0.
 The implementation masks fill pixels and the following QA_PIXEL flags:
-fill, dilated cloud, cirrus, cloud, cloud shadow and snow. If QA_RADSAT is
-supplied, non-zero values are masked as well.
+fill, dilated cloud, cirrus, cloud, cloud shadow and snow. For Landsat 8/9,
+QA_RADSAT bit 11 is masked for terrain occlusion. Bit 9 is unused for Landsat
+8/9; the dropped-pixel flag at bit 9 applies to Landsat 1-7. Do not mask every
+non-zero QA_RADSAT value as a generic invalid-pixel flag.
 
 The selected QA flags are conservative screening choices. Scene-level quality
 control must also inspect ST_QA uncertainty, cloud distance, missing pixels,
@@ -437,37 +439,33 @@ until an approved boundary and validated raster are available.
 
 ## Landsat ST_QA uncertainty screening
 
-The scene downloader includes the Collection 2 Level-2 `st_qa` asset by
-default. ST_QA stores surface-temperature uncertainty. Its scale factor is
-0.01 Kelvin per stored unit. The file processor accepts the ST_QA raster as
-an optional input and applies a maximum uncertainty threshold only when the
-operator supplies one. There is no default threshold.
+The scene downloader includes the Collection 2 Level-2 `st_qa` asset. ST_QA
+stores surface-temperature uncertainty in Kelvin and is scaled by 0.01 K per
+stored unit. The current processor requires this asset and applies a default
+maximum uncertainty threshold of 2.0 K. The threshold is configurable and is
+a screening choice, not a universal accuracy guarantee.
 
 Example:
 
 ```python
-from heatadapt.raster import process_landsat_surface_temperature
+from heatadapt.landsat_processing import process_landsat_surface_temperature
 
-summary = process_landsat_surface_temperature(
-    "scene/lwir11.tif",
-    "scene/qa_pixel.tif",
+metadata = process_landsat_surface_temperature(
+    "scene_directory",
     "processed/scene_lst_celsius.tif",
-    qa_radsat_path="scene/qa_radsat.tif",
-    st_qa_path="scene/st_qa.tif",
-    max_st_uncertainty_kelvin=1.5,
+    maximum_uncertainty_kelvin=2.0,
 )
 ```
 
-The threshold is an explicit analysis choice, not a universal quality standard.
-Pixels above the threshold are masked. ST_QA must share the exact dimensions,
-CRS and affine transform of the temperature raster. If the threshold is
-omitted, ST_QA is not used to exclude pixels. The output records whether the
-threshold was applied and its value in the raster band tags.
+All four input rasters must share the exact dimensions, CRS and affine
+transform. The processor applies the QA_PIXEL fill, dilated-cloud, cirrus,
+cloud, cloud-shadow and snow flags. For Landsat 8/9, QA_RADSAT bit 11 masks
+terrain occlusion; bit 9 is unused for these sensors. ST_QA values above the
+configured uncertainty threshold are masked. The sidecar records the
+threshold, source asset checksums and counts removed by each QA condition.
 
-The processor also respects input raster masks and non-finite values for the
-temperature and QA_PIXEL bands. QA_RADSAT masks non-zero saturation flags when
-provided. These checks do not replace scene-level inspection of acquisition
-date, processing metadata, cloud distance, emissivity, atmospheric correction,
+These checks do not replace scene-level inspection of acquisition date,
+processing metadata, cloud distance, emissivity, atmospheric correction,
 valid-pixel coverage or seasonal comparability.
 
 Do not treat ST_QA as a direct measure of air-temperature accuracy or human
