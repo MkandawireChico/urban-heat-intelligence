@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/landsat-coverage-audit.yml"
       - "scripts/thermal_coverage_audit.py"
+      - "scripts/landsat_emissivity_support_probe.py"
       - "src/heatadapt/landsat_*.py"
       - "src/heatadapt/analysis_grid.py"
       - "data/processed/landsat_scene_selection_2025.json"
@@ -88,6 +89,26 @@ jobs:
             --study-boundary data/boundaries/processed/blantyre_city_2018.geojson \
             --planning-areas data/boundaries/processed/blantyre_wards_2018.geojson \
             --output-dir reports/thermal_coverage_audit
+
+      - name: Compare Landsat thermal and emissivity support
+        run: |
+          scene_id="LC09_L2SP_167071_20250914_02_T1"
+          source_dir="data/raw/landsat_coverage_audit/scenes/$scene_id"
+          probe_dir="data/raw/landsat_emissivity_probe/$scene_id"
+          mkdir -p "$probe_dir"
+          ln -s "$GITHUB_WORKSPACE/$source_dir/lwir11.tif" "$probe_dir/lwir11.tif"
+          python -m heatadapt.landsat_download \
+            --scenes data/processed/landsat_scene_selection_2025.json \
+            --scene-id "$scene_id" \
+            --output-dir "$probe_dir" \
+            --assets emis emsd mtl.json \
+            --force
+          python scripts/landsat_emissivity_support_probe.py \
+            --scene-id "$scene_id" \
+            --scene-dir "$probe_dir" \
+            --boundary data/boundaries/processed/blantyre_city_2018.geojson \
+            --grid reports/thermal_coverage_audit/blantyre_30m_diagnostic_grid.tif \
+            --output-dir reports/thermal_coverage_audit/emissivity_probe
 
       - name: Upload reproducible diagnostic outputs
         if: always()
