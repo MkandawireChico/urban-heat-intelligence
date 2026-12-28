@@ -1,10 +1,13 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CheckCircle2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
-import { supabase, useAuth } from "./auth/AuthContext";
+import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { useAuth } from "./auth/AuthContext";
 
-function AccessFrame({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+
+function AccessFrame({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return <section className="panel account-access-panel">
     <div className="large-empty-icon"><ShieldCheck size={25}/></div>
     <span className="section-eyebrow">ACCOUNT ACCESS</span>
@@ -98,7 +101,7 @@ export function AcceptInvitationPage() {
     setBusy(true);
     try {
       await updatePassword(password);
-      const response = await fetch((import.meta.env.VITE_API_BASE_URL as string | undefined ?? "") + "/api/v1/admin/invitations/accept", {
+      const response = await fetch(API_BASE + "/api/v1/admin/invitations/accept", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
         body: JSON.stringify({ invitation_token: token }),
