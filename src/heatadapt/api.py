@@ -25,7 +25,6 @@ import zlib
 from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from tempfile import SpooledTemporaryFile
 from typing import Annotated, Any, Literal, TypedDict
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
