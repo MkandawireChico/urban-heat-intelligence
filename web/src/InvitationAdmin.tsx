@@ -100,10 +100,10 @@ export default function InvitationAdmin() {
       if (!response.ok) throw await responseError(response, "Unable to create invitation.");
       const payload = await response.json();
       if (typeof payload.invitation_token !== "string" || !payload.invitation_token) throw new Error("Invitation was created but the one-time token was not returned. Refresh the invitation list and contact an administrator before issuing another invitation.");
-      setOneTimeToken(payload.invitation_token);
+      setOneTimeToken(window.location.origin + "/account/accept-invitation?invitation_token=" + encodeURIComponent(payload.invitation_token));
       setTokenMessage(payload.token_disclosure ?? "Copy this token now. The token is shown once.");
       setEmail("");
-      setNotice("Invitation created. Copy the token and deliver it through your approved channel.");
+      setNotice("Invitation created. Copy the secure link and send it to the invited person.");
       setCursor(null);
       setCursorStack([]);
       await load(null);
@@ -136,9 +136,9 @@ export default function InvitationAdmin() {
       const payload = await response.json();
       if (action === "resend") {
         if (typeof payload.invitation_token !== "string" || !payload.invitation_token) throw new Error("Replacement token was not returned. Refresh the invitation list and contact an administrator.");
-        setOneTimeToken(payload.invitation_token);
-        setTokenMessage(payload.token_disclosure ?? "The replacement token is shown once. The previous token is invalid.");
-        setNotice("Invitation token replaced. Deliver the new token and discard any previous token.");
+        setOneTimeToken(window.location.origin + "/account/accept-invitation?invitation_token=" + encodeURIComponent(payload.invitation_token));
+        setTokenMessage(payload.token_disclosure ?? "The replacement link is shown once. The previous token is invalid.");
+        setNotice("Invitation link replaced. Send the new link and discard any previous link.");
       } else {
         setNotice("Invitation revoked.");
         setRevokeReasons(current => ({ ...current, [invitation.invitation_id]: "" }));
@@ -172,13 +172,13 @@ export default function InvitationAdmin() {
     {error && <div className="reviewer-admin-error" role="alert">{error}</div>}
     {notice && <div className="reviewer-admin-success" role="status">{notice}</div>}
     {oneTimeToken && <section className="invitation-token-panel" aria-live="polite">
-      <div><strong>One-time invitation token</strong><p>{tokenMessage}</p></div>
-      <textarea readOnly rows={3} value={oneTimeToken} aria-label="One-time invitation token"/>
-      <div className="invitation-token-actions"><button type="button" onClick={() => void copyToken()}><Clipboard size={14}/> Copy token</button><button type="button" className="invitation-dismiss" onClick={() => setOneTimeToken("")}>Dismiss token</button></div>
-      <p className="invitation-warning">The token is not stored in the invitation list. Once dismissed, generate a replacement if delivery fails.</p>
+      <div><strong>One-time invitation link</strong><p>{tokenMessage}</p></div>
+      <textarea readOnly rows={3} value={oneTimeToken} aria-label="One-time invitation link"/>
+      <div className="invitation-token-actions"><button type="button" onClick={() => void copyToken()}><Clipboard size={14}/> Copy invitation link</button><button type="button" className="invitation-dismiss" onClick={() => setOneTimeToken("")}>Dismiss token</button></div>
+      <p className="invitation-warning">The link includes a single-use invitation token. Send it only to the invited email address. Once dismissed, generate a replacement if delivery fails.</p>
     </section>}
     <form className="invitation-create-form" onSubmit={event => void createInvitation(event)} aria-busy={creating}>
-      <div className="invitation-form-heading"><div><h2>Create invitation</h2><p>Send the token through your approved delivery channel.</p></div><Send size={18}/></div>
+      <div className="invitation-form-heading"><div><h2>Create invitation</h2><p>Create a secure link and send it to the invited person through your approved email channel.</p></div><Send size={18}/></div>
       <label>Email address<input type="email" required minLength={5} maxLength={320} value={email} onChange={event => setEmail(event.target.value)} placeholder="reviewer@example.org"/></label>
       <fieldset><legend>Assigned roles</legend>
         <label><input type="checkbox" checked={roles.includes("artifact_reviewer")} onChange={event => setRoles(current => event.target.checked ? [...current.filter(role => role !== "artifact_reviewer"), "artifact_reviewer"] : current.filter(role => role !== "artifact_reviewer"))}/> Artifact reviewer</label>
