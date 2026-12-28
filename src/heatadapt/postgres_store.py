@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 logger = logging.getLogger(__name__)
 
 
-def _connect() -> psycopg.Connection:
+def _connect() -> psycopg.Connection[dict[str, Any]]:
     url = os.environ.get("DATABASE_URL")
     if not url:
         raise RuntimeError("DATABASE_URL is not configured")
