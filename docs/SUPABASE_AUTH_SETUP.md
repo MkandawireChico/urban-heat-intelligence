@@ -86,3 +86,40 @@ Operational limits:
 - Role updates are performed through Supabase Auth Admin and require the service-role credential. If the credential is absent or rejected, administration fails closed.
 - Role changes are reflected in newly verified API requests. A browser session should sign out and sign in again to refresh the role display.
 - No existing account has been granted `platform_admin`, `artifact_reviewer` or `artifact_approver` by this code change.
+
+
+## Public workspace, protected actions and account onboarding
+
+The public-facing research workspace remains accessible without signing in. Public pages expose approved public information and methodology. Planning operations, evidence decisions, uploads, review actions and administration require an authenticated account and server-side role checks. The frontend route guard is not the security boundary; the API independently verifies the Supabase user and role.
+
+### Password recovery
+
+- The sign-in panel links to `/account/recovery`.
+- The request page calls `supabase.auth.resetPasswordForEmail` with a redirect to `/account/reset-password`.
+- The reset page accepts only a Supabase `PASSWORD_RECOVERY` session and calls `supabase.auth.updateUser({ password })`.
+- After the password update, the user is signed out and returns to normal email/password sign-in.
+- Passwords must contain at least 12 characters in the application form.
+
+### Invitation acceptance
+
+- An administrator creates a time-limited invitation restricted to artifact reviewer and/or artifact approver roles.
+- The administrator copies the one-time invitation URL and sends it to the invited person's email address through an approved channel.
+- The invitee opens `/account/accept-invitation`, enters the invited email and chooses a password.
+- Supabase sends its email-confirmation message. The redirect returns to the invitation page with the one-time invitation token.
+- The invitee signs in after confirming the email and accepts the invitation. The API checks the confirmed email against the invitation and applies only the roles recorded in the invitation.
+- Creating a Supabase account alone does not grant protected workspace permissions.
+
+The current invitation workflow creates a shareable link but does not send the initial invitation email automatically. The link must be delivered by the administrator. Automated invitation delivery requires a configured email provider and server-side administrative credentials. Do not expose the Supabase service-role credential in the frontend.
+
+### Supabase URL configuration
+
+Set the production Site URL to the stable public application URL. Add the following production redirect patterns to the Supabase Auth URL allow list, replacing the hostname if the canonical production domain changes:
+
+- `https://urban-heat-intelligence-psi.vercel.app/**`
+
+The application uses these redirect destinations on the same allowed origin:
+
+- `/account/reset-password` for password recovery.
+- `/account/accept-invitation?invitation_token=...` for invitation email confirmation.
+
+Configure an SMTP provider for reliable production delivery. Supabase's built-in email service has restrictive sending limits and is intended for evaluation rather than sustained multi-user operation.
