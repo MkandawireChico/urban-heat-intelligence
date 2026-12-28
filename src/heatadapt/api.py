@@ -11,7 +11,6 @@ import base64
 import csv
 import gzip
 import hashlib
-import ijson
 import io
 import json
 import math
@@ -30,13 +29,14 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
 
+import ijson
 from fastapi import FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from shapely import set_precision as shapely_set_precision
-from shapely.geometry import mapping as shapely_mapping, shape as shapely_shape
-
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
+from shapely import set_precision as shapely_set_precision
+from shapely.geometry import mapping as shapely_mapping
+from shapely.geometry import shape as shapely_shape
 
 from heatadapt.admin_governance_store import (
     AdminGovernanceConflict,
@@ -2644,7 +2644,7 @@ def _read_osm_context_extract(path: Path) -> tuple[dict[str, Any], str]:
             cause: BaseException | None = error
             while cause is not None:
                 if isinstance(cause, _OSMContextExtractTooLarge):
-                    raise cause
+                    raise cause from error
                 cause = cause.__cause__ or cause.__context__
             raise ValueError("OSM extract is not valid streaming GeoJSON") from error
 
