@@ -152,7 +152,7 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       .then(async response => {
         if (!response.ok) {
           const detail = response.status === 503
-            ? "Landsat screening is withheld because available scenes do not meet the citywide spatial-coverage requirement. Heat values are unavailable; population, vegetation and land-cover layers remain separate context indicators."
+            ? "Landsat screening is withheld. The five selected scenes provide only 0.360% raw ST_B10 support and 0.138% post-QA support across Blantyre. The ST_EMIS mask matches the missing thermal support, consistent with the documented ASTER GED emissivity gap. Heat values and population-weighted LST are unavailable; Sentinel-3 at about 1 km is broad, review-required context only."
             : response.status === 409
               ? "The report uses a different boundary version and has been withheld."
               : response.status === 422
