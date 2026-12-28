@@ -253,6 +253,7 @@ def main() -> int:
         })
 
     raw_union = np.logical_or.reduce(raw_masks)
+    raw_common = np.logical_and.reduce(raw_masks)
     processed_union = np.logical_or.reduce(processed_masks)
     processed_common = np.logical_and.reduce(processed_masks)
     footprint_union = np.logical_or.reduce(footprint_masks)
@@ -267,11 +268,13 @@ def main() -> int:
         "footprint_union_pixels": count_in_study(footprint_union),
         "footprint_common_pixels": count_in_study(footprint_common),
         "raw_st_union_pixels": count_in_study(raw_union),
+        "raw_st_common_pixels": count_in_study(raw_common),
         "post_qa_union_pixels": count_in_study(processed_union),
         "post_qa_common_pixels": count_in_study(processed_common),
         "footprint_union_coverage_fraction": fraction(count_in_study(footprint_union), study_pixel_count),
         "footprint_common_coverage_fraction": fraction(count_in_study(footprint_common), study_pixel_count),
         "raw_st_union_coverage_fraction": fraction(count_in_study(raw_union), study_pixel_count),
+        "raw_st_common_coverage_fraction": fraction(count_in_study(raw_common), study_pixel_count),
         "post_qa_union_coverage_fraction": fraction(count_in_study(processed_union), study_pixel_count),
         "post_qa_common_coverage_fraction": fraction(count_in_study(processed_common), study_pixel_count),
     }
@@ -292,6 +295,8 @@ def main() -> int:
             row[f"{scene_id}_footprint_fraction"] = fraction(footprint_count, total)
             row[f"{scene_id}_raw_st_valid_fraction"] = fraction(raw_count, total)
             row[f"{scene_id}_post_qa_valid_fraction"] = fraction(valid_count, total)
+        row["raw_st_union_valid_fraction"] = fraction(int((raw_union & area_mask).sum()), total)
+        row["raw_st_common_valid_fraction"] = fraction(int((raw_common & area_mask).sum()), total)
         row["post_qa_union_valid_fraction"] = fraction(int((processed_union & area_mask).sum()), total)
         row["post_qa_common_valid_fraction"] = fraction(int((processed_common & area_mask).sum()), total)
         area_rows.append(row)
