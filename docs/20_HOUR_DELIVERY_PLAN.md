@@ -1,0 +1,328 @@
+# Urban Heat Intelligence: 20-Hour Completion Plan
+
+**Status date:** 28 December 2026  
+**Study area:** Blantyre, Malawi  
+**Plan branch:** `delivery/20-hour-completion`  
+**Baseline branch:** `redesign/blue-interface-foundation`  
+**Baseline commit:** `2635946aa824a06eb45b71acb18aafb2df0a51dd`  
+**Execution budget:** 20 hours  
+**Plan owner:** ChatGPT, with the repository owner retaining approval of paid, destructive or externally consequential actions.
+
+> This is the active delivery plan. It replaces the older phase sequence as the execution authority for the next 20 hours. The audit below was completed before this plan was written. Status labels distinguish code present, local tests passed, production behaviour observed and scientific approval. Those are not interchangeable.
+
+## 1. Delivery objective
+
+Deliver a complete, stable, portfolio-grade demonstration release of Urban Heat Intelligence for Blantyre. The product must show a coherent evidence-to-planning workflow using the real datasets already acquired, explain their limitations, support transparent adaptation scenario exploration, and work reliably in the deployed application.
+
+The release must stand out through the quality of its evidence handling, spatial reasoning, provenance, decision logic, interface and documentation. It must not manufacture scientific certainty to make the application look complete.
+
+### What "complete in 20 hours" means
+
+At the end of this time-box, a reviewer should be able to:
+
+1. Open the production application and understand the purpose, study geography and current evidence state.
+2. Inspect available thermal observations without confusing coarse Sentinel-3 LST with neighbourhood-scale Landsat measurements.
+3. Explore population, vegetation, land-cover and OSM context with visible spatial support, dates, units and limitations.
+4. Inspect all 26 provisional planning areas without mistaking them for confirmed NSO census wards.
+5. Use the adaptation, scenario and equity workspaces with assumptions clearly identified as user-supplied rather than observed outcomes.
+6. Inspect source provenance, quality gates and methodology.
+7. Complete the supported sign-in and protected-workspace flows without exposing records to unauthorised users.
+8. Export supported data and reports.
+9. Use the application without service crashes, misleading values, dead controls or undocumented failure states.
+10. Reproduce the verified build and test results from the documented instructions.
+
+This is a demonstration and portfolio release, not a claim of policy approval or a validated clinical heat-risk product. Official boundary confirmation, field validation, independent source validation and local stakeholder sign-off require external evidence. They will not be fabricated or silently marked complete.
+
+## 2. Audit of the current implementation
+
+Audit basis:
+- Repository branch `redesign/blue-interface-foundation`, commit `2635946aa824a06eb45b71acb18aafb2df0a51dd`.
+- Current README, project roadmap, methodology, data catalogue, indicator-readiness record, analytical-screening workflow, persistence/security audit, deployment manifest, API and frontend source.
+- User-run local verification on 28 December 2026.
+- Render service events, deployment records and logs.
+- Vercel production deployment records.
+
+### 2.1 Verified implementation and evidence
+
+| Area | What exists | Evidence and current interpretation |
+|---|---|---|
+| Python backend | FastAPI service and substantial geospatial, data-quality, scenario, equity, decision, monitoring and governance modules | 910 tests passed locally in the current virtual environment. This verifies the tested code paths, not every production workflow. |
+| Frontend | React, TypeScript and Vite application with overview, heat, population, area profiles, integrated indicators, adaptation, scenarios, equity, evidence, decisions, monitoring, data, methodology and administration routes | Latest local production build passed TypeScript and Vite. The main JavaScript bundle is approximately 929 kB and triggers Vite's chunk-size warning. |
+| Production frontend | Vercel production deployment | Deployment for commit `2635946aa824a06eb45b71acb18aafb2df0a51dd` is `READY`. The current deployed UI still needs a complete route and interaction check. |
+| Production API | Render FastAPI service | Latest deployment for the same commit is marked `live`. The API smoke test returned HTTP 200 for health, project, datasets, source provenance, data readiness, boundary, integrated dataset, indicator catalogue, indicator review/readiness, WorldCover, vegetation and OSM area indicators. |
+| Analytical screening | Provenance-checked Landsat/WorldPop screening endpoint | HTTP 503 is returned and is an intentional hold. It must stay held while the required Landsat coverage and report gates fail. |
+| Integrated dataset | 26 provisional planning-area records joining WorldPop, Sentinel-2 NDVI, WorldCover and OSM indicators | Production smoke check confirmed 26 records. This is an exploratory cross-source join, not a common temporal baseline or approved comparative model. |
+| Indicator registry | 15 registered indicators | All 15 remain `review_required`; approved comparisons are zero. No composite score or ranking is authorised by the current readiness record. |
+| Blantyre geometry | 26 World Bank 2018 polygons and a dissolved study extent | Structurally processed and used consistently for exploratory integration. The 26 polygons have not been reconciled to the 23 NSO 2018 census wards or confirmed as current authoritative planning units. |
+| Population | WorldPop Global2 R2025A 2024, approximately 100 m | Integrated estimates total approximately 977,271. Thirteen of 26 planning areas fall below the 95% valid-pixel coverage rule. These are modelled estimates, not census counts. |
+| Vegetation | Sentinel-2 Level-2A NDVI summaries for September and October 2025 | September valid-pixel coverage is 99.46% (25/26 areas meet 95%); October is 99.95% (26/26 meet 95%). These are separate single-scene observations, not a validated seasonal trend or cooling measurement. |
+| Land cover | ESA WorldCover 2021 v200 | Current zonal output reports 100% valid classified-pixel coverage. This is coverage of classified pixels, not local thematic accuracy or current ground truth. |
+| OSM indicators | Dated OSM extract acquired 26 December 2026; 198,545 features processed | 26-area indicators exist. Completeness and positional quality remain unknown. Mapped absence is not real-world absence. |
+| OSM geometry overlay | Optional GeoJSON overlay endpoint and frontend selector | The endpoint failed the production smoke test with HTTP 502. Its reader allows up to 512 MiB uncompressed input, equal to the Render instance's 512 MiB memory limit, then parses and validates the full object in memory. This is a high-risk memory path. |
+| Sentinel-3 thermal context | 11 Sentinel-3 SLSTR daytime observations from 1 September to 29 October 2025 | Static artifact contains summaries for all 26 planning areas and 1,402 valid pixel observations. Nominal resolution is approximately 1 km. The artifact is `review_required`; it is broad morning surface-temperature context, not 30 m neighbourhood evidence or daily maximum heat. |
+| Landsat thermal evidence | Five Landsat 8/9 L2SP scenes downloaded for 14 September to 1 November 2025 | Local alignment diagnostics report 0.307% common valid coverage across all five scenes and 0.341% coverage in at least one scene. Only 806 pixels were valid in all five scenes and 896 in at least one, from 262,646 study-area pixels. This does not support a citywide Landsat LST layer. No approved Landsat composite is published. |
+| ASTER GED | Native-grid thermal reference assessed | Earlier native-grid coverage was approximately 0.228%; this does not provide a citywide thermal replacement. |
+| Decision and planning workflows | Scenario, equity, decision, monitoring, evidence and intervention workspaces exist | Planning API paths are protected by Supabase session verification middleware. Runtime, persistence and role-boundary tests still need current production verification. |
+| Persistence | PostgreSQL primitives plus SQLite fallback paths | PostgreSQL application writes require `UHI_ENABLE_PERSISTENCE=true`. Decision and monitoring code still has SQLite paths; monitoring support records also have SQLite storage. The previous audit reports no persistent Render disk and no production enablement flag. Recheck current configuration before any change. |
+| Deployment data | Checksum-pinned bundle from private Supabase Storage | Render logs show the bundle is fetched, installed and verified at startup. Repeated restarts repeat this work. |
+| Production API smoke | Read-only smoke script | The user's run stopped at OSM geometry HTTP 502 before the CSV endpoint checks. The CSV routes therefore were not verified by that run. The smoke script currently requests the full optional OSM geometry during every core smoke run. |
+
+### 2.2 What is not done
+
+These are real delivery gaps, not optional polish:
+
+1. **Thermal evidence is not yet fit for the intended spatial detail.** Landsat valid coverage is 0.341% in at least one scene and 0.307% common across all five. The 0.990 target mentioned in the project discussion is not defined in the current repository as a named metric, threshold, denominator or acceptance rule. Its exact meaning must be reconstructed before judging success.
+2. **There is no approved citywide Landsat composite.** The current analytical screening endpoint correctly remains held.
+3. **Sentinel-3 is not a substitute for Landsat neighbourhood analysis.** Its approximately 1 km resolution and 11 morning observations support broad thermal context only. The methodology document does not yet fully describe this newly added Sentinel-3 artifact.
+4. **Population support is uneven.** Thirteen planning areas fall below the 95% valid-pixel coverage rule. Those values need visible area-level support warnings and sensitivity treatment.
+5. **The study geography is provisional.** The 26 source polygons do not match the 23 NSO 2018 census wards. No official ward crosswalk exists in the repository.
+6. **Indicator approval is incomplete.** All 15 indicators remain review-required and no comparisons are approved. A composite vulnerability score, heat-risk ranking or priority ranking must not be introduced to make the product appear finished.
+7. **Source metadata is inconsistent across documents.** The roadmap is dated 20 December and names an older branch. The methodology omits Sentinel-3. Some catalogue statuses describe discovery rather than the acquired/processed state. The persistence audit contains older authentication statements that must be reconciled with the current Supabase auth middleware.
+8. **The production API is unstable under the current memory limit.** Render events explicitly record repeated OOM kills at 512 MiB on 28 December. The captured request logs do not identify the exact request that caused each kill. The OSM full-geometry reader is the leading code-level risk, but the exact causal request still needs controlled reproduction.
+9. **The OSM geometry smoke check is too expensive for a core health check.** A map overlay is optional. It must not be allowed to take down the core API or make all release checks fail.
+10. **Production CSV routes were not reached by the failed smoke run.** They need separate verification after the API is stable.
+11. **The latest deployed frontend has not had a complete production browser acceptance run.** An older local integrated-workspace demonstration exists, but it is not evidence for every current route.
+12. **Persistence must be verified per workflow.** A healthy database connection does not prove decisions, monitoring plans, alert reviews, imports and evidence records all persist in PostgreSQL. Do not enable PostgreSQL writes until the actual storage paths and authentication gates are tested.
+13. **The Render administrator bootstrap logged a deferred `RuntimeError` at startup.** The cause and effect on administrator setup must be checked.
+14. **Performance and accessibility work is incomplete.** The main JavaScript bundle exceeds the 500 kB warning threshold. Older demo notes identify missing automated WCAG and full screen-reader verification.
+
+## 3. Product scope for the 20-hour release
+
+### Included
+
+- Blantyre as the single study area.
+- The existing 26 provisional planning areas, clearly labelled as such.
+- Real acquired data only: WorldPop, Sentinel-2, WorldCover, OSM, Sentinel-3 and any Landsat scenes that pass the renewed QA gate.
+- A separate thermal evidence presentation for Sentinel-3 coarse morning LST and Landsat high-resolution evidence.
+- Spatial support, source date, resolution, missingness and review state alongside every indicator.
+- Existing scenario, equity, feasibility and governance tools, with user assumptions clearly separated from observed data.
+- Working core navigation, map selection, filters, source details, retry/error states and supported exports.
+- Supabase-authenticated protected planning routes.
+- Stable production API and frontend deployment.
+- Reproducibility, methods, limitations and release documentation.
+
+### Explicitly excluded from this release
+
+- Claiming the 26 source polygons are the 23 NSO wards.
+- Publishing official ward rankings or a composite heat-risk/vulnerability score.
+- Describing Sentinel-3 1 km observations as 30 m neighbourhood heat.
+- Treating Landsat 0.341% coverage as a usable citywide thermal map.
+- Claiming personal exposure, indoor temperature, clinical heat risk, causal cooling effects or intervention impact.
+- Treating OSM as a complete infrastructure inventory.
+- Treating WorldPop estimates as census counts.
+- Using synthetic values as observed Blantyre evidence.
+- Claiming policy readiness without local technical and stakeholder review.
+- Enabling operational decision writes if the complete persistence and authorisation path is not durable and verified.
+
+## 4. Twenty-hour execution sequence
+
+The audit is complete. The following six work packages consume the 20-hour execution budget. Work proceeds in this order. A later package does not bypass a failed scientific or security gate.
+
+### Work package 1: Recover and qualify thermal evidence — 4 hours
+
+**Objective:** establish whether the Landsat coverage failure is caused by acquisition, QA, grid alignment, clipping or an incorrect coverage calculation. Decide which thermal evidence is fit for the release.
+
+Actions:
+1. Find the original definition and calculation behind the discussed 0.990 target. Record whether it refers to a fraction, percentage, common-scene support, union support, per-scene support or another measure. Do not infer the unit.
+2. Reproduce the 0.307% and 0.341% diagnostics from the exact local raster outputs and sidecars.
+3. Inspect the five selected scenes independently: native and processed CRS, affine transform, raster dimensions, bounds, footprint overlap, NoData, QA_PIXEL, QA_RADSAT, ST_QA, cloud/shadow masks and valid-pixel counts.
+4. Compare scene footprints against the dissolved study extent and the exact planning-area geometry. Check whether the raster grid, AOI rasterisation or mask application explains the unexpectedly small support.
+5. Review the selection window and query additional seasonally appropriate Landsat 8/9 L2SP scenes only where the same processing and QA rules can be applied consistently.
+6. Recompute per-scene, union and common coverage. Preserve observation-count rasters and per-area coverage.
+7. Do not lower the valid-pixel or uncertainty thresholds merely to publish a composite.
+8. If adequate Landsat support cannot be established inside this time-box, retain the Landsat publication hold and make Sentinel-3 the explicitly coarse thermal-context layer. Do not manufacture a 30 m heat surface.
+
+**Deliverables:** reproducible coverage diagnostic, scene decision table, updated thermal provenance, and a clear publish/hold decision.
+
+**Exit gate:** the 0.990 metric is defined; all published thermal values have verified spatial support; Landsat remains withheld unless its own QA and coverage gates pass.
+
+### Work package 2: Reconcile data catalogue, provenance and scientific documentation — 2 hours
+
+**Objective:** make the repository, API, interface and research documentation describe the same evidence.
+
+Actions:
+1. Update the data catalogue and source-provenance records to distinguish discovered, downloaded, processed, screened, reviewed and approved states.
+2. Record the Sentinel-3 artifact checksum separately from the source-scene checksums. Do not put an artifact checksum in a field whose meaning is source-product checksum.
+3. Add the Sentinel-3 processing baseline, 11 acquisition identifiers, observation dates, nominal 1 km resolution, 1,402 valid pixel observations and limitations to the methodology.
+4. Record Landsat's actual coverage and held status. Do not describe the five scenes as a citywide composite.
+5. Record WorldPop coverage variation, Sentinel-2 single-scene dates, WorldCover reference year and OSM snapshot date/completeness state.
+6. Reconcile the old project roadmap, persistence audit and final demonstration notes with the current branch and current implementation.
+7. Keep the 26-area geography and 23-ward mismatch explicit in every relevant document and label.
+
+**Deliverables:** current data catalogue, source-provenance record, methodology reference and project status documentation.
+
+**Exit gate:** the same source dates, coverage values, geographic labels and review states appear in the API, UI and documentation.
+
+### Work package 3: Stabilise the API and constrained Render service — 3 hours
+
+**Objective:** stop optional spatial work from destabilising core application requests.
+
+Actions:
+1. Inspect the deployment bundle size and OSM extract's compressed and uncompressed sizes.
+2. Reproduce the OSM endpoint under a memory budget representative of the Render instance.
+3. Replace full-document loading with a bounded, safe approach. Preferred order: publish a pre-generalised map derivative; otherwise return a controlled, documented unavailable response and keep the optional overlay disabled. Never allow a request to consume the instance's entire memory limit.
+4. Set an OSM payload limit materially below the service memory limit, with a graceful HTTP response before JSON materialisation. A 512 MiB application limit on a 512 MiB instance is not acceptable.
+5. Remove the full optional OSM geometry fetch from the default production smoke path. Test it separately and only when the optional overlay is enabled.
+6. Keep OSM area indicators and CSV independent from the geometry overlay.
+7. Inspect startup bundle provisioning and the administrator-bootstrap RuntimeError. Reduce repeated startup work only where it can be done without weakening checksum verification.
+8. Verify core API JSON and CSV endpoints, including the held analytical-screening response.
+
+**Deliverables:** safe OSM overlay behaviour, corrected smoke-test separation, startup diagnosis and complete API smoke report.
+
+**Exit gate:** core API smoke passes without OOM or restart; optional OSM geometry either returns a bounded valid FeatureCollection or a deliberate documented unavailable response.
+
+### Work package 4: Finish the evidence-led frontend — 4 hours
+
+**Objective:** make the deployed application coherent, complete and credible.
+
+Actions:
+1. Inspect every production route at desktop, tablet and mobile widths.
+2. Make the overview distinguish available contextual evidence from held Landsat screening. Do not imply a published analytical screening report exists when the API returns 503.
+3. Present Sentinel-3 as approximately 1 km morning LST context, with the 11-scene period, valid-observation support, review-required status and limitations visible beside the map or table.
+4. Keep the Landsat map and statistics withheld while coverage is insufficient. Show the reason and the next evidence requirement.
+5. Present WorldPop values with area-level support warnings. Preserve null values and never convert missing pixels to zero.
+6. Present Sentinel-2 NDVI as separate September and October observations, not a trend or cooling estimate.
+7. Present WorldCover as 2021 mapped composition, not current validated ground truth.
+8. Present OSM as mapped context with unknown completeness. If the geometry overlay is disabled for memory safety, retain the area-indicator table and explain the limitation.
+9. Keep provisional area names from being presented as confirmed administrative ward identities.
+10. Test the adaptation, scenario and equity workspaces. Clearly mark user-entered costs, weights, denominators and benefit assumptions.
+11. Test sign-in, sign-out, protected routes, reviewer/admin navigation, empty states, retries and permission failures.
+12. Remove or implement inert controls. Keep the established light-blue and neutral visual system. Improve route splitting if it reduces the initial bundle without destabilising the application.
+
+**Deliverables:** completed core user journeys, clear data-status states, responsive interface and updated screenshots or walkthrough evidence.
+
+**Exit gate:** all visible controls have a defined working behaviour; no unsupported metric or administrative label appears; core routes work at desktop, tablet and mobile widths.
+
+### Work package 5: Verify governance, authentication and persistence — 3 hours
+
+**Objective:** ensure protected workflows do not create a false impression of durable or authorised records.
+
+Actions:
+1. Inspect current Render environment-variable names and service configuration without printing secret values.
+2. Verify Supabase Auth middleware covers equity, scenarios, decisions, monitoring plans, imports, alerts, evidence and intervention write routes.
+3. Test unauthenticated, authenticated non-admin, reviewer, approver and platform-admin access where those roles apply.
+4. Verify the administrator bootstrap failure and ensure the account recovery path is usable.
+5. Trace each write workflow to its actual store. Distinguish PostgreSQL-backed core records from SQLite-backed monitoring support records and file storage.
+6. Do not enable `UHI_ENABLE_PERSISTENCE` until every workflow that depends on persistence has a compatible durable path and the auth tests pass.
+7. If complete durable persistence cannot be verified within the time-box, keep operational writes disabled or explicitly demo-only. Do not store real municipal decisions, personal information or irreplaceable evidence in ephemeral storage.
+8. Test version conflicts, audit-history verification and restart durability for any workflow retained as operational.
+
+**Deliverables:** route/role matrix, storage inventory, persistence decision, and verified protected-workflow test report.
+
+**Exit gate:** no unauthorised planning writes; no real operational records in ephemeral storage; every enabled write workflow has a verified durable store and audit history.
+
+### Work package 6: Full verification, release and handover — 4 hours
+
+**Objective:** prove the release works and document exactly what it does and does not establish.
+
+Actions:
+1. Run the full Python test suite after all code changes.
+2. Run targeted Ruff checks and resolve new lint issues. Record any pre-existing type-check backlog separately rather than hiding it.
+3. Run the frontend typecheck and production build.
+4. Run the revised production API smoke suite. Verify all JSON endpoints and all CSV exports.
+5. Verify the analytical-screening hold remains correct if Landsat evidence still fails.
+6. Verify OSM optional-overlay behaviour does not restart Render.
+7. Verify Vercel's production deployment is READY on the intended commit.
+8. Verify Render remains available without OOM/restart during the acceptance window.
+9. Exercise the production UI: overview, thermal evidence, population, integrated indicators, map selection, filters, exports, scenarios, equity, evidence and protected planning workflows.
+10. Check desktop, tablet and mobile layout, keyboard operation, colour contrast and browser console/network errors.
+11. Update README, methodology, data catalogue, API, deployment runbook, project status and release notes.
+12. Record the final commit, deployment identifiers, test outputs, accepted limitations and any deferred blockers.
+
+**Deliverables:** passing test/build/smoke evidence, production acceptance report, reproducibility instructions, current project documentation and a portfolio demonstration walkthrough.
+
+**Exit gate:** all critical release checks pass; any remaining limitations are visible, bounded and documented; no scientific or security gate is bypassed.
+
+## 5. Release acceptance checklist
+
+The 20-hour release is complete only when each applicable item has evidence.
+
+### Scientific and data integrity
+- [ ] The 0.990 target is defined with units and denominator.
+- [ ] Landsat coverage is independently reproduced and its publish/hold decision documented.
+- [ ] Sentinel-3 is labelled approximately 1 km and morning-only.
+- [ ] No Sentinel-3 value is represented as neighbourhood-scale 30 m evidence.
+- [ ] All 26 areas remain provisional planning areas.
+- [ ] WorldPop missing support is visible; no missing value is converted to zero.
+- [ ] NDVI, WorldCover and OSM retain their source-specific dates and limitations.
+- [ ] All indicators remain review-required unless a real evidence review supports a status change.
+- [ ] No unsupported heat-risk, vulnerability, equity or intervention ranking is published.
+
+### Application and API
+- [ ] Vercel production deployment is READY.
+- [ ] Render API stays live without OOM/restart during the acceptance window.
+- [ ] Core JSON endpoints pass.
+- [ ] CSV endpoints pass.
+- [ ] The expected 503 hold for analytical screening is handled clearly by the UI.
+- [ ] OSM geometry cannot exhaust the Render memory limit.
+- [ ] All main routes and visible controls have been exercised.
+- [ ] Desktop, tablet and mobile layouts have been checked.
+
+### Security and persistence
+- [ ] Protected planning endpoints reject unauthenticated requests.
+- [ ] Role-specific administration routes reject unauthorised users.
+- [ ] No production write path silently falls back to ephemeral SQLite.
+- [ ] Any enabled persistent workflow survives redeploy/restart and retains a verifiable audit history.
+- [ ] Real operational records are not accepted by a workflow whose durability is unproven.
+
+### Reproducibility and handover
+- [ ] Python tests pass.
+- [ ] Frontend typecheck and production build pass.
+- [ ] Production API smoke checks pass.
+- [ ] Data sources, versions, dates, checksums and limitations are documented.
+- [ ] README and methodology match the deployed product.
+- [ ] A second analyst has sufficient instructions to reproduce the supported outputs.
+
+## 6. Deferred items that are not failures of this release
+
+These remain research or external-validation work after the 20-hour demonstration release:
+
+- Authoritative current Blantyre city and planning-ward GIS confirmation.
+- A defensible crosswalk between the 26 World Bank source polygons and the 23 NSO 2018 census wards.
+- Independent population validation and resolution of the 13 low-support planning areas.
+- Field or reference-station validation of satellite surface temperature.
+- Multi-season and multi-year thermal analysis with adequate spatial coverage.
+- Local ground-reference validation of WorldCover and OSM completeness.
+- Local technical and community review of intervention feasibility, costs and distributional impacts.
+- Scientific approval of indicator comparisons and any future composite scores.
+- Claims about air temperature, personal exposure, clinical risk, causal cooling or health outcomes.
+- Full WCAG conformance and formal user-acceptance review with external stakeholders.
+
+These items must remain visible in the final handover. The project must not imply they were completed by software implementation alone.
+
+## 7. Execution rules
+
+1. Work from `delivery/20-hour-completion`. Do not switch the production branch or overwrite the user's local runtime data.
+2. Keep commits focused and reversible. Do not delete untracked local files or user data.
+3. Do not make paid infrastructure changes, delete resources, alter unrelated Supabase projects or expose secrets.
+4. Do not change scientific thresholds merely to make a test pass.
+5. Do not add another dataset unless it materially improves the evidence and its provenance and processing can be verified within the time budget.
+6. Do not add new modules while an existing core workflow is broken.
+7. Update this plan's execution log and acceptance checklist as each work package closes.
+8. If a work package hits an external dependency, implement the safest honest fallback and record the dependency. Do not pretend the dependency was resolved.
+9. Reserve the final four hours for verification and handover. Do not spend the release window on optional redesign after the freeze.
+10. The assistant performs repository, code, documentation and connected deployment work directly wherever the available access permits. Any action requiring local-only files, a private account approval or paid service change must be identified precisely rather than disguised as completed work.
+
+## 8. Execution log
+
+| Work package | Budget | Status | Evidence / commit |
+|---|---:|---|---|
+| Audit and baseline | Completed before the 20-hour execution budget | Complete | Repository and deployment audit recorded in this document |
+| 1. Thermal evidence | 4 h | Not started | |
+| 2. Data and provenance | 2 h | Not started | |
+| 3. API and Render stability | 3 h | Not started | |
+| 4. Frontend completion | 4 h | Not started | |
+| 5. Governance and persistence | 3 h | Not started | |
+| 6. Verification and handover | 4 h | Not started | |
+
+**Total execution budget: 20 hours.**
+
+## 9. Final go/no-go rule
+
+At the end of the 20-hour budget:
+
+- **GO for portfolio demonstration** only if the application is stable, the core user journeys work, data labels and provenance are accurate, and all critical tests pass.
+- **NO-GO for public operational use** if persistence, access control, scientific validation or production stability remains unverified.
+- **NO-GO for scientific heat-risk claims** unless the thermal, geographic and validation requirements are independently satisfied.
+
+A technically complete demonstration is a meaningful deliverable. It is not a licence to overstate the evidence.
