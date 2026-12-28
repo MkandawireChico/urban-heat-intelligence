@@ -164,4 +164,38 @@ Interpretation:
 Remaining in this phase:
 - The Landsat diagnostic is still processing scenes.
 - Production API smoke is still running. The newest run uses the safe default which skips optional OSM geometry and continues with CSV checks.
-- The 20:44Z production restart was a new deployment/restart event associated with the production service's normal deploy cycle, not an OOM failure. No new OOM event has been recorded after the earlier 19:46Z failure in the event page checked at this stage.
+- A new production instance started at 20:44Z and served health and core API requests. The event feed checked at this stage showed no newer OOM event than 19:46Z. The restart cause was not attributed.
+
+## Entry 008. Complete first Landsat support diagnostic
+
+Status: Diagnostic complete; root-cause investigation continues
+
+Remote workflow:
+- Provisioned the pinned study boundary and planning-area files.
+- Downloaded and processed all five selected Landsat scenes.
+- Produced the scene-quality report, pipeline run report, study-area diagnostic, scene CSV and planning-area CSV.
+- Uploaded artifact `blantyre-landsat-coverage-audit`, GitHub artifact ID `18084553872`.
+
+Measured results:
+- The 30 m study grid contains 262,667 cells.
+- The STAC geometry footprint union and common coverage are both 100%.
+- Raw ST_B10 support union is 946 cells, or 0.360%.
+- Post-QA valid support union is 362 cells, or 0.138%.
+- Post-QA common support across all five scenes is zero cells.
+- Only three of the 26 planning areas have any post-QA valid support in the union. The strongest area-level union fraction is 1.320% in Mzedi Ward; Mapanga is 0.394%; Bangwe is 0.096%.
+- Per-scene post-QA support fractions of the study area range from 0% to 0.089%.
+- The scene-quality report marks all five scenes `held_for_grid_alignment`; exact grid compatibility is false.
+- All five scenes downloaded and processed, with zero download/processing failures. This does not mean they passed the analytical quality gate.
+
+Interpretation:
+- The catalogue footprint is not the problem by itself. It reports nominal scene geometry, not valid ST_B10 pixels.
+- The very low raw support exists before the post-QA processing mask is applied. Relaxing cloud or uncertainty thresholds will not resolve this raw-support gap.
+- The raster source bounds overlap the study-area bounds, but the raster masks contain very few valid pixels inside the study boundary. The next diagnostic must locate the valid-pixel footprint in each full source raster and inspect the original scene metadata and MTL georeferencing.
+- The exact-grid hold is a separate issue. The five source transforms differ, so any composite would require a documented alignment step and independent review. No composite is approved.
+
+Follow-up instrumentation added:
+- The audit now records the total valid source pixels and their bounding box in source-raster coordinates, in addition to the study-area intersection.
+- The workflow artifact now includes each downloaded `scene_metadata.json` and `mtl.json` so the source projection and scene metadata can be checked without rerunning downloads manually.
+- A new remote diagnostic run is triggered by the workflow change. Its results are pending.
+
+No analytical thresholds were lowered, and no Landsat product was published.
