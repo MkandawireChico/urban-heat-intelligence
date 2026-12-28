@@ -193,3 +193,25 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
   const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(hasHorizontalOverflow).toBe(false);
 });
+
+test("OSM road overlay loads only after the user selects it", async ({ page }) => {
+  let geometryRequests = 0;
+  await page.route("**/api/v1/osm-context-geometry", async route => {
+    geometryRequests += 1;
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "No acquired OSM geometry extract is published" }),
+    });
+  });
+
+  await page.goto("/heat-exposure");
+  const selector = page.getByRole("combobox", {
+    name: "Select OpenStreetMap feature geometry overlay",
+  });
+  await expect(selector).toBeEnabled();
+  expect(geometryRequests).toBe(0);
+  await selector.selectOption("road");
+  await expect.poll(() => geometryRequests).toBe(1);
+  await expect(page.getByText("No acquired OSM geometry extract is published.")).toBeVisible();
+});
