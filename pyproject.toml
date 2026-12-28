@@ -89,5 +89,5 @@ strict = true
 files = ["src/heatadapt"]
 
 [[tool.mypy.overrides]]
-module = ["reportlab.*"]
+module = ["reportlab.*", "shapely.*", "rasterio.*"]
 ignore_missing_imports = true
