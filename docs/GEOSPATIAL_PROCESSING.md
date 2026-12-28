@@ -726,3 +726,38 @@ Average aggregation produces an area-support mean of satellite land-surface temp
 ## Temporal comparison
 
 For two independently prepared season-matched period composites, use the dedicated `heatadapt-compare-lst-periods` command described in [the temporal comparison specification](TEMPORAL_COMPARISON.md). It requires the same calendar months, non-overlapping date windows, identical grids, Celsius satellite-LST measurement tags and observation-count rasters. The comparison-minus-baseline output includes only pixels meeting the analyst-selected minimum observation count in both periods. Same-month matching reduces seasonal mismatch but does not remove interannual weather variability or establish a trend or causal intervention effect.
+
+
+## Blantyre Landsat Collection 2 surface-temperature data gap
+
+A remote, checksum-pinned audit processed the five selected Landsat 8/9 Collection 2 Level-2 scenes for September to November 2025 against the Blantyre study boundary.
+
+Measured on the 30 m diagnostic grid:
+- Study boundary: 262,667 cells.
+- STAC scene-footprint union: 262,667 cells (100% nominal footprint coverage).
+- Raw ST_B10 support union: 946 cells (0.360%).
+- Post-QA ST_B10 support union: 362 cells (0.138%).
+- Post-QA common support across all five scenes: 0 cells.
+- The five selected scenes processed without download or processing failures. Their successful processing does not establish adequate spatial support.
+
+A source-band probe was completed for scene `LC09_L2SP_167071_20250914_02_T1`. Within the Blantyre boundary:
+- ST_B10 valid pixels: 884 (0.3365% of study-area cells).
+- ST_EMIS valid pixels: 884 (0.3365%).
+- ST_EMSD valid pixels: 884 (0.3365%).
+- ST_B10 and ST_EMIS overlap: 884 pixels (100%).
+- ST_B10 pixels without emissivity support: 0.
+- Emissivity pixels without ST_B10 support: 0.
+
+The ST_B10, ST_EMIS and ST_EMSD rasters share the same source grid and the same valid-pixel mask inside the study area. This directly supports an emissivity-support explanation for the missing ST_B10 pixels in the probe scene.
+
+USGS documents that Landsat Collection 2 surface-temperature retrieval uses ASTER GED emissivity and that missing or rejected ASTER GED emissivity values produce missing Landsat ST pixels. The ASTER GED mean-emissivity product is static, so choosing another acquisition date over the same area does not recover pixels where the required emissivity input is absent. See the [USGS explanation of Landsat Collection 2 ST gaps caused by missing ASTER GED](https://www.usgs.gov/landsat-missions/landsat-collection-2-surface-temperature-data-gaps-due-missing-aster-ged) and the [USGS Landsat Collection 2 Surface Temperature overview](https://www.usgs.gov/landsat-missions/landsat-collection-2-surface-temperature).
+
+Decision for Blantyre:
+- Do not publish the five-scene Landsat ST composite as a citywide or planning-area thermal surface.
+- Do not lower cloud, uncertainty or valid-pixel thresholds to manufacture coverage.
+- Do not assume a different date in the same Landsat path/row will solve the static emissivity gap.
+- Retain the diagnostic outputs and source hashes for reproducibility.
+- Use the available Sentinel-3 SLSTR LST observations only as broad thermal context. The current dataset contains 11 daytime observations at approximately 1 km nominal resolution, with 1,402 valid pixel observations across 26 provisional planning areas. The per-area summaries remain review-required and are not neighbourhood-scale 30 m measurements.
+- Keep thermal evidence readiness held. Do not create a heat-risk score or intervention ranking from the current thermal data.
+
+The emissivity probe tested one selected scene. It does not claim that every selected scene has an identical pixel mask, although the five-scene raw-support audit independently confirms the same severe study-area coverage problem across the selected set.
