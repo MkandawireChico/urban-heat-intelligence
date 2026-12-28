@@ -200,7 +200,7 @@ def compile_indicator_profile(
         }
         indicator_values: dict[str, Any] = {}
         for area_id in area_ids:
-            row = source_rows.get(area_id)
+            row: dict[str, Any] | None = source_rows.get(area_id)
             if row is None:
                 status, value, coverage = "missing", None, None
             else:
