@@ -47,11 +47,31 @@ jobs:
       - name: Measure OSM geometry payload without loading it into memory
         run: python scripts/osm_payload_audit.py --output reports/osm_payload_audit/osm_payload_audit.json
 
+      - name: Build and measure the simplified interactive map response
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from heatadapt.api import get_osm_context_extract
+
+          payload = get_osm_context_extract()
+          encoded = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+          output = Path("reports/osm_payload_audit/osm_map_overlay.json")
+          output.parent.mkdir(parents=True, exist_ok=True)
+          output.write_bytes(encoded)
+          print(json.dumps({
+              "feature_count": payload["feature_count"],
+              "response_bytes": len(encoded),
+              "provenance": payload["provenance"],
+              "limitations": payload["limitations"],
+          }, sort_keys=True))
+          PY
+
       - name: Upload OSM payload audit
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: blantyre-osm-payload-audit
-          path: reports/osm_payload_audit/osm_payload_audit.json
+          path: reports/osm_payload_audit/
           if-no-files-found: error
           retention-days: 14
