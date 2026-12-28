@@ -10,6 +10,7 @@ on:
       - "src/heatadapt/landsat_*.py"
       - "src/heatadapt/analysis_grid.py"
       - "data/processed/landsat_scene_selection_2025.json"
+      - ".github/workflows/tests.yml"
   workflow_dispatch:
 
 permissions:
