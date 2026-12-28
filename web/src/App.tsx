@@ -5,6 +5,7 @@ import DatasetRegister from "./DatasetRegister";
 import SourceProvenanceWorkbench from "./SourceProvenanceWorkbench";
 import WardProfiles from "./WardProfiles";
 import SpatialIndicatorsWorkbench from "./SpatialIndicatorsWorkbench";
+import PopulationIndicatorsWorkbench from "./PopulationIndicatorsWorkbench";
 import InterventionLibrary from "./InterventionLibrary";
 import FeasibilityWorkbench from "./FeasibilityWorkbench";
 import ScenarioWorkbench from "./ScenarioWorkbench";
@@ -421,7 +422,7 @@ function WorkspacePage({ path }: { path: string }) {
         <Suspense fallback={<section className="panel integrated-workspace-state">Loading integrated indicators…</section>}>
           <IntegratedIndicatorsWorkspace/>
         </Suspense>
-      ) : path === "/heat-exposure" ? <SpatialIndicatorsWorkbench mode="heat"/> : path === "/population" ? <SpatialIndicatorsWorkbench mode="population"/> : path === "/wards" ? <WardProfiles/> : <section className="panel empty-state-panel"><div className="large-empty-icon"><Icon size={25}/></div><h2>Analysis will be available after data validation</h2><p>This workspace is awaiting validated source data.</p><div className="empty-state-checks"><span><Check size={14}/> Source provenance</span><span><Check size={14}/> Quality checks</span><span><Check size={14}/> Reproducible processing</span></div></section>}
+      ) : path === "/heat-exposure" ? <SpatialIndicatorsWorkbench mode="heat"/> : path === "/population" ? <PopulationIndicatorsWorkbench/> : path === "/wards" ? <WardProfiles/> : <section className="panel empty-state-panel"><div className="large-empty-icon"><Icon size={25}/></div><h2>Analysis will be available after data validation</h2><p>This workspace is awaiting validated source data.</p><div className="empty-state-checks"><span><Check size={14}/> Source provenance</span><span><Check size={14}/> Quality checks</span><span><Check size={14}/> Reproducible processing</span></div></section>}
   </div>;
 }
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
