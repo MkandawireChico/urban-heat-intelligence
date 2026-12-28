@@ -221,7 +221,13 @@ def main() -> int:
         footprint_pixels = int((footprint_mask & study_mask).sum())
         raw_pixels = int((raw_mask & study_mask).sum())
         processed_pixels = int((processed_mask & study_mask).sum())
+        source_metadata_path = args.scene_root / scene_id / "scene_metadata.json"
+        mtl_path = args.scene_root / scene_id / "mtl.json"
+        source_metadata = json.loads(source_metadata_path.read_text(encoding="utf-8"))
+        mtl_metadata = json.loads(mtl_path.read_text(encoding="utf-8"))
         scene_row = {
+            "source_scene_metadata": source_metadata.get("scene", {}),
+            "source_mtl_metadata": mtl_metadata,
             "scene_id": scene_id,
             "acquired_at": scene.get("acquired_at"),
             "cloud_cover_percent": scene.get("cloud_cover_percent"),
@@ -290,6 +296,18 @@ def main() -> int:
         row["post_qa_common_valid_fraction"] = fraction(int((processed_common & area_mask).sum()), total)
         area_rows.append(row)
 
+    raw_support_path = args.output_dir / "landsat_raw_st_support_union.tif"
+    post_qa_support_path = args.output_dir / "landsat_post_qa_support_union.tif"
+    with rasterio.open(grid_path) as grid:
+        mask_profile = grid.profile.copy()
+        mask_profile.update(driver="GTiff", count=1, dtype="uint8", nodata=0, compress="deflate")
+    for output_path, mask in (
+        (raw_support_path, raw_union & study_mask),
+        (post_qa_support_path, processed_union & study_mask),
+    ):
+        with rasterio.open(output_path, "w", **mask_profile) as destination:
+            destination.write(mask.astype(np.uint8), 1)
+
     report = {
         "record_type": "landsat_study_area_coverage_diagnostic",
         "status": "diagnostic_complete_not_scientific_approval",
@@ -301,6 +319,10 @@ def main() -> int:
         "target_grid": target_grid,
         "grid_template_report": grid_report,
         "overall": overall,
+        "diagnostic_rasters": {
+            "raw_st_support_union": raw_support_path.name,
+            "post_qa_support_union": post_qa_support_path.name,
+        },
         "scenes": scene_rows,
         "planning_areas": area_rows,
         "limitations": [
