@@ -308,3 +308,19 @@ Correction:
 - The probe compares all three masks on the same study-area grid.
 
 The earlier queued diagnostic runs still contain the incorrect invocation and may fail at the probe step. The newest workflow commit contains the correction. This was caught by static interface inspection before accepting any probe result.
+
+## Entry 014. Correct the probe download destination
+
+Status: Workflow corrected; verification pending
+
+A second interface review found that `download_landsat_scene_assets()` appends the scene ID to the supplied output root. The first workflow draft supplied a path that already included the scene ID, which would have placed the emissivity files one directory deeper than the probe expected.
+
+Correction:
+- The workflow now supplies the parent `data/raw/landsat_emissivity_probe` directory to the downloader.
+- The existing ST_B10 symlink and the downloaded emissivity files now share the exact scene-specific directory expected by the probe.
+- The primary Landsat scene directory remains unchanged.
+
+Commit:
+- `6be787ea3a1e0b55f5bee88413541bd6bfbca314` Correct Landsat emissivity probe output directory.
+
+The earlier queued workflow runs use the earlier directory setting and are not accepted as probe evidence. The latest run must complete successfully before the comparison is interpreted.
