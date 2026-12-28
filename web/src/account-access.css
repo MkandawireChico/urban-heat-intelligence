@@ -47,3 +47,11 @@
   color: #276da8;
   font-weight: 600;
 }
+
+.account-access-divider {
+  border-top: 1px solid #dce6f0;
+  padding-top: 18px;
+  color: #61758a;
+  font-size: .9rem;
+  font-weight: 600;
+}
