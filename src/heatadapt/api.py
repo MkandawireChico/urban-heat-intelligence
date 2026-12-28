@@ -2871,22 +2871,6 @@ app = FastAPI(
 
 
 @app.on_event("startup")
-def provision_configured_deployment_data() -> None:
-    """Install the checksum-pinned private data bundle when configured.
-
-    Render's service-level start command can override render.yaml. Keeping
-    provisioning in the application startup lifecycle ensures the API never
-    starts serving requests before its configured data bundle is installed.
-    Local development and tests remain unchanged when no bundle digest is set.
-    """
-    if not os.getenv("HEATADAPT_DATA_BUNDLE_SHA256", "").strip():
-        return
-    from heatadapt.deployment_data import fetch_and_install
-
-    fetch_and_install()
-
-
-@app.on_event("startup")
 def bootstrap_configured_first_platform_admin() -> None:
     """Run an explicitly configured, one-time first-admin bootstrap on the API server.
 
