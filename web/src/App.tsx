@@ -58,9 +58,9 @@ const navItems: NavItem[] = [
 ];
 const pageCopy: Record<string, { eyebrow: string; title: string; description: string; icon: typeof Activity }> = {
   "/integrated-indicators": { eyebrow: "INTEGRATED EVIDENCE", title: "Integrated indicators", description: "Explore the 26-area registry, source coverage and review-gated indicator values.", icon: BarChart3 },
-  "/heat-exposure": { eyebrow: "SPATIAL ANALYSIS", title: "Heat & exposure", description: "Explore heat-related indicators alongside population and neighbourhood context.", icon: ThermometerSun },
-  "/population": { eyebrow: "DEMOGRAPHICS", title: "Population analysis", description: "Review population surfaces, ward summaries and the limits of modelled estimates.", icon: Users },
-  "/wards": { eyebrow: "LOCAL CONTEXT", title: "Planning-area profiles", description: "Review source polygons, validated indicators, data coverage and geographic evidence gaps.", icon: Map },
+  "/heat-exposure": { eyebrow: "SPATIAL ANALYSIS", title: "Heat & exposure", description: "Review Landsat surface-temperature evidence alongside population and neighbourhood context. Unsupported citywide heat statistics remain withheld.", icon: ThermometerSun },
+  "/population": { eyebrow: "DEMOGRAPHICS", title: "Population analysis", description: "Review modelled population estimates, pixel support and provisional planning-area summaries.", icon: Users },
+  "/wards": { eyebrow: "LOCAL CONTEXT", title: "Planning-area profiles", description: "Browse provisional source polygons and available contextual indicators with their coverage and review limitations.", icon: Map },
   "/adaptation": { eyebrow: "INTERVENTION PLANNING", title: "Adaptation options", description: "Compare locally feasible measures using transparent implementation and lifecycle criteria.", icon: Leaf },
   "/scenarios": { eyebrow: "DECISION SUPPORT", title: "Scenario analysis", description: "Compare intervention portfolios under budget, feasibility and uncertainty constraints.", icon: SlidersHorizontal },
   "/equity": { eyebrow: "DISTRIBUTIONAL IMPACT", title: "Equity assessment", description: "Examine how potential benefits, costs and implementation burdens are distributed.", icon: BarChart3 },
