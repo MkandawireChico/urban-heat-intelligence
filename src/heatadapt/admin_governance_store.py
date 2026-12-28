@@ -458,6 +458,8 @@ def transition_invitation(
                 ),
             ).fetchone()
             action = f"administrator_invitation_{new_status}"
+        if row is None:
+            raise AdminGovernanceUnavailable("Invitation update returned no record")
         _insert_audit(
             connection,
             actor_subject=actor_subject,
@@ -545,6 +547,8 @@ def set_account_state(
                     auth_subject,
                 ),
             ).fetchone()
+        if row is None:
+            raise AdminGovernanceUnavailable("Account-state update returned no record")
         _insert_audit(
             connection,
             actor_subject=actor_subject,
@@ -588,6 +592,8 @@ def create_recovery_request(
             """,
             (auth_subject, normalized_email, digest, expires_at, Jsonb(request_context or {})),
         ).fetchone()
+        if row is None:
+            raise AdminGovernanceUnavailable("Recovery request insert returned no record")
         _insert_audit(
             connection,
             actor_subject=str((request_context or {}).get("created_by") or "system:admin-recovery"),
@@ -683,6 +689,8 @@ def complete_recovery_with_auth_update(
             """,
             (actor_subject, reason.strip(), recovery_id),
         ).fetchone()
+        if row is None:
+            raise AdminGovernanceUnavailable("Recovery completion returned no record")
         _insert_audit(
             connection,
             actor_subject=actor_subject,
@@ -740,6 +748,8 @@ def transition_recovery_request(
             """,
             (new_status, new_status, new_status, actor_subject, reason, recovery_id),
         ).fetchone()
+        if row is None:
+            raise AdminGovernanceUnavailable("Recovery transition returned no record")
         _insert_audit(
             connection,
             actor_subject=actor_subject,
@@ -863,6 +873,8 @@ def approve_succession_request(
                 (approver_subject, succession_id),
             ).fetchone()
             action = "administrator_succession_second_approval"
+        if row is None:
+            raise AdminGovernanceUnavailable("Succession approval returned no record")
         _insert_audit(
             connection,
             actor_subject=approver_subject,
@@ -964,9 +976,12 @@ def read_reviewer_role_audit(*, limit: int = 10000) -> dict[str, Any]:
             """,
             (limit,),
         ).fetchall()
-        total = connection.execute(
+        total_row = connection.execute(
             "SELECT count(*) AS event_count FROM uhi.admin_audit_events"
-        ).fetchone()["event_count"]
+        ).fetchone()
+        if total_row is None:
+            raise AdminGovernanceUnavailable("Audit event count query returned no record")
+        total = total_row["event_count"]
         head = connection.execute(
             """
             SELECT last_chain_position,
@@ -1008,9 +1023,13 @@ def import_legacy_reviewer_role_events(events: list[dict[str, Any]]) -> dict[str
             legacy_hash = event.get("event_sha256")
             actor_subject = event.get("actor_subject")
             target_subject = event.get("target_subject")
-            if not all(
-                isinstance(value, str) and value
-                for value in (legacy_hash, actor_subject, target_subject)
+            if (
+                not isinstance(legacy_hash, str)
+                or not legacy_hash
+                or not isinstance(actor_subject, str)
+                or not actor_subject
+                or not isinstance(target_subject, str)
+                or not target_subject
             ):
                 raise ValueError("Legacy audit event is missing required identity or digest fields")
             request_id = f"legacy-reviewer-role-audit:{legacy_hash}"
@@ -1334,6 +1353,8 @@ def transition_account_state_with_auth_update(
                     subject,
                 ),
             ).fetchone()
+        if row is None:
+            raise AdminGovernanceUnavailable("Account-state transition returned no record")
 
         _insert_audit(
             connection,
@@ -1440,6 +1461,8 @@ def transition_succession_request(
             """,
             (new_status, reason.strip(), succession_id),
         ).fetchone()
+        if row is None:
+            raise AdminGovernanceUnavailable("Succession transition returned no record")
         _insert_audit(
             connection,
             actor_subject=actor_subject,
@@ -1501,6 +1524,8 @@ def complete_succession_with_auth_update(
             """,
             (succession_id,),
         ).fetchone()
+        if row is None:
+            raise AdminGovernanceUnavailable("Succession completion returned no record")
         _insert_audit(
             connection,
             actor_subject=actor_subject,

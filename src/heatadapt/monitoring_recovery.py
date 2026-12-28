@@ -617,8 +617,9 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
             seen_row_numbers: set[int] = set()
             rejected_rows = 0
             preview_rows_valid = isinstance(preview_rows, list)
+            preview_rows_list = preview_rows if isinstance(preview_rows, list) else []
             if preview_rows_valid:
-                for row in preview_rows:
+                for row in preview_rows_list:
                     if not isinstance(row, dict):
                         preview_rows_valid = False
                         break
@@ -652,7 +653,7 @@ def verify_monitoring_database_history(database_path: str | Path) -> dict[str, A
                 not preview_rows_valid
                 or len(valid_rows) != preview.get("valid_row_count")
                 or rejected_rows != preview.get("rejected_row_count")
-                or len(preview_rows) != preview.get("row_count")
+                or len(preview_rows_list) != preview.get("row_count")
                 or preview.get("status") not in {"ready_for_review", "hold"}
                 or (preview.get("status") == "ready_for_review" and not valid_rows)
                 or (preview.get("status") == "hold" and valid_rows)
@@ -1550,6 +1551,10 @@ def _correction_history_errors(
                             f"{indicator_id}:{observation_date}: initial observation already contains correction history"
                         )
                     if added:
+                        if prior is None:
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: correction history requires a prior observation"
+                            )
                         correction = added[0]
                         if not isinstance(correction, dict):
                             raise ValueError("correction entry must be an object")
@@ -1642,6 +1647,10 @@ def _correction_history_errors(
                         }:
                             raise ValueError(
                                 f"{indicator_id}:{observation_date}: correction {correction_index} has invalid prior status"
+                            )
+                        if not isinstance(corrected_at, str):
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: correction timestamp is missing"
                             )
                         corrected_at_dt = datetime.fromisoformat(
                             corrected_at.replace("Z", "+00:00")
@@ -1796,6 +1805,10 @@ def _review_decision_history_errors(
                         ):
                             raise ValueError(
                                 f"{indicator_id}:{observation_date}: reviewer, timestamp and decision notes required"
+                            )
+                        if not isinstance(reviewed_at, str):
+                            raise ValueError(
+                                f"{indicator_id}:{observation_date}: review timestamp is missing"
                             )
                         parsed = datetime.fromisoformat(reviewed_at.replace("Z", "+00:00"))
                         if parsed.tzinfo is None:

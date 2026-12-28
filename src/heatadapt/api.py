@@ -2189,9 +2189,9 @@ def get_vegetation_indicators() -> dict[str, Any]:
                 or ndvi_p90 is None
                 or not ndvi_p10 <= ndvi_median <= ndvi_p90
             ):
-            raise HTTPException(
-                status_code=422, detail="Vegetation statistics or pixel support do not reconcile"
-            )
+                raise HTTPException(
+                    status_code=422, detail="Vegetation statistics or pixel support do not reconcile"
+                )
         identifiers.append(identifier)
     if len(identifiers) != len(set(identifiers)):
         raise HTTPException(
