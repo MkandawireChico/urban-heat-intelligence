@@ -304,6 +304,29 @@ def test_readiness_does_not_call_downloaded_data_verified() -> None:
     )
 
 
+def test_sentinel3_slstr_is_registered_as_review_required_evidence() -> None:
+    catalogue = client.get("/api/v1/datasets")
+    assert catalogue.status_code == 200
+    source = next(item for item in catalogue.json() if item["dataset_id"] == "sentinel3-slstr-lst")
+    assert source["status"] == "assessed"
+    assert "1 km" in source["spatial_resolution"]
+
+    readiness = client.get("/api/v1/data-readiness")
+    assert readiness.status_code == 200
+    readiness_item = next(item for item in readiness.json()["items"] if item["dataset_id"] == "sentinel3-slstr-lst")
+    assert readiness_item["readiness_label"] == "Assessed · review required"
+    assert readiness.json()["total_sources"] == 12
+    assert readiness.json()["assessed_sources"] == 6
+
+    provenance = client.get("/api/v1/source-provenance")
+    assert provenance.status_code == 200
+    record = next(item for item in provenance.json()["items"] if item["dataset_id"] == "sentinel3-slstr-lst")
+    assert record["provenance_status"] == "partial"
+    assert record["validation_status"] == "not_started"
+    assert record["source_sha256"] is None
+    assert "source_sha256" in record["missing_fields"]
+
+
 def test_boundary_endpoint_reports_missing_geometry_without_fabricating_it(
     monkeypatch, tmp_path
 ) -> None:
