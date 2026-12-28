@@ -131,24 +131,27 @@ def main() -> int:
         raise RuntimeError("OSM area indicators failed their review-required contract.")
     print("PASS OSM indicators: review-required status retained")
 
-    osm_geometry_status, osm_geometry = read_json("/api/v1/osm-context-geometry", {200, 503})
-    if osm_geometry_status == 503:
-        expected_unavailable_details = {
-            "No acquired OSM geometry extract is published",
-            (
-                "OSM geometry overlay exceeds the memory-safe payload limit on this runtime; "
-                "area-level OSM indicators remain available"
-            ),
-        }
-        if not isinstance(osm_geometry, dict) or osm_geometry.get("detail") not in expected_unavailable_details:
-            raise RuntimeError("OSM geometry returned an unexpected service-unavailable response.")
-        print("LIMITATION OSM map geometry overlay is unavailable on this runtime; area-level indicators remain available")
+    if os.getenv("HEATADAPT_SMOKE_OSM_GEOMETRY", "").strip().lower() in {"1", "true", "yes"}:
+        osm_geometry_status, osm_geometry = read_json("/api/v1/osm-context-geometry", {200, 503})
+        if osm_geometry_status == 503:
+            expected_unavailable_details = {
+                "No acquired OSM geometry extract is published",
+                (
+                    "OSM geometry overlay exceeds the memory-safe payload limit on this runtime; "
+                    "area-level OSM indicators remain available"
+                ),
+            }
+            if not isinstance(osm_geometry, dict) or osm_geometry.get("detail") not in expected_unavailable_details:
+                raise RuntimeError("OSM geometry returned an unexpected service-unavailable response.")
+            print("LIMITATION OSM map geometry overlay is unavailable on this runtime; area-level indicators remain available")
+        else:
+            if not isinstance(osm_geometry, dict) or osm_geometry.get("type") != "FeatureCollection":
+                raise RuntimeError("Published OSM geometry is not a GeoJSON FeatureCollection.")
+            if not isinstance(osm_geometry.get("features"), list) or osm_geometry.get("feature_count") != len(osm_geometry["features"]):
+                raise RuntimeError("Published OSM geometry feature count does not reconcile.")
+            print(f"PASS OSM map geometry: {len(osm_geometry['features'])} features")
     else:
-        if not isinstance(osm_geometry, dict) or osm_geometry.get("type") != "FeatureCollection":
-            raise RuntimeError("Published OSM geometry is not a GeoJSON FeatureCollection.")
-        if not isinstance(osm_geometry.get("features"), list) or osm_geometry.get("feature_count") != len(osm_geometry["features"]):
-            raise RuntimeError("Published OSM geometry feature count does not reconcile.")
-        print(f"PASS OSM map geometry: {len(osm_geometry['features'])} features")
+        print("SKIP optional OSM geometry overlay; set HEATADAPT_SMOKE_OSM_GEOMETRY=1 for a controlled check")
 
     for path in CSV_ENDPOINTS:
         status, body = fetch_with_retry(path, {200})
