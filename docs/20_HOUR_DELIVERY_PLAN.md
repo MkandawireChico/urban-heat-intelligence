@@ -311,12 +311,12 @@ These items must remain visible in the final handover. The project must not impl
 | Work package | Budget | Status | Evidence / commit |
 |---|---:|---|---|
 | Audit and baseline | Completed before the 20-hour execution budget | Complete | Repository and deployment audit recorded in this document |
-| 1. Thermal evidence | 4 h | In progress | Added `scripts/thermal_coverage_audit.py` and a GitHub Actions workflow to re-download and diagnose the five selected scenes against the checksum-pinned boundary. Workflow execution is not yet visible. |
-| 2. Data and provenance | 2 h | Not started | |
-| 3. API and Render stability | 3 h | In progress | Reduced OSM uncompressed parse limit to 8 MiB, reduced in-memory spool to 1 MiB, added a controlled 503 for oversized overlays, updated the smoke test and map message. Production deployment and OOM-free verification are pending. |
-| 4. Frontend completion | 4 h | Not started | |
-| 5. Governance and persistence | 3 h | Not started | |
-| 6. Verification and handover | 4 h | Partial baseline | Baseline CI: 910 tests and Ruff pass; frontend build passes; mypy had one error now patched; production API smoke fails on OSM geometry. CSV routes were not reached. Reverification is pending. |
+| 1. Thermal evidence | 4 h | In progress | Remote diagnostic processed all five scenes with zero processing failures. STAC footprint union is 100%, but raw ST_B10 support is 0.360%, post-QA union is 0.138%, and common support is zero. A single-scene ST_EMIS/EMSD comparison is now queued to test the ASTER GED emissivity-gap hypothesis. No Landsat composite is approved. |
+| 2. Data and provenance | 2 h | In progress | Captured scene MTL and STAC metadata in the remote audit. Confirmed source asset roles, scene IDs, WRS path/row and raster bounds. Reconcile the ASTER GED and Landsat emissivity lineage after the support probe. |
+| 3. API and Render stability | 3 h | In progress | Delivery branch bounds OSM decompression at 8 MiB and uses a 1 MiB in-memory spool. The optional overlay is skipped in default production smoke. Core API and four CSV exports pass. Render recorded 512 MiB OOM kills during older overlapping smoke jobs. Guarded endpoint is not deployed or production-verified yet. |
+| 4. Frontend completion | 4 h | In progress | Vercel preview is READY for the delivery branch's current frontend commit. TypeScript and production build pass. Map code fetches OSM geometry only when an OSM overlay is selected. No browser E2E suite exists in the repository; route and interaction verification is still required. |
+| 5. Governance and persistence | 3 h | In progress | Static review confirms invitation-token gating, email verification, app_metadata-based role claims, and protected admin routes. Live invitation acceptance, role changes, audit persistence and recovery flows still need end-to-end verification. |
+| 6. Verification and handover | 4 h | In progress | Latest verified remote run: 911 Python tests passed, Ruff passed, mypy passed, frontend type check/build passed, production API smoke passed, and all four CSV endpoints returned HTTP 200. Analytical screening correctly remains HTTP 503. Final E2E, production memory verification and release checks remain open. |
 
 **Total execution budget: 20 hours.**
 
