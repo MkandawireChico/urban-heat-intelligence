@@ -104,7 +104,10 @@ def _rewrite_extract_with_sidecar(extract, document):
     sidecar["results"]["features_written"] = len(document["features"])
     category_counts = {}
     for feature in document["features"]:
-        for category in feature["properties"].get("categories", []):
+        properties = feature.get("properties")
+        if not isinstance(properties, dict):
+            continue
+        for category in properties.get("categories", []):
             category_counts[category] = category_counts.get(category, 0) + 1
     sidecar["results"]["category_feature_counts"] = category_counts
     sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
