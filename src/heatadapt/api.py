@@ -1296,10 +1296,36 @@ class AnalyticalScreeningResponse(BaseModel):
         return self
 
 
+def load_sentinel3_screening_artifact() -> dict[str, Any] | None:
+    """Load the separately published Sentinel-3 evidence artifact when valid."""
+    path = PROJECT_ROOT / "web" / "public" / "data" / "sentinel3_slstr_lst_2025_planning_areas.json"
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict) or payload.get("record_type") != "sentinel3_slstr_lst_planning_area_screening" or payload.get("status") != "review_required" or payload.get("observation_count") != 11 or payload.get("planning_areas_with_observations") != 26 or not isinstance(payload.get("planning_area_summary"), list) or len(payload["planning_area_summary"]) != 26:
+        return None
+    return payload
+
+
 def get_catalogue() -> list[DatasetResponse]:
-    """Load the current source register from the repository catalogue."""
+    """Load registered sources and include validated, separately published evidence."""
     records = load_catalogue(CATALOGUE_PATH)
-    return [DatasetResponse(**asdict(record)) for record in records]
+    response = [DatasetResponse(**asdict(record)) for record in records]
+    if load_sentinel3_screening_artifact() is not None:
+        response.append(DatasetResponse(
+            dataset_id="sentinel3-slstr-lst",
+            title="Copernicus Sentinel-3 SLSTR Level-2 Land Surface Temperature",
+            provider="European Union Copernicus Programme / European Space Agency",
+            source_url="https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-3-slstr-lst-l2-netcdf",
+            licence="Copernicus Sentinel data access policy; verify product attribution requirements before external redistribution.",
+            spatial_resolution="Approximately 1 km nominal SLSTR LST grid",
+            temporal_coverage="11 daytime scenes acquired 1 September to 29 October 2025",
+            intended_use="Coarse morning land-surface-temperature context across Blantyre planning areas, separate from the held Landsat analysis.",
+            limitations="Morning snapshots are not daily maximum heat or near-surface air temperature. The 1 km grid is too coarse for 30 m neighbourhood interpretation. Planning-area summaries require independent review and are not personal exposure or clinical risk.",
+            status="assessed",
+        ))
+    return response
 
 
 def get_source_provenance() -> SourceProvenanceResponse:
@@ -1322,6 +1348,22 @@ def get_source_provenance() -> SourceProvenanceResponse:
         raise HTTPException(
             status_code=422, detail="Source provenance manifest envelope is invalid"
         )
+    artifact = load_sentinel3_screening_artifact()
+    if artifact is not None and not any(isinstance(item, dict) and item.get("dataset_id") == "sentinel3-slstr-lst" for item in payload["records"]):
+        observations = artifact.get("observations", [])
+        acquired_at = max((item.get("acquired_at") for item in observations if isinstance(item, dict) and isinstance(item.get("acquired_at"), str)), default=None)
+        payload["records"].append({
+            "dataset_id": "sentinel3-slstr-lst",
+            "source_version": str(artifact.get("processing_baseline", "SL__LST.004.08.00")),
+            "acquired_at": acquired_at,
+            "source_sha256": None,
+            "artifact_reference": "web/public/data/sentinel3_slstr_lst_2025_planning_areas.json",
+            "validation_status": "not_started",
+            "validation_report_sha256": None,
+            "reviewed_at": None,
+            "reviewer": None,
+            "review_notes": "Eleven daytime scenes were screened. Per-scene asset SHA-256 values are embedded in the published artifact. Independent scientific and spatial review is pending.",
+        })
     catalogue = get_catalogue()
     catalogue_ids = {record.dataset_id for record in catalogue}
     known_event_fields = set(SourceProvenanceEntry.model_fields)
@@ -3250,6 +3292,9 @@ def data_readiness() -> ReadinessResponse:
     items: list[ReadinessItem] = []
     for record in records:
         label, note = readiness_label(record.status)
+        if record.dataset_id == "sentinel3-slstr-lst":
+            label = "Assessed · review required"
+            note = "Eleven daytime scenes provide approximately 1 km morning LST observations across 26 planning areas; independent review is pending."
         items.append(
             ReadinessItem(
                 dataset_id=record.dataset_id,
