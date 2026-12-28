@@ -17,22 +17,27 @@ type BoundaryPayload = {
   feature_count: number | null;
   geojson: { type: "FeatureCollection"; features: WardFeature[] } | null;
 };
-type ScreeningRecord = {
-  record_status?: string;
-  population_estimate_people?: number | null;
-  lst_mean_celsius?: number | null;
-  population_weighted_lst_celsius?: number | null;
-  population_support_fraction?: number | null;
+type IntegratedRecord = {
+  ID_: string;
+  worldpop_population_estimate_people: number | null;
+  worldpop_population_density_people_per_km2: number | null;
+  worldpop_valid_fraction: number | null;
+  ndvi_oct_mean: number | null;
+  ndvi_oct_valid_pixel_fraction: number | null;
+  worldcover_class_10_fraction: number | null;
+  worldcover_class_50_fraction: number | null;
+  worldpop_status: string;
+  ndvi_oct_status: string;
+  worldcover_status: string;
   [key: string]: unknown;
 };
-type ScreeningPayload = {
-  record_type: "planning_area_analytical_screening_dataset";
+type IntegratedPayload = {
+  record_type: "blantyre_planning_area_integrated_dataset";
   geographic_unit: "planning_area";
-  ward_equivalence_confirmed: false;
-  overall_status: "ready_for_review" | "review_required" | "hold";
+  overall_status: "review_required";
   area_count: number;
-  area_id_field: string;
-  records: ScreeningRecord[];
+  area_id_field: "ID_";
+  records: IntegratedRecord[];
   limitations: string[];
 };
 
@@ -51,16 +56,64 @@ function formatNumber(value: unknown, fractionDigits = 0): string {
   }).format(value);
 }
 
-function formatTemperature(value: unknown): string {
+function formatPercent(value: unknown): string {
   return typeof value === "number" && Number.isFinite(value)
-    ? `${formatNumber(value, 1)} °C`
+    ? `${formatNumber(value * 100, 1)}%`
     : "Not available";
+}
+
+function validateIntegratedDataset(value: unknown): IntegratedPayload {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Integrated contextual dataset returned an invalid response.");
+  }
+  const payload = value as Record<string, unknown>;
+  if (
+    payload.record_type !== "blantyre_planning_area_integrated_dataset" ||
+    payload.geographic_unit !== "planning_area" ||
+    payload.overall_status !== "review_required" ||
+    payload.area_id_field !== "ID_" ||
+    !Number.isInteger(payload.area_count) ||
+    (payload.area_count as number) < 1 ||
+    !Array.isArray(payload.records) ||
+    payload.records.length !== payload.area_count ||
+    !Array.isArray(payload.limitations) ||
+    !payload.limitations.every(item => typeof item === "string")
+  ) throw new Error("Integrated contextual dataset failed metadata validation.");
+
+  const identifiers = new Set<string>();
+  const numericFields = [
+    "worldpop_population_estimate_people",
+    "worldpop_population_density_people_per_km2",
+    "worldpop_valid_fraction",
+    "ndvi_oct_mean",
+    "ndvi_oct_valid_pixel_fraction",
+    "worldcover_class_10_fraction",
+    "worldcover_class_50_fraction",
+  ];
+  for (const [index, item] of payload.records.entries()) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) {
+      throw new Error(`Integrated planning-area record ${index + 1} is invalid.`);
+    }
+    const record = item as Record<string, unknown>;
+    if (typeof record.ID_ !== "string" || !record.ID_.trim() || identifiers.has(record.ID_)) {
+      throw new Error("Integrated planning-area identifiers are missing or duplicated.");
+    }
+    identifiers.add(record.ID_);
+    for (const field of numericFields) {
+      const metric = record[field];
+      if (metric !== null && metric !== undefined &&
+        (typeof metric !== "number" || !Number.isFinite(metric))) {
+        throw new Error(`Integrated planning-area record ${index + 1} has an invalid ${field} value.`);
+      }
+    }
+  }
+  return payload as unknown as IntegratedPayload;
 }
 
 export default function WardProfiles() {
   const [boundary, setBoundary] = useState<BoundaryPayload | null>(null);
-  const [screening, setScreening] = useState<ScreeningPayload | null>(null);
-  const [screeningMessage, setScreeningMessage] = useState("Checking for a compiled analytical screening report…");
+  const [integrated, setIntegrated] = useState<IntegratedPayload | null>(null);
+  const [integratedMessage, setIntegratedMessage] = useState("Loading available contextual indicators…");
   const [query, setQuery] = useState("");
   const [failed, setFailed] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
@@ -69,8 +122,9 @@ export default function WardProfiles() {
     let active = true;
     setFailed(false);
     setBoundary(null);
-    setScreening(null);
-    setScreeningMessage("Loading area statistics…");
+    setIntegrated(null);
+    setIntegratedMessage("Loading available contextual indicators…");
+
     fetch(`${API_BASE}/api/v1/boundary`)
       .then(response => {
         if (!response.ok) throw new Error("Boundary request failed");
@@ -78,94 +132,75 @@ export default function WardProfiles() {
       })
       .then(payload => { if (active) setBoundary(payload); })
       .catch(() => { if (active) setFailed(true); });
-    fetch(`${API_BASE}/api/v1/analytical-screening`)
+
+    fetch(`${API_BASE}/api/v1/integrated-dataset`)
       .then(response => {
-        if (response.status === 503 || response.status === 404) {
-          if (active) setScreeningMessage("No compiled analytical screening report is published.");
-          return null;
-        }
-        if (response.status === 409) {
-          if (active) setScreeningMessage("The published report uses a different boundary version and has been withheld.");
-          return null;
-        }
-        if (response.status === 422) {
-          if (active) setScreeningMessage("The published screening report failed API validation and has been withheld.");
-          return null;
-        }
-        if (!response.ok) throw new Error("Analytical screening request failed");
-        return response.json() as Promise<ScreeningPayload>;
+        if (!response.ok) throw new Error("Integrated contextual dataset request failed");
+        return response.json() as Promise<unknown>;
       })
-      .then(payload => {
-        if (active && payload) setScreening(payload);
+      .then(value => {
+        const payload = validateIntegratedDataset(value);
+        if (active) {
+          setIntegrated(payload);
+          setIntegratedMessage(`Contextual dataset loaded · ${payload.area_count} planning areas · review required`);
+        }
       })
-      .catch(() => { if (active) setScreeningMessage("Analytical screening service is unavailable."); });
+      .catch(() => {
+        if (active) setIntegratedMessage("Contextual indicators are unavailable. Retry to load the latest published dataset.");
+      });
     return () => { active = false; };
   }, [retryKey]);
 
-  const wards = useMemo(() => {
+  const areas = useMemo(() => {
     if (!boundary?.geojson) return [];
-    return boundary.geojson.features.map((feature, index) => {
-      const sourceId = sourceValue(feature.properties, "ID_");
-      const areaId = sourceValue(
-        feature.properties,
-        screening?.area_id_field ?? "ID_",
-      ) ?? sourceId;
-      return {
-        index,
-        name: sourceValue(feature.properties, "TA_NAME") ?? sourceValue(feature.properties, "NAME1_"),
-        sourceId,
-        areaId,
-        area: sourceValue(feature.properties, "AREA"),
-        geometryType: feature.geometry.type,
-      };
-    });
-  }, [boundary, screening]);
+    return boundary.geojson.features.map((feature, index) => ({
+      index,
+      name: sourceValue(feature.properties, "TA_NAME") ?? sourceValue(feature.properties, "NAME1_"),
+      sourceId: sourceValue(feature.properties, "ID_"),
+      area: sourceValue(feature.properties, "AREA"),
+      geometryType: feature.geometry.type,
+    }));
+  }, [boundary]);
 
   const recordsByArea = useMemo(() => {
-    const records = new globalThis.Map<string, ScreeningRecord>();
-    for (const record of screening?.records ?? []) {
-      const identifier = record[screening?.area_id_field ?? ""];
-      if (typeof identifier === "string") records.set(identifier, record);
-    }
+    const records = new globalThis.Map<string, IntegratedRecord>();
+    for (const record of integrated?.records ?? []) records.set(record.ID_, record);
     return records;
-  }, [screening]);
+  }, [integrated]);
 
-  const filtered = wards.filter(ward => {
-    const text = `${ward.name ?? ""} ${ward.sourceId ?? ""}`.toLowerCase();
+  const filtered = areas.filter(area => {
+    const text = `${area.name ?? ""} ${area.sourceId ?? ""}`.toLowerCase();
     return text.includes(query.trim().toLowerCase());
   });
 
   if (failed) return <section className="panel ward-state" role="alert"><AlertCircle size={20}/><h2>Area profiles could not load</h2><p>The spatial service did not return the Blantyre boundary.</p><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry area profiles</button></section>;
-  if (!boundary) return <section className="panel ward-state" role="status" aria-live="polite">Loading validated ward boundary…</section>;
+  if (!boundary) return <section className="panel ward-state" role="status" aria-live="polite">Loading validated planning-area boundary…</section>;
   if (boundary.status !== "available" || !boundary.geojson) return <section className="panel ward-state" role="status"><MapIcon size={22}/><h2>Area geometry is not ready</h2><p>{boundary.validation_note}</p><span className="ward-authority-note">{boundary.authority_note}</span><button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry area profiles</button></section>;
 
   return <section className="panel ward-workspace" aria-busy={!boundary}>
-    <div className="ward-workspace-heading"><div><h2>Source-area inventory</h2><p>Browse source geography, area attributes and available analytical records.</p></div><span className="ward-count"><MapIcon size={14}/>{wards.length} source features</span></div>
-    <div className={screening ? "ward-analytics-note ward-analytics-note--available" : "ward-analytics-note"} role="status" aria-live="polite">
-      <ShieldCheck size={15}/>
-      <span>{screening
-        ? `Analytical screening report loaded · ${screening.area_count} areas · ${screening.overall_status.replaceAll("_", " ")}`
-        : screeningMessage}
-      </span>
+    <div className="ward-workspace-heading"><div><h2>Planning-area profiles</h2><p>Browse source geography and the population, vegetation and land-cover evidence available for each area.</p></div><span className="ward-count"><MapIcon size={14}/>{areas.length} source areas</span></div>
+    <div className={integrated ? "ward-analytics-note ward-analytics-note--available" : "ward-analytics-note"} role="status" aria-live="polite">
+      <ShieldCheck size={15}/><span>{integratedMessage}</span>
     </div>
-    <div className="ward-toolbar" aria-live="polite"><label className="ward-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search source-area name or ID" aria-label="Search source areas"/></label><span>{filtered.length} shown</span></div>
-    <div className="ward-grid" aria-label="Source-area records">{filtered.map(ward => {
-      const record = ward.areaId ? recordsByArea.get(ward.areaId) : undefined;
-      return <article className="ward-card" key={ward.sourceId ?? ward.index}>
-        <div className="ward-card-top"><span className="ward-number">{String(ward.index + 1).padStart(2, "0")}</span><span className="ward-source-id">{ward.sourceId ? `Source ID ${ward.sourceId}` : "Source ID unavailable"}</span></div>
-        <h3>{ward.name ?? `Unnamed source feature ${ward.index + 1}`}</h3>
-        <div className="ward-attributes"><span><small>Source area field</small><strong>{ward.area ?? "Not supplied"}</strong></span><span><small>Geometry</small><strong>{ward.geometryType}</strong></span></div>
+    <div className="ward-toolbar" aria-live="polite"><label className="ward-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search planning-area name or ID" aria-label="Search planning areas"/></label><span>{filtered.length} shown</span></div>
+    <div className="ward-grid" aria-label="Planning-area records">{filtered.map(area => {
+      const record = area.sourceId ? recordsByArea.get(area.sourceId) : undefined;
+      return <article className="ward-card" key={area.sourceId ?? area.index}>
+        <div className="ward-card-top"><span className="ward-number">{String(area.index + 1).padStart(2, "0")}</span><span className="ward-source-id">{area.sourceId ? `Source ID ${area.sourceId}` : "Source ID unavailable"}</span></div>
+        <h3>{area.name ?? `Unnamed source area ${area.index + 1}`}</h3>
+        <div className="ward-attributes"><span><small>Source area field</small><strong>{area.area ?? "Not supplied"}</strong></span><span><small>Geometry</small><strong>{area.geometryType}</strong></span></div>
         {record ? <>
           <div className="ward-indicator-grid">
-            <div><small>Modelled population</small><strong>{formatNumber(record.population_estimate_people)}</strong></div>
-            <div><small>Mean surface temperature</small><strong>{formatTemperature(record.lst_mean_celsius)}</strong></div>
-            <div><small>Population-weighted LST</small><strong>{formatTemperature(record.population_weighted_lst_celsius)}</strong></div>
-            <div><small>Population support</small><strong>{typeof record.population_support_fraction === "number" ? `${formatNumber(record.population_support_fraction * 100, 1)}%` : "Not available"}</strong></div>
+            <div><small>Modelled population · 2024</small><strong>{formatNumber(record.worldpop_population_estimate_people)}</strong></div>
+            <div><small>NDVI mean · 16 Oct 2025</small><strong>{formatNumber(record.ndvi_oct_mean, 3)}</strong></div>
+            <div><small>Tree cover · WorldCover 2021</small><strong>{formatPercent(record.worldcover_class_10_fraction)}</strong></div>
+            <div><small>Built-up · WorldCover 2021</small><strong>{formatPercent(record.worldcover_class_50_fraction)}</strong></div>
           </div>
-          <div className="ward-record-status">Record status: {record.record_status?.replaceAll("_", " ") ?? "Not supplied"}</div>
-        </> : <div className="ward-no-indicators"><ShieldCheck size={13}/> {screening ? "No matching analytical record for this source ID" : "Analytical statistics are not available for this area"}</div>}
+          <div className="ward-record-status">Source review: WorldPop {record.worldpop_status.replaceAll("_", " ")} · NDVI {record.ndvi_oct_status.replaceAll("_", " ")} · WorldCover {record.worldcover_status.replaceAll("_", " ")}</div>
+        </> : <div className="ward-no-indicators"><ShieldCheck size={13}/> {integrated ? "No matching contextual record for this source ID" : integratedMessage}</div>}
       </article>;
     })}</div>
-    {filtered.length === 0 && <div className="ward-empty">No ward names match your search.</div>}
+    {filtered.length === 0 && <div className="ward-empty">No planning areas match your search.</div>}
+    <p className="map-indicator-caveat">These are provisional 2018 source planning areas, not confirmed census wards. Population values are modelled estimates. NDVI measures satellite-observed greenness, not shade or cooling. WorldCover class fractions describe mapped land cover, not verified ground conditions. All indicators require review.</p>
   </section>;
 }
