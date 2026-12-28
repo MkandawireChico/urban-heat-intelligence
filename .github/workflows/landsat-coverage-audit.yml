@@ -90,14 +90,11 @@ jobs:
             --planning-areas data/boundaries/processed/blantyre_wards_2018.geojson \
             --output-dir reports/thermal_coverage_audit
 
-      - name: Compare Landsat thermal and emissivity support
+      - name: Compare Landsat thermal and emissivity support across all five scenes
+        shell: bash
         run: |
-          scene_id="LC09_L2SP_167071_20250914_02_T1"
-          source_dir="data/raw/landsat_coverage_audit/scenes/$scene_id"
+          set -euo pipefail
           probe_root="data/raw/landsat_emissivity_probe"
-          probe_dir="$probe_root/$scene_id"
-          mkdir -p "$probe_dir"
-          ln -s "$GITHUB_WORKSPACE/$source_dir/lwir11.tif" "$probe_dir/lwir11.tif"
           python - <<'PY'
           import json
           from pathlib import Path
@@ -105,33 +102,28 @@ jobs:
           selection = json.loads(
               Path("data/processed/landsat_scene_selection_2025.json").read_text(encoding="utf-8")
           )
-          scene_id = "LC09_L2SP_167071_20250914_02_T1"
-          matches = [
-              scene for scene in selection.get("selected_scenes", [])
-              if scene.get("item_id") == scene_id
-          ]
-          if len(matches) != 1:
-              raise SystemExit(f"Expected one selected scene {scene_id}; found {len(matches)}")
           discovery = {
               "record_type": "landsat_stac_scene_discovery",
-              "scenes": matches,
+              "scenes": selection.get("selected_scenes", []),
           }
+          if len(discovery["scenes"]) != 5:
+              raise SystemExit(f"Expected five selected scenes; found {len(discovery['scenes'])}")
           Path("/tmp/landsat-emissivity-probe-discovery.json").write_text(
               json.dumps(discovery), encoding="utf-8"
           )
+          Path("/tmp/landsat-emissivity-scene-ids.txt").write_text(
+              "\n".join(scene["item_id"] for scene in discovery["scenes"]) + "\n",
+              encoding="utf-8",
+          )
           PY
-          python -m heatadapt.landsat_download \
-            --scenes /tmp/landsat-emissivity-probe-discovery.json \
-            --scene-id "$scene_id" \
-            --output-dir "$probe_root" \
-            --assets emis emsd mtl.json \
-            --force
-          python scripts/landsat_emissivity_support_probe.py \
-            --scene-id "$scene_id" \
-            --scene-dir "$probe_dir" \
-            --boundary data/boundaries/processed/blantyre_city_2018.geojson \
-            --grid reports/thermal_coverage_audit/blantyre_30m_diagnostic_grid.tif \
-            --output-dir reports/thermal_coverage_audit/emissivity_probe
+          while IFS= read -r scene_id; do
+            source_dir="data/raw/landsat_coverage_audit/scenes/$scene_id"
+            probe_dir="$probe_root/$scene_id"
+            mkdir -p "$probe_dir"
+            ln -sf "$GITHUB_WORKSPACE/$source_dir/lwir11.tif" "$probe_dir/lwir11.tif"
+            python -m heatadapt.landsat_download               --scenes /tmp/landsat-emissivity-probe-discovery.json               --scene-id "$scene_id"               --output-dir "$probe_root"               --assets emis emsd mtl.json               --force
+            python scripts/landsat_emissivity_support_probe.py               --scene-id "$scene_id"               --scene-dir "$probe_dir"               --boundary data/boundaries/processed/blantyre_city_2018.geojson               --grid reports/thermal_coverage_audit/blantyre_30m_diagnostic_grid.tif               --output-dir "reports/thermal_coverage_audit/emissivity_probe/$scene_id"
+          done < /tmp/landsat-emissivity-scene-ids.txt
 
       - name: Upload reproducible diagnostic outputs
         if: always()
