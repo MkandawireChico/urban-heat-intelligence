@@ -25,6 +25,23 @@ type IntegratedPayload = {
   records: IntegratedRecord[];
   limitations: string[];
 };
+type Sentinel3AreaSummary = {
+  ID_: string;
+  area_name: string;
+  valid_pixel_observations: number;
+  valid_scene_count: number;
+  mean_of_scene_means_c: number | null;
+  median_of_scene_means_c: number | null;
+  status: string;
+};
+type Sentinel3Summary = {
+  record_type: "sentinel3_slstr_lst_planning_area_screening";
+  status: "review_required";
+  observation_count: number;
+  valid_pixel_observations: number;
+  planning_areas_with_observations: number;
+  planning_area_summary: Sentinel3AreaSummary[];
+};
 type Indicator = {
   indicator_id: string;
   name: string;
@@ -141,6 +158,7 @@ function formatValue(value: unknown, unit: string): string {
   if (number === null) return "Not available";
   if (unit === "fraction") return `${new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(number * 100)}%`;
   if (unit === "NDVI") return number.toFixed(3);
+  if (unit === "celsius") return `${number.toFixed(1)} °C`;
   if (unit === "people") return new Intl.NumberFormat("en", { maximumFractionDigits: 0 }).format(number);
   if (unit === "people_per_km2") return `${new Intl.NumberFormat("en", { maximumFractionDigits: 0 }).format(number)} people/km²`;
   if (unit === "km_per_km2") return `${number.toFixed(2)} km/km²`;
@@ -194,6 +212,7 @@ export default function IntegratedIndicatorsWorkspace() {
   const [integrated, setIntegrated] = useState<IntegratedPayload | null>(null);
   const [catalogue, setCatalogue] = useState<CataloguePayload | null>(null);
   const [readiness, setReadiness] = useState<ReadinessPayload | null>(null);
+  const [sentinel3, setSentinel3] = useState<Sentinel3Summary | null>(null);
   const [indicatorId, setIndicatorId] = useState("worldpop_population_estimate");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -232,6 +251,24 @@ export default function IntegratedIndicatorsWorkspace() {
     return () => { active = false; };
   }, [retry]);
 
+  useEffect(() => {
+    let active = true;
+    setSentinel3(null);
+    fetch("/data/sentinel3_slstr_lst_2025_planning_areas.json")
+      .then(async response => {
+        if (!response.ok) throw new Error("Sentinel-3 artifact unavailable");
+        return response.json() as Promise<unknown>;
+      })
+      .then(value => {
+        if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Invalid Sentinel-3 artifact");
+        const payload = value as Record<string, unknown>;
+        if (payload.record_type !== "sentinel3_slstr_lst_planning_area_screening" || payload.status !== "review_required" || !Array.isArray(payload.planning_area_summary) || payload.planning_area_summary.length !== 26) throw new Error("Sentinel-3 artifact failed validation");
+        if (active) setSentinel3(payload as unknown as Sentinel3Summary);
+      })
+      .catch(() => { if (active) setSentinel3(null); });
+    return () => { active = false; };
+  }, [retry]);
+
   const indicator = useMemo(
     () => catalogue?.indicators.find(item => item.indicator_id === indicatorId) ?? null,
     [catalogue, indicatorId],
@@ -262,6 +299,10 @@ export default function IntegratedIndicatorsWorkspace() {
   const selected = useMemo(
     () => records.find(record => record.ID_ === selectedId) ?? null,
     [records, selectedId],
+  );
+  const selectedSentinel3 = useMemo(
+    () => sentinel3?.planning_area_summary.find(record => record.ID_ === selectedId) ?? null,
+    [sentinel3, selectedId],
   );
 
   if (error) {
@@ -353,6 +394,9 @@ export default function IntegratedIndicatorsWorkspace() {
               && <><dt>Population coverage warning</dt><dd>Below 95%; modelled estimate coverage is incomplete.</dd></>}
             <dt>September mean NDVI</dt><dd>{formatValue(selected.ndvi_sep_mean, "NDVI")}</dd>
             <dt>October mean NDVI</dt><dd>{formatValue(selected.ndvi_oct_mean, "NDVI")}</dd>
+            <dt>Sentinel-3 morning LST · 1 km</dt><dd>{formatValue(selectedSentinel3?.mean_of_scene_means_c, "celsius")}</dd>
+            <dt>Sentinel-3 valid scenes</dt><dd>{selectedSentinel3?.valid_scene_count ?? "Not available"}</dd>
+            <dt>Sentinel-3 pixel observations</dt><dd>{selectedSentinel3?.valid_pixel_observations ?? "Not available"}</dd>
             <dt>Built-up fraction</dt><dd>{formatValue(selected.worldcover_class_50_fraction, "fraction")}</dd>
             <dt>Mapped building footprint</dt><dd>{formatValue(selected.osm_mapped_building_footprint_fraction, "fraction")}</dd>
             <dt>Mapped road density</dt><dd>{formatValue(selected.osm_mapped_road_length_km_per_km2, "km_per_km2")}</dd>
@@ -360,6 +404,20 @@ export default function IntegratedIndicatorsWorkspace() {
         </> : <p>Select a planning-area polygon to inspect the available source indicators.</p>}
       </aside>
     </div>
+    <section className="panel integrated-catalogue-detail">
+      <h2>Sentinel-3 morning land-surface temperature</h2>
+      {sentinel3 ? <>
+        <p>Separate coarse-resolution evidence from {sentinel3.observation_count} daytime SLSTR observations acquired during September and October 2025.</p>
+        <div className="integrated-facts">
+          <span><small>Nominal resolution</small><strong>1 km</strong></span>
+          <span><small>Daytime scenes</small><strong>{sentinel3.observation_count}</strong></span>
+          <span><small>Valid pixel observations</small><strong>{sentinel3.valid_pixel_observations.toLocaleString("en")}</strong></span>
+          <span><small>Areas with observations</small><strong>{sentinel3.planning_areas_with_observations} / 26</strong></span>
+          <span><small>Review status</small><strong>Review required</strong></span>
+        </div>
+      </> : <p>Sentinel-3 screening evidence is not available in this deployment.</p>}
+      <p className="integrated-method"><strong>Interpretation limits</strong> These morning land-surface temperature snapshots do not represent daily maximum heat, near-surface air temperature, indoor temperature or personal heat exposure. The 1 km grid is too coarse for 30 m neighbourhood-level interpretation. Landsat-based temperature and population-weighted LST remain held.</p>
+    </section>
     {indicator && <section className="panel integrated-catalogue-detail">
       <h2>{indicator.name}</h2>
       <div className="integrated-facts">
