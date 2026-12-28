@@ -200,12 +200,12 @@ def compile_indicator_profile(
         }
         indicator_values: dict[str, Any] = {}
         for area_id in area_ids:
-            row: dict[str, Any] | None = source_rows.get(area_id)
-            if row is None:
+            source_row: dict[str, Any] | None = source_rows.get(area_id)
+            if source_row is None:
                 status, value, coverage = "missing", None, None
             else:
-                status = str(row.get(status_column, "")).strip() if status_column else ""
-                raw_value = str(row.get(value_column, "")).strip()
+                status = str(source_row.get(status_column, "")).strip() if status_column else ""
+                raw_value = str(source_row.get(value_column, "")).strip()
                 if not status:
                     status = "missing" if not raw_value else "observed"
                 if status not in ROW_STATUSES:
@@ -234,9 +234,9 @@ def compile_indicator_profile(
                         )
                     value = None
                 coverage = None
-                if coverage_column and str(row.get(coverage_column, "")).strip():
+                if coverage_column and str(source_row.get(coverage_column, "")).strip():
                     try:
-                        coverage = float(row[coverage_column])
+                        coverage = float(source_row[coverage_column])
                     except ValueError as error:
                         raise IndicatorIntegrationError(
                             f"{indicator_id} has invalid coverage for {area_id}"
