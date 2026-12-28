@@ -54,6 +54,9 @@ export default function AdminMfaControls() {
     if (payload.ready) {
       setDialogOpen(false);
       setMode("idle");
+      setFactorId("");
+      setPendingFactorId("");
+      setChallengeId("");
       setQrCode("");
       setSecret("");
       setCode("");
@@ -200,6 +203,19 @@ export default function AdminMfaControls() {
     }
   }
 
+  function closeDialog() {
+    setDialogOpen(false);
+    setMode("idle");
+    setFactorId("");
+    setPendingFactorId("");
+    setChallengeId("");
+    setQrCode("");
+    setSecret("");
+    setCode("");
+    setError("");
+    setMessage("");
+  }
+
   function openDialog() {
     setError("");
     setMessage("");
@@ -236,7 +252,7 @@ export default function AdminMfaControls() {
       </div>
 
       {dialogOpen && (
-        <div className="admin-mfa-backdrop" role="presentation" onClick={() => setDialogOpen(false)}>
+        <div className="admin-mfa-backdrop" role="presentation" onClick={() => { if (!busy) closeDialog(); }}>
           <section
             className="admin-mfa-dialog"
             role="dialog"
@@ -249,7 +265,7 @@ export default function AdminMfaControls() {
                 <span className="eyebrow">ACCOUNT SECURITY</span>
                 <h2 id="admin-mfa-title">Secure administrator access</h2>
               </div>
-              <button type="button" className="admin-mfa-close" onClick={() => setDialogOpen(false)} aria-label="Close MFA setup">×</button>
+              <button type="button" className="admin-mfa-close" onClick={closeDialog} disabled={busy} aria-label="Close MFA setup">×</button>
             </div>
             <p className="admin-mfa-intro">
               Privileged administration requires a verified authenticator factor and an AAL2 session.
