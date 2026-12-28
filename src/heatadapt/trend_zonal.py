@@ -11,14 +11,14 @@ from typing import Any
 
 import geopandas as gpd  # type: ignore[import-untyped]
 import numpy as np
-import rasterio  # type: ignore[import-untyped]
-from rasterio.errors import WindowError  # type: ignore[import-untyped]
+import rasterio
+from rasterio.errors import WindowError
 from rasterio.features import (
-    geometry_mask,  # type: ignore[import-untyped]
-    geometry_window,  # type: ignore[import-untyped]
+    geometry_mask,
+    geometry_window,
 )
-from rasterio.windows import transform as window_transform  # type: ignore[import-untyped]
-from shapely.geometry import box, mapping  # type: ignore[import-untyped]
+from rasterio.windows import transform as window_transform
+from shapely.geometry import box, mapping
 
 
 def _sha256(path: Path) -> str:
