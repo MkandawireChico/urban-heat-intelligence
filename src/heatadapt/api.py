@@ -2733,7 +2733,12 @@ def bootstrap_configured_first_platform_admin() -> None:
         if "already been provisioned" in str(error):
             print("First platform administrator bootstrap already completed; no change made.")
             return
-        raise
+        print("First platform administrator bootstrap deferred due to a governance conflict.")
+    except Exception as error:
+        print(
+            "First platform administrator bootstrap deferred; API startup will continue "
+            f"({type(error).__name__})."
+        )
 
 
 PLANNING_AUTH_PATHS = (
