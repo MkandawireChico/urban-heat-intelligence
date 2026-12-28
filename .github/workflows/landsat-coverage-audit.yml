@@ -11,6 +11,15 @@ on:
       - "src/heatadapt/analysis_grid.py"
       - "data/processed/landsat_scene_selection_2025.json"
       - ".github/workflows/tests.yml"
+  pull_request:
+    branches:
+      - redesign/blue-interface-foundation
+    paths:
+      - ".github/workflows/landsat-coverage-audit.yml"
+      - "scripts/thermal_coverage_audit.py"
+      - "src/heatadapt/landsat_*.py"
+      - "src/heatadapt/analysis_grid.py"
+      - "data/processed/landsat_scene_selection_2025.json"
   workflow_dispatch:
 
 permissions:
