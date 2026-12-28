@@ -97,5 +97,7 @@ jobs:
           path: |
             reports/thermal_coverage_audit/
             data/processed/landsat_coverage_audit/lst/*.json
+            data/raw/landsat_coverage_audit/scenes/*/scene_metadata.json
+            data/raw/landsat_coverage_audit/scenes/*/mtl.json
           if-no-files-found: warn
           retention-days: 14
