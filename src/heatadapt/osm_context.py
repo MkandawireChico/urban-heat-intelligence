@@ -159,7 +159,10 @@ def _element_geometry(element: dict[str, Any]) -> dict[str, Any] | None:
         lon, lat = element.get("lon"), element.get("lat")
         if not _valid_coordinate(lon, lat):
             return None
-        return mapping(Point(float(lon), float(lat)))
+        assert isinstance(lon, (int, float)) and not isinstance(lon, bool)
+        assert isinstance(lat, (int, float)) and not isinstance(lat, bool)
+        geometry = mapping(Point(float(lon), float(lat)))
+        return {str(key): value for key, value in geometry.items()}
 
     coordinates = element.get("geometry")
     if element_type != "way" or not isinstance(coordinates, list) or len(coordinates) < 2:
@@ -171,6 +174,8 @@ def _element_geometry(element: dict[str, Any]) -> dict[str, Any] | None:
         lon, lat = coordinate.get("lon"), coordinate.get("lat")
         if not _valid_coordinate(lon, lat):
             return None
+        assert isinstance(lon, (int, float)) and not isinstance(lon, bool)
+        assert isinstance(lat, (int, float)) and not isinstance(lat, bool)
         points.append((float(lon), float(lat)))
 
     tags = element.get("tags")
@@ -180,7 +185,8 @@ def _element_geometry(element: dict[str, Any]) -> dict[str, Any] | None:
     geometry = Polygon(points) if is_area else LineString(points)
     if geometry.is_empty or not geometry.is_valid:
         return None
-    return mapping(geometry)
+    mapped = mapping(geometry)
+    return {str(key): value for key, value in mapped.items()}
 
 
 def _normalise_elements(
