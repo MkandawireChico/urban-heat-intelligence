@@ -25,7 +25,7 @@ def _sha256(path: str | Path) -> str:
 
 
 def _same_grid(reference: Any, candidate: Any) -> bool:
-    return (
+    return bool(
         reference.crs == candidate.crs
         and reference.width == candidate.width
         and reference.height == candidate.height

@@ -33,6 +33,7 @@ def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
             raise ValueError("CSV must use UTF-8 or UTF-8 with BOM encoding") from error
         if not text.strip():
             raise ValueError("CSV file contains no tabular data")
+        dialect: csv.Dialect
         try:
             dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\t|")
         except csv.Error:
@@ -819,7 +820,7 @@ def validate_dataset_profile(
             checks.append(
                 {"check": "ndvi_summary_columns", "status": "pass", "observed": sorted(required)}
             )
-            dialect = csv.excel
+            dialect: csv.Dialect = csv.excel
             try:
                 dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
             except csv.Error:
@@ -899,7 +900,7 @@ def validate_dataset_profile(
                     "observed": sorted(required),
                 }
             )
-            dialect = csv.excel
+            dialect: csv.Dialect = csv.excel
             try:
                 dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
             except csv.Error:
@@ -997,7 +998,7 @@ def validate_dataset_profile(
                 }
             )
         if columns.intersection(area_keys) and columns.intersection(population_keys):
-            dialect = csv.excel
+            dialect: csv.Dialect = csv.excel
             try:
                 dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\t|")
             except csv.Error:
@@ -1068,7 +1069,7 @@ def validate_dataset_profile(
             checks.append(
                 {"check": "scene_inventory_columns", "status": "pass", "observed": sorted(required)}
             )
-            dialect = csv.excel
+            dialect: csv.Dialect = csv.excel
             try:
                 dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\t|")
             except csv.Error:

@@ -137,8 +137,6 @@ def summarise_worldpop_population_by_area(
     raster_hash = checksum(raster_path)
     boundary_hash = checksum(boundary_file) if boundary_file is not None else None
     sidecar: dict[str, Any] | None = None
-    nested_metadata: dict[str, Any] = {}
-    nested_request: dict[str, Any] = {}
     if metadata_path is not None:
         with Path(metadata_path).open(encoding="utf-8") as source:
             loaded = json.load(source)
