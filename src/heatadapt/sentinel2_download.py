@@ -110,7 +110,7 @@ def _validate_existing_tiff(path: Path) -> bool:
         return False
 
     try:
-        import rasterio  # type: ignore[import-untyped]
+        import rasterio
 
         with rasterio.open(path) as dataset:
             if dataset.count != 1:
