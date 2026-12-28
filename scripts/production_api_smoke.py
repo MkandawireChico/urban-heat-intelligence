@@ -30,7 +30,6 @@ JSON_ENDPOINTS = (
     "/api/v1/worldcover-indicators",
     "/api/v1/vegetation-indicators",
     "/api/v1/osm-area-indicators",
-    "/api/v1/osm-context-geometry",
 )
 CSV_ENDPOINTS = (
     "/api/v1/integrated-dataset.csv",
@@ -131,6 +130,18 @@ def main() -> int:
     if not isinstance(osm, dict) or osm.get("overall_status") != "review_required":
         raise RuntimeError("OSM area indicators failed their review-required contract.")
     print("PASS OSM indicators: review-required status retained")
+
+    osm_geometry_status, osm_geometry = read_json("/api/v1/osm-context-geometry", {200, 503})
+    if osm_geometry_status == 503:
+        if not isinstance(osm_geometry, dict) or osm_geometry.get("detail") != "No acquired OSM geometry extract is published":
+            raise RuntimeError("OSM geometry returned an unexpected service-unavailable response.")
+        print("LIMITATION OSM map geometry extract is not published; optional overlay remains disabled")
+    else:
+        if not isinstance(osm_geometry, dict) or osm_geometry.get("type") != "FeatureCollection":
+            raise RuntimeError("Published OSM geometry is not a GeoJSON FeatureCollection.")
+        if not isinstance(osm_geometry.get("features"), list) or osm_geometry.get("feature_count") != len(osm_geometry["features"]):
+            raise RuntimeError("Published OSM geometry feature count does not reconcile.")
+        print(f"PASS OSM map geometry: {len(osm_geometry['features'])} features")
 
     for path in CSV_ENDPOINTS:
         status, body = fetch_with_retry(path, {200})

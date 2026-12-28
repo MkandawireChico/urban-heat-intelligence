@@ -344,7 +344,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
   const [landCover, setLandCover] = useState<LandCoverPayload | null>(null);
   const [, setLandCoverMessage] = useState("ESA WorldCover summary is not published.");
   const [osmLayer, setOsmLayer] = useState<OSMKind>("none");
-  const [, setOsmMessage] = useState("OSM geometry is not published.");
+  const [osmMessage, setOsmMessage] = useState("Checking optional OpenStreetMap map geometry…");
   const [metric, setMetric] = useState<MetricKey>(initialMetric);
   const [failed, setFailed] = useState(false);
   const [boundaryLoading, setBoundaryLoading] = useState(true);
@@ -359,6 +359,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     setIntegrated(null);
     setVegetation(null);
     setLandCover(null);
+    setOsm(null);
+    setOsmMessage("Checking optional OpenStreetMap map geometry…");
     fetch(`${API_BASE}/api/v1/boundary`)
       .then(response => {
         if (!response.ok) throw new Error("Boundary request failed");
@@ -489,7 +491,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         if (!response.ok) throw new Error("OSM geometry failed provenance validation.");
         return response.json() as Promise<unknown>;
       })
-      .then(payload => { if (active && payload) setOsm(validateOSMPayload(payload)); })
+      .then(payload => { if (active && payload) { const validated = validateOSMPayload(payload); setOsm(validated); setOsmMessage(`${validated.feature_count} OpenStreetMap geometry features loaded · review required`); } })
       .catch(() => { if (active) setOsmMessage("Map overlay data could not be loaded. Refresh to try again."); });
         fetch(`${API_BASE}/api/v1/analytical-screening`)
       .then(async response => {
@@ -598,6 +600,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       </select></label>}
       <button type="button" className="map-layer-pending" title="Reload boundary, satellite, land-cover and analytical indicators" onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Refresh layers</button>
     </div>
+    <p className="map-indicator-caveat" role="status" aria-live="polite">{osm ? osmMessage : osmMessage}</p>
     {available ? <div className="boundary-map-canvas" role="img" aria-label={metricActive ? `Provisional Blantyre polygon map showing ${METRICS.find(item => item.value === metric)?.label}` : "Provisional Blantyre study-area polygon boundaries"}>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid meet">
         <defs><pattern id="boundary-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M 36 0 L 0 0 0 36" fill="none" stroke="#e9eef5" strokeWidth="1"/></pattern></defs>
