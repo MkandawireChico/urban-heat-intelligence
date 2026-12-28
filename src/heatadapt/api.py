@@ -11,6 +11,7 @@ import base64
 import csv
 import gzip
 import hashlib
+import ijson
 import io
 import json
 import math
@@ -33,6 +34,9 @@ from urllib.request import Request, urlopen
 from fastapi import FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from shapely import set_precision as shapely_set_precision
+from shapely.geometry import mapping as shapely_mapping, shape as shapely_shape
+
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from heatadapt.admin_governance_store import (
@@ -2503,38 +2507,170 @@ def get_worldcover_indicators() -> dict[str, Any]:
     return report
 
 
-_OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES = 8 * 1024 * 1024
-_OSM_CONTEXT_SPOOL_MEMORY_BYTES = 1 * 1024 * 1024
+_OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024
+_OSM_CONTEXT_MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+_OSM_CONTEXT_ROAD_SIMPLIFICATION_DEGREES = 0.00008
+_OSM_CONTEXT_AMENITY_SIMPLIFICATION_DEGREES = 0.00002
+_OSM_CONTEXT_COORDINATE_GRID_DEGREES = 0.00001
+_OSM_CONTEXT_CACHE_LOCK = threading.Lock()
+_OSM_CONTEXT_CACHE_KEY: tuple[Any, ...] | None = None
+_OSM_CONTEXT_CACHE_VALUE: dict[str, Any] | None = None
 
 
 class _OSMContextExtractTooLarge(ValueError):
     pass
 
 
-def _reject_osm_json_constant(value: str) -> Any:
-    raise json.JSONDecodeError(f"Non-standard JSON constant: {value}", value, 0)
+class _OSMHashingReader:
+    """Hash a decompressed GeoJSON stream while enforcing a byte ceiling."""
+
+    def __init__(self, stream: Any, max_bytes: int) -> None:
+        self.stream = stream
+        self.max_bytes = max_bytes
+        self.bytes_read = 0
+        self.digest = hashlib.sha256()
+
+    def _record(self, chunk: Any) -> None:
+        if not chunk:
+            return
+        self.bytes_read += len(chunk)
+        if self.bytes_read > self.max_bytes:
+            raise _OSMContextExtractTooLarge
+        self.digest.update(chunk)
+
+    def read(self, size: int = -1) -> bytes:
+        chunk = self.stream.read(size)
+        self._record(chunk)
+        return chunk
+
+    def readinto(self, buffer: Any) -> int | None:
+        count = self.stream.readinto(buffer)
+        if count:
+            self._record(memoryview(buffer)[:count])
+        return count
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.stream, name)
 
 
-def _read_osm_context_extract(path: Path) -> tuple[Any, str]:
-    """Read, hash and parse the decompressed bytes in one pass."""
-    digest = hashlib.sha256()
+def _read_osm_context_extract(path: Path) -> tuple[dict[str, Any], str]:
+    """Stream the raw extract and return a compact roads-and-amenities map layer."""
     opener = gzip.open if path.suffix.lower() == ".gz" else open
-    uncompressed_size = 0
-    with SpooledTemporaryFile(max_size=_OSM_CONTEXT_SPOOL_MEMORY_BYTES, mode="w+b") as decoded:
-        with opener(path, "rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                uncompressed_size += len(chunk)
-                if uncompressed_size > _OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES:
-                    raise _OSMContextExtractTooLarge
-                digest.update(chunk)
-                decoded.write(chunk)
-        decoded.seek(0)
-        text_stream = io.TextIOWrapper(decoded, encoding="utf-8")
+    features: list[dict[str, Any]] = []
+    raw_category_counts: dict[str, int] = {}
+    map_category_counts: dict[str, int] = {}
+    source_feature_count = 0
+
+    allowed_tags = {
+        "highway", "name", "ref", "surface", "service", "bridge", "tunnel",
+        "amenity", "healthcare", "emergency", "operator", "shop", "leisure",
+    }
+    supported_geometry_types = {
+        "Point", "LineString", "MultiLineString", "Polygon", "MultiPolygon",
+    }
+
+    with opener(path, "rb") as stream:
+        reader = _OSMHashingReader(stream, _OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES)
         try:
-            document = json.load(text_stream, parse_constant=_reject_osm_json_constant)
-        finally:
-            text_stream.detach()
-    return document, digest.hexdigest()
+            for feature in ijson.items(reader, "features.item", use_float=True):
+                source_feature_count += 1
+                if not isinstance(feature, dict) or feature.get("type") != "Feature":
+                    raise ValueError("OSM extract contains a malformed GeoJSON feature")
+                properties = feature.get("properties")
+                if not isinstance(properties, dict):
+                    raise ValueError("OSM feature properties must be an object")
+
+                categories = properties.get("categories")
+                if not isinstance(categories, list) or not categories:
+                    raise ValueError("OSM feature categories are missing")
+                for category in categories:
+                    if not isinstance(category, str) or not category.strip():
+                        raise ValueError("OSM feature category is invalid")
+                    raw_category_counts[category] = raw_category_counts.get(category, 0) + 1
+
+                tags = properties.get("tags")
+                if not isinstance(tags, dict):
+                    continue
+                is_road = isinstance(tags.get("highway"), str)
+                is_amenity = isinstance(tags.get("amenity"), str)
+                is_healthcare = isinstance(tags.get("healthcare"), str)
+                if not (is_road or is_amenity or is_healthcare):
+                    continue
+
+                raw_geometry = feature.get("geometry")
+                _validate_osm_geometry(raw_geometry)
+                try:
+                    geometry = shapely_shape(raw_geometry)
+                    if geometry.is_empty:
+                        continue
+                    tolerance = (
+                        _OSM_CONTEXT_ROAD_SIMPLIFICATION_DEGREES
+                        if is_road
+                        else _OSM_CONTEXT_AMENITY_SIMPLIFICATION_DEGREES
+                    )
+                    if geometry.geom_type != "Point":
+                        geometry = geometry.simplify(tolerance, preserve_topology=True)
+                    geometry = shapely_set_precision(
+                        geometry, grid_size=_OSM_CONTEXT_COORDINATE_GRID_DEGREES
+                    )
+                    if geometry.is_empty or geometry.geom_type not in supported_geometry_types:
+                        continue
+                    simplified_geometry = shapely_mapping(geometry)
+                except Exception as error:
+                    raise ValueError("OSM map feature geometry could not be simplified") from error
+
+                filtered_tags = {
+                    key: value
+                    for key, value in tags.items()
+                    if key in allowed_tags and isinstance(value, str)
+                }
+                osm_reference = properties.get("osm_reference", feature.get("id"))
+                output_properties: dict[str, Any] = {"tags": filtered_tags}
+                if isinstance(osm_reference, (str, int, float)) and not isinstance(osm_reference, bool):
+                    output_properties["osm_reference"] = str(osm_reference)
+                served_categories = [
+                    category for category in categories
+                    if category in {"highway", "amenity", "healthcare"}
+                ]
+                if served_categories:
+                    output_properties["categories"] = served_categories
+                for category in served_categories:
+                    map_category_counts[category] = map_category_counts.get(category, 0) + 1
+                features.append({
+                    "type": "Feature",
+                    "properties": output_properties,
+                    "geometry": simplified_geometry,
+                })
+        except ijson.common.JSONError as error:
+            cause: BaseException | None = error
+            while cause is not None:
+                if isinstance(cause, _OSMContextExtractTooLarge):
+                    raise cause
+                cause = cause.__cause__ or cause.__context__
+            raise ValueError("OSM extract is not valid streaming GeoJSON") from error
+
+        while reader.read(1024 * 1024):
+            pass
+        extract_sha256 = reader.digest.hexdigest()
+
+    document = {
+        "type": "FeatureCollection",
+        "features": features,
+        "source_feature_count": source_feature_count,
+        "source_category_feature_counts": dict(sorted(raw_category_counts.items())),
+        "map_category_feature_counts": dict(sorted(map_category_counts.items())),
+        "omitted_building_feature_count": raw_category_counts.get("building", 0),
+        "simplification_tolerance_degrees": {
+            "roads": _OSM_CONTEXT_ROAD_SIMPLIFICATION_DEGREES,
+            "amenities": _OSM_CONTEXT_AMENITY_SIMPLIFICATION_DEGREES,
+        },
+    }
+    response_size = len(
+        json.dumps(document, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    )
+    if response_size > _OSM_CONTEXT_MAX_RESPONSE_BYTES:
+        raise _OSMContextExtractTooLarge
+    return document, extract_sha256
 
 
 def _osm_timestamp_is_aware(value: Any) -> bool:
@@ -2714,7 +2850,9 @@ def _osm_context_sidecar_path(extract_path: Path) -> Path:
 
 
 def get_osm_context_extract() -> dict[str, Any]:
-    """Return OSM geometries only after sidecar, file and active-boundary checks."""
+    """Return a cached, simplified road and amenity layer after provenance checks."""
+    global _OSM_CONTEXT_CACHE_KEY, _OSM_CONTEXT_CACHE_VALUE
+
     path = get_osm_context_extract_path()
     sidecar_path = _resolve_published_dataset_path(
         _osm_context_sidecar_path(path), "osm"
@@ -2743,59 +2881,99 @@ def get_osm_context_extract() -> dict[str, Any]:
         raise HTTPException(
             status_code=422, detail="OSM metadata structure failed validation"
         ) from error
-    try:
-        document, extract_sha256 = _read_osm_context_extract(path)
-    except _OSMContextExtractTooLarge as error:
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "OSM geometry overlay exceeds the memory-safe payload limit on this runtime; "
-                "area-level OSM indicators remain available"
-            ),
-        ) from error
-    except (
-        OSError,
-        EOFError,
-        UnicodeDecodeError,
-        json.JSONDecodeError,
-        RecursionError,
-        zlib.error,
-    ) as error:
-        raise HTTPException(
-            status_code=422, detail="OSM extract is unreadable"
-        ) from error
-    if results["output_sha256"] != extract_sha256:
-        raise HTTPException(
-            status_code=422, detail="OSM extract provenance or checksum failed validation"
-        )
-    if source["boundary_sha256"] != _file_sha256(boundary_path):
+
+    boundary_sha256 = _file_sha256(boundary_path)
+    if source["boundary_sha256"] != boundary_sha256:
         raise HTTPException(
             status_code=409, detail="OSM extract uses a different active boundary version"
         )
     try:
-        features = _validate_osm_feature_collection(document, results["features_written"])
-    except (ValueError, RecursionError) as error:
-        raise HTTPException(
-            status_code=422, detail="OSM extract geometry structure failed validation"
-        ) from error
-    return {
-        "record_type": "openstreetmap_context_geometry",
-        "status": "review_required",
-        "type": "FeatureCollection",
-        "features": features,
-        "feature_count": len(features),
-        "provenance": {
-            "osm_extract_sha256": extract_sha256,
-            "osm_metadata_sha256": _file_sha256(sidecar_path),
-            "boundary_sha256": source["boundary_sha256"],
-            "osm_base_timestamp": source["osm_base_timestamp"],
-            "attribution": source["attribution"],
-            "licence": source["licence"],
-            "retrieved_at_utc": metadata["retrieved_at_utc"],
-            "category_feature_counts": results["category_feature_counts"],
-        },
-        "limitations": metadata["limitations"],
-    }
+        cache_key = (
+            str(path.resolve()),
+            path.stat().st_size,
+            path.stat().st_mtime_ns,
+            _file_sha256(sidecar_path),
+            boundary_sha256,
+        )
+    except OSError as error:
+        raise HTTPException(status_code=503, detail="OSM extract files are unavailable") from error
+
+    with _OSM_CONTEXT_CACHE_LOCK:
+        if _OSM_CONTEXT_CACHE_KEY == cache_key and _OSM_CONTEXT_CACHE_VALUE is not None:
+            return _OSM_CONTEXT_CACHE_VALUE
+
+        try:
+            document, extract_sha256 = _read_osm_context_extract(path)
+        except _OSMContextExtractTooLarge as error:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "OSM geometry overlay exceeds the memory-safe payload limit on this runtime; "
+                    "area-level OSM indicators remain available"
+                ),
+            ) from error
+        except (
+            OSError,
+            EOFError,
+            UnicodeDecodeError,
+            ValueError,
+            RecursionError,
+            zlib.error,
+        ) as error:
+            raise HTTPException(
+                status_code=422, detail="OSM extract is unreadable"
+            ) from error
+
+        if results["output_sha256"] != extract_sha256:
+            raise HTTPException(
+                status_code=422, detail="OSM extract provenance or checksum failed validation"
+            )
+        if document["source_feature_count"] != results["features_written"]:
+            raise HTTPException(
+                status_code=422, detail="OSM source feature count does not match its sidecar"
+            )
+        if document["source_category_feature_counts"] != results["category_feature_counts"]:
+            raise HTTPException(
+                status_code=422, detail="OSM source category counts do not match its sidecar"
+            )
+        try:
+            features = _validate_osm_feature_collection(document, len(document["features"]))
+        except (ValueError, RecursionError) as error:
+            raise HTTPException(
+                status_code=422, detail="OSM map geometry structure failed validation"
+            ) from error
+
+        limitations = list(metadata["limitations"])
+        limitations.extend([
+            "Interactive geometry contains simplified road, amenity and healthcare features only.",
+            "Individual building footprints are omitted from the geometry overlay; use the area-level OSM building indicators.",
+            "Road and amenity geometries are simplified for city-scale display and are not authoritative navigation data.",
+        ])
+        response = {
+            "record_type": "openstreetmap_context_geometry",
+            "status": "review_required",
+            "type": "FeatureCollection",
+            "features": features,
+            "feature_count": len(features),
+            "provenance": {
+                "osm_extract_sha256": extract_sha256,
+                "osm_metadata_sha256": cache_key[3],
+                "boundary_sha256": source["boundary_sha256"],
+                "osm_base_timestamp": source["osm_base_timestamp"],
+                "attribution": source["attribution"],
+                "licence": source["licence"],
+                "retrieved_at_utc": metadata["retrieved_at_utc"],
+                "category_feature_counts": results["category_feature_counts"],
+                "map_category_feature_counts": document["map_category_feature_counts"],
+                "source_feature_count": document["source_feature_count"],
+                "omitted_building_feature_count": document["omitted_building_feature_count"],
+                "simplification_tolerance_degrees": document["simplification_tolerance_degrees"],
+            },
+            "limitations": limitations,
+        }
+        _OSM_CONTEXT_CACHE_KEY = cache_key
+        _OSM_CONTEXT_CACHE_VALUE = response
+        return response
 
 
 def get_osm_area_indicators_path() -> Path:
