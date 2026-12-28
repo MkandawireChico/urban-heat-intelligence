@@ -134,7 +134,7 @@ def _digest_token(token: str) -> bytes:
 
 
 def _insert_audit(
-    connection: psycopg.Connection,
+    connection: psycopg.Connection[dict[str, Any]],
     *,
     actor_subject: str,
     action: str,
