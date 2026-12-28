@@ -58,7 +58,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!active) return;
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
-      setRecoverySession(event === "PASSWORD_RECOVERY");
+      if (event === "PASSWORD_RECOVERY") setRecoverySession(true);
+      else if (event === "SIGNED_IN" || event === "SIGNED_OUT") setRecoverySession(false);
       setLoading(false);
     });
 
