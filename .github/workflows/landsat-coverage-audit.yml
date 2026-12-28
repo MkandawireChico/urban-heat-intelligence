@@ -94,7 +94,8 @@ jobs:
         run: |
           scene_id="LC09_L2SP_167071_20250914_02_T1"
           source_dir="data/raw/landsat_coverage_audit/scenes/$scene_id"
-          probe_dir="data/raw/landsat_emissivity_probe/$scene_id"
+          probe_root="data/raw/landsat_emissivity_probe"
+          probe_dir="$probe_root/$scene_id"
           mkdir -p "$probe_dir"
           ln -s "$GITHUB_WORKSPACE/$source_dir/lwir11.tif" "$probe_dir/lwir11.tif"
           python - <<'PY'
@@ -122,7 +123,7 @@ jobs:
           python -m heatadapt.landsat_download \
             --scenes /tmp/landsat-emissivity-probe-discovery.json \
             --scene-id "$scene_id" \
-            --output-dir "$probe_dir" \
+            --output-dir "$probe_root" \
             --assets emis emsd mtl.json \
             --force
           python scripts/landsat_emissivity_support_probe.py \
