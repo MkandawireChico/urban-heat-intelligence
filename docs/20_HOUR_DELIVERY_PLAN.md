@@ -67,6 +67,8 @@ Audit basis:
 | Deployment data | Checksum-pinned bundle from private Supabase Storage | Render logs show the bundle is fetched, installed and verified at startup. Repeated restarts repeat this work. |
 | Production API smoke | Read-only smoke script | The user's run stopped at OSM geometry HTTP 502 before the CSV endpoint checks. The CSV routes therefore were not verified by that run. The smoke script currently requests the full optional OSM geometry during every core smoke run. |
 
+| GitHub Actions baseline | Python checks and web application workflows | On baseline commit `2635946`, CI confirmed 910 Python tests passed and Ruff passed. Mypy failed on one optional Sentinel-3 timestamp typing error at `api.py:1354`; the delivery branch now contains a typed-list correction, not yet reverified by CI. The Vercel build job passed. The production-smoke job failed on the same OSM geometry HTTP 502. |
+
 ### 2.2 What is not done
 
 These are real delivery gaps, not optional polish:
@@ -308,14 +310,20 @@ These items must remain visible in the final handover. The project must not impl
 | Work package | Budget | Status | Evidence / commit |
 |---|---:|---|---|
 | Audit and baseline | Completed before the 20-hour execution budget | Complete | Repository and deployment audit recorded in this document |
-| 1. Thermal evidence | 4 h | Not started | |
+| 1. Thermal evidence | 4 h | In progress | Added `scripts/thermal_coverage_audit.py` and a GitHub Actions workflow to re-download and diagnose the five selected scenes against the checksum-pinned boundary. Workflow execution is not yet visible. |
 | 2. Data and provenance | 2 h | Not started | |
-| 3. API and Render stability | 3 h | Not started | |
+| 3. API and Render stability | 3 h | In progress | Reduced OSM uncompressed parse limit to 8 MiB, reduced in-memory spool to 1 MiB, added a controlled 503 for oversized overlays, updated the smoke test and map message. Production deployment and OOM-free verification are pending. |
 | 4. Frontend completion | 4 h | Not started | |
 | 5. Governance and persistence | 3 h | Not started | |
-| 6. Verification and handover | 4 h | Not started | |
+| 6. Verification and handover | 4 h | Partial baseline | Baseline CI: 910 tests and Ruff pass; frontend build passes; mypy had one error now patched; production API smoke fails on OSM geometry. CSV routes were not reached. Reverification is pending. |
 
 **Total execution budget: 20 hours.**
+
+**Current implementation branch:** `delivery/20-hour-completion`  
+**Draft pull request:** [#23](https://github.com/MkandawireChico/urban-heat-intelligence/pull/23)  
+**Latest delivery commit at this update:** `aa3b9552ff332b2f9c982f09a6fa5d41dd85333c`
+
+The diagnostic and API changes are not yet verified by a fresh CI run or production deployment. Do not treat the changes as live until the relevant checks complete.
 
 ## 9. Final go/no-go rule
 
