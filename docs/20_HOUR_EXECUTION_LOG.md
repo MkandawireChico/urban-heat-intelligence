@@ -264,3 +264,33 @@ Commit:
 Verification:
 - GitHub Actions queued Python, web and Landsat diagnostic runs for this commit.
 - No conclusion about the source-data root cause has been made yet.
+
+## Entry 012. Investigate the Landsat emissivity dependency
+
+Status: Probe committed; remote verification pending
+
+Evidence reviewed:
+- The source-mask raster shows raw ST_B10 support concentrated in a few small patches and along the eastern edge of the Blantyre study grid, not spread across the city.
+- The raw ST_B10 source masks are valid over approximately 56% of each full scene, so the source files are not globally empty.
+- The scene MTL records confirm WRS path 167 / row 071, UTM zone 36, L2SP processing, and the expected scene footprint around Blantyre.
+- STAC metadata identifies `lwir11` as the surface-temperature band, `emis` as the emissivity band and `emsd` as emissivity standard deviation.
+- The earlier ASTER GED native-grid check found only 0.228% valid coverage over the Blantyre study area.
+
+Working hypothesis:
+- Missing ASTER GED emissivity support may be driving the missing Landsat ST_B10 pixels. The similar low ASTER GED and raw ST_B10 coverage fractions support this hypothesis, but do not prove it.
+
+Probe added:
+- Download `emis` and `emsd` for the clearest selected scene, 14 September 2025.
+- Compare the study-area support masks for ST_B10, ST_EMIS and ST_EMSD on the same 30 m analysis grid.
+- Report the overlap and non-overlap counts and preserve three small mask rasters.
+- Keep the probe separate from the primary five-scene download outputs.
+- The boundary is transformed from WGS84 into the grid CRS before rasterization. This was corrected before CI verification.
+
+Commits:
+- `13e380a74cf487ae554209798a10441182fe5e96` Add Landsat emissivity support diagnostic.
+- `341257eb8af729cc8615cabd5e6e04a4a166a1e4` Probe Landsat emissivity and thermal support overlap.
+- `6ea31516c2ffd924c7607f3cc5d27e27fed75714` Reproject study boundary before emissivity mask comparison.
+
+Verification:
+- Python checks, frontend build, production smoke and the new emissivity probe are queued on the latest commit.
+- Do not call the ASTER GED hypothesis confirmed until ST_B10 and ST_EMIS masks are compared.
