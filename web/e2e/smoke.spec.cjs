@@ -86,3 +86,107 @@ test("the optional OSM geometry overlay is not requested on initial heat-page lo
   await page.waitForTimeout(1_500);
   expect(geometryRequests).toEqual([]);
 });
+
+
+test("platform administrators receive a TOTP enrollment prompt when no verified factor exists", async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  const userId = "11111111-1111-4111-8111-111111111111";
+  const user = {
+    id: userId,
+    aud: "authenticated",
+    role: "authenticated",
+    email: "admin@example.test",
+    app_metadata: { provider: "email", providers: ["email"], heatadapt_roles: ["platform_admin"] },
+    user_metadata: {},
+    created_at: new Date(now * 1000).toISOString(),
+    updated_at: new Date(now * 1000).toISOString(),
+  };
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const accessToken = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
+    sub: userId,
+    aud: "authenticated",
+    role: "authenticated",
+    exp: now + 3600,
+    iat: now,
+    aal: "aal1",
+  })}.mock-signature`;
+  const session = {
+    access_token: accessToken,
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: now + 3600,
+    refresh_token: "mock-refresh-token",
+    user,
+  };
+
+  await page.addInitScript(storedSession => {
+    window.sessionStorage.setItem("uhi-supabase-auth", JSON.stringify(storedSession));
+  }, session);
+
+  await page.route("**/auth/v1/user*", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify(user),
+  }));
+
+  await page.route("**/api/v1/admin/mfa/status", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      ready: false,
+      aal: "aal1",
+      has_verified_factor: false,
+      verified_factor_types: [],
+      factor_count: 0,
+      next_step: "Enroll and verify an MFA factor, then refresh the Supabase session.",
+    }),
+  }));
+
+  await page.route("**/auth/v1/factors**", async route => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (request.method() === "GET" && pathname.endsWith("/factors")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ all: [], totp: [], phone: [] }),
+      });
+      return;
+    }
+    if (request.method() === "POST" && pathname.endsWith("/factors")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: "mock-totp-factor",
+          type: "totp",
+          status: "unverified",
+          friendly_name: "Urban Heat Intelligence administrator",
+          totp: {
+            qr_code: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3C/svg%3E",
+            secret: "JBSWY3DPEHPK3PXP",
+            uri: "otpauth://totp/UHI:admin@example.test?secret=JBSWY3DPEHPK3PXP",
+          },
+        }),
+      });
+      return;
+    }
+    if (request.method() === "POST" && pathname.endsWith("/mock-totp-factor/challenge")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ id: "mock-totp-challenge", type: "totp" }),
+      });
+      return;
+    }
+    await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ message: "Unexpected MFA request" }) });
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Set up MFA" })).toBeVisible();
+  await page.getByRole("button", { name: "Set up MFA" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByAltText("Authenticator setup QR code")).toBeVisible();
+  await expect(page.locator(".admin-mfa-secret")).toHaveText("JBSWY3DPEHPK3PXP");
+  await expect(page.getByLabel("Authenticator code")).toBeVisible();
+});
