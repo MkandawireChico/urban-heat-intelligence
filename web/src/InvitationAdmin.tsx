@@ -155,7 +155,7 @@ export default function InvitationAdmin() {
     if (!oneTimeToken) return;
     try {
       await navigator.clipboard.writeText(oneTimeToken);
-      setNotice("One-time token copied. Store and deliver it securely; the interface will not show it again after dismissal.");
+      setNotice("Invitation link copied. Send it only to the email address entered for this invitation.");
     } catch {
       setError("Clipboard access was denied. Select and copy the token manually before dismissing this panel.");
     }
