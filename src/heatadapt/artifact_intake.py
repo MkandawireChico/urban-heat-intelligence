@@ -908,7 +908,7 @@ def validate_dataset_profile(
             reader = csv.DictReader(
                 io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=worldcover_dialect
             )
-            allowed = {10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100}
+            allowed_worldcover_classes = {10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100}
             seen_class_keys: set[tuple[str, str]] = set()
             invalid_rows = duplicates = row_count = 0
             class_names = {
@@ -945,7 +945,7 @@ def validate_dataset_profile(
                     fraction = float(row.get("area_fraction", ""))
                     class_name = (row.get("class_name") or "").strip().casefold()
                     if (
-                        code not in allowed
+                        code not in allowed_worldcover_classes
                         or class_name != class_names.get(code)
                         or pixels < 0
                         or not math.isfinite(area)
