@@ -518,7 +518,12 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     fetch(`${API_BASE}/api/v1/osm-context-geometry`, { signal: controller.signal })
       .then(async response => {
         if (response.status === 503) {
-          if (active) setOsmMessage("No acquired OSM geometry extract is published.");
+          const unavailable = await response.json().catch(() => null) as { detail?: unknown } | null;
+          const detail = typeof unavailable?.detail === "string" ? unavailable.detail : "";
+          const message = detail.includes("memory-safe payload limit")
+            ? "The full OSM map overlay exceeds the safe payload limit on this service. Area-level OSM indicators remain available."
+            : "No acquired OSM geometry extract is published.";
+          if (active) setOsmMessage(message);
           return null;
         }
         if (response.status === 409) {
