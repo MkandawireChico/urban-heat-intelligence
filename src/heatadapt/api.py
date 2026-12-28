@@ -1351,7 +1351,14 @@ def get_source_provenance() -> SourceProvenanceResponse:
     artifact = load_sentinel3_screening_artifact()
     if artifact is not None and not any(isinstance(item, dict) and item.get("dataset_id") == "sentinel3-slstr-lst" for item in payload["records"]):
         observations = artifact.get("observations", [])
-        acquired_at = max((item.get("acquired_at") for item in observations if isinstance(item, dict) and isinstance(item.get("acquired_at"), str)), default=None)
+        acquired_at_values: list[str] = []
+        if isinstance(observations, list):
+            for item in observations:
+                if isinstance(item, dict):
+                    acquired_at_value = item.get("acquired_at")
+                    if isinstance(acquired_at_value, str):
+                        acquired_at_values.append(acquired_at_value)
+        acquired_at = max(acquired_at_values, default=None)
         payload["records"].append({
             "dataset_id": "sentinel3-slstr-lst",
             "source_version": str(artifact.get("processing_baseline", "SL__LST.004.08.00")),
