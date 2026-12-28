@@ -40,7 +40,7 @@ jobs:
           cache: pip
 
       - name: Install geospatial dependencies
-        run: python -m pip install -e ".[geo]"
+        run: python -m pip install -e ".[api,geo]"
 
       - name: Provision the checksum-pinned study boundary
         env:
