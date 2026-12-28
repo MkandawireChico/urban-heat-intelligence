@@ -1,0 +1,49 @@
+.account-access-panel {
+  width: min(100%, 520px);
+  margin: clamp(24px, 6vh, 64px) auto;
+  padding: clamp(24px, 4vw, 40px);
+}
+.account-access-panel h1 {
+  margin: 8px 0;
+  color: #173b63;
+  font-size: clamp(1.55rem, 3vw, 2rem);
+}
+.account-access-panel > p {
+  color: #5c7087;
+  line-height: 1.6;
+}
+.account-access-form {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+}
+.account-access-form label {
+  display: grid;
+  gap: 7px;
+  color: #294966;
+  font-weight: 600;
+}
+.account-access-form input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #c9d8e8;
+  border-radius: 9px;
+  padding: 10px 12px;
+  background: #fff;
+  color: #173b63;
+  font: inherit;
+}
+.account-access-form input:focus {
+  outline: 3px solid #d8eaff;
+  border-color: #4388c8;
+}
+.account-access-form .auth-button {
+  width: 100%;
+  min-height: 46px;
+}
+.account-access-panel .auth-recovery-link {
+  display: inline-flex;
+  margin-top: 8px;
+  color: #276da8;
+  font-weight: 600;
+}
