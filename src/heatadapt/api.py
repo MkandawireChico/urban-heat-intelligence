@@ -36,6 +36,7 @@ from heatadapt.admin_governance_store import (
     AdminGovernanceConflict,
     AdminGovernanceNotFound,
     AdminGovernanceUnavailable,
+    bootstrap_first_platform_admin,
     accept_invitation,
     approve_succession_request,
     complete_recovery_with_auth_update,
@@ -2618,6 +2619,121 @@ app = FastAPI(
     version="0.2.0",
     description="Read-only project metadata, provenance and validated spatial inputs.",
 )
+
+
+@app.on_event("startup")
+def bootstrap_configured_first_platform_admin() -> None:
+    """Run an explicitly configured, one-time first-admin bootstrap on the API server.
+
+    This path is controlled only by private Render environment variables. It
+    exposes no public bootstrap endpoint and becomes inert after the database
+    singleton marker has been completed.
+    """
+    subject = os.getenv("HEATADAPT_FIRST_ADMIN_BOOTSTRAP_SUBJECT", "").strip()
+    email = os.getenv("HEATADAPT_FIRST_ADMIN_BOOTSTRAP_EMAIL", "").strip().lower()
+    operator_reference = os.getenv(
+        "HEATADAPT_FIRST_ADMIN_BOOTSTRAP_OPERATOR_REFERENCE", ""
+    ).strip()
+    if not subject and not email and not operator_reference:
+        return
+    if not subject or not email or not operator_reference:
+        raise RuntimeError("First-admin bootstrap environment is incomplete")
+
+    try:
+        account = _supabase_admin_request("GET", f"users/{subject}")
+        if not isinstance(account, dict) or account.get("id") != subject:
+            raise RuntimeError("Configured first-admin account was not found")
+        if str(account.get("email", "")).strip().lower() != email:
+            raise RuntimeError("Configured first-admin email does not match the Auth account")
+        if not account.get("email_confirmed_at"):
+            raise RuntimeError("First-admin account email is not confirmed")
+        if _supabase_account_is_currently_banned(account):
+            raise RuntimeError("A suspended or banned account cannot be bootstrapped")
+
+        metadata = account.get("app_metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        roles = metadata.get("heatadapt_roles", [])
+        allowed_roles = {"platform_admin", "artifact_reviewer", "artifact_approver"}
+        if not isinstance(roles, list) or any(
+            not isinstance(role, str) or role not in allowed_roles for role in roles
+        ):
+            raise RuntimeError("First-admin account role metadata is invalid")
+        if "platform_admin" in roles:
+            raise RuntimeError("First-admin account already has platform administrator authority")
+
+        page = 1
+        while True:
+            page_result = _supabase_admin_request(
+                "GET", f"users?page={page}&per_page=1000"
+            )
+            users = page_result.get("users") if isinstance(page_result, dict) else page_result
+            if not isinstance(users, list):
+                raise RuntimeError("Supabase returned an invalid Auth user listing")
+            for user in users:
+                if not isinstance(user, dict):
+                    raise RuntimeError("Supabase returned an invalid Auth user record")
+                user_metadata = user.get("app_metadata")
+                user_metadata = user_metadata if isinstance(user_metadata, dict) else {}
+                user_roles = user_metadata.get("heatadapt_roles", [])
+                if isinstance(user_roles, list) and "platform_admin" in user_roles:
+                    raise RuntimeError("A platform administrator already exists")
+            if len(users) < 1000:
+                break
+            page += 1
+            if page > 100:
+                raise RuntimeError("Auth user listing exceeded the bootstrap safety limit")
+
+        def provision_auth_role() -> None:
+            latest = _supabase_admin_request("GET", f"users/{subject}")
+            if (
+                not isinstance(latest, dict)
+                or latest.get("id") != subject
+                or str(latest.get("email", "")).strip().lower() != email
+                or not latest.get("email_confirmed_at")
+                or _supabase_account_is_currently_banned(latest)
+            ):
+                raise RuntimeError("First-admin account changed before role provisioning")
+            latest_metadata = latest.get("app_metadata")
+            latest_metadata = latest_metadata if isinstance(latest_metadata, dict) else {}
+            latest_roles = latest_metadata.get("heatadapt_roles", [])
+            if (
+                not isinstance(latest_roles, list)
+                or any(not isinstance(role, str) or role not in allowed_roles for role in latest_roles)
+                or "platform_admin" in latest_roles
+            ):
+                raise RuntimeError("First-admin role metadata changed before provisioning")
+            _supabase_admin_request(
+                "PUT",
+                f"users/{subject}",
+                payload={
+                    "app_metadata": {
+                        **latest_metadata,
+                        "heatadapt_roles": sorted(set(latest_roles) | {"platform_admin"}),
+                    }
+                },
+            )
+            verified = _supabase_admin_request("GET", f"users/{subject}")
+            verified_metadata = verified.get("app_metadata") if isinstance(verified, dict) else None
+            verified_roles = (
+                verified_metadata.get("heatadapt_roles", [])
+                if isinstance(verified_metadata, dict)
+                else []
+            )
+            if not isinstance(verified_roles, list) or "platform_admin" not in verified_roles:
+                raise RuntimeError("Supabase did not confirm the platform administrator role")
+
+        bootstrap_first_platform_admin(
+            auth_subject=subject,
+            email=email,
+            operator_reference=operator_reference,
+            provision_auth_role=provision_auth_role,
+        )
+        print("First platform administrator bootstrap completed and audited.")
+    except AdminGovernanceConflict as error:
+        if "already been provisioned" in str(error):
+            print("First platform administrator bootstrap already completed; no change made.")
+            return
+        raise
 
 
 PLANNING_AUTH_PATHS = (
