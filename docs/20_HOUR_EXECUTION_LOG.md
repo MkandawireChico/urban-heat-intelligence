@@ -362,3 +362,29 @@ Documentation:
 - Added the measured support results, source limitations and fallback decision to `docs/GEOSPATIAL_PROCESSING.md`.
 - The documentation links the official USGS explanation of missing ASTER GED emissivity and Landsat ST gaps.
 
+
+## Entry 016. Quantify WorldPop missingness sensitivity
+
+Status: Diagnostic complete; indicator remains review-required
+
+Source review:
+- The 2024 WorldPop R2025A planning-area file contains 28,675 raster-cell centres across 26 provisional areas.
+- 24,855 cells are valid and 3,820 are NoData, giving 13.32% NoData overall.
+- 13 of 26 areas have less than 95% valid-pixel coverage.
+- The lowest area has 53.16% valid coverage.
+- NoData is excluded; valid zero-population cells are retained.
+
+Sensitivity calculation:
+- Observed sum of valid WorldPop population values: approximately 977,271.
+- A diagnostic scenario dividing each area's observed estimate by its valid-pixel fraction gives approximately 1,166,551.
+- The scenario is 19.37% higher than the observed sum.
+- This assumes missing cells have the same average population density as valid cells. The assumption is unverified and the adjusted value is not an official estimate, not a census count and not approved for ranking.
+
+Decision:
+- Preserve the observed values and coverage fractions.
+- Do not impute or silently scale missing cells.
+- Keep WorldPop population density and population estimate review-required.
+- Require a spatial missingness explanation and independent census or authoritative population validation before population-weighted heat analysis.
+
+Documentation:
+- Added the coverage and sensitivity calculation to `docs/GEOSPATIAL_PROCESSING.md`.
