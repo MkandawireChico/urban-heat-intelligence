@@ -419,7 +419,9 @@ def _assert_report_evidence_coverage(
         or any(
             not isinstance(value, int) or isinstance(value, bool) or value < 0 for value in values
         )
-        or sum(values) != attachment_count
+        or sum(
+            value for value in values if isinstance(value, int) and not isinstance(value, bool)
+        ) != attachment_count
     ):
         raise ValueError("Monitoring report attachment integrity totals are inconsistent")
     metadata_issue_fields = (

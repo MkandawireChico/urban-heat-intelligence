@@ -33,11 +33,11 @@ def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
             raise ValueError("CSV must use UTF-8 or UTF-8 with BOM encoding") from error
         if not text.strip():
             raise ValueError("CSV file contains no tabular data")
-        dialect: csv.Dialect
+        dialect: type[csv.Dialect]
         try:
             dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\t|")
         except csv.Error:
-            dialect: csv.Dialect = csv.excel
+            dialect = csv.excel
         reader = csv.reader(io.StringIO(text, newline=""), dialect)
         try:
             header = next(reader)
@@ -820,13 +820,13 @@ def validate_dataset_profile(
             checks.append(
                 {"check": "ndvi_summary_columns", "status": "pass", "observed": sorted(required)}
             )
-            dialect: csv.Dialect = csv.excel
+            ndvi_dialect: type[csv.Dialect] = csv.excel
             try:
-                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
+                ndvi_dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
             except csv.Error:
                 pass
             reader = csv.DictReader(
-                io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect
+                io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=ndvi_dialect
             )
             seen: set[str] = set()
             duplicate_ids = invalid_values = invalid_ranges = 0
@@ -900,13 +900,13 @@ def validate_dataset_profile(
                     "observed": sorted(required),
                 }
             )
-            dialect: csv.Dialect = csv.excel
+            worldcover_dialect: type[csv.Dialect] = csv.excel
             try:
-                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
+                worldcover_dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\\t|")
             except csv.Error:
                 pass
             reader = csv.DictReader(
-                io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect
+                io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=worldcover_dialect
             )
             allowed = {10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100}
             seen_class_keys: set[tuple[str, str]] = set()
@@ -998,13 +998,13 @@ def validate_dataset_profile(
                 }
             )
         if columns.intersection(area_keys) and columns.intersection(population_keys):
-            dialect: csv.Dialect = csv.excel
+            population_dialect: type[csv.Dialect] = csv.excel
             try:
-                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\t|")
+                population_dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\t|")
             except csv.Error:
                 pass
             reader = csv.DictReader(
-                io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect
+                io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=population_dialect
             )
             area_column = next(
                 name for name in reader.fieldnames or [] if name.strip().casefold() in area_keys
@@ -1069,13 +1069,13 @@ def validate_dataset_profile(
             checks.append(
                 {"check": "scene_inventory_columns", "status": "pass", "observed": sorted(required)}
             )
-            dialect: csv.Dialect = csv.excel
+            scene_dialect: type[csv.Dialect] = csv.excel
             try:
-                dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\t|")
+                scene_dialect = csv.Sniffer().sniff(raw.decode("utf-8-sig")[:8192], delimiters=",;\t|")
             except csv.Error:
                 pass
             reader = csv.DictReader(
-                io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect
+                io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=scene_dialect
             )
             seen_items: set[str] = set()
             duplicate_items = invalid_dates = invalid_cloud = row_count = 0

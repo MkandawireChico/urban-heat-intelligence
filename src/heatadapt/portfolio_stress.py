@@ -118,7 +118,7 @@ def stress_test_portfolios(manifest: dict[str, Any]) -> dict[str, Any]:
     for result in results:
         for portfolio in result["pareto_frontier"]:
             portfolio_keys.add(tuple(portfolio["option_ids"]))
-    stability = []
+    stability: list[dict[str, Any]] = []
     for key in sorted(portfolio_keys):
         present = [
             result["scenario_id"]
@@ -136,8 +136,8 @@ def stress_test_portfolios(manifest: dict[str, Any]) -> dict[str, Any]:
         )
     stability.sort(
         key=lambda item: (
-            -int(item["frontier_scenario_count"]),
-            tuple(str(option_id) for option_id in item["option_ids"]),
+            -item["frontier_scenario_count"],
+            tuple(item["option_ids"]),
         )
     )
     return {

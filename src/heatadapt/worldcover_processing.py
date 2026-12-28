@@ -481,7 +481,7 @@ def compile_worldcover_area_summary(
                     all_touched=False,
                 )
             except ValueError:
-                values = np.ma.masked_all((1, 0, 0), dtype=np.uint8)
+                values = np.ma.array(np.empty((1, 0, 0), dtype=np.uint8), mask=True)
                 window_transform = raster.transform
                 inside = np.zeros((0, 0), dtype=bool)
             data = np.asarray(values[0].data)

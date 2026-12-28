@@ -128,7 +128,7 @@ def compile_sentinel2_planning_area_ndvi(
                     all_touched=False,
                 )
             except ValueError:
-                values = np.ma.masked_all((1, 0, 0), dtype=np.float32)
+                values = np.ma.array(np.empty((1, 0, 0), dtype=np.float32), mask=True)
                 inside = np.zeros((0, 0), dtype=bool)
             data = np.asarray(values[0].data, dtype=np.float64)
             valid = (
