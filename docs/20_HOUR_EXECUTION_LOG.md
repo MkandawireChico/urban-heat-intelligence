@@ -422,3 +422,41 @@ Status: Blocked by Vercel platform quota
 - Do not retry deployment creation until the quota resets or the team resolves the deployment limit.
 
 The latest frontend code is build-verified but not yet preview-deployed. This is an external deployment blocker, not a frontend build failure.
+
+## Entry 019. Supabase persistence and access-control audit
+
+Status: Read-only database audit complete; live user journeys remain unverified
+
+Project checked:
+- Supabase project `project_curious`, database schema `uhi`.
+- Render environment contains the expected key names for `DATABASE_URL`, `UHI_ENABLE_PERSISTENCE`, Supabase URL and service-role access. Secret values were not retrieved.
+
+Database access controls:
+- All 10 base tables in schema `uhi` have row-level security enabled.
+- Every operational `uhi` table has an RLS policy scoped to the custom `uhi_app` role. The dataset registry also has separate read policies for the public/authenticated catalogue.
+- `uhi_app` is a login role, not a superuser, and does not have `BYPASSRLS`.
+- The role has the table privileges required by the application stores. No broad `anon` or `authenticated` write grants were found on operational UHI tables.
+
+Administrator bootstrap:
+- The one-time bootstrap marker is complete.
+- The provisioned Auth user exists and carries the `platform_admin` value in `app_metadata.heatadapt_roles`.
+- Exactly one platform administrator is present.
+- The audit chain records one successful `first_platform_admin_provisioned` event.
+
+Current data state:
+- Invitation records: 0.
+- Application records: 0.
+- Application audit events: 0.
+- Dataset registry records: 17.
+- The database is structurally provisioned, but there are no live invitation or saved-work records to verify end-to-end persistence against.
+
+Supabase advisor findings:
+- Leaked-password protection is disabled. This is an Auth project setting and affects account security. It has not been changed.
+- The advisor flags `public.save_curious_answer` because it is a SECURITY DEFINER function executable by anonymous and authenticated roles. The function is outside the `uhi` schema and belongs to the shared `public.curious_responses` workflow. Its body checks a draft token and updates only the matching response row. It was not changed because this is a separate workflow and changing it could break that application.
+- A performance advisor warning also applies to the shared `public.curious_responses` policy, not the UHI schema.
+
+Decision:
+- Keep the UHI database schema and RLS configuration unchanged.
+- Do not modify the unrelated public survey function.
+- Obtain approval before changing the leaked-password protection setting.
+- Still verify invitation acceptance, reviewer/approver role assignment, recovery and persistence through a controlled test account before calling governance flows production-ready.
