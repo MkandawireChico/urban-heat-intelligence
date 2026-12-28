@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import rasterio  # type: ignore[import-untyped]
+import rasterio
 from pyproj import Transformer
-from rasterio.features import geometry_mask  # type: ignore[import-untyped]
-from rasterio.mask import mask as raster_mask  # type: ignore[import-untyped]
+from rasterio.features import geometry_mask
+from rasterio.mask import mask as raster_mask
 from shapely.geometry import shape
 from shapely.ops import transform as transform_geometry
 
