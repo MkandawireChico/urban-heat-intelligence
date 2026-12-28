@@ -199,3 +199,29 @@ Follow-up instrumentation added:
 - A new remote diagnostic run is triggered by the workflow change. Its results are pending.
 
 No analytical thresholds were lowered, and no Landsat product was published.
+
+## Entry 009. Production API smoke and concurrent OOM events
+
+Status: Core smoke passed; production memory risk remains open
+
+Verified smoke run:
+- The revised smoke job completed successfully.
+- Health, project, datasets, source provenance, data readiness, boundary, integrated dataset, indicator catalogue, indicator review/readiness, WorldCover, vegetation and OSM area-indicator endpoints returned HTTP 200.
+- The 26-area integrated dataset and boundary geometry passed structural checks.
+- Analytical screening returned the expected HTTP 503 hold.
+- All four CSV endpoints returned HTTP 200 and non-empty content.
+- The optional full OSM geometry overlay was skipped by default.
+
+Render event/log follow-up:
+- Two older smoke jobs, started before the optional-geometry skip was committed, were still running against the production API.
+- Render recorded further 512 MiB OOM kills at 20:46:24Z and 20:47:47Z during those overlapping runs.
+- The completed safe smoke run's logs show core endpoints and CSVs succeeding without a full OSM geometry request.
+- No completed OSM geometry request appears in the log window around the OOM events. A request that is killed before response logging remains a plausible explanation, not proof.
+- Production Render still runs the baseline branch and does not yet contain the delivery branch's 8 MiB OSM geometry guard.
+
+Decision:
+- Keep optional OSM geometry out of standard production smoke checks.
+- Do not manually call the full geometry endpoint on the current production deployment.
+- Verify the memory-guarded endpoint only after a reviewed deployment contains the guard.
+- Continue monitoring Render events after old overlapping smoke jobs have ended.
+
