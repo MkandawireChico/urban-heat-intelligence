@@ -30,7 +30,7 @@ The platform supports a local React + TypeScript frontend and FastAPI service. P
 
 The repository contains substantial data intake, geospatial processing, decision-support, evidence governance, equity, scenario, portfolio, decision-log and monitoring foundations. The World Bank Blantyre boundary remains provisional: its 26 polygons have not been reconciled to the 23 NSO 2018 census wards. No approved Blantyre Landsat composite, validated ward-level population result or evidence-based ward ranking is currently claimed. WorldPop 2024, Sentinel-2 September/October NDVI, ESA WorldCover 2021 and a clipped OSM extract have been acquired or compiled for exploratory planning-area analysis. Independent validation and boundary reconciliation remain outstanding.
 
-See [the project status, roadmap and deliverables register](docs/PROJECT_STATUS_AND_ROADMAP.md) for the complete achievement record, deployment state, remaining work, acceptance criteria, risks and definition of done. The roadmap is the authoritative project-level delivery tracker.
+See the [audited 20-hour delivery plan](docs/20_HOUR_DELIVERY_PLAN.md) for the current implementation audit, verified data status, remaining work, release gates and execution sequence. The [historical project status and roadmap](docs/PROJECT_STATUS_AND_ROADMAP.md) retains the earlier delivery record.
 
 The decision register workspace includes validated record loading, audit-history integrity checks, searchable and status-filtered records, and CSV export. Exports apply spreadsheet-formula safeguards and preserve the distinction between record integrity and approval or factual validity. These workflows are implemented but still require integrated testing.
 
