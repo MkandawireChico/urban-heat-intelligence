@@ -139,3 +139,29 @@ Commit:
 Verification:
 - The file was re-read from GitHub after the update.
 - CI and production verification are pending.
+
+## Entry 007. First full remote code-quality pass
+
+Status: Passed on delivery commit `230ec3faac801a533d7907eff73b36725cf7ff25`
+
+Python CI:
+- Checksum-pinned API and test data provision: passed.
+- Pytest: 911 passed, 0 failed.
+- Ruff: all checks passed.
+- Mypy: no issues found in 71 source files.
+
+Frontend CI:
+- Dependency installation: passed.
+- TypeScript type check: passed.
+- Vite production build: passed.
+
+Interpretation:
+- The Landsat QA regression expectation was corrected without changing the QA implementation.
+- The optional dependency omission in the diagnostic workflow was corrected.
+- The frontend workflow now runs on the delivery branch.
+- The first complete Python and frontend build gates are green. This does not establish production stability, scientific readiness or completion of user journeys.
+
+Remaining in this phase:
+- The Landsat diagnostic is still processing scenes.
+- Production API smoke is still running. The newest run uses the safe default which skips optional OSM geometry and continues with CSV checks.
+- The 20:44Z production restart was a new deployment/restart event associated with the production service's normal deploy cycle, not an OOM failure. No new OOM event has been recorded after the earlier 19:46Z failure in the event page checked at this stage.
