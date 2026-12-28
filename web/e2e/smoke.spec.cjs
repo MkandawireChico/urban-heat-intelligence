@@ -46,8 +46,21 @@ test("all public workspaces render and protected workspaces show the sign-in gat
     ).toBeVisible();
   }
 
-  await page.goto("/admin/reviewers");
-  await expect(page).toHaveURL("http://127.0.0.1:4173/");
+  await page.goto("/data");
+  await expect(page.getByText("Sign in required for verified data intake")).toBeVisible();
+  await expect(page.getByText(/Anonymous uploads are disabled/)).toBeVisible();
+
+  const adminRoutes = [
+    "/admin/reviewers",
+    "/admin/invitations",
+    "/admin/governance",
+    "/admin/audit",
+    "/admin/datasets",
+  ];
+  for (const path of adminRoutes) {
+    await page.goto(path);
+    await expect(page).toHaveURL("http://127.0.0.1:4173/");
+  }
   expect(pageErrors).toEqual([]);
 });
 
