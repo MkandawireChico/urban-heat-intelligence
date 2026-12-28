@@ -149,7 +149,7 @@ def run_selected_landsat_pipeline(
     quality_assessment: dict[str, Any] | None = None
     if len(metadata_paths) >= minimum_scenes:
         quality_assessment = assess_landsat_scene_quality(
-            metadata_paths,
+            [str(path) for path in metadata_paths],
             quality_file,
             minimum_valid_pixel_fraction=minimum_valid_pixel_fraction,
             minimum_scenes=minimum_scenes,

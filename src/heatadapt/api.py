@@ -2177,15 +2177,18 @@ def get_vegetation_indicators() -> dict[str, Any]:
                     status_code=422,
                     detail="Empty vegetation records need a consistent no-data state",
                 )
-        elif (
-            row.get("status") != "review_required"
-            or any(value is None for value in statistics.values())
-            or not (
-                float(statistics["ndvi_p10"])
-                <= float(statistics["ndvi_median"])
-                <= float(statistics["ndvi_p90"])
-            )
-        ):
+        else:
+            ndvi_p10 = statistics["ndvi_p10"]
+            ndvi_median = statistics["ndvi_median"]
+            ndvi_p90 = statistics["ndvi_p90"]
+            if (
+                row.get("status") != "review_required"
+                or any(value is None for value in statistics.values())
+                or ndvi_p10 is None
+                or ndvi_median is None
+                or ndvi_p90 is None
+                or not ndvi_p10 <= ndvi_median <= ndvi_p90
+            ):
             raise HTTPException(
                 status_code=422, detail="Vegetation statistics or pixel support do not reconcile"
             )
@@ -3554,6 +3557,10 @@ def create_artifact_review(
                 status_code=409, detail="Evidence snapshot is missing, stale or ambiguous"
             )
         evidence = matching[0]
+        if not isinstance(evidence, dict):
+            raise HTTPException(
+                status_code=409, detail="Stored review evidence is malformed"
+            )
         if (
             evidence.get("candidate", {}).get("dataset_id") != dataset_id
             or evidence.get("candidate", {}).get("sha256") != digest
@@ -4222,6 +4229,8 @@ def _validate_current_succession_approvers(
     ):
         raise HTTPException(status_code=409, detail="Succession approval records are incomplete")
     for approver_subject in approvers:
+        if not isinstance(approver_subject, str) or not approver_subject:
+            raise HTTPException(status_code=409, detail="Succession approver identity is invalid")
         approver = _supabase_admin_request("GET", f"users/{approver_subject}")
         if not isinstance(approver, dict) or approver.get("id") != approver_subject:
             raise HTTPException(
@@ -5398,7 +5407,7 @@ def update_reviewer_account_roles(
                 status_code=409, detail="Reinstate the account before changing reviewer roles"
             )
         previous_roles = sorted(set(previous) & {"artifact_reviewer", "artifact_approver"})
-        new_roles = sorted(set(request.roles))
+        new_roles: list[str] = sorted(set(request.roles))
         preserved_roles = sorted(
             set(new_roles) | ({"platform_admin"} if "platform_admin" in previous else set())
         )
@@ -5464,7 +5473,10 @@ def update_reviewer_account_roles(
         }
 
     try:
-        return run_with_governance_lock(apply_role_change)
+        result = run_with_governance_lock(apply_role_change)
+        if not isinstance(result, dict):
+            raise AdminGovernanceUnavailable("Reviewer role update returned an invalid result")
+        return result
     except AdminGovernanceUnavailable as error:
         raise HTTPException(
             status_code=503, detail="Administrator governance storage is unavailable"

@@ -360,6 +360,8 @@ def _assert_report_evidence_coverage(
         if not isinstance(indicator, dict) or not isinstance(indicator.get("observations"), list):
             raise ValueError("Monitoring report observation inventory is invalid")
         indicator_id = indicator.get("indicator_id")
+        if not isinstance(indicator_id, str) or not indicator_id:
+            raise ValueError("Monitoring report indicator identity is invalid")
         for observation in indicator["observations"]:
             if not isinstance(observation, dict) or not isinstance(observation.get("date"), str):
                 raise ValueError("Monitoring report contains an invalid observation reference")
@@ -431,7 +433,11 @@ def _assert_report_evidence_coverage(
             not isinstance(value, int) or isinstance(value, bool) or value < 0
             for value in metadata_values
         )
-        or sum(metadata_values) > attachment_count
+        or sum(
+            value
+            for value in metadata_values
+            if isinstance(value, int) and not isinstance(value, bool)
+        ) > attachment_count
     ):
         raise ValueError("Monitoring report attachment metadata totals are inconsistent")
 

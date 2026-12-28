@@ -869,6 +869,8 @@ def _validate_import_preview_for_commit(
             raise MonitoringRecordConflict("Persisted import preview row errors are invalid")
         if status == "valid":
             value = row.get("value")
+            if value is None:
+                raise MonitoringRecordConflict("Valid preview row has no numeric value")
             try:
                 from datetime import date
 
