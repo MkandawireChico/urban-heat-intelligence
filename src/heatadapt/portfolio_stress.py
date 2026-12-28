@@ -134,7 +134,7 @@ def stress_test_portfolios(manifest: dict[str, Any]) -> dict[str, Any]:
                 "present_in_scenarios": present,
             }
         )
-    stability.sort(key=lambda item: (-item["frontier_scenario_count"], item["option_ids"]))
+    stability.sort(key=lambda item: (-int(item["frontier_scenario_count"]), tuple(item["option_ids"])))
     return {
         "record_type": "intervention_portfolio_stress_test",
         "schema_version": "1.0",
