@@ -36,7 +36,7 @@ def inspect_artifact(raw: bytes, suffix: str) -> dict[str, Any]:
         try:
             dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\t|")
         except csv.Error:
-            dialect = csv.excel
+            dialect: csv.Dialect = csv.excel
         reader = csv.reader(io.StringIO(text, newline=""), dialect)
         try:
             header = next(reader)
@@ -908,7 +908,7 @@ def validate_dataset_profile(
                 io.StringIO(raw.decode("utf-8-sig"), newline=""), dialect=dialect
             )
             allowed = {10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100}
-            seen: set[tuple[str, str]] = set()
+            seen_class_keys: set[tuple[str, str]] = set()
             invalid_rows = duplicates = row_count = 0
             class_names = {
                 10: "tree cover",
@@ -934,9 +934,9 @@ def validate_dataset_profile(
                     (row.get("planning_area_id") or "").strip(),
                     (row.get("class_code") or "").strip(),
                 )
-                if not key[0] or key in seen:
+                if not key[0] or key in seen_class_keys:
                     duplicates += 1
-                seen.add(key)
+                seen_class_keys.add(key)
                 try:
                     code = int(key[1])
                     pixels = int(row.get("pixel_count", ""))
