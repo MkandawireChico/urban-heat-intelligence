@@ -458,6 +458,7 @@ def transition_invitation(
                 ),
             ).fetchone()
             action = f"administrator_invitation_{new_status}"
+        assert row is not None
         _insert_audit(
             connection,
             actor_subject=actor_subject,
@@ -544,6 +545,7 @@ def set_account_state(
                     status,
                     auth_subject,
                 ),
+        assert row is not None
             ).fetchone()
         _insert_audit(
             connection,
@@ -586,6 +588,7 @@ def create_recovery_request(
             VALUES (%s, %s, %s, %s, %s)
             RETURNING recovery_id, status, requested_at, expires_at, version
             """,
+        assert row is not None
             (auth_subject, normalized_email, digest, expires_at, Jsonb(request_context or {})),
         ).fetchone()
         _insert_audit(
@@ -680,6 +683,7 @@ def complete_recovery_with_auth_update(
              WHERE recovery_id = %s
             RETURNING recovery_id, status, requested_at, expires_at,
                       verified_at, completed_at, version
+        assert row is not None
             """,
             (actor_subject, reason.strip(), recovery_id),
         ).fetchone()
@@ -736,6 +740,7 @@ def transition_recovery_request(
                    completed_at = CASE WHEN %s = 'completed' THEN now() ELSE completed_at END,
                    reviewed_by = %s, review_reason = %s, version = version + 1
              WHERE recovery_id = %s
+        assert row is not None
             RETURNING recovery_id, status, requested_at, expires_at, version
             """,
             (new_status, new_status, new_status, actor_subject, reason, recovery_id),
@@ -858,6 +863,7 @@ def approve_succession_request(
                    SET second_approver = %s, second_approved_at = now(),
                        status = 'approved', version = version + 1
                  WHERE succession_id = %s
+        assert row is not None
                 RETURNING succession_id, status, first_approver, second_approver, version
                 """,
                 (approver_subject, succession_id),
@@ -1329,6 +1335,7 @@ def transition_account_state_with_auth_update(
                     actor_subject,
                     status,
                     status,
+        assert row is not None
                     Jsonb(restore_roles),
                     status,
                     subject,
@@ -1433,6 +1440,7 @@ def transition_succession_request(
             UPDATE uhi.admin_succession_requests
                SET status = %s, reason = %s, version = version + 1
              WHERE succession_id = %s
+        assert row is not None
             RETURNING succession_id, outgoing_subject, incoming_subject, requested_by,
                       reason, status, requested_at, expires_at, first_approver,
                       first_approved_at, second_approver, second_approved_at,
@@ -1493,6 +1501,7 @@ def complete_succession_with_auth_update(
             """
             UPDATE uhi.admin_succession_requests
                SET status = 'completed', completed_at = now(), version = version + 1
+        assert row is not None
              WHERE succession_id = %s
             RETURNING succession_id, outgoing_subject, incoming_subject, requested_by,
                       reason, status, requested_at, expires_at, first_approver,
