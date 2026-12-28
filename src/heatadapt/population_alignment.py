@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import rasterio  # type: ignore[import-untyped]
+import rasterio
 from pyproj import CRS, Geod
-from rasterio.enums import Resampling  # type: ignore[import-untyped]
-from rasterio.warp import reproject, transform_bounds  # type: ignore[import-untyped]
+from rasterio.enums import Resampling
+from rasterio.warp import reproject, transform_bounds
 
 POPULATION_NODATA = -99999.0
 

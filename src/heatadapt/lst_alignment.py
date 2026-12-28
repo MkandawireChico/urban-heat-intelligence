@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import rasterio  # type: ignore[import-untyped]
+import rasterio
 from pyproj import CRS
-from rasterio.enums import Resampling  # type: ignore[import-untyped]
-from rasterio.warp import reproject  # type: ignore[import-untyped]
+from rasterio.enums import Resampling
+from rasterio.warp import reproject
 
 
 def _sha256(path: str | Path) -> str:
