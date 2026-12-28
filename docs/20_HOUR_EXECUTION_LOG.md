@@ -225,3 +225,21 @@ Decision:
 - Verify the memory-guarded endpoint only after a reviewed deployment contains the guard.
 - Continue monitoring Render events after old overlapping smoke jobs have ended.
 
+
+## Entry 010. Repeat CI and production smoke verification
+
+Status: Passed on the two diagnostic-instrumentation commits
+
+- Python checks passed again after adding source-mask diagnostics: pytest, Ruff and mypy all succeeded.
+- Frontend type check and production build passed again.
+- Production API smoke passed again. The four CSV exports returned HTTP 200. The analytical screening endpoint continued to return the expected HTTP 503 hold.
+- Vercel preview for `delivery/20-hour-completion` is READY at commit `345cc51a4d90c1276255c2994b3ff88e42678017`. The preview contains the current frontend changes; later commits in this delivery sequence have changed backend diagnostics and documentation, not frontend source.
+- Vercel reported no runtime errors in the inspected 24-hour window.
+- The Render service is still configured to deploy from `redesign/blue-interface-foundation`. No delivery-branch code has been deployed to Render.
+- The production smoke job that skips optional OSM geometry completed successfully. Two older smoke jobs, which still contained the geometry request, were associated with additional Render OOM events at 20:46:24Z and 20:47:47Z. Do not repeat the old smoke workflow.
+
+Release status:
+- Code-quality and standard API smoke gates are green.
+- The OSM geometry endpoint is still not validated under the proposed memory guard in production.
+- The Landsat evidence is still held and must not be used to publish a citywide thermal composite.
+- No production release or scientific approval has been made.
