@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import rasterio
 from rasterio.features import geometry_mask
-from rasterio.warp import Resampling, reproject
+from rasterio.warp import Resampling, reproject, transform_geom
 
 
 def _valid_mask_on_grid(
@@ -76,8 +76,12 @@ def run_probe(
     if grid_crs is None:
         raise ValueError("Diagnostic grid has no CRS")
 
+    projected_geometries = [
+        transform_geom("EPSG:4326", grid_crs, geometry)
+        for geometry in geometries
+    ]
     study_mask = geometry_mask(
-        geometries,
+        projected_geometries,
         out_shape=grid_shape,
         transform=grid_transform,
         invert=True,
