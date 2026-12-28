@@ -324,3 +324,41 @@ Commit:
 - `6be787ea3a1e0b55f5bee88413541bd6bfbca314` Correct Landsat emissivity probe output directory.
 
 The earlier queued workflow runs use the earlier directory setting and are not accepted as probe evidence. The latest run must complete successfully before the comparison is interpreted.
+
+## Entry 015. Confirm the Landsat emissivity support gap
+
+Status: Complete for the selected probe scene; citywide Landsat ST release rejected
+
+Remote probe:
+- Downloaded ST_EMIS and ST_EMSD for `LC09_L2SP_167071_20250914_02_T1`.
+- Compared the three masks on the checksum-pinned Blantyre boundary and the same diagnostic grid.
+- The workflow completed and uploaded artifact `blantyre-landsat-coverage-audit`, artifact ID `18087835874`.
+
+Measured results:
+- Study grid: 262,667 cells.
+- ST_B10 valid cells in the probe scene: 884 (0.3365%).
+- ST_EMIS valid cells: 884 (0.3365%).
+- ST_EMSD valid cells: 884 (0.3365%).
+- ST_B10/ST_EMIS intersection: 884 (100%).
+- ST_B10 without emissivity: 0.
+- Emissivity without ST_B10: 0.
+- Full-scene ST_B10 and ST_EMIS valid fractions both equal 56.4697%; their source grids and transforms match.
+
+Interpretation:
+- The missing ST_B10 support in the probe scene is co-located exactly with missing ST_EMIS/ST_EMSD support.
+- USGS documents that missing ASTER GED emissivity creates missing Landsat Collection 2 ST pixels. The earlier Blantyre ASTER GED check found only 0.228% native-grid valid coverage.
+- This confirms the emissivity-support mechanism in the probe scene. It does not claim every selected scene has an identical pixel mask.
+- The five-scene audit independently found only 0.360% raw ST_B10 support union, 0.138% post-QA support union and zero common post-QA cells.
+
+Decision:
+- Do not keep reacquiring the same Landsat path/row expecting a date change to fill static ASTER GED gaps.
+- Do not relax QA or coverage thresholds.
+- Do not publish the five-scene Landsat ST composite for Blantyre-wide or planning-area thermal analysis.
+- Retain the report and masks as evidence.
+- Treat Sentinel-3 SLSTR as broad thermal context only: 11 daytime observations, approximately 1 km nominal resolution, 1,402 valid pixel observations across 26 provisional areas, and 7 to 11 valid scenes per area. All area summaries remain review-required.
+- Keep analytical screening held and do not generate a heat-risk ranking.
+
+Documentation:
+- Added the measured support results, source limitations and fallback decision to `docs/GEOSPATIAL_PROCESSING.md`.
+- The documentation links the official USGS explanation of missing ASTER GED emissivity and Landsat ST gaps.
+
