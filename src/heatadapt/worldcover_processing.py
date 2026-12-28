@@ -16,11 +16,11 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import numpy as np
-import rasterio  # type: ignore[import-untyped]
+import rasterio
 from pyproj import Geod, Transformer
-from rasterio.features import geometry_mask  # type: ignore[import-untyped]
-from rasterio.mask import mask as raster_mask  # type: ignore[import-untyped]
-from rasterio.merge import merge  # type: ignore[import-untyped]
+from rasterio.features import geometry_mask
+from rasterio.mask import mask as raster_mask
+from rasterio.merge import merge
 from shapely.geometry import mapping, shape
 from shapely.ops import transform as transform_geometry
 
