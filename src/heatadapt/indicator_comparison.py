@@ -174,6 +174,8 @@ def compare_indicator_profiles(
         if not isinstance(left_id, str) or not isinstance(right_id, str):
             raise IndicatorComparisonError("Each comparison requires left and right indicator IDs")
         intent = item.get("intent")
+        if not isinstance(intent, str):
+            raise IndicatorComparisonError("Each comparison requires a text intent")
         left = _indicator(left_profile, left_id)
         right = _indicator(right_profile, right_id)
         compatibility, blockers, caveats = _compatibility(left, right, intent)
