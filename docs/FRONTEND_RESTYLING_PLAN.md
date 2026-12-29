@@ -76,6 +76,7 @@ The application already includes:
 
 ### 5. Evidence, governance and administration
 - [x] Refine evidence summary, search/filter toolbar, record cards and appraisal guide.
+- [x] Extend evidence search to methods, geography, scope and source identifiers; add appraisal-status filtering and clear-filter recovery.
 - [x] Intervention monitoring, imports, analytics and review workflows.
 - [x] Refine source-register interpretation disclosure and reject non-HTTPS source links; detailed populated-state visual review remains.
 - [ ] Quality workbench and account access flows.
@@ -145,6 +146,7 @@ Do not merge or deploy without explicit approval.
 - Refined the population workspace table to focus on population estimates, density, valid-pixel coverage and WorldPop review status. Removed the unrelated NDVI column, renamed the coverage field accurately, clarified the CSV export label and added a visible filtered-result count.
 - Added a browser regression check for the population service-unavailable state and ensured the export action stays hidden when the dataset has not loaded.
 - Strengthened source-register URL validation to accept HTTPS links only and added an interpretation note distinguishing workflow verification from scientific fitness. Added a browser assertion for the disclosure.
+- Expanded evidence search across source identifiers, methods, geography, climate context, scope and linked decisions. Added an appraisal-status filter, visible result count and a clear-filters action for empty search results.
 - Reviewed the authenticated monitoring and decision screenshots after the changes. Monitoring retry controls and CSV selection now use the shared control system, and the Decision register empty state no longer shows stray characters.
 
 Verification:
