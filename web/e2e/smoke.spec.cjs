@@ -202,6 +202,45 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: testInfo.outputPath("visual-review-mfa-desktop.png"), fullPage: true });
+  await page.getByRole("button", { name: "Close MFA setup" }).click();
+
+  await page.route("**/api/v1/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/v1/admin/mfa/status") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ready: false,
+          aal: "aal1",
+          has_verified_factor: false,
+          verified_factor_types: [],
+          factor_count: 0,
+          next_step: "Enroll and verify an MFA factor, then refresh the Supabase session.",
+        }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "CI fixture: administrator API data is intentionally unavailable" }),
+    });
+  });
+
+  const adminPages = [
+    ["/admin/reviewers", "Reviewer access management", "visual-review-admin-reviewers.png"],
+    ["/admin/invitations", "Invitation management", "visual-review-admin-invitations.png"],
+    ["/admin/governance", "Recovery & administrator succession", "visual-review-admin-governance.png"],
+    ["/admin/audit", "Administrator audit workspace", "visual-review-admin-audit.png"],
+    ["/admin/datasets", "Dataset storage", "visual-review-admin-datasets.png"],
+  ];
+  for (const [path, heading, filename] of adminPages) {
+    await page.goto(path);
+    await expect(page.locator("h1")).toHaveText(heading);
+    await expect(page.locator(".auth-avatar")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(filename), fullPage: true });
+  }
 });
 
 test("OSM road overlay loads only after the user selects it", async ({ page }) => {
