@@ -2340,7 +2340,7 @@ body { font-size: 14px; line-height: 1.55; }
   inset: 0;
   z-index: 1600;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -2795,7 +2795,3 @@ body { font-size: 14px; line-height: 1.55; }
   flex: 0 0 auto;
 }
 
-
-@media (max-width: 760px) {
-  .admin-mfa-backdrop { align-items: center; }
-}
