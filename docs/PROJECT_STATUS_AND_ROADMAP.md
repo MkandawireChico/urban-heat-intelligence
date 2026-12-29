@@ -1,6 +1,6 @@
 # Urban Heat Intelligence: Project Status, Roadmap and Deliverables
 
-**Status date:** 28 December 2026  
+**Status date:** 29 December 2026  
 **Project version:** 0.1.0  
 **Study area:** Blantyre, Malawi  
 **Current execution branch:** `delivery/20-hour-completion`  
@@ -9,7 +9,7 @@
 
 > This document is the project-level source of truth for delivery status and remaining work. It distinguishes implemented code, deployed infrastructure, verified behaviour, pending data acquisition and future deliverables. A feature appearing in the repository does not mean its outputs have been validated for Blantyre.
 
-> **Current execution authority:** [20-Hour Delivery Plan](20_HOUR_DELIVERY_PLAN.md). The historical roadmap below contains older status snapshots and deferred phases. Use the new plan for the 28 December 2026 audit, current blockers, acceptance criteria and active execution sequence.
+> **Current execution authority:** [20-Hour Delivery Plan](20_HOUR_DELIVERY_PLAN.md). The historical roadmap below contains older status snapshots and deferred phases. Use the new plan for the 29 December 2026 audit, current blockers, acceptance criteria and active execution sequence.
 
 
 ## Current delivery snapshot: 29 December 2026
