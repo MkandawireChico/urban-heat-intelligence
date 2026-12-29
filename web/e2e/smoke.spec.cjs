@@ -215,3 +215,60 @@ test("OSM road overlay loads only after the user selects it", async ({ page }) =
   await expect.poll(() => geometryRequests).toBe(1);
   await expect(page.getByText("No acquired OSM geometry extract is published.")).toBeVisible();
 });
+
+test("public and protected workspaces fit desktop, tablet and mobile viewports", async ({ page }) => {
+  const publicRoutes = [
+    ["/", "City overview"],
+    ["/integrated-indicators", "Integrated indicators"],
+    ["/heat-exposure", "Heat & exposure"],
+    ["/population", "Population analysis"],
+    ["/wards", "Planning-area profiles"],
+    ["/evidence", "Evidence library"],
+    ["/data", "Data sources"],
+    ["/methodology", "Methodology"],
+  ];
+  const protectedRoutes = [
+    "/adaptation",
+    "/scenarios",
+    "/equity",
+    "/decisions",
+    "/monitoring",
+  ];
+  const viewports = [
+    { name: "mobile", width: 375, height: 812 },
+    { name: "tablet", width: 768, height: 1024 },
+    { name: "desktop", width: 1440, height: 900 },
+  ];
+
+  for (const viewport of viewports) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    for (const [path, heading] of publicRoutes) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      const overflow = await page.evaluate(() => ({
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+      }));
+      expect(
+        overflow.document <= overflow.viewport && overflow.body <= overflow.viewport,
+        `${viewport.name} horizontal overflow on ${path}: ${JSON.stringify(overflow)}`,
+      ).toBe(true);
+    }
+    for (const path of protectedRoutes) {
+      await page.goto(path);
+      await expect(
+        page.getByRole("heading", { name: "Sign in to access planning workspaces" }),
+      ).toBeVisible();
+      const overflow = await page.evaluate(() => ({
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+      }));
+      expect(
+        overflow.document <= overflow.viewport && overflow.body <= overflow.viewport,
+        `${viewport.name} horizontal overflow on protected route ${path}: ${JSON.stringify(overflow)}`,
+      ).toBe(true);
+    }
+  }
+});
