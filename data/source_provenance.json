@@ -19,7 +19,7 @@
       "binary_download_status": "downloaded",
       "file_sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
       "raster_validation_status": "passed_local_validation",
-      "notes": "The raw WorldPop R2025A v1 2024 raster was downloaded and technically validated locally on 2026-12-23. The source raster is not committed to Git. A 26-planning-area summary is registered in the private Supabase dataset registry (SHA-256 35dd4a2e1632dce4c3551dfe9ba73048c55cde625dcabaa102aabf89f787c3e8) and remains review_required. The raster is an alpha-release modelled population estimate, not a census. Coverage and aggregation use the provisional 26-polygon World Bank 2018 geography; no NSO ward crosswalk or census validation has been completed.",
+      "notes": "The user ran scripts/acquire_worldpop_malawi_2024.py locally on 2026-12-23. The script reported a successful direct HTTP download and passed technical raster validation. File SHA-256, byte size, raster dimensions, CRS, grid, valid-cell count and value range are recorded from the local script output. The raster binary and JSON sidecar remain on the user's local machine and are not committed to Git. Coverage is against the provisional World Bank bounding box only. Population values are modelled estimates; the R2025A v1 product is alpha. No ward-level allocation or census reconciliation has been performed.",
       "discovery_status": "downloaded_and_raster_validated_locally",
       "acquisition_script": "scripts/acquire_worldpop_malawi_2024.py",
       "documentation": "docs/WORLDPOP_2024_ACQUISITION.md",
@@ -68,13 +68,6 @@
         ],
         "coverage": "full bounding-box coverage verified",
         "authority_warning": "This check uses the provisional 26-polygon World Bank extent. It does not establish official ward boundaries."
-      },
-      "summary_artifact": {
-        "file_name": "worldpop_2024_planning_areas.json",
-        "sha256": "35dd4a2e1632dce4c3551dfe9ba73048c55cde625dcabaa102aabf89f787c3e8",
-        "area_count": 26,
-        "registry_status": "acquired",
-        "review_status": "review_required"
       }
     },
     {
@@ -111,7 +104,7 @@
       "licence": "USGS no-cost open data policy",
       "discovery_script": "scripts/discover_blantyre_landsat_2025.py",
       "documentation": "docs/BLANTYRE_LANDSAT_2025_ACQUISITION.md",
-      "discovery_status": "five_scenes_downloaded_and_remote_thermal_emissivity_audit_completed_held",
+      "discovery_status": "five_scenes_downloaded_asset_checksums_mtl_and_raster_alignment_validated_locally",
       "scene_count": 5,
       "scene_ids": [
         "LC09_L2SP_167071_20251101_02_T1",
@@ -154,7 +147,7 @@
           "validation": "sha256_match_verified_locally"
         }
       ],
-      "notes": "Five selected Landsat 8/9 Collection 2 Level-2 ST scenes were downloaded and processed in a reproducible remote GitHub Actions diagnostic. All five ST_B10 masks coincide with ST_EMIS and ST_EMSD support within the Blantyre study grid; no valid ST_B10 pixel lacks emissivity support. The five-scene union has 946 raw ST_B10 support cells (0.3602%) and 362 post-QA cells (0.1378%) out of 262667 diagnostic grid cells; common post-QA support is zero. The user-confirmed spatial-coverage target is 0.990%, so the selected set fails the target. The target's denominator and aggregation semantics still need formal documentation. The source grids differ and require explicit alignment. These scenes are not approved for citywide or planning-area thermal analysis. The 30 m delivered grid does not represent the native thermal measurement resolution.",
+      "notes": "Five STAC candidate scenes were discovered and downloaded locally on 2026-12-23. The user independently validated all five scene directories: lwir11.tif, qa_pixel.tif, qa_radsat.tif, st_qa.tif, mtl.json and scene_metadata.json are present; every downloaded asset SHA-256 checksum matches its local manifest; MTL confirms L2SP for every scene; all four rasters within each scene are 7701 x 7811, EPSG:32636 and share matching bounds. The local validation selected the L2 product section from nested MTL JSON because the file contains duplicate L1/L2 product metadata. The local raster binaries and per-asset manifests remain on the user's machine and are not committed to Git. Actual scene footprint intersection with the study polygon, pixel-level cloud/shadow/saturation screening, ST_QA uncertainty screening, valid-pixel coverage over Blantyre and LST outputs remain pending. Search geometry is the provisional World Bank 2018 bounding box and does not establish exact study-area coverage.",
       "discovery_retrieved_date": "2026-12-23",
       "discovery_file": "data/raw/landsat_scene_discovery_2025-09-01_2025-11-30.json",
       "discovery_file_sha256": "c44f71ce782940a621ca2b5dacb5ad714a322cf8b3924f061f08749e3a50e351",
@@ -258,27 +251,7 @@
           "scene_id": "LC09_L2SP_167071_20250914_02_T1",
           "status": "downloaded_all_required_assets_sha256_checksums_matched_mtl_confirms_l2sp_raster_dimensions_crs_and_bounds_validated_locally"
         }
-      ],
-      "thermal_support_audit": {
-        "audit_date": "2026-12-29",
-        "study_area_grid_cells": 262667,
-        "user_confirmed_spatial_coverage_target_percent": 0.99,
-        "target_denominator_and_aggregation_rule": "not yet fully specified; report fractions use the 262667-cell diagnostic study grid",
-        "raw_st_union_pixels": 946,
-        "raw_st_union_coverage_fraction": 0.0036015182721849336,
-        "post_qa_union_pixels": 362,
-        "post_qa_union_coverage_fraction": 0.001378170839884721,
-        "post_qa_common_pixels": 0,
-        "post_qa_common_coverage_fraction": 0
-      },
-      "emissivity_support_audit": {
-        "scene_count": 5,
-        "all_scenes_valid_st_b10_pixels_have_valid_st_emis_and_st_emsd": true,
-        "st_b10_pixels_without_emissivity": 0,
-        "interpretation": "Missing or rejected ASTER GED emissivity support is associated with the missing ST_B10 support in this selected scene set."
-      },
-      "grid_alignment_status": "source raster transforms differ; an explicit documented alignment method is required before any multi-scene composite",
-      "publication_status": "held_insufficient_post_qa_coverage"
+      ]
     },
     {
       "dataset_id": "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
@@ -303,39 +276,11 @@
       "discovery_script": "scripts/discover_sentinel2_scenes.py",
       "download_command": "heatadapt-download-sentinel2",
       "processing_command": "heatadapt-process-sentinel2-ndvi",
-      "discovery_status": "four_processed_planning_area_summaries_registered_two_integrated_two_not_integrated",
+      "discovery_status": "workflow_committed_query_not_run",
       "scene_count": null,
       "scene_ids": [],
       "downloaded_asset_checksums": [],
-      "notes": "Four Sentinel-2 NDVI planning-area summary artifacts are registered in the private Supabase dataset registry and remain review_required. The current integrated 26-area dataset uses two single-scene summaries: 2025-09-04 (S2C_MSIL2A_20250904T073631_R092_T36LYH_20250904T124917) and 2025-10-16 (S2A_MSIL2A_20251016T075451_R092_T36LYH_20251016T103126). Additional 2025-11-02 and 2025-11-28 summaries are registered but are not included in the current integrated join. NDVI is spectral greenness, not canopy, shade, air temperature or measured cooling. All outputs inherit the provisional 26-area geography and require source/quality review.",
-      "processed_summary_artifacts": [
-        {
-          "date": "2025-09-04",
-          "file_name": "ndvi_20250904_planning_areas.json",
-          "sha256": "a14d49d5430e3b1edb13f4cfbfde1bd10d7204acac4677e35fa7213b392f9d11",
-          "integrated_dataset_field_prefix": "ndvi_sep",
-          "scene_id": "S2C_MSIL2A_20250904T073631_R092_T36LYH_20250904T124917"
-        },
-        {
-          "date": "2025-10-16",
-          "file_name": "ndvi_20251016_planning_areas.json",
-          "sha256": "f60e25dfe7eb950053bcad0cdc232be4fd54df346e025c8369167a499059e4ea",
-          "integrated_dataset_field_prefix": "ndvi_oct",
-          "scene_id": "S2A_MSIL2A_20251016T075451_R092_T36LYH_20251016T103126"
-        },
-        {
-          "date": "2025-11-02",
-          "file_name": "ndvi_20251102_planning_areas.json",
-          "sha256": "81ea3d347420102d874af6f76880339abb1350e91076765abe3ac576ffab88fb",
-          "integrated_into_current_join": false
-        },
-        {
-          "date": "2025-11-28",
-          "file_name": "ndvi_20251128_planning_areas.json",
-          "sha256": "aa888f56a34b224e3f6774720de8de632ce4b4bd49d7e716a61343eb27a580f8",
-          "integrated_into_current_join": false
-        }
-      ]
+      "notes": "The repository discovery workflow uses the Microsoft Planetary Computer STAC endpoint and its asset signing library. No live scene query or binary download has been completed in this execution environment. Scene cloud percentage is not AOI pixel QA. No NDVI has been calculated. Re-resolve asset links through the STAC query before downloading. Boundary is provisional pending official reconciliation."
     },
     {
       "dataset_id": "esa-worldcover-2021-blantyre",
@@ -353,22 +298,13 @@
       "boundary_file": "data/boundaries/processed/blantyre_city_2018.geojson",
       "boundary_status": "provisional_not_authoritative",
       "discovery_script": "scripts/discover_worldcover.py",
-      "discovery_status": "processed_26_area_summary_registered_review_required",
+      "discovery_status": "workflow_exists_query_not_run",
       "tile_count": null,
       "tile_ids": [],
       "downloaded_tile_checksums": [],
       "clipped_raster_sha256": null,
       "local_accuracy_assessment": "not_performed",
-      "notes": "An ESA WorldCover 2021 v200 26-planning-area summary is available and registered in the private Supabase dataset registry (SHA-256 ebce98eec4086f9d44ad7604b233b89259682ebb7e48dfbf572e5dc4bbcee48f). The processed report records 100% valid classified-pixel coverage. This is raster support, not local thematic accuracy. No Blantyre reference sample, confusion matrix or field validation has been completed. The source geography remains provisional.",
-      "processed_summary_artifact": {
-        "file_name": "worldcover_2021_planning_areas.json",
-        "sha256": "ebce98eec4086f9d44ad7604b233b89259682ebb7e48dfbf572e5dc4bbcee48f",
-        "area_count": 26,
-        "product_version": "v200",
-        "reference_year": 2021,
-        "valid_classified_pixel_coverage_fraction": 1,
-        "review_status": "review_required"
-      }
+      "notes": "Repository modules for STAC tile discovery, download, clipping and class-area summaries already exist. No live STAC query, tile download, raster clipping or local accuracy assessment has been completed in this execution environment. Do not claim the dataset is acquired. ESA reports global overall accuracy 76.7% ±0.5% and Africa 76.5% ±1.3%; neither figure is a Blantyre-specific accuracy estimate. Boundary remains provisional."
     },
     {
       "dataset_id": "openstreetmap-malawi-blantyre-context",
@@ -382,44 +318,16 @@
       "boundary_status": "provisional_not_authoritative",
       "existing_alternative_workflow": "scripts/acquire_blantyre_osm_context.py",
       "existing_alternative_endpoint": "https://overpass-api.de/api/interpreter",
-      "acquisition_status": "downloaded_clipped_and_processed",
-      "retrieved_at_utc": "2026-12-26T06:38:15.397752+00:00",
+      "acquisition_status": "source_verified_download_pending",
+      "retrieved_at_utc": null,
       "geofabrik_file_modified_at": null,
-      "osm_replication_timestamp": "2026-12-26T06:32:34Z",
-      "source_file_bytes": 12422806,
-      "source_file_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
-      "clipped_output_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
-      "osm_feature_count": 198545,
-      "category_counts": {
-        "amenity": 236,
-        "building": 184150,
-        "healthcare": 39,
-        "highway": 13524,
-        "landuse": 212,
-        "leisure": 133,
-        "natural": 91,
-        "waterway": 343
-      },
-      "notes": "A clipped Blantyre OSM extract was acquired from the public Malawi Geofabrik source and processed from a dated OSM snapshot (base timestamp 2026-12-26T06:32:34Z; retrieved 2026-12-26T06:38:15.397752Z). The gzip extract is 12,422,806 bytes and expands to 204,374,202 bytes; SHA-256 43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5. It contains 198,545 features. The 26-area indicator reports are registered in Supabase and remain review_required; completeness and positional accuracy are unknown. A remote real-data audit built a 3,404,424-byte interactive overlay with 13,761 simplified road, amenity and healthcare features. It omits 184,150 individual building footprints from the map payload; area-level building indicators remain available. ODbL attribution and share-alike obligations apply. Absence from OSM is not evidence of real-world absence.",
-      "uncompressed_file_bytes": 204374202,
-      "area_summary_artifacts": {
-        "json": {
-          "file_name": "blantyre_osm_area_indicators.json",
-          "sha256": "e7a6a6ec43bad34b1a3d578bb96d73c81db3498e1fe651d024bc1347fa7ce382",
-          "area_count": 26
-        },
-        "csv": {
-          "file_name": "blantyre_osm_area_indicators.csv",
-          "sha256": "bc2db562686075e288cf97dae02994764c508bfa697bff59b27817aa974934f6"
-        }
-      },
-      "interactive_overlay_audit": {
-        "source_features": 198545,
-        "served_features": 13761,
-        "omitted_building_features": 184150,
-        "response_bytes": 3404424,
-        "all_source_and_boundary_checksums_validated": true
-      }
+      "osm_replication_timestamp": null,
+      "source_file_bytes": null,
+      "source_file_sha256": null,
+      "clipped_output_sha256": null,
+      "osm_feature_count": null,
+      "category_counts": null,
+      "notes": "Geofabrik's public Malawi PBF source and ODbL terms were checked on 2026-12-21. No PBF or Blantyre extract was downloaded in this work session. Existing Overpass workflow is a limited tagged-node/way query and excludes relations. Record exact file metadata, checksum, extraction tool/version and validation results at acquisition. Do not treat missing OSM features as real-world absence."
     },
     {
       "provider": "National Spatial Data Center / MASDAP GeoNode catalogue",
@@ -498,52 +406,6 @@
       "crs": "EPSG:4326",
       "intended_use": "Historical land-cover comparison only",
       "notes": "Metadata describes a Sentinel-2 global land-cover-derived layer. Exact source product/version, classification schema, local validation and licence not verified."
-    },
-    {
-      "dataset_id": "copernicus-sentinel-3-slstr-l2-lst-blantyre-2025-09-01_2025-11-30",
-      "provider": "Copernicus Sentinel-3 SLSTR; accessed via Microsoft Planetary Computer STAC",
-      "source_catalogue_url": "https://sentinels.copernicus.eu/web/sentinel/missions/sentinel-3",
-      "stac_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
-      "stac_collection": "sentinel-3-slstr-lst-l2-netcdf",
-      "processing_baseline": "SL__LST.004.08.00",
-      "licence": "Copernicus Sentinel data policy",
-      "acquisition_window_utc": "2025-09-01 through 2025-11-30",
-      "selected_scene_count": 11,
-      "observed_acquisition_period": "2025-09-01 through 2025-10-29",
-      "nominal_resolution_meters": 1000,
-      "scene_cloud_metadata_percent_range": [
-        4.64,
-        14.99
-      ],
-      "local_overpass_time": "approximately 09:00 to 09:40 Malawi local time",
-      "quality_screening": {
-        "maximum_lst_uncertainty_kelvin": 2,
-        "exception_flag": 0,
-        "requires_land_and_daytime_confidence": true,
-        "cloud_flags_excluded": true,
-        "excluded_confidence_bits": [
-          8,
-          9,
-          11,
-          12,
-          13,
-          14,
-          15
-        ]
-      },
-      "summary_result": {
-        "valid_pixel_observations": 1402,
-        "planning_areas_with_valid_observations": 26,
-        "minimum_valid_scenes_per_area": 7,
-        "maximum_valid_scenes_per_area": 11,
-        "status": "review_required"
-      },
-      "published_artifacts": [
-        "web/public/data/sentinel3_slstr_lst_2025_planning_areas.json",
-        "web/public/data/sentinel3_slstr_lst_2025_planning_areas.csv"
-      ],
-      "discovery_status": "eleven_daytime_scenes_processed_and_area_summaries_published_review_required",
-      "notes": "Eleven daytime Sentinel-3 SLSTR Level-2 LST observations were processed for Blantyre. The output contains 1,402 quality-filtered pixel observations and valid summaries for all 26 provisional planning areas, with 7 to 11 valid scenes per area. This is coarse approximately 1 km morning surface-temperature context only, not a neighbourhood-scale 30 m layer, daily maximum heat, air temperature, indoor temperature, personal exposure or clinical risk. The output remains review_required and does not replace the held Landsat analysis."
     }
   ]
 }
