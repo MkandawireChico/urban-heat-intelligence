@@ -279,6 +279,79 @@ test("dashboard and integrated indicators show Sentinel-3 as coarse review-requi
   await expect(page.getByText("11 scenes · Sep–Oct 2025")).toBeVisible();
   await expect(page.getByText("Screening publication held")).toBeVisible();
 
+  const ids = Array.from({ length: 26 }, (_, index) => `AREA-${String(index + 1).padStart(2, "0")}`);
+  const features = ids.map((id) => ({
+    type: "Feature",
+    properties: { ID_: id, area_name: id },
+    geometry: {
+      type: "Polygon",
+      coordinates: [[[34.8, -15.8], [34.82, -15.8], [34.82, -15.82], [34.8, -15.82], [34.8, -15.8]]],
+    },
+  }));
+  const records = ids.map((id, index) => ({
+    ID_: id,
+    worldpop_population_estimate_people: 1000 + index,
+    ndvi_sep_mean: 0.3 + index / 1000,
+    ndvi_oct_mean: 0.35 + index / 1000,
+    worldcover_class_10_fraction: 0.1,
+    worldcover_class_50_fraction: 0.2,
+    osm_mapped_building_footprint_fraction: 0.05,
+    osm_mapped_road_length_km_per_km2: 2.1,
+  }));
+  const indicators = Array.from({ length: 15 }, (_, index) => ({
+    indicator_id: index === 0 ? "worldpop_population_estimate" : `test_indicator_${index}`,
+    name: index === 0 ? "Population estimate" : `Test indicator ${index}`,
+    domain: "population",
+    unit: "people",
+    reference_period: "2024",
+    source_id: "worldpop-population",
+    spatial_method: "Planning-area zonal summary",
+    limitations: ["Synthetic browser-test fixture only."],
+    review_status: "review_required",
+  }));
+
+  await page.route("**/api/v1/boundary", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      status: "available",
+      bounds_wgs84: [34.7, -15.9, 35.0, -15.6],
+      feature_count: 26,
+      geojson: { type: "FeatureCollection", features },
+      authority_note: "Test fixture only.",
+      validation_note: "Synthetic browser-test geometry.",
+    }),
+  }));
+  await page.route("**/api/v1/integrated-dataset", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      record_type: "blantyre_planning_area_integrated_dataset",
+      area_count: 26,
+      overall_status: "review_required",
+      records,
+      limitations: ["Synthetic browser-test fixture only."],
+    }),
+  }));
+  await page.route("**/api/v1/indicator-catalogue", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      indicator_count: 15,
+      overall_review_status: "review_required",
+      indicators,
+    }),
+  }));
+  await page.route("**/api/v1/indicator-readiness", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      status: "review_required",
+      indicator_count: 15,
+      comparison_readiness: { approved_comparisons: 0, pairwise_results: [] },
+    }),
+  }));
+
   await page.goto("/integrated-indicators");
   const panel = page.locator("section.integrated-catalogue-detail").filter({
     has: page.getByRole("heading", {
