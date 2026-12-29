@@ -569,6 +569,7 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
     }
     if (path === "/population") {
       await expect(page.locator(".spatial-screening-state strong")).toHaveText("Population data not loaded");
+      await expect(page.locator(".spatial-screening-workbench")).toHaveAttribute("aria-busy", "false");
       await expect(page.getByRole("button", { name: "Retry data connection" })).toBeVisible();
       await expect(page.getByText("Export area dataset (CSV)")).toHaveCount(0);
     }
