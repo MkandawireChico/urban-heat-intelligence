@@ -583,6 +583,8 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
     }
     if (path === "/evidence") {
       await expect(page.locator(".evidence-state, .evidence-library")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Evidence service unavailable", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Retry evidence register" })).toBeVisible();
     }
     if (path === "/data") {
       await expect(page.getByRole("heading", { name: "Upload raster and tabular data", exact: true })).toBeVisible();
