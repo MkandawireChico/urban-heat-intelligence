@@ -38,7 +38,7 @@ The application already includes:
 - The shared design system is extensive and contains repeated refinement sections. Changes should consolidate existing rules where practical rather than adding endless override layers.
 - The legacy stylesheet contains the component-specific styles for many analytical and governance workspaces. Preserve these behaviours while refining the shared visual language.
 - The application has meaningful route coverage and existing responsive layouts. Preserve the route map, authorization guards and mobile drawer.
-- A Vercel preview is READY for commit `2ce0e7fa`. The current branch has since added administrator error-state refinements; the preview is behind those latest changes and needs a fresh deployment before final visual approval.
+- A The latest Vercel preview is READY for commit `2ce0e7fa`. The current branch includes newer administrator error-state refinements. A fresh preview attempt was blocked by Vercel's daily deployment limit (`api-deployments-free-per-day`, retry after 24 hours). The current preview therefore does not include the final administrator error-state changes.
 - GitHub Actions is the verification environment for this pass. The current branch has passed TypeScript, production build, Playwright visual checks and Python checks.
 - Vercel reported its daily deployment limit on 2026-12-29. Do not claim a new preview is live until a deployment succeeds.
 
