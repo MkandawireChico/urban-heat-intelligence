@@ -170,7 +170,7 @@ export default function GeoJSONIntakeWorkbench() {
         <label className="quality-field-wide">Source URL<input name="source_url" type="url" required placeholder="https://..."/></label>
         <label className="quality-field-wide">Intended use<input name="intended_use" required maxLength={500} placeholder="Describe the proposed analytical or planning use"/></label>
       </div></div>
-      <div className="quality-submit-row"><span>GeoJSON only · maximum 10 MiB · HTTPS source required</span><button type="submit" disabled={busy}>{busy ? "Inspecting and storing…" : "Inspect and upload GeoJSON"}</button></div>
+      <div className="quality-submit-row"><span>GeoJSON only · maximum 10 MiB · HTTPS source required</span><button type="submit" disabled={busy || authLoading || !session}>{busy ? "Inspecting and storing…" : "Inspect and upload GeoJSON"}</button></div>
     </form>
     )}
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
