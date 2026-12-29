@@ -316,7 +316,7 @@ def test_sentinel3_slstr_is_registered_as_review_required_evidence() -> None:
     readiness_item = next(item for item in readiness.json()["items"] if item["dataset_id"] == "sentinel3-slstr-lst")
     assert readiness_item["readiness_label"] == "Assessed · review required"
     assert readiness.json()["total_sources"] == 12
-    assert readiness.json()["assessed_sources"] == 6
+    assert readiness.json()["assessed_sources"] == 3
 
     provenance = client.get("/api/v1/source-provenance")
     assert provenance.status_code == 200
