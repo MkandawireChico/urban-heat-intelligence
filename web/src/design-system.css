@@ -911,6 +911,19 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
 .account-state-hint, .reviewer-pagination-note { color: #5f7387; font-size:11px; }
 .reviewer-admin-search { max-width: 360px; }
 .dataset-state, .evidence-empty, .monitoring-review-empty { padding: 18px; border: 1px dashed #d5e3f1; border-radius: 10px; background: #f9fbfe; color: #5f7387; text-align: center; font-size:12px; }
+.dataset-state--empty button {
+  display: inline-flex;
+  margin: 10px auto 0;
+  padding: 8px 12px;
+  border: 1px solid #cbdced;
+  border-radius: 7px;
+  background: #fff;
+  color: #286bbd;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dataset-state--empty button:hover { background: #f1f7ff; border-color: #a9c8e7; }
 .evidence-result-count {
   margin: 2px 0 10px;
   color: #71869a;
