@@ -101,6 +101,7 @@ def test_database_health_endpoint_reports_postgres_store_when_enabled(monkeypatc
     assert response.json()["persistence_enabled"] is True
     assert response.json()["planning_record_store"] == "postgres"
     assert response.json()["evidence_attachment_store"] == "disabled_on_render"
+    assert response.json()["data_intake_storage"] == "disabled_on_render"
 
 
 def test_database_health_endpoint_returns_safe_diagnostic(monkeypatch) -> None:
