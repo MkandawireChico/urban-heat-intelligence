@@ -404,7 +404,8 @@ export default function IntegratedIndicatorsWorkspace() {
             />;
           })}
         </svg>
-        {range && <div className="integrated-legend"><span>{formatValue(range.min, indicator?.unit ?? "")}</span><div/><span>{formatValue(range.max, indicator?.unit ?? "")}</span></div>}
+        {range && <div className="integrated-legend" aria-label="Indicator value range"><span>{formatValue(range.min, indicator?.unit ?? "")}</span><div aria-hidden="true"/><span>{formatValue(range.max, indicator?.unit ?? "")}</span><span className="integrated-legend-missing"><i aria-hidden="true"/>No data</span></div>}
+        <p className="integrated-map-help">Select a planning area to inspect its source values. Grey areas indicate a missing value for the selected indicator.</p>
       </section>
       <aside className="panel integrated-detail" aria-live="polite">
         <h2>Planning-area detail</h2>
