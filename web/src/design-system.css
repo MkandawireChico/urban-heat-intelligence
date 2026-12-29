@@ -2621,3 +2621,33 @@ body { font-size: 14px; line-height: 1.55; }
 .data-storage-progress { background: #e9eef3; }
 .data-storage-progress > span { background: #4d83ad; }
 .data-storage-progress > small { color: #718396; }
+
+/* Map controls respond to the map panel width, not only the browser viewport. */
+.map-panel { container-type: inline-size; }
+@container (max-width: 640px) {
+  .map-toolbar {
+    height: auto;
+    min-height: 45px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .map-toolbar-title { flex: 1 1 100%; flex-wrap: wrap; gap: 6px 8px; }
+  .map-layer-select { flex: 1 1 160px; max-width: none; }
+  .map-layer-select select { width: 100%; min-width: 0; max-width: none; }
+  .map-layer-pending {
+    min-height: 34px;
+    margin-left: auto;
+    padding: 0 9px;
+    border: 1px solid #dce5ed;
+    border-radius: 7px;
+    background: #fff;
+    color: #55758e;
+    white-space: nowrap;
+  }
+}
+@container (max-width: 390px) {
+  .map-layer-select { flex-basis: 100%; }
+  .map-layer-pending { margin-left: 0; }
+}
