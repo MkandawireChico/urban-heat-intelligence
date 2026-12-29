@@ -795,3 +795,31 @@ Decision:
 - Keep the exact union/common acceptance rule open until the original calculation specification is recovered.
 - Do not lower the target or relax QA to force a pass.
 - Maintain the Landsat publication hold. The selected scenes do not support a citywide or planning-area thermal product.
+
+
+## Entry 031. Correct the active catalogue path and abandon an unavailable bundle rebuild
+
+Status: Active catalogue reconciled; legacy manifest restored; no Supabase bundle was uploaded
+
+Catalogue path audit:
+- The API reads `data/catalogue_current.json` through `CATALOGUE_PATH`. It does not read the legacy `data/catalogue.json`.
+- The active `catalogue_current.json` already contained current Sentinel-2, WorldPop, OSM, WorldCover and Landsat acquisition notes. The Landsat note has now been clarified with the 262,667-cell denominator, 946 raw support cells, 362 post-QA cells, zero common cells and the 0.990% target.
+- The API data-readiness response now gives evidence-specific labels and notes for Landsat, Sentinel-2, WorldPop, OSM, WorldCover and the 2018 boundary. Landsat is explicitly labelled `Assessed · held`.
+- The active source-status counts are preserved. The API test expects 12 sources and 3 assessed sources, including the separately published Sentinel-3 record.
+
+Legacy file and bundle correction:
+- An initial edit targeted the unused legacy `data/catalogue.json` and its manifest checksum. This was reversed.
+- The manifest has been restored to the last successfully deployed production version. The legacy catalogue again matches its original pinned checksum.
+- A temporary bundle-refresh workflow was tested, but the build failed because the remote GitHub runner does not contain the uncommitted Sentinel-2 processing input `data/processed/sentinel2/ndvi_20250904.tif`.
+- No new Supabase Storage object was uploaded and no Render environment variable was changed.
+- The temporary workflow was removed. The active catalogue is versioned in Git and does not require a deployment-bundle rebuild for this change.
+
+Current branch head at this audit:
+- `8ab5e9b2bc35cf78401381a54cc47788d133152a`.
+- Python checks run 52535480788: queued.
+- Web application run 52535480878: queued.
+
+Decision:
+- Keep the restored deployment manifest and existing immutable bundle.
+- Continue using `catalogue_current.json` as the API source of truth.
+- Do not attempt to rebuild the pinned bundle remotely unless all declared processing inputs are available in the runner or in a separately checksum-verified storage location.
