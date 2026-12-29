@@ -86,6 +86,24 @@ def main() -> int:
         payloads[path] = payload
         print(f"PASS HTTP {status} {path}")
 
+    if os.getenv("HEATADAPT_REQUIRE_RELEASE_LABELS") == "1":
+        readiness = payloads["/api/v1/data-readiness"]
+        if not isinstance(readiness, dict) or not isinstance(readiness.get("items"), list):
+            raise RuntimeError("Data readiness response is not a valid item catalogue.")
+        items = {item["dataset_id"]: item for item in readiness["items"]}
+        landsat = items["landsat-collection-2-level-2"]
+        if landsat["readiness_label"] != "Assessed · held" or "0.1378%" not in landsat["note"]:
+            raise RuntimeError("Landsat coverage hold is not visible in the release API.")
+        for dataset_id in (
+            "sentinel-2-level-2a",
+            "worldpop-population",
+            "openstreetmap-malawi",
+            "esa-worldcover-2021",
+        ):
+            if items[dataset_id]["readiness_label"] != "Downloaded · review required":
+                raise RuntimeError(f"{dataset_id} is not labelled review-required.")
+        print("PASS evidence-specific readiness labels and Landsat publication hold")
+
     screening_status, screening = read_json("/api/v1/analytical-screening", {200, 503})
     print(f"PASS HTTP {screening_status} /api/v1/analytical-screening (held or published)")
 
