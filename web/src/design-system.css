@@ -548,6 +548,28 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
 .integrated-facts small { color: #8499b0; font-size:11px; }
 .integrated-facts strong { color: #365a7b; font-size:12px; overflow-wrap: anywhere; }
 .integrated-method, .integrated-limit { color: #5f7387; font-size:12px; line-height: 1.65; }
+.integrated-supporting-evidence { display: grid; gap: 16px; margin-top: 26px; }
+.integrated-supporting-heading {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #dfe7ee;
+}
+.integrated-supporting-heading h2 {
+  margin: 0;
+  color: #203f5b;
+  font-family: "Manrope", "DM Sans", sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.45px;
+}
+.integrated-supporting-heading p {
+  max-width: 780px;
+  margin: 0;
+  color: #5f7387;
+  font-size: 13px;
+  line-height: 1.6;
+}
 .integrated-limit-details { margin-top: 10px; padding: 10px 12px; border: 1px solid #e1eaf5; border-radius: 9px; background: #f8fbfe; }
 .integrated-limit-details summary { color: #45698d; font-size:12px; font-weight: 700; cursor: pointer; }
 .integrated-limit-details[open] { background: #fbfdff; }
