@@ -2445,3 +2445,170 @@ body { font-size: 14px; line-height: 1.55; }
     font-size: 8px;
   }
 }
+
+/* Typography system: readable defaults across every workspace */
+:root {
+  --uhi-text-xs: 11px;
+  --uhi-text-sm: 12px;
+  --uhi-text-md: 14px;
+  --uhi-text-lg: 16px;
+  --uhi-heading-sm: 18px;
+  --uhi-heading-md: 22px;
+  --uhi-heading-lg: 34px;
+  font-size: 14px;
+}
+body {
+  font-size: var(--uhi-text-md);
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+button, input, select, textarea {
+  font-size: var(--uhi-text-sm);
+  line-height: 1.45;
+}
+.content-area {
+  padding: 34px 38px 30px;
+}
+.welcome-row h1, .workspace-page h1 {
+  font-size: clamp(29px, 2.35vw, 36px);
+  line-height: 1.16;
+  letter-spacing: -1.15px;
+  font-weight: 800;
+}
+.page-subtitle, .welcome-row .page-subtitle {
+  max-width: 780px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.eyebrow {
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: .13em;
+}
+.breadcrumb { font-size: 12px; }
+.nav-link { min-height: 42px; font-size: 13px; }
+.nav-label { font-size: 10px; }
+.city-switcher strong { font-size: 14px; }
+.city-switcher span { font-size: 12px; }
+.brand-copy strong { font-size: 16px; }
+.brand-copy span { font-size: 10px; }
+.section-heading { margin-bottom: 18px; }
+.section-heading h2, .dataset-register-heading h2 {
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: -.35px;
+}
+.section-heading p, .dataset-register-heading p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.panel { padding: 20px; }
+.metric-card { padding: 19px 20px 17px; min-height: 140px; }
+.metric-top { font-size: 13px; line-height: 1.45; }
+.metric-value {
+  margin: 14px 0 11px;
+  font-size: clamp(25px, 2.1vw, 32px);
+  line-height: 1.15;
+}
+.metric-bottom { font-size: 12px; line-height: 1.5; }
+.metric-bottom .muted { font-size: 11px; }
+.notice { padding: 14px 16px; gap: 12px; }
+.notice strong { font-size: 13px; }
+.notice span { font-size: 12px; line-height: 1.6; }
+.status { font-size: 11px; padding: 5px 9px; }
+.text-button, .button { font-size: 13px; min-height: 38px; }
+.readiness-copy strong, .activity-empty strong { font-size: 13px; line-height: 1.4; }
+.readiness-copy span, .readiness-count, .activity-empty p {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.principle-grid strong { font-size: 14px; }
+.principle-grid p { font-size: 12px; line-height: 1.6; }
+.map-toolbar-title { font-size: 13px; }
+.map-empty-content h3 { font-size: 17px; line-height: 1.35; }
+.map-empty-content > p { font-size: 13px; line-height: 1.6; }
+.map-footer { min-height: 34px; font-size: 11px; }
+.scientific-note { font-size: 11px; line-height: 1.65; }
+.app-footer { min-height: 44px; font-size: 10px; }
+.empty-state-panel h2 { font-size: 19px; }
+.empty-state-panel > p { font-size: 13px; line-height: 1.7; }
+.empty-state-checks { font-size: 11px; }
+.method-card h3 { font-size: 16px; line-height: 1.4; }
+.method-card p { font-size: 13px; line-height: 1.65; }
+.api-empty, .api-loading { font-size: 13px; line-height: 1.6; }
+.api-empty strong { font-size: 14px; }
+.api-empty span { font-size: 12px; }
+.dataset-register-heading p, .dataset-purpose, .dataset-limitation p,
+.ward-card p, .intervention-description, .scenario-results-foot,
+.spatial-screening-limitations p, .decision-warning, .quality-caveat,
+.evidence-notice {
+  font-size: 13px;
+  line-height: 1.65;
+}
+.dataset-provider, .dataset-metadata small, .dataset-limitation strong {
+  font-size: 10px;
+  line-height: 1.4;
+}
+.dataset-card h3, .ward-card h3, .intervention-card h3 {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.dataset-metadata strong, .dataset-limitation p { font-size: 12px; }
+.dataset-source-link, .dataset-total, .ward-count { font-size: 11px; }
+.dataset-search input, .ward-search input, .intervention-search input,
+.evidence-search input, .dataset-filter select, .evidence-filter select,
+.intervention-category select { font-size: 13px; }
+.spatial-screening-heading h2 { font-size: 19px; line-height: 1.3; }
+.spatial-screening-heading p { font-size: 13px; line-height: 1.6; }
+.spatial-screening-search { min-height: 42px; }
+.spatial-screening-search input { font-size: 13px; }
+.spatial-screening-table th, .spatial-screening-table td,
+.scenario-result-table th, .scenario-result-table td {
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 11px 12px;
+}
+.spatial-screening-state { font-size: 13px; line-height: 1.6; }
+.spatial-screening-state strong { font-size: 15px; }
+.spatial-screening-state p { font-size: 13px; }
+.decision-intro h2, .quality-heading h2 { font-size: 20px; line-height: 1.3; }
+.decision-record-main strong, .monitoring-alert-card strong,
+.evidence-record h3 { font-size: 15px; line-height: 1.45; }
+.decision-record-main p, .monitoring-alert-card p,
+.monitoring-result span, .evidence-finding { font-size: 13px; line-height: 1.6; }
+.decision-field label, .quality-fields label,
+.monitoring-alert-review-form label, .monitoring-import-approval label {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.decision-field input, .decision-field select, .decision-field textarea,
+.quality-fields input, .quality-fields select, .quality-fields textarea,
+.monitoring-alert-review-form input, .monitoring-alert-review-form select {
+  min-height: 42px;
+  padding: 9px 11px;
+  font-size: 13px;
+}
+.evidence-detail summary, .intervention-expand { font-size: 12px; }
+.evidence-detail-grid strong, .evidence-meta strong { font-size: 10px; }
+.evidence-detail-grid span, .evidence-meta span { font-size: 12px; line-height: 1.6; }
+.evidence-appraisal-guide li { font-size: 12px; line-height: 1.65; }
+.auth-controls, .auth-account strong { font-size: 12px; }
+.auth-account span, .auth-loading { font-size: 11px; }
+@media (max-width: 900px) {
+  .content-area { padding: 27px 24px 24px; }
+}
+@media (max-width: 600px) {
+  .content-area { padding: 22px 15px 20px; }
+  .welcome-row h1, .workspace-page h1 { font-size: 28px; letter-spacing: -.7px; }
+  .page-subtitle, .welcome-row .page-subtitle { font-size: 14px; }
+  .panel { padding: 16px; }
+  .metric-card { min-height: 126px; padding: 15px; }
+  .metric-top { font-size: 12px; }
+  .metric-value { font-size: 25px; }
+  .metric-bottom { font-size: 11px; }
+  .section-heading h2, .dataset-register-heading h2,
+  .spatial-screening-heading h2 { font-size: 17px; }
+  .section-heading p, .dataset-register-heading p,
+  .spatial-screening-heading p { font-size: 12px; }
+  .app-footer { font-size: 9px; }
+}
