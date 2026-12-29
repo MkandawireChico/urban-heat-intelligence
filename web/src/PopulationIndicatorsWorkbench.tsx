@@ -9,8 +9,6 @@ type PopulationRecord = {
   worldpop_valid_fraction: number | null;
   worldpop_data_year: number;
   worldpop_status: string;
-  ndvi_oct_mean: number | null;
-  ndvi_oct_status: string;
   worldcover_status: string;
   [key: string]: unknown;
 };
@@ -72,14 +70,12 @@ function validateIntegratedDataset(value: unknown): IntegratedPayload {
       "worldpop_population_estimate_people",
       "worldpop_population_density_people_per_km2",
       "worldpop_valid_fraction",
-      "ndvi_oct_mean",
     ]) {
       const metric = record[field];
       if (metric !== null && metric !== undefined &&
         (typeof metric !== "number" || !Number.isFinite(metric) ||
           (field === "worldpop_population_estimate_people" && metric < 0) ||
-          (field === "worldpop_valid_fraction" && (metric < 0 || metric > 1)) ||
-          (field === "ndvi_oct_mean" && (metric < -1 || metric > 1)))) {
+          (field === "worldpop_valid_fraction" && (metric < 0 || metric > 1)))) {
         throw new Error(`Population record ${index + 1} has an invalid ${field} value.`);
       }
     }
@@ -90,12 +86,14 @@ function validateIntegratedDataset(value: unknown): IntegratedPayload {
 export default function PopulationIndicatorsWorkbench() {
   const [payload, setPayload] = useState<IntegratedPayload | null>(null);
   const [message, setMessage] = useState("Loading modelled population estimates…");
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
     setPayload(null);
+    setLoading(true);
     setMessage("Loading modelled population estimates…");
     fetch(`${API_BASE}/api/v1/integrated-dataset`)
       .then(async response => {
@@ -108,7 +106,8 @@ export default function PopulationIndicatorsWorkbench() {
       })
       .catch(error => {
         if (active) setMessage(error instanceof Error ? error.message : "The population dataset could not be loaded.");
-      });
+      })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [retryKey]);
 
@@ -123,7 +122,7 @@ export default function PopulationIndicatorsWorkbench() {
     Number.isFinite(record.worldpop_population_density_people_per_km2)
   ).length;
 
-  return <section className="panel spatial-screening-workbench" aria-busy={!payload}>
+  return <section className="panel spatial-screening-workbench" aria-busy={loading}>
     <div className="spatial-screening-heading">
       <div><h2>Population distribution</h2><p>Review 2024 WorldPop modelled estimates and pixel support across the provisional Blantyre planning areas.</p></div>
       {payload && <a className="spatial-screening-export" href={`${API_BASE}/api/v1/integrated-dataset.csv`}><Download size={14}/> Export area dataset (CSV)</a>}
