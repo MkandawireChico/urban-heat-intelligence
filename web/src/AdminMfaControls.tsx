@@ -103,11 +103,30 @@ export default function AdminMfaControls() {
   if (!isPlatformAdmin || !session) return null;
 
   async function beginEnrollment() {
+    const friendlyName = "Urban Heat Intelligence administrator";
     const { data, error: enrollError } = await supabase.auth.mfa.enroll({
       factorType: "totp",
-      friendlyName: "Urban Heat Intelligence administrator",
+      friendlyName,
     });
-    if (enrollError) throw enrollError;
+    if (enrollError) {
+      // Supabase may report a duplicate friendly name even when the first
+      // factor-list response did not include the pending enrollment. Re-read
+      // factors and offer an explicit cleanup instead of leaving the user
+      // stuck on a duplicate-enrollment error.
+      const { data: existing, error: listError } = await supabase.auth.mfa.listFactors();
+      const pending = !listError
+        ? existing.totp.find(
+            factor => factor.friendly_name === friendlyName && factor.status !== "verified",
+          )
+        : undefined;
+      if (pending) {
+        setPendingFactorId(pending.id);
+        setMode("restart");
+        setMessage("An incomplete authenticator setup already exists. Remove that unverified setup before creating a new QR code.");
+        return;
+      }
+      throw enrollError;
+    }
     setFactorId(data.id);
     setQrCode(data.totp.qr_code);
     setSecret(data.totp.secret);
