@@ -812,3 +812,9 @@ Real-data CI verification:
 Individual building polygons are not drawn. The source contains 184,150 building features, which would make a full browser geometry response unnecessarily large. Use the area-level OSM building footprint fraction and mapped building count per km² indicators instead. Road and amenity geometry is optional and loads only after a user selects an overlay. The default map does not request the geometry endpoint.
 
 The map overlay is a review aid, not an authoritative road network or asset register. OSM completeness, positional accuracy and update frequency vary. The study boundary remains provisional. Preserve ODbL attribution and review share-alike obligations before redistributing derived databases.
+
+## Runtime payload and memory audit (29 December 2026)
+
+The remote real-data OSM audit processed the 204,374,202-byte uncompressed extract (198,545 source features) into a 3,404,424-byte interactive response containing 13,761 simplified road, amenity and healthcare features. The response omits 184,150 individual building polygons; area-level building indicators remain available. Extract and boundary checksums passed, and ODbL attribution was retained.
+
+A separate GitHub Actions process-memory probe measured 94.36 MiB maximum RSS after importing the API module and 130.35 MiB peak RSS while building the real-data response, an incremental peak of 35.99 MiB. This is a clean Ubuntu runner measurement, not a measurement from the Render instance. Render recorded six 512 MiB OOM terminations on 28 December. The OSM change reduces payload and parsing risk, but Render runtime stability is not yet verified. Do not mark the memory gate closed until the candidate API is deployed with approval and survives a controlled Render smoke test.
