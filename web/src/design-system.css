@@ -1296,7 +1296,9 @@ input::placeholder, textarea::placeholder { color: #5f7387; opacity: 1; }
 .metric-bottom { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 9px; }
 .metric-bottom > span:first-child { color: #496987; font-weight: 700; }
 .metric-bottom .muted { text-align: right; }
-.dashboard-grid, .bottom-grid { align-items: stretch; gap: 16px; }
+.dashboard-grid, .bottom-grid { gap: 16px; }
+.dashboard-grid { align-items: start; }
+.bottom-grid { align-items: stretch; }
 .dashboard-grid > .panel, .bottom-grid > .panel { min-width: 0; }
 .dashboard-grid > .panel { padding: 17px; }
 .section-heading { align-items: flex-start; gap: 14px; }
