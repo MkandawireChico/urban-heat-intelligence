@@ -2708,8 +2708,7 @@ body { font-size: 14px; line-height: 1.55; }
 @media (max-width: 480px) {
   .auth-controls { gap: 5px; }
   .auth-avatar { width: 25px; height: 25px; flex-basis: 25px; font-size: 10px; }
-  .auth-account { max-width: 88px; }
-  .auth-account span { display: none; }
+  .auth-account { display: none; }
   .auth-button { padding: 6px 8px; font-size: 10px; }
   .auth-mfa-button, .auth-mfa-ready { padding: 6px 7px; font-size: 10px; }
   .app-footer { align-items: flex-start; gap: 8px; font-size: 9px; }
