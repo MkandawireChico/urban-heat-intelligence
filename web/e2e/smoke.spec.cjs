@@ -448,6 +448,11 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
   expect(exportButtonStyle.fontSize).toBeGreaterThanOrEqual(11);
   expect(exportButtonStyle.width).toBeLessThan(240);
   await page.screenshot({ path: testInfo.outputPath("visual-review-dashboard-mobile.png"), fullPage: true });
+  const mobileMenu = page.getByRole("button", { name: "Open navigation" });
+  await mobileMenu.click();
+  await expect(mobileMenu).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("visual-review-mobile-navigation.png"), fullPage: true });
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/heat-exposure");
