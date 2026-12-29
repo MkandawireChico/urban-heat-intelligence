@@ -579,6 +579,7 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
       await expect(unavailable.or(explorer)).toBeVisible();
       if (await explorer.isVisible()) {
         await expect(page.getByRole("heading", { name: "Sentinel-3 morning land-surface temperature", exact: true })).toBeVisible();
+        await expect(page.getByText("Select a planning area to inspect its source values. Grey areas indicate a missing value for the selected indicator.")).toBeVisible();
         const firstArea = page.locator(".integrated-map path[role='button']").first();
         if (await firstArea.count()) {
           await firstArea.focus();
