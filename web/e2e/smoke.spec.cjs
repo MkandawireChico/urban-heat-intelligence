@@ -517,3 +517,61 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
     await page.screenshot({ path: testInfo.outputPath(filename), fullPage: true });
   }
 });
+
+test("captures the authenticated account shell and adaptation workspace", async ({ page }, testInfo) => {
+  const now = Math.floor(Date.now() / 1000);
+  const userId = "55555555-5555-4555-8555-555555555555";
+  const user = {
+    id: userId,
+    aud: "authenticated",
+    role: "authenticated",
+    email: "reviewer@example.test",
+    app_metadata: { provider: "email", providers: ["email"], heatadapt_roles: ["artifact_reviewer"] },
+    user_metadata: {},
+    created_at: new Date(now * 1000).toISOString(),
+    updated_at: new Date(now * 1000).toISOString(),
+  };
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const accessToken = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
+    sub: userId,
+    aud: "authenticated",
+    role: "authenticated",
+    exp: now + 3600,
+    iat: now,
+    aal: "aal1",
+  })}.mock-signature`;
+  const session = {
+    access_token: accessToken,
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: now + 3600,
+    refresh_token: "mock-refresh-token",
+    user,
+  };
+
+  await page.addInitScript(storedSession => {
+    window.sessionStorage.setItem("uhi-supabase-auth", JSON.stringify(storedSession));
+  }, session);
+  await page.route("**/auth/v1/user*", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify(user),
+  }));
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/adaptation");
+  await expect(page.getByRole("heading", { name: "Adaptation options", exact: true })).toBeVisible();
+  await expect(page.locator(".auth-avatar")).toHaveText("R");
+  await expect(page.locator(".auth-account strong")).toHaveText("reviewer@example.test");
+  await expect(page.locator(".auth-account span")).toContainText("artifact_reviewer");
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("visual-review-authenticated-adaptation.png"), fullPage: true });
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Adaptation options", exact: true })).toBeVisible();
+  await expect(page.locator(".auth-avatar")).toBeVisible();
+  const headerOverflow = await page.locator(".topbar").evaluate(element => element.scrollWidth - element.clientWidth);
+  expect(headerOverflow).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: testInfo.outputPath("visual-review-authenticated-mobile.png"), fullPage: true });
+});
