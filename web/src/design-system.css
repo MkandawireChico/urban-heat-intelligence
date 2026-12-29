@@ -2507,3 +2507,56 @@ body { font-size: 14px; line-height: 1.55; }
   .evidence-summary > div { border-right: 0; border-bottom: 1px solid #e8edf2; }
   .evidence-summary > div:last-child { border-bottom: 0; }
 }
+
+/* Compact, intentional empty and service-error states. */
+.spatial-screening-state {
+  display: grid;
+  grid-template-columns: 22px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 5px 12px;
+  min-height: 0;
+  padding: 14px 16px;
+  border: 1px solid #e1e8ee;
+  border-radius: 10px;
+  background: #fbfcfd;
+  box-shadow: none;
+}
+.spatial-screening-state > svg { grid-column: 1; grid-row: 1 / span 3; color: #8397a8; }
+.spatial-screening-state h2 { grid-column: 2; margin: 0; color: #36556e; font-size: 13px; }
+.spatial-screening-state p { grid-column: 2; margin: 0; color: #708294; font-size: 11px; line-height: 1.5; }
+.spatial-screening-state button { grid-column: 3; grid-row: 1 / span 3; justify-self: end; white-space: nowrap; }
+.evidence-state {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 9px;
+  min-height: 150px;
+  padding: 22px;
+  border: 1px solid #e1e8ee;
+  border-radius: 10px;
+  background: #fff;
+  color: #708294;
+  text-align: center;
+}
+.evidence-state > svg { color: #8397a8; }
+.evidence-state strong { color: #36556e; font-size: 13px; }
+.evidence-state span { color: #708294; font-size: 11px; }
+.evidence-state button {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid #dce5ed;
+  border-radius: 7px;
+  background: #fff;
+  color: #426e91;
+  font-size: 11px;
+  font-weight: 700;
+}
+.evidence-state button:hover { background: #f4f8fb; border-color: #c7d8e5; }
+.integrated-workspace-state { min-height: 150px; align-content: center; justify-items: center; text-align: center; border-color: #e1e8ee; border-radius: 10px; box-shadow: none; }
+.ward-state { min-height: 180px; align-content: center; justify-items: center; text-align: center; border-color: #e1e8ee; border-radius: 10px; box-shadow: none; }
+@media (max-width: 600px) {
+  .spatial-screening-state { grid-template-columns: 20px minmax(0,1fr); align-items: start; }
+  .spatial-screening-state > svg { grid-row: 1 / span 4; }
+  .spatial-screening-state h2, .spatial-screening-state p { grid-column: 2; }
+  .spatial-screening-state button { grid-column: 2; grid-row: auto; justify-self: start; margin-top: 4px; }
+}
