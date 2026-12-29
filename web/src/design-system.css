@@ -2794,3 +2794,8 @@ body { font-size: 14px; line-height: 1.55; }
   width: min(540px, calc(100vw - 28px));
   flex: 0 0 auto;
 }
+
+
+@media (max-width: 760px) {
+  .admin-mfa-backdrop { align-items: center; }
+}
