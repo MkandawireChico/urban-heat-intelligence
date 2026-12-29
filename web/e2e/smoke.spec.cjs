@@ -452,6 +452,7 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
   await mobileMenu.click();
   await expect(mobileMenu).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+  await expect(page.locator(".sidebar")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
   await page.screenshot({ path: testInfo.outputPath("visual-review-mobile-navigation.png"), fullPage: true });
 
   await page.setViewportSize({ width: 1440, height: 1000 });
