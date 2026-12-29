@@ -24,6 +24,7 @@ type InvitationPage = { invitations: Invitation[]; has_more: boolean; next_befor
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
 async function responseError(response: Response, fallback: string): Promise<Error> {
+  if (response.status >= 500) return new Error(fallback);
   let message = fallback;
   try {
     const payload = await response.json();
