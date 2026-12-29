@@ -2612,3 +2612,47 @@ button, input, select, textarea {
   .spatial-screening-heading p { font-size: 12px; }
   .app-footer { font-size: 9px; }
 }
+
+/* Consistent reading scale for dense analytical workspaces */
+.workspace-page p, .panel p, .workspace-page li, .panel li {
+  font-size: 13px;
+  line-height: 1.65;
+}
+.workspace-page h3, .panel h3 {
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -.2px;
+}
+.workspace-page h4, .panel h4 {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.workspace-page label, .panel label {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.workspace-page small, .panel small, .workspace-page caption {
+  font-size: 11px;
+  line-height: 1.45;
+}
+.workspace-page table th, .workspace-page table td,
+.panel table th, .panel table td {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.workspace-page button, .panel button {
+  font-size: 12px;
+}
+.workspace-page input, .workspace-page select, .workspace-page textarea,
+.panel input, .panel select, .panel textarea {
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .workspace-page p, .panel p, .workspace-page li, .panel li {
+    font-size: 12px;
+  }
+  .workspace-page table th, .workspace-page table td,
+  .panel table th, .panel table td {
+    font-size: 11px;
+  }
+}
