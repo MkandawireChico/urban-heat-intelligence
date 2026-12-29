@@ -38,7 +38,7 @@ The application already includes:
 - The shared design system is extensive and contains repeated refinement sections. Changes should consolidate existing rules where practical rather than adding endless override layers.
 - The legacy stylesheet contains the component-specific styles for many analytical and governance workspaces. Preserve these behaviours while refining the shared visual language.
 - The application has meaningful route coverage and existing responsive layouts. Preserve the route map, authorization guards and mobile drawer.
-- A The latest Vercel preview is READY for commit `2ce0e7fa`. The current branch includes newer administrator error-state refinements. A fresh preview attempt was blocked by Vercel's daily deployment limit (`api-deployments-free-per-day`, retry after 24 hours). The current preview therefore does not include the final administrator error-state changes.
+- The latest Vercel preview is READY for commit `2ce0e7fa`. The current branch includes newer administrator error-state refinements. A fresh preview attempt was blocked by Vercel's daily deployment limit (`api-deployments-free-per-day`, retry after 24 hours). The current preview therefore does not include the final administrator error-state changes.
 - GitHub Actions is the verification environment for this pass. The current branch has passed TypeScript, production build, Playwright visual checks and Python checks.
 - Vercel reported its daily deployment limit on 2026-12-29. Do not claim a new preview is live until a deployment succeeds.
 
@@ -62,7 +62,8 @@ The application already includes:
 
 ### 3. Spatial and analytical workspaces
 - [x] Refine the shared map frame and no-data presentation; continue detailed layer-control review.
-- [x] Separate population analysis from cross-source evidence and refine planning-area empty states; detailed populated-state review remains.
+- [x] Separate population analysis from cross-source evidence and refine planning-area empty states.
+- [x] Refine population table columns, pixel-coverage labelling, export wording and filtered-result count; populated-state visual review remains.
 - [x] Centralise cross-source evidence in the integrated workspace and preserve source panels when the integrated map service fails; populated map review remains.
 - [ ] Tables, filters, source metadata and provenance disclosures.
 - [ ] Preserve all coverage gates and review-required labels.
@@ -140,6 +141,8 @@ Do not merge or deploy without explicit approval.
 - Suppressed misleading empty-list and zero-pagination states when administrator data fails to load. Browser assertions cover the reviewer directory, invitations, governance and audit error states.
 - Replaced empty governance panels with explicit unavailable notices and replaced the audit table's false empty result with a service-unavailable row. Audit metrics now display `Unavailable` rather than zero or default values when the service fails.
 - Matched the private dataset upload file selector to the shared blue upload control.
+- Refined the population workspace table to focus on population estimates, density, valid-pixel coverage and WorldPop review status. Removed the unrelated NDVI column, renamed the coverage field accurately, clarified the CSV export label and added a visible filtered-result count.
+- Added a browser regression check for the population service-unavailable state and ensured the export action stays hidden when the dataset has not loaded.
 - Reviewed the authenticated monitoring and decision screenshots after the changes. Monitoring retry controls and CSV selection now use the shared control system, and the Decision register empty state no longer shows stray characters.
 
 Verification:
