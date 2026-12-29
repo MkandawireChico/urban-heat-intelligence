@@ -438,6 +438,15 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await expect(page.getByRole("heading", { name: "Urban heat evidence for Blantyre", exact: true })).toBeVisible();
+  const exportButton = page.getByRole("button", { name: "Export report" });
+  await expect(exportButton).toBeVisible();
+  await expect(exportButton).toBeDisabled();
+  const exportButtonStyle = await exportButton.evaluate(element => ({
+    fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+    width: element.getBoundingClientRect().width,
+  }));
+  expect(exportButtonStyle.fontSize).toBeGreaterThanOrEqual(11);
+  expect(exportButtonStyle.width).toBeLessThan(240);
   await page.screenshot({ path: testInfo.outputPath("visual-review-dashboard-mobile.png"), fullPage: true });
 
   await page.setViewportSize({ width: 1440, height: 1000 });
