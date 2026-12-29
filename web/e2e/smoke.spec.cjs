@@ -567,6 +567,11 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
     if (path === "/wards") {
       await expect(page.locator(".ward-state, .ward-workspace")).toBeVisible();
     }
+    if (path === "/population") {
+      await expect(page.getByRole("heading", { name: "Population data not loaded", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Retry data connection" })).toBeVisible();
+      await expect(page.getByText("Export area dataset (CSV)")).toHaveCount(0);
+    }
     if (path === "/integrated-indicators") {
       const unavailable = page.getByRole("heading", { name: "Integrated indicator workspace unavailable", exact: true });
       const explorer = page.getByRole("heading", { name: "Planning-area spatial explorer", exact: true });
