@@ -235,6 +235,9 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
     await page.goto(path);
     await expect(page.locator("h1")).toHaveText(heading);
     await expect(page.locator(".auth-avatar")).toBeVisible();
+    if (path !== "/admin/datasets") {
+      await expect(page.getByText(/CI fixture/)).toHaveCount(0);
+    }
     await page.screenshot({ path: testInfo.outputPath(filename), fullPage: true });
   }
 });
