@@ -76,7 +76,6 @@ function validateIntegratedDataset(value: unknown): IntegratedPayload {
       "worldpop_population_estimate_people",
       "worldpop_population_density_people_per_km2",
       "worldpop_valid_fraction",
-      "ndvi_oct_mean",
     ]) {
       const metric = record[field];
       if (metric !== null && metric !== undefined &&
@@ -94,12 +93,14 @@ function validateIntegratedDataset(value: unknown): IntegratedPayload {
 export default function PopulationIndicatorsWorkbench() {
   const [payload, setPayload] = useState<IntegratedPayload | null>(null);
   const [message, setMessage] = useState("Loading modelled population estimates…");
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
     setPayload(null);
+    setLoading(true);
     setMessage("Loading modelled population estimates…");
     fetch(`${API_BASE}/api/v1/integrated-dataset`)
       .then(async response => {
@@ -112,6 +113,9 @@ export default function PopulationIndicatorsWorkbench() {
       })
       .catch(error => {
         if (active) setMessage(error instanceof Error ? error.message : "The population dataset could not be loaded.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => { active = false; };
   }, [retryKey]);
@@ -127,7 +131,7 @@ export default function PopulationIndicatorsWorkbench() {
     Number.isFinite(record.worldpop_population_density_people_per_km2)
   ).length;
 
-  return <section className="panel spatial-screening-workbench" aria-busy={!payload}>
+  return <section className="panel spatial-screening-workbench" aria-busy={loading}>
     <div className="spatial-screening-heading">
       <div><h2>Population distribution</h2><p>Review 2024 WorldPop modelled estimates and pixel support across the provisional Blantyre planning areas.</p></div>
       {payload && <a className="spatial-screening-export" href={`${API_BASE}/api/v1/integrated-dataset.csv`}><Download size={14}/> Export integrated CSV</a>}
@@ -155,7 +159,9 @@ export default function PopulationIndicatorsWorkbench() {
         </table>
         {filtered.length === 0 && <p className="spatial-screening-empty">No planning-area identifiers match your filter.</p>}
       </div>
-    </> : <div className="spatial-screening-state spatial-screening-state--inline" role="status" aria-live="polite">
+    </> : loading ? <div className="spatial-screening-state spatial-screening-state--inline" role="status" aria-live="polite">
+      <div><strong>Loading population data</strong><p>{message}</p></div>
+    </div> : <div className="spatial-screening-state spatial-screening-state--inline" role="alert">
       <AlertCircle size={19}/><div><strong>Population data not loaded</strong><p>{message}</p><button type="button" className="readiness-export" onClick={() => setRetryKey(current => current + 1)}>Retry data connection</button></div>
     </div>}
     <p className="map-indicator-caveat">WorldPop values are modelled 2024 estimates, not census counts. Population pixel support varies by planning area. These 2018 source polygons are provisional and are not confirmed NSO census wards. The table does not report individual exposure or population-weighted heat.</p>
