@@ -179,3 +179,18 @@ Verification:
 - API-dependent map and source-register errors shown in CI captures are environment/service states, not fabricated sample data. They must remain honest failure states.
 - The integrated-indicators workspace now owns the supporting land-cover, vegetation, OpenStreetMap and cross-source alignment sections, avoiding repeated evidence panels on the population and heat screens.
 - Spatial data tables now use right-aligned, tabular numeric values with restrained row banding.
+
+## Additional frontend quality pass (2026-12-29 evening)
+
+- Population workspace validation now checks only population fields. Vegetation NDVI is handled in the integrated-indicator workspace and no longer blocks population data from loading.
+- Population loading accessibility now reflects the real request state. The `aria-busy` attribute clears after either a successful response or a failed request, including the retry path.
+- Integrated indicator map selection now has a visible selected-area outline and an accessible pressed state. Keyboard users can select polygons with Enter or Space.
+- Added concise map guidance and a distinct missing-value legend key. Grey polygons are explicitly identified as missing values for the selected indicator.
+- Added Playwright checks for the population unavailable-state loading flag, integrated-map keyboard selection, and map interpretation guidance.
+- Fixed the dataset storage visual test to scope its unavailable-count assertion to the source register, avoiding collision with the separate provenance completion count.
+- The earlier browser failure was a test-selector ambiguity, not a production-build or TypeScript failure. The corrected selector is in commit `3675da3c`; its full browser workflow still needs confirmation.
+- Latest TypeScript and production build checks passed on commit `d96f445f`. Browser verification of the subsequent integrated-map and selector refinements is pending.
+
+## Preview status
+
+The READY Vercel preview at `https://urban-heat-intelligence-git-f-967413-chico-mkandawires-projects.vercel.app` is behind the current branch. A new preview attempt was blocked by Vercel's daily deployment quota (more than 100 deployments in 24 hours; retry after 24 hours). Do not treat the older preview as verification of the current branch.
