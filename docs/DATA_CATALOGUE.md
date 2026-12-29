@@ -1,8 +1,24 @@
 # Data catalogue: Blantyre heat adaptation baseline
 
-Status: initial source assessment, 19 November 2026
+Status: candidate source inventory with current acquisition snapshot, 29 December 2026
 
-This catalogue records candidate datasets before ingestion. Inclusion does not mean a dataset has been downloaded, validated for Blantyre, or approved for a particular analysis. Each dataset must pass the checks below before use.
+This document retains the original candidate-source assessment. The current acquisition snapshot below supersedes older candidate-only status descriptions where newer evidence exists. Acquisition or technical processing does not equal scientific approval. The active machine-readable catalogue is `data/catalogue.json`; the private Supabase dataset registry currently contains 17 acquired dataset/report artifacts, while the analytical indicator registry contains 15 profiles. All indicators and current source summaries remain review_required.
+
+
+
+## Current acquisition and processing snapshot: 29 December 2026
+
+| Dataset | Current state | Evidence and release constraint |
+|---|---|---|
+| WorldPop Global2 R2025A v1 2024 | Raw raster downloaded and technically validated locally; 26-area summary registered | Modelled population estimates, not census counts. Alpha release. Provisional 26-area geography. Summary remains review_required. |
+| Sentinel-2 Level-2A NDVI | Four planning-area summaries registered for 4 Sep, 16 Oct, 2 Nov and 28 Nov 2025 | Only 4 Sep and 16 Oct are integrated in the current 26-area join. The two November summaries are registered but not integrated. All remain review_required. |
+| ESA WorldCover 2021 v200 | 26-area summary compiled and registered | 100% valid classified-pixel coverage is reported. This is not local thematic accuracy or current ground truth. Review required. |
+| OpenStreetMap | Dated extract acquired 26 Dec 2026; 198,545 features | 26-area indicators are compiled. Optional interactive overlay is simplified to 13,761 road, amenity and healthcare features (3.4 MB); individual building polygons are omitted from the map. Completeness and positional accuracy remain unknown. Review required. |
+| Sentinel-3 SLSTR Level-2 LST | 11 daytime observations processed, 1,402 valid pixel observations, summaries for all 26 provisional areas | Approximately 1 km morning thermal context only. Not neighbourhood-scale evidence or daily maximum heat. Review required. |
+| Landsat 8/9 Collection 2 Level-2 ST | Five selected scenes downloaded and remotely audited | Raw ST_B10 union support 0.360%; post-QA union support 0.138%; common post-QA support across all five scenes is zero. Below the user-confirmed 0.990% spatial-coverage target. Valid ST_B10 pixels coincide with valid emissivity support. Publication held. |
+| MASDAP candidate layers | Discovery and metadata review only | Direct geometry/raster acquisition and local coverage validation remain outstanding. Do not present as acquired. |
+
+The Landsat target is a user-confirmed project threshold, not a published scientific adequacy standard. Its denominator and aggregation semantics still require formal documentation. Meeting 0.990% alone would not establish citywide representativeness. See [the current methodology](METHODOLOGY_AND_INTERPRETATION.md), [Sentinel-3 screening](SENTINEL3_SLSTR_LST_SCREENING.md) and the [20-hour execution log](20_HOUR_EXECUTION_LOG.md).
 
 ## Candidate datasets
 
