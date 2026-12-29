@@ -81,9 +81,9 @@ export default function AdminAuditWorkspace() {
     {notice && <div className={page?.verified ? "reviewer-admin-notice" : "reviewer-admin-error"} role="status"><AlertCircle size={16}/>{notice}</div>}
     <div className="admin-audit-summary" aria-live="polite">
       <div><span>Page integrity</span><strong className={page?.verified ? "audit-verified" : "audit-unverified"}>{page ? (page.verified ? "Verified" : "Verification failed") : "Not checked"}</strong></div>
-      <div><span>Events on page</span><strong>{page?.returned ?? 0}</strong></div>
+      <div><span>Events on page</span><strong>{error ? "Unavailable" : page?.returned ?? "—"}</strong></div>
       <div><span>Chain head position</span><strong>{page?.chain_head?.last_chain_position ?? "Unavailable"}</strong></div>
-      <div><span>Page size</span><strong>{page?.limit ?? 100}</strong></div>
+      <div><span>Page size</span><strong>{error ? "Unavailable" : page?.limit ?? 100}</strong></div>
     </div>
     <div className="admin-audit-filters">
       <input aria-label="Search current audit page" placeholder="Search actor, target, action, reason or request ID" value={search} onChange={e => setSearch(e.target.value)}/>
