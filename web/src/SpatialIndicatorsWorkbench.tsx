@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Download, Search, ShieldCheck } from "lucide-react";
 import BoundaryMap from "./BoundaryMap";
-import OSMContextIndicators from "./OSMContextIndicators";
-import WorldCoverIndicatorsWorkbench from "./WorldCoverIndicatorsWorkbench";
-import VegetationIndicatorsWorkbench from "./VegetationIndicatorsWorkbench";
-import CrossIndicatorEvidenceAlignment from "./CrossIndicatorEvidenceAlignment";
 
 type ScreeningRecord = {
   record_status?: string;
@@ -208,15 +204,9 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
         </div>
       </div>
       <BoundaryMap initialMetric={mode === "heat" ? "lst_mean_celsius" : "population_estimate_people"}/>
-      <WorldCoverIndicatorsWorkbench/>
-      <VegetationIndicatorsWorkbench/>
-      <OSMContextIndicators/>
-      <CrossIndicatorEvidenceAlignment/>
     </> : <>
     <div className="spatial-screening-status" role="status"><ShieldCheck size={15}/><span>{payload.area_count} areas · {payload.overall_status.replaceAll("_", " ")} · screening indicators</span></div>
     <BoundaryMap initialMetric={mode === "heat" ? "lst_mean_celsius" : "population_estimate_people"}/>
-    <WorldCoverIndicatorsWorkbench/>
-    <VegetationIndicatorsWorkbench/>
     <div className="spatial-screening-summary" aria-live="polite">
       <div><small>Areas in report</small><strong>{numberText(payload.area_count)}</strong></div>
       <div><small>Areas with valid LST</small><strong>{numberText(withTemperature)}</strong></div>
@@ -290,8 +280,7 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       </div>
       <p>SHA-256 values identify the exact input files used during compilation. The API also compares the report boundary checksum with the active boundary file before returning the report.</p>
     </details>
-    <OSMContextIndicators />
-    <CrossIndicatorEvidenceAlignment />
+
     </>}
   </section>;
 }
