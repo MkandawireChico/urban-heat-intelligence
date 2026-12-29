@@ -15,7 +15,7 @@ test("all public workspaces render and protected workspaces show the sign-in gat
   page.on("pageerror", error => pageErrors.push(error.message));
 
   const publicRoutes = [
-    ["/", "City overview"],
+    ["/", "Urban heat evidence for Blantyre"],
     ["/integrated-indicators", "Integrated indicators"],
     ["/heat-exposure", "Heat & exposure"],
     ["/population", "Population analysis"],
@@ -218,7 +218,7 @@ test("OSM road overlay loads only after the user selects it", async ({ page }) =
 
 test("public and protected workspaces fit desktop, tablet and mobile viewports", async ({ page }) => {
   const publicRoutes = [
-    ["/", "City overview"],
+    ["/", "Urban heat evidence for Blantyre"],
     ["/integrated-indicators", "Integrated indicators"],
     ["/heat-exposure", "Heat & exposure"],
     ["/population", "Population analysis"],
