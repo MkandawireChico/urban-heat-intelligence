@@ -3105,3 +3105,659 @@ button, input, select, textarea {
   .spatial-screening-summary > div { padding: 11px 13px; }
   .spatial-screening-summary strong { font-size: 22px; }
 }
+
+
+/* Governance and planning workspaces: editorial layout and consistent controls */
+.dataset-register-heading, .intervention-library-heading, .feasibility-heading,
+.quality-heading, .monitoring-section-title, .decision-intro,
+.decision-list-heading, .evidence-library > .evidence-summary {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:18px;
+}
+.dataset-register-heading h2, .intervention-library-heading h2,
+.feasibility-heading h2, .quality-heading h2,
+.decision-intro h2, .evidence-appraisal-guide h3 {
+  color:#234768;
+  font-family:"Manrope","DM Sans",sans-serif;
+  font-size:19px;
+  font-weight:800;
+  letter-spacing:-.45px;
+  line-height:1.3;
+}
+.dataset-register-heading p, .intervention-library-heading p,
+.feasibility-heading p, .quality-heading p,
+.decision-intro p, .evidence-appraisal-guide p {
+  max-width:720px;
+  margin-top:6px;
+  color:#6f86a0;
+  font-size:13px;
+  line-height:1.65;
+}
+.dataset-heading-actions, .monitoring-header-actions,
+.decision-history-actions, .scenario-result-actions {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:wrap;
+  gap:9px;
+}
+.dataset-total, .intervention-count, .feasibility-count,
+.monitoring-count, .decision-count {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-height:32px;
+  padding:6px 10px;
+  border:1px solid #dce7f3;
+  border-radius:8px;
+  background:#f7faff;
+  color:#527493;
+  font-size:11px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.dataset-export-button, .dataset-source-link,
+.decision-refresh, .scenario-attach-controls button,
+.monitoring-alert-action, .monitoring-observation-actions button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:37px;
+  padding:0 12px;
+  border:1px solid #d2e2f3;
+  border-radius:8px;
+  background:#f7faff;
+  color:#2865ad;
+  font-size:12px;
+  font-weight:700;
+  text-decoration:none;
+}
+.dataset-export-button:hover, .decision-refresh:hover,
+.scenario-attach-controls button:hover, .monitoring-alert-action:hover {
+  border-color:#aac9ec;
+  background:#eef5ff;
+}
+.dataset-export-button:disabled, .scenario-attach-controls button:disabled {
+  cursor:not-allowed;
+  opacity:.55;
+}
+.dataset-status-summary {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:16px 0;
+}
+.dataset-status-summary > span {
+  padding:7px 10px;
+  border:1px solid #e1eaf4;
+  border-radius:8px;
+  background:#fbfdff;
+  color:#6b829b;
+  font-size:11px;
+}
+.dataset-status-summary strong {
+  margin-right:4px;
+  color:#315879;
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+}
+.dataset-toolbar, .evidence-toolbar, .intervention-toolbar {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:16px 0;
+}
+.dataset-search, .evidence-search, .intervention-search {
+  display:flex;
+  min-width:0;
+  min-height:42px;
+  flex:1;
+  align-items:center;
+  gap:9px;
+  padding:0 12px;
+  border:1px solid #dce7f3;
+  border-radius:9px;
+  background:#fff;
+  color:#7891aa;
+}
+.dataset-search:focus-within, .evidence-search:focus-within,
+.intervention-search:focus-within {
+  border-color:#80addf;
+  box-shadow:0 0 0 3px rgba(52,123,213,.09);
+}
+.dataset-search input, .evidence-search input, .intervention-search input {
+  width:100%;
+  min-width:0;
+  border:0;
+  outline:0;
+  background:transparent;
+  color:#294b6d;
+  font-size:13px;
+  box-shadow:none;
+}
+.dataset-filter, .evidence-filter, .intervention-category {
+  display:flex;
+  min-width:155px;
+  flex-direction:column;
+  gap:5px;
+  color:#7188a1;
+  font-size:11px;
+  font-weight:700;
+}
+.dataset-filter select, .evidence-filter select, .intervention-category select {
+  min-height:40px;
+  padding:0 30px 0 10px;
+  border:1px solid #dce7f3;
+  border-radius:8px;
+  background:#fff;
+  color:#345675;
+  font-size:12px;
+}
+.dataset-list, .evidence-record-list {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+.dataset-card, .evidence-record, .intervention-card {
+  min-width:0;
+  padding:17px;
+  border:1px solid #dce7f3;
+  border-radius:12px;
+  background:#fff;
+  box-shadow:0 2px 8px rgba(31,73,119,.03);
+}
+.dataset-card:hover, .evidence-record:hover, .intervention-card:hover {
+  border-color:#c6d9ed;
+  box-shadow:0 6px 18px rgba(31,73,119,.055);
+}
+.dataset-card-top, .evidence-record-top, .intervention-card-top {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+}
+.dataset-card h3, .evidence-record h3, .intervention-card h3 {
+  margin-top:6px;
+  color:#294c6d;
+  font-family:"Manrope","DM Sans",sans-serif;
+  font-size:15px;
+  font-weight:750;
+  line-height:1.45;
+}
+.dataset-provider, .evidence-kicker, .evidence-record-top > span:first-child,
+.intervention-category-label, .feasibility-eyebrow {
+  color:#6284a6;
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.1em;
+  line-height:1.45;
+  text-transform:uppercase;
+}
+.dataset-purpose, .intervention-description, .evidence-finding {
+  margin-top:10px;
+  color:#617b96;
+  font-size:12px;
+  line-height:1.65;
+}
+.dataset-metadata, .evidence-meta {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;
+  margin-top:14px;
+  padding:12px 0;
+  border-top:1px solid #edf2f8;
+  border-bottom:1px solid #edf2f8;
+}
+.dataset-metadata > span, .evidence-meta > span {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:5px;
+}
+.dataset-metadata small, .evidence-meta strong {
+  color:#8497ac;
+  font-size:10px;
+  font-weight:700;
+  line-height:1.4;
+}
+.dataset-metadata strong, .evidence-meta span {
+  overflow-wrap:anywhere;
+  color:#456480;
+  font-size:11px;
+  font-weight:600;
+  line-height:1.5;
+}
+.dataset-limitation, .evidence-limit {
+  margin-top:12px;
+  padding:11px 12px;
+  border-left:3px solid #9bbce0;
+  border-radius:0 8px 8px 0;
+  background:#f6f9fd;
+}
+.dataset-limitation strong, .evidence-limit strong {
+  color:#496b8b;
+  font-size:11px;
+}
+.dataset-limitation p, .evidence-limit {
+  color:#6e849d;
+  font-size:11px;
+  line-height:1.6;
+}
+.dataset-source-link { min-height:32px; margin-top:12px; }
+.dataset-register-footer {
+  display:flex;
+  justify-content:space-between;
+  margin-top:15px;
+  padding-top:12px;
+  border-top:1px solid #edf2f8;
+  color:#8093a8;
+  font-size:11px;
+}
+.dataset-state, .evidence-empty, .intervention-empty,
+.scenario-result-state, .scenario-attach-empty {
+  padding:17px;
+  border:1px dashed #d5e2ef;
+  border-radius:10px;
+  background:#f9fbfe;
+  color:#6e849d;
+  font-size:12px;
+  line-height:1.6;
+}
+.dataset-state--error, .scenario-error, .feasibility-error,
+.quality-error {
+  border:1px solid #f0d8d5;
+  border-radius:9px;
+  background:#fff8f7;
+  color:#96554e;
+}
+.evidence-library { display:flex; flex-direction:column; gap:16px; }
+.evidence-summary {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:12px;
+}
+.evidence-summary > div {
+  padding:13px 15px;
+  border:1px solid #e0eaf5;
+  border-radius:10px;
+  background:#fbfdff;
+}
+.evidence-summary strong {
+  display:block;
+  color:#214a72;
+  font-family:"Manrope","DM Sans",sans-serif;
+  font-size:23px;
+  font-weight:800;
+  font-variant-numeric:tabular-nums;
+}
+.evidence-summary span { color:#738aa4; font-size:11px; }
+.evidence-record-top { align-items:center; }
+.evidence-review {
+  padding:4px 8px;
+  border-radius:99px;
+  background:#f0f5fb;
+  color:#547493;
+  font-size:10px;
+  font-weight:700;
+  text-transform:capitalize;
+}
+.evidence-review--appraised { background:#edf7f1; color:#397653; }
+.evidence-review--review_required, .evidence-review--pending { background:#fff6e8; color:#93651f; }
+.evidence-byline {
+  margin-top:5px;
+  color:#8799ad;
+  font-size:11px;
+  line-height:1.5;
+}
+.evidence-detail {
+  margin-top:13px;
+  border-top:1px solid #edf2f8;
+  border-bottom:1px solid #edf2f8;
+}
+.evidence-detail summary, .scenario-result-notice summary,
+.quality-limitations summary {
+  padding:10px 0;
+  color:#38658e;
+  cursor:pointer;
+  font-size:12px;
+  font-weight:700;
+}
+.evidence-detail-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  padding:5px 0 12px;
+}
+.evidence-detail-grid > div { display:flex; min-width:0; flex-direction:column; gap:4px; }
+.evidence-detail-grid strong { color:#8194a9; font-size:10px; }
+.evidence-detail-grid span { color:#526f8b; font-size:11px; line-height:1.55; overflow-wrap:anywhere; }
+.evidence-reviewer-notes { color:#617b96; font-size:11px; line-height:1.6; }
+.evidence-record > a {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  margin-top:12px;
+  color:#2868b7;
+  font-size:11px;
+  font-weight:700;
+  text-decoration:none;
+}
+.evidence-appraisal-guide {
+  display:grid;
+  grid-template-columns:minmax(0,.85fr) minmax(0,1.5fr);
+  gap:24px;
+  padding:19px;
+  border:1px solid #dce7f3;
+  border-radius:12px;
+  background:#f8fbff;
+}
+.evidence-appraisal-guide ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 18px; margin:0; padding-left:19px; }
+.evidence-appraisal-guide li { padding-left:3px; color:#476783; font-size:11px; line-height:1.55; }
+.evidence-appraisal-guide li strong, .evidence-appraisal-guide li span { display:block; }
+.evidence-appraisal-guide li span { margin-top:3px; color:#758aa1; }
+.intervention-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.intervention-card { display:flex; flex-direction:column; }
+.intervention-id { color:#8a9caf; font-size:10px; font-weight:700; }
+.intervention-card-summary {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 12px;
+  margin-top:13px;
+  padding-top:11px;
+  border-top:1px solid #edf2f8;
+  color:#7188a1;
+  font-size:10px;
+}
+.intervention-expand {
+  display:flex;
+  width:100%;
+  align-items:center;
+  justify-content:space-between;
+  margin-top:12px;
+  padding:9px 0 0;
+  border:0;
+  border-top:1px solid #edf2f8;
+  background:transparent;
+  color:#2868b7;
+  font-size:11px;
+  font-weight:700;
+  text-align:left;
+  cursor:pointer;
+}
+.intervention-details { display:grid; gap:12px; padding-top:12px; }
+.intervention-details h4 { color:#456987; font-size:11px; }
+.intervention-details li { color:#71869c; font-size:11px; line-height:1.55; }
+.feasibility-workbench, .monitoring-workbench, .decision-workbench,
+.scenario-workbench { padding:21px; border:1px solid #dce7f3; border-radius:14px; background:#fff; }
+.feasibility-heading { margin-bottom:18px; }
+.feasibility-eyebrow { display:inline-flex; align-items:center; gap:6px; margin-bottom:8px; }
+.feasibility-editor-label { display:flex; align-items:center; gap:7px; margin:12px 0 7px; color:#4d6d8b; font-size:12px; font-weight:700; }
+.feasibility-editor {
+  width:100%;
+  min-height:230px;
+  padding:14px;
+  border:1px solid #dce7f3;
+  border-radius:9px;
+  background:#f9fbfe;
+  color:#345675;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:12px;
+  line-height:1.6;
+  resize:vertical;
+}
+.feasibility-actions, .scenario-submit-row { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin-top:13px; }
+.feasibility-result, .scenario-results, .quality-report {
+  margin-top:18px;
+  padding:17px;
+  border:1px solid #dce7f3;
+  border-radius:11px;
+  background:#fbfdff;
+}
+.feasibility-result-top, .scenario-results-heading, .quality-report-title {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:14px;
+  margin-bottom:14px;
+}
+.feasibility-result-top h3, .scenario-results-heading h3,
+.quality-report-title h3 { margin-top:5px; color:#294c6d; font-size:16px; font-weight:800; }
+.feasibility-summary-grid, .monitoring-kpi-grid, .monitoring-analytics-grid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;
+  margin:14px 0;
+}
+.feasibility-summary-grid > div, .monitoring-kpi-grid > div,
+.monitoring-analytics-card {
+  min-width:0;
+  padding:12px;
+  border:1px solid #e1eaf4;
+  border-radius:9px;
+  background:#fff;
+}
+.feasibility-summary-grid span, .feasibility-summary-grid small {
+  display:block;
+  color:#788da4;
+  font-size:10px;
+  line-height:1.45;
+}
+.feasibility-summary-grid strong {
+  display:block;
+  margin:7px 0 4px;
+  color:#244d75;
+  font-size:17px;
+  font-weight:800;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.feasibility-criteria { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.feasibility-criteria > div {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:5px 10px;
+  padding:11px;
+  border:1px solid #e7eef6;
+  border-radius:8px;
+  background:#fff;
+}
+.feasibility-criteria span { color:#456783; font-size:11px; font-weight:700; }
+.feasibility-criteria strong { color:#557b9e; font-size:10px; text-transform:capitalize; }
+.feasibility-criteria small { grid-column:1/-1; color:#7a8ea3; font-size:10px; line-height:1.5; }
+.monitoring-section-title { align-items:center; margin:18px 0 12px; }
+.monitoring-section-title h3 { color:#315675; font-size:15px; font-weight:800; }
+.monitoring-section-title p { margin-top:4px; color:#7a8ea3; font-size:11px; }
+.monitoring-alert-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.monitoring-alert-card {
+  min-width:0;
+  padding:14px;
+  border:1px solid #e0eaf5;
+  border-radius:10px;
+  background:#fbfdff;
+}
+.monitoring-alert-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.monitoring-alert-card p { margin-top:8px; color:#6e849d; font-size:12px; line-height:1.6; }
+.monitoring-alert-review-form, .quality-form-section {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin-top:13px;
+}
+.monitoring-alert-review-form label, .quality-fields label {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  gap:6px;
+  color:#58738e;
+  font-size:11px;
+  font-weight:700;
+}
+.monitoring-alert-review-form input, .monitoring-alert-review-form select,
+.quality-fields input, .quality-fields select, .quality-fields textarea,
+.decision-field input, .decision-field select, .decision-field textarea,
+.scenario-field input, .scenario-field select {
+  width:100%;
+  min-width:0;
+  min-height:40px;
+  padding:9px 11px;
+  border:1px solid #dce7f3;
+  border-radius:8px;
+  background:#fff;
+  color:#345675;
+  font-size:12px;
+}
+.quality-fields textarea, .decision-field textarea { min-height:90px; resize:vertical; }
+.quality-form { display:grid; gap:16px; }
+.quality-form-section { padding:15px; border:1px solid #e3ebf4; border-radius:10px; background:#fbfdff; }
+.quality-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.quality-field-wide { grid-column:1/-1; }
+.quality-caveat, .quality-limitations {
+  margin-top:14px;
+  padding:12px 14px;
+  border-left:3px solid #8db8e9;
+  border-radius:0 8px 8px 0;
+  background:#f5f9fe;
+  color:#6b829b;
+  font-size:11px;
+  line-height:1.65;
+}
+.monitoring-result {
+  display:grid;
+  grid-template-columns:minmax(1.4fr,2fr) repeat(3,minmax(100px,1fr)) auto;
+  align-items:center;
+  gap:12px;
+  padding:12px 0;
+  border-bottom:1px solid #eaf0f6;
+}
+.monitoring-result > div { display:flex; min-width:0; flex-direction:column; gap:4px; }
+.monitoring-result strong { color:#365b7a; font-size:12px; }
+.monitoring-result span, .monitoring-result small { color:#7a8ea3; font-size:10px; line-height:1.5; }
+.monitoring-result b { color:#345675; font-size:12px; font-variant-numeric:tabular-nums; }
+.monitoring-not-assessed { max-width:120px; color:#966b2d!important; }
+.monitoring-history { margin-top:18px; padding-top:14px; border-top:1px solid #e8eff6; }
+.monitoring-history article {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:10px 0;
+  border-bottom:1px solid #edf2f8;
+  color:#6e849d;
+  font-size:11px;
+}
+.monitoring-history article > div { display:flex; flex-direction:column; gap:4px; }
+.monitoring-history article strong { color:#3e607d; font-size:12px; }
+.monitoring-history article span { overflow-wrap:anywhere; }
+.decision-warning {
+  margin:14px 0;
+  padding:12px 14px;
+  border:1px solid #eadfc9;
+  border-radius:9px;
+  background:#fffaf2;
+  color:#866a42;
+  font-size:12px;
+  line-height:1.6;
+}
+.decision-create-form { margin:16px 0 20px; padding:17px; border:1px solid #e0eaf5; border-radius:11px; background:#f9fbfe; }
+.decision-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.decision-field { display:flex; min-width:0; flex-direction:column; gap:6px; }
+.decision-field label { color:#58738e; font-size:11px; font-weight:700; }
+.decision-create-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; }
+.decision-list-section { margin-top:20px; }
+.decision-record-list { display:grid; gap:12px; }
+.decision-record-list > article {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:16px;
+  padding:15px;
+  border:1px solid #e0eaf5;
+  border-radius:10px;
+  background:#fff;
+}
+.decision-record-main { min-width:0; flex:1; }
+.decision-record-main strong { color:#315675; }
+.decision-record-main p { color:#6f849b; }
+.decision-monitoring-links { margin-top:10px; padding:10px; border-radius:8px; background:#f6f9fd; }
+.decision-history { margin-top:18px; padding:17px; border:1px solid #dce7f3; border-radius:11px; background:#fbfdff; }
+.decision-event { display:grid; grid-template-columns:1fr auto auto; gap:9px 14px; padding:12px 0; border-bottom:1px solid #eaf0f6; }
+.decision-event > span:first-child { color:#6684a0; font-size:10px; font-weight:800; letter-spacing:.06em; }
+.decision-event strong { color:#456783; font-size:12px; text-transform:capitalize; }
+.decision-event small { color:#8294a8; font-size:10px; }
+.decision-event code { grid-column:1/-1; overflow-wrap:anywhere; color:#7890a8; font-size:10px; }
+.scenario-intro { max-width:800px; margin-bottom:18px; color:#6d839b; font-size:13px; line-height:1.65; }
+.scenario-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:18px 0 12px; }
+.scenario-section-heading h3 { color:#315675; font-size:15px; font-weight:800; }
+.scenario-entry { margin-top:11px; padding:14px; border:1px solid #e0eaf5; border-radius:10px; background:#fbfdff; }
+.scenario-entry-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:11px; }
+.scenario-entry-heading strong { color:#3d617f; font-size:12px; }
+.scenario-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:11px; }
+.scenario-fields--area { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.scenario-field { display:flex; min-width:0; flex-direction:column; gap:6px; }
+.scenario-field > span { color:#58738e; font-size:11px; font-weight:700; }
+.scenario-settings { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:15px; padding:14px; border:1px solid #e3ebf4; border-radius:10px; background:#f9fbfe; }
+.scenario-warning, .scenario-result-notice, .scenario-attach-panel {
+  margin-top:14px;
+  padding:13px 15px;
+  border:1px solid #e0eaf5;
+  border-radius:10px;
+  background:#f8fbff;
+}
+.scenario-warning { color:#7d6a48; background:#fffaf2; border-color:#eee2cb; font-size:12px; line-height:1.6; }
+.scenario-attach-panel > div:first-child h4 { color:#345675; font-size:13px; }
+.scenario-attach-panel > div:first-child p { margin-top:4px; color:#758aa1; font-size:11px; line-height:1.6; }
+.scenario-attach-controls { display:flex; align-items:flex-end; gap:10px; margin-top:12px; }
+.scenario-attach-controls .scenario-field { flex:1; }
+.scenario-result-table-wrap, .monitoring-table-wrap { width:100%; overflow-x:auto; border:1px solid #e0eaf5; border-radius:9px; }
+.scenario-result-table, .monitoring-analytics-table { width:100%; min-width:760px; border-collapse:separate; border-spacing:0; }
+.scenario-result-table th, .monitoring-analytics-table th { padding:11px 12px; background:#f1f6fd; color:#526f8e; font-size:10px; text-align:left; white-space:nowrap; }
+.scenario-result-table td, .monitoring-analytics-table td { padding:11px 12px; border-top:1px solid #edf2f8; color:#496783; font-size:11px; line-height:1.5; vertical-align:top; }
+.scenario-result-table td strong, .scenario-result-table td small { display:block; }
+.scenario-result-table td small { margin-top:4px; color:#8396aa; font-size:10px; }
+.scenario-rank-details { display:grid; gap:3px; margin-top:7px; color:#8093a8; font-size:10px; }
+.scenario-results-foot { margin-top:12px; color:#758aa1; font-size:11px; line-height:1.6; }
+@media (max-width:1100px) {
+  .intervention-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .monitoring-result { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .monitoring-result > div:first-child { grid-column:1/-1; }
+  .monitoring-not-assessed { max-width:none; }
+}
+@media (max-width:760px) {
+  .dataset-register-heading, .intervention-library-heading, .feasibility-heading,
+  .quality-heading, .decision-intro, .decision-list-heading,
+  .scenario-results-heading, .quality-report-title { flex-direction:column; }
+  .dataset-heading-actions { justify-content:flex-start; }
+  .dataset-list, .evidence-record-list { grid-template-columns:minmax(0,1fr); }
+  .intervention-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .evidence-appraisal-guide { grid-template-columns:minmax(0,1fr); gap:15px; }
+  .feasibility-summary-grid, .monitoring-kpi-grid, .monitoring-analytics-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .monitoring-alert-list { grid-template-columns:minmax(0,1fr); }
+  .monitoring-result { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .monitoring-result > div:first-child { grid-column:1/-1; }
+  .scenario-fields, .scenario-settings { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .decision-record-list > article { flex-direction:column; }
+}
+@media (max-width:520px) {
+  .dataset-toolbar, .evidence-toolbar, .intervention-toolbar { align-items:stretch; flex-direction:column; }
+  .dataset-filter, .evidence-filter, .intervention-category { min-width:0; }
+  .dataset-metadata, .evidence-meta { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .evidence-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .evidence-appraisal-guide ol { grid-template-columns:minmax(0,1fr); }
+  .intervention-grid { grid-template-columns:minmax(0,1fr); }
+  .feasibility-workbench, .monitoring-workbench, .decision-workbench,
+  .scenario-workbench { padding:15px; }
+  .feasibility-summary-grid, .feasibility-criteria,
+  .quality-fields, .quality-form-section, .decision-fields,
+  .scenario-fields, .scenario-fields--area, .scenario-settings,
+  .monitoring-alert-review-form { grid-template-columns:minmax(0,1fr); }
+  .quality-field-wide { grid-column:auto; }
+  .scenario-attach-controls { align-items:stretch; flex-direction:column; }
+  .decision-create-footer { align-items:stretch; flex-direction:column; }
+  .monitoring-result { grid-template-columns:minmax(0,1fr); }
+  .monitoring-result > div:first-child { grid-column:auto; }
+  .decision-event { grid-template-columns:minmax(0,1fr) auto; }
+  .decision-event small { grid-column:1/-1; }
+}
