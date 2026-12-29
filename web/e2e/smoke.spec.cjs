@@ -457,4 +457,17 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
   await page.goto("/methodology");
   await expect(page.getByRole("heading", { name: "Methodology", exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("visual-review-methodology.png"), fullPage: true });
+
+  const publicReviewPages = [
+    ["/population", "Population analysis", "visual-review-population.png"],
+    ["/wards", "Planning-area profiles", "visual-review-area-profiles.png"],
+    ["/integrated-indicators", "Integrated indicators", "visual-review-integrated-indicators.png"],
+    ["/evidence", "Evidence library", "visual-review-evidence.png"],
+    ["/data", "Data sources", "visual-review-data-sources.png"],
+  ];
+  for (const [path, heading, filename] of publicReviewPages) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(filename), fullPage: true });
+  }
 });
