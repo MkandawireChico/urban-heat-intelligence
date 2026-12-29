@@ -2629,7 +2629,7 @@ body { font-size: 14px; line-height: 1.55; }
 
 /* Map controls respond to the map panel width, not only the browser viewport. */
 .map-panel { container-type: inline-size; }
-@container (max-width: 640px) {
+@container (max-width: 760px) {
   .map-toolbar {
     height: auto;
     min-height: 45px;
