@@ -67,6 +67,28 @@ jobs:
           }, sort_keys=True))
           PY
 
+      - name: Measure peak resident memory while building the real-data map response
+        run: |
+          python - <<'PY'
+          import json
+          import resource
+          from heatadapt.api import get_osm_context_extract
+
+          before_kib = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+          payload = get_osm_context_extract()
+          peak_kib = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+          report = {
+              "feature_count": payload["feature_count"],
+              "response_bytes": len(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")),
+              "baseline_max_rss_mib": round(before_kib / 1024, 2),
+              "peak_max_rss_mib": round(peak_kib / 1024, 2),
+              "incremental_peak_rss_mib": round(max(0, peak_kib - before_kib) / 1024, 2),
+              "measurement": "resource.getrusage(RUSAGE_SELF).ru_maxrss on ubuntu-latest",
+              "runtime_limit_mib": 512,
+          }
+          print(json.dumps(report, sort_keys=True))
+          PY
+
       - name: Upload OSM payload audit
         if: always()
         uses: actions/upload-artifact@v4
