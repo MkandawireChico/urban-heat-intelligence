@@ -322,8 +322,11 @@ def test_sentinel3_slstr_is_registered_as_review_required_evidence() -> None:
     assert provenance.status_code == 200
     record = next(item for item in provenance.json()["items"] if item["dataset_id"] == "sentinel3-slstr-lst")
     assert record["provenance_status"] == "partial"
+    assert record["source_version"] == "SL__LST.004.08.00"
+    assert record["artifact_reference"] == "web/public/data/sentinel3_slstr_lst_2025_planning_areas.json"
     assert record["validation_status"] == "not_started"
     assert record["source_sha256"] is None
+    assert "acquired_at" in record["missing_fields"]
     assert "source_sha256" in record["missing_fields"]
 
 
