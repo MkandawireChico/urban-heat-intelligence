@@ -637,14 +637,14 @@ function ObservationEvidencePanel({
         File attachments are disabled on this deployment until durable object storage is configured. No file was saved. Keep the source URL or identifier in the monitoring plan instead.
       </p>
     ) : (
-          <form className="observation-evidence-upload" onSubmit={event => void upload(event)}>
-      <label>Attach source file
-        <input id={`evidence-file-${planId}-${indicatorId}-${observationDate}`} type="file" accept=".pdf,.jpg,.jpeg,.png,.csv,.txt,application/pdf,image/jpeg,image/png,text/csv,text/plain" onChange={event => setFile(event.target.files?.[0] ?? null)}/>
-      </label>
-      <label>Source description<input value={description} onChange={event => setDescription(event.target.value)} maxLength={1000} placeholder="Signed site register, photograph, field sheet..."/></label>
-      <label>Uploader name<input value={uploader} onChange={event => setUploader(event.target.value)} maxLength={200}/></label>
-      <button type="submit" disabled={busy || !file || !description.trim() || !uploader.trim()}>{busy ? "Working..." : "Attach source"}</button>
-    </form>
+      <form className="observation-evidence-upload" onSubmit={event => void upload(event)}>
+        <label>Attach source file
+          <input id={`evidence-file-${planId}-${indicatorId}-${observationDate}`} type="file" accept=".pdf,.jpg,.jpeg,.png,.csv,.txt,application/pdf,image/jpeg,image/png,text/csv,text/plain" onChange={event => setFile(event.target.files?.[0] ?? null)}/>
+        </label>
+        <label>Source description<input value={description} onChange={event => setDescription(event.target.value)} maxLength={1000} placeholder="Signed site register, photograph, field sheet..."/></label>
+        <label>Uploader name<input value={uploader} onChange={event => setUploader(event.target.value)} maxLength={200}/></label>
+        <button type="submit" disabled={busy || !file || !description.trim() || !uploader.trim()}>{busy ? "Working..." : "Attach source"}</button>
+      </form>
     )}
   </section>;
 }
