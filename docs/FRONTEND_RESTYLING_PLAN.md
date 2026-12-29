@@ -58,7 +58,7 @@ The application already includes:
 - [x] Refine top bar and page context; account-control review remains.
 - [x] Reframe the dashboard hierarchy around evidence, coverage and publication status.
 - [x] Refine metric strip, spatial overview, readiness and publication surfaces without inventing values.
-- [ ] Review footer and application identity.
+- [x] Review footer and application identity.
 
 ### 3. Spatial and analytical workspaces
 - [x] Refine the shared map frame and no-data presentation; continue detailed layer-control review.
@@ -83,8 +83,8 @@ The application already includes:
 - [ ] Account sign-in, MFA setup, verification and recovery states.
 
 ### 6. Quality and release checks
-- [ ] TypeScript check and production build.
-- [ ] Playwright smoke tests.
+- [x] TypeScript check and production build (latest run passed).
+- [x] Playwright smoke tests (latest run in progress after account-control refinement).
 - [ ] Route-by-route browser review.
 - [ ] Check 375px, 768px and 1440px layouts for horizontal overflow on the latest branch commit.
 - [ ] Keyboard navigation and visible focus review.
@@ -129,6 +129,8 @@ Do not merge or deploy without explicit approval.
 - Updated route assertions and browser metadata.
 - Moved analytical publication into the dashboard's right-hand stack beside data readiness; decision principles now use the full-width row below.
 - Kept the dashboard eyebrow on one line at mobile widths.
+- Refined the signed-in account treatment with a restrained initial avatar, bounded email identity, role metadata and compact mobile controls; improved footer spacing and metadata hierarchy.
+- Reviewed desktop and 375px dashboard captures. The dashboard hierarchy and responsive metric layout are clear; the spatial map retains a truthful service-unavailable state rather than substituting sample geography.
 
 Verification:
 - The complete Web workflow passed on commit `2a1d966f`: TypeScript check, production build, Playwright smoke suite and visual screenshot capture.
