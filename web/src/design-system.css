@@ -2866,3 +2866,27 @@ body { font-size: 14px; line-height: 1.55; }
   font-size: 11px;
   line-height: 1.5;
 }
+
+
+.integrated-legend-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+  color: #657b90;
+  white-space: nowrap;
+}
+.integrated-legend-missing i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid #d8e0e8;
+  border-radius: 2px;
+  background: #edf0f4;
+}
+.integrated-map-help {
+  margin: 8px 0 0;
+  color: #657b90;
+  font-size: 11px;
+  line-height: 1.5;
+}
