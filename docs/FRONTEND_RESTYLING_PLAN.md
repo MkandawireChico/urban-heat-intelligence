@@ -75,7 +75,7 @@ The application already includes:
 
 ### 5. Evidence, governance and administration
 - [x] Refine evidence summary, search/filter toolbar, record cards and appraisal guide.
-- [ ] Intervention monitoring, imports, analytics and review workflows.
+- [x] Intervention monitoring, imports, analytics and review workflows.
 - [ ] Data source register and quality workbench.
 - [ ] Reviewer access, invitations, audit and governance screens.
 - [x] Align private dataset storage administration surfaces with the shared design system.
@@ -133,11 +133,13 @@ Do not merge or deploy without explicit approval.
 - Reviewed desktop and 375px dashboard captures. The dashboard hierarchy and responsive metric layout are clear; the spatial map retains a truthful service-unavailable state rather than substituting sample geography.
 - Added authenticated Adaptation workspace captures at desktop and 375px mobile. The signed-in identity is legible on desktop; mobile reduces the identity to an initial avatar with the email available as its title, keeping the header compact.
 - Added a visible instruction above the feasibility manifest to identify its IDs as starter placeholders and require site-boundary confirmation and evidence before submission.
+- Extended authenticated visual coverage across scenario analysis, equity assessment, the decision register and intervention monitoring. The suite verifies the page-level heading and signed-in account identity before capturing each workspace.
+- Replaced native-looking monitoring retry actions with shared secondary buttons; styled the CSV file selector and evidence-integrity refresh actions to match the blue-grey interface.
 
 Verification:
 - The complete Web workflow passed on commit `2a1d966f`: TypeScript check, production build, Playwright smoke suite and visual screenshot capture.
 - The mobile navigation drawer passed its open-state, position, width and horizontal-overflow assertions.
-- The public visual suite covers dashboard desktop/mobile, mobile navigation, heat, population, planning-area profiles, integrated indicators, evidence, data sources and methodology. Protected planning and administrator pages remain outside this anonymous screenshot suite.
+- The public visual suite covers dashboard desktop/mobile, mobile navigation, heat, population, planning-area profiles, integrated indicators, evidence, data sources and methodology. An authenticated reviewer suite now captures Adaptation, Scenario analysis, Equity assessment, Decision register and Intervention monitoring at desktop, plus the account shell and Adaptation at 375px mobile.
 - The account-control and footer refinement on commit `637a2fbb` passed TypeScript, production build and Playwright visual smoke tests; Python checks also passed.
 - Added authenticated desktop/mobile screenshot coverage for the signed-in account and Adaptation workspace. Both viewport checks passed on commit `3d857890`.
 - Clarified the feasibility JSON editor's starter-template values and restyled the editor for legibility. The current branch commit `e4bc8cfc` passed TypeScript, production build, Playwright visual checks and Python checks.
