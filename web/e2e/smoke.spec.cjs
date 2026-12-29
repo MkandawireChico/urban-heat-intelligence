@@ -272,3 +272,24 @@ test("public and protected workspaces fit desktop, tablet and mobile viewports",
     }
   }
 });
+
+test("dashboard and integrated indicators show Sentinel-3 as coarse review-required context", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Areas with Sentinel-3 LST")).toBeVisible();
+  await expect(page.getByText("11 scenes · Sep–Oct 2025")).toBeVisible();
+  await expect(page.getByText("Screening publication held")).toBeVisible();
+
+  await page.goto("/integrated-indicators");
+  const panel = page.locator("section.integrated-catalogue-detail").filter({
+    has: page.getByRole("heading", {
+      name: "Sentinel-3 morning land-surface temperature",
+      exact: true,
+    }),
+  });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText("1 km", { exact: true })).toBeVisible();
+  await expect(panel.getByText("11", { exact: true })).toBeVisible();
+  await expect(panel.getByText("1,402", { exact: true })).toBeVisible();
+  await expect(panel.getByText("26 / 26", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Review required", { exact: true })).toBeVisible();
+});
