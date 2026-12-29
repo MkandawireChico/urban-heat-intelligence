@@ -39,7 +39,7 @@ The application already includes:
 - The legacy stylesheet contains the component-specific styles for many analytical and governance workspaces. Preserve these behaviours while refining the shared visual language.
 - The application has meaningful route coverage and existing responsive layouts. Preserve the route map, authorization guards and mobile drawer.
 - The live preview was not accessible during the source review. Current visual findings are source-based, not browser-confirmed.
-- No local build or browser suite has been run during this restyling pass yet.
+- GitHub Actions has run the TypeScript check, production build and Playwright browser suite. The latest visual-review assertions are being re-run after the final test corrections; no local machine build has been run.
 - Vercel reported its daily deployment limit on 2026-12-29. Do not claim a new preview is live until a deployment succeeds.
 
 ## Work sequence
@@ -54,16 +54,16 @@ The application already includes:
 - [x] Review and refine shared typography, spacing, borders, focus and hover states.
 
 ### 2. Dashboard and application shell
-- [ ] Refine sidebar density, grouping, active state and mobile drawer.
-- [ ] Refine top bar, account controls and page context.
+- [x] Refine sidebar grouping, active state and mobile drawer; verify drawer position and width.
+- [x] Refine top bar and page context; account-control review remains.
 - [x] Reframe the dashboard hierarchy around evidence, coverage and publication status.
 - [x] Refine metric strip, spatial overview, readiness and publication surfaces without inventing values.
 - [ ] Review footer and application identity.
 
 ### 3. Spatial and analytical workspaces
 - [x] Refine the shared map frame and no-data presentation; continue detailed layer-control review.
-- [ ] Population analysis and planning-area profiles.
-- [ ] Integrated indicator map, area details, catalogues and comparison states.
+- [x] Separate population analysis from cross-source evidence and refine planning-area empty states; detailed populated-state review remains.
+- [x] Centralise cross-source evidence in the integrated workspace and preserve source panels when the integrated map service fails; populated map review remains.
 - [ ] Tables, filters, source metadata and provenance disclosures.
 - [ ] Preserve all coverage gates and review-required labels.
 
@@ -119,12 +119,18 @@ Do not merge or deploy without explicit approval.
 - Improved text contrast for secondary labels and metadata across shared and legacy component styles.
 - Consolidated the repeated administrator MFA style block and aligned the dialog with the refined palette.
 - Added styles for integrated-indicator method disclosures and review-required population status.
+
+- Kept heat and population workspaces focused on their own evidence. Moved land-cover, vegetation, OpenStreetMap and cross-indicator source reports into the integrated workspace, including its service-error state.
+- Added compact shared error states for spatial screening, evidence, integrated indicators and planning-area profiles.
+- Refined scenario, equity, evidence-register, decision-record and private dataset-storage surfaces using the shared blue-grey system.
 - Added a Playwright visual-review test for dashboard desktop/mobile, heat workspace and methodology screenshots. GitHub Actions now publishes the screenshots as a short-lived artifact.
 - Updated route assertions and browser metadata.
 
 Verification:
-- The Web application workflow completed successfully on commit `067bb2d2`: TypeScript check, production build and Playwright smoke suite passed.
-- Later CSS and visual-artifact changes are running through GitHub Actions again. Do not treat those later commits as verified until their checks complete.
+- The Web application workflow completed successfully on commit `73cd0fa8`: TypeScript check, production build and Playwright smoke suite passed.
+- The mobile drawer position/width assertions passed before a later screenshot-route assertion failed on a protected page.
+- The protected-page screenshot was removed from the anonymous visual suite. Current public-route assertions were corrected to match the focused workspace composition.
+- The latest Web workflow on commit `6269b9fd` has passed TypeScript and production build; Playwright is still running.
 - The current live preview remains blocked by Vercel's daily deployment limit. No new production deployment has been claimed.
 
 
@@ -134,7 +140,7 @@ Verification:
 - Source review of these captures shows a consistent light-blue shell, clear page hierarchy and readable research disclosures.
 - The initial mobile dashboard stacked all four metric blocks. The latest CSS changes keep the summary in a compact two-column layout on narrow screens.
 - The heat workspace and methodology page retain visible coverage caveats, withheld-data notices and provenance context.
-- The expanded capture set now includes population, planning-area profiles, integrated indicators, evidence, data sources, adaptation, scenario analysis, equity, decisions and monitoring.
+- The current visual capture set covers dashboard desktop/mobile, mobile navigation, heat, population, planning-area profiles, integrated indicators, evidence, data sources and methodology. Planning and administrator workspaces remain protected and need a separate authenticated visual review.
 - Visual review found overly tall no-data panels in population workspaces and a native-looking retry control in the evidence error state. These now have compact, consistent styles.
-- The mobile navigation screenshot was captured before its slide transition completed. The test now waits for the drawer to reach its open position before capture.
+- The mobile navigation test waits for the drawer transition and checks its position, width and horizontal overflow before capture.
 - API-dependent map and source-register errors shown in CI captures are environment/service states, not fabricated sample data. They must remain honest failure states.
