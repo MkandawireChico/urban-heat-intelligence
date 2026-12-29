@@ -2263,203 +2263,125 @@ body { font-size: 14px; line-height: 1.55; }
 
 
 /* Administrator MFA controls */
-.admin-mfa-control {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.admin-mfa-control { display: flex; align-items: center; gap: 8px; }
 .auth-mfa-ready {
   display: inline-flex;
   align-items: center;
   padding: 6px 9px;
-  border: 1px solid #b8dfcf;
+  border: 1px solid #c8e2d7;
   border-radius: 999px;
-  background: #effaf5;
-  color: #176247;
+  background: #eff7f3;
+  color: #286b56;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 }
-.auth-mfa-muted {
-  color: #6b7f99;
-  font-size: 11px;
-  white-space: nowrap;
-}
-.auth-mfa-button {
-  border-color: #bfd6f3;
-  background: #edf5ff;
-  color: #24558f;
-}
-.auth-mfa-button:hover {
-  border-color: #8fb5e6;
-  background: #e1efff;
-}
-.auth-mfa-button--warning {
-  border-color: #f2d2a8;
-  background: #fff8ed;
-  color: #8a4b12;
-}
+.auth-mfa-muted { color: #657b90; font-size: 11px; white-space: nowrap; }
+.auth-mfa-button { border-color: #cbdce9; background: #eef4f8; color: #2c5f84; }
+.auth-mfa-button:hover { border-color: #a9c6dc; background: #e4eef5; }
+.auth-mfa-button--warning { border-color: #ead5b5; background: #fbf5ea; color: #855d2d; }
 .admin-mfa-backdrop {
   position: fixed;
   inset: 0;
   z-index: 1600;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(24, 42, 66, 0.38);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(12px, 3vh, 24px) 14px;
+  background: rgba(24, 42, 66, .38);
 }
 .admin-mfa-dialog {
   width: min(540px, 100%);
-  max-height: min(88vh, 760px);
+  max-height: calc(100vh - 2 * clamp(12px, 3vh, 24px));
+  max-height: calc(100dvh - 2 * clamp(12px, 3vh, 24px));
+  margin: auto;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 24px;
-  border: 1px solid #d8e5f6;
-  border-radius: 18px;
-  background: #ffffff;
-  box-shadow: 0 24px 64px rgba(22, 48, 82, 0.18);
+  border: 1px solid #d8e5f0;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 20px 54px rgba(22, 48, 82, .18);
 }
-.admin-mfa-dialog-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-.admin-mfa-dialog h2 {
-  margin: 6px 0 0;
-  color: #1e3554;
-  font-size: 22px;
-}
+.admin-mfa-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.admin-mfa-dialog h2 { margin: 6px 0 0; color: #1d3b56; font-size: 20px; line-height: 1.3; }
 .admin-mfa-close {
   display: grid;
   width: 34px;
   height: 34px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid #dbe6f4;
-  border-radius: 50%;
-  background: #f4f8fd;
-  color: #3d5572;
+  border: 1px solid #dce6ef;
+  border-radius: 8px;
+  background: #f5f8fb;
+  color: #506b82;
   font-size: 22px;
   cursor: pointer;
 }
-.admin-mfa-intro {
-  color: #526782;
-  font-size: 14px;
-  line-height: 1.55;
-}
-.admin-mfa-step {
-  padding: 14px;
-  border: 1px solid #dbe7f6;
-  border-radius: 12px;
-  background: #f6f9fe;
-  color: #334e70;
-}
+.admin-mfa-intro { color: #5d7388; font-size: 13px; line-height: 1.6; }
+.admin-mfa-step { padding: 14px; border: 1px solid #dfe8ef; border-radius: 10px; background: #f5f8fb; color: #385a76; }
 .admin-mfa-qr {
   display: block;
-  width: 196px;
+  width: 200px;
   max-width: 100%;
   height: auto;
   margin: 14px auto;
   padding: 8px;
-  border: 1px solid #dbe7f6;
+  border: 1px solid #dce6ef;
   border-radius: 8px;
-  background: #ffffff;
+  background: #fff;
 }
 .admin-mfa-secret {
   display: block;
   overflow-wrap: anywhere;
-  padding: 12px;
-  border: 1px dashed #a9c3e6;
+  padding: 11px 12px;
+  border: 1px dashed #b7cddd;
   border-radius: 8px;
-  background: #ffffff;
-  color: #1d4e89;
-  font-size: 13px;
+  background: #fff;
+  color: #24577d;
+  font-size: 12px;
 }
-.admin-mfa-verify-form {
-  display: grid;
-  gap: 10px;
-  margin-top: 16px;
-}
-.admin-mfa-verify-form label {
-  color: #344d6d;
-  font-size: 13px;
-  font-weight: 600;
-}
+.admin-mfa-verify-form { display: grid; gap: 10px; margin-top: 16px; }
+.admin-mfa-verify-form label { color: #355773; font-size: 12px; font-weight: 700; }
 .admin-mfa-verify-form input {
   width: 100%;
-  max-width: 220px;
-  padding: 11px 12px;
-  border: 1px solid #bfd1e7;
+  max-width: 240px;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #cbdce9;
   border-radius: 8px;
+  background: #fff;
+  color: #1d3b56;
   font-size: 18px;
-  letter-spacing: 0.25em;
+  letter-spacing: .25em;
   text-align: center;
 }
-.admin-mfa-message {
-  padding: 10px 12px;
-  border: 1px solid #bfdbfe;
-  border-radius: 8px;
-  background: #eff6ff;
-  color: #1d4e89;
-}
-.admin-mfa-error {
-  padding: 10px 12px;
-  border: 1px solid #fecdd3;
-  border-radius: 8px;
-  background: #fff1f2;
-  color: #9f2d2d;
-}
+.admin-mfa-message, .admin-mfa-error { padding: 10px 12px; border-radius: 8px; font-size: 11px; line-height: 1.55; }
+.admin-mfa-message { border: 1px solid #cfe2d8; background: #f1f8f4; color: #2c6b54; }
+.admin-mfa-error { border: 1px solid #ecd1d1; background: #fff6f5; color: #9b4b4b; }
 .admin-mfa-dialog-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 20px;
+  margin-top: 18px;
   padding-top: 14px;
-  border-top: 1px solid #e5edf7;
-  color: #64748b;
-  font-size: 12px;
+  border-top: 1px solid #e5edf3;
+  color: #6d8194;
+  font-size: 11px;
 }
 @media (max-width: 760px) {
-  .admin-mfa-control {
-    width: 100%;
-  }
-  .admin-mfa-dialog {
-    padding: 18px;
-  }
-  .admin-mfa-dialog-footer {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
-
-
-@media (max-width: 760px) {
-  .admin-mfa-control {
-    width: auto;
-    flex: 0 0 auto;
-  }
-  .auth-mfa-button {
-    padding: 7px 8px;
-    font-size: 9px;
-  }
-  .auth-mfa-ready {
-    padding: 5px 7px;
-    font-size: 9px;
-  }
+  .admin-mfa-control { width: auto; flex: 0 0 auto; }
+  .admin-mfa-dialog { padding: 18px; }
+  .admin-mfa-dialog-footer { align-items: flex-start; flex-direction: column; }
+  .auth-mfa-button { padding: 7px 8px; font-size: 9px; }
+  .auth-mfa-ready { padding: 5px 7px; font-size: 9px; }
 }
 @media (max-width: 480px) {
-  .auth-controls {
-    gap: 6px;
-  }
-  .auth-account {
-    max-width: 72px;
-  }
-  .auth-mfa-button {
-    padding: 6px 7px;
-    font-size: 8px;
-  }
-  .auth-mfa-ready {
-    font-size: 8px;
-  }
+  .auth-controls { gap: 6px; }
+  .auth-account { max-width: 72px; }
+  .auth-mfa-button { padding: 6px 7px; font-size: 8px; }
+  .auth-mfa-ready { font-size: 8px; }
 }
