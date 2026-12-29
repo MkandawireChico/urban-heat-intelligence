@@ -702,3 +702,39 @@ Evidence:
 - Render production deployment: `dep-dcpb58ut77fs73abq59g`, commit `2635946aa824a06eb45b71acb18aafb2df0a51dd`.
 - GitHub delivery branch candidate: `fa644994fc4f07357de89498737a18ea23b10fad`.
 
+
+## Entry 027. Trace every operational record and evidence storage path
+
+Status: Storage-path audit found a production durability gap; no production writes performed
+
+Decision records:
+- `decision_log.py` selects PostgreSQL only when `postgres_enabled()` returns true.
+- Otherwise it creates or uses `data/decision_log.sqlite3` inside the repository working directory.
+- The PostgreSQL path writes records and audit events to `uhi.application_records` and `uhi.audit_events` in one database transaction.
+
+Monitoring plans and imports:
+- `monitoring_store.py` follows the same PostgreSQL-enabled switch.
+- When PostgreSQL persistence is disabled, it falls back to `data/intervention_monitoring.sqlite3` in the application directory.
+- The fallback is not a durable production store on the current Render free service.
+
+Monitoring attachments:
+- `monitoring_evidence.py` always uses SQLite metadata at `data/monitoring_evidence/evidence.sqlite3` by default.
+- Attachment objects are written to a local content-addressed filesystem directory under `data/monitoring_evidence/objects`.
+- This code path does not use Supabase Storage, even though the Render service has a configured bucket-name variable and Supabase service-role configuration.
+- The Render service is on the free plan and has no verified persistent disk in the service configuration returned by Render.
+- Therefore monitoring attachment durability across redeploys or instance replacement is not established. Do not accept real evidence attachments on production until a durable object store and durable metadata path are implemented and tested.
+
+Release consequence:
+- Database-backed decisions and monitoring plans are safe for operational use only if `UHI_ENABLE_PERSISTENCE=true` and the runtime connects as the restricted `uhi_app` role.
+- Render's environment-variable listing intentionally returns names only, so the active boolean value was not inspected. No assumption is made.
+- Local SQLite fallbacks are suitable for local development and controlled demonstrations only.
+- Monitoring attachment upload is not suitable for real operational evidence in the current deployment.
+- A successful database connectivity check alone would not prove attachment object durability.
+
+Required corrective work:
+1. Add a fail-closed production guard for decision and monitoring writes when PostgreSQL persistence is disabled.
+2. Disable production monitoring attachment writes until object bytes and metadata are stored in durable services.
+3. Prefer Supabase Storage for attachment bytes, with private bucket policies, checksum verification, and authenticated object access.
+4. Store attachment metadata and append-only evidence events in PostgreSQL, with transactional registration and deletion rules.
+5. Add tests for persistence-off production mode, storage unavailability, upload/read checksum integrity and restart durability.
+6. Run these tests in an isolated test environment before enabling operational writes.
