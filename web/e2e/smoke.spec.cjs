@@ -490,17 +490,18 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
   for (const [path, heading, filename] of publicReviewPages) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-    if (path === "/population") {
-      await expect(page.getByRole("heading", { name: "Cross-indicator evidence alignment", exact: true })).toBeVisible();
+    if (path === "/population" || path === "/heat-exposure") {
+      await expect(page.getByRole("heading", { name: "Cross-indicator evidence alignment", exact: true })).toHaveCount(0);
     }
     if (path === "/wards") {
-      await expect(page.getByRole("heading", { name: "Area profiles could not load", exact: true })
-        .or(page.getByRole("heading", { name: "Planning-area profiles", exact: true }))).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Area profiles could not load", exact: true })).toBeVisible();
     }
     if (path === "/integrated-indicators") {
-      await expect(page.getByRole("heading", { name: "Integrated indicator workspace unavailable", exact: true })
-        .or(page.getByRole("heading", { name: "Planning-area spatial explorer", exact: true }))).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Sentinel-3 morning land-surface temperature", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Integrated indicator workspace unavailable", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Land-cover indicators unavailable", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Vegetation indicators unavailable", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "OpenStreetMap context indicators", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Cross-indicator evidence alignment", exact: true })).toBeVisible();
     }
     if (path === "/evidence") {
       await expect(page.locator(".evidence-state, .evidence-library")).toBeVisible();
