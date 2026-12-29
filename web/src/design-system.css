@@ -311,10 +311,12 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
 .equity-field input:focus, .equity-field select:focus,
 .decision-field input:focus, .decision-field textarea:focus,
 .quality-fields input:focus { border-color: #70a4df; box-shadow: 0 0 0 3px rgba(52,123,213,.10); }
-.scenario-result-table-wrap { border: 1px solid #e0eaf5; border-radius: 10px; }
+.scenario-result-table-wrap { border: 1px solid #e0e7ee; border-radius: 9px; }
 .scenario-result-table { border-collapse: separate; border-spacing: 0; }
-.scenario-result-table th { background: #f1f6fd; color: #587493; border-bottom-color: #dce8f5; }
-.scenario-result-table td { border-bottom-color: #edf2f8; color: #496783; }
+.scenario-result-table th { background: #f5f8fa; color: #61788b; border-bottom-color: #e1e8ee; font-size:10px; font-weight:800; letter-spacing:.035em; }
+.scenario-result-table td { border-bottom-color: #edf1f4; color: #496783; font-size:11px; font-variant-numeric: tabular-nums; }
+.scenario-result-table th:not(:first-child), .scenario-result-table td:not(:first-child) { text-align: right; }
+.scenario-result-table tbody tr:nth-child(even) { background: #fbfcfd; }
 .scenario-result-table tr:last-child td { border-bottom: 0; }
 .method-formula-grid > div { border-color: #e0eaf5; background: #f9fbfe; border-radius: 10px; }
 .method-formula-grid strong { color: #355572; }
