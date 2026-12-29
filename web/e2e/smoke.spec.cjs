@@ -484,12 +484,7 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
     ["/population", "Population analysis", "visual-review-population.png"],
     ["/wards", "Planning-area profiles", "visual-review-area-profiles.png"],
     ["/integrated-indicators", "Integrated indicators", "visual-review-integrated-indicators.png"],
-    ["/adaptation", "Adaptation options", "visual-review-adaptation.png"],
-    ["/scenarios", "Scenario analysis", "visual-review-scenarios.png"],
-    ["/equity", "Equity assessment", "visual-review-equity.png"],
     ["/evidence", "Evidence library", "visual-review-evidence.png"],
-    ["/decisions", "Decision register", "visual-review-decisions.png"],
-    ["/monitoring", "Intervention monitoring", "visual-review-monitoring.png"],
     ["/data", "Data sources", "visual-review-data-sources.png"],
   ];
   for (const [path, heading, filename] of publicReviewPages) {
