@@ -864,3 +864,28 @@ Status: Applied and verified in Supabase production
 - Row-level security remains enabled. The role still does not have superuser, role-creation, database-creation or RLS-bypass privileges.
 
 No application records or dataset records were modified.
+
+
+## Entry 034. Establish the live production API baseline
+
+Status: Read-only production API and CSV smoke passed
+
+GitHub Actions run 52536133153 executed `scripts/production_api_smoke.py` against the live Render API before deploying the delivery branch.
+
+Results:
+- HTTP 200: `/health`, `/api/v1/project`, `/api/v1/datasets`, `/api/v1/source-provenance`, `/api/v1/data-readiness`, `/api/v1/boundary`, `/api/v1/integrated-dataset`, `/api/v1/indicator-catalogue`, `/api/v1/indicator-review`, `/api/v1/indicator-readiness`, `/api/v1/worldcover-indicators`, `/api/v1/vegetation-indicators` and `/api/v1/osm-area-indicators`.
+- Analytical screening returned HTTP 503, the expected publication hold.
+- Integrated dataset contract passed with 26 planning areas.
+- Boundary response passed with 26 features.
+- WorldCover and vegetation endpoints returned 26 review-required records each.
+- OSM area indicators retained review-required status.
+- All four CSV exports returned HTTP 200 and non-empty content.
+- Optional OSM geometry was intentionally skipped on the old production backend. It will be tested after the bounded delivery-branch backend is deployed.
+
+This establishes that the current production baseline is healthy for core API and CSV operations. It does not prove the new OSM geometry implementation or new persistence guard, because the Render service has not yet deployed the delivery branch.
+
+Evidence:
+- Workflow run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52536133153
+- Python, Ruff and mypy passed on the immediately preceding code candidate: run 52535856737, with 924 tests passed.
+- Frontend typecheck, production build and six Playwright browser tests passed on the immediately preceding candidate: run 52535856776.
+- Read-only database health passed: run 52535754732.
