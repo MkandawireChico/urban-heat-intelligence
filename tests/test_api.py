@@ -70,13 +70,36 @@ def test_service_root_exposes_health_and_api_documentation() -> None:
     }
 
 
-def test_database_health_endpoint_reports_connected_schema(monkeypatch) -> None:
+def test_database_health_endpoint_reports_render_storage_guards(monkeypatch) -> None:
     monkeypatch.setattr("heatadapt.api.check_database_connection", lambda: None)
+    monkeypatch.setattr("heatadapt.api.postgres_enabled", lambda: False)
+    monkeypatch.setenv("RENDER_SERVICE_ID", "srv-test")
 
     response = client.get("/health/database")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "database": "connected", "schema": "uhi"}
+    assert response.json() == {
+        "status": "ok",
+        "database": "connected",
+        "schema": "uhi",
+        "application_role": "uhi_app",
+        "persistence_enabled": False,
+        "planning_record_store": "blocked_on_render",
+        "evidence_attachment_store": "disabled_on_render",
+    }
+
+
+def test_database_health_endpoint_reports_postgres_store_when_enabled(monkeypatch) -> None:
+    monkeypatch.setattr("heatadapt.api.check_database_connection", lambda: None)
+    monkeypatch.setattr("heatadapt.api.postgres_enabled", lambda: True)
+    monkeypatch.setenv("RENDER_SERVICE_ID", "srv-test")
+
+    response = client.get("/health/database")
+
+    assert response.status_code == 200
+    assert response.json()["persistence_enabled"] is True
+    assert response.json()["planning_record_store"] == "postgres"
+    assert response.json()["evidence_attachment_store"] == "disabled_on_render"
 
 
 def test_database_health_endpoint_returns_safe_diagnostic(monkeypatch) -> None:
