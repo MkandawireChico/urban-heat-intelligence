@@ -2776,3 +2776,69 @@ def test_supabase_identity_recognizes_platform_admin_only_from_app_metadata(monk
         "app_metadata": {"heatadapt_roles": ["platform_admin"]},
         "roles": ["platform_admin"],
     }
+
+
+def test_admin_mfa_status_reads_verified_factors_from_auth_admin_api(monkeypatch) -> None:
+    import base64
+
+    from heatadapt import api as api_module
+
+    subject = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    payload = base64.urlsafe_b64encode(
+        json.dumps({"sub": subject, "aal": "aal1"}).encode("utf-8")
+    ).decode("ascii").rstrip("=")
+    calls = []
+
+    def fake_admin_request(method, path, *, payload=None):
+        calls.append((method, path, payload))
+        return [
+            {"id": "verified-totp", "factor_type": "totp", "status": "verified"},
+            {"id": "unverified-totp", "factor_type": "totp", "status": "unverified"},
+            {"id": "verified-webauthn", "factor_type": "webauthn", "status": "verified"},
+        ]
+
+    monkeypatch.setattr(api_module, "_supabase_admin_request", fake_admin_request)
+
+    status = api_module._admin_mfa_status(f"Bearer header.{payload}.signature")
+
+    assert calls == [("GET", f"users/{subject}/factors", None)]
+    assert status == {
+        "aal": "aal1",
+        "aal2_verified": False,
+        "has_verified_factor": True,
+        "verified_factor_types": ["totp"],
+        "factor_count": 1,
+    }
+
+
+def test_admin_mfa_requirement_still_requires_aal2_and_verified_factor(monkeypatch) -> None:
+    from heatadapt import api as api_module
+
+    status = {
+        "aal": "aal1",
+        "aal2_verified": False,
+        "has_verified_factor": True,
+        "verified_factor_types": ["totp"],
+        "factor_count": 1,
+    }
+    monkeypatch.setattr(api_module, "_admin_mfa_status", lambda authorization: status)
+
+    try:
+        api_module._require_admin_mfa("Bearer aal1-session")
+    except HTTPException as error:
+        assert error.status_code == 403
+        assert error.detail["code"] == "admin_mfa_required"
+    else:
+        raise AssertionError("An aal1 session must not satisfy the administrator MFA gate")
+
+    status.update({"aal": "aal2", "aal2_verified": True})
+    assert api_module._require_admin_mfa("Bearer aal2-session")["aal"] == "aal2"
+
+    status.update({"has_verified_factor": False, "verified_factor_types": [], "factor_count": 0})
+    try:
+        api_module._require_admin_mfa("Bearer aal2-without-factor")
+    except HTTPException as error:
+        assert error.status_code == 403
+        assert error.detail["code"] == "admin_mfa_required"
+    else:
+        raise AssertionError("An aal2 session without a verified factor must be rejected")
