@@ -823,3 +823,30 @@ Decision:
 - Keep the restored deployment manifest and existing immutable bundle.
 - Continue using `catalogue_current.json` as the API source of truth.
 - Do not attempt to rebuild the pinned bundle remotely unless all declared processing inputs are available in the runner or in a separately checksum-verified storage location.
+
+
+## Entry 032. Verify the live Render database connection and restricted role
+
+Status: Production database health check passed; persistence flag still not exposed
+
+Live read-only check:
+- GitHub Actions run 52535754732 called `GET https://urban-heat-intelligence-api.onrender.com/health/database`.
+- The live Render API returned `{"status":"ok","database":"connected","schema":"uhi"}`.
+- The endpoint's server-side check verifies `current_user = 'uhi_app'` and confirms `uhi.application_records` and `uhi.audit_events` exist.
+- This proves the live Render `DATABASE_URL` connects successfully using the restricted `uhi_app` role. No database write was performed.
+
+Supabase role audit:
+- `uhi_app` exists, can log in, is not a superuser, cannot create roles or databases, and does not have `BYPASSRLS`.
+- Row-level security is enabled on the ten UHI schema tables inspected.
+- Backend access policies grant `uhi_app` the required backend operations. The public dataset-registry read policy exposes only records marked published, available and approved; platform-admin JWT claims govern authenticated registry writes.
+- The role has additional `TRUNCATE`, `REFERENCES` and `TRIGGER` privileges on `uhi.dataset_registry`. These are not used by the inspected application write paths and should be reviewed for least privilege before a wider operational launch.
+
+Remaining uncertainty:
+- Render's safe environment-variable listing does not expose the value of `UHI_ENABLE_PERSISTENCE`.
+- The database connection is proven, but whether the decision and monitoring stores are currently configured to select PostgreSQL rather than their SQLite demo fallback is not directly observable from the environment listing.
+- The new Render middleware fails closed with HTTP 503 for decision and monitoring workspace paths if PostgreSQL persistence is disabled.
+- Monitoring evidence attachments remain disabled on Render until durable object storage is implemented.
+
+Evidence:
+- Workflow run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52535754732
+- Live database health response: `status=ok, database=connected, schema=uhi`.
