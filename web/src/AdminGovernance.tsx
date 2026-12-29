@@ -186,6 +186,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
 
       <section className="admin-governance-section"><div className="section-heading"><div><h2>Succession requests</h2><p>Latest 100 requests. Approval and completion use the stored version.</p></div></div>
         {busy && <p>Loading governance records…</p>}
+        {error && <p className="admin-governance-unavailable">Succession records are unavailable until the governance service recovers.</p>}
         {!busy && !error && successionRows.length === 0 && <p>No succession requests recorded.</p>}
         <div className="admin-governance-list">{successionRows.map(row => {
           const actionable = ["pending", "approved"].includes(row.status);
@@ -208,6 +209,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       </section>
 
       <section className="admin-governance-section"><div className="section-heading"><div><h2>Recovery requests</h2><p>Latest 100 records. Token digests and raw tokens are excluded.</p></div></div>
+        {error && <p className="admin-governance-unavailable">Recovery records are unavailable until the governance service recovers.</p>}
         {!busy && !error && recoveryRows.length === 0 && <p>No recovery requests recorded.</p>}
         <div className="admin-governance-list">{recoveryRows.map(row => <article className="admin-governance-record" key={row.recovery_id}>
           <div className="admin-governance-record-head"><strong>{row.status.toUpperCase()}</strong><span>Version {row.version} · Expires {dateLabel(row.expires_at)}</span></div>
