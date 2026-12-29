@@ -1098,3 +1098,52 @@ Production API acceptance confirmed:
 - Startup logged that first platform administrator bootstrap was deferred after a RuntimeError. API startup continued. A real administrator MFA enrollment has not been verified.
 
 Release decision: the production application is deployed and its automated acceptance checks pass. The application is operational as an evidence-limited decision-support prototype. It is not approved for analytical heat-risk screening or intervention ranking. The scientific evidence and governance limitations above remain active.
+
+## Entry 037 — Production merge and post-deployment acceptance
+
+Date: 29 December 2026  
+Pull request: #23 — merged.  
+Merge commit: `500878155451a0a77e836f5db216687f788fbbde`.  
+Production branch: `redesign/blue-interface-foundation`.
+
+### Deployment records
+
+- Render API service: `urban-heat-intelligence-api`.
+- Render merge deploy: `dep-dcps89jbc2fs73aaoqp0`, subsequently superseded by documentation-only production commit `7524c2a66f03cb002eeac457ff0e80876c1f33ba`.
+- Latest inspected Render deploy: `dep-dcps9i0ikf0c7390kn1g`, status live, commit `7524c2a66f03cb002eeac457ff0e80876c1f33ba`.
+- Render fetched and checksum-verified the deployment data bundle on startup. Application startup completed, the first-admin bootstrap reported that it had already completed and made no changes, and Render reported the service live.
+- Vercel production deployment: `dpl_8vDDQAVBwTX8fT2BdmX3nYLsCcHf`, status READY, merge commit `500878155451a0a77e836f5db216687f788fbbde`. Production aliases include `urban-heat-intelligence-psi.vercel.app`, `urban-heat-intelligence-chico-mkandawires-projects.vercel.app` and the linked Git branch alias.
+
+### Render release acceptance
+
+Workflow `Render release acceptance` completed successfully on the merge commit. The live database health contract reported:
+- Database connected.
+- Application persistence enabled: true.
+- Planning record store: PostgreSQL.
+- Evidence attachment store: disabled on Render.
+
+The release smoke test passed:
+- All 13 core JSON endpoints returned HTTP 200.
+- All four CSV exports returned HTTP 200.
+- Integrated dataset and boundary each returned 26 planning areas/features.
+- WorldCover and vegetation returned 26 review-required records each.
+- OSM area indicators retained review-required status.
+- Live OSM geometry endpoint returned 13,761 features.
+- Evidence-specific readiness labels and the Landsat publication hold were present.
+- Analytical screening returned HTTP 503 as expected because the evidence gate remains closed.
+- The script ended with `PASS all production API smoke checks`.
+
+### Runtime observations
+
+- Render logs show successful startup and repeated HTTP 200 health and core data requests after deployment.
+- The OSM geometry endpoint was included in the production smoke and passed. This closes the prior uncertainty about whether the endpoint works on the Render runtime.
+- No OOM termination appears in the inspected post-deployment log window. This does not erase the six OOM events from 28 December, but the new OSM request path has now been exercised successfully on the live service.
+- The Render service configuration API still reports an empty platform `healthCheckPath`, despite successful external `/health` requests and the `render.yaml` declaration. This is a remaining configuration discrepancy, not a failed application health endpoint.
+
+### Remaining release limitations
+
+- The first-admin bootstrap is idempotent and already completed. Actual administrator MFA enrollment has not been verified.
+- Evidence attachments remain disabled until durable object storage is configured.
+- The 0.138% Landsat post-QA support remains below the 0.990% target. Analytical screening must remain unpublished.
+- All indicator profiles remain review-required, provenance reconciliation remains incomplete and the 26 planning areas remain provisional.
+- Production deployment is complete. Scientific validation and the remaining governance tasks are not complete.
