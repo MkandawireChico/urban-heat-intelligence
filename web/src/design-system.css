@@ -1343,6 +1343,8 @@ input::placeholder, textarea::placeholder { color: #5f7387; opacity: 1; }
 }
 @media (max-width: 760px) {
   .welcome-row { align-items: flex-start; }
+  .welcome-row .eyebrow { gap: 7px; font-size: 9px; white-space: nowrap; }
+  .welcome-row .eyebrow-line { width: 12px; }
   .welcome-row > .button { min-height: 40px; }
   .dashboard-grid > .panel, .bottom-grid > .panel { padding: 14px; }
 }
