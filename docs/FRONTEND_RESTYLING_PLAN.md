@@ -38,7 +38,7 @@ The application already includes:
 - The shared design system is extensive and contains repeated refinement sections. Changes should consolidate existing rules where practical rather than adding endless override layers.
 - The legacy stylesheet contains the component-specific styles for many analytical and governance workspaces. Preserve these behaviours while refining the shared visual language.
 - The application has meaningful route coverage and existing responsive layouts. Preserve the route map, authorization guards and mobile drawer.
-- A Vercel preview is READY for commit `2ce0e7fa`, which contains the current administrator error-state refinements. The latest branch commit `aecd981b` adds test assertions only, so the preview includes the current application code.
+- A Vercel preview is READY for commit `2ce0e7fa`. The current branch has since added administrator error-state refinements; the preview is behind those latest changes and needs a fresh deployment before final visual approval.
 - GitHub Actions is the verification environment for this pass. The current branch has passed TypeScript, production build, Playwright visual checks and Python checks.
 - Vercel reported its daily deployment limit on 2026-12-29. Do not claim a new preview is live until a deployment succeeds.
 
@@ -138,6 +138,7 @@ Do not merge or deploy without explicit approval.
 - Removed a literal escaped newline from the Decision register's monitoring cross-link empty state; added a browser assertion so the stray text cannot return.
 - Reviewed platform administrator screens for reviewer access, invitations, governance, audit and dataset storage. Refined service failures so account, invitation, governance and audit pages show concise recovery guidance instead of raw API payloads.
 - Suppressed misleading empty-list and zero-pagination states when administrator data fails to load. Browser assertions cover the reviewer directory, invitations, governance and audit error states.
+- Replaced empty governance panels with explicit unavailable notices and replaced the audit table's false empty result with a service-unavailable row. Audit metrics now display `Unavailable` rather than zero or default values when the service fails.
 - Matched the private dataset upload file selector to the shared blue upload control.
 - Reviewed the authenticated monitoring and decision screenshots after the changes. Monitoring retry controls and CSV selection now use the shared control system, and the Decision register empty state no longer shows stray characters.
 
@@ -152,6 +153,7 @@ Verification:
 - The monitoring control refinements and Decision register escaped-newline fix passed TypeScript, production build, Playwright and Python checks on commit `8f89a2c2`.
 - Added administrator MFA dialog desktop/mobile captures, verified the full mobile dialog width, and extended screenshot coverage to reviewer access, invitations, governance, audit and dataset storage.
 - Sanitized administrator service errors and removed false empty-result states from reviewer access, invitations, governance and audit. The current code and regression assertions passed TypeScript, production build, Playwright and Python checks on commit `aecd981b`.
+- Replaced empty governance and audit states with explicit service-unavailable messages and removed default zero metrics during failed audit loads. Commit `fc064044` passed TypeScript, production build, Playwright and Python checks.
 - Vercel preview `https://urban-heat-intelligence-git-f-967413-chico-mkandawires-projects.vercel.app` is READY for commit `c6867107`. The latest branch commit `e4bc8cfc` is newer and has not yet been confirmed on a fresh preview.
 
 
