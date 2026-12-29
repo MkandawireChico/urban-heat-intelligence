@@ -240,6 +240,7 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
     }
     if (path === "/admin/reviewers") {
       await expect(page.getByText("No accounts on this page match the filter.")).toHaveCount(0);
+      await expect(page.getByText(/Page 1 · 0 accounts on this page/)).toHaveCount(0);
     }
     if (path === "/admin/audit") {
       await expect(page.getByText("No events match the current page filters.")).toHaveCount(0);
