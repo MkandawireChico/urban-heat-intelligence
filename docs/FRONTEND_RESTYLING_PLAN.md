@@ -108,3 +108,21 @@ The restyle is complete only when:
 This branch is for frontend presentation and usability. Do not change backend calculations, database schemas, authentication policy, permission rules, source data, analytical thresholds or API contracts as part of this restyling work. Any required functional correction must be documented separately and tested on its own merits.
 
 Do not merge or deploy without explicit approval.
+
+## Implementation log: 2026-12-29
+
+- Created the isolated `frontend/professional-restyle` branch from `redesign/blue-interface-foundation`.
+- Refined the core blue-grey palette, sidebar, city selector, active navigation, support surface and top bar.
+- Replaced the dashboard's four separate metric cards with a single responsive data strip. Desktop uses four columns, compact desktop and tablet use two columns, and narrow mobile uses one column.
+- Removed decorative gradients from primary actions, brand mark, metric surfaces, progress indicator and empty map canvas. Data legend ramps remain because they encode visual scales.
+- Reframed the dashboard heading around Blantyre urban-climate research.
+- Improved text contrast for secondary labels and metadata across shared and legacy component styles.
+- Consolidated the repeated administrator MFA style block and aligned the dialog with the refined palette.
+- Added styles for integrated-indicator method disclosures and review-required population status.
+- Added a Playwright visual-review test for dashboard desktop/mobile, heat workspace and methodology screenshots. GitHub Actions now publishes the screenshots as a short-lived artifact.
+- Updated route assertions and browser metadata.
+
+Verification:
+- The Web application workflow completed successfully on commit `067bb2d2`: TypeScript check, production build and Playwright smoke suite passed.
+- Later CSS and visual-artifact changes are running through GitHub Actions again. Do not treat those later commits as verified until their checks complete.
+- The current live preview remains blocked by Vercel's daily deployment limit. No new production deployment has been claimed.
