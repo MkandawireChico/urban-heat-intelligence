@@ -137,6 +137,7 @@ from heatadapt.postgres_store import (
     DatabaseConnectionError,
     check_database_connection,
     delete_private_dataset_asset,
+    postgres_enabled,
     publish_dataset_asset,
     register_dataset_asset,
 )
@@ -3239,9 +3240,50 @@ PLANNING_AUTH_PATHS = (
 )
 
 
+def _production_storage_block(path: str, method: str) -> dict[str, str] | None:
+    """Fail closed rather than persisting operational records to ephemeral Render disk."""
+    is_render = bool(os.getenv("RENDER_SERVICE_ID")) or os.getenv("RENDER", "").lower() == "true"
+    if not is_render:
+        return None
+
+    normalised_path = path.rstrip("/")
+    evidence_path = (
+        normalised_path.startswith("/api/v1/monitoring-evidence")
+        or normalised_path.endswith("/evidence")
+    )
+    if evidence_path:
+        return {
+            "code": "durable_evidence_storage_unavailable",
+            "message": (
+                "Monitoring evidence attachments are disabled on this deployment until "
+                "a durable object store is configured. No attachment was saved."
+            ),
+        }
+
+    database_paths = (
+        "/api/v1/decisions",
+        "/api/v1/monitoring-plans",
+        "/api/v1/monitoring-imports",
+        "/api/v1/monitoring-alerts",
+        "/api/v1/monitoring-alert-reviews",
+    )
+    if any(
+        normalised_path == prefix or normalised_path.startswith(prefix + "/")
+        for prefix in database_paths
+    ) and not postgres_enabled():
+        return {
+            "code": "durable_database_storage_unavailable",
+            "message": (
+                "Planning records are disabled until PostgreSQL persistence is enabled. "
+                "The application will not write operational records to local SQLite storage."
+            ),
+        }
+    return None
+
+
 @app.middleware("http")
 async def require_planning_workspace_session(request: Any, call_next: Any) -> Any:
-    """Require a verified Supabase account for shared planning-workspace APIs."""
+    """Require verified sessions and durable storage for shared planning APIs."""
     path = request.url.path
     protected = any(
         path == prefix or path.startswith(prefix + "/") for prefix in PLANNING_AUTH_PATHS
@@ -3264,6 +3306,9 @@ async def require_planning_workspace_session(request: Any, call_next: Any) -> An
                 content={"detail": error.detail},
                 headers=error.headers,
             )
+        storage_block = _production_storage_block(path, request.method)
+        if storage_block is not None:
+            return JSONResponse(status_code=503, content={"detail": storage_block})
     return await call_next(request)
 
 
