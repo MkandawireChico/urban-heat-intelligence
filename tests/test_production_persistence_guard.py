@@ -14,9 +14,6 @@ import heatadapt.api as api
         "/api/v1/monitoring-plans/example",
         "/api/v1/monitoring-imports/preview",
         "/api/v1/monitoring-alert-reviews",
-        "/api/v1/data-intake/artifacts",
-        "/api/v1/data-intake/artifacts/example/reviews",
-        "/api/v1/data-intake/geojson",
     ],
 )
 def test_render_blocks_database_backed_workspace_when_postgres_is_disabled(
@@ -39,6 +36,27 @@ def test_render_blocks_database_backed_workspace_when_postgres_is_disabled(
         "/api/v1/monitoring-plans/example/observations/OUT-1/2026-01-01/evidence",
     ],
 )
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/data-intake/artifacts",
+        "/api/v1/data-intake/artifacts/example/reviews",
+        "/api/v1/data-intake/geojson",
+    ],
+)
+def test_render_blocks_local_filesystem_data_intake_even_with_postgres(
+    monkeypatch, path: str
+) -> None:
+    monkeypatch.setenv("RENDER_SERVICE_ID", "srv-test")
+    monkeypatch.setattr(api, "postgres_enabled", lambda: True)
+
+    block = api._production_storage_block(path)
+
+    assert block is not None
+    assert block["code"] == "durable_artifact_storage_unavailable"
+    assert "No file was saved" in block["message"]
+
+
 def test_render_blocks_local_filesystem_monitoring_evidence_even_with_postgres(
     monkeypatch, path: str
 ) -> None:
@@ -65,6 +83,8 @@ def test_local_development_keeps_sqlite_demo_storage_available(monkeypatch) -> N
     monkeypatch.setattr(api, "postgres_enabled", lambda: False)
 
     assert api._production_storage_block("/api/v1/decisions") is None
+    assert api._production_storage_block("/api/v1/data-intake/artifacts") is None
+    assert api._production_storage_block("/api/v1/data-intake/geojson") is None
     assert api._production_storage_block(
         "/api/v1/monitoring-plans/example/observations/OUT-1/2026-01-01/evidence"
     ) is None
