@@ -586,6 +586,9 @@ test("captures the authenticated account shell and adaptation workspace", async 
     await page.goto(path);
     await expect(page.locator("h1")).toHaveText(heading);
     await expect(page.locator(".auth-avatar")).toBeVisible();
+    if (path === "/decisions") {
+      await expect(page.getByText("\\n", { exact: true })).toHaveCount(0);
+    }
     await page.screenshot({ path: testInfo.outputPath(filename), fullPage: true });
   }
 });
