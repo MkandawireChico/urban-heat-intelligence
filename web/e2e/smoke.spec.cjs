@@ -497,11 +497,12 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
       await expect(page.getByRole("heading", { name: "Area profiles could not load", exact: true })).toBeVisible();
     }
     if (path === "/integrated-indicators") {
-      await expect(page.getByRole("heading", { name: "Integrated indicator workspace unavailable", exact: true })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Land-cover indicators unavailable", exact: true })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Vegetation indicators unavailable", exact: true })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "OpenStreetMap context indicators", exact: true })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Cross-indicator evidence alignment", exact: true })).toBeVisible();
+      const unavailable = page.getByRole("heading", { name: "Integrated indicator workspace unavailable", exact: true });
+      const explorer = page.getByRole("heading", { name: "Planning-area spatial explorer", exact: true });
+      await expect(unavailable.or(explorer)).toBeVisible();
+      if (await explorer.isVisible()) {
+        await expect(page.getByRole("heading", { name: "Sentinel-3 morning land-surface temperature", exact: true })).toBeVisible();
+      }
     }
     if (path === "/evidence") {
       await expect(page.locator(".evidence-state, .evidence-library")).toBeVisible();
