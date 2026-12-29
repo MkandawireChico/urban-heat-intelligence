@@ -387,7 +387,7 @@ Decision:
 Documentation:
 - Added the coverage and sensitivity calculation to `docs/GEOSPATIAL_PROCESSING.md`.
 
-## Entry 016. Re-run full CI and complete the five-scene emissivity comparison
+## Entry 017. Re-run full CI and complete the five-scene emissivity comparison
 
 Status: CI passed; five-scene emissivity comparison passed; interpretation documented
 
@@ -421,7 +421,7 @@ Evidence reference:
 - GitHub Actions run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52391936400
 - Artifact: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52391936400/artifacts/18091595319
 
-## Entry 017. Align frontend language with the measured data limits
+## Entry 018. Align frontend language with the measured data limits
 
 Status: Code committed; build passed; preview deployment blocked
 
@@ -442,7 +442,7 @@ Verification:
 - GitHub frontend TypeScript check and production build passed at commit `1b88e21443e1b9f80d6a8ba750963a35f51dfa22`.
 - No production frontend deployment was made.
 
-## Entry 017. Audit live Supabase registry, access boundary and deployment configuration
+## Entry 019. Audit live Supabase registry, access boundary and deployment configuration
 
 Status: Read-only audit complete; persistence and release verification remain open
 
@@ -474,7 +474,7 @@ Release interpretation:
 - Do not equate passing route-auth tests with a verified live administrator login or durable operational records.
 - Do not claim persistence is verified until a controlled write/read/version/audit/restart test proves the actual production store. Avoid creating test records in production during this read-only audit.
 
-## Entry 018. Vercel preview deployment quota
+## Entry 020. Vercel preview deployment quota
 
 Status: Blocked by Vercel platform quota
 
@@ -487,7 +487,7 @@ Status: Blocked by Vercel platform quota
 
 The latest frontend code is build-verified but not yet preview-deployed. This is an external deployment blocker, not a frontend build failure.
 
-## Entry 019. Supabase persistence and access-control audit
+## Entry 021. Supabase persistence and access-control audit
 
 Status: Read-only database audit complete; live user journeys remain unverified
 
@@ -525,7 +525,7 @@ Decision:
 - Obtain approval before changing the leaked-password protection setting.
 - Still verify invitation acceptance, reviewer/approver role assignment, recovery and persistence through a controlled test account before calling governance flows production-ready.
 
-## Entry 020. Add and run remote browser smoke tests
+## Entry 022. Add and run remote browser smoke tests
 
 Status: Passed
 
@@ -553,7 +553,7 @@ Execution:
 
 This closes the basic browser-rendering and navigation gap. It does not replace authenticated end-to-end tests for invitations, reviewer decisions or persistence.
 
-## Entry 021. Implement administrator TOTP enrollment and verification
+## Entry 023. Implement administrator TOTP enrollment and verification
 
 Status: Code and simulated browser flow passed; real account enrollment required
 
@@ -584,7 +584,7 @@ Required owner action:
 - Invitation acceptance, reviewer assignment, recovery and saved-work persistence still need a controlled live account test.
 - Supabase leaked-password protection remains disabled and has not been changed.
 
-## Entry 022. Re-run the complete frontend suite after MFA cleanup
+## Entry 024. Re-run the complete frontend suite after MFA cleanup
 
 Status: Passed
 
@@ -602,7 +602,7 @@ Latest verification:
 - Playwright: 4/4 passed in 4.1 seconds, including the mobile MFA dialog check.
 - The production smoke job was intentionally skipped on the delivery branch. The previously recorded controlled production smoke remains the latest live API check.
 
-## Entry 023. Replace the oversized OSM geometry response with a streamed map layer
+## Entry 025. Replace the oversized OSM geometry response with a streamed map layer
 
 Status: Real deployment bundle verified; code and CI checks passed
 
@@ -642,7 +642,7 @@ Verification:
 - Playwright: 5/5 passed, including opt-in OSM loading, no default OSM request, mobile MFA enrollment dialog and no horizontal overflow.
 - No production Render or Vercel deployment was performed in this step.
 
-## Entry 024. Production boundary, persistence and release readiness audit
+## Entry 026. Production boundary, persistence and release readiness audit
 
 Status: Read-only production audit complete; release gates remain open
 
