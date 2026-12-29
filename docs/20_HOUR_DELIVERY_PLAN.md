@@ -74,7 +74,7 @@ Audit basis:
 
 These are real delivery gaps, not optional polish:
 
-1. **Thermal evidence is not yet fit for the intended spatial detail.** Landsat valid coverage is 0.341% in at least one scene and 0.307% common across all five. The 0.990 target mentioned in the project discussion is not defined in the current repository as a named metric, threshold, denominator or acceptance rule. Its exact meaning must be reconstructed before judging success.
+1. **Thermal evidence is not yet fit for the intended spatial detail.** Landsat valid coverage is 0.341% in at least one scene and 0.307% common across all five. The user confirmed on 28 December that 0.990% is the intended Landsat spatial-coverage target. The repository still does not define whether the denominator is the study-area grid, exact boundary area or another mask, nor whether the target applies per scene, post-QA union, common-scene support or each planning area. Preserve the user-confirmed 0.990% value, but document these unresolved calculation semantics before declaring the threshold passed. Even meeting 0.990% would not by itself establish citywide representativeness or scientific adequacy.
 2. **There is no approved citywide Landsat composite.** The current analytical screening endpoint correctly remains held.
 3. **Sentinel-3 is not a substitute for Landsat neighbourhood analysis.** Its approximately 1 km resolution and 11 morning observations support broad thermal context only. The methodology document does not yet fully describe this newly added Sentinel-3 artifact.
 4. **Population support is uneven.** Thirteen planning areas fall below the 95% valid-pixel coverage rule. Those values need visible area-level support warnings and sensitivity treatment.
@@ -335,3 +335,12 @@ At the end of the 20-hour budget:
 - **NO-GO for scientific heat-risk claims** unless the thermal, geographic and validation requirements are independently satisfied.
 
 A technically complete demonstration is a meaningful deliverable. It is not a licence to overstate the evidence.
+
+
+## Execution amendment: coverage target and evidence decision (29 December 2026)
+
+The user-confirmed Landsat spatial-coverage target is 0.990%. The exact denominator and aggregation rule remain undocumented. The remote audit now reports 262,667 study-area grid cells, 946 raw ST_B10 support cells (0.360%), 362 post-QA support cells (0.138%) and zero cells valid across all five selected scenes. The post-QA union is below the user-confirmed target. The current five-scene Landsat product is held.
+
+The five-scene emissivity diagnostic found complete overlap between valid ST_B10 and ST_EMIS/ST_EMSD pixels inside the study boundary for every selected scene, with zero thermal pixels lacking emissivity support. This supports missing/rejected ASTER GED emissivity as the mechanism behind the missing ST_B10 coverage in this selected set. The five source grids also differ, so any multi-scene composite requires a separate documented alignment method. Neither alignment nor a different date in the same path/row will recover pixels missing from the static emissivity reference.
+
+The 0.990% threshold is a minimum project target, not a published scientific standard. Passing it would not establish representative citywide or planning-area coverage. Do not use the threshold alone to approve a heat surface or priority ranking.
