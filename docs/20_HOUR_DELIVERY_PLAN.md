@@ -10,6 +10,17 @@
 **Execution record:** [docs/20_HOUR_EXECUTION_LOG.md](20_HOUR_EXECUTION_LOG.md)  
 
 
+
+## Production release result — 29 December 2026
+
+Pull request #23 was merged into `redesign/blue-interface-foundation` at `500878155451a0a77e836f5db216687f788fbbde`. Render deployment `dep-dcps89jbc2fs73aaoqp0` is live. Vercel production deployment `dpl_8vDDQAVBwTX8fT2BdmX3nYLsCcHf` is READY at [urban-heat-intelligence-psi.vercel.app](https://urban-heat-intelligence-psi.vercel.app).
+
+All post-merge workflows passed: Python checks, frontend build and browser tests, production API smoke, and Render release acceptance. The production database health check confirms persistence is enabled and planning records use PostgreSQL. Evidence attachments and data-intake uploads remain disabled until durable object storage exists.
+
+The application is deployed and operational as an evidence-limited prototype. The 0.990% Landsat target remains unmet (0.138% post-QA support; zero common post-QA support across five scenes). Analytical screening remains held. The 26 planning areas remain provisional; all indicator profiles remain review-required; no heat-risk score or intervention ranking is approved. First platform administrator bootstrap was deferred at startup and real MFA enrollment remains unverified.
+
+See [Entry 037 in the execution log](20_HOUR_EXECUTION_LOG.md) for exact deployment IDs and production acceptance results.
+
 ## Latest execution status — 29 December 2026
 
 This snapshot supersedes older progress counts in the work-package sections below. The detailed, timestamped record is in [20-Hour Execution Log](20_HOUR_EXECUTION_LOG.md).
