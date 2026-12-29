@@ -972,3 +972,31 @@ Verified code candidate: `c85b4e6931b02cfa87c900c766bce5900afdb8b9`. Later commi
 ### Current release decision
 
 The candidate is suitable for a carefully labelled portfolio demonstration with the evidence limitations visible. It is not yet an operational release. Do not publish analytical screening, a citywide thermal surface, a composite heat-risk score or an intervention ranking. A controlled Render deployment and release-health run, confirmation of the persistence setting, live OSM endpoint test and real MFA enrollment remain outstanding and require owner approval.
+
+
+## Entry 036. Close the local-filesystem data-intake write path
+
+Status: Guard and UI changes committed; latest CI pending
+
+Finding:
+- A route-by-route storage audit found that `/api/v1/data-intake/artifacts` and `/api/v1/data-intake/geojson` wrote uploaded files and review manifests to Render's local filesystem.
+- The existing production guard covered decision and monitoring records plus monitoring evidence, but it did not cover these data-intake routes.
+- The GeoJSON intake UI also omitted the Supabase access token on its requests. The raster/tabular intake UI sent a token on upload but not on inventory and review-history requests.
+
+Changes:
+- Added both data-intake route prefixes to the authenticated planning-workspace boundary.
+- Added a fail-closed Render storage response with code `durable_artifact_storage_unavailable`. It blocks uploads, inventory and review-manifest routes until durable object storage is configured. The response explicitly confirms no file was saved.
+- Extended `/health/database` with `data_intake_storage`, which reports `disabled_on_render` on Render and `local_filesystem` in local development.
+- Updated the GeoJSON and raster/tabular intake workbenches to send verified Supabase session tokens.
+- The workbenches now hide their upload forms when the server reports unavailable durable storage. They display the reason instead of presenting a working upload action.
+- Added direct guard tests, an authenticated API integration test and health-response assertions.
+- Extended the post-deployment Render acceptance workflow to verify data-intake storage is disabled.
+
+Decision:
+- Do not accept real data-intake uploads or review manifests on Render until the implementation stores both file bytes and review history durably.
+- Local development retains the existing local-filesystem workflow for testing.
+
+Verification:
+- Latest branch commit: `9c4aba26ba0f96ee5b6eeac0627d37dcee4566da`.
+- Python checks run 52538995452: queued.
+- Web application run 52538995348: queued.
