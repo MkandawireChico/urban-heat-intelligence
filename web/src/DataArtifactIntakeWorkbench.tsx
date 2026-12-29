@@ -119,7 +119,7 @@ export default function DataArtifactIntakeWorkbench() {
         setStorageUnavailable(false);
         return await response.json() as { records: ArtifactRecord[] };
       })
-      .then(payload => { if (active) setRecords(payload.records); })
+      .then(payload => { if (active) { setRecords(payload.records); setError(""); } })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load artifact inventory."); });
     return () => { active = false; };
   }, [refresh, session?.access_token, authLoading]);
