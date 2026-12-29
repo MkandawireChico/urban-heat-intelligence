@@ -2786,3 +2786,11 @@ body { font-size: 14px; line-height: 1.55; }
   background: #eaf3fd;
   border-color: #bdd4eb;
 }
+
+
+/* Keep the administrator security dialog centered and viewport-sized on phones. */
+.admin-mfa-dialog {
+  box-sizing: border-box;
+  width: min(540px, calc(100vw - 28px));
+  flex: 0 0 auto;
+}
