@@ -1,20 +1,20 @@
 name: Refresh pinned deployment data bundle
 
 on:
-  push:
-    branches:
-      - delivery/20-hour-completion
-    paths:
-      - data/catalogue.json
-      - data/deployment_data_manifest.json
-      - .github/workflows/refresh-deployment-data.yml
   workflow_dispatch:
+    inputs:
+      approve_upload:
+        description: "Approve uploading a new immutable deployment bundle to Supabase Storage."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build-and-upload:
+    if: inputs.approve_upload == true
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
