@@ -134,5 +134,7 @@ Verification:
 - Source review of these captures shows a consistent light-blue shell, clear page hierarchy and readable research disclosures.
 - The initial mobile dashboard stacked all four metric blocks. The latest CSS changes keep the summary in a compact two-column layout on narrow screens.
 - The heat workspace and methodology page retain visible coverage caveats, withheld-data notices and provenance context.
-- These captures were generated before the most recent analytical form and evidence-register polish. A fresh visual capture is required before accepting those changes.
+- The expanded capture set now includes population, planning-area profiles, integrated indicators, evidence, data sources, adaptation, scenario analysis, equity, decisions and monitoring.
+- Visual review found overly tall no-data panels in population workspaces and a native-looking retry control in the evidence error state. These now have compact, consistent styles.
+- The mobile navigation screenshot was captured before its slide transition completed. The test now waits for the drawer to reach its open position before capture.
 - API-dependent map and source-register errors shown in CI captures are environment/service states, not fabricated sample data. They must remain honest failure states.
