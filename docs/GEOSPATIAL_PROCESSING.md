@@ -760,7 +760,9 @@ Decision for Blantyre:
 - Use the available Sentinel-3 SLSTR LST observations only as broad thermal context. The current dataset contains 11 daytime observations at approximately 1 km nominal resolution, with 1,402 valid pixel observations across 26 provisional planning areas. The per-area summaries remain review-required and are not neighbourhood-scale 30 m measurements.
 - Keep thermal evidence readiness held. Do not create a heat-risk score or intervention ranking from the current thermal data.
 
-The emissivity probe tested one selected scene. It does not claim that every selected scene has an identical pixel mask, although the five-scene raw-support audit independently confirms the same severe study-area coverage problem across the selected set.
+A subsequent remote diagnostic compared ST_B10, ST_EMIS and ST_EMSD support for all five selected scenes. For every scene, all Blantyre-intersecting valid ST_B10 pixels were also valid in ST_EMIS and ST_EMSD, and the diagnostic recorded zero ST_B10 pixels without emissivity support. The valid thermal and emissivity masks therefore coincide over the study-area grid for all five selected scenes. This strengthens the evidence that missing or rejected ASTER GED emissivity support is associated with the missing ST_B10 coverage in this selected set. It does not establish that emissivity is the only possible limitation for every Landsat product or future acquisition.
+
+The five scenes also have non-identical source raster transforms. Their multi-scene composite remains held pending an explicit, documented alignment and resampling method. Alignment cannot create missing thermal observations or repair the emissivity gap.
 
 
 ## Blantyre WorldPop valid-pixel coverage and sensitivity
