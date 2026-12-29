@@ -135,7 +135,7 @@ export default function DatasetRegister() {
   return <section className="panel data-table-panel">
     <div className="dataset-register-heading">
       <div><h2>Source register</h2><p>Provenance, intended use, limitations and acquisition status.</p></div>
-      <div className="dataset-heading-actions"><span className="dataset-total"><Database size={14}/>{records.length} registered</span><button className="dataset-export-button" onClick={exportRegister} disabled={loading || failed || filtered.length === 0}><Download size={14}/> Export filtered CSV</button></div>
+      <div className="dataset-heading-actions"><span className="dataset-total"><Database size={14}/>{loading ? "Loading" : failed ? "Unavailable" : `${records.length} registered`}</span><button className="dataset-export-button" onClick={exportRegister} disabled={loading || failed || filtered.length === 0}><Download size={14}/> Export filtered CSV</button></div>
     </div>
     <p className="dataset-register-notice">Workflow status describes recorded acquisition and review steps. A verified source record does not, by itself, certify scientific fitness or support a heat-risk conclusion.</p>
     {!loading && !failed && <div className="dataset-status-summary">
@@ -161,6 +161,6 @@ export default function DatasetRegister() {
         <a className="dataset-source-link" href={record.source_url} target="_blank" rel="noreferrer">Open source record <ExternalLink size={13}/></a>
       </article>)}
     </div>}
-    <div className="dataset-register-footer"><span>Showing {filtered.length} of {records.length} sources</span></div>
+    {!loading && !failed && <div className="dataset-register-footer"><span>Showing {filtered.length} of {records.length} sources</span></div>}
   </section>;
 }
