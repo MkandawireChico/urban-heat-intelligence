@@ -3335,7 +3335,7 @@ async def require_planning_workspace_session(request: Any, call_next: Any) -> An
             )
         storage_block = _production_storage_block(path)
         if storage_block is not None:
-            return JSONResponse(status_code=503, content={"detail": storage_block})
+            return JSONResponse(status_code=503, content={"detail": storage_block["message"], "code": storage_block["code"]})
     return await call_next(request)
 
 
