@@ -501,6 +501,7 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
       if (await explorer.isVisible()) {
         await expect(page.getByRole("heading", { name: "Sentinel-3 morning land-surface temperature", exact: true })).toBeVisible();
       }
+      await expect(page.getByRole("heading", { name: "Cross-indicator evidence alignment", exact: true })).toBeVisible();
     }
     if (path === "/evidence") {
       await expect(page.locator(".evidence-state, .evidence-library")).toBeVisible();
