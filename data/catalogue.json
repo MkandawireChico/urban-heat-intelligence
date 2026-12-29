@@ -6,10 +6,10 @@
     "source_url": "https://www.usgs.gov/landsat-missions/landsat-collection-2-level-2-science-products",
     "licence": "USGS no-cost open data policy; cite Landsat 8-9 OLI/TIRS Collection 2 Level-2 DOI 10.5066/P9OGBGM6",
     "spatial_resolution": "30 m delivered grid for Level-2 surface temperature; native thermal measurement resolution is coarser and product is resampled",
-    "temporal_coverage": "Five Landsat 8/9 L2SP scenes from 2025-09-14 to 2025-11-01 were downloaded and screened. Across the current 262,667-cell study grid, raw ST_B10 union support is 0.3602%, post-QA union support is 0.1378%, and common support across all five scenes is zero. The user-stated 0.990% coverage target is not met; the selected scenes are held.",
+    "temporal_coverage": "Five Landsat 8/9 L2SP scenes downloaded locally for 2025-09-14 through 2025-11-01; all required asset checksums, MTL product levels and within-scene raster alignment validated locally; pixel QA and exact study-area coverage pending",
     "intended_use": "Historical land-surface temperature patterns and optical indicators after QA masking",
-    "limitations": "The five-scene set fails the 0.990% study-area coverage target under both union and common-support interpretations. All valid ST_B10 pixels in the selected scenes also have valid ST_EMIS and ST_EMSD support; missing or rejected emissivity support is associated with the missing thermal pixels. The source grids differ and require explicit alignment, which cannot create missing observations. Scene cloud cover is whole-scene metadata, not Blantyre pixel cloud fraction. The 30 m delivered grid is resampled and does not represent native thermal measurement resolution. Surface temperature is not air temperature, indoor temperature, personal exposure or clinical heat risk. These scenes are not approved for citywide or planning-area thermal analysis.",
-    "status": "assessed"
+    "limitations": "Scene cloud cover is whole-scene metadata, not Blantyre pixel cloud fraction. Require L2SP, QA_PIXEL, QA_RADSAT and ST_QA screening. Surface temperature is not near-surface air temperature, indoor temperature, personal exposure or clinical heat risk. Search uses a provisional 2018 World Bank bounding box, not a confirmed current legal/planning boundary.",
+    "status": "downloaded"
   },
   {
     "dataset_id": "sentinel-2-level-2a",
@@ -18,7 +18,7 @@
     "source_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
     "licence": "Copernicus Sentinel data terms; retain attribution and verify applicable conditions",
     "spatial_resolution": "10 m, 20 m and 60 m depending on spectral band",
-    "temporal_coverage": "Four Sentinel-2 NDVI planning-area summaries are registered for 2025-09-04, 2025-10-16, 2025-11-02 and 2025-11-28. The current 26-area integrated dataset joins the 2025-09-04 and 2025-10-16 single-scene summaries; the November summaries are registered but not included in that join. All outputs remain review_required.",
+    "temporal_coverage": "Candidate discovery window configured for 2025-09-01 through 2025-11-30; scene availability and pixel quality not yet verified",
     "intended_use": "10 m red (B04) and near-infrared (B08) surface reflectance for NDVI; SCL for pixel-quality masking",
     "limitations": "Scene cloud cover is whole-scene metadata, not Blantyre pixel cloud fraction. Require SCL masking and valid-pixel coverage review. NDVI is a spectral vegetation indicator, not canopy height, shade quality, tree health, water availability or measured cooling. Search uses the provisional 2018 World Bank city polygon, not an authoritative current boundary.",
     "status": "assessed"
@@ -30,10 +30,10 @@
     "source_url": "https://hub.worldpop.org/geodata/summary?id=74254",
     "licence": "CC BY 4.0; cite DOI 10.5258/SOTON/WP00839",
     "spatial_resolution": "3 arc-seconds, approximately 100 m at the equator; EPSG:4326; people per pixel",
-    "temporal_coverage": "WorldPop Global2 R2025A v1 constrained population counts for 2024. The 100 m-class raster was downloaded and technically validated on 2026-12-23. A 26-provisional-area summary is registered and remains review_required.",
+    "temporal_coverage": "2024 estimate; R2025A v1 alpha release",
     "intended_use": "Approximate population distribution for exposure screening",
     "limitations": "Modelled population estimates, not census counts or real-time population. The selected 2024 product is an alpha release. Preserve release/version, source DOI, retrieval date and file checksum. Do not treat small-area differences as exact. Full bounding-box coverage was verified against the provisional World Bank 2018 Blantyre extent only; this does not establish official ward boundaries.",
-    "status": "assessed"
+    "status": "downloaded"
   },
   {
     "dataset_id": "ghsl",
@@ -54,9 +54,9 @@
     "source_url": "https://download.geofabrik.de/africa/malawi.html",
     "licence": "Open Database Licence (ODbL); attribution and share-alike obligations apply to qualifying derivative databases",
     "spatial_resolution": "Feature-level vector data; completeness and positional quality vary by feature and location",
-    "temporal_coverage": "Dated Malawi OSM snapshot with Blantyre extract base timestamp 2026-12-26T06:32:34Z and retrieval at 2026-12-26T06:38:15Z. The extract contains 198,545 features. A 26-area indicator summary and a simplified optional map overlay are available; all indicators remain review_required.",
+    "temporal_coverage": "Continuously edited; acquire a dated snapshot and record its OSM replication timestamp, retrieval time and checksum.",
     "intended_use": "Candidate buildings, roads, amenities, green spaces and public infrastructure",
-    "limitations": "Coverage is uneven and community-mapped; completeness and positional accuracy are unknown. Missing features do not prove absence. The optional overlay contains 13,761 simplified road, amenity and healthcare features and omits individual building polygons; area-level building indicators remain available. The study boundary and 26 planning areas are provisional. ODbL attribution and share-alike obligations apply.",
+    "limitations": "Coverage is uneven and community-mapped. Missing features do not prove absence. The repository's Overpass workflow queries tagged nodes and ways only; relations are excluded. A Geofabrik Malawi PBF is a country extract, not a Blantyre boundary. The study boundary remains provisional. Validate critical assets with local sources and retain ODbL attribution/share-alike compliance.",
     "status": "assessed"
   },
   {
@@ -102,10 +102,10 @@
     "source_url": "https://datacatalogfiles.worldbank.org/ddh-published/0042046/1/DR0052566/mwi_blantyrecity.zip",
     "licence": "Creative Commons Attribution 4.0",
     "spatial_resolution": "City extent and ward polygon shapefiles",
-    "temporal_coverage": "World Bank Blantyre City shapefile last updated 2018-02-24; metadata updated 2023-01-19. The 26 polygons were structurally inspected on 2026-11-20. The city outline is derived by dissolving the polygons.",
+    "temporal_coverage": "Blantyre City shapefile last updated 2018-02-24; catalogue metadata updated 2023-01-19; uploaded archive inspected and 26 ward polygons structurally validated on 2026-11-20",
     "intended_use": "Approved provisional geometry for pipeline development, map extent tests and initial Blantyre city screening; not a current legal or planning boundary",
     "limitations": "The 2018 archive contains 26 valid ward polygons and no separate city-outline feature; the city outline is derived by dissolving the wards. The source TOTAL field is zero for all features and is not population data. Structural validity does not establish completeness, absence of gaps, positional accuracy or legal authority. Confirm current status against Blantyre City Council and the National Spatial Data Centre before policy-facing use.",
-    "status": "assessed"
+    "status": "downloaded"
   },
   {
     "dataset_id": "esa-worldcover-2021",
@@ -114,7 +114,7 @@
     "source_url": "https://esa-worldcover.org/en/data-access",
     "licence": "Creative Commons Attribution 4.0",
     "spatial_resolution": "10 m nominal; EPSG:4326 Cloud-Optimized GeoTIFF map tiles; verify exact tile grid and bounds from downloaded raster metadata",
-    "temporal_coverage": "ESA WorldCover 2021 v200. A 26-provisional-area summary is registered and reports 100% valid classified-pixel support. Local thematic accuracy has not been assessed.",
+    "temporal_coverage": "2021 reference map, v200; tile discovery and local coverage not yet verified",
     "intended_use": "Historical land-cover class context and geodesic class-area proportions after clipping, checksum verification and local review",
     "limitations": "2021 is not a current 2026 land-cover survey. ESA reports 76.7% ±0.5% global overall accuracy; Africa estimate is 76.5% ±1.3%, not a Blantyre-specific accuracy result. Local accuracy requires reference data. WorldCover classes are not tree-canopy condition, shade, building quality or measured cooling. The provisional 2018 boundary is not authoritative.",
     "status": "assessed"
