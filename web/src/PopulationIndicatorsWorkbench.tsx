@@ -81,8 +81,7 @@ function validateIntegratedDataset(value: unknown): IntegratedPayload {
       if (metric !== null && metric !== undefined &&
         (typeof metric !== "number" || !Number.isFinite(metric) ||
           (field === "worldpop_population_estimate_people" && metric < 0) ||
-          (field === "worldpop_valid_fraction" && (metric < 0 || metric > 1)) ||
-          (field === "ndvi_oct_mean" && (metric < -1 || metric > 1)))) {
+          (field === "worldpop_valid_fraction" && (metric < 0 || metric > 1)))) {
         throw new Error(`Population record ${index + 1} has an invalid ${field} value.`);
       }
     }
