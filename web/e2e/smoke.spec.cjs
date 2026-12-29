@@ -579,6 +579,12 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
       await expect(unavailable.or(explorer)).toBeVisible();
       if (await explorer.isVisible()) {
         await expect(page.getByRole("heading", { name: "Sentinel-3 morning land-surface temperature", exact: true })).toBeVisible();
+        const firstArea = page.locator(".integrated-map path[role='button']").first();
+        if (await firstArea.count()) {
+          await firstArea.focus();
+          await page.keyboard.press("Enter");
+          await expect(firstArea).toHaveAttribute("aria-pressed", "true");
+        }
       }
       await expect(page.getByRole("heading", { name: "Cross-indicator evidence alignment", exact: true })).toBeVisible();
     }
