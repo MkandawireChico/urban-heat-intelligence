@@ -240,10 +240,8 @@ async function readApiFailure(response: Response, fallback: string): Promise<Api
     const payload = await response.json() as unknown;
     if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
       const value = payload as Record<string, unknown>;
-      return {
-        message: typeof value.detail === "string" ? value.detail : fallback,
-        code: typeof value.code === "string" ? value.code : undefined,
-      };
+      const message = typeof value.detail === "string" ? value.detail : fallback;
+      return typeof value.code === "string" ? {message, code: value.code} : {message};
     }
   } catch {
     // Keep the authored fallback when the server returns a non-JSON error.
