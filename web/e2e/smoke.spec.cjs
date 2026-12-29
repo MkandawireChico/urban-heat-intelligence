@@ -244,6 +244,7 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
     }
     if (path === "/admin/audit") {
       await expect(page.getByText("No events match the current page filters.")).toHaveCount(0);
+      await expect(page.getByText("Audit events are unavailable. Retry after the service recovers.")).toBeVisible();
       await expect(page.locator(".admin-audit-summary > div:nth-child(2) strong")).toHaveText("Unavailable");
       await expect(page.locator(".admin-audit-summary > div:nth-child(4) strong")).toHaveText("Unavailable");
     }
