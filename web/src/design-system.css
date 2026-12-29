@@ -4,29 +4,29 @@
   color-scheme: light;
   --navy: #ffffff;
   --navy-2: #f2f7ff;
-  --ink: #183452;
-  --muted: #667f9b;
-  --line: #dce8f5;
-  --blue: #2468c9;
-  --cyan: #42a8d8;
+  --ink: #20384f;
+  --muted: #6d8297;
+  --line: #dce5ee;
+  --blue: #2f6fae;
+  --cyan: #5b9fbd;
   --surface: #ffffff;
-  --canvas: #f4f8fe;
-  --green: #17836b;
-  --amber: #b7791f;
-  --uhi-blue-950: #17375f;
-  --uhi-blue-900: #1c4779;
-  --uhi-blue-800: #245b98;
-  --uhi-blue-700: #2468c9;
-  --uhi-blue-600: #347bd5;
-  --uhi-blue-500: #5b9be8;
-  --uhi-blue-200: #cfe2fb;
-  --uhi-blue-100: #e8f2ff;
-  --uhi-blue-50: #f4f8fe;
+  --canvas: #f5f8fb;
+  --green: #267b67;
+  --amber: #a9752d;
+  --uhi-blue-950: #18354f;
+  --uhi-blue-900: #214766;
+  --uhi-blue-800: #2b5d83;
+  --uhi-blue-700: #2f6fae;
+  --uhi-blue-600: #477fae;
+  --uhi-blue-500: #79a9cb;
+  --uhi-blue-200: #d2e2ef;
+  --uhi-blue-100: #eaf2f8;
+  --uhi-blue-50: #f5f8fb;
   --uhi-radius-sm: 8px;
-  --uhi-radius-md: 12px;
-  --uhi-radius-lg: 16px;
-  --uhi-shadow-sm: 0 2px 8px rgba(30, 76, 126, .045);
-  --uhi-shadow-md: 0 10px 28px rgba(30, 76, 126, .075);
+  --uhi-radius-md: 10px;
+  --uhi-radius-lg: 14px;
+  --uhi-shadow-sm: 0 1px 3px rgba(26, 55, 82, .035);
+  --uhi-shadow-md: 0 8px 22px rgba(26, 55, 82, .07);
   font-family: "DM Sans", sans-serif;
   color: var(--ink);
   background: var(--canvas);
@@ -50,9 +50,9 @@ textarea:focus-visible, [tabindex]:focus-visible {
 }
 .brand { margin-bottom: 24px; }
 .brand-mark {
-  background: linear-gradient(145deg, #2d75d2, #55a6df);
-  border-radius: 11px;
-  box-shadow: 0 5px 12px rgba(36, 104, 201, .18);
+  background: #2f6fae;
+  border-radius: 9px;
+  box-shadow: none;
 }
 .brand-copy strong { color: #17375f; }
 .brand-copy span { color: #7892b0; }
@@ -87,9 +87,9 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .nav-indicator { background: #d49a35; }
 .sidebar-bottom { padding-top: 12px; }
 .support-card {
-  background: linear-gradient(145deg, #f1f7ff, #eaf3ff);
-  border: 1px solid #d8e8fb;
-  border-radius: 12px;
+  background: #f0f5fa;
+  border: 1px solid #dce6ef;
+  border-radius: 10px;
 }
 .support-icon { background: #dcecff; color: #286bbd; }
 .support-card strong { color: #254767; }
@@ -260,17 +260,17 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
 .feasibility-actions button {
   border: 1px solid #2468c9;
   border-radius: 8px;
-  background: linear-gradient(135deg, #347bd5, #2468c9);
+  background: #2f6fae;
   color: #fff;
-  box-shadow: 0 3px 8px rgba(36,104,201,.14);
+  box-shadow: 0 1px 2px rgba(26,55,82,.08);
 }
 .button:not(.button--secondary):hover,
 .quality-submit-row button:hover:not(:disabled),
 .equity-submit button:hover:not(:disabled),
 .decision-create-footer button:hover:not(:disabled),
 .feasibility-actions button:hover:not(:disabled) {
-  background: linear-gradient(135deg, #286fc9, #1d5cad);
-  box-shadow: 0 5px 13px rgba(36,104,201,.2);
+  background: #255d91;
+  box-shadow: 0 3px 8px rgba(26,55,82,.12);
   transform: translateY(-1px);
 }
 .button:disabled, button:disabled { box-shadow: none; transform: none; }
@@ -1277,7 +1277,7 @@ input::placeholder, textarea::placeholder { color: #8298b0; opacity: 1; }
   justify-content: space-between;
   gap: 13px;
   padding: 17px;
-  background: linear-gradient(155deg,#fff 0%,#fbfdff 100%);
+  background: #fff;
 }
 .metric-top { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
 .metric-top > span:first-child { font-size: 11px; font-weight: 700; }
@@ -1433,7 +1433,7 @@ input::placeholder, textarea::placeholder { color: #8298b0; opacity: 1; }
   overflow: hidden;
   min-height: 300px;
   padding: 28px 18px;
-  background: linear-gradient(145deg,#f9fcff,#f0f6fd);
+  background: #f4f8fb;
 }
 .map-grid { opacity: .55; }
 .map-empty-content { position: relative; z-index: 1; width: min(100%,390px); gap: 11px; }
@@ -2444,4 +2444,49 @@ body { font-size: 14px; line-height: 1.55; }
   .auth-mfa-ready {
     font-size: 8px;
   }
+}
+
+/* Refined product shell: quiet surfaces, deliberate hierarchy, accessible controls. */
+.sidebar {
+  background: #fbfcfe;
+  border-right-color: #e0e7ef;
+  box-shadow: 2px 0 10px rgba(28, 57, 84, .025);
+}
+.brand { margin-bottom: 27px; }
+.brand-mark { width: 35px; height: 35px; }
+.brand-copy strong { color: #1d3b56; letter-spacing: -.35px; }
+.city-switcher { background: #f1f5f9; border-color: #e1e8ef; }
+.nav-label { color: #91a0ae; }
+.nav-link { color: #5f7488; border-radius: 7px; }
+.nav-link svg { color: #8296a8; }
+.nav-link:hover { background: #edf3f8; color: #285d89; }
+.nav-link--active { background: #e7f0f7; color: #245b87; box-shadow: inset 2px 0 #477fae; }
+.nav-link--active svg { color: #2f6fae; }
+.support-card { background: #f0f5f9; border-color: #dce6ef; box-shadow: none; }
+.support-icon { background: #e0ebf4; color: #356b98; }
+.topbar { min-height: 64px; box-shadow: none; border-bottom-color: #e1e8ef; }
+.content-area { max-width: 1500px; }
+.welcome-row h1, .workspace-page h1 { color: #1c3a55; }
+.page-subtitle { color: #718396; }
+.metric-card, .panel { border-color: #dfe7ee; box-shadow: 0 1px 3px rgba(26,55,82,.035); }
+.metric-card { border-radius: 10px; }
+.metric-card::before { background: #c4d9e9; }
+.metric-icon, .page-icon, .large-empty-icon { background: #eaf2f8; color: #3f789f; }
+.metric-value { color: #203d57; font-variant-numeric: tabular-nums; }
+.section-heading h2 { color: #294a66; }
+.button:not(.button--secondary), .quality-submit-row button, .equity-submit button,
+.decision-create-footer button, .feasibility-actions button { border-color: #2f6fae; }
+.button:not(.button--secondary):hover, .quality-submit-row button:hover:not(:disabled),
+.equity-submit button:hover:not(:disabled), .decision-create-footer button:hover:not(:disabled),
+.feasibility-actions button:hover:not(:disabled) { background: #255d91; }
+.map-panel, .dataset-card, .intervention-card { border-color: #e0e7ee; }
+.map-toolbar, .map-footer { background: #fbfcfd; }
+.readiness-symbol, .activity-icon { background: #edf3f8; color: #557c9d; }
+.progress-track span { background: #4d83ad; }
+.app-footer { border-top-color: #e0e7ee; }
+@media (max-width: 900px) {
+  .sidebar { background: #fbfcfe; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metric-card, .nav-link, button, a { transition: none !important; }
 }
