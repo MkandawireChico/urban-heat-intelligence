@@ -86,6 +86,7 @@ def test_database_health_endpoint_reports_render_storage_guards(monkeypatch) -> 
         "persistence_enabled": False,
         "planning_record_store": "blocked_on_render",
         "evidence_attachment_store": "disabled_on_render",
+        "data_intake_storage": "disabled_on_render",
     }
 
 
