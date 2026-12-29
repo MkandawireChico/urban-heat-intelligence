@@ -9,7 +9,12 @@ type Succession = { succession_id: string; outgoing_subject: string; incoming_su
 
 async function readPayload(response: Response) {
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.detail ?? payload.message ?? "The administrator governance request failed.");
+  if (!response.ok) {
+    if (response.status === 401) throw new Error("Your administrator session has expired. Sign in again.");
+    if (response.status === 403) throw new Error("Administrator access and verified MFA are required for this action.");
+    if (response.status >= 500) throw new Error("Administrator governance services are temporarily unavailable. Retry in a moment.");
+    throw new Error(payload.detail ?? payload.message ?? "The administrator governance request failed.");
+  }
   return payload;
 }
 function dateLabel(value?: string | null) { return value ? new Date(value).toLocaleString() : "Not recorded"; }
