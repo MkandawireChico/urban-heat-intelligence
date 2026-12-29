@@ -315,7 +315,7 @@ def test_sentinel3_slstr_is_registered_as_review_required_evidence() -> None:
     assert readiness.status_code == 200
     readiness_item = next(item for item in readiness.json()["items"] if item["dataset_id"] == "sentinel3-slstr-lst")
     assert readiness_item["readiness_label"] == "Assessed · review required"
-    assert readiness.json()["total_sources"] == 12
+    assert readiness.json()["total_sources"] == 13
     assert readiness.json()["assessed_sources"] == 6
 
     provenance = client.get("/api/v1/source-provenance")
@@ -984,7 +984,7 @@ def test_source_provenance_register_exposes_missing_lineage_without_inference() 
     assert payload["total_sources"] == len(payload["items"])
     assert payload["recorded_sources"] == 1
     assert payload["complete_sources"] == 0
-    assert payload["unrecognized_record_count"] == 9
+    assert payload["unrecognized_record_count"] == 10
     sentinel3 = next(item for item in payload["items"] if item["dataset_id"] == "sentinel3-slstr-lst")
     assert sentinel3["provenance_status"] == "partial"
     assert sentinel3["validation_status"] == "not_started"
