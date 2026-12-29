@@ -422,8 +422,10 @@ export default function InterventionMonitoringWorkbench() {
   useEffect(() => {
     let active = true;
     authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`)
-      .then(response => {
-        if (!response.ok) throw new Error("Persistent monitoring records are unavailable.");
+      .then(async response => {
+        if (!response.ok) {
+          throw new Error(await apiFailureMessage(response, "Persistent monitoring records are unavailable."));
+        }
         return response.json() as Promise<MonitoringRecord[]>;
       })
       .then(data => { if (active) setRecords(validateMonitoringRecords(data)); })
