@@ -21,7 +21,7 @@ Verified code candidate: `f14c2d71bfc45b1364380e8794e966d39f89707a`. The branch 
 ### Verification evidence
 
 - Python CI: 930 tests passed. Ruff and mypy passed.
-- Frontend: TypeScript check and Vite production build passed. All 7 Playwright browser tests passed.
+- Frontend: TypeScript check and Vite production build passed. All 8 Playwright browser tests passed, including the Render data-intake storage-unavailable state.
 - OSM real-data audit: 204,374,202-byte uncompressed extract, 198,545 source features. The simplified map response contains 13,761 road, amenity and healthcare features, totals 3,404,424 bytes and omits 184,150 individual building polygons. GitHub Actions peak RSS was 129.7 MiB. Render runtime verification is still pending.
 - Landsat five-scene audit: 262,667 study-grid cells; 946 raw ST_B10 support cells (0.3602%); 362 post-QA cells (0.1378%); zero common post-QA cells across all five scenes. All scene footprints cover the study boundary. Valid ST_B10, ST_EMIS and ST_EMSD masks coincide in the selected scenes. The 0.990% target is not met.
 - Production API baseline smoke: 13 JSON endpoints and all four CSV exports passed against the existing Render deployment. Analytical screening correctly returned HTTP 503.
