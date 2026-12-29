@@ -889,3 +889,27 @@ Evidence:
 - Python, Ruff and mypy passed on the immediately preceding code candidate: run 52535856737, with 924 tests passed.
 - Frontend typecheck, production build and six Playwright browser tests passed on the immediately preceding candidate: run 52535856776.
 - Read-only database health passed: run 52535754732.
+
+
+## Entry 035. Inspect Render cold start, memory and first-admin bootstrap
+
+Status: Production baseline stable during core smoke; bootstrap retry noise corrected in code
+
+Render runtime evidence:
+- The production API woke from its free-instance idle state at 2026-12-29 13:57:18 UTC.
+- Startup fetched, installed and verified the checksum-pinned data bundle. Uvicorn reached application startup complete and began serving requests.
+- The database health request returned HTTP 200. The subsequent production API smoke completed all core JSON and CSV requests.
+- Memory samples from 13:58–14:04 UTC ranged from 75.7 MB to 79.6 MB on the 512 MiB service. CPU remained low. No OOM or restart appeared during the controlled smoke window.
+- The optional OSM geometry endpoint was not requested against the old production backend. The memory result therefore does not certify the new overlay; it certifies the core API smoke only.
+
+First-admin startup diagnosis:
+- The startup log emitted `First platform administrator bootstrap deferred; API startup will continue (RuntimeError).`
+- Supabase confirms the singleton bootstrap marker is already completed for the existing platform administrator. The role is already provisioned.
+- The startup function treated an existing platform-admin role as an exception, causing a misleading deferred-bootstrap log on each cold start.
+- Updated the startup path to treat an already-provisioned platform administrator as an idempotent no-op. It does not change Auth metadata or the governance marker.
+- Added `tests/test_admin_bootstrap_startup.py` to prove an existing platform administrator is not provisioned again.
+
+Verification:
+- The idempotence code and new test are committed on the delivery branch.
+- Python and web CI runs 52536885906 and 52536885943 are queued for this latest code.
+- Live MFA enrollment is still required for the administrator account before privileged governance actions are used.
