@@ -14,7 +14,7 @@
 
 This snapshot supersedes older progress counts in the work-package sections below. The detailed, timestamped record is in [20-Hour Execution Log](20_HOUR_EXECUTION_LOG.md).
 
-Candidate branch: `delivery/20-hour-completion`, current head `a304fcdc49675c26ce4b9fbd0cb7784314a234cb`. Draft pull request: #23. Automated verification was completed on candidate code commit `c85b4e6931b02cfa87c900c766bce5900afdb8b9`; later commits added release-check workflow and documentation only.
+Candidate branch: `delivery/20-hour-completion`. Draft pull request: #23. Automated verification was completed on candidate code commit `c85b4e6931b02cfa87c900c766bce5900afdb8b9`; subsequent commits added the post-deployment release-check workflow and documentation updates.
 
 Verified candidate checks:
 - Python: 925 tests passed. Ruff and mypy passed.
