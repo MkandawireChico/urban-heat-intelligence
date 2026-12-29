@@ -2385,3 +2385,128 @@ body { font-size: 14px; line-height: 1.55; }
   .auth-mfa-button { padding: 6px 7px; font-size:10px; }
   .auth-mfa-ready { font-size:10px; }
 }
+
+/* Product-quality pass: analytical forms, evidence registers and decision records. */
+.scenario-workbench form,
+.equity-form { display: grid; gap: 14px; min-width: 0; }
+.scenario-section-heading { padding: 3px 0 1px; }
+.scenario-section-heading > div { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.scenario-section-heading > div > span {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #dce6ef;
+  border-radius: 8px;
+  background: #f3f7fa;
+  color: #5a7e9e;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.scenario-section-heading h3 { margin: 0 0 3px; font-size: 13px; }
+.scenario-section-heading p { margin: 0; color: #718396; font-size: 11px; line-height: 1.5; }
+.scenario-entry { display: grid; gap: 13px; padding: 16px; border-color: #dfe7ee; border-radius: 10px; box-shadow: none; }
+.scenario-entry-heading { align-items: center; padding-bottom: 10px; border-bottom: 1px solid #edf1f5; color: #294a66; font-size: 12px; }
+.scenario-entry-heading > button {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  place-items: center;
+  border: 1px solid #e6e9ed;
+  border-radius: 7px;
+  background: #fff;
+  color: #8795a3;
+}
+.scenario-entry-heading > button:hover { border-color: #e8caca; background: #fff8f7; color: #a85c58; }
+.scenario-field > span { color: #536d84; font-size: 11px; font-weight: 700; line-height: 1.4; }
+.scenario-field input, .scenario-field select,
+.equity-field input, .equity-field select { min-height: 40px; border-color: #dce5ed; background: #fff; font-size: 12px; }
+.scenario-field input:focus, .scenario-field select:focus,
+.equity-field input:focus, .equity-field select:focus { border-color: #83a9c7; box-shadow: 0 0 0 3px rgba(71,127,174,.12); }
+.scenario-fields--weights { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.scenario-settings { align-items: end; padding: 14px; border: 1px solid #e1e8ef; border-radius: 10px; background: #f8fafc; }
+.scenario-add { min-height: 34px; padding: 0 10px; border-color: #dce5ed; border-radius: 7px; background: #fff; color: #426e91; font-size: 11px; }
+.scenario-add:hover { border-color: #b9cede; background: #f4f8fb; }
+.scenario-submit-row { padding-top: 4px; }
+.scenario-reset { min-height: 36px; padding: 0 11px; border-color: #e0e6ec; background: #fff; color: #64798b; font-size: 11px; }
+.scenario-results { overflow: hidden; border-color: #dce5ed; border-radius: 11px; box-shadow: none; }
+.scenario-results-heading { padding: 16px 17px; border-bottom: 1px solid #e8edf2; background: #fbfcfd; }
+.scenario-results-heading h3 { margin: 0 0 4px; color: #294a66; font-size: 14px; }
+.scenario-results-heading p { margin: 0; color: #718396; font-size: 11px; }
+.scenario-result-state { display: inline-flex; align-items: center; padding: 5px 8px; border: 1px solid #d4e5dc; border-radius: 6px; background: #f3f8f5; color: #42735e; font-weight: 700; }
+.scenario-result-notice { margin: 14px 16px; border: 1px solid #e2e9ef; background: #f8fafc; }
+.scenario-attach-panel { margin: 0 16px 14px; border-color: #e1e8ef; border-radius: 9px; background: #f8fafc; }
+.scenario-result-table-wrap { margin: 0 16px; border-color: #e1e8ef; }
+.scenario-results-foot { margin: 11px 16px 16px; }
+.equity-form-section { display: grid; gap: 12px; padding: 16px; border-color: #dfe7ee; border-radius: 10px; box-shadow: none; }
+.equity-form-section h3 { margin: 0; color: #294a66; font-size: 13px; }
+.equity-metric-description { margin: 0; padding: 10px 12px; border-left: 2px solid #b9cede; background: #f7fafc; }
+.equity-gates { padding: 12px; border: 1px solid #e5ebf0; border-radius: 8px; background: #fafbfd; }
+.equity-submit { padding-top: 3px; }
+.equity-result { overflow: hidden; border-color: #dce5ed; border-radius: 11px; box-shadow: none; }
+.equity-result-heading { padding: 16px; border-bottom: 1px solid #e8edf2; background: #fbfcfd; }
+.equity-result-heading h3 { margin: 4px 0 0; color: #294a66; font-size: 14px; }
+.equity-result-value { margin: 16px 16px 8px; color: #315f83; font-variant-numeric: tabular-nums; }
+.equity-result > p, .equity-result-formula, .equity-result-meta,
+.equity-provisional-note, .equity-attach-panel { margin-left: 16px; margin-right: 16px; }
+.equity-result-formula { background: #f7fafc; color: #536d84; }
+.equity-attach-panel { margin-bottom: 16px; border-color: #e1e8ef; background: #f8fafc; }
+.evidence-library { display: grid; gap: 14px; }
+.evidence-summary { gap: 0; overflow: hidden; border: 1px solid #dfe7ee; border-radius: 10px; background: #fff; }
+.evidence-summary > div { padding: 14px 16px; border: 0; border-right: 1px solid #e8edf2; border-radius: 0; background: transparent; }
+.evidence-summary > div:last-child { border-right: 0; }
+.evidence-summary strong { color: #294f6d; font-size: 21px; }
+.evidence-kicker { color: #71879a; font-size: 9px; font-weight: 800; letter-spacing: .09em; }
+.evidence-summary small { display: block; color: #77899a; font-size: 10px; line-height: 1.5; }
+.evidence-toolbar { gap: 8px; }
+.evidence-toolbar button { min-height: 35px; padding: 0 11px; border: 1px solid #dce5ed; border-radius: 7px; background: #fff; color: #496f8d; font-size: 11px; font-weight: 700; }
+.evidence-toolbar button:hover { background: #f4f8fb; border-color: #c7d8e5; }
+.evidence-search, .evidence-filter { min-height: 39px; border-color: #dce5ed; border-radius: 8px; background: #fff; }
+.evidence-record-list { display: grid; gap: 10px; }
+.evidence-record { padding: 16px; border-color: #dfe7ee; border-radius: 10px; box-shadow: none; }
+.evidence-record h3 { margin: 9px 0 4px; color: #294a66; font-size: 14px; line-height: 1.45; }
+.evidence-byline { margin: 0; color: #8191a0; font-size: 10px; }
+.evidence-finding { margin: 10px 0; color: #536d84; font-size: 12px; line-height: 1.65; }
+.evidence-detail { padding-top: 10px; border-top: 1px solid #edf1f4; }
+.evidence-detail summary { display: inline-flex; min-height: 28px; align-items: center; color: #426e91; }
+.evidence-meta { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.evidence-meta > span { display: grid; gap: 4px; padding: 9px; border: 1px solid #e7edf2; border-radius: 7px; background: #fafbfd; }
+.evidence-limit { color: #6d8091; font-size: 11px; line-height: 1.6; }
+.evidence-appraisal-guide { padding: 17px; border: 1px solid #dfe7ee; border-radius: 10px; background: #fff; }
+.evidence-appraisal-guide h3 { margin: 5px 0; color: #294a66; font-size: 14px; }
+.evidence-appraisal-guide p { color: #667d90; font-size: 11px; line-height: 1.65; }
+.decision-create-form { padding: 16px; border-color: #dfe7ee; border-radius: 10px; background: #fff; box-shadow: none; }
+.decision-create-form h3 { color: #294a66; font-size: 13px; }
+.decision-record-list { display: grid; gap: 9px; }
+.decision-record { padding: 14px; border-color: #dfe7ee; border-radius: 9px; box-shadow: none; }
+.decision-record--active { border-color: #9fb9ce; background: #f5f8fa; }
+.decision-record-main > span { color: #8091a0; font-size: 9px; font-weight: 800; letter-spacing: .07em; }
+.decision-record-main strong { color: #294a66; font-size: 13px; }
+.decision-record-main p { color: #62788b; font-size: 11px; line-height: 1.6; }
+.decision-warning { padding: 12px 14px; border-color: #e4e8dc; background: #fafaf5; color: #69745e; font-size: 11px; }
+.decision-warning svg { color: #8b9168; }
+@media (max-width: 1100px) {
+  .scenario-fields--weights { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .scenario-fields--area { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .scenario-results-heading { flex-direction: column; }
+  .evidence-summary > div { padding: 12px; }
+  .evidence-meta { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 480px) {
+  .scenario-fields--area, .scenario-fields--weights,
+  .scenario-fields, .scenario-settings, .equity-fields { grid-template-columns: minmax(0,1fr); }
+  .scenario-entry { padding: 12px; }
+  .scenario-section-heading { align-items: stretch; }
+  .scenario-section-heading > div { align-items: flex-start; }
+  .scenario-section-heading > button { align-self: flex-start; }
+  .scenario-results-heading { padding: 13px; }
+  .scenario-result-actions { width: 100%; }
+  .scenario-result-actions button { flex: 1 1 auto; }
+  .evidence-summary { grid-template-columns: minmax(0,1fr); }
+  .evidence-summary > div { border-right: 0; border-bottom: 1px solid #e8edf2; }
+  .evidence-summary > div:last-child { border-bottom: 0; }
+}
