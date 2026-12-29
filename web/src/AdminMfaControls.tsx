@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { supabase, useAuth } from "./auth/AuthContext";
 
 type AdminMfaStatus = {
@@ -115,14 +116,20 @@ export default function AdminMfaControls() {
       // stuck on a duplicate-enrollment error.
       const { data: existing, error: listError } = await supabase.auth.mfa.listFactors();
       const pending = !listError
-        ? existing.totp.find(
-            factor => factor.friendly_name === friendlyName && factor.status !== "verified",
-          )
+        ? existing.totp.find(factor => factor.status !== "verified")
         : undefined;
       if (pending) {
         setPendingFactorId(pending.id);
         setMode("restart");
         setMessage("An incomplete authenticator setup already exists. Remove that unverified setup before creating a new QR code.");
+        return;
+      }
+      if (/already exists|duplicate/i.test(enrollError.message)) {
+        setError(
+          listError
+            ? "Supabase found an existing authenticator, but the app could not read its status. Refresh your session and try again. Do not remove a verified factor."
+            : "Supabase rejected a duplicate authenticator setup, but no incomplete factor was returned. Your existing verified factor has not been changed. Refresh MFA status and retry.",
+        );
         return;
       }
       throw enrollError;
@@ -270,7 +277,7 @@ export default function AdminMfaControls() {
         )}
       </div>
 
-      {dialogOpen && (
+      {dialogOpen && createPortal(
         <div className="admin-mfa-backdrop" role="presentation" onClick={() => { if (!busy) closeDialog(); }}>
           <section
             className="admin-mfa-dialog"
@@ -339,7 +346,8 @@ export default function AdminMfaControls() {
               <button type="button" className="button button--secondary" onClick={() => setDialogOpen(false)}>Close</button>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
