@@ -1053,3 +1053,48 @@ Status: Passed
 - Latest Python workflow run 52540107906: 930 tests passed, Ruff passed and mypy passed.
 
 This verifies the user-facing fail-closed state. It does not enable file uploads on Render; those remain disabled until durable object storage and review history are implemented.
+
+## Entry 037 — Production merge and live acceptance
+
+Date: 29 December 2026  
+Production branch: `redesign/blue-interface-foundation`  
+Merge commit: `500878155451a0a77e836f5db216687f788fbbde`  
+Merged pull request: #23  
+Render deploy: `dep-dcps89jbc2fs73aaoqp0` — live  
+Vercel production deployment: `dpl_8vDDQAVBwTX8fT2BdmX3nYLsCcHf` — READY
+
+### Deployment verification
+
+- GitHub PR #23 merged successfully into the production branch.
+- Render built and deployed the merge commit. The deployment became live.
+- The API started successfully. `/health` and `/health/database` returned HTTP 200.
+- Production database health confirms PostgreSQL connected as `uhi_app`, persistence enabled, planning records stored in PostgreSQL, evidence attachments disabled on Render, and data-intake file storage disabled on Render.
+- Vercel production deployment built successfully from the same merge commit and reached READY. The production alias is `https://urban-heat-intelligence-psi.vercel.app`.
+
+### Post-deployment acceptance
+
+All four GitHub Actions workflows passed on merge commit `500878155451a0a77e836f5db216687f788fbbde`:
+- Python checks: passed.
+- Web application: type check, production build and browser smoke tests passed.
+- Production API acceptance smoke: passed.
+- Render release acceptance: passed.
+
+Production API acceptance confirmed:
+- 13 core JSON endpoints returned HTTP 200.
+- Analytical screening returned HTTP 503, correctly preserving the evidence publication hold.
+- Integrated dataset and boundary each returned 26 planning areas/features.
+- WorldCover and vegetation each returned 26 review-required records.
+- OSM map geometry returned 13,761 features.
+- All four CSV exports returned HTTP 200.
+- Evidence-specific readiness labels and Landsat publication hold were present.
+
+### Remaining release limitations
+
+- The Landsat five-scene post-QA coverage remains 0.138%, below the 0.990% target. Common post-QA coverage across all five scenes remains zero. No threshold was relaxed.
+- Sentinel-3 remains broad approximately 1 km thermal context, not neighbourhood-scale heat evidence.
+- The 26 planning areas remain provisional. No composite heat-risk score or intervention ranking is approved.
+- All 17 dataset/report registry artifacts and all 15 analytical indicator profiles remain review_required.
+- Monitoring evidence attachments and data-intake uploads remain disabled on Render pending durable object storage.
+- Startup logged that first platform administrator bootstrap was deferred after a RuntimeError. API startup continued. A real administrator MFA enrollment has not been verified.
+
+Release decision: the production application is deployed and its automated acceptance checks pass. The application is operational as an evidence-limited decision-support prototype. It is not approved for analytical heat-risk screening or intervention ranking. The scientific evidence and governance limitations above remain active.
