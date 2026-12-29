@@ -14,34 +14,47 @@
 
 ## Current delivery snapshot: 29 December 2026
 
-This section supersedes the older status snapshots below for the current delivery branch. The active execution record is [20-Hour Execution Log](20_HOUR_EXECUTION_LOG.md), and the acceptance criteria are in [20-Hour Delivery Plan](20_HOUR_DELIVERY_PLAN.md).
+This section supersedes the older status snapshots below. The active execution record is [20-Hour Execution Log](20_HOUR_EXECUTION_LOG.md), and acceptance criteria are in [20-Hour Delivery Plan](20_HOUR_DELIVERY_PLAN.md). Draft pull request: [PR #23](https://github.com/MkandawireChico/urban-heat-intelligence/pull/23).
 
-Verified candidate code commit: `c85b4e6931b02cfa87c900c766bce5900afdb8b9`. The delivery branch also contains later release-check workflow and documentation commits. Draft pull request: #23.
+Candidate code commit: `f14c2d71bfc45b1364380e8794e966d39f89707a`. Current delivery branch head: `c590b3c955bda0c2df738ef66cf2b24e82aa22ed` (documentation updates after the verified code candidate).
 
-Verification completed on the candidate:
-- Python CI: 925 tests passed. Ruff and mypy passed.
-- Frontend: TypeScript check and Vite production build passed. All 7 Playwright browser tests passed, including the Sentinel-3 evidence panel and persistence/error-state handling.
-- OSM real-data audit passed. The 204,374,202-byte uncompressed extract contains 198,545 source features. The interactive response contains 13,761 simplified road, amenity and healthcare features, totals 3,404,424 bytes, and omits 184,150 individual building polygons. GitHub Actions peak RSS was 129.7 MiB. This does not certify Render runtime behaviour.
-- Landsat five-scene audit passed. The study grid has 262,667 cells; raw ST_B10 support is 946 cells (0.360%), post-QA support is 362 cells (0.138%), and common post-QA support across all five scenes is zero. All scene footprints cover the study boundary. Valid ST_B10, ST_EMIS and ST_EMSD masks coincide in the selected scenes. The user-specified 0.990% target is not met.
-- The production API smoke against the existing Render deployment passed core JSON endpoints and all four CSV exports. Analytical screening correctly remains HTTP 503 under the evidence gate. The read-only database health check returned a connected `uhi` database using the `uhi_app` role.
+### Verification evidence
 
-Current evidence decisions:
-- Sentinel-3 provides 11 daytime observations, 1,402 valid pixel observations and summaries for 26/26 provisional planning areas at approximately 1 km. This is broad thermal context, not neighbourhood-scale heat evidence.
-- The API catalogue contains 12 sources: 3 assessed, 6 downloaded and 3 planned. All 17 dataset/report registry artifacts and all 15 analytical indicator profiles remain `review_required`.
-- The source-provenance endpoint reports 1 partial record, 0 complete records and 9 unrecognized source-discovery records. Provenance reconciliation remains incomplete.
+- Python CI: 930 tests passed. Ruff and mypy passed.
+- Frontend: TypeScript check and Vite production build passed. All 7 Playwright browser tests passed.
+- OSM real-data audit: 204,374,202-byte uncompressed extract, 198,545 source features. The simplified map response contains 13,761 road, amenity and healthcare features, totals 3,404,424 bytes and omits 184,150 individual building polygons. GitHub Actions peak RSS was 129.7 MiB. Render runtime verification is still pending.
+- Landsat five-scene audit: 262,667 study-grid cells; 946 raw ST_B10 support cells (0.3602%); 362 post-QA cells (0.1378%); zero common post-QA cells across all five scenes. All scene footprints cover the study boundary. Valid ST_B10, ST_EMIS and ST_EMSD masks coincide in the selected scenes. The 0.990% target is not met.
+- Production API baseline smoke: 13 JSON endpoints and all four CSV exports passed against the existing Render deployment. Analytical screening correctly returned HTTP 503.
+- Live database health: Render connected to schema `uhi` using the restricted `uhi_app` role. Core smoke memory was 75.7–79.6 MB on the 512 MiB service. The optional OSM geometry route was not requested against the old backend.
+
+### Evidence and scientific status
+
+- Sentinel-3 provides 11 daytime observations, 1,402 valid pixel observations and summaries for 26/26 provisional planning areas at approximately 1 km. This is broad morning thermal context, not neighbourhood-scale heat evidence.
+- The catalogue contains 12 sources: 3 assessed, 6 downloaded and 3 planned. All 17 dataset/report registry artifacts and all 15 analytical indicator profiles remain `review_required`.
+- Source provenance reports 1 partial record, 0 complete records and 9 unrecognized source-discovery records. Provenance reconciliation remains incomplete.
 - The 26 planning areas remain provisional. No composite heat-risk score or intervention ranking is approved. Analytical screening remains unpublished.
-- WorldPop coverage is below 95% in 13 planning areas, with a minimum of 53.16%. The coverage-adjusted sensitivity is not an approved population estimate. Sentinel-2 remains single-scene context, WorldCover has no local accuracy validation, and OSM completeness is unknown.
+- WorldPop coverage is below 95% in 13 planning areas, with a minimum of 53.16%. Coverage-adjusted sensitivity is not an approved population estimate. Sentinel-2 remains single-scene context, WorldCover has no local accuracy validation, and OSM completeness is unknown.
+- The five selected Landsat scenes are not suitable for citywide or planning-area thermal analysis. The union-versus-common interpretation of the 0.990% target still needs formal definition.
 
-Governance and operational state:
-- Supabase migration `20261229135824` was applied. The `uhi_app` role has no `TRUNCATE`, `REFERENCES` or `TRIGGER` privileges anywhere in schema `uhi`; all 10 tables have RLS enabled and are owned by `postgres`.
-- The database health check verifies the application role and schema. The live value of `UHI_ENABLE_PERSISTENCE` has not been read. The candidate API fails closed when persistence is disabled. Monitoring evidence attachment routes remain disabled on Render until durable object storage exists.
-- The first-admin startup path is idempotent. Real administrator MFA enrollment remains unverified.
-- Render production remains on `redesign/blue-interface-foundation` at `2635946aa824a06eb45b71acb18aafb2df0a51dd`. The delivery API has not been deployed. Render recorded six 512 MiB OOM terminations on 28 December. The 29 December core smoke used 75.7–79.6 MB, but did not request the OSM geometry endpoint.
-- The live Render health-check path is empty although `render.yaml` specifies `/health`. The blueprint declares `DATABASE_URL` and `UHI_ENABLE_PERSISTENCE` as unsynchronised values. No persistent disk is configured.
-- The last ready Vercel preview is commit `fe844dc1`. It includes the thermal caveat updates but predates later persistence-status UI changes. The current delivery branch has not been promoted to Vercel production.
-- The pinned deployment data files and manifest were restored to the last successfully deployed production commit. The attempted bundle refresh failed before upload because the runner lacked the original processing rasters. No new Supabase bundle was uploaded and the Render bundle digest was not changed.
+### Governance and storage safety
 
-Release status: the candidate is suitable for a carefully labelled portfolio demonstration with limitations visible. It is not yet an operational release. A controlled Render deployment and post-deployment acceptance run, confirmation of the persistence setting, real MFA enrollment and a live OSM endpoint test remain outstanding. The scientific screening gate stays closed until the 0.990% coverage target and provenance requirements are met.
+- Supabase migration `20261229135824` was applied. The `uhi_app` role no longer has `TRUNCATE`, `REFERENCES` or `TRIGGER` privileges on `uhi.dataset_registry`. The ten inspected UHI tables have RLS enabled.
+- The database health endpoint now reports the active planning-record store mode. If PostgreSQL persistence is disabled on Render, decision and monitoring record routes fail closed with HTTP 503 instead of using SQLite.
+- Monitoring evidence attachments, raster/tabular data-intake uploads, GeoJSON intake and their review manifests are disabled on Render until durable object storage is configured. The corresponding UI forms are hidden and explain the limitation.
+- Existing Supabase dataset-storage routes remain the durable file-storage path.
+- First-admin startup is idempotent when a platform administrator already exists. Real administrator MFA enrollment remains outstanding.
+- Render's live `UHI_ENABLE_PERSISTENCE` value is not exposed by the safe environment-variable listing. The new health response will confirm whether planning records use PostgreSQL or are blocked once deployed.
+
+### Deployment status and blockers
+
+- Render production remains on `redesign/blue-interface-foundation` at `2635946aa824a06eb45b71acb18aafb2df0a51dd`. The delivery API has not been deployed.
+- Render recorded six 512 MiB OOM terminations on 28 December. The 29 December core smoke stayed below 80 MB, but did not exercise the OSM geometry route.
+- The last ready Vercel preview is commit `fe844dc1`. It predates the latest storage-status and intake-form changes.
+- A fresh Vercel preview request was rejected with HTTP 402 because the team reached Vercel's 100 API-deployments-per-day limit. Vercel reports a 24-hour retry window. No deployment was created by the failed request. The current branch has not been promoted to Vercel production.
+- The pinned deployment manifest was restored to the last successful production version. A remote bundle refresh failed before upload because the GitHub runner lacked the original Sentinel-2 processing raster. No new Supabase bundle was uploaded and the Render bundle digest was not changed.
+- A post-deployment Render acceptance workflow is prepared. It waits for the new health contract, then tests the API, CSV exports, evidence-specific readiness labels and optional OSM geometry.
+
+Release status: the code candidate passes automated backend and frontend checks, and the existing production API baseline is healthy. The project is not yet an operational release. Render deployment, a current Vercel deployment, live OSM geometry verification, persistence-mode confirmation and real MFA enrollment remain outstanding. The scientific screening gate stays closed until the thermal coverage and provenance requirements are met.
 
 ### Monitoring and decision cross-links
 
