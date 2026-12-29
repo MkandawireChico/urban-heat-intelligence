@@ -17,6 +17,15 @@ type AccountPagination = { page: number; per_page: number; returned: number; has
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+async function adminResponseError(response: Response, fallback: string): Promise<Error> {
+  if (response.status === 401) return new Error("Your administrator session has expired. Sign in again.");
+  if (response.status === 403) return new Error("Administrator access and verified MFA are required for this action.");
+  if (response.status >= 500) return new Error(fallback);
+  const payload = await response.json().catch(() => null);
+  const detail = payload?.detail;
+  return new Error(typeof detail === "string" ? detail : fallback);
+}
+
 export default function ReviewerAccessAdmin() {
   const { session, isPlatformAdmin } = useAuth();
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -41,7 +50,7 @@ export default function ReviewerAccessAdmin() {
       const response = await fetch(API_BASE + `/api/v1/admin/accounts?page=${page}&per_page=${perPage}`, {
         headers: { Authorization: "Bearer " + session.access_token },
       });
-      if (!response.ok) throw new Error((await response.text()) || "Unable to load accounts.");
+      if (!response.ok) throw await adminResponseError(response, "The account directory is temporarily unavailable. Retry in a moment.");
       const payload = await response.json();
       const rows: Account[] = Array.isArray(payload.accounts) ? payload.accounts : [];
       const pageInfo = payload.pagination ?? payload;
@@ -50,7 +59,7 @@ export default function ReviewerAccessAdmin() {
       setPagination(pageInfo as AccountPagination);
       setSelected(Object.fromEntries(rows.map(account => [account.user_id, account.roles.filter(role => role !== "platform_admin")])));
       const auditResponse = await fetch(API_BASE + "/api/v1/admin/reviewer-role-audit", { headers: { Authorization: "Bearer " + session.access_token } });
-      if (!auditResponse.ok) throw new Error((await auditResponse.text()) || "Unable to verify role-change audit history.");
+      if (!auditResponse.ok) throw await adminResponseError(auditResponse, "The role-change audit history is temporarily unavailable. Retry in a moment.");
       setAudit(await auditResponse.json());
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to load accounts.");
