@@ -876,6 +876,16 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
 .dataset-toolbar, .evidence-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .dataset-search, .evidence-search { flex: 1; min-width: 180px; }
 .dataset-filter, .evidence-filter { min-width: 145px; }
+.dataset-register-notice {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid #dce8f3;
+  border-radius: 8px;
+  background: #f7fafd;
+  color: #60778d;
+  font-size: 11px;
+  line-height: 1.55;
+}
 .dataset-status-summary, .evidence-summary { display: flex; flex-wrap: wrap; gap: 8px; }
 .dataset-status-summary > *, .evidence-summary > * { padding: 7px 9px; border: 1px solid #e2ebf5; border-radius: 8px; background: #f8fbff; color: #64809d; font-size:11px; }
 .dataset-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(250px,1fr)); gap: 11px; }
