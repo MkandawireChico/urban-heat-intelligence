@@ -1521,6 +1521,36 @@ input::placeholder, textarea::placeholder { color: #5f7387; opacity: 1; }
 .dataset-limitation > strong { color: #5b7896; font-size:11px; }
 .dataset-limitation p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .provenance-hash { color: #68829c; font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; line-height: 1.55; overflow-wrap: anywhere; word-break: break-word; }
+
+.dataset-state--error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 13px 15px;
+  border: 1px solid #eadfce;
+  border-radius: 9px;
+  background: #fcfaf6;
+  color: #796b58;
+  text-align: left;
+}
+.dataset-state--error > svg { flex: none; color: #a17c48; }
+.dataset-state--error > span { font-size: 11px; line-height: 1.5; }
+.dataset-state--error button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #dce5ed;
+  border-radius: 7px;
+  background: #fff;
+  color: #426e91;
+  font-size: 11px;
+  font-weight: 700;
+}
+.dataset-state--error button:hover { background: #f4f8fb; border-color: #c7d8e5; }
 .dataset-state--empty { display: grid; justify-items: center; gap: 7px; padding: 24px 16px; }
 .dataset-state--empty > svg { color: #6e98c4; }
 .dataset-state--empty strong { color: #365b7e; font-size:13px; }
