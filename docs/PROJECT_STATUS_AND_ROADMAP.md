@@ -16,7 +16,7 @@
 
 This section supersedes the older status snapshots below. The active execution record is [20-Hour Execution Log](20_HOUR_EXECUTION_LOG.md), and acceptance criteria are in [20-Hour Delivery Plan](20_HOUR_DELIVERY_PLAN.md). Draft pull request: [PR #23](https://github.com/MkandawireChico/urban-heat-intelligence/pull/23).
 
-Candidate code commit: `f14c2d71bfc45b1364380e8794e966d39f89707a`. Current delivery branch head: `c590b3c955bda0c2df738ef66cf2b24e82aa22ed` (documentation updates after the verified code candidate).
+Verified code candidate: `f14c2d71bfc45b1364380e8794e966d39f89707a`. The branch contains subsequent documentation and release-workflow commits. The live head SHA is shown in [PR #23](https://github.com/MkandawireChico/urban-heat-intelligence/pull/23).
 
 ### Verification evidence
 
