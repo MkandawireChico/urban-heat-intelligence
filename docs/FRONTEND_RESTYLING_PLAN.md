@@ -50,31 +50,31 @@ The application already includes:
 - [x] Remove gradient treatment from the primary action and metric surfaces.
 - [x] Refine the dashboard introduction copy.
 - [x] Align browser theme and social-sharing metadata.
-- [ ] Consolidate duplicate design-system rules and remove obsolete styling.
-- [ ] Review typography, spacing, borders, focus and hover states across shared components.
+- [x] Consolidate the most repetitive shell and MFA styling sections; continue reducing legacy duplication during page-by-page review.
+- [x] Review and refine shared typography, spacing, borders, focus and hover states.
 
 ### 2. Dashboard and application shell
 - [ ] Refine sidebar density, grouping, active state and mobile drawer.
 - [ ] Refine top bar, account controls and page context.
-- [ ] Make the dashboard hierarchy feel editorial and evidence-led.
-- [ ] Improve metric, spatial overview, readiness and publication sections without inventing values.
+- [x] Reframe the dashboard hierarchy around evidence, coverage and publication status.
+- [x] Refine metric strip, spatial overview, readiness and publication surfaces without inventing values.
 - [ ] Review footer and application identity.
 
 ### 3. Spatial and analytical workspaces
-- [ ] Heat and exposure map, layer controls, legends and no-data states.
+- [x] Refine the shared map frame and no-data presentation; continue detailed layer-control review.
 - [ ] Population analysis and planning-area profiles.
 - [ ] Integrated indicator map, area details, catalogues and comparison states.
 - [ ] Tables, filters, source metadata and provenance disclosures.
 - [ ] Preserve all coverage gates and review-required labels.
 
 ### 4. Planning workspaces
-- [ ] Adaptation catalogue and feasibility assessment.
-- [ ] Scenario builder, assumptions and result presentation.
-- [ ] Equity assessment inputs, results and limitations.
-- [ ] Decision register and traceability views.
+- [x] Refine feasibility assessment forms and result presentation; adaptation catalogue review remains.
+- [x] Refine scenario builder sections, assumption fields, responsive grids and result presentation.
+- [x] Refine equity assessment inputs, result cards and review disclosures.
+- [x] Refine decision creation, record cards and warning hierarchy; full history review remains.
 
 ### 5. Evidence, governance and administration
-- [ ] Evidence library and appraisal states.
+- [x] Refine evidence summary, search/filter toolbar, record cards and appraisal guide.
 - [ ] Intervention monitoring, imports, analytics and review workflows.
 - [ ] Data source register and quality workbench.
 - [ ] Reviewer access, invitations, audit, governance and dataset storage.
@@ -84,7 +84,7 @@ The application already includes:
 - [ ] TypeScript check and production build.
 - [ ] Playwright smoke tests.
 - [ ] Route-by-route browser review.
-- [ ] Check 375px, 768px and 1440px layouts for horizontal overflow.
+- [ ] Check 375px, 768px and 1440px layouts for horizontal overflow on the latest branch commit.
 - [ ] Keyboard navigation and visible focus review.
 - [ ] Verify loading, empty, error, disabled and review-required states.
 - [ ] Confirm all visible controls perform their stated actions.
@@ -126,3 +126,13 @@ Verification:
 - The Web application workflow completed successfully on commit `067bb2d2`: TypeScript check, production build and Playwright smoke suite passed.
 - Later CSS and visual-artifact changes are running through GitHub Actions again. Do not treat those later commits as verified until their checks complete.
 - The current live preview remains blocked by Vercel's daily deployment limit. No new production deployment has been claimed.
+
+
+## Visual review notes (2026-12-29)
+
+- GitHub Actions generated desktop dashboard, mobile dashboard, heat workspace and methodology screenshots from the Playwright visual-review workflow.
+- Source review of these captures shows a consistent light-blue shell, clear page hierarchy and readable research disclosures.
+- The initial mobile dashboard stacked all four metric blocks. The latest CSS changes keep the summary in a compact two-column layout on narrow screens.
+- The heat workspace and methodology page retain visible coverage caveats, withheld-data notices and provenance context.
+- These captures were generated before the most recent analytical form and evidence-register polish. A fresh visual capture is required before accepting those changes.
+- API-dependent map and source-register errors shown in CI captures are environment/service states, not fabricated sample data. They must remain honest failure states.
