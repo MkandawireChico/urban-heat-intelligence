@@ -40,6 +40,7 @@ jobs:
               and isinstance(data.get("persistence_enabled"), bool)
               and data.get("planning_record_store") in {"postgres", "blocked_on_render"}
               and data.get("evidence_attachment_store") == "disabled_on_render"
+              and data.get("data_intake_storage") == "disabled_on_render"
           )
           if ready:
               print(json.dumps(data, indent=2))
