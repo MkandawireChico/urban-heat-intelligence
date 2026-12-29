@@ -144,10 +144,10 @@ from heatadapt.postgres_store import (
 from heatadapt.scoring import compare_weight_scenarios
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue.json"
+CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue_current.json"
 INTERVENTIONS_PATH = PROJECT_ROOT / "data" / "interventions.json"
 EVIDENCE_PATH = PROJECT_ROOT / "data" / "evidence_register.json"
-SOURCE_PROVENANCE_PATH = PROJECT_ROOT / "data" / "source_provenance.json"
+SOURCE_PROVENANCE_PATH = PROJECT_ROOT / "data" / "source_provenance_current.json"
 DEFAULT_INTAKE_DIR = PROJECT_ROOT / "data" / "intake" / "uploads"
 INTAKE_STORAGE_PATH = Path(os.getenv("HEATADAPT_INTAKE_DIR", str(DEFAULT_INTAKE_DIR)))
 MAX_GEOJSON_UPLOAD_BYTES = 10 * 1024 * 1024
