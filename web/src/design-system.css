@@ -37,7 +37,7 @@ body { background: var(--canvas); color: var(--ink); }
 button, input, select, textarea { font: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible,
 textarea:focus-visible, [tabindex]:focus-visible {
-  outline: 3px solid rgba(52, 123, 213, .32);
+  outline: 3px solid rgba(63, 120, 165, .32);
   outline-offset: 2px;
 }
 .app-shell { background: var(--canvas); }
@@ -83,7 +83,7 @@ textarea:focus-visible, [tabindex]:focus-visible {
   box-shadow: inset 2px 0 #477fae;
   font-weight: 700;
 }
-.nav-link--active svg { color: #2468c9; }
+.nav-link--active svg { color: #2f6fae; }
 .nav-indicator { background: #d49a35; }
 .sidebar-bottom { padding-top: 12px; }
 .support-card {
@@ -91,10 +91,10 @@ textarea:focus-visible, [tabindex]:focus-visible {
   border: 1px solid #dce6ef;
   border-radius: 10px;
 }
-.support-icon { background: #dcecff; color: #286bbd; }
+.support-icon { background: #e0ebf4; color: #356b98; }
 .support-card strong { color: #254767; }
 .support-card p { color: #6f88a5; }
-.support-card a { color: #2468c9; }
+.support-card a { color: #2f6fae; }
 .profile-row { border-top-color: #e5edf6; }
 .profile-row strong { color: #355572; }
 .profile-row span, .profile-row > svg { color: #8298b1; }
@@ -216,7 +216,7 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .mobile-backdrop { background: rgba(28, 60, 96, .24); backdrop-filter: blur(2px); }
 .api-empty, .api-loading { color: #7189a4; }
 .api-empty strong { color: #3e5d7d; }
-.loading-dot { background: #347bd5; box-shadow: 0 0 0 4px #e8f2ff; }
+.loading-dot { background: #477fae; box-shadow: 0 0 0 4px #eaf2f8; }
 .boundary-map-legend { background: rgba(255,255,255,.96); }
 .boundary-map-legend strong { color: #355572; }
 .boundary-map-legend small { color: #8197af; }
@@ -249,7 +249,7 @@ select:focus, textarea:focus {
   background: #fff;
   outline: none;
 }
-input[type="checkbox"], input[type="radio"] { accent-color: #347bd5; }
+input[type="checkbox"], input[type="radio"] { accent-color: #2f6fae; }
 button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-close):not(.help-button):not(.text-button) {
   transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
 }
@@ -258,7 +258,7 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
 .equity-submit button,
 .decision-create-footer button,
 .feasibility-actions button {
-  border: 1px solid #2468c9;
+  border: 1px solid #2f6fae;
   border-radius: 8px;
   background: #2f6fae;
   color: #fff;
@@ -1146,9 +1146,9 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 a { text-underline-offset: 3px; }
 :focus-visible {
-  outline: 3px solid #2875cf;
+  outline: 3px solid #3d78a5;
   outline-offset: 3px;
-  box-shadow: 0 0 0 3px rgba(40,117,207,.12);
+  box-shadow: 0 0 0 3px rgba(61,120,165,.12);
 }
 .skip-link {
   position: fixed;
