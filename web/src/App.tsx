@@ -59,7 +59,7 @@ const navItems: NavItem[] = [
 ];
 const pageCopy: Record<string, { eyebrow: string; title: string; description: string; icon: typeof Activity }> = {
   "/integrated-indicators": { eyebrow: "INTEGRATED EVIDENCE", title: "Integrated indicators", description: "Explore the 26-area registry, source coverage and review-gated indicator values.", icon: BarChart3 },
-  "/heat-exposure": { eyebrow: "SPATIAL ANALYSIS", title: "Heat & exposure", description: "Landsat Collection 2 surface temperature is withheld because ASTER GED emissivity gaps leave only 0.138% post-QA support. Sentinel-3 at about 1 km remains broad, review-required context.", icon: ThermometerSun },
+  "/heat-exposure": { eyebrow: "SPATIAL ANALYSIS", title: "Heat & exposure", description: "The five-scene Landsat audit found only 0.138% post-QA support across the study grid. Valid thermal pixels coincide with valid emissivity support, and the selected scenes remain withheld. Sentinel-3 at about 1 km remains broad, review-required context.", icon: ThermometerSun },
   "/population": { eyebrow: "DEMOGRAPHICS", title: "Population analysis", description: "Review modelled population estimates, pixel support and provisional planning-area summaries.", icon: Users },
   "/wards": { eyebrow: "LOCAL CONTEXT", title: "Planning-area profiles", description: "Browse provisional source polygons and available contextual indicators with their coverage and review limitations.", icon: Map },
   "/adaptation": { eyebrow: "INTERVENTION PLANNING", title: "Adaptation options", description: "Compare locally feasible measures using transparent implementation and lifecycle criteria.", icon: Leaf },
