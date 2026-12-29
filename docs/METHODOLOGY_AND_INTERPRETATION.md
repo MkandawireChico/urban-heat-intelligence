@@ -35,11 +35,9 @@ Sentinel-2 Level-2A observations provide surface-reflectance inputs for NDVI sum
 
 `NDVI = (NIR - Red) / (NIR + Red)`
 
-The current integrated release includes September and October 2025 observations. September valid-pixel coverage is 99.46% citywide, with 25 of 26 areas meeting the 95% coverage threshold. October coverage is 99.95%, with all 26 areas meeting the threshold.
+The current integrated release uses two separate single-scene observations: 4 September 2025 and 16 October 2025. September valid-pixel coverage is 99.46% citywide, with 25 of 26 areas meeting the 95% coverage threshold. October coverage is 99.95%, with all 26 areas meeting the threshold. Two additional planning-area NDVI summary artifacts dated 2 November and 28 November 2025 are registered in the private dataset registry, but they are not included in the current integrated join and remain review_required.
 
-These are two separate observation periods. They are not treated as a validated seasonal trend. NDVI represents spectral vegetation greenness. It is not a direct measurement of tree canopy, shade access, evapotranspiration, air temperature, indoor temperature or personal heat exposure. An association between greenness and another spatial variable does not establish intervention cooling causality.
-
-November 2025 was not included as a usable citywide observation in this release.
+These are separate observation snapshots. They are not treated as a validated seasonal trend. NDVI represents spectral vegetation greenness. It is not a direct measurement of tree canopy, shade access, evapotranspiration, air temperature, indoor temperature or personal heat exposure. An association between greenness and another spatial variable does not establish intervention cooling causality.
 
 ## 4. Land-cover evidence
 
@@ -49,19 +47,23 @@ Coverage describes the presence of classified pixels in the processed study geom
 
 ## 5. OpenStreetMap context
 
-The project acquired a Malawi OpenStreetMap extract on 26 December 2026 and processed 198,545 features for the study area. The resulting indicators describe mapped buildings, roads, amenities and related urban context.
+The project acquired a clipped Malawi OpenStreetMap extract on 26 December 2026 and processed 198,545 features for the study area. The dated extract has a 12,422,806-byte gzip payload and expands to 204,374,202 bytes. The 26-area indicator reports describe mapped buildings, roads, amenities and related urban context. The optional interactive overlay contains 13,761 simplified road, amenity and healthcare features and omits 184,150 individual building footprints to control response size. Area-level building indicators remain available. The overlay is 3,404,424 bytes in the remote real-data audit.
 
-OpenStreetMap is volunteered geographic information. Feature coverage, tagging practices, positional accuracy and update history vary across locations and feature types. A feature count or density therefore describes the mapped dataset, not a complete inventory of real-world infrastructure.
+OpenStreetMap is volunteered geographic information. Feature coverage, tagging practices, positional accuracy and update history vary across locations and feature types. A feature count or density therefore describes the mapped dataset, not a complete inventory of real-world infrastructure. The extract and indicators remain review_required.
 
 ## 6. Thermal evidence
 
-Landsat Collection 2 Level-2 surface-temperature data and ASTER GED were assessed during thermal-data discovery and coverage checks. The available coverage did not support a defensible citywide land-surface-temperature layer for the current integrated screening release.
+Landsat Collection 2 Level-2 surface-temperature data and ASTER GED were assessed through a reproducible five-scene remote diagnostic. The selected scenes cover the study boundary at the STAC footprint level, but the valid thermal support is extremely limited. The 30 m delivered ST_B10 rasters contain 946 raw support cells across the five-scene union (0.360% of the 262,667-cell diagnostic grid). After quality masking, 362 cells remain (0.138%). No cell is valid across all five scenes. This is below the user-confirmed 0.990% spatial-coverage target. The target's denominator and aggregation rule still need formal documentation; the reported fractions use the diagnostic study grid.
+
+The five-scene emissivity audit found that every valid ST_B10 pixel also has valid ST_EMIS and ST_EMSD support, with zero ST_B10 pixels lacking emissivity support. This supports missing or rejected ASTER GED emissivity as the mechanism associated with the missing thermal support in this selected scene set. The five source grids also have different transforms, so a multi-scene composite requires an explicit alignment method. Alignment cannot create missing thermal observations. These five scenes are held and are not approved for citywide or planning-area thermal analysis.
+
+A separate Sentinel-3 SLSTR Level-2 LST product provides broad morning thermal context. Eleven daytime observations from 1 September to 29 October 2025 produced 1,402 quality-filtered pixel observations and summaries for all 26 provisional planning areas, with 7 to 11 valid scenes per area. Its nominal resolution is approximately 1 km. It is not a neighbourhood-scale 30 m dataset, a daily maximum heat product or a replacement for the held Landsat analysis. The results remain review_required. See [Sentinel-3 SLSTR screening](SENTINEL3_SLSTR_LST_SCREENING.md).
 
 Land-surface temperature is a satellite-derived surface property at the time of overpass. It is distinct from near-surface air temperature, indoor temperature, personal heat exposure and clinical heat risk. Thermal analysis requires appropriate scene selection, pixel-level quality masking, spatial coverage assessment and validation against suitable reference observations.
 
 ## 7. Indicator registry and comparison rules
 
-The integrated registry contains 15 indicator profiles. Each profile records its definition, source, unit or denominator, spatial allocation, temporal reference and review status. All 15 profiles currently carry `review_required`.
+The analytical indicator registry contains 15 indicator profiles. Each profile records its definition, source, unit or denominator, spatial allocation, temporal reference and review status. All 15 profiles currently carry `review_required`. The separate Supabase dataset registry contains 17 acquired dataset and report artifacts; these counts describe different registry objects and must not be conflated.
 
 The readiness process evaluates data quality, spatial allocation, temporal relevance, denominator integrity and evidence gaps separately. It does not combine these dimensions into an arbitrary numerical score.
 
@@ -70,6 +72,7 @@ No indicator pair is currently approved for comparative screening. No composite 
 See:
 - `docs/INDICATOR_ANALYTICAL_READINESS.md`
 - `docs/INDICATOR_REGISTRY_AND_REVIEW.md`
+- `docs/SENTINEL3_SLSTR_LST_SCREENING.md`
 
 ## 8. Interpretation and decision use
 
