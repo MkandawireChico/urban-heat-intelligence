@@ -562,12 +562,12 @@ function ObservationEvidencePanel({
     setBusy(true); setError(""); setNotice("");
     try {
       const response = await authenticatedFetch(endpoint, {method: "POST", body});
-      const payload = await response.json() as unknown;
       if (!response.ok) {
         const failure = await readApiFailure(response, "Attachment upload failed.");
         if (failure.code === "durable_evidence_storage_unavailable") setStorageUnavailable(true);
         throw new Error(failure.message);
       }
+      const payload = await response.json() as unknown;
       validateAttachmentReceipt(payload);
       setNotice("Source attachment registered. Independent verification is still required.");
       setFile(null); setDescription("");
