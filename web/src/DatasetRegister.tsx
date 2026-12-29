@@ -52,6 +52,12 @@ function validateDatasetRegister(value: unknown): DatasetRecord[] {
     ) {
       throw new Error(`Dataset record ${index + 1} is missing required metadata or has an unknown status.`);
     }
+    let source: URL;
+    try { source = new URL(record.source_url as string); }
+    catch { throw new Error(`Dataset record ${index + 1} has an invalid source URL.`); }
+    if (source.protocol !== "https:" || !source.hostname) {
+      throw new Error(`Dataset record ${index + 1} source URL must use HTTPS.`);
+    }
     return record as unknown as DatasetRecord;
   });
   if (new Set(records.map(record => record.dataset_id)).size !== records.length) {
@@ -129,8 +135,9 @@ export default function DatasetRegister() {
   return <section className="panel data-table-panel">
     <div className="dataset-register-heading">
       <div><h2>Source register</h2><p>Provenance, intended use, limitations and acquisition status.</p></div>
-      <div className="dataset-heading-actions"><span className="dataset-total"><Database size={14}/>{records.length} registered</span><button className="dataset-export-button" onClick={exportRegister} disabled={loading || failed || filtered.length === 0}><Download size={14}/> Export filtered CSV</button></div>
+      <div className="dataset-heading-actions"><span className="dataset-total"><Database size={14}/>{loading ? "Loading" : failed ? "Unavailable" : `${records.length} registered`}</span><button className="dataset-export-button" onClick={exportRegister} disabled={loading || failed || filtered.length === 0}><Download size={14}/> Export filtered CSV</button></div>
     </div>
+    <p className="dataset-register-notice">Workflow status describes recorded acquisition and review steps. A verified source record does not, by itself, certify scientific fitness or support a heat-risk conclusion.</p>
     {!loading && !failed && <div className="dataset-status-summary">
       <span><strong>{counts.verified}</strong> verified</span>
       <span><strong>{counts.downloaded}</strong> downloaded</span>
@@ -144,7 +151,7 @@ export default function DatasetRegister() {
     </div>
     {loading && <div className="dataset-state">Loading the source register…</div>}
     {failed && <div className="dataset-state dataset-state--error"><AlertCircle size={16}/><span>Data service unavailable. The register was not loaded.</span><button type="button" onClick={() => setRetryKey(value => value + 1)}><RefreshCw size={14}/> Retry source register</button></div>}
-    {!loading && !failed && filtered.length === 0 && <div className="dataset-state">{records.length === 0 ? "No datasets are registered yet." : "No sources match the current search and status filter."}</div>}
+    {!loading && !failed && filtered.length === 0 && <div className="dataset-state dataset-state--empty">{records.length === 0 ? "No datasets are registered yet." : <><span>No sources match the current search and status filter.</span><button type="button" onClick={() => { setQuery(""); setStatus("all"); }}>Clear filters</button></>}</div>}
     {!loading && !failed && filtered.length > 0 && <div className="dataset-list">
       {filtered.map(record => <article className="dataset-card" key={record.dataset_id}>
         <div className="dataset-card-top"><div><span className="dataset-provider">{record.provider}</span><h3>{record.title}</h3></div><span className={`status status--${statusClass[record.status]}`}><span className="status-dot"/>{statusLabels[record.status]}</span></div>
@@ -154,6 +161,6 @@ export default function DatasetRegister() {
         <a className="dataset-source-link" href={record.source_url} target="_blank" rel="noreferrer">Open source record <ExternalLink size={13}/></a>
       </article>)}
     </div>}
-    <div className="dataset-register-footer"><span>Showing {filtered.length} of {records.length} sources</span></div>
+    {!loading && !failed && <div className="dataset-register-footer"><span>Showing {filtered.length} of {records.length} sources</span></div>}
   </section>;
 }

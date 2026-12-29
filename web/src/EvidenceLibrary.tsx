@@ -93,6 +93,7 @@ export default function EvidenceLibrary() {
   const [query, setQuery] = useState("");
   const [type, setType] = useState("all");
   const [relevance, setRelevance] = useState("all");
+  const [reviewStatus, setReviewStatus] = useState("all");
   useEffect(() => {
     let active = true;
     setFailed(false);
@@ -112,9 +113,9 @@ export default function EvidenceLibrary() {
   const records = payload?.records ?? [];
   const types = useMemo(() => [...new Set(records.map(record => record.evidence_type))].sort(), [records]);
   const visible = useMemo(() => records.filter(record => {
-    const haystack = [record.title, record.publisher, record.findings_summary, ...record.authors, ...record.linked_decisions].join(" ").toLowerCase();
-    return (!query || haystack.includes(query.toLowerCase())) && (type === "all" || record.evidence_type === type) && (relevance === "all" || record.relevance_to_blantyre === relevance);
-  }), [records, query, type, relevance]);
+    const haystack = [record.evidence_id, record.title, record.publisher, record.findings_summary, record.method_summary, record.geography, record.climate_context, record.spatial_temporal_scope, record.source_version, ...record.authors, ...record.linked_decisions].join(" ").toLowerCase();
+    return (!query || haystack.includes(query.trim().toLowerCase())) && (type === "all" || record.evidence_type === type) && (relevance === "all" || record.relevance_to_blantyre === relevance) && (reviewStatus === "all" || record.review_status === reviewStatus);
+  }), [records, query, type, relevance, reviewStatus]);
   if (failed) return <div className="evidence-state" role="alert"><AlertCircle size={20}/><strong>Evidence service unavailable</strong><span>{error || "No source records are inferred in the browser."}</span><button type="button" onClick={() => setRetryKey(value => value + 1)}>Retry evidence register</button></div>;
   if (!payload) return <div className="api-loading" role="status" aria-live="polite">Loading evidence register…</div>;
   return <section className="evidence-library" aria-busy={!payload}>
@@ -128,8 +129,10 @@ export default function EvidenceLibrary() {
       <label className="evidence-search"><Search size={15}/><input aria-label="Search evidence" placeholder="Search titles, authors, findings…" value={query} onChange={event => setQuery(event.target.value)}/></label>
       <label className="evidence-filter"><Filter size={14}/><select aria-label="Filter by evidence type" value={type} onChange={event => setType(event.target.value)}><option value="all">All evidence types</option>{types.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
       <label className="evidence-filter"><select aria-label="Filter by local relevance" value={relevance} onChange={event => setRelevance(event.target.value)}><option value="all">All local relevance</option><option value="direct">Direct</option><option value="contextual">Contextual</option><option value="uncertain">Uncertain</option><option value="not_assessed">Not assessed</option></select></label>
+      <label className="evidence-filter"><select aria-label="Filter by appraisal status" value={reviewStatus} onChange={event => setReviewStatus(event.target.value)}><option value="all">All review statuses</option><option value="unreviewed">Unreviewed</option><option value="screened">Screened</option><option value="appraised">Appraised</option><option value="excluded">Excluded</option></select></label>
     </div>
-    {visible.length === 0 ? <div className="evidence-empty"><div><BookOpen size={24}/></div><h2>{records.length ? "No matching evidence" : "The evidence register is ready"}</h2><p>{records.length ? "Change the search or filters to view other records." : "No publications have been added yet."}</p><span>{records.length ? "Try a broader search." : "Source intake and critical appraisal workflows are the next steps."}</span></div> : <div className="evidence-record-list" aria-label="Evidence records">{visible.map(record => <article className="evidence-record" key={record.evidence_id}>
+    <p className="evidence-result-count" role="status">Showing {visible.length} of {records.length} evidence records</p>
+    {visible.length === 0 ? <div className="evidence-empty"><div><BookOpen size={24}/></div><h2>{records.length ? "No matching evidence" : "The evidence register is ready"}</h2><p>{records.length ? "Change the search or filters to view other records." : "No publications have been added yet."}</p><span>{records.length ? "Try a broader search or clear the active filters." : "Source intake and critical appraisal workflows are the next steps."}</span>{records.length > 0 && <button type="button" onClick={() => { setQuery(""); setType("all"); setRelevance("all"); setReviewStatus("all"); }}>Clear filters</button>}</div> : <div className="evidence-record-list" aria-label="Evidence records">{visible.map(record => <article className="evidence-record" key={record.evidence_id}>
       <div className="evidence-record-top"><span>{record.evidence_type}</span><span className={`evidence-review evidence-review--${record.review_status}`}>{record.review_status.replace("_", " ")}</span></div>
       <h3>{record.title}</h3><p className="evidence-byline">{record.authors.join(", ")}{record.publication_year ? ` · ${record.publication_year}` : ""}{record.publisher ? ` · ${record.publisher}` : ""}</p>
       <p className="evidence-finding">{record.findings_summary}</p>

@@ -400,7 +400,7 @@ function Dashboard() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return <>
-    <div className="welcome-row"><div className="welcome-copy"><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">Explore Blantyre’s urban heat evidence, population context and adaptation planning readiness.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report" : "No published report is available"}><Download size={15}/> Export report</button></div>
+    <div className="welcome-row"><div className="welcome-copy"><div className="eyebrow">URBAN CLIMATE RESEARCH <span className="eyebrow-line"/> BLANTYRE, MALAWI</div><h1>Urban heat evidence for Blantyre</h1><p className="page-subtitle">Review spatial observations, population context and adaptation options. Source, coverage and review status stay visible alongside the evidence.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report" : "No published report is available"}><Download size={15}/> Export report</button></div>
     {!screening && !screeningLoading && <div className="api-empty dashboard-api-error" role="status"><AlertCircle size={18}/><div><strong>Screening report not published</strong><span>{screeningError || "Citywide heat indicators remain withheld until the spatial coverage and review requirements pass. Available population and contextual indicators remain separate."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Refresh data status</button></div></div>}
     <div className="metric-grid" aria-busy={screeningLoading}>
       <MetricCard label="Areas with Sentinel-3 LST" value={sentinel3Loading ? "Loading…" : sentinel3LSTAreas === null ? "—" : String(sentinel3LSTAreas)} unit="1 km morning snapshots · review required" note="11 scenes · Sep–Oct 2025" icon={ThermometerSun}/>
@@ -411,12 +411,12 @@ function Dashboard() {
     <div className="dashboard-grid">
       <section className="panel map-section"><SectionHeading title="Spatial overview" detail="Explore the geography and layers behind the analysis." action={<NavLink className="text-button" to="/heat-exposure">Open map <ChevronRight size={14}/></NavLink>}/><EmptyMap/></section>
       <section className="panel readiness-section"><SectionHeading title="Data readiness" detail="Inputs required before analysis." action={<NavLink className="text-button" to="/data">View all <ChevronRight size={14}/></NavLink>}/><DataReadiness/></section>
-    </div>
-    <div className="bottom-grid">
-      <section className="panel principles-panel"><SectionHeading title="Decision principles" detail="How this platform frames adaptation decisions."/><div className="principle-grid"><div><span className="principle-icon blue"><ShieldCheck size={16}/></span><strong>Evidence first</strong><p>Every indicator links to its source and method.</p></div><div><span className="principle-icon green"><Users size={16}/></span><strong>Equity explicit</strong><p>Show who benefits and who carries the implementation burden.</p></div><div><span className="principle-icon amber"><Trees size={16}/></span><strong>Locally feasible</strong><p>Account for land, water, maintenance and delivery capacity.</p></div></div></section>
       <section className="panel activity-panel"><SectionHeading title="Analytical publication" detail="Current compiled screening state."/>
         {screening ? <div className="activity-empty"><div className="activity-icon"><FileCheck2 size={18}/></div><div><strong>Published screening report available</strong><p>{screening.area_count} planning areas · {reportStatus}. Source hashes and spatial readiness evidence are available in the analytical workspaces.</p><NavLink className="text-button" to="/wards">Review planning areas <ChevronRight size={14}/></NavLink></div></div> : <div className="activity-empty"><div className="activity-icon"><Activity size={18}/></div><div><strong>Screening publication held</strong><p>The Landsat surface-temperature analysis remains held because citywide valid-pixel coverage is insufficient. Separate Sentinel-3 observations provide coarse 1 km morning LST evidence across 26 planning areas. These snapshots do not represent daily maximum heat or personal exposure. Population, NDVI, land cover and OSM context remain separate review-required evidence.</p><NavLink className="text-button" to="/integrated-indicators">Review available indicators <ChevronRight size={14}/></NavLink></div></div>}
       </section>
+    </div>
+    <div className="bottom-grid">
+      <section className="panel principles-panel"><SectionHeading title="Decision principles" detail="How this platform frames adaptation decisions."/><div className="principle-grid"><div><span className="principle-icon blue"><ShieldCheck size={16}/></span><strong>Evidence first</strong><p>Every indicator links to its source and method.</p></div><div><span className="principle-icon green"><Users size={16}/></span><strong>Equity explicit</strong><p>Show who benefits and who carries the implementation burden.</p></div><div><span className="principle-icon amber"><Trees size={16}/></span><strong>Locally feasible</strong><p>Account for land, water, maintenance and delivery capacity.</p></div></div></section>
     </div>
   </>;
 }
@@ -493,7 +493,10 @@ function AuthControls() {
 
   if (loading) return <span className="auth-loading">Checking account…</span>;
   if (session) return <div className="auth-controls">
-    <div className="auth-account"><strong>{user?.email ?? "Signed in"}</strong><span>{isPlatformAdmin ? "Platform administrator" : roles.length ? roles.join(" · ") : "Project workspace access"}</span></div>
+    <div className="auth-identity">
+      <span className="auth-avatar" title={user?.email ?? "Signed in"} aria-hidden="true">{(user?.email?.charAt(0) ?? "U").toUpperCase()}</span>
+      <div className="auth-account"><strong title={user?.email ?? "Signed in"}>{user?.email ?? "Signed in"}</strong><span>{isPlatformAdmin ? "Platform administrator" : roles.length ? roles.join(" · ") : "Project workspace access"}</span></div>
+    </div>
     <AdminMfaControls/>
     <button type="button" className="auth-button" onClick={handleSignOut}>Sign out</button>
     {error && <span className="auth-inline-error" role="alert">{error}</span>}

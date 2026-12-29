@@ -24,6 +24,7 @@ type InvitationPage = { invitations: Invitation[]; has_more: boolean; next_befor
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
 async function responseError(response: Response, fallback: string): Promise<Error> {
+  if (response.status >= 500) return new Error(fallback);
   let message = fallback;
   try {
     const payload = await response.json();
@@ -187,9 +188,9 @@ export default function InvitationAdmin() {
       <label>Invitation validity<select value={expiry} onChange={event => setExpiry(Number(event.target.value))}><option value={24}>24 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option><option value={120}>5 days</option><option value={168}>7 days</option></select></label>
       <button type="submit" disabled={creating || !email.trim() || roles.length === 0}>{creating ? "Creating…" : "Create invitation"}</button>
     </form>
-    <div className="invitation-list-heading"><div><h2>Issued invitations</h2><p>Newest invitations appear first. Expired invitations are updated by the API when the list loads.</p></div><span>{page.invitations.length} records</span></div>
+    <div className="invitation-list-heading"><div><h2>Issued invitations</h2><p>Newest invitations appear first. Expired invitations are updated by the API when the list loads.</p></div><span>{error ? "Unavailable" : `${page.invitations.length} records`}</span></div>
     {busy && <p role="status" aria-live="polite">Loading invitations…</p>}
-    {!busy && page.invitations.length === 0 && <div className="invitation-empty">No invitations on this page.</div>}
+    {!busy && !error && page.invitations.length === 0 && <div className="invitation-empty">No invitations on this page.</div>}
     <div className="invitation-list" aria-busy={busy}>
       {page.invitations.map(invitation => <article className="invitation-card" key={invitation.invitation_id}>
         <div className="invitation-card-top"><div><strong>{invitation.email}</strong><span>{invitation.invitation_id}</span></div><span className={"invitation-status invitation-status--" + invitation.status}>{invitation.status.replaceAll("_", " ")}</span></div>
@@ -258,9 +259,9 @@ export default function InvitationAdmin() {
         ) : null}
       </article>)}
     </div>
-    <nav className="reviewer-pagination" aria-label="Invitation pages">
+    {!error && <nav className="reviewer-pagination" aria-label="Invitation pages">
       <span>{cursorStack.length + 1} · {page.invitations.length} invitations</span>
       <div><button type="button" disabled={busy || cursorStack.length === 0} onClick={() => { const previous = cursorStack[cursorStack.length - 1] ?? null; setCursorStack(current => current.slice(0, -1)); setCursor(previous); }}>Previous</button><button type="button" disabled={busy || !page.has_more || !page.next_before_created_at} onClick={() => { if (page.next_before_created_at) { const nextCursor = cursor; setCursorStack(current => nextCursor ? [...current, nextCursor] : current); setCursor(page.next_before_created_at); } }}>Next</button></div>
-    </nav>
+    </nav>}
   </section>;
 }

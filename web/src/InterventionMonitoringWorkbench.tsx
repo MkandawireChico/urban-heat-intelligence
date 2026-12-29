@@ -871,7 +871,7 @@ export default function InterventionMonitoringWorkbench() {
     {storageError && <div className="quality-error" role="status"><AlertCircle size={16}/>{storageError}</div>}
     <section className="monitoring-alerts" aria-label="Monitoring alerts and review workflow">
       <div className="monitoring-section-title"><div><h3>Monitoring alerts</h3><p>Follow-up prompts generated from saved monitoring records.</p></div><span className="monitoring-count">{alertRegisterError ? "Unavailable" : `${monitoringAlerts.length} active`}</span></div>
-      {alertRegisterError && <div className="quality-error" role="alert"><span>{alertRegisterError}</span><button type="button" onClick={() => void loadAlertRegister()} disabled={alertRegisterLoading}>{alertRegisterLoading ? "Refreshing…" : "Retry alert register"}</button></div>}
+      {alertRegisterError && <div className="quality-error" role="alert"><span>{alertRegisterError}</span><button type="button" className="button button--secondary monitoring-retry-button" onClick={() => void loadAlertRegister()} disabled={alertRegisterLoading}>{alertRegisterLoading ? "Refreshing…" : "Retry alert register"}</button></div>}
       {alertRegisterLoading && monitoringAlerts.length === 0 ? <p className="monitoring-empty" role="status" aria-live="polite">Loading monitoring alerts…</p> : alertRegisterError ? null : monitoringAlerts.length ? <div className="monitoring-alert-list">{monitoringAlerts.map(alert => {
         const review = alertReviews.find(item => item.alert_id === alert.alert_id);
         const draft = alertDrafts[alert.alert_id] ?? {disposition:"reviewed" as const, reviewer:"", notes:""};

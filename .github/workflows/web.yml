@@ -38,6 +38,14 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run browser smoke tests
         run: npx playwright test
+      - name: Upload visual review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-visual-review
+          path: web/test-results/
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Upload browser failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4

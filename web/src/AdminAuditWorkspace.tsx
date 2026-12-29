@@ -35,7 +35,12 @@ export default function AdminAuditWorkspace() {
         headers: { Authorization: "Bearer " + session.access_token },
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.detail ?? "Unable to retrieve administrator audit events.");
+      if (!response.ok) {
+        if (response.status === 401) throw new Error("Your administrator session has expired. Sign in again.");
+        if (response.status === 403) throw new Error("Administrator access and verified MFA are required for this action.");
+        if (response.status >= 500) throw new Error("The administrator audit service is temporarily unavailable. Retry in a moment.");
+        throw new Error(payload.detail ?? "Unable to retrieve administrator audit events.");
+      }
       if (!Array.isArray(payload.events) || typeof payload.verified !== "boolean") throw new Error("The audit API returned an invalid response.");
       setPage(payload as AuditPage);
       if (!payload.verified) setNotice("Integrity verification failed for this page. Treat the records as untrusted until investigated.");
@@ -76,9 +81,9 @@ export default function AdminAuditWorkspace() {
     {notice && <div className={page?.verified ? "reviewer-admin-notice" : "reviewer-admin-error"} role="status"><AlertCircle size={16}/>{notice}</div>}
     <div className="admin-audit-summary" aria-live="polite">
       <div><span>Page integrity</span><strong className={page?.verified ? "audit-verified" : "audit-unverified"}>{page ? (page.verified ? "Verified" : "Verification failed") : "Not checked"}</strong></div>
-      <div><span>Events on page</span><strong>{page?.returned ?? 0}</strong></div>
+      <div><span>Events on page</span><strong>{error ? "Unavailable" : page?.returned ?? "—"}</strong></div>
       <div><span>Chain head position</span><strong>{page?.chain_head?.last_chain_position ?? "Unavailable"}</strong></div>
-      <div><span>Page size</span><strong>{page?.limit ?? 100}</strong></div>
+      <div><span>Page size</span><strong>{error ? "Unavailable" : page?.limit ?? 100}</strong></div>
     </div>
     <div className="admin-audit-filters">
       <input aria-label="Search current audit page" placeholder="Search actor, target, action, reason or request ID" value={search} onChange={e => setSearch(e.target.value)}/>
@@ -89,9 +94,10 @@ export default function AdminAuditWorkspace() {
       {filtered.map(event => <tr key={event.event_uuid} onClick={() => setSelected(event)} tabIndex={0} aria-label={`Open audit event ${event.action} by ${event.actor_email ?? event.actor_subject}`} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setSelected(event); }}>
         <td>{new Date(event.occurred_at).toLocaleString()}</td><td>{event.actor_email ?? event.actor_subject}</td><td>{event.action}</td><td>{event.target_email ?? event.target_subject ?? "—"}</td><td><span className={"audit-outcome audit-" + event.outcome}>{event.outcome}</span></td><td>{event.chain_position}</td>
       </tr>)}
-      {!busy && filtered.length === 0 && <tr><td colSpan={6}>No events match the current page filters.</td></tr>}
+      {!busy && error && <tr><td colSpan={6}>Audit events are unavailable. Retry after the service recovers.</td></tr>}
+      {!busy && !error && filtered.length === 0 && <tr><td colSpan={6}>No events match the current page filters.</td></tr>}
     </tbody></table></div>
-    <div className="admin-audit-pagination"><span>Showing {filtered.length} of {page?.returned ?? 0} events on this page</span><div><button type="button" onClick={previousPage} disabled={busy || history.length === 0}>Newer events</button><button type="button" onClick={nextPage} disabled={busy || !page?.next_before_event_id}>Older events</button></div></div>
+    {!error && <div className="admin-audit-pagination"><span>Showing {filtered.length} of {page?.returned ?? 0} events on this page</span><div><button type="button" onClick={previousPage} disabled={busy || history.length === 0}>Newer events</button><button type="button" onClick={nextPage} disabled={busy || !page?.next_before_event_id}>Older events</button></div></div>}
     {page && <details className="admin-audit-scope"><summary>Integrity verification scope</summary><p>{page.verification_scope}</p><p>Current page events are hash-checked. Adjacent records inside this page are chain-checked. A page beginning after the first event does not prove the integrity of omitted earlier events.</p></details>}
     {selected && <div className="admin-audit-detail" role="dialog" aria-modal="true" aria-labelledby="admin-audit-detail-title"><div className="admin-audit-detail-head"><h2 id="admin-audit-detail-title">Audit event details</h2><button type="button" onClick={() => setSelected(null)}>Close</button></div>
       <dl><dt>Event UUID</dt><dd>{selected.event_uuid}</dd><dt>Actor</dt><dd>{selected.actor_email ?? selected.actor_subject}</dd><dt>Target</dt><dd>{selected.target_email ?? selected.target_subject ?? "Not recorded"}</dd><dt>Action / outcome</dt><dd>{selected.action} / {selected.outcome}</dd><dt>Reason</dt><dd>{selected.reason ?? "Not recorded"}</dd><dt>Request ID</dt><dd>{selected.request_id ?? "Not recorded"}</dd><dt>Previous hash</dt><dd>{selected.previous_event_hash ?? "Genesis event"}</dd><dt>Stored hash</dt><dd>{selected.event_hash}</dd><dt>Calculated hash</dt><dd>{selected.calculated_event_hash}</dd></dl>
