@@ -368,8 +368,9 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
   background: #c6dcf5;
 }
 .metric-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 22px rgba(30,76,126,.075);
+  transform: none;
+  background: #fbfdff;
+  box-shadow: none;
 }
 .metric-top { font-size: 10px; color: #617c9a; }
 .metric-icon { width: 32px; height: 32px; border-radius: 9px; background: #eaf3ff; }
@@ -1266,22 +1267,33 @@ input::placeholder, textarea::placeholder { color: #8298b0; opacity: 1; }
   box-shadow: none;
 }
 .metric-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
-  gap: 13px;
+  gap: 0;
   margin-bottom: 18px;
+  overflow: hidden;
+  border: 1px solid #dfe7ee;
+  border-radius: 10px;
+  background: #fff;
 }
 .metric-card {
   display: flex;
+  min-width: 0;
   min-height: 132px;
   flex-direction: column;
   justify-content: space-between;
   gap: 13px;
   padding: 17px;
+  border: 0;
+  border-right: 1px solid #e7edf3;
+  border-radius: 0;
   background: #fff;
+  box-shadow: none;
 }
+.metric-card:last-child { border-right: 0; }
 .metric-top { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
 .metric-top > span:first-child { font-size: 11px; font-weight: 700; }
-.metric-icon { display: grid; width: 34px; height: 34px; flex: none; place-items: center; border-radius: 10px; }
+.metric-icon { display: grid; width: 31px; height: 31px; flex: none; place-items: center; border-radius: 8px; }
 .metric-value { overflow-wrap: anywhere; }
 .metric-value--empty { color: #8a9db2; font-size: 19px; font-weight: 650; }
 .metric-bottom { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 9px; }
@@ -1329,12 +1341,20 @@ input::placeholder, textarea::placeholder { color: #8298b0; opacity: 1; }
   .welcome-row { align-items: flex-start; }
   .welcome-row > .button { min-height: 40px; }
   .dashboard-grid > .panel, .bottom-grid > .panel { padding: 14px; }
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric-card:nth-child(2n) { border-right: 0; }
+  .metric-card:nth-child(-n+2) { border-bottom: 1px solid #e7edf3; }
+}
+@media (max-width: 460px) {
+  .metric-grid { grid-template-columns: minmax(0, 1fr); }
+  .metric-card, .metric-card:nth-child(2n) { border-right: 0; border-bottom: 1px solid #e7edf3; }
+  .metric-card:last-child { border-bottom: 0; }
 }
 @media (max-width: 520px) {
   .welcome-row { gap: 12px; }
   .welcome-row > .button { width: 100%; justify-content: center; }
-  .metric-grid { gap: 9px; }
-  .metric-card { min-height: 120px; }
+  .metric-grid { gap: 0; }
+  .metric-card { min-height: 112px; }
   .section-heading { flex-direction: column; }
   .section-heading > a, .section-heading > .text-button { align-self: flex-start; }
   .readiness-row { align-items: flex-start; }
