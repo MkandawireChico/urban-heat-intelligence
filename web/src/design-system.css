@@ -28,6 +28,9 @@
   --uhi-shadow-sm: 0 1px 3px rgba(26, 55, 82, .035);
   --uhi-shadow-md: 0 8px 22px rgba(26, 55, 82, .07);
   font-family: "DM Sans", sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   color: var(--ink);
   background: var(--canvas);
   text-rendering: optimizeLegibility;
@@ -109,10 +112,6 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .breadcrumb strong { color: #355572; }
 .mobile-menu { color: #4d6f95; }
 .content-area { padding-top: 32px; }
-.welcome-row h1, .workspace-page h1 {
-  color: #17375f;
-  letter-spacing: -.8px;
-}
 .page-subtitle { color: #5f7387; line-height: 1.6; }
 .eyebrow { color: #6684a5; }
 .eyebrow-line { background: #a9c7e9; }
@@ -130,10 +129,6 @@ textarea:focus-visible, [tabindex]:focus-visible {
 }
 .metric-value { color: #17375f; }
 .metric-bottom { color: #5f7387; }
-.section-heading h2, .dataset-register-heading h2 {
-  color: #254767;
-  font-size:14px;
-}
 .section-heading p, .dataset-register-heading p { color: #5f7387; line-height: 1.55; }
 .button--secondary, .icon-button {
   border-color: #d8e5f2;
@@ -339,27 +334,9 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
 }
 
 /* Dashboard visual refinement */
-.welcome-row {
-  align-items: center;
-  padding: 5px 0 20px;
-  margin-bottom: 19px;
-  border-bottom: 1px solid #e4edf7;
-}
-.welcome-row h1, .workspace-page h1 {
-  font-size: clamp(25px, 2.2vw, 31px);
-  line-height: 1.18;
-  letter-spacing: -.95px;
-}
 .welcome-row .page-subtitle { max-width: 620px; font-size:13px; }
 .welcome-row > .button { flex: none; }
 .metric-grid { gap: 14px; margin-bottom: 18px; }
-.metric-card {
-  position: relative;
-  overflow: hidden;
-  min-height: 126px;
-  padding: 16px 17px 14px;
-  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
-}
 .metric-card::before { display: none; }
 .metric-card:hover {
   transform: none;
@@ -455,11 +432,6 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
 .map-toolbar { min-height: 46px; }
 .map-toolbar-title { letter-spacing: -.1px; }
 .map-toolbar .status { font-size:10px; }
-.boundary-map-canvas {
-  background-color: #f5f9fe;
-  background-image: radial-gradient(#d8e6f5 0.7px, transparent 0.7px);
-  background-size: 13px 13px;
-}
 .boundary-map-canvas svg { overflow: visible; }
 .boundary-map-legend { border-radius: 9px; padding: 9px 11px; }
 .boundary-map-legend strong { font-size:11px; }
@@ -1130,12 +1102,6 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
 
 
 /* Typography, keyboard access and shared navigation polish */
-:root {
-  font-family: "DM Sans", sans-serif;
-  font-synthesis: none;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
 body, button, input, select, textarea { font-family: "DM Sans", sans-serif; }
 h1, h2, h3, h4, .brand-copy strong, .metric-value {
   font-family: "Manrope", "DM Sans", sans-serif;
@@ -1169,6 +1135,7 @@ a { text-underline-offset: 3px; }
 .skip-link:focus { transform: translateY(0); }
 .main-area:focus { outline: none; }
 .workspace-page h1, .welcome-row h1 {
+  color: #17375f;
   font-family: "Manrope", "DM Sans", sans-serif;
   font-size: clamp(25px, 2.3vw, 33px);
   font-weight: 800;
@@ -1187,6 +1154,7 @@ a { text-underline-offset: 3px; }
   font-weight: 800;
 }
 .section-heading h2, .dataset-register-heading h2 {
+  color: #294a66;
   font-family: "Manrope", "DM Sans", sans-serif;
   font-size: 15px;
   font-weight: 800;
@@ -1236,10 +1204,12 @@ input::placeholder, textarea::placeholder { color: #5f7387; opacity: 1; }
 /* Dashboard first-screen hierarchy and service-state clarity */
 .welcome-row {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 22px;
-  margin-bottom: 22px;
+  padding: 5px 0 20px;
+  margin-bottom: 19px;
+  border-bottom: 1px solid #dfe7ee;
 }
 .welcome-copy { min-width: 0; }
 .welcome-row .eyebrow { margin-bottom: 9px; }
@@ -1275,9 +1245,12 @@ input::placeholder, textarea::placeholder { color: #5f7387; opacity: 1; }
   background: #fff;
 }
 .metric-card {
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 132px;
+  overflow: hidden;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
   flex-direction: column;
   justify-content: space-between;
   gap: 13px;
