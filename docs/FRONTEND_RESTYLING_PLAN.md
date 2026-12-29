@@ -126,12 +126,14 @@ Do not merge or deploy without explicit approval.
 - Refined scenario, equity, evidence-register, decision-record and private dataset-storage surfaces using the shared blue-grey system.
 - Added a Playwright visual-review test for dashboard desktop/mobile, heat workspace and methodology screenshots. GitHub Actions now publishes the screenshots as a short-lived artifact.
 - Updated route assertions and browser metadata.
+- Moved analytical publication into the dashboard's right-hand stack beside data readiness; decision principles now use the full-width row below.
+- Kept the dashboard eyebrow on one line at mobile widths.
 
 Verification:
-- The Web application workflow completed successfully on commit `73cd0fa8`: TypeScript check, production build and Playwright smoke suite passed.
-- The mobile drawer position/width assertions passed before a later screenshot-route assertion failed on a protected page.
-- The protected-page screenshot was removed from the anonymous visual suite. Current public-route assertions were corrected to match the focused workspace composition.
-- The latest Web workflow on commit `6269b9fd` has passed TypeScript and production build; Playwright is still running.
+- The complete Web workflow passed on commit `2a1d966f`: TypeScript check, production build, Playwright smoke suite and visual screenshot capture.
+- The mobile navigation drawer passed its open-state, position, width and horizontal-overflow assertions.
+- The public visual suite covers dashboard desktop/mobile, mobile navigation, heat, population, planning-area profiles, integrated indicators, evidence, data sources and methodology. Protected planning and administrator pages remain outside this anonymous screenshot suite.
+- The latest dashboard composition change on commit `17197895` passed TypeScript and production build; Playwright and Python checks are running again.
 - The current live preview remains blocked by Vercel's daily deployment limit. No new production deployment has been claimed.
 
 
