@@ -187,8 +187,12 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
   await expect(page.getByRole("button", { name: "Set up MFA" })).toBeVisible();
   await page.getByRole("button", { name: "Set up MFA" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  const dialogWidth = await page.locator(".admin-mfa-dialog").evaluate(element => element.getBoundingClientRect().width);
-  expect(dialogWidth).toBeGreaterThanOrEqual(343);
+  const dialogBounds = await page.locator(".admin-mfa-dialog").evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return { width: rect.width, top: rect.top };
+  });
+  expect(dialogBounds.width).toBeGreaterThanOrEqual(343);
+  expect(dialogBounds.top).toBeGreaterThan(50);
   await expect(page.getByAltText("Authenticator setup QR code")).toBeVisible();
   await expect(page.locator(".admin-mfa-secret")).toHaveText("JBSWY3DPEHPK3PXP");
   await expect(page.getByLabel("Authenticator code")).toBeVisible();
