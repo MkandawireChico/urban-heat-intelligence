@@ -147,6 +147,7 @@ Do not merge or deploy without explicit approval.
 - Added a browser regression check for the population service-unavailable state and ensured the export action stays hidden when the dataset has not loaded.
 - Strengthened source-register URL validation to accept HTTPS links only and added an interpretation note distinguishing workflow verification from scientific fitness. Added a browser assertion for the disclosure.
 - Expanded evidence search across source identifiers, methods, geography, climate context, scope and linked decisions. Added an appraisal-status filter, visible result count and a clear-filters action for empty search results.
+- Corrected the population and evidence browser checks to target their actual semantic strong-text labels rather than assuming those labels are heading elements. Latest browser and Python workflows are running on commit `3fc7e8d8`.
 - Reviewed the authenticated monitoring and decision screenshots after the changes. Monitoring retry controls and CSV selection now use the shared control system, and the Decision register empty state no longer shows stray characters.
 
 Verification:
