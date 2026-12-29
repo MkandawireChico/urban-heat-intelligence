@@ -3555,7 +3555,44 @@ def data_readiness() -> ReadinessResponse:
     items: list[ReadinessItem] = []
     for record in records:
         label, note = readiness_label(record.status)
-        if record.dataset_id == "sentinel3-slstr-lst":
+        if record.dataset_id == "landsat-collection-2-level-2":
+            label = "Assessed · held"
+            note = (
+                "Landsat screening is held: 362 post-QA cells (0.1378%) from 262,667 study-grid "
+                "cells, below the user-stated 0.990% coverage target. No common valid cells "
+                "remain across all five scenes."
+            )
+        elif record.dataset_id == "sentinel-2-level-2a":
+            label = "Downloaded · review required"
+            note = (
+                "Four NDVI summaries are registered. September and October are in the current "
+                "26-area integrated join; November summaries are not integrated. All require review."
+            )
+        elif record.dataset_id == "worldpop-population":
+            label = "Downloaded · review required"
+            note = (
+                "2024 R2025A v1 alpha population estimates were technically validated. The "
+                "26-area summary remains review_required and uses provisional geography."
+            )
+        elif record.dataset_id == "openstreetmap-malawi":
+            label = "Downloaded · review required"
+            note = (
+                "A dated 2026-12-26 snapshot supports 26-area indicators and a simplified optional "
+                "overlay. Completeness and positional accuracy are unknown."
+            )
+        elif record.dataset_id == "esa-worldcover-2021":
+            label = "Downloaded · review required"
+            note = (
+                "The 2021 v200 summary reports full classified-pixel support, not local thematic "
+                "accuracy. Independent reference validation is pending."
+            )
+        elif record.dataset_id == "world-bank-malawi-city-extents":
+            label = "Downloaded · review required"
+            note = (
+                "The 2018 source contains 26 structurally inspected polygons. Legal authority, "
+                "currency and an NSO ward crosswalk are not established."
+            )
+        elif record.dataset_id == "sentinel3-slstr-lst":
             label = "Assessed · review required"
             note = "Eleven daytime scenes provide approximately 1 km morning LST observations across 26 planning areas; independent review is pending."
         items.append(
