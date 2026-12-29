@@ -498,52 +498,6 @@
       "crs": "EPSG:4326",
       "intended_use": "Historical land-cover comparison only",
       "notes": "Metadata describes a Sentinel-2 global land-cover-derived layer. Exact source product/version, classification schema, local validation and licence not verified."
-    },
-    {
-      "dataset_id": "sentinel3-slstr-lst",
-      "provider": "Copernicus Sentinel-3 SLSTR; accessed via Microsoft Planetary Computer STAC",
-      "source_catalogue_url": "https://sentinels.copernicus.eu/web/sentinel/missions/sentinel-3",
-      "stac_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
-      "stac_collection": "sentinel-3-slstr-lst-l2-netcdf",
-      "processing_baseline": "SL__LST.004.08.00",
-      "licence": "Copernicus Sentinel data policy",
-      "acquisition_window_utc": "2025-09-01 through 2025-11-30",
-      "selected_scene_count": 11,
-      "observed_acquisition_period": "2025-09-01 through 2025-10-29",
-      "nominal_resolution_meters": 1000,
-      "scene_cloud_metadata_percent_range": [
-        4.64,
-        14.99
-      ],
-      "local_overpass_time": "approximately 09:00 to 09:40 Malawi local time",
-      "quality_screening": {
-        "maximum_lst_uncertainty_kelvin": 2,
-        "exception_flag": 0,
-        "requires_land_and_daytime_confidence": true,
-        "cloud_flags_excluded": true,
-        "excluded_confidence_bits": [
-          8,
-          9,
-          11,
-          12,
-          13,
-          14,
-          15
-        ]
-      },
-      "summary_result": {
-        "valid_pixel_observations": 1402,
-        "planning_areas_with_valid_observations": 26,
-        "minimum_valid_scenes_per_area": 7,
-        "maximum_valid_scenes_per_area": 11,
-        "status": "review_required"
-      },
-      "published_artifacts": [
-        "web/public/data/sentinel3_slstr_lst_2025_planning_areas.json",
-        "web/public/data/sentinel3_slstr_lst_2025_planning_areas.csv"
-      ],
-      "discovery_status": "eleven_daytime_scenes_processed_and_area_summaries_published_review_required",
-      "notes": "Eleven daytime Sentinel-3 SLSTR Level-2 LST observations were processed for Blantyre. The output contains 1,402 quality-filtered pixel observations and valid summaries for all 26 provisional planning areas, with 7 to 11 valid scenes per area. This is coarse approximately 1 km morning surface-temperature context only, not a neighbourhood-scale 30 m layer, daily maximum heat, air temperature, indoor temperature, personal exposure or clinical risk. The output remains review_required and does not replace the held Landsat analysis."
     }
   ]
 }
