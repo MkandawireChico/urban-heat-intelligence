@@ -151,7 +151,7 @@ export default function DatasetRegister() {
     </div>
     {loading && <div className="dataset-state">Loading the source register…</div>}
     {failed && <div className="dataset-state dataset-state--error"><AlertCircle size={16}/><span>Data service unavailable. The register was not loaded.</span><button type="button" onClick={() => setRetryKey(value => value + 1)}><RefreshCw size={14}/> Retry source register</button></div>}
-    {!loading && !failed && filtered.length === 0 && <div className="dataset-state">{records.length === 0 ? "No datasets are registered yet." : "No sources match the current search and status filter."}</div>}
+    {!loading && !failed && filtered.length === 0 && <div className="dataset-state dataset-state--empty">{records.length === 0 ? "No datasets are registered yet." : <><span>No sources match the current search and status filter.</span><button type="button" onClick={() => { setQuery(""); setStatus("all"); }}>Clear filters</button></>}</div>}
     {!loading && !failed && filtered.length > 0 && <div className="dataset-list">
       {filtered.map(record => <article className="dataset-card" key={record.dataset_id}>
         <div className="dataset-card-top"><div><span className="dataset-provider">{record.provider}</span><h3>{record.title}</h3></div><span className={`status status--${statusClass[record.status]}`}><span className="status-dot"/>{statusLabels[record.status]}</span></div>
