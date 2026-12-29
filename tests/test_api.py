@@ -297,11 +297,9 @@ def test_readiness_does_not_call_downloaded_data_verified() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["total_sources"] == len(payload["items"])
-    assert any(
-        item["status"] == "downloaded"
-        and item["readiness_label"] == "Downloaded · validation pending"
-        for item in payload["items"]
-    )
+    downloaded_items = [item for item in payload["items"] if item["status"] == "downloaded"]
+    assert downloaded_items
+    assert all("verified" not in item["readiness_label"].lower() for item in downloaded_items)
 
 
 def test_sentinel3_slstr_is_registered_as_review_required_evidence() -> None:
@@ -333,8 +331,9 @@ def test_sentinel3_slstr_is_registered_as_review_required_evidence() -> None:
     assert record["source_version"] == "SL__LST.004.08.00"
     assert record["artifact_reference"] == "web/public/data/sentinel3_slstr_lst_2025_planning_areas.json"
     assert record["validation_status"] == "not_started"
+    assert record["acquired_at"] is not None
     assert record["source_sha256"] is None
-    assert "acquired_at" in record["missing_fields"]
+    assert "acquired_at" not in record["missing_fields"]
     assert "source_sha256" in record["missing_fields"]
 
 
