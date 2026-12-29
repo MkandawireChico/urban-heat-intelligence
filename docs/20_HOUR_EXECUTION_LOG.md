@@ -1039,3 +1039,17 @@ Status: Latest preview deployment blocked by Vercel account limit; no deployment
 
 User action required:
 - Resolve the Vercel deployment quota/billing limit, or wait for the reported 24-hour reset, before requesting the latest preview and production promotion.
+
+
+## Entry 039. Verify the data-intake storage warning in a browser
+
+Status: Passed
+
+- Added a Playwright scenario with an authenticated reviewer session.
+- Mocked the Render response for both raster/tabular and GeoJSON intake routes as HTTP 503 with code `durable_artifact_storage_unavailable`.
+- Verified that both upload forms disappear and the user sees the durable-storage explanation.
+- The browser test also confirms the components use the authenticated session before requesting the intake register.
+- Latest web workflow run 52540107943: TypeScript passed, production build passed and all 8 Playwright tests passed.
+- Latest Python workflow run 52540107906: 930 tests passed, Ruff passed and mypy passed.
+
+This verifies the user-facing fail-closed state. It does not enable file uploads on Render; those remain disabled until durable object storage and review history are implemented.
