@@ -850,3 +850,17 @@ Remaining uncertainty:
 Evidence:
 - Workflow run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52535754732
 - Live database health response: `status=ok, database=connected, schema=uhi`.
+
+
+## Entry 033. Remove excess runtime-role privileges
+
+Status: Applied and verified in Supabase production
+
+- The Supabase role audit found `uhi_app` had `TRUNCATE`, `REFERENCES` and `TRIGGER` privileges on `uhi.dataset_registry`.
+- The application code uses SELECT, INSERT, UPDATE and DELETE for this registry. It does not require the three excess privileges.
+- Applied migration `revoke_excess_uhi_app_dataset_registry_privileges` to the production Supabase project.
+- Supabase migration history now records version `20261229135824`.
+- A follow-up privilege query confirms `uhi_app` now has only DELETE, INSERT, SELECT and UPDATE on `uhi.dataset_registry`.
+- Row-level security remains enabled. The role still does not have superuser, role-creation, database-creation or RLS-bypass privileges.
+
+No application records or dataset records were modified.
