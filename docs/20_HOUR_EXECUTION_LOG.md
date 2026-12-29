@@ -1024,3 +1024,18 @@ Release decision:
 - Keep data-intake and monitoring evidence uploads disabled on Render until their file bytes and review history use durable object storage.
 - Do not label these workflows operational or accept real files through the local-filesystem path.
 - The branch is ready for a fresh Vercel preview and final release review. Render and Vercel production have not yet been updated from this branch.
+
+
+## Entry 038. Record Vercel deployment quota blocker
+
+Status: Latest preview deployment blocked by Vercel account limit; no deployment created
+
+- Requested a fresh Vercel preview from delivery branch commit `c590b3c955bda0c2df738ef66cf2b24e82aa22ed`.
+- Vercel rejected the deployment with HTTP 402, resource `api-deployments-free-per-day`, reporting more than 100 deployments in the current 24-hour window and `retryAfter=86400`.
+- No deployment was created and no project settings or billing configuration were changed.
+- The last ready preview remains commit `fe844dc1`, which predates the latest storage and data-intake UI changes.
+- The Vercel deployment API must not be retried until the limit resets or the project owner resolves the account limit.
+- Production Render and Vercel remain on their existing baseline branches. The delivery PR remains draft and unmerged.
+
+User action required:
+- Resolve the Vercel deployment quota/billing limit, or wait for the reported 24-hour reset, before requesting the latest preview and production promotion.
