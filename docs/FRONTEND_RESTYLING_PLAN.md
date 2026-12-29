@@ -38,8 +38,8 @@ The application already includes:
 - The shared design system is extensive and contains repeated refinement sections. Changes should consolidate existing rules where practical rather than adding endless override layers.
 - The legacy stylesheet contains the component-specific styles for many analytical and governance workspaces. Preserve these behaviours while refining the shared visual language.
 - The application has meaningful route coverage and existing responsive layouts. Preserve the route map, authorization guards and mobile drawer.
-- The live preview was not accessible during the source review. Current visual findings are source-based, not browser-confirmed.
-- GitHub Actions has run the TypeScript check, production build and Playwright browser suite. The latest visual-review assertions are being re-run after the final test corrections; no local machine build has been run.
+- A Vercel preview is available for commit `c6867107`, whose parent contains the account-shell changes at `637a2fbb`. The current branch has advanced beyond this preview; confirm a fresh deployment before treating the latest UI as live.
+- GitHub Actions is the verification environment for this pass. The current branch has passed TypeScript, production build, Playwright visual checks and Python checks.
 - Vercel reported its daily deployment limit on 2026-12-29. Do not claim a new preview is live until a deployment succeeds.
 
 ## Work sequence
@@ -131,13 +131,17 @@ Do not merge or deploy without explicit approval.
 - Kept the dashboard eyebrow on one line at mobile widths.
 - Refined the signed-in account treatment with a restrained initial avatar, bounded email identity, role metadata and compact mobile controls; improved footer spacing and metadata hierarchy.
 - Reviewed desktop and 375px dashboard captures. The dashboard hierarchy and responsive metric layout are clear; the spatial map retains a truthful service-unavailable state rather than substituting sample geography.
+- Added authenticated Adaptation workspace captures at desktop and 375px mobile. The signed-in identity is legible on desktop; mobile reduces the identity to an initial avatar with the email available as its title, keeping the header compact.
+- Added a visible instruction above the feasibility manifest to identify its IDs as starter placeholders and require site-boundary confirmation and evidence before submission.
 
 Verification:
 - The complete Web workflow passed on commit `2a1d966f`: TypeScript check, production build, Playwright smoke suite and visual screenshot capture.
 - The mobile navigation drawer passed its open-state, position, width and horizontal-overflow assertions.
 - The public visual suite covers dashboard desktop/mobile, mobile navigation, heat, population, planning-area profiles, integrated indicators, evidence, data sources and methodology. Protected planning and administrator pages remain outside this anonymous screenshot suite.
-- The latest account-control and footer refinement on commit `637a2fbb` passed TypeScript, production build and Playwright visual smoke tests; Python checks also passed.
-- The current live preview remains blocked by Vercel's daily deployment limit. No new production deployment has been claimed.
+- The account-control and footer refinement on commit `637a2fbb` passed TypeScript, production build and Playwright visual smoke tests; Python checks also passed.
+- Added authenticated desktop/mobile screenshot coverage for the signed-in account and Adaptation workspace. Both viewport checks passed on commit `3d857890`.
+- Clarified the feasibility JSON editor's starter-template values and restyled the editor for legibility. The current branch commit `e4bc8cfc` passed TypeScript, production build, Playwright visual checks and Python checks.
+- Vercel preview `https://urban-heat-intelligence-git-f-967413-chico-mkandawires-projects.vercel.app` is READY for commit `c6867107`. The latest branch commit `e4bc8cfc` is newer and has not yet been confirmed on a fresh preview.
 
 
 ## Visual review notes (2026-12-29)
