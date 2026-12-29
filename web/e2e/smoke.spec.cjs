@@ -88,7 +88,7 @@ test("the optional OSM geometry overlay is not requested on initial heat-page lo
 });
 
 
-test("platform administrators receive a TOTP enrollment prompt when no verified factor exists", async ({ page }) => {
+test("platform administrators receive a TOTP enrollment prompt when no verified factor exists", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const now = Math.floor(Date.now() / 1000);
   const userId = "11111111-1111-4111-8111-111111111111";
@@ -192,6 +192,10 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
   await expect(page.getByLabel("Authenticator code")).toBeVisible();
   const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(hasHorizontalOverflow).toBe(false);
+  await page.screenshot({ path: testInfo.outputPath("visual-review-mfa-mobile.png"), fullPage: true });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: testInfo.outputPath("visual-review-mfa-desktop.png"), fullPage: true });
 });
 
 test("OSM road overlay loads only after the user selects it", async ({ page }) => {
