@@ -244,6 +244,10 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
     if (path === "/admin/audit") {
       await expect(page.getByText("No events match the current page filters.")).toHaveCount(0);
     }
+    if (path === "/admin/invitations") {
+      await expect(page.getByText("No invitations on this page.")).toHaveCount(0);
+      await expect(page.getByText("Unavailable")).toBeVisible();
+    }
     if (path === "/admin/governance") {
       await expect(page.getByText("No succession requests recorded.")).toHaveCount(0);
       await expect(page.getByText("No recovery requests recorded.")).toHaveCount(0);
