@@ -317,6 +317,14 @@ def test_sentinel3_slstr_is_registered_as_review_required_evidence() -> None:
     assert readiness_item["readiness_label"] == "Assessed · review required"
     assert readiness.json()["total_sources"] == 12
     assert readiness.json()["assessed_sources"] == 3
+    readiness_by_id = {item["dataset_id"]: item for item in readiness.json()["items"]}
+    assert readiness_by_id["landsat-collection-2-level-2"]["readiness_label"] == "Assessed · held"
+    assert "0.1378%" in readiness_by_id["landsat-collection-2-level-2"]["note"]
+    assert readiness_by_id["sentinel-2-level-2a"]["readiness_label"] == "Downloaded · review required"
+    assert "November summaries are not integrated" in readiness_by_id["sentinel-2-level-2a"]["note"]
+    assert readiness_by_id["worldpop-population"]["readiness_label"] == "Downloaded · review required"
+    assert readiness_by_id["openstreetmap-malawi"]["readiness_label"] == "Downloaded · review required"
+    assert readiness_by_id["esa-worldcover-2021"]["readiness_label"] == "Downloaded · review required"
 
     provenance = client.get("/api/v1/source-provenance")
     assert provenance.status_code == 200
