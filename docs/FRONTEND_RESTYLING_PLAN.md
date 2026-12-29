@@ -84,7 +84,7 @@ The application already includes:
 
 ### 6. Quality and release checks
 - [x] TypeScript check and production build (latest run passed).
-- [x] Playwright smoke tests (latest run in progress after account-control refinement).
+- [x] Playwright smoke tests (latest run passed).
 - [ ] Route-by-route browser review.
 - [ ] Check 375px, 768px and 1440px layouts for horizontal overflow on the latest branch commit.
 - [ ] Keyboard navigation and visible focus review.
@@ -136,7 +136,7 @@ Verification:
 - The complete Web workflow passed on commit `2a1d966f`: TypeScript check, production build, Playwright smoke suite and visual screenshot capture.
 - The mobile navigation drawer passed its open-state, position, width and horizontal-overflow assertions.
 - The public visual suite covers dashboard desktop/mobile, mobile navigation, heat, population, planning-area profiles, integrated indicators, evidence, data sources and methodology. Protected planning and administrator pages remain outside this anonymous screenshot suite.
-- The latest dashboard composition change on commit `17197895` passed TypeScript and production build; Playwright and Python checks are running again.
+- The latest account-control and footer refinement on commit `637a2fbb` passed TypeScript, production build and Playwright visual smoke tests; Python checks also passed.
 - The current live preview remains blocked by Vercel's daily deployment limit. No new production deployment has been claimed.
 
 
