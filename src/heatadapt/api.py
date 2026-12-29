@@ -4124,7 +4124,7 @@ def _supabase_admin_request(
 
 
 def _admin_mfa_status(authorization: str | None) -> dict[str, Any]:
-    """Read AAL from an Auth-validated JWT and verified factors from Auth REST."""
+    """Read AAL from an Auth-validated JWT and verified factors from Auth Admin API."""
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="A Supabase Bearer session is required")
     token = authorization[7:].strip()
@@ -4149,48 +4149,23 @@ def _admin_mfa_status(authorization: str | None) -> dict[str, Any]:
     aal = claims.get("aal", "aal1")
     if aal not in {"aal1", "aal2"}:
         raise HTTPException(status_code=401, detail="Supabase session assurance claim is invalid")
-
-    project_url = os.getenv(
-        "HEATADAPT_SUPABASE_URL", "https://vkpurosmomfwuegsjfsz.supabase.co"
-    ).rstrip("/")
-    publishable_key = os.getenv(
-        "HEATADAPT_SUPABASE_PUBLISHABLE_KEY",
-        "sb_publishable_RGf6r7Qi3KQmki0VkCjHfA_wA56RYbw",
-    )
-    parsed = urlparse(project_url)
-    if (
-        parsed.scheme != "https"
-        or not parsed.netloc
-        or not publishable_key.startswith("sb_publishable_")
-    ):
-        raise HTTPException(status_code=503, detail="Supabase MFA verification is not configured")
-    request = Request(
-        f"{project_url}/rest/v1/auth/factors",
-        headers={
-            "apikey": publishable_key,
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/json",
-        },
-        method="GET",
-    )
+    user_id = claims.get("sub")
     try:
-        with urlopen(request, timeout=8) as response:
-            factor_payload = json.loads(response.read().decode("utf-8"))
-    except HTTPError as error:
-        if error.code in {400, 401, 403}:
-            raise HTTPException(
-                status_code=401,
-                detail="Supabase MFA factor state could not be verified for this session",
-            ) from error
+        user_id = str(uuid.UUID(user_id))
+    except (ValueError, TypeError, AttributeError) as error:
         raise HTTPException(
-            status_code=503, detail="Supabase MFA verification is unavailable"
-        ) from error
-    except (URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise HTTPException(
-            status_code=503, detail="Supabase MFA verification is temporarily unavailable"
+            status_code=401, detail="Supabase access token subject is invalid"
         ) from error
 
-    factors = factor_payload.get("factors") if isinstance(factor_payload, dict) else factor_payload
+    # Use the Auth Admin endpoint with the server-only service-role key.
+    # The user-scoped REST path can be unavailable when the auth schema is
+    # not exposed through PostgREST, even though Auth itself is healthy.
+    factor_payload = _supabase_admin_request("GET", f"users/{user_id}/factors")
+    factors = (
+        factor_payload.get("factors")
+        if isinstance(factor_payload, dict)
+        else factor_payload
+    )
     if not isinstance(factors, list):
         raise HTTPException(
             status_code=503, detail="Supabase returned an invalid MFA factor response"
@@ -4209,7 +4184,6 @@ def _admin_mfa_status(authorization: str | None) -> dict[str, Any]:
         "verified_factor_types": sorted({factor["factor_type"] for factor in verified}),
         "factor_count": len(verified),
     }
-
 
 def _require_admin_mfa(authorization: str | None) -> dict[str, Any]:
     """Fail closed unless the current platform-admin session has verified MFA."""
