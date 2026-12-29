@@ -144,7 +144,7 @@ export default function ReviewerAccessAdmin() {
     {notice && <div className="reviewer-admin-success" role="status">{notice}</div>}
     <label className="reviewer-admin-search">Filter accounts<input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by email or account ID"/></label>
     {busy && <p role="status" aria-live="polite">Loading accounts and role audit…</p>}
-    {!busy && filtered.length === 0 && <p>No accounts on this page match the filter.</p>}
+    {!busy && !error && filtered.length === 0 && <p>No accounts on this page match the filter.</p>}
     <div className="reviewer-account-list" aria-busy={busy}>
       {filtered.map(account => <article className="reviewer-account-card" key={account.user_id}>
         <div className="reviewer-account-head"><UserRoundCog size={19}/><div><strong>{account.email ?? "No email address"}</strong><span>{account.user_id}</span></div><span className={account.disabled ? "reviewer-state reviewer-state--disabled" : "reviewer-state"}>{account.disabled ? "Suspended" : "Account listed"}</span></div>
