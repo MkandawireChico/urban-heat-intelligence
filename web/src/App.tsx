@@ -493,7 +493,10 @@ function AuthControls() {
 
   if (loading) return <span className="auth-loading">Checking account…</span>;
   if (session) return <div className="auth-controls">
-    <div className="auth-account"><strong>{user?.email ?? "Signed in"}</strong><span>{isPlatformAdmin ? "Platform administrator" : roles.length ? roles.join(" · ") : "Project workspace access"}</span></div>
+    <div className="auth-identity">
+      <span className="auth-avatar" aria-hidden="true">{(user?.email?.charAt(0) ?? "U").toUpperCase()}</span>
+      <div className="auth-account"><strong title={user?.email ?? "Signed in"}>{user?.email ?? "Signed in"}</strong><span>{isPlatformAdmin ? "Platform administrator" : roles.length ? roles.join(" · ") : "Project workspace access"}</span></div>
+    </div>
     <AdminMfaControls/>
     <button type="button" className="auth-button" onClick={handleSignOut}>Sign out</button>
     {error && <span className="auth-inline-error" role="alert">{error}</span>}
