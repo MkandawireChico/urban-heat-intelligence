@@ -738,3 +738,35 @@ Required corrective work:
 4. Store attachment metadata and append-only evidence events in PostgreSQL, with transactional registration and deletion rules.
 5. Add tests for persistence-off production mode, storage unavailability, upload/read checksum integrity and restart durability.
 6. Run these tests in an isolated test environment before enabling operational writes.
+
+
+## Entry 028. Close the first persistence guard test cycle
+
+Status: Guard implementation committed; corrected stale assertions; final CI rerun queued
+
+Production storage correction:
+- Added `_production_storage_block` to the authenticated planning API middleware.
+- On Render, decision and monitoring workspace endpoints now return HTTP 503 when PostgreSQL persistence is not enabled. This prevents reads and writes from silently falling back to application-local SQLite.
+- On Render, monitoring evidence listing, integrity and download endpoints return HTTP 503 until durable object storage is implemented. This is necessary because attachment metadata and bytes currently live in local SQLite and the local filesystem.
+- Local development keeps the existing SQLite demo path.
+- The guard runs only after the request has passed Supabase session validation. It does not weaken authentication.
+- Added direct tests for Render/local mode and integration tests asserting the actual middleware returns the expected 503 response.
+
+CI evidence and corrections:
+- Run 52533927815 on intermediate commit `605efac` failed during data provisioning because that intermediate commit temporarily changed `data/catalogue.json` without updating its checksum manifest.
+- Commit `93c6ae1` restored the repository catalogue to the checksum-pinned manifest version. The next run, 52534018349, passed data provisioning.
+- That run then reported 920 passed and two stale test expectations: readiness source count expected 12 but the actual expanded registry contained 13; unrecognized provenance count expected 9 but the actual register contained 10.
+- Updated those assertions to 13 and 10 in `tests/test_api.py`. No production data or thresholds were changed.
+- The persistence guard tests passed in the 922-test run before those two stale assertions failed.
+
+Latest candidate:
+- Branch head at this entry: `1ce1c88e1e426db1bf74f4416577c76e1c4431b7`.
+- Python checks run 52534455977: queued; no conclusion yet.
+- Web application run 52534455913: queued; no conclusion yet.
+- Vercel preview for commit `edf94aa` is queued. Earlier frontend build and 5/5 Playwright checks passed on the prior verified candidate.
+- Render production remains on `redesign/blue-interface-foundation`. No backend production deployment was triggered.
+
+Next:
+1. Wait for the latest Python workflow to complete. Resolve any test, Ruff or mypy failures.
+2. Wait for the latest web workflow and preview deployment.
+3. Keep the Render production branch unchanged until the new backend guard and full API smoke are verified.
