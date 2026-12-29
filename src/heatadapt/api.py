@@ -4177,12 +4177,28 @@ def _admin_mfa_status(authorization: str | None) -> dict[str, Any]:
         and factor.get("status") == "verified"
         and factor.get("factor_type") in {"totp", "phone"}
     ]
+    # Return only the identifiers and display metadata needed to recover an
+    # incomplete enrollment in the browser. Never expose factor secrets.
+    unverified = [
+        {
+            "id": factor["id"],
+            "factor_type": factor["factor_type"],
+            "friendly_name": factor.get("friendly_name"),
+        }
+        for factor in factors
+        if isinstance(factor, dict)
+        and factor.get("status") == "unverified"
+        and factor.get("factor_type") in {"totp", "phone"}
+        and isinstance(factor.get("id"), str)
+        and factor["id"]
+    ]
     return {
         "aal": aal,
         "aal2_verified": aal == "aal2",
         "has_verified_factor": bool(verified),
         "verified_factor_types": sorted({factor["factor_type"] for factor in verified}),
         "factor_count": len(verified),
+        "unverified_factors": unverified,
     }
 
 def _require_admin_mfa(authorization: str | None) -> dict[str, Any]:
