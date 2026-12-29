@@ -584,7 +584,7 @@ test("captures the authenticated account shell and adaptation workspace", async 
   ];
   for (const [path, heading, filename] of planningPages) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await expect(page.locator("h1")).toHaveText(heading);
     await expect(page.locator(".auth-avatar")).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(filename), fullPage: true });
   }
