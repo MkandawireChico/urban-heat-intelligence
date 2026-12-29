@@ -177,7 +177,7 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .readiness-copy strong, .activity-empty strong { color: #3c5a79; }
 .readiness-copy span, .readiness-count, .activity-empty p { color: #8197af; }
 .progress-track { background: #eaf0f7; }
-.progress-track span { background: linear-gradient(90deg,#347bd5,#5aa5df); }
+.progress-track span { background: #4d83ad; }
 .principle-icon.blue { background: #eaf3ff; color: #3477c7; }
 .scientific-note { color: #758ba4; }
 .app-footer { background: #fff; border-top-color: #dfe9f4; color: #8297af; }
@@ -1419,9 +1419,7 @@ input::placeholder, textarea::placeholder { color: #8298b0; opacity: 1; }
   place-items: center;
   min-height: 300px;
   padding: 8px;
-  background:
-    radial-gradient(ellipse at 50% 45%,rgba(222,237,252,.5),transparent 68%),
-    #f7faff;
+  background: #f4f8fb;
 }
 .boundary-map-canvas > svg { display: block; width: 100%; height: auto; max-height: 510px; }
 .boundary-map-legend {
