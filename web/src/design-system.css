@@ -42,10 +42,10 @@ textarea:focus-visible, [tabindex]:focus-visible {
 }
 .app-shell { background: var(--canvas); }
 .sidebar {
-  background: #fff;
+  background: #fbfcfe;
   color: #48627f;
-  border-right: 1px solid #dce8f5;
-  box-shadow: 4px 0 18px rgba(34, 78, 126, .035);
+  border-right: 1px solid #e0e7ef;
+  box-shadow: 2px 0 10px rgba(28, 57, 84, .025);
   padding: 22px 15px 14px;
 }
 .brand { margin-bottom: 24px; }
@@ -58,8 +58,8 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .brand-copy span { color: #7892b0; }
 .sidebar-close { color: #617b98; }
 .city-switcher {
-  background: #f1f7ff;
-  border: 1px solid #dceafd;
+  background: #f1f5f9;
+  border: 1px solid #e1e8ef;
   border-radius: 11px;
 }
 .city-avatar { background: #dcecff; color: #245b98; }
@@ -78,9 +78,9 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .nav-link svg { color: #7894b4; }
 .nav-link:hover { background: #f1f6fd; color: #245b98; }
 .nav-link--active {
-  background: #e8f2ff;
-  color: #1f5fae;
-  box-shadow: inset 3px 0 #347bd5;
+  background: #e7f0f7;
+  color: #245b87;
+  box-shadow: inset 2px 0 #477fae;
   font-weight: 700;
 }
 .nav-link--active svg { color: #2468c9; }
@@ -100,9 +100,9 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .profile-row span, .profile-row > svg { color: #8298b1; }
 .main-area { background: var(--canvas); }
 .topbar {
-  background: rgba(255,255,255,.96);
-  border-bottom-color: #dfe9f4;
-  box-shadow: 0 2px 10px rgba(34, 78, 126, .025);
+  background: rgba(255,255,255,.98);
+  border-bottom-color: #e1e8ef;
+  box-shadow: none;
   backdrop-filter: blur(12px);
 }
 .breadcrumb { color: #8499b1; }
@@ -117,16 +117,16 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .eyebrow { color: #6684a5; }
 .eyebrow-line { background: #a9c7e9; }
 .metric-card, .panel {
-  border: 1px solid #dfe9f4;
+  border: 1px solid #dfe7ee;
   border-radius: var(--uhi-radius-md);
-  box-shadow: var(--uhi-shadow-sm);
+  box-shadow: 0 1px 3px rgba(26,55,82,.035);
 }
 .metric-card { padding: 17px 18px 15px; }
 .metric-card:hover, .panel:hover { border-color: #d3e3f4; }
 .metric-top { color: #58728f; }
 .metric-icon, .page-icon, .large-empty-icon {
-  background: #eaf3ff;
-  color: #3477c7;
+  background: #eaf2f8;
+  color: #3f789f;
 }
 .metric-value { color: #17375f; }
 .metric-bottom { color: #7189a4; }
@@ -2444,49 +2444,4 @@ body { font-size: 14px; line-height: 1.55; }
   .auth-mfa-ready {
     font-size: 8px;
   }
-}
-
-/* Refined product shell: quiet surfaces, deliberate hierarchy, accessible controls. */
-.sidebar {
-  background: #fbfcfe;
-  border-right-color: #e0e7ef;
-  box-shadow: 2px 0 10px rgba(28, 57, 84, .025);
-}
-.brand { margin-bottom: 27px; }
-.brand-mark { width: 35px; height: 35px; }
-.brand-copy strong { color: #1d3b56; letter-spacing: -.35px; }
-.city-switcher { background: #f1f5f9; border-color: #e1e8ef; }
-.nav-label { color: #91a0ae; }
-.nav-link { color: #5f7488; border-radius: 7px; }
-.nav-link svg { color: #8296a8; }
-.nav-link:hover { background: #edf3f8; color: #285d89; }
-.nav-link--active { background: #e7f0f7; color: #245b87; box-shadow: inset 2px 0 #477fae; }
-.nav-link--active svg { color: #2f6fae; }
-.support-card { background: #f0f5f9; border-color: #dce6ef; box-shadow: none; }
-.support-icon { background: #e0ebf4; color: #356b98; }
-.topbar { min-height: 64px; box-shadow: none; border-bottom-color: #e1e8ef; }
-.content-area { max-width: 1500px; }
-.welcome-row h1, .workspace-page h1 { color: #1c3a55; }
-.page-subtitle { color: #718396; }
-.metric-card, .panel { border-color: #dfe7ee; box-shadow: 0 1px 3px rgba(26,55,82,.035); }
-.metric-card { border-radius: 10px; }
-.metric-card::before { background: #c4d9e9; }
-.metric-icon, .page-icon, .large-empty-icon { background: #eaf2f8; color: #3f789f; }
-.metric-value { color: #203d57; font-variant-numeric: tabular-nums; }
-.section-heading h2 { color: #294a66; }
-.button:not(.button--secondary), .quality-submit-row button, .equity-submit button,
-.decision-create-footer button, .feasibility-actions button { border-color: #2f6fae; }
-.button:not(.button--secondary):hover, .quality-submit-row button:hover:not(:disabled),
-.equity-submit button:hover:not(:disabled), .decision-create-footer button:hover:not(:disabled),
-.feasibility-actions button:hover:not(:disabled) { background: #255d91; }
-.map-panel, .dataset-card, .intervention-card { border-color: #e0e7ee; }
-.map-toolbar, .map-footer { background: #fbfcfd; }
-.readiness-symbol, .activity-icon { background: #edf3f8; color: #557c9d; }
-.progress-track span { background: #4d83ad; }
-.app-footer { border-top-color: #e0e7ee; }
-@media (max-width: 900px) {
-  .sidebar { background: #fbfcfe; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .metric-card, .nav-link, button, a { transition: none !important; }
 }
