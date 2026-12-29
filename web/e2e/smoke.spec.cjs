@@ -273,6 +273,68 @@ test("public and protected workspaces fit desktop, tablet and mobile viewports",
   }
 });
 
+
+test("data-intake upload forms are hidden when durable storage is unavailable", async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  const userId = "22222222-2222-4222-8222-222222222222";
+  const user = {
+    id: userId,
+    aud: "authenticated",
+    role: "authenticated",
+    email: "reviewer@example.test",
+    app_metadata: { provider: "email", providers: ["email"], heatadapt_roles: ["artifact_reviewer"] },
+    user_metadata: {},
+    created_at: new Date(now * 1000).toISOString(),
+    updated_at: new Date(now * 1000).toISOString(),
+  };
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const accessToken = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
+    sub: userId,
+    aud: "authenticated",
+    role: "authenticated",
+    exp: now + 3600,
+    iat: now,
+    aal: "aal1",
+  })}.mock-signature`;
+  const session = {
+    access_token: accessToken,
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: now + 3600,
+    refresh_token: "mock-refresh-token",
+    user,
+  };
+
+  await page.addInitScript(storedSession => {
+    window.sessionStorage.setItem("uhi-supabase-auth", JSON.stringify(storedSession));
+  }, session);
+
+  await page.route("**/auth/v1/user*", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify(user),
+  }));
+  const unavailable = {
+    detail: "Data-intake uploads and review manifests are disabled on this deployment until durable object storage is configured. No file was saved.",
+    code: "durable_artifact_storage_unavailable",
+  };
+  await page.route("**/api/v1/data-intake/artifacts", route => route.fulfill({
+    status: 503,
+    contentType: "application/json",
+    body: JSON.stringify(unavailable),
+  }));
+  await page.route("**/api/v1/data-intake/geojson", route => route.fulfill({
+    status: 503,
+    contentType: "application/json",
+    body: JSON.stringify(unavailable),
+  }));
+
+  await page.goto("/data");
+  await expect(page.getByText(/Data-intake uploads and review manifests are disabled/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Inspect and upload file" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Inspect and upload GeoJSON" })).toHaveCount(0);
+});
+
 test("dashboard and integrated indicators show Sentinel-3 as coarse review-required context", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Areas with Sentinel-3 LST")).toBeVisible();
