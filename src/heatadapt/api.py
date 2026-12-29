@@ -1393,6 +1393,33 @@ def get_source_provenance() -> SourceProvenanceResponse:
         if dataset_id not in catalogue_ids and set(item) - known_event_fields:
             unrecognized_record_count += 1
             continue
+        if dataset_id == "sentinel3-slstr-lst" and set(item) - known_event_fields:
+            published_artifacts = item.get("published_artifacts")
+            artifact_reference = (
+                next(
+                    (
+                        value
+                        for value in published_artifacts
+                        if isinstance(value, str) and value.endswith(".json")
+                    ),
+                    None,
+                )
+                if isinstance(published_artifacts, list)
+                else None
+            )
+            item = {
+                "dataset_id": dataset_id,
+                "source_version": item.get("processing_baseline"),
+                "acquired_at": None,
+                "source_sha256": None,
+                "artifact_reference": artifact_reference,
+                "validation_status": "not_started",
+                "validation_report_sha256": None,
+                "reviewed_at": None,
+                "reviewer": None,
+                "review_notes": item.get("notes")
+                or "Sentinel-3 acquisition metadata is recorded; independent validation and review remain pending.",
+            }
         try:
             entries.append(SourceProvenanceEntry.model_validate(item))
         except Exception as error:
