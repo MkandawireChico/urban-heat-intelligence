@@ -126,7 +126,7 @@ export default function PopulationIndicatorsWorkbench() {
   return <section className="panel spatial-screening-workbench" aria-busy={!payload}>
     <div className="spatial-screening-heading">
       <div><h2>Population distribution</h2><p>Review 2024 WorldPop modelled estimates and pixel support across the provisional Blantyre planning areas.</p></div>
-      {payload && <a className="spatial-screening-export" href={`${API_BASE}/api/v1/integrated-dataset.csv`}><Download size={14}/> Export integrated CSV</a>}
+      {payload && <a className="spatial-screening-export" href={`${API_BASE}/api/v1/integrated-dataset.csv`}><Download size={14}/> Export area dataset (CSV)</a>}
     </div>
     {payload ? <>
       <div className="spatial-screening-status" role="status"><ShieldCheck size={15}/><span>{payload.area_count} planning areas · {payload.overall_status.replaceAll("_", " ")} · WorldPop 2024</span></div>
@@ -138,14 +138,14 @@ export default function PopulationIndicatorsWorkbench() {
       </div>
       <label className="spatial-screening-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Filter by planning-area ID" aria-label="Filter planning areas by identifier"/></label>
       <div className="spatial-screening-table-wrap">
-        <table className="spatial-screening-table">
-          <thead><tr><th>Planning-area ID</th><th>Modelled population</th><th>Density (people/km²)</th><th>Valid population pixels</th><th>NDVI mean · Oct 2025</th><th>Source status</th></tr></thead>
+        <p className="spatial-screening-result-count" role="status">Showing {filtered.length} of {records.length} planning areas</p>
+        <table className="spatial-screening-table" aria-label="Population estimates by provisional planning area">
+          <thead><tr><th>Planning-area ID</th><th>Modelled population</th><th>Density (people/km²)</th><th>Valid population pixel coverage</th><th>Population source status</th></tr></thead>
           <tbody>{filtered.map(record => <tr key={record.ID_}>
             <td>{record.ID_}</td>
             <td>{numberText(record.worldpop_population_estimate_people)}</td>
             <td>{numberText(record.worldpop_population_density_people_per_km2, 1)}</td>
             <td>{percentageText(record.worldpop_valid_fraction)}</td>
-            <td>{numberText(record.ndvi_oct_mean, 3)}</td>
             <td><span className="spatial-record-status spatial-record-status--review_required">{String(record.worldpop_status ?? "review_required").replaceAll("_", " ")}</span></td>
           </tr>)}</tbody>
         </table>
