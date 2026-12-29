@@ -225,7 +225,6 @@ Decision:
 - Verify the memory-guarded endpoint only after a reviewed deployment contains the guard.
 - Continue monitoring Render events after old overlapping smoke jobs have ended.
 
-
 ## Entry 010. Repeat CI and production smoke verification
 
 Status: Passed on the two diagnostic-instrumentation commits
@@ -362,7 +361,6 @@ Documentation:
 - Added the measured support results, source limitations and fallback decision to `docs/GEOSPATIAL_PROCESSING.md`.
 - The documentation links the official USGS explanation of missing ASTER GED emissivity and Landsat ST gaps.
 
-
 ## Entry 016. Quantify WorldPop missingness sensitivity
 
 Status: Diagnostic complete; indicator remains review-required
@@ -389,6 +387,40 @@ Decision:
 Documentation:
 - Added the coverage and sensitivity calculation to `docs/GEOSPATIAL_PROCESSING.md`.
 
+## Entry 016. Re-run full CI and complete the five-scene emissivity comparison
+
+Status: CI passed; five-scene emissivity comparison passed; interpretation documented
+
+Commit verified:
+- `ac1b0d0b3d981aed2ff0e6b1a8f252c3f5189846` Probe thermal and emissivity masks across all five Landsat scenes.
+
+GitHub Actions:
+- Python checks workflow run 52391936439: completed successfully. Test, lint and static type-check steps all passed.
+- Web application workflow run 52391936488: completed successfully. Type check, production build and browser smoke tests all passed.
+- Landsat coverage diagnostic workflow run 52391936400: completed successfully. It processed all five scenes, ran the coverage audit and five-scene emissivity comparison, and uploaded artifact 18091595319.
+
+Five-scene emissivity evidence:
+- The workflow downloaded ST_EMIS and ST_EMSD for all five selected Landsat scenes.
+- For each scene, the Blantyre-intersecting ST_B10 valid pixels were also valid in ST_EMIS and ST_EMSD.
+- The diagnostic reported zero ST_B10 pixels without emissivity support in every scene.
+- The valid thermal and emissivity masks therefore coincide over the study-area grid for all five selected scenes.
+- This is direct evidence that missing/rejected emissivity support is associated with the missing ST_B10 coverage in this selected set. It is not a claim that emissivity is the only possible limitation for every Landsat product or future acquisition.
+
+Separate grid issue:
+- The coverage report marks all five scenes held for grid alignment.
+- Their source transforms are not identical. Any multi-scene composite requires an explicit, documented alignment and resampling method, with a fresh coverage report after alignment.
+- Grid alignment does not create missing thermal observations and does not repair the emissivity gap.
+
+Decision:
+- Reject these five Landsat ST scenes for citywide and planning-area thermal analysis.
+- Do not keep searching dates in the same path/row as though a different date will repair a static ASTER GED emissivity gap.
+- Keep Sentinel-3 as broad, coarse thermal context only, subject to its existing review status.
+- Keep analytical screening held. Do not publish a composite heat score or intervention ranking.
+
+Evidence reference:
+- GitHub Actions run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52391936400
+- Artifact: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52391936400/artifacts/18091595319
+
 ## Entry 017. Align frontend language with the measured data limits
 
 Status: Code committed; build passed; preview deployment blocked
@@ -409,6 +441,38 @@ Commits:
 Verification:
 - GitHub frontend TypeScript check and production build passed at commit `1b88e21443e1b9f80d6a8ba750963a35f51dfa22`.
 - No production frontend deployment was made.
+
+## Entry 017. Audit live Supabase registry, access boundary and deployment configuration
+
+Status: Read-only audit complete; persistence and release verification remain open
+
+Supabase project:
+- Project `project_curious` is active and healthy.
+- The `uhi` schema contains ten application/governance tables. Every listed UHI table has Row Level Security enabled.
+- The dataset registry contains 17 current records: the provisional Blantyre boundaries, integrated screening/readiness reports, OSM area indicators, four Sentinel-2 NDVI summaries, ESA WorldCover 2021, and WorldPop 2024.
+- All 17 records are marked `review_required`. No record was silently upgraded to approved.
+- The administrator bootstrap marker is complete.
+- The administrator audit chain contains one event. The invitation and account-state tables currently contain no rows.
+- `uhi.application_records` and `uhi.audit_events` currently contain zero rows. This is a current database snapshot, not proof that all application write workflows are durable.
+
+Access-control inspection:
+- The API middleware requires a verified Supabase account for equity metrics, scenarios, decisions, monitoring plans/imports/alerts/evidence, and intervention planning endpoints.
+- The browser's `authenticatedFetch` attaches the current Supabase access token and refreshes sessions nearing expiry.
+- The planning-auth test suite explicitly covers missing, malformed, invalid, expired, anonymous and suspended sessions. The full Python workflow passed 911 tests.
+- Platform-administrator endpoints separately verify role metadata and require a verified MFA factor plus an `aal2` session.
+- Dataset-storage write endpoints use a dedicated dataset-admin role check. Data-intake uploads require a verified Supabase session.
+- Public scientific metadata endpoints remain anonymous/read-only.
+
+Render configuration:
+- Production Render still deploys from `redesign/blue-interface-foundation`, commit `2635946aa824a06eb45b71acb18aafb2df0a51dd`.
+- The service environment includes `UHI_ENABLE_PERSISTENCE`, `DATABASE_URL`, Supabase configuration, and the checksum-pinned data-bundle variables. Environment-variable values were not read or disclosed.
+- The source code enables PostgreSQL-backed decision and monitoring records only when `UHI_ENABLE_PERSISTENCE=true`. The configured value and live persistence path still require a safe runtime verification.
+- Render's last recorded 512 MiB OOM events were 28 December 2026 at 20:46:24Z and 20:47:47Z. No newer events or request logs were returned in the checked window. This is not yet a long enough stability observation to close the memory gate.
+
+Release interpretation:
+- Supabase RLS, API authentication and MFA boundaries have substantial implementation and automated coverage.
+- Do not equate passing route-auth tests with a verified live administrator login or durable operational records.
+- Do not claim persistence is verified until a controlled write/read/version/audit/restart test proves the actual production store. Avoid creating test records in production during this read-only audit.
 
 ## Entry 018. Vercel preview deployment quota
 
@@ -578,68 +642,63 @@ Verification:
 - Playwright: 5/5 passed, including opt-in OSM loading, no default OSM request, mobile MFA enrollment dialog and no horizontal overflow.
 - No production Render or Vercel deployment was performed in this step.
 
-## Entry 016. Re-run full CI and complete the five-scene emissivity comparison
+## Entry 024. Production boundary, persistence and release readiness audit
 
-Status: CI passed; five-scene emissivity comparison passed; interpretation documented
+Status: Read-only production audit complete; release gates remain open
 
-Commit verified:
-- `ac1b0d0b3d981aed2ff0e6b1a8f252c3f5189846` Probe thermal and emissivity masks across all five Landsat scenes.
+Vercel:
+- Preview deployment for `delivery/20-hour-completion` is READY.
+- Deployment ID: `dpl_CX4a8otShL2eZt8Y221q2GuSXjoC`.
+- Deployed commit: `fa644994fc4f07357de89498737a18ea23b10fad`.
+- This is a preview deployment, not the production alias.
 
-GitHub Actions:
-- Python checks workflow run 52391936439: completed successfully. Test, lint and static type-check steps all passed.
-- Web application workflow run 52391936488: completed successfully. Type check, production build and browser smoke tests all passed.
-- Landsat coverage diagnostic workflow run 52391936400: completed successfully. It processed all five scenes, ran the coverage audit and five-scene emissivity comparison, and uploaded artifact 18091595319.
+Render:
+- The production API still deploys from `redesign/blue-interface-foundation`, not the delivery branch.
+- The live backend therefore does not yet contain the streamed OSM implementation or the latest delivery-branch fixes.
+- Render is on the free 512 MiB plan in Frankfurt with one instance.
+- The latest recorded OOM kills occurred on 28 December at 20:46:24Z and 20:47:47Z. The service recovered at 20:48:41Z.
+- No request logs or metric samples were returned for 29 December 00:00–15:00 UTC. Do not interpret missing telemetry as proof of stability.
+- The controlled API smoke at 28 December 20:54–20:56 UTC returned 200 for core metadata, boundary, integrated dataset and all four CSV exports. Analytical screening returned the expected 503 hold.
+- No Render production deployment was triggered from this branch.
 
-Five-scene emissivity evidence:
-- The workflow downloaded ST_EMIS and ST_EMSD for all five selected Landsat scenes.
-- For each scene, the Blantyre-intersecting ST_B10 valid pixels were also valid in ST_EMIS and ST_EMSD.
-- The diagnostic reported zero ST_B10 pixels without emissivity support in every scene.
-- The valid thermal and emissivity masks therefore coincide over the study-area grid for all five selected scenes.
-- This is direct evidence that missing/rejected emissivity support is associated with the missing ST_B10 coverage in this selected set. It is not a claim that emissivity is the only possible limitation for every Landsat product or future acquisition.
+Supabase:
+- Read-only registry query returned 17 current dataset records. All 17 are marked `review_required`; none is approved.
+- The 26-area integrated data, four Sentinel-2 NDVI dates, WorldCover 2021 and WorldPop 2024 remain review-required.
+- Governance tables are RLS-enabled. The admin audit chain has one event; invitations and account-state rows are empty. Application record and audit-event tables are empty at the time of inspection.
+- The administrator account has no verified MFA factor. The UI setup flow is tested with a simulated session only; live enrollment remains outstanding.
 
-Separate grid issue:
-- The coverage report marks all five scenes held for grid alignment.
-- Their source transforms are not identical. Any multi-scene composite requires an explicit, documented alignment and resampling method, with a fresh coverage report after alignment.
-- Grid alignment does not create missing thermal observations and does not repair the emissivity gap.
+Authentication review:
+- The API middleware protects the listed planning-workspace route families with a Supabase Auth /user validation.
+- Administrator actions separately check role metadata and require AAL2 plus a verified MFA factor.
+- Dataset-storage writes have a dedicated platform-admin check. Data-intake upload routes require an authenticated session.
+- Automated CI passed 911 Python tests, Ruff, mypy, TypeScript, Vite production build and 5/5 Playwright tests on the delivery branch.
+- Automated tests and source review do not replace a live role-by-role account test.
 
-Decision:
-- Reject these five Landsat ST scenes for citywide and planning-area thermal analysis.
-- Do not keep searching dates in the same path/row as though a different date will repair a static ASTER GED emissivity gap.
-- Keep Sentinel-3 as broad, coarse thermal context only, subject to its existing review status.
-- Keep analytical screening held. Do not publish a composite heat score or intervention ranking.
+Persistence review:
+- The decision and monitoring stores select PostgreSQL only when both `DATABASE_URL` is present and `UHI_ENABLE_PERSISTENCE=true`. Otherwise they fall back to repository-local SQLite files.
+- Render exposes both environment-variable names, but the read-only environment listing does not expose their values. The active persistence mode is therefore not proven.
+- Supabase `uhi.application_records` and `uhi.audit_events` currently contain zero rows. This is consistent with no live write test, not evidence that PostgreSQL persistence is broken.
+- Monitoring attachments and uploaded artifacts need a separate storage-durability check. Do not claim all workflows are durable from the database configuration alone.
+- No production write was performed during this audit.
 
-Evidence reference:
-- GitHub Actions run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52391936400
-- Artifact: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52391936400/artifacts/18091595319
+Scientific and catalogue release status:
+- The 0.990 target has not been located in the delivery branch's searchable code or documentation. Its numerator, denominator, units and meaning remain undefined. It must not be used as a release threshold until its original specification is recovered.
+- Landsat ST remains rejected for citywide and planning-area thermal analysis for the five selected scenes. Their post-QA support is 0.138% of the study grid, and their native grids are not identical.
+- Sentinel-3 remains coarse thermal context only. No neighbourhood-scale thermal claim or composite heat score is approved.
+- All 17 registry entries remain review-required. The 26 analysis areas remain provisional planning areas.
 
-## Entry 017. Audit live Supabase registry, access boundary and deployment configuration
+Decision and next actions:
+1. Keep the analytical-screening gate closed.
+2. Do not switch Render production to the delivery branch until a final deployment smoke and memory check can run against the exact candidate commit.
+3. Verify the live persistence flag through a safe runtime diagnostic or an owner-side dashboard check. Never expose the secret value.
+4. Verify the restricted `uhi_app` database role and run restart-durability tests in an isolated test environment, not by inserting synthetic records into production.
+5. Verify Supabase Storage bucket policies and object persistence for uploaded evidence.
+6. Complete the live administrator TOTP enrollment and controlled invitation/reviewer flow before enabling real governance operations.
+7. Resolve the 0.990 target from its original source or explicitly retire it with a documented decision.
+8. Complete a production browser and API acceptance pass after backend deployment.
 
-Status: Read-only audit complete; persistence and release verification remain open
+Evidence:
+- Vercel preview deployment: `dpl_CX4a8otShL2eZt8Y221q2GuSXjoC`.
+- Render production deployment: `dep-dcpb58ut77fs73abq59g`, commit `2635946aa824a06eb45b71acb18aafb2df0a51dd`.
+- GitHub delivery branch candidate: `fa644994fc4f07357de89498737a18ea23b10fad`.
 
-Supabase project:
-- Project `project_curious` is active and healthy.
-- The `uhi` schema contains ten application/governance tables. Every listed UHI table has Row Level Security enabled.
-- The dataset registry contains 17 current records: the provisional Blantyre boundaries, integrated screening/readiness reports, OSM area indicators, four Sentinel-2 NDVI summaries, ESA WorldCover 2021, and WorldPop 2024.
-- All 17 records are marked `review_required`. No record was silently upgraded to approved.
-- The administrator bootstrap marker is complete.
-- The administrator audit chain contains one event. The invitation and account-state tables currently contain no rows.
-- `uhi.application_records` and `uhi.audit_events` currently contain zero rows. This is a current database snapshot, not proof that all application write workflows are durable.
-
-Access-control inspection:
-- The API middleware requires a verified Supabase account for equity metrics, scenarios, decisions, monitoring plans/imports/alerts/evidence, and intervention planning endpoints.
-- The browser's `authenticatedFetch` attaches the current Supabase access token and refreshes sessions nearing expiry.
-- The planning-auth test suite explicitly covers missing, malformed, invalid, expired, anonymous and suspended sessions. The full Python workflow passed 911 tests.
-- Platform-administrator endpoints separately verify role metadata and require a verified MFA factor plus an `aal2` session.
-- Dataset-storage write endpoints use a dedicated dataset-admin role check. Data-intake uploads require a verified Supabase session.
-- Public scientific metadata endpoints remain anonymous/read-only.
-
-Render configuration:
-- Production Render still deploys from `redesign/blue-interface-foundation`, commit `2635946aa824a06eb45b71acb18aafb2df0a51dd`.
-- The service environment includes `UHI_ENABLE_PERSISTENCE`, `DATABASE_URL`, Supabase configuration, and the checksum-pinned data-bundle variables. Environment-variable values were not read or disclosed.
-- The source code enables PostgreSQL-backed decision and monitoring records only when `UHI_ENABLE_PERSISTENCE=true`. The configured value and live persistence path still require a safe runtime verification.
-- Render's last recorded 512 MiB OOM events were 28 December 2026 at 20:46:24Z and 20:47:47Z. No newer events or request logs were returned in the checked window. This is not yet a long enough stability observation to close the memory gate.
-
-Release interpretation:
-- Supabase RLS, API authentication and MFA boundaries have substantial implementation and automated coverage.
-- Do not equate passing route-auth tests with a verified live administrator login or durable operational records.
-- Do not claim persistence is verified until a controlled write/read/version/audit/restart test proves the actual production store. Avoid creating test records in production during this read-only audit.
