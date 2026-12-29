@@ -2,7 +2,7 @@
 
 Status: candidate source inventory with current acquisition snapshot, 29 December 2026
 
-This document retains the original candidate-source assessment. The current acquisition snapshot below supersedes older candidate-only status descriptions where newer evidence exists. Acquisition or technical processing does not equal scientific approval. The active machine-readable catalogue is `data/catalogue.json`; the private Supabase dataset registry currently contains 17 acquired dataset/report artifacts, while the analytical indicator registry contains 15 profiles. All indicators and current source summaries remain review_required.
+This document retains the original candidate-source assessment. The current acquisition snapshot below supersedes older candidate-only status descriptions where newer evidence exists. Acquisition or technical processing does not equal scientific approval. The active machine-readable catalogue served by the API is `data/catalogue_current.json`. The original `data/catalogue.json` is retained as a checksum-pinned deployment-bundle input.; the private Supabase dataset registry currently contains 17 acquired dataset/report artifacts, while the analytical indicator registry contains 15 profiles. All indicators and current source summaries remain review_required.
 
 
 
