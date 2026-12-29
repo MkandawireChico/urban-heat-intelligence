@@ -500,7 +500,7 @@
       "notes": "Metadata describes a Sentinel-2 global land-cover-derived layer. Exact source product/version, classification schema, local validation and licence not verified."
     },
     {
-      "dataset_id": "copernicus-sentinel-3-slstr-l2-lst-blantyre-2025-09-01_2025-11-30",
+      "dataset_id": "sentinel3-slstr-lst",
       "provider": "Copernicus Sentinel-3 SLSTR; accessed via Microsoft Planetary Computer STAC",
       "source_catalogue_url": "https://sentinels.copernicus.eu/web/sentinel/missions/sentinel-3",
       "stac_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
