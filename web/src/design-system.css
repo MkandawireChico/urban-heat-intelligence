@@ -2728,3 +2728,61 @@ body { font-size: 14px; line-height: 1.55; }
   .auth-mfa-button, .auth-mfa-ready { padding: 6px 7px; font-size: 10px; }
   .app-footer { align-items: flex-start; gap: 8px; font-size: 9px; }
 }
+
+
+/* Monitoring import and recovery controls */
+.quality-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.monitoring-retry-button {
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.monitoring-import-file input[type="file"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 1px dashed #cfdeed;
+  border-radius: 8px;
+  background: #f8fbff;
+  color: #5f7387;
+  font-size: 11px;
+}
+.monitoring-import-file input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 9px;
+  border: 1px solid #d2e2f2;
+  border-radius: 6px;
+  background: #edf5ff;
+  color: #326da9;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.monitoring-import-file input[type="file"]::file-selector-button:hover {
+  background: #e3effd;
+  border-color: #b9d2ec;
+}
+.observation-evidence-upload button,
+.evidence-integrity-title button {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid #d3e3f2;
+  border-radius: 7px;
+  background: #f4f8fd;
+  color: #326da9;
+  font-size: 11px;
+  font-weight: 700;
+}
+.observation-evidence-upload button:hover,
+.evidence-integrity-title button:hover {
+  background: #eaf3fd;
+  border-color: #bdd4eb;
+}
