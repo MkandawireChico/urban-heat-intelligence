@@ -9,6 +9,11 @@ type AdminMfaStatus = {
   has_verified_factor: boolean;
   verified_factor_types: string[];
   factor_count: number;
+  unverified_factors?: Array<{
+    id: string;
+    factor_type: string;
+    friendly_name: string | null;
+  }>;
   next_step: string | null;
 };
 
@@ -115,9 +120,30 @@ export default function AdminMfaControls() {
       // factors and offer an explicit cleanup instead of leaving the user
       // stuck on a duplicate-enrollment error.
       const { data: existing, error: listError } = await supabase.auth.mfa.listFactors();
-      const pending = !listError
+      let pending = !listError
         ? existing.totp.find(factor => factor.status !== "verified")
         : undefined;
+
+      // Reconcile the browser's factor list with the Auth Admin API. Supabase
+      // can reject enrollment for a pending factor which the browser list did
+      // not return. The status endpoint exposes only safe factor metadata.
+      if (!pending && /already exists|duplicate/i.test(enrollError.message)) {
+        try {
+          const serverStatus = await loadStatus(session.access_token);
+          const serverPending = serverStatus.unverified_factors?.find(
+            factor => factor.factor_type === "totp",
+          );
+          if (serverPending) {
+            setPendingFactorId(serverPending.id);
+            setMode("restart");
+            setMessage("The server confirmed an incomplete authenticator setup. Restart removes only this unverified factor before creating a fresh QR code.");
+            return;
+          }
+        } catch {
+          // Preserve the original duplicate error below if reconciliation fails.
+        }
+      }
+
       if (pending) {
         setPendingFactorId(pending.id);
         setMode("restart");
@@ -127,8 +153,8 @@ export default function AdminMfaControls() {
       if (/already exists|duplicate/i.test(enrollError.message)) {
         setError(
           listError
-            ? "Supabase found an existing authenticator, but the app could not read its status. Refresh your session and try again. Do not remove a verified factor."
-            : "Supabase rejected a duplicate authenticator setup, but no incomplete factor was returned. Your existing verified factor has not been changed. Refresh MFA status and retry.",
+            ? "Supabase found an existing authenticator, but neither the browser nor the server could read its status. Refresh your session and try again. Do not remove a verified factor."
+            : "Supabase rejected a duplicate authenticator setup, but no incomplete factor was confirmed. No verified factor has been changed. Refresh MFA status and retry.",
         );
         return;
       }
