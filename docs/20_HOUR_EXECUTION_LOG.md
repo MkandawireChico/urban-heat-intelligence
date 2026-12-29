@@ -577,3 +577,37 @@ Verification:
 - TypeScript and Vite production build: passed.
 - Playwright: 5/5 passed, including opt-in OSM loading, no default OSM request, mobile MFA enrollment dialog and no horizontal overflow.
 - No production Render or Vercel deployment was performed in this step.
+
+## Entry 016. Re-run full CI and complete the five-scene emissivity comparison
+
+Status: CI passed; five-scene emissivity comparison passed; interpretation documented
+
+Commit verified:
+- `ac1b0d0b3d981aed2ff0e6b1a8f252c3f5189846` Probe thermal and emissivity masks across all five Landsat scenes.
+
+GitHub Actions:
+- Python checks workflow run 52391936439: completed successfully. Test, lint and static type-check steps all passed.
+- Web application workflow run 52391936488: completed successfully. Type check, production build and browser smoke tests all passed.
+- Landsat coverage diagnostic workflow run 52391936400: completed successfully. It processed all five scenes, ran the coverage audit and five-scene emissivity comparison, and uploaded artifact 18091595319.
+
+Five-scene emissivity evidence:
+- The workflow downloaded ST_EMIS and ST_EMSD for all five selected Landsat scenes.
+- For each scene, the Blantyre-intersecting ST_B10 valid pixels were also valid in ST_EMIS and ST_EMSD.
+- The diagnostic reported zero ST_B10 pixels without emissivity support in every scene.
+- The valid thermal and emissivity masks therefore coincide over the study-area grid for all five selected scenes.
+- This is direct evidence that missing/rejected emissivity support is associated with the missing ST_B10 coverage in this selected set. It is not a claim that emissivity is the only possible limitation for every Landsat product or future acquisition.
+
+Separate grid issue:
+- The coverage report marks all five scenes held for grid alignment.
+- Their source transforms are not identical. Any multi-scene composite requires an explicit, documented alignment and resampling method, with a fresh coverage report after alignment.
+- Grid alignment does not create missing thermal observations and does not repair the emissivity gap.
+
+Decision:
+- Reject these five Landsat ST scenes for citywide and planning-area thermal analysis.
+- Do not keep searching dates in the same path/row as though a different date will repair a static ASTER GED emissivity gap.
+- Keep Sentinel-3 as broad, coarse thermal context only, subject to its existing review status.
+- Keep analytical screening held. Do not publish a composite heat score or intervention ranking.
+
+Evidence reference:
+- GitHub Actions run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52391936400
+- Artifact: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52391936400/artifacts/18091595319
