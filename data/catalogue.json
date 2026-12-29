@@ -6,9 +6,9 @@
     "source_url": "https://www.usgs.gov/landsat-missions/landsat-collection-2-level-2-science-products",
     "licence": "USGS no-cost open data policy; cite Landsat 8-9 OLI/TIRS Collection 2 Level-2 DOI 10.5066/P9OGBGM6",
     "spatial_resolution": "30 m delivered grid for Level-2 surface temperature; native thermal measurement resolution is coarser and product is resampled",
-    "temporal_coverage": "Five L2SP scenes processed for 2025-09-14 through 2025-11-01. Remote audit: 0.360% raw ST_B10 union support, 0.138% post-QA union support, and zero common post-QA cells across all five scenes. Below the user-confirmed 0.990% spatial-coverage target; publication held.",
+    "temporal_coverage": "Five Landsat 8/9 L2SP scenes downloaded locally for 2025-09-14 through 2025-11-01; all required asset checksums, MTL product levels and within-scene raster alignment validated locally; pixel QA and exact study-area coverage pending",
     "intended_use": "Historical land-surface temperature patterns and optical indicators after QA masking",
-    "limitations": "The 30 m delivered grid is resampled from coarser native thermal measurements. All five selected scenes have valid ST_B10 support only where ST_EMIS/ST_EMSD support also exists, consistent with the ASTER GED emissivity limitation. The five scene grids differ and require explicit alignment. The current five-scene set is not suitable for citywide or planning-area thermal analysis. The 0.990% target's exact denominator and aggregation rule still require documentation. LST is not air temperature, indoor temperature, personal exposure or clinical heat risk. The study boundary is provisional.",
+    "limitations": "Scene cloud cover is whole-scene metadata, not Blantyre pixel cloud fraction. Require L2SP, QA_PIXEL, QA_RADSAT and ST_QA screening. Surface temperature is not near-surface air temperature, indoor temperature, personal exposure or clinical heat risk. Search uses a provisional 2018 World Bank bounding box, not a confirmed current legal/planning boundary.",
     "status": "downloaded"
   },
   {
@@ -18,10 +18,10 @@
     "source_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
     "licence": "Copernicus Sentinel data terms; retain attribution and verify applicable conditions",
     "spatial_resolution": "10 m, 20 m and 60 m depending on spectral band",
-    "temporal_coverage": "Four processed planning-area NDVI summary artifacts are registered for 2025-09-04, 2025-10-16, 2025-11-02 and 2025-11-28. The current integrated dataset uses only the September and October single-scene summaries; November summaries are not integrated. All remain review_required.",
+    "temporal_coverage": "Candidate discovery window configured for 2025-09-01 through 2025-11-30; scene availability and pixel quality not yet verified",
     "intended_use": "10 m red (B04) and near-infrared (B08) surface reflectance for NDVI; SCL for pixel-quality masking",
-    "limitations": "The integrated summaries use pixel-centre zonal statistics and preserve missing values. Single-scene NDVI represents spectral greenness, not canopy height, shade access, evapotranspiration, air temperature or measured cooling. November summaries are registered but not included in the current integrated join. The provisional 2018 geography is not authoritative; scene-level and area-level quality review remains required.",
-    "status": "downloaded"
+    "limitations": "Scene cloud cover is whole-scene metadata, not Blantyre pixel cloud fraction. Require SCL masking and valid-pixel coverage review. NDVI is a spectral vegetation indicator, not canopy height, shade quality, tree health, water availability or measured cooling. Search uses the provisional 2018 World Bank city polygon, not an authoritative current boundary.",
+    "status": "assessed"
   },
   {
     "dataset_id": "worldpop-population",
@@ -54,10 +54,10 @@
     "source_url": "https://download.geofabrik.de/africa/malawi.html",
     "licence": "Open Database Licence (ODbL); attribution and share-alike obligations apply to qualifying derivative databases",
     "spatial_resolution": "Feature-level vector data; completeness and positional quality vary by feature and location",
-    "temporal_coverage": "Blantyre extract acquired 2026-12-26; OSM base timestamp 2026-12-26T06:32:34Z; 198,545 features. 26-area indicators and a simplified interactive overlay are compiled. All remain review_required.",
+    "temporal_coverage": "Continuously edited; acquire a dated snapshot and record its OSM replication timestamp, retrieval time and checksum.",
     "intended_use": "Candidate buildings, roads, amenities, green spaces and public infrastructure",
-    "limitations": "The extract is volunteered geographic information with unknown completeness and positional accuracy. The interactive overlay serves 13,761 simplified road, amenity and healthcare features and omits individual building footprints; area-level building indicators remain available. Relations are excluded. ODbL attribution/share-alike obligations apply. Mapped absence does not prove real-world absence. The study boundary remains provisional.",
-    "status": "downloaded"
+    "limitations": "Coverage is uneven and community-mapped. Missing features do not prove absence. The repository's Overpass workflow queries tagged nodes and ways only; relations are excluded. A Geofabrik Malawi PBF is a country extract, not a Blantyre boundary. The study boundary remains provisional. Validate critical assets with local sources and retain ODbL attribution/share-alike compliance.",
+    "status": "assessed"
   },
   {
     "dataset_id": "malawi-administrative-boundaries",
@@ -114,10 +114,10 @@
     "source_url": "https://esa-worldcover.org/en/data-access",
     "licence": "Creative Commons Attribution 4.0",
     "spatial_resolution": "10 m nominal; EPSG:4326 Cloud-Optimized GeoTIFF map tiles; verify exact tile grid and bounds from downloaded raster metadata",
-    "temporal_coverage": "ESA WorldCover 2021 v200 planning-area summary compiled for all 26 provisional areas; 100% valid classified-pixel coverage reported. Review required.",
+    "temporal_coverage": "2021 reference map, v200; tile discovery and local coverage not yet verified",
     "intended_use": "Historical land-cover class context and geodesic class-area proportions after clipping, checksum verification and local review",
-    "limitations": "2021 is not a current land-cover survey. Valid classified-pixel coverage does not establish local thematic accuracy. No Blantyre reference sample, confusion matrix or field validation is available. Classes do not measure canopy condition, shade, building quality or cooling. The provisional boundary is not authoritative.",
-    "status": "downloaded"
+    "limitations": "2021 is not a current 2026 land-cover survey. ESA reports 76.7% ±0.5% global overall accuracy; Africa estimate is 76.5% ±1.3%, not a Blantyre-specific accuracy result. Local accuracy requires reference data. WorldCover classes are not tree-canopy condition, shade, building quality or measured cooling. The provisional 2018 boundary is not authoritative.",
+    "status": "assessed"
   },
   {
     "dataset_id": "masdap-malawi-spatial-data-platform",
@@ -130,17 +130,5 @@
     "intended_use": "Independent boundary comparison, terrain context and historical land-cover reference after direct download and metadata validation",
     "limitations": "Catalogue metadata confirms candidate records, not successful downloads. Blantyre boundary authority and lineage are unverified. Licences are unspecified on reviewed records. Direct files, service responses, geometry, CRS and Blantyre coverage remain unvalidated.",
     "status": "assessed"
-  },
-  {
-    "dataset_id": "sentinel-3-slstr-lst",
-    "title": "Copernicus Sentinel-3 SLSTR Level-2 land-surface temperature",
-    "provider": "Copernicus Sentinel-3; STAC access via Microsoft Planetary Computer",
-    "source_url": "https://sentinels.copernicus.eu/web/sentinel/missions/sentinel-3",
-    "licence": "Copernicus Sentinel data policy",
-    "spatial_resolution": "Approximately 1 km nominal resolution",
-    "temporal_coverage": "11 daytime observations from 2025-09-01 through 2025-10-29; morning overpasses around 09:00 to 09:40 Malawi local time; 1,402 quality-filtered pixel observations across 26 provisional planning areas.",
-    "intended_use": "Broad morning land-surface-temperature context only. Not neighbourhood-scale thermal evidence.",
-    "limitations": "All summaries remain review_required. Eleven snapshots do not form a continuous seasonal series or trend. Approximately 1 km resolution is too coarse for 30 m neighbourhood claims. LST is not air temperature, indoor temperature, personal exposure or clinical heat risk. Does not replace the held Landsat analysis or authorise area rankings.",
-    "status": "downloaded"
   }
 ]
