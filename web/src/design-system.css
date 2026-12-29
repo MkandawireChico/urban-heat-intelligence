@@ -2812,3 +2812,15 @@ body { font-size: 14px; line-height: 1.55; }
   background: #e3effd;
   border-color: #b9d2ec;
 }
+
+
+.admin-governance-unavailable {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #e1eaf2;
+  border-radius: 8px;
+  background: #f7fafd;
+  color: #6a8094;
+  font-size: 11px;
+  line-height: 1.5;
+}
