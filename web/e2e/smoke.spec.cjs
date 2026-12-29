@@ -241,6 +241,13 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
     if (path === "/admin/reviewers") {
       await expect(page.getByText("No accounts on this page match the filter.")).toHaveCount(0);
     }
+    if (path === "/admin/audit") {
+      await expect(page.getByText("No events match the current page filters.")).toHaveCount(0);
+    }
+    if (path === "/admin/governance") {
+      await expect(page.getByText("No succession requests recorded.")).toHaveCount(0);
+      await expect(page.getByText("No recovery requests recorded.")).toHaveCount(0);
+    }
     await page.screenshot({ path: testInfo.outputPath(filename), fullPage: true });
   }
 });
