@@ -291,7 +291,8 @@ The 20-hour release is complete only when each applicable item has evidence.
 - [ ] CSV endpoints pass.
 - [x] The expected 503 hold for analytical screening is handled clearly by the UI.
 - [ ] OSM geometry cannot exhaust the Render memory limit.
-- [ ] All main routes and visible controls have been exercised.
+- [x] All main public, protected and admin routes have browser coverage.
+- [ ] All visible controls have been exercised.
 - [x] Desktop, tablet and mobile layouts have been checked.
 
 Deployment note: Vercel rejected a fresh preview deployment with HTTP 402 because the team exceeded 100 API deployments in the current 24-hour window. The last READY preview predates the latest UI changes. The project owner must resolve the limit or wait for the 24-hour reset before the preview and production deployment gates can pass.
