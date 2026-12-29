@@ -61,7 +61,7 @@ def test_local_development_keeps_sqlite_demo_storage_available(monkeypatch) -> N
     monkeypatch.delenv("RENDER", raising=False)
     monkeypatch.setattr(api, "postgres_enabled", lambda: False)
 
-    assert api._production_storage_block("/api/v1/decisions", "POST") is None
+    assert api._production_storage_block("/api/v1/decisions") is None
     assert api._production_storage_block(
         "/api/v1/monitoring-plans/example/observations/OUT-1/2026-01-01/evidence"
     ) is None
