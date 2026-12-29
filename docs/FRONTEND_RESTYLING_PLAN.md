@@ -135,6 +135,8 @@ Do not merge or deploy without explicit approval.
 - Added a visible instruction above the feasibility manifest to identify its IDs as starter placeholders and require site-boundary confirmation and evidence before submission.
 - Extended authenticated visual coverage across scenario analysis, equity assessment, the decision register and intervention monitoring. The suite verifies the page-level heading and signed-in account identity before capturing each workspace.
 - Replaced native-looking monitoring retry actions with shared secondary buttons; styled the CSV file selector and evidence-integrity refresh actions to match the blue-grey interface.
+- Removed a literal escaped newline from the Decision register's monitoring cross-link empty state; added a browser assertion so the stray text cannot return.
+- Reviewed the authenticated monitoring and decision screenshots after the changes. Monitoring retry controls and CSV selection now use the shared control system, and the Decision register empty state no longer shows stray characters.
 
 Verification:
 - The complete Web workflow passed on commit `2a1d966f`: TypeScript check, production build, Playwright smoke suite and visual screenshot capture.
@@ -142,7 +144,9 @@ Verification:
 - The public visual suite covers dashboard desktop/mobile, mobile navigation, heat, population, planning-area profiles, integrated indicators, evidence, data sources and methodology. An authenticated reviewer suite now captures Adaptation, Scenario analysis, Equity assessment, Decision register and Intervention monitoring at desktop, plus the account shell and Adaptation at 375px mobile.
 - The account-control and footer refinement on commit `637a2fbb` passed TypeScript, production build and Playwright visual smoke tests; Python checks also passed.
 - Added authenticated desktop/mobile screenshot coverage for the signed-in account and Adaptation workspace. Both viewport checks passed on commit `3d857890`.
-- Clarified the feasibility JSON editor's starter-template values and restyled the editor for legibility. The current branch commit `e4bc8cfc` passed TypeScript, production build, Playwright visual checks and Python checks.
+- Clarified the feasibility JSON editor's starter-template values and restyled the editor for legibility. Commit `e4bc8cfc` passed TypeScript, production build, Playwright visual checks and Python checks.
+- Extended authenticated captures to scenario, equity, decision and monitoring workspaces. Commit `315a683e` passed after correcting a strict-mode test selector.
+- The monitoring control refinements and Decision register escaped-newline fix passed TypeScript, production build, Playwright and Python checks on commit `8f89a2c2`.
 - Vercel preview `https://urban-heat-intelligence-git-f-967413-chico-mkandawires-projects.vercel.app` is READY for commit `c6867107`. The latest branch commit `e4bc8cfc` is newer and has not yet been confirmed on a fresh preview.
 
 
