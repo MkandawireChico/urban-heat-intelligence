@@ -84,7 +84,7 @@ def test_render_api_returns_503_for_decisions_when_postgres_is_disabled(monkeypa
     )
 
     assert response.status_code == 503
-    assert response.json()["detail"]["code"] == "durable_database_storage_unavailable"
+    assert response.json()["code"] == "durable_database_storage_unavailable"
 
 
 @pytest.mark.auth_boundary
