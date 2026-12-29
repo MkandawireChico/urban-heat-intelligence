@@ -95,6 +95,7 @@ export default function FeasibilityWorkbench() {
       <span className="feasibility-count"><ShieldCheck size={15}/> 8 assessment criteria</span>
     </div>
     <label className="feasibility-editor-label" htmlFor="feasibility-manifest"><FileText size={15}/> Assessment manifest (JSON)</label>
+    <p className="feasibility-template-note">Starter template only. Replace the sample identifiers, confirm the site boundary and add evidence before submitting an assessment.</p>
     <textarea id="feasibility-manifest" className="feasibility-editor" value={manifest} onChange={event => setManifest(event.target.value)} spellCheck={false}/>
     <div className="feasibility-actions"><button className="button button--primary" onClick={assess} disabled={loading}>{loading ? "Assessing…" : "Assess feasibility"}</button><button className="button button--secondary" onClick={() => {setManifest(JSON.stringify(template, null, 2));setAssessment(null);setError("");}}>Reset template</button></div>
     {error && <div className="feasibility-error" role="alert"><AlertCircle size={16}/>{error}</div>}
