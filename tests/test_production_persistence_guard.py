@@ -31,14 +31,6 @@ def test_render_blocks_database_backed_workspace_when_postgres_is_disabled(
 @pytest.mark.parametrize(
     "path",
     [
-        "/api/v1/monitoring-evidence/integrity",
-        "/api/v1/monitoring-evidence/example/content",
-        "/api/v1/monitoring-plans/example/observations/OUT-1/2026-01-01/evidence",
-    ],
-)
-@pytest.mark.parametrize(
-    "path",
-    [
         "/api/v1/data-intake/artifacts",
         "/api/v1/data-intake/artifacts/example/reviews",
         "/api/v1/data-intake/geojson",
@@ -57,6 +49,14 @@ def test_render_blocks_local_filesystem_data_intake_even_with_postgres(
     assert "No file was saved" in block["message"]
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/monitoring-evidence/integrity",
+        "/api/v1/monitoring-evidence/example/content",
+        "/api/v1/monitoring-plans/example/observations/OUT-1/2026-01-01/evidence",
+    ],
+)
 def test_render_blocks_local_filesystem_monitoring_evidence_even_with_postgres(
     monkeypatch, path: str
 ) -> None:
