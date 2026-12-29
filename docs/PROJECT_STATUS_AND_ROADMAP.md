@@ -12,6 +12,32 @@
 > **Current execution authority:** [20-Hour Delivery Plan](20_HOUR_DELIVERY_PLAN.md). The historical roadmap below contains older status snapshots and deferred phases. Use the new plan for the 28 December 2026 audit, current blockers, acceptance criteria and active execution sequence.
 
 
+## Current delivery snapshot: 29 December 2026
+
+This section supersedes the older status snapshots below for the current delivery branch. The active execution record is [20-Hour Execution Log](20_HOUR_EXECUTION_LOG.md), and the acceptance criteria are in [20-Hour Delivery Plan](20_HOUR_DELIVERY_PLAN.md).
+
+Verified on delivery commit `ac1b0d0b3d981aed2ff0e6b1a8f252c3f5189846`:
+- Python CI: 911 tests passed; Ruff passed; mypy passed across 71 source files.
+- Frontend CI: TypeScript check, Vite production build and all five Playwright browser tests passed.
+- Landsat diagnostic: all five selected scenes processed and the emissivity comparison completed.
+- Supabase registry: 17 current dataset records are present. All remain `review_required`.
+- Planning API authentication middleware and Supabase MFA enforcement for platform-administrator actions are present and covered by automated tests.
+- The Vercel delivery-branch preview is READY at commit `fa644994fc4f07357de89498737a18ea23b10fad`: https://urban-heat-intelligence-362ts9vvq-chico-mkandawires-projects.vercel.app
+
+Current evidence decisions:
+- The user-confirmed Landsat spatial-coverage target is 0.990%. The current post-QA union is 0.138% (362 of 262,667 study-grid cells), below the target. Raw ST_B10 union support is 0.360% (946 cells), and common post-QA support across all five scenes is zero.
+- Across all five scenes, valid ST_B10 pixels coincide with valid ST_EMIS and ST_EMSD pixels inside the study boundary. This supports missing/rejected ASTER GED emissivity as the cause of the missing thermal support in this selected set. The five source grids also require explicit alignment before any composite.
+- Do not publish the selected Landsat scenes as a citywide or planning-area thermal surface. Sentinel-3 remains broad, approximately 1 km morning LST context only.
+- The 26 planning polygons remain provisional. The 15 analytical indicators remain review-required. No composite heat-risk score or intervention ranking is approved.
+
+Deployment and operational state:
+- The Vercel preview is ready, but the production frontend has not been promoted to the delivery commit.
+- Render production still runs `redesign/blue-interface-foundation` at commit `2635946aa824a06eb45b71acb18aafb2df0a51dd`. The delivery branch has not been deployed to the API.
+- Render recorded 512 MiB OOM kills on 28 December at 20:46:24Z and 20:47:47Z. No newer events appeared in the checked event window. This does not yet close the stability gate.
+- The current database registry and RLS state were inspected read-only. The live persistence setting's value and an end-to-end write/read/version/audit/restart test remain unverified. Do not treat database connectivity or an environment-variable name as proof of durable workflow storage.
+
+The historical roadmap below is retained as project history. Where it conflicts with this current snapshot or the active delivery plan, use the current snapshot and execution log.
+
 ### Monitoring and decision cross-links
 
 Monitoring plans now resolve an optional decision ID against the current decision-register record. Save-time checks include identity, record version/hash, boundary-version consistency and evidence-link IDs. Decision-register cards display monitoring plans referencing each decision. Monitoring JSON snapshots preserve the resolved decision version/hash and distinguish matched from unmatched evidence references. Feasibility assessment IDs remain operator-supplied references and are explicitly marked unverified because no persistent feasibility lookup or audit endpoint exists yet. Runtime checks remain pending.
