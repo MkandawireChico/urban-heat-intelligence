@@ -279,9 +279,9 @@ The 20-hour release is complete only when each applicable item has evidence.
 - [x] No Sentinel-3 value is represented as neighbourhood-scale 30 m evidence.
 - [x] All 26 areas remain provisional planning areas.
 - [ ] WorldPop missing support is visible; no missing value is converted to zero.
-- [ ] NDVI, WorldCover and OSM retain their source-specific dates and limitations.
+- [x] NDVI, WorldCover and OSM retain their source-specific dates and limitations.
 - [x] All indicators remain review-required unless a real evidence review supports a status change.
-- [ ] No unsupported heat-risk, vulnerability, equity or intervention ranking is published.
+- [x] No unsupported heat-risk, vulnerability, equity or intervention ranking is published.
 
 ### Application and API
 - [ ] Vercel production deployment is READY.
@@ -294,17 +294,17 @@ The 20-hour release is complete only when each applicable item has evidence.
 - [ ] Desktop, tablet and mobile layouts have been checked.
 
 ### Security and persistence
-- [ ] Protected planning endpoints reject unauthenticated requests.
+- [x] Protected planning endpoints reject unauthenticated requests.
 - [ ] Role-specific administration routes reject unauthorised users.
-- [ ] No production write path silently falls back to ephemeral SQLite.
+- [x] No production write path silently falls back to ephemeral SQLite.
 - [ ] Any enabled persistent workflow survives redeploy/restart and retains a verifiable audit history.
-- [ ] Real operational records are not accepted by a workflow whose durability is unproven.
+- [x] Real operational records are not accepted by a workflow whose durability is unproven.
 
 ### Reproducibility and handover
 - [x] Python tests pass.
 - [x] Frontend typecheck and production build pass.
 - [ ] Production API smoke checks pass.
-- [ ] Data sources, versions, dates, checksums and limitations are documented.
+- [x] Data sources, versions, dates, checksums and limitations are documented.
 - [ ] README and methodology match the deployed product.
 - [ ] A second analyst has sufficient instructions to reproduce the supported outputs.
 
