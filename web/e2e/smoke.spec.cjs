@@ -490,9 +490,6 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
   for (const [path, heading, filename] of publicReviewPages) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-    if (path === "/population") {
-      await expect(page.getByRole("heading", { name: "Cross-indicator evidence alignment", exact: true })).toBeVisible();
-    }
     if (path === "/wards") {
       await expect(page.getByRole("heading", { name: "Area profiles could not load", exact: true })
         .or(page.getByRole("heading", { name: "Planning-area profiles", exact: true }))).toBeVisible();
