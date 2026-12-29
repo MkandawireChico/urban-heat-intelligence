@@ -79,7 +79,8 @@ The application already includes:
 - [ ] Data source register and quality workbench.
 - [ ] Reviewer access, invitations, audit and governance screens.
 - [x] Align private dataset storage administration surfaces with the shared design system.
-- [ ] Account sign-in, MFA and recovery states.
+- [x] Refine the signed-in account identity, avatar, compact account controls and footer treatment.
+- [ ] Account sign-in, MFA setup, verification and recovery states.
 
 ### 6. Quality and release checks
 - [ ] TypeScript check and production build.
