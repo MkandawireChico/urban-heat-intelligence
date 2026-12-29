@@ -105,4 +105,4 @@ def test_render_api_returns_503_for_evidence_until_object_storage_exists(monkeyp
     )
 
     assert response.status_code == 503
-    assert response.json()["detail"]["code"] == "durable_evidence_storage_unavailable"
+    assert response.json()["code"] == "durable_evidence_storage_unavailable"
