@@ -433,6 +433,10 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Urban heat evidence for Blantyre", exact: true })).toBeVisible();
+  const dashboardMapToolbar = page.locator(".map-panel .map-toolbar");
+  await expect(dashboardMapToolbar).toBeVisible();
+  const mapToolbarOverflow = await dashboardMapToolbar.evaluate(element => element.scrollWidth - element.clientWidth);
+  expect(mapToolbarOverflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: testInfo.outputPath("visual-review-dashboard-desktop.png"), fullPage: true });
 
   await page.setViewportSize({ width: 375, height: 812 });
