@@ -3169,7 +3169,8 @@ def bootstrap_configured_first_platform_admin() -> None:
         ):
             raise RuntimeError("First-admin account role metadata is invalid")
         if "platform_admin" in roles:
-            raise RuntimeError("First-admin account already has platform administrator authority")
+            print("First platform administrator bootstrap already completed; no change made.")
+            return
 
         page = 1
         while True:
@@ -3186,7 +3187,8 @@ def bootstrap_configured_first_platform_admin() -> None:
                 user_metadata = user_metadata if isinstance(user_metadata, dict) else {}
                 user_roles = user_metadata.get("heatadapt_roles", [])
                 if isinstance(user_roles, list) and "platform_admin" in user_roles:
-                    raise RuntimeError("A platform administrator already exists")
+                    print("First platform administrator bootstrap already completed; no change made.")
+                    return
             if len(users) < 1000:
                 break
             page += 1
