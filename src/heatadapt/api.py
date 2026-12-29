@@ -3262,6 +3262,8 @@ PLANNING_AUTH_PATHS = (
     "/api/v1/monitoring-alerts",
     "/api/v1/monitoring-alert-reviews",
     "/api/v1/monitoring-evidence",
+    "/api/v1/data-intake/artifacts",
+    "/api/v1/data-intake/geojson",
     "/api/v1/interventions/monitoring-assess",
     "/api/v1/interventions/feasibility-assess",
     "/api/v1/interventions/portfolio-optimise",
@@ -3286,6 +3288,22 @@ def _production_storage_block(path: str) -> dict[str, str] | None:
             "message": (
                 "Monitoring evidence attachments are disabled on this deployment until "
                 "a durable object store is configured. No attachment was saved."
+            ),
+        }
+
+    artifact_paths = (
+        "/api/v1/data-intake/artifacts",
+        "/api/v1/data-intake/geojson",
+    )
+    if any(
+        normalised_path == prefix or normalised_path.startswith(prefix + "/")
+        for prefix in artifact_paths
+    ):
+        return {
+            "code": "durable_artifact_storage_unavailable",
+            "message": (
+                "Data-intake uploads and review manifests are disabled on this deployment "
+                "until durable object storage is configured. No file was saved."
             ),
         }
 
@@ -3418,6 +3436,9 @@ def database_health() -> dict[str, Any]:
             else "sqlite_demo"
         ),
         "evidence_attachment_store": (
+            "disabled_on_render" if is_render_runtime else "local_filesystem"
+        ),
+        "data_intake_storage": (
             "disabled_on_render" if is_render_runtime else "local_filesystem"
         ),
     }
