@@ -442,6 +442,8 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
   await page.setViewportSize({ width: 375, height: 812 });
   await page.reload();
   await expect(page.getByRole("heading", { name: "Urban heat evidence for Blantyre", exact: true })).toBeVisible();
+  const mobileMapToolbarOverflow = await dashboardMapToolbar.evaluate(element => element.scrollWidth - element.clientWidth);
+  expect(mobileMapToolbarOverflow).toBeLessThanOrEqual(1);
   const exportButton = page.getByRole("button", { name: "Export report" });
   await expect(exportButton).toBeVisible();
   await expect(exportButton).toBeDisabled();
