@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ShieldCheck } from "lucide-react";
+import OSMContextIndicators from "./OSMContextIndicators";
+import WorldCoverIndicatorsWorkbench from "./WorldCoverIndicatorsWorkbench";
+import VegetationIndicatorsWorkbench from "./VegetationIndicatorsWorkbench";
+import CrossIndicatorEvidenceAlignment from "./CrossIndicatorEvidenceAlignment";
 
 type BoundaryGeometry =
   | { type: "Polygon"; coordinates: number[][][] }
@@ -207,6 +211,19 @@ function pathFor(
   ).join(" ");
 }
 
+function SupportingSourceEvidence() {
+  return <section className="integrated-supporting-evidence">
+    <div className="integrated-supporting-heading">
+      <h2>Supporting source evidence</h2>
+      <p>Review land cover, vegetation, mapped urban context and source alignment separately. These products remain provisional and are not combined into a composite heat-risk score.</p>
+    </div>
+    <WorldCoverIndicatorsWorkbench/>
+    <VegetationIndicatorsWorkbench/>
+    <OSMContextIndicators/>
+    <CrossIndicatorEvidenceAlignment/>
+  </section>;
+}
+
 export default function IntegratedIndicatorsWorkspace() {
   const [boundary, setBoundary] = useState<BoundaryPayload | null>(null);
   const [integrated, setIntegrated] = useState<IntegratedPayload | null>(null);
@@ -306,15 +323,21 @@ export default function IntegratedIndicatorsWorkspace() {
   );
 
   if (error) {
-    return <section className="panel integrated-workspace-state">
-      <AlertCircle size={20}/>
-      <h2>Integrated indicator workspace unavailable</h2>
-      <p>{error}</p>
-      <button type="button" className="button button--secondary" onClick={() => setRetry(value => value + 1)}>Retry</button>
-    </section>;
+    return <>
+      <section className="panel integrated-workspace-state">
+        <AlertCircle size={20}/>
+        <h2>Integrated indicator workspace unavailable</h2>
+        <p>{error}</p>
+        <button type="button" className="button button--secondary" onClick={() => setRetry(value => value + 1)}>Retry</button>
+      </section>
+      <SupportingSourceEvidence/>
+    </>;
   }
   if (!boundary || !integrated || !catalogue || !readiness) {
-    return <section className="panel integrated-workspace-state" role="status" aria-live="polite">Loading validated integrated indicators…</section>;
+    return <>
+      <section className="panel integrated-workspace-state" role="status" aria-live="polite">Loading validated integrated indicators…</section>
+      <SupportingSourceEvidence/>
+    </>;
   }
 
   const bounds = boundary.bounds_wgs84;
@@ -431,5 +454,6 @@ export default function IntegratedIndicatorsWorkspace() {
       <p className="integrated-method"><strong>Spatial method</strong> {indicator.spatial_method}</p>
       <details className="integrated-limit-details"><summary>Method notes</summary>{indicator.limitations.map((limitation, index) => <p className="integrated-limit" key={index}>{limitation}</p>)}</details>
     </section>}
+    <SupportingSourceEvidence/>
   </section>;
 }
