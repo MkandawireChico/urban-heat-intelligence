@@ -944,8 +944,23 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
   font-size:12px;
   line-height: 1.65;
 }
-.feasibility-editor-label { display: block; margin-bottom: 7px; color: #5f7387; font-size:12px; font-weight: 700; }
-.feasibility-editor { width: 100%; min-height: 110px; padding: 10px 12px; border: 1px solid #dce6f1; border-radius: 9px; background: #fff; color: #365674; resize: vertical; }
+.feasibility-editor-label { display: block; margin-bottom: 6px; color: #496985; font-size:12px; font-weight: 750; }
+.feasibility-template-note { margin: 0 0 8px; color: #6d8399; font-size:11px; line-height: 1.55; }
+.feasibility-editor {
+  width: 100%;
+  min-height: 230px;
+  padding: 13px 15px;
+  border: 1px solid #d6e3f0;
+  border-radius: 9px;
+  background: #f8fbff;
+  color: #294e72;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  tab-size: 2;
+  resize: vertical;
+}
+.feasibility-editor:focus { border-color: #79a9d7; background: #fff; }
 .feasibility-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .feasibility-error { padding: 10px 12px; border: 1px solid #f0d6d6; border-radius: 8px; background: #fff7f7; color: #a64d55; font-size:12px; }
 .feasibility-result { display: grid; gap: 13px; padding: 15px; border: 1px solid #e0eaf5; border-radius: 11px; background: #fff; }
