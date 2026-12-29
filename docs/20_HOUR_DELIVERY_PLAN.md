@@ -126,7 +126,7 @@ The audit is complete. The following six work packages consume the 20-hour execu
 **Objective:** establish whether the Landsat coverage failure is caused by acquisition, QA, grid alignment, clipping or an incorrect coverage calculation. Decide which thermal evidence is fit for the release.
 
 Actions:
-1. Find the original definition and calculation behind the discussed 0.990 target. Record whether it refers to a fraction, percentage, common-scene support, union support, per-scene support or another measure. Do not infer the unit.
+1. Prior discussion confirms the user-stated 0.990% target concerns Landsat coverage. The current audit grid contains 262,667 study-area cells; an earlier diagnostic used 262,646 cells. Record this grid-version difference and resolve whether acceptance uses union support across scenes or common support in every scene. Do not silently switch denominators.
 2. Reproduce the 0.307% and 0.341% diagnostics from the exact local raster outputs and sidecars.
 3. Inspect the five selected scenes independently: native and processed CRS, affine transform, raster dimensions, bounds, footprint overlap, NoData, QA_PIXEL, QA_RADSAT, ST_QA, cloud/shadow masks and valid-pixel counts.
 4. Compare scene footprints against the dissolved study extent and the exact planning-area geometry. Check whether the raster grid, AOI rasterisation or mask application explains the unexpectedly small support.
@@ -241,7 +241,7 @@ Actions:
 The 20-hour release is complete only when each applicable item has evidence.
 
 ### Scientific and data integrity
-- [ ] The 0.990 target is defined with units and denominator.
+- [ ] The user-stated 0.990% Landsat target is applied to the current 262,667-cell study grid, with the acceptance aggregation rule (union versus common support) explicitly defined.
 - [x] Landsat coverage is independently reproduced and its publish/hold decision documented.
 - [x] Sentinel-3 is labelled approximately 1 km and morning-only.
 - [x] No Sentinel-3 value is represented as neighbourhood-scale 30 m evidence.
