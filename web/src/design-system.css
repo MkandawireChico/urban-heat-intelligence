@@ -2590,3 +2590,26 @@ body { font-size: 14px; line-height: 1.55; }
   .spatial-screening-state h2, .spatial-screening-state p { grid-column: 2; }
   .spatial-screening-state button { grid-column: 2; grid-row: auto; justify-self: start; margin-top: 4px; }
 }
+
+/* Private dataset administration aligned with the shared workspace system. */
+.data-storage-workbench { gap: 14px; color: #365674; }
+.data-storage-panel { padding: 16px; border-color: #dfe7ee; border-radius: 10px; box-shadow: none; }
+.data-storage-heading h2 { color: #294a66; font-size: 15px; letter-spacing: -.2px; }
+.data-storage-heading p, .data-storage-list-heading p { color: #718396; font-size: 11px; line-height: 1.6; }
+.data-storage-icon { width: 34px; height: 34px; border-radius: 8px; background: #eaf2f8; color: #477fae; }
+.data-storage-notice { margin: 12px 0; border-color: #dce5ed; border-radius: 8px; background: #f7fafc; color: #5d7488; }
+.data-storage-notice svg { color: #5b86a7; }
+.data-storage-form label { color: #536d84; font-size: 11px; }
+.data-storage-form select, .data-storage-form input[type=file] { border-color: #dce5ed; border-radius: 7px; color: #365674; font-size: 12px; }
+.data-storage-selection { border-color: #e1e8ef; border-radius: 8px; background: #fafbfd; }
+.data-storage-selection > div { color: #5c7488; font-size: 11px; }
+.data-storage-list-heading h3 { color: #294a66; font-size: 13px; }
+.data-storage-list-heading > span { border: 1px solid #dce5ed; border-radius: 6px; background: #f3f7fa; color: #55758e; font-size: 10px; }
+.data-storage-empty { border-color: #dce5ed; color: #718396; }
+.data-storage-file { color: #5b86a7; }
+.data-storage-file strong { color: #36556e; }
+.data-storage-file span { color: #8191a0; }
+.data-storage-published { border: 1px solid #d4e5dc; border-radius: 6px; background: #f3f8f5; color: #42735e; }
+.data-storage-progress { background: #e9eef3; }
+.data-storage-progress > span { background: #4d83ad; }
+.data-storage-progress > small { color: #718396; }
