@@ -242,13 +242,13 @@ The 20-hour release is complete only when each applicable item has evidence.
 
 ### Scientific and data integrity
 - [ ] The 0.990 target is defined with units and denominator.
-- [ ] Landsat coverage is independently reproduced and its publish/hold decision documented.
-- [ ] Sentinel-3 is labelled approximately 1 km and morning-only.
-- [ ] No Sentinel-3 value is represented as neighbourhood-scale 30 m evidence.
-- [ ] All 26 areas remain provisional planning areas.
+- [x] Landsat coverage is independently reproduced and its publish/hold decision documented.
+- [x] Sentinel-3 is labelled approximately 1 km and morning-only.
+- [x] No Sentinel-3 value is represented as neighbourhood-scale 30 m evidence.
+- [x] All 26 areas remain provisional planning areas.
 - [ ] WorldPop missing support is visible; no missing value is converted to zero.
 - [ ] NDVI, WorldCover and OSM retain their source-specific dates and limitations.
-- [ ] All indicators remain review-required unless a real evidence review supports a status change.
+- [x] All indicators remain review-required unless a real evidence review supports a status change.
 - [ ] No unsupported heat-risk, vulnerability, equity or intervention ranking is published.
 
 ### Application and API
@@ -269,8 +269,8 @@ The 20-hour release is complete only when each applicable item has evidence.
 - [ ] Real operational records are not accepted by a workflow whose durability is unproven.
 
 ### Reproducibility and handover
-- [ ] Python tests pass.
-- [ ] Frontend typecheck and production build pass.
+- [x] Python tests pass.
+- [x] Frontend typecheck and production build pass.
 - [ ] Production API smoke checks pass.
 - [ ] Data sources, versions, dates, checksums and limitations are documented.
 - [ ] README and methodology match the deployed product.
