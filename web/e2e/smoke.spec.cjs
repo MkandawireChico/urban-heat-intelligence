@@ -586,6 +586,7 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
     }
     if (path === "/data") {
       await expect(page.getByRole("heading", { name: "Upload raster and tabular data", exact: true })).toBeVisible();
+      await expect(page.getByText("Workflow status describes recorded acquisition and review steps. A verified source record does not, by itself, certify scientific fitness or support a heat-risk conclusion.")).toBeVisible();
     }
     await page.screenshot({ path: testInfo.outputPath(filename), fullPage: true });
   }
