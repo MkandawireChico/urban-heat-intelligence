@@ -284,6 +284,7 @@ The 20-hour release is complete only when each applicable item has evidence.
 - [x] No unsupported heat-risk, vulnerability, equity or intervention ranking is published.
 
 ### Application and API
+- [ ] A READY Vercel preview exists for the exact release-candidate commit.
 - [ ] Vercel production deployment is READY.
 - [ ] Render API stays live without OOM/restart during the acceptance window.
 - [ ] Core JSON endpoints pass.
@@ -293,9 +294,14 @@ The 20-hour release is complete only when each applicable item has evidence.
 - [ ] All main routes and visible controls have been exercised.
 - [ ] Desktop, tablet and mobile layouts have been checked.
 
+Deployment note: Vercel rejected a fresh preview deployment with HTTP 402 because the team exceeded 100 API deployments in the current 24-hour window. The last READY preview predates the latest UI changes. The project owner must resolve the limit or wait for the 24-hour reset before the preview and production deployment gates can pass.
+
 ### Security and persistence
 - [x] Protected planning endpoints reject unauthenticated requests.
-- [ ] Role-specific administration routes reject unauthorised users.
+- [x] Role-specific administration routes reject unauthorised users.
+- [x] Monitoring evidence and data-intake file writes fail closed on Render until durable object storage exists.
+- [x] Data-intake endpoints require verified Supabase sessions.
+- [ ] The platform administrator has completed real TOTP enrollment.
 - [x] No production write path silently falls back to ephemeral SQLite.
 - [ ] Any enabled persistent workflow survives redeploy/restart and retains a verifiable audit history.
 - [x] Real operational records are not accepted by a workflow whose durability is unproven.
