@@ -913,3 +913,62 @@ Verification:
 - The idempotence code and new test are committed on the delivery branch.
 - Python and web CI runs 52536885906 and 52536885943 are queued for this latest code.
 - Live MFA enrollment is still required for the administrator account before privileged governance actions are used.
+
+## Entry 036 — Candidate verification, evidence decision and release readiness
+
+Date: 29 December 2026  
+Verified code candidate: `c85b4e6931b02cfa87c900c766bce5900afdb8b9`. Later commits added the post-deployment release-health workflow and updated documentation.
+
+### Automated verification
+
+- Python CI completed with 925 passed tests. Ruff and mypy passed.
+- Frontend TypeScript check and Vite production build passed.
+- Playwright completed all 7 browser tests. The Sentinel-3 test uses synthetic 26-area boundary, indicator and readiness fixtures, while loading the real published Sentinel-3 planning-area summary. It verifies 1 km resolution, 11 observations, 1,402 valid pixel observations, 26/26 planning areas and the review-required label.
+- The dashboard and map caveats were corrected. They report the measured 0.138% post-QA support and mask overlap without claiming that the emissivity mask alone proves the cause of every missing pixel.
+- The decision and monitoring workspaces now display explicit persistence limitations returned by the API. Evidence upload failures use the structured top-level API error code.
+- `render.yaml` now declares `DATABASE_URL` and `UHI_ENABLE_PERSISTENCE` as unsynchronised settings and retains `healthCheckPath: /health`.
+
+### OSM real-data audit
+
+- Input: 204,374,202 uncompressed bytes and 198,545 source features.
+- API parser: streaming JSON parser, 256 MiB maximum uncompressed input and 8 MiB maximum response.
+- Output: 13,761 simplified road, amenity and healthcare features; 3,404,424 bytes. The response excludes 184,150 individual building polygons. Area-level OSM indicators remain available.
+- Checksums and boundary provenance passed. ODbL attribution is retained.
+- GitHub Actions peak RSS: 129.7 MiB, from a 93.98 MiB post-import baseline, or 35.71 MiB incremental peak.
+- This is not a Render measurement. The 29 December Render core smoke used 75.7–79.6 MB and had no OOM, but it did not request the optional OSM geometry endpoint. The six 512 MiB OOM terminations from 28 December remain part of the incident history. The candidate OSM endpoint still requires a controlled live Render test.
+
+### Landsat thermal audit
+
+- Five selected scene footprints cover the study boundary.
+- Study grid: 262,667 cells.
+- Raw ST_B10 union: 946 cells, 0.360%.
+- Post-QA union: 362 cells, 0.138%.
+- Raw common support: 856 cells.
+- Common post-QA support across all five scenes: zero.
+- For every selected scene, valid ST_B10 pixels coincide with valid ST_EMIS and ST_EMSD pixels. The probe found zero valid ST_B10 pixels without emissivity support and zero emissivity-supported pixels without ST_B10. This is consistent with missing/rejected emissivity coverage limiting the selected product, while QA masking further reduces support.
+- The user-specified 0.990% coverage target is not met. Keep Landsat withheld from citywide and planning-area thermal screening. Do not relax the threshold.
+- Sentinel-3 remains the available broad thermal context: 11 daytime observations, 1,402 valid pixel observations, 26/26 provisional planning areas, approximately 1 km resolution, review required.
+
+### Data and provenance state
+
+- API catalogue: 12 sources, 3 assessed, 6 downloaded and 3 planned.
+- Supabase dataset/report registry: 17 records, all review_required.
+- Analytical indicator registry: 15 profiles, all review_required.
+- Source-provenance endpoint: 1 partial record, 0 complete records and 9 unrecognized discovery records.
+- The 26 planning areas remain provisional. No composite heat-risk score or intervention ranking is approved.
+- WorldPop coverage remains below 95% in 13 planning areas, with a minimum of 53.16%. Coverage-adjusted sensitivity is not an approved population estimate. Sentinel-2 is single-scene context, WorldCover lacks local accuracy validation, and OSM completeness is unknown.
+
+### Governance and deployment state
+
+- Post-migration Supabase checks confirm no `TRUNCATE`, `REFERENCES` or `TRIGGER` privileges for `uhi_app` anywhere in schema `uhi`. All 10 UHI tables have RLS enabled and are owned by `postgres`. Migration `20261229135824` is recorded.
+- The read-only production database health check passed with the `uhi` schema and `uhi_app` role. It does not establish that `UHI_ENABLE_PERSISTENCE` is true. The live flag value remains unknown.
+- The candidate storage guard blocks decision and monitoring writes on Render if PostgreSQL persistence is disabled. Evidence attachment routes remain disabled on Render until durable object storage exists.
+- The first-admin startup path is idempotent. The actual administrator MFA factor has not been verified or enrolled.
+- The delivery branch has not been deployed to Render. Production remains on `redesign/blue-interface-foundation` at `2635946aa824a06eb45b71acb18aafb2df0a51dd`. The live Render health-check path is empty even though the blueprint specifies `/health`.
+- The last ready Vercel preview is `fe844dc1`. It includes the thermal caveat updates but predates later persistence-status UI changes. Production Vercel has not been promoted.
+- The original pinned catalogue, provenance and manifest files were restored to the last successful production commit. The attempted bundle refresh failed before upload because the GitHub runner lacked the original Sentinel-2 and WorldCover processing rasters. The incomplete workflow was removed. No new Supabase bundle was uploaded and the Render bundle digest was not changed.
+- A post-deployment Render release-health workflow is committed. It checks database role, persistence mode, storage mode, API smoke, CSV exports, release labels and optional OSM geometry after a production-branch deployment. It has not run because the candidate has not been deployed.
+
+### Current release decision
+
+The candidate is suitable for a carefully labelled portfolio demonstration with the evidence limitations visible. It is not yet an operational release. Do not publish analytical screening, a citywide thermal surface, a composite heat-risk score or an intervention ranking. A controlled Render deployment and release-health run, confirmation of the persistence setting, live OSM endpoint test and real MFA enrollment remain outstanding and require owner approval.
