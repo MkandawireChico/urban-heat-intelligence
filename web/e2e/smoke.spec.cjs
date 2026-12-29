@@ -255,6 +255,8 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
     if (path === "/admin/governance") {
       await expect(page.getByText("No succession requests recorded.")).toHaveCount(0);
       await expect(page.getByText("No recovery requests recorded.")).toHaveCount(0);
+      await expect(page.getByText("Succession records are unavailable until the governance service recovers.")).toBeVisible();
+      await expect(page.getByText("Recovery records are unavailable until the governance service recovers.")).toBeVisible();
     }
     await page.screenshot({ path: testInfo.outputPath(filename), fullPage: true });
   }
