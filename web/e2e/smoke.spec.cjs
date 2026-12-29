@@ -473,7 +473,7 @@ test("captures desktop and mobile visual review screenshots", async ({ page }, t
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/heat-exposure");
   await expect(page.getByRole("heading", { name: "Heat & exposure", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Cross-indicator evidence alignment", exact: true })).toBeVisible();
+  await expect(page.locator(".map-panel")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("visual-review-heat-workspace.png"), fullPage: true });
 
   await page.goto("/methodology");
