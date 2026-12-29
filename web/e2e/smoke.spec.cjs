@@ -574,4 +574,18 @@ test("captures the authenticated account shell and adaptation workspace", async 
   const headerOverflow = await page.locator(".topbar").evaluate(element => element.scrollWidth - element.clientWidth);
   expect(headerOverflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: testInfo.outputPath("visual-review-authenticated-mobile.png"), fullPage: true });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const planningPages = [
+    ["/scenarios", "Scenario analysis", "visual-review-scenarios.png"],
+    ["/equity", "Equity assessment", "visual-review-equity.png"],
+    ["/decisions", "Decision register", "visual-review-decisions.png"],
+    ["/monitoring", "Intervention monitoring", "visual-review-monitoring.png"],
+  ];
+  for (const [path, heading, filename] of planningPages) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await expect(page.locator(".auth-avatar")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(filename), fullPage: true });
+  }
 });
