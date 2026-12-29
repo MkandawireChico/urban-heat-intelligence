@@ -3402,7 +3402,25 @@ def database_health() -> dict[str, Any]:
             status_code=503,
             detail={"message": "Database connection unavailable", "reason": "configuration_error"},
         ) from error
-    return {"status": "ok", "database": "connected", "schema": "uhi"}
+    is_render_runtime = bool(os.getenv("RENDER_SERVICE_ID") or os.getenv("RENDER"))
+    persistence_enabled = postgres_enabled()
+    return {
+        "status": "ok",
+        "database": "connected",
+        "schema": "uhi",
+        "application_role": "uhi_app",
+        "persistence_enabled": persistence_enabled,
+        "planning_record_store": (
+            "postgres"
+            if persistence_enabled
+            else "blocked_on_render"
+            if is_render_runtime
+            else "sqlite_demo"
+        ),
+        "evidence_attachment_store": (
+            "disabled_on_render" if is_render_runtime else "local_filesystem"
+        ),
+    }
 
 
 @app.get("/api/v1/project", response_model=ProjectResponse, tags=["project"])
