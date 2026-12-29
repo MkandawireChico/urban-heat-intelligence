@@ -1000,3 +1000,27 @@ Verification:
 - Latest branch commit: `9c4aba26ba0f96ee5b6eeac0627d37dcee4566da`.
 - Python checks run 52538995452: queued.
 - Web application run 52538995348: queued.
+
+
+## Entry 037. Verify the complete fail-closed storage boundary
+
+Status: Backend and frontend CI passed
+
+Storage boundary:
+- Decision records and monitoring plans/imports/alert reviews use PostgreSQL when enabled; Render returns HTTP 503 rather than falling back to SQLite when persistence is disabled.
+- Monitoring evidence attachments and integrity endpoints are disabled on Render until durable object storage exists.
+- Raster/tabular and GeoJSON intake uploads, inventory and review-manifest routes are authenticated and disabled on Render until durable object storage exists.
+- Supabase dataset storage remains the durable upload path for the existing dataset-storage workflow.
+- The database health endpoint reports the planning-record store mode, monitoring evidence availability and data-intake storage mode without exposing secrets.
+
+Latest verification:
+- Python workflow run 52539196096: 930 tests passed; Ruff passed; mypy passed.
+- Web workflow run 52538995348: TypeScript passed; production build passed; all 7 Playwright browser tests passed.
+- The data-intake guard tests cover the artifact inventory, GeoJSON intake and review routes with PostgreSQL enabled, and confirm the local-development path remains available.
+- The health endpoint tests cover both PostgreSQL-enabled and Render-blocked modes.
+- No production data-intake upload or review record was written during verification.
+
+Release decision:
+- Keep data-intake and monitoring evidence uploads disabled on Render until their file bytes and review history use durable object storage.
+- Do not label these workflows operational or accept real files through the local-filesystem path.
+- The branch is ready for a fresh Vercel preview and final release review. Render and Vercel production have not yet been updated from this branch.
