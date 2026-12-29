@@ -278,7 +278,7 @@ The 20-hour release is complete only when each applicable item has evidence.
 - [x] Sentinel-3 is labelled approximately 1 km and morning-only.
 - [x] No Sentinel-3 value is represented as neighbourhood-scale 30 m evidence.
 - [x] All 26 areas remain provisional planning areas.
-- [ ] WorldPop missing support is visible; no missing value is converted to zero.
+- [x] WorldPop missing support is visible; no missing value is converted to zero.
 - [x] NDVI, WorldCover and OSM retain their source-specific dates and limitations.
 - [x] All indicators remain review-required unless a real evidence review supports a status change.
 - [x] No unsupported heat-risk, vulnerability, equity or intervention ranking is published.
