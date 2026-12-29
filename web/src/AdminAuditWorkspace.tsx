@@ -94,6 +94,7 @@ export default function AdminAuditWorkspace() {
       {filtered.map(event => <tr key={event.event_uuid} onClick={() => setSelected(event)} tabIndex={0} aria-label={`Open audit event ${event.action} by ${event.actor_email ?? event.actor_subject}`} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setSelected(event); }}>
         <td>{new Date(event.occurred_at).toLocaleString()}</td><td>{event.actor_email ?? event.actor_subject}</td><td>{event.action}</td><td>{event.target_email ?? event.target_subject ?? "—"}</td><td><span className={"audit-outcome audit-" + event.outcome}>{event.outcome}</span></td><td>{event.chain_position}</td>
       </tr>)}
+      {!busy && error && <tr><td colSpan={6}>Audit events are unavailable. Retry after the service recovers.</td></tr>}
       {!busy && !error && filtered.length === 0 && <tr><td colSpan={6}>No events match the current page filters.</td></tr>}
     </tbody></table></div>
     {!error && <div className="admin-audit-pagination"><span>Showing {filtered.length} of {page?.returned ?? 0} events on this page</span><div><button type="button" onClick={previousPage} disabled={busy || history.length === 0}>Newer events</button><button type="button" onClick={nextPage} disabled={busy || !page?.next_before_event_id}>Older events</button></div></div>}
