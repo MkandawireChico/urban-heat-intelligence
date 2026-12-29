@@ -611,3 +611,35 @@ Decision:
 Evidence reference:
 - GitHub Actions run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52391936400
 - Artifact: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/52391936400/artifacts/18091595319
+
+## Entry 017. Audit live Supabase registry, access boundary and deployment configuration
+
+Status: Read-only audit complete; persistence and release verification remain open
+
+Supabase project:
+- Project `project_curious` is active and healthy.
+- The `uhi` schema contains ten application/governance tables. Every listed UHI table has Row Level Security enabled.
+- The dataset registry contains 17 current records: the provisional Blantyre boundaries, integrated screening/readiness reports, OSM area indicators, four Sentinel-2 NDVI summaries, ESA WorldCover 2021, and WorldPop 2024.
+- All 17 records are marked `review_required`. No record was silently upgraded to approved.
+- The administrator bootstrap marker is complete.
+- The administrator audit chain contains one event. The invitation and account-state tables currently contain no rows.
+- `uhi.application_records` and `uhi.audit_events` currently contain zero rows. This is a current database snapshot, not proof that all application write workflows are durable.
+
+Access-control inspection:
+- The API middleware requires a verified Supabase account for equity metrics, scenarios, decisions, monitoring plans/imports/alerts/evidence, and intervention planning endpoints.
+- The browser's `authenticatedFetch` attaches the current Supabase access token and refreshes sessions nearing expiry.
+- The planning-auth test suite explicitly covers missing, malformed, invalid, expired, anonymous and suspended sessions. The full Python workflow passed 911 tests.
+- Platform-administrator endpoints separately verify role metadata and require a verified MFA factor plus an `aal2` session.
+- Dataset-storage write endpoints use a dedicated dataset-admin role check. Data-intake uploads require a verified Supabase session.
+- Public scientific metadata endpoints remain anonymous/read-only.
+
+Render configuration:
+- Production Render still deploys from `redesign/blue-interface-foundation`, commit `2635946aa824a06eb45b71acb18aafb2df0a51dd`.
+- The service environment includes `UHI_ENABLE_PERSISTENCE`, `DATABASE_URL`, Supabase configuration, and the checksum-pinned data-bundle variables. Environment-variable values were not read or disclosed.
+- The source code enables PostgreSQL-backed decision and monitoring records only when `UHI_ENABLE_PERSISTENCE=true`. The configured value and live persistence path still require a safe runtime verification.
+- Render's last recorded 512 MiB OOM events were 28 December 2026 at 20:46:24Z and 20:47:47Z. No newer events or request logs were returned in the checked window. This is not yet a long enough stability observation to close the memory gate.
+
+Release interpretation:
+- Supabase RLS, API authentication and MFA boundaries have substantial implementation and automated coverage.
+- Do not equate passing route-auth tests with a verified live administrator login or durable operational records.
+- Do not claim persistence is verified until a controlled write/read/version/audit/restart test proves the actual production store. Avoid creating test records in production during this read-only audit.
