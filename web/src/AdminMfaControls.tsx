@@ -127,7 +127,7 @@ export default function AdminMfaControls() {
       // Reconcile the browser's factor list with the Auth Admin API. Supabase
       // can reject enrollment for a pending factor which the browser list did
       // not return. The status endpoint exposes only safe factor metadata.
-      if (!pending && /already exists|duplicate/i.test(enrollError.message)) {
+      if (!pending && session?.access_token && /already exists|duplicate/i.test(enrollError.message)) {
         try {
           const serverStatus = await loadStatus(session.access_token);
           const serverPending = serverStatus.unverified_factors?.find(
