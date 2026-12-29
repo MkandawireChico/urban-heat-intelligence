@@ -70,13 +70,38 @@ def test_service_root_exposes_health_and_api_documentation() -> None:
     }
 
 
-def test_database_health_endpoint_reports_connected_schema(monkeypatch) -> None:
+def test_database_health_endpoint_reports_render_storage_guards(monkeypatch) -> None:
     monkeypatch.setattr("heatadapt.api.check_database_connection", lambda: None)
+    monkeypatch.setattr("heatadapt.api.postgres_enabled", lambda: False)
+    monkeypatch.setenv("RENDER_SERVICE_ID", "srv-test")
 
     response = client.get("/health/database")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "database": "connected", "schema": "uhi"}
+    assert response.json() == {
+        "status": "ok",
+        "database": "connected",
+        "schema": "uhi",
+        "application_role": "uhi_app",
+        "persistence_enabled": False,
+        "planning_record_store": "blocked_on_render",
+        "evidence_attachment_store": "disabled_on_render",
+        "data_intake_storage": "disabled_on_render",
+    }
+
+
+def test_database_health_endpoint_reports_postgres_store_when_enabled(monkeypatch) -> None:
+    monkeypatch.setattr("heatadapt.api.check_database_connection", lambda: None)
+    monkeypatch.setattr("heatadapt.api.postgres_enabled", lambda: True)
+    monkeypatch.setenv("RENDER_SERVICE_ID", "srv-test")
+
+    response = client.get("/health/database")
+
+    assert response.status_code == 200
+    assert response.json()["persistence_enabled"] is True
+    assert response.json()["planning_record_store"] == "postgres"
+    assert response.json()["evidence_attachment_store"] == "disabled_on_render"
+    assert response.json()["data_intake_storage"] == "disabled_on_render"
 
 
 def test_database_health_endpoint_returns_safe_diagnostic(monkeypatch) -> None:
@@ -297,11 +322,9 @@ def test_readiness_does_not_call_downloaded_data_verified() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["total_sources"] == len(payload["items"])
-    assert any(
-        item["status"] == "downloaded"
-        and item["readiness_label"] == "Downloaded · validation pending"
-        for item in payload["items"]
-    )
+    downloaded_items = [item for item in payload["items"] if item["status"] == "downloaded"]
+    assert downloaded_items
+    assert all("verified" not in item["readiness_label"].lower() for item in downloaded_items)
 
 
 def test_sentinel3_slstr_is_registered_as_review_required_evidence() -> None:
@@ -316,14 +339,26 @@ def test_sentinel3_slstr_is_registered_as_review_required_evidence() -> None:
     readiness_item = next(item for item in readiness.json()["items"] if item["dataset_id"] == "sentinel3-slstr-lst")
     assert readiness_item["readiness_label"] == "Assessed · review required"
     assert readiness.json()["total_sources"] == 12
-    assert readiness.json()["assessed_sources"] == 6
+    assert readiness.json()["assessed_sources"] == 3
+    readiness_by_id = {item["dataset_id"]: item for item in readiness.json()["items"]}
+    assert readiness_by_id["landsat-collection-2-level-2"]["readiness_label"] == "Assessed · held"
+    assert "0.1378%" in readiness_by_id["landsat-collection-2-level-2"]["note"]
+    assert readiness_by_id["sentinel-2-level-2a"]["readiness_label"] == "Downloaded · review required"
+    assert "November summaries are not integrated" in readiness_by_id["sentinel-2-level-2a"]["note"]
+    assert readiness_by_id["worldpop-population"]["readiness_label"] == "Downloaded · review required"
+    assert readiness_by_id["openstreetmap-malawi"]["readiness_label"] == "Downloaded · review required"
+    assert readiness_by_id["esa-worldcover-2021"]["readiness_label"] == "Downloaded · review required"
 
     provenance = client.get("/api/v1/source-provenance")
     assert provenance.status_code == 200
     record = next(item for item in provenance.json()["items"] if item["dataset_id"] == "sentinel3-slstr-lst")
     assert record["provenance_status"] == "partial"
+    assert record["source_version"] == "SL__LST.004.08.00"
+    assert record["artifact_reference"] == "web/public/data/sentinel3_slstr_lst_2025_planning_areas.json"
     assert record["validation_status"] == "not_started"
+    assert record["acquired_at"] is not None
     assert record["source_sha256"] is None
+    assert "acquired_at" not in record["missing_fields"]
     assert "source_sha256" in record["missing_fields"]
 
 

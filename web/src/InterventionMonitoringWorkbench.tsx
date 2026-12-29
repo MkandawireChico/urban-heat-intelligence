@@ -115,6 +115,20 @@ type AlertDraft = {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+async function apiFailureMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const payload = await response.json() as unknown;
+    if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
+      const detail = (payload as Record<string, unknown>).detail;
+      if (typeof detail === "string") return detail;
+    }
+  } catch {
+    // Keep the fallback when the server returns a non-JSON error.
+  }
+  return fallback;
+}
+
+
 const today = new Date().toISOString().slice(0, 10);
 
 
@@ -408,8 +422,10 @@ export default function InterventionMonitoringWorkbench() {
   useEffect(() => {
     let active = true;
     authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`)
-      .then(response => {
-        if (!response.ok) throw new Error("Persistent monitoring records are unavailable.");
+      .then(async response => {
+        if (!response.ok) {
+          throw new Error(await apiFailureMessage(response, "Persistent monitoring records are unavailable."));
+        }
         return response.json() as Promise<MonitoringRecord[]>;
       })
       .then(data => { if (active) setRecords(validateMonitoringRecords(data)); })
@@ -428,7 +444,8 @@ export default function InterventionMonitoringWorkbench() {
         authenticatedFetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
       ]);
       if (!alertsResponse.ok || !reviewsResponse.ok) {
-        throw new Error("Monitoring alert register is unavailable.");
+        const failedResponse = !alertsResponse.ok ? alertsResponse : reviewsResponse;
+        throw new Error(await apiFailureMessage(failedResponse, "Monitoring alert register is unavailable."));
       }
       const alertPayload = await alertsResponse.json() as unknown;
       const reviewPayload = await reviewsResponse.json() as unknown;
@@ -508,7 +525,10 @@ export default function InterventionMonitoringWorkbench() {
         authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}`),
         authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}/history`),
       ]);
-      if (!recordResponse.ok || !historyResponse.ok) throw new Error("Unable to retrieve the selected monitoring plan.");
+      if (!recordResponse.ok || !historyResponse.ok) {
+        const failedResponse = !recordResponse.ok ? recordResponse : historyResponse;
+        throw new Error(await apiFailureMessage(failedResponse, "Unable to retrieve the selected monitoring plan."));
+      }
       const record = validateMonitoringRecord(await recordResponse.json() as unknown);
       const audit = validateMonitoringHistory(await historyResponse.json() as unknown, record.plan_id, record.version, record.record_hash);
       if (requestId !== loadPlanRequestId.current) return;

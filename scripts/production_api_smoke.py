@@ -86,6 +86,24 @@ def main() -> int:
         payloads[path] = payload
         print(f"PASS HTTP {status} {path}")
 
+    if os.getenv("HEATADAPT_REQUIRE_RELEASE_LABELS") == "1":
+        readiness = payloads["/api/v1/data-readiness"]
+        if not isinstance(readiness, dict) or not isinstance(readiness.get("items"), list):
+            raise RuntimeError("Data readiness response is not a valid item catalogue.")
+        items = {item["dataset_id"]: item for item in readiness["items"]}
+        landsat = items["landsat-collection-2-level-2"]
+        if landsat["readiness_label"] != "Assessed · held" or "0.1378%" not in landsat["note"]:
+            raise RuntimeError("Landsat coverage hold is not visible in the release API.")
+        for dataset_id in (
+            "sentinel-2-level-2a",
+            "worldpop-population",
+            "openstreetmap-malawi",
+            "esa-worldcover-2021",
+        ):
+            if items[dataset_id]["readiness_label"] != "Downloaded · review required":
+                raise RuntimeError(f"{dataset_id} is not labelled review-required.")
+        print("PASS evidence-specific readiness labels and Landsat publication hold")
+
     screening_status, screening = read_json("/api/v1/analytical-screening", {200, 503})
     print(f"PASS HTTP {screening_status} /api/v1/analytical-screening (held or published)")
 
@@ -131,17 +149,27 @@ def main() -> int:
         raise RuntimeError("OSM area indicators failed their review-required contract.")
     print("PASS OSM indicators: review-required status retained")
 
-    osm_geometry_status, osm_geometry = read_json("/api/v1/osm-context-geometry", {200, 503})
-    if osm_geometry_status == 503:
-        if not isinstance(osm_geometry, dict) or osm_geometry.get("detail") != "No acquired OSM geometry extract is published":
-            raise RuntimeError("OSM geometry returned an unexpected service-unavailable response.")
-        print("LIMITATION OSM map geometry extract is not published; optional overlay remains disabled")
+    if os.getenv("HEATADAPT_SMOKE_OSM_GEOMETRY", "").strip().lower() in {"1", "true", "yes"}:
+        osm_geometry_status, osm_geometry = read_json("/api/v1/osm-context-geometry", {200, 503})
+        if osm_geometry_status == 503:
+            expected_unavailable_details = {
+                "No acquired OSM geometry extract is published",
+                (
+                    "OSM geometry overlay exceeds the memory-safe payload limit on this runtime; "
+                    "area-level OSM indicators remain available"
+                ),
+            }
+            if not isinstance(osm_geometry, dict) or osm_geometry.get("detail") not in expected_unavailable_details:
+                raise RuntimeError("OSM geometry returned an unexpected service-unavailable response.")
+            print("LIMITATION OSM map geometry overlay is unavailable on this runtime; area-level indicators remain available")
+        else:
+            if not isinstance(osm_geometry, dict) or osm_geometry.get("type") != "FeatureCollection":
+                raise RuntimeError("Published OSM geometry is not a GeoJSON FeatureCollection.")
+            if not isinstance(osm_geometry.get("features"), list) or osm_geometry.get("feature_count") != len(osm_geometry["features"]):
+                raise RuntimeError("Published OSM geometry feature count does not reconcile.")
+            print(f"PASS OSM map geometry: {len(osm_geometry['features'])} features")
     else:
-        if not isinstance(osm_geometry, dict) or osm_geometry.get("type") != "FeatureCollection":
-            raise RuntimeError("Published OSM geometry is not a GeoJSON FeatureCollection.")
-        if not isinstance(osm_geometry.get("features"), list) or osm_geometry.get("feature_count") != len(osm_geometry["features"]):
-            raise RuntimeError("Published OSM geometry feature count does not reconcile.")
-        print(f"PASS OSM map geometry: {len(osm_geometry['features'])} features")
+        print("SKIP optional OSM geometry overlay; set HEATADAPT_SMOKE_OSM_GEOMETRY=1 for a controlled check")
 
     for path in CSV_ENDPOINTS:
         status, body = fetch_with_retry(path, {200})

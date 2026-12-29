@@ -205,6 +205,20 @@ function getAuditAttachments(record: DecisionRecord) {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+async function apiFailureMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const payload = await response.json() as unknown;
+    if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
+      const detail = (payload as Record<string, unknown>).detail;
+      if (typeof detail === "string") return detail;
+    }
+  } catch {
+    // Keep the fallback when the server returns a non-JSON error.
+  }
+  return fallback;
+}
+
+
 function makeRecord(title: string, question: string, unit: string, boundaryId: string, boundaryVersion: string): DecisionRecord {
   const id = `DEC-${crypto.randomUUID()}`;
   return {
@@ -257,7 +271,7 @@ export default function DecisionLogWorkbench() {
     setError("");
     try {
       const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions`);
-      if (!response.ok) throw new Error("Decision register is unavailable.");
+      if (!response.ok) throw new Error(await apiFailureMessage(response, "Decision register is unavailable."));
       const body = await response.json() as unknown;
       const loadedRecords = validateDecisionRegister(body);
       if (requestId === recordsRequestId.current) setRecords(loadedRecords);
@@ -277,7 +291,7 @@ export default function DecisionLogWorkbench() {
     setMonitoringLinks([]);
     try {
       const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`);
-      if (!response.ok) throw new Error(`Monitoring register unavailable (HTTP ${response.status}).`);
+      if (!response.ok) throw new Error(await apiFailureMessage(response, `Monitoring register unavailable (HTTP ${response.status}).`));
       const loadedLinks = validateMonitoringLinks(await response.json() as unknown);
       if (requestId === monitoringLinksRequestId.current) setMonitoringLinks(loadedLinks);
     } catch (reason) {
@@ -437,7 +451,7 @@ export default function DecisionLogWorkbench() {
     setError("");
     try {
       const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}/history`);
-      if (!response.ok) throw new Error("Decision history is unavailable.");
+      if (!response.ok) throw new Error(await apiFailureMessage(response, "Decision history is unavailable."));
       const body = await response.json() as unknown;
       const currentEnvelope = records.find(item => item.decision_id === decisionId);
       const loadedHistory = validateDecisionHistory(body, decisionId, currentEnvelope?.version, currentEnvelope?.record_hash);

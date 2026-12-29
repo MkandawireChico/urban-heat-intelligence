@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - redesign/blue-interface-foundation
+      - delivery/20-hour-completion
+  pull_request:
+    branches:
+      - redesign/blue-interface-foundation
   workflow_dispatch:
 
 jobs:

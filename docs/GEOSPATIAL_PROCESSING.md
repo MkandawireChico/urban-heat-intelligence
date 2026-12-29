@@ -14,8 +14,10 @@ numbers to Kelvin using:
 
 Convert Kelvin to Celsius by subtracting 273.15. Collection 2 fill value is 0.
 The implementation masks fill pixels and the following QA_PIXEL flags:
-fill, dilated cloud, cirrus, cloud, cloud shadow and snow. If QA_RADSAT is
-supplied, non-zero values are masked as well.
+fill, dilated cloud, cirrus, cloud, cloud shadow and snow. For Landsat 8/9,
+QA_RADSAT bit 11 is masked for terrain occlusion. Bit 9 is unused for Landsat
+8/9; the dropped-pixel flag at bit 9 applies to Landsat 1-7. Do not mask every
+non-zero QA_RADSAT value as a generic invalid-pixel flag.
 
 The selected QA flags are conservative screening choices. Scene-level quality
 control must also inspect ST_QA uncertainty, cloud distance, missing pixels,
@@ -437,37 +439,33 @@ until an approved boundary and validated raster are available.
 
 ## Landsat ST_QA uncertainty screening
 
-The scene downloader includes the Collection 2 Level-2 `st_qa` asset by
-default. ST_QA stores surface-temperature uncertainty. Its scale factor is
-0.01 Kelvin per stored unit. The file processor accepts the ST_QA raster as
-an optional input and applies a maximum uncertainty threshold only when the
-operator supplies one. There is no default threshold.
+The scene downloader includes the Collection 2 Level-2 `st_qa` asset. ST_QA
+stores surface-temperature uncertainty in Kelvin and is scaled by 0.01 K per
+stored unit. The current processor requires this asset and applies a default
+maximum uncertainty threshold of 2.0 K. The threshold is configurable and is
+a screening choice, not a universal accuracy guarantee.
 
 Example:
 
 ```python
-from heatadapt.raster import process_landsat_surface_temperature
+from heatadapt.landsat_processing import process_landsat_surface_temperature
 
-summary = process_landsat_surface_temperature(
-    "scene/lwir11.tif",
-    "scene/qa_pixel.tif",
+metadata = process_landsat_surface_temperature(
+    "scene_directory",
     "processed/scene_lst_celsius.tif",
-    qa_radsat_path="scene/qa_radsat.tif",
-    st_qa_path="scene/st_qa.tif",
-    max_st_uncertainty_kelvin=1.5,
+    maximum_uncertainty_kelvin=2.0,
 )
 ```
 
-The threshold is an explicit analysis choice, not a universal quality standard.
-Pixels above the threshold are masked. ST_QA must share the exact dimensions,
-CRS and affine transform of the temperature raster. If the threshold is
-omitted, ST_QA is not used to exclude pixels. The output records whether the
-threshold was applied and its value in the raster band tags.
+All four input rasters must share the exact dimensions, CRS and affine
+transform. The processor applies the QA_PIXEL fill, dilated-cloud, cirrus,
+cloud, cloud-shadow and snow flags. For Landsat 8/9, QA_RADSAT bit 11 masks
+terrain occlusion; bit 9 is unused for these sensors. ST_QA values above the
+configured uncertainty threshold are masked. The sidecar records the
+threshold, source asset checksums and counts removed by each QA condition.
 
-The processor also respects input raster masks and non-finite values for the
-temperature and QA_PIXEL bands. QA_RADSAT masks non-zero saturation flags when
-provided. These checks do not replace scene-level inspection of acquisition
-date, processing metadata, cloud distance, emissivity, atmospheric correction,
+These checks do not replace scene-level inspection of acquisition date,
+processing metadata, cloud distance, emissivity, atmospheric correction,
 valid-pixel coverage or seasonal comparability.
 
 Do not treat ST_QA as a direct measure of air-temperature accuracy or human
@@ -728,3 +726,95 @@ Average aggregation produces an area-support mean of satellite land-surface temp
 ## Temporal comparison
 
 For two independently prepared season-matched period composites, use the dedicated `heatadapt-compare-lst-periods` command described in [the temporal comparison specification](TEMPORAL_COMPARISON.md). It requires the same calendar months, non-overlapping date windows, identical grids, Celsius satellite-LST measurement tags and observation-count rasters. The comparison-minus-baseline output includes only pixels meeting the analyst-selected minimum observation count in both periods. Same-month matching reduces seasonal mismatch but does not remove interannual weather variability or establish a trend or causal intervention effect.
+
+
+## Blantyre Landsat Collection 2 surface-temperature data gap
+
+A remote, checksum-pinned audit processed the five selected Landsat 8/9 Collection 2 Level-2 scenes for September to November 2025 against the Blantyre study boundary.
+
+Measured on the 30 m diagnostic grid:
+- Study boundary: 262,667 cells.
+- STAC scene-footprint union: 262,667 cells (100% nominal footprint coverage).
+- Raw ST_B10 support union: 946 cells (0.360%).
+- Post-QA ST_B10 support union: 362 cells (0.138%).
+- Post-QA common support across all five scenes: 0 cells.
+- The five selected scenes processed without download or processing failures. Their successful processing does not establish adequate spatial support.
+
+A source-band probe was completed for scene `LC09_L2SP_167071_20250914_02_T1`. Within the Blantyre boundary:
+- ST_B10 valid pixels: 884 (0.3365% of study-area cells).
+- ST_EMIS valid pixels: 884 (0.3365%).
+- ST_EMSD valid pixels: 884 (0.3365%).
+- ST_B10 and ST_EMIS overlap: 884 pixels (100%).
+- ST_B10 pixels without emissivity support: 0.
+- Emissivity pixels without ST_B10 support: 0.
+
+The ST_B10, ST_EMIS and ST_EMSD rasters share the same source grid and the same valid-pixel mask inside the study area. This directly supports an emissivity-support explanation for the missing ST_B10 pixels in the probe scene.
+
+USGS documents that Landsat Collection 2 surface-temperature retrieval uses ASTER GED emissivity and that missing or rejected ASTER GED emissivity values produce missing Landsat ST pixels. The ASTER GED mean-emissivity product is static, so choosing another acquisition date over the same area does not recover pixels where the required emissivity input is absent. See the [USGS explanation of Landsat Collection 2 ST gaps caused by missing ASTER GED](https://www.usgs.gov/landsat-missions/landsat-collection-2-surface-temperature-data-gaps-due-missing-aster-ged) and the [USGS Landsat Collection 2 Surface Temperature overview](https://www.usgs.gov/landsat-missions/landsat-collection-2-surface-temperature).
+
+Decision for Blantyre:
+- Do not publish the five-scene Landsat ST composite as a citywide or planning-area thermal surface.
+- Do not lower cloud, uncertainty or valid-pixel thresholds to manufacture coverage.
+- Do not assume a different date in the same Landsat path/row will solve the static emissivity gap.
+- Retain the diagnostic outputs and source hashes for reproducibility.
+- Use the available Sentinel-3 SLSTR LST observations only as broad thermal context. The current dataset contains 11 daytime observations at approximately 1 km nominal resolution, with 1,402 valid pixel observations across 26 provisional planning areas. The per-area summaries remain review-required and are not neighbourhood-scale 30 m measurements.
+- Keep thermal evidence readiness held. Do not create a heat-risk score or intervention ranking from the current thermal data.
+
+A subsequent remote diagnostic compared ST_B10, ST_EMIS and ST_EMSD support for all five selected scenes. For every scene, all Blantyre-intersecting valid ST_B10 pixels were also valid in ST_EMIS and ST_EMSD, and the diagnostic recorded zero ST_B10 pixels without emissivity support. The valid thermal and emissivity masks therefore coincide over the study-area grid for all five selected scenes. This strengthens the evidence that missing or rejected ASTER GED emissivity support is associated with the missing ST_B10 coverage in this selected set. It does not establish that emissivity is the only possible limitation for every Landsat product or future acquisition.
+
+The five scenes also have non-identical source raster transforms. Their multi-scene composite remains held pending an explicit, documented alignment and resampling method. Alignment cannot create missing thermal observations or repair the emissivity gap.
+
+
+## Blantyre WorldPop valid-pixel coverage and sensitivity
+
+The current 2024 WorldPop R2025A 100 m planning-area summary contains 28,675 raster-cell centres across 26 provisional planning areas:
+- 24,855 valid cells.
+- 3,820 NoData cells (13.32%).
+- 13 of 26 areas have less than 95% valid-pixel coverage.
+- The lowest area coverage is 53.16%.
+
+The reported population estimate sums valid WorldPop people-per-cell values and excludes NoData. It does not impute missing cells. Valid zero-population cells remain distinct from NoData.
+
+A simple coverage-adjusted sensitivity calculation was also made for diagnostic purposes:
+
+`coverage_adjusted = observed_valid_population / valid_pixel_fraction`
+
+Across the 26 areas, the observed sum is approximately 977,271 people. The coverage-adjusted scenario is approximately 1,166,551 people, a 19.37% increase. This scenario assumes missing cells have the same average population density as valid cells. That assumption is unverified, so the adjusted figure is not a replacement population estimate, not a census estimate and not approved for ranking or weighting.
+
+Decision:
+- Keep the observed WorldPop estimates and their valid-pixel fractions visible together.
+- Preserve NoData without imputation.
+- Keep both WorldPop indicators review-required.
+- Do not use population-weighted heat screening or priority ranking until the missingness pattern is spatially explained and the estimates are checked against census or another authoritative population source.
+
+
+## OpenStreetMap context and interactive geometry
+
+The pinned OSM source extract supports area-level indicators and provenance checks. It is not returned in full to the browser.
+
+Audit of the deployment data bundle on 28 December 2026:
+- Raw extract: 198,545 features.
+- Compressed size: 12,422,806 bytes.
+- Uncompressed size: 204,374,202 bytes.
+- OSM base timestamp: 26 December 2026, 06:32:34 UTC.
+- Category counts: 184,150 buildings, 13,524 highways, 236 amenities, 39 healthcare features, 212 land-use, 133 leisure, 91 natural and 343 waterway features. Category counts overlap when one feature carries multiple tags.
+
+The API streams the raw gzip GeoJSON with ijson. It verifies the uncompressed SHA-256 against the acquisition sidecar and verifies the sidecar boundary hash against the active boundary. It does not load the 204 MB source document into one Python object.
+
+The interactive response retains only road, amenity and healthcare geometries. It simplifies roads at 0.00008 degrees and amenity/healthcare geometries at 0.00002 degrees, then applies a 0.00001-degree coordinate precision grid. The compact response is cached after the first request.
+
+Real-data CI verification:
+- 13,761 returned map features.
+- 3,404,424 response bytes, approximately 3.25 MiB.
+- 13,524 highway, 236 amenity and 39 healthcare category memberships.
+- Source checksum, sidecar checksum and boundary provenance checks passed.
+
+Individual building polygons are not drawn. The source contains 184,150 building features, which would make a full browser geometry response unnecessarily large. Use the area-level OSM building footprint fraction and mapped building count per km² indicators instead. Road and amenity geometry is optional and loads only after a user selects an overlay. The default map does not request the geometry endpoint.
+
+The map overlay is a review aid, not an authoritative road network or asset register. OSM completeness, positional accuracy and update frequency vary. The study boundary remains provisional. Preserve ODbL attribution and review share-alike obligations before redistributing derived databases.
+
+## Runtime payload and memory audit (29 December 2026)
+
+The remote real-data OSM audit processed the 204,374,202-byte uncompressed extract (198,545 source features) into a 3,404,424-byte interactive response containing 13,761 simplified road, amenity and healthcare features. The response omits 184,150 individual building polygons; area-level building indicators remain available. Extract and boundary checksums passed, and ODbL attribution was retained.
+
+A separate GitHub Actions process-memory probe measured 94.36 MiB maximum RSS after importing the API module and 130.35 MiB peak RSS while building the real-data response, an incremental peak of 35.99 MiB. This is a clean Ubuntu runner measurement, not a measurement from the Render instance. Render recorded six 512 MiB OOM terminations on 28 December. The OSM change reduces payload and parsing risk, but Render runtime stability is not yet verified. Do not mark the memory gate closed until the candidate API is deployed with approval and survives a controlled Render smoke test.

@@ -232,6 +232,22 @@ type Draft = {
   corrected_source_reference: string; corrected_method: string;
 } & EvidenceChecklist;
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+
+type ApiFailure = {message: string; code?: string};
+
+async function readApiFailure(response: Response, fallback: string): Promise<ApiFailure> {
+  try {
+    const payload = await response.json() as unknown;
+    if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
+      const value = payload as Record<string, unknown>;
+      const message = typeof value.detail === "string" ? value.detail : fallback;
+      return typeof value.code === "string" ? {message, code: value.code} : {message};
+    }
+  } catch {
+    // Keep the authored fallback when the server returns a non-JSON error.
+  }
+  return {message: fallback};
+}
 const emptyDraft = (): Draft => ({
   reviewer: "", notes: "", corrected_value: "", corrected_source_reference: "", corrected_method: "",
   source_material_examined: false, site_and_date_match: false,
@@ -498,6 +514,7 @@ function ObservationEvidencePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   const attachmentRequestId = useRef(0);
   const endpoint = `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/observations/${encodeURIComponent(indicatorId)}/${observationDate}/evidence`;
 
@@ -505,10 +522,15 @@ function ObservationEvidencePanel({
     const requestId = ++attachmentRequestId.current;
     try {
       const response = await authenticatedFetch(endpoint);
-      if (!response.ok) throw new Error("Unable to load observation attachments.");
+      if (!response.ok) {
+        const failure = await readApiFailure(response, "Unable to load observation attachments.");
+        if (failure.code === "durable_evidence_storage_unavailable") setStorageUnavailable(true);
+        throw new Error(failure.message);
+      }
       const items = validateAttachmentList(await response.json() as unknown);
       if (requestId === attachmentRequestId.current) {
         setAttachments(items);
+        setStorageUnavailable(false);
         setError("");
       }
     } catch (reason) {
@@ -538,13 +560,12 @@ function ObservationEvidencePanel({
     setBusy(true); setError(""); setNotice("");
     try {
       const response = await authenticatedFetch(endpoint, {method: "POST", body});
-      const payload = await response.json() as unknown;
       if (!response.ok) {
-        const detail = typeof payload === "object" && payload !== null
-          ? (payload as {detail?: string}).detail
-          : undefined;
-        throw new Error(typeof detail === "string" ? detail : "Attachment upload failed.");
+        const failure = await readApiFailure(response, "Attachment upload failed.");
+        if (failure.code === "durable_evidence_storage_unavailable") setStorageUnavailable(true);
+        throw new Error(failure.message);
       }
+      const payload = await response.json() as unknown;
       validateAttachmentReceipt(payload);
       setNotice("Source attachment registered. Independent verification is still required.");
       setFile(null); setDescription("");
@@ -609,14 +630,20 @@ function ObservationEvidencePanel({
         <button type="button" disabled={busy} onClick={() => void download(item)}>Download</button>
       </li>)}
     </ul> : <p className="monitoring-review-empty">No source files are attached to this observation.</p>}
-    <form className="observation-evidence-upload" onSubmit={event => void upload(event)}>
-      <label>Attach source file
-        <input id={`evidence-file-${planId}-${indicatorId}-${observationDate}`} type="file" accept=".pdf,.jpg,.jpeg,.png,.csv,.txt,application/pdf,image/jpeg,image/png,text/csv,text/plain" onChange={event => setFile(event.target.files?.[0] ?? null)}/>
-      </label>
-      <label>Source description<input value={description} onChange={event => setDescription(event.target.value)} maxLength={1000} placeholder="Signed site register, photograph, field sheet..."/></label>
-      <label>Uploader name<input value={uploader} onChange={event => setUploader(event.target.value)} maxLength={200}/></label>
-      <button type="submit" disabled={busy || !file || !description.trim() || !uploader.trim()}>{busy ? "Working..." : "Attach source"}</button>
-    </form>
+    {storageUnavailable ? (
+      <p className="monitoring-review-empty" role="status">
+        File attachments are disabled on this deployment until durable object storage is configured. No file was saved. Keep the source URL or identifier in the monitoring plan instead.
+      </p>
+    ) : (
+      <form className="observation-evidence-upload" onSubmit={event => void upload(event)}>
+        <label>Attach source file
+          <input id={`evidence-file-${planId}-${indicatorId}-${observationDate}`} type="file" accept=".pdf,.jpg,.jpeg,.png,.csv,.txt,application/pdf,image/jpeg,image/png,text/csv,text/plain" onChange={event => setFile(event.target.files?.[0] ?? null)}/>
+        </label>
+        <label>Source description<input value={description} onChange={event => setDescription(event.target.value)} maxLength={1000} placeholder="Signed site register, photograph, field sheet..."/></label>
+        <label>Uploader name<input value={uploader} onChange={event => setUploader(event.target.value)} maxLength={200}/></label>
+        <button type="submit" disabled={busy || !file || !description.trim() || !uploader.trim()}>{busy ? "Working..." : "Attach source"}</button>
+      </form>
+    )}
   </section>;
 }
 
@@ -642,7 +669,10 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
     const requestId = ++recordsRequestId.current;
     try {
       const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`);
-      if (!response.ok) throw new Error("Saved monitoring plans are unavailable.");
+      if (!response.ok) {
+        const failure = await readApiFailure(response, "Saved monitoring plans are unavailable.");
+        throw new Error(failure.message);
+      }
       const loadedRecords = validateObservationRecords(await response.json() as unknown);
       if (requestId === recordsRequestId.current) {
         setRecords(loadedRecords);
@@ -660,7 +690,10 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
     const requestId = ++integrityRequestId.current;
     try {
       const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-evidence/integrity`);
-      if (!response.ok) throw new Error("Evidence integrity report is unavailable.");
+      if (!response.ok) {
+        const failure = await readApiFailure(response, "Evidence integrity report is unavailable.");
+        throw new Error(failure.message);
+      }
       const loadedReport = validateIntegrityReport(await response.json() as unknown);
       if (requestId === integrityRequestId.current) {
         setIntegrity(loadedReport);

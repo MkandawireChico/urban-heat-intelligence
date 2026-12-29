@@ -18,8 +18,9 @@ def _write_extract(tmp_path, boundary_hash: str):
             {
                 "type": "Feature",
                 "properties": {
-                    "osm_reference": "way/123",
-                    "tags": {"building": "yes"},
+                    "osm_reference": "node/amenity-1",
+                    "categories": ["amenity"],
+                    "tags": {"amenity": "school", "name": "Example School"},
                 },
                 "geometry": {
                     "type": "Polygon",
@@ -27,7 +28,42 @@ def _write_extract(tmp_path, boundary_hash: str):
                         [[35.0, -15.8], [35.001, -15.8], [35.001, -15.801], [35.0, -15.8]]
                     ],
                 },
-            }
+            },
+            {
+                "type": "Feature",
+                "properties": {
+                    "osm_reference": "way/road-1",
+                    "categories": ["highway"],
+                    "tags": {"highway": "primary", "name": "Example Road"},
+                },
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[35.0, -15.8], [35.001, -15.801], [35.002, -15.802]],
+                },
+            },
+            {
+                "type": "Feature",
+                "properties": {
+                    "osm_reference": "node/healthcare-1",
+                    "categories": ["healthcare"],
+                    "tags": {"healthcare": "clinic", "name": "Example Clinic"},
+                },
+                "geometry": {"type": "Point", "coordinates": [35.003, -15.803]},
+            },
+            {
+                "type": "Feature",
+                "properties": {
+                    "osm_reference": "way/building-1",
+                    "categories": ["building"],
+                    "tags": {"building": "yes"},
+                },
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [[35.004, -15.8], [35.005, -15.8], [35.005, -15.801], [35.004, -15.8]]
+                    ],
+                },
+            },
         ],
     }
     extract.write_text(json.dumps(document), encoding="utf-8")
@@ -45,8 +81,13 @@ def _write_extract(tmp_path, boundary_hash: str):
         },
         "results": {
             "output_sha256": digest,
-            "features_written": 1,
-            "category_feature_counts": {"building": 1},
+            "features_written": 4,
+            "category_feature_counts": {
+                "amenity": 1,
+                "building": 1,
+                "healthcare": 1,
+                "highway": 1,
+            },
         },
         "limitations": ["OSM completeness is unknown."],
     }
@@ -61,6 +102,14 @@ def _rewrite_extract_with_sidecar(extract, document):
     sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
     sidecar["results"]["output_sha256"] = hashlib.sha256(raw).hexdigest()
     sidecar["results"]["features_written"] = len(document["features"])
+    category_counts = {}
+    for feature in document["features"]:
+        properties = feature.get("properties")
+        if not isinstance(properties, dict):
+            continue
+        for category in properties.get("categories", []):
+            category_counts[category] = category_counts.get(category, 0) + 1
+    sidecar["results"]["category_feature_counts"] = category_counts
     sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
 
 
@@ -76,8 +125,11 @@ def test_osm_geometry_endpoint_returns_extract_with_provenance(monkeypatch, tmp_
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["feature_count"] == 1
-    assert payload["features"][0]["properties"]["tags"]["building"] == "yes"
+    assert payload["feature_count"] == 3
+    assert payload["features"][0]["properties"]["tags"]["amenity"] == "school"
+    assert payload["features"][1]["properties"]["tags"]["highway"] == "primary"
+    assert payload["features"][2]["properties"]["tags"]["healthcare"] == "clinic"
+    assert payload["provenance"]["omitted_building_feature_count"] == 1
     assert payload["provenance"]["attribution"] == "© OpenStreetMap contributors"
     assert payload["status"] == "review_required"
 
@@ -148,8 +200,11 @@ def test_osm_geometry_endpoint_returns_gzip_extract_with_provenance(
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["feature_count"] == 1
-    assert payload["features"][0]["properties"]["tags"]["building"] == "yes"
+    assert payload["feature_count"] == 3
+    assert payload["features"][0]["properties"]["tags"]["amenity"] == "school"
+    assert payload["features"][1]["properties"]["tags"]["highway"] == "primary"
+    assert payload["features"][2]["properties"]["tags"]["healthcare"] == "clinic"
+    assert payload["provenance"]["omitted_building_feature_count"] == 1
     assert payload["status"] == "review_required"
     assert payload["provenance"]["osm_extract_sha256"] == expected_sha256
     assert gzip_open_calls == 1
@@ -215,7 +270,11 @@ def test_osm_geometry_endpoint_rejects_oversized_decompressed_extract(
 
     response = TestClient(api.app).get("/api/v1/osm-context-geometry")
 
-    assert response.status_code == 422
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "OSM geometry overlay exceeds the memory-safe payload limit on this runtime; "
+        "area-level OSM indicators remain available"
+    )
 
 
 @pytest.mark.parametrize(

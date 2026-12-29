@@ -45,7 +45,7 @@ type OSMPayload = {
   provenance: { attribution: string; licence: string; osm_base_timestamp?: string | null };
   limitations: string[];
 };
-type OSMKind = "none" | "building" | "road" | "amenity";
+type OSMKind = "none" | "road" | "amenity";
 type VegetationRecord = { [key: string]: unknown; ndvi_mean: number | null; status: "review_required" | "no_valid_ndvi_pixels" };
 type VegetationPayload = {
   record_type: "sentinel2_planning_area_ndvi_summary";
@@ -71,9 +71,8 @@ type LandCoverPayload = {
 };
 const OSM_LAYERS: { value: OSMKind; label: string }[] = [
   { value: "none", label: "No OSM overlay" },
-  { value: "building", label: "Mapped building footprints" },
-  { value: "road", label: "Mapped roads" },
-  { value: "amenity", label: "Mapped amenities" },
+  { value: "road", label: "Mapped roads (simplified)" },
+  { value: "amenity", label: "Mapped amenities and health facilities" },
 ];
 
 function validCoordinate(value: unknown): value is Position {
@@ -103,7 +102,7 @@ function validateOSMPayload(value: unknown): OSMPayload {
     if (feature.type !== "Feature" || typeof feature.properties !== "object" || feature.properties === null ||
       typeof feature.geometry !== "object" || feature.geometry === null) throw new Error(`OSM feature ${index + 1} lacks geometry or tags.`);
     const geometry = feature.geometry as Record<string, unknown>;
-    if (!["Point", "LineString", "Polygon", "MultiPolygon"].includes(String(geometry.type))) throw new Error(`OSM feature ${index + 1} has unsupported geometry.`);
+    if (!["Point", "LineString", "MultiLineString", "Polygon", "MultiPolygon"].includes(String(geometry.type))) throw new Error(`OSM feature ${index + 1} has unsupported geometry.`);
     const visit = (node: unknown): boolean => {
       if (validCoordinate(node)) return true;
       return Array.isArray(node) && node.length > 0 && node.every(visit);
@@ -117,12 +116,14 @@ function validateOSMPayload(value: unknown): OSMPayload {
 function osmPath(feature: OSMFeature, bounds: [number, number, number, number]): string {
   const geometry = feature.geometry;
   if (geometry.type === "Point") return "";
-  if (geometry.type === "LineString") {
-    const points = (geometry.coordinates as unknown[]).filter(validCoordinate);
-    return points.map((point, index) => {
+  if (geometry.type === "LineString" || geometry.type === "MultiLineString") {
+    const lines = geometry.type === "LineString"
+      ? [geometry.coordinates as unknown[]]
+      : geometry.coordinates as unknown[][];
+    return lines.map(line => line.filter(validCoordinate).map((point, index) => {
       const [x, y] = project(point, bounds);
       return `${index === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`;
-    }).join(" ");
+    }).join(" ")).join(" ");
   }
   const polygons = geometry.type === "Polygon"
     ? [geometry.coordinates]
@@ -141,9 +142,8 @@ function osmPath(feature: OSMFeature, bounds: [number, number, number, number]):
 function osmMatches(feature: OSMFeature, kind: OSMKind): boolean {
   const tags = feature.properties.tags as Record<string, unknown> | undefined;
   if (!tags) return false;
-  if (kind === "building") return typeof tags.building === "string";
   if (kind === "road") return typeof tags.highway === "string";
-  if (kind === "amenity") return typeof tags.amenity === "string";
+  if (kind === "amenity") return typeof tags.amenity === "string" || typeof tags.healthcare === "string";
   return false;
 }
 
@@ -518,7 +518,12 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     fetch(`${API_BASE}/api/v1/osm-context-geometry`, { signal: controller.signal })
       .then(async response => {
         if (response.status === 503) {
-          if (active) setOsmMessage("No acquired OSM geometry extract is published.");
+          const unavailable = await response.json().catch(() => null) as { detail?: unknown } | null;
+          const detail = typeof unavailable?.detail === "string" ? unavailable.detail : "";
+          const message = detail.includes("memory-safe payload limit")
+            ? "The simplified OSM roads and amenities layer exceeds the safe payload limit on this service. Area-level OSM indicators remain available."
+            : "No acquired OSM geometry extract is published.";
+          if (active) setOsmMessage(message);
           return null;
         }
         if (response.status === 409) {
@@ -615,8 +620,8 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         </span>
       </div>
       <label className="map-layer-select"><Layers3 size={14}/><select value={osmLayer} onChange={event => setOsmLayer(event.target.value as OSMKind)} aria-label="Select OpenStreetMap feature geometry overlay">
-        {OSM_LAYERS.map(option => <option key={option.value} value={option.value} disabled={option.value !== "none" && osm === null}>
-          {option.value !== "none" && osm === null ? `${option.label} (geometry unavailable)` : option.label}
+        {OSM_LAYERS.map(option => <option key={option.value} value={option.value} >
+          {option.label}
         </option>)}
       </select></label>
       {(screening || integrated || vegetation || landCover) && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
@@ -635,7 +640,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         {osmLayer !== "none" && osm?.features.filter(feature => osmMatches(feature, osmLayer)).map((feature, index) => {
           const tags = feature.properties.tags as Record<string, unknown>;
           const geometry = feature.geometry;
-          const title = String(tags.building ?? tags.highway ?? tags.amenity ?? "Mapped OSM feature");
+          const title = String(tags.highway ?? tags.amenity ?? tags.healthcare ?? "Mapped OSM feature");
           if (geometry.type === "Point") {
             const point = geometry.coordinates as Position;
             const [x, y] = project(point, boundary.bounds_wgs84!);
@@ -643,7 +648,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
           }
           return <path key={String(feature.properties.osm_reference ?? index)}
             d={osmPath(feature, boundary.bounds_wgs84!)}
-            fill={osmLayer === "building" ? "#f59e0b" : "none"}
+            fill="none"
             fillOpacity=".55"
             stroke={osmLayer === "road" ? "#dc2626" : "#92400e"}
             strokeWidth={osmLayer === "road" ? "1.15" : ".75"}
@@ -674,9 +679,9 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       <span><Info size={13}/>{available ? boundary.source_name : "No spatial geometry is currently rendered."}</span>
       <span>{available ? <a href={boundary.source_url} target="_blank" rel="noreferrer">Source record</a> : "Blantyre, Malawi"}</span>
     </div>
-    {osmLayer !== "none" && <p className="map-indicator-caveat">© OpenStreetMap contributors · ODbL.</p>}
+    {osmLayer !== "none" && <p className="map-indicator-caveat">© OpenStreetMap contributors · ODbL. Road and amenity geometries are simplified for city-scale display. Individual building footprints are omitted; use the area-level OSM building indicators for footprint coverage and density.</p>}
     {metric.startsWith("osm_") && <p className="map-indicator-caveat">OpenStreetMap coverage and positional accuracy are unknown. These values describe mapped features, not complete counts of real-world buildings, roads or services.</p>}
-    {initialMetric === "lst_mean_celsius" && screening === null && metric === "ndvi_mean" && <p className="map-indicator-caveat">The Landsat surface-temperature layer is withheld because available scenes do not meet the citywide spatial-coverage requirement. This map shows vegetation context, not heat measurements.</p>}
+    {initialMetric === "lst_mean_celsius" && screening === null && metric === "ndvi_mean" && <p className="map-indicator-caveat">The Landsat surface-temperature layer is withheld. The five-scene audit found 0.138% post-QA support across the study grid. Valid ST_B10 pixels coincide with valid ST_EMIS and ST_EMSD support. This map shows vegetation context, not heat measurements.</p>}
     {metric.startsWith("worldpop_") && <p className="map-indicator-caveat">WorldPop values are modelled population estimates for 2024. Valid-pixel coverage varies by planning area. Review coverage before comparing areas.</p>}
     {vegetation && <p className="map-indicator-caveat"><a href={`${API_BASE}/api/v1/vegetation-indicators.csv`}>Download Sentinel-2 NDVI planning-area statistics (CSV)</a></p>}
     {landCover && <p className="map-indicator-caveat"><a href={`${API_BASE}/api/v1/worldcover-indicators.csv`}>Download all planning-area class proportions (CSV)</a></p>}

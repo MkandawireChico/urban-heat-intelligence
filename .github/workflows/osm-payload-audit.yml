@@ -1,0 +1,99 @@
+name: OSM geometry payload audit
+
+on:
+  push:
+    branches:
+      - delivery/20-hour-completion
+    paths:
+      - ".github/workflows/osm-payload-audit.yml"
+      - "scripts/osm_payload_audit.py"
+      - "data/deployment_data_manifest.json"
+  pull_request:
+    branches:
+      - redesign/blue-interface-foundation
+    paths:
+      - ".github/workflows/osm-payload-audit.yml"
+      - "scripts/osm_payload_audit.py"
+      - "data/deployment_data_manifest.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install API dependencies
+        run: python -m pip install -e ".[api,geo]"
+
+      - name: Install the checksum-pinned deployment data
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          HEATADAPT_DATA_BUNDLE_SHA256: ${{ secrets.HEATADAPT_DATA_BUNDLE_SHA256 }}
+        run: python -m heatadapt.deployment_data fetch-and-install
+
+      - name: Measure OSM geometry payload without loading it into memory
+        run: python scripts/osm_payload_audit.py --output reports/osm_payload_audit/osm_payload_audit.json
+
+      - name: Build and measure the simplified interactive map response
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from heatadapt.api import get_osm_context_extract
+
+          payload = get_osm_context_extract()
+          encoded = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+          output = Path("reports/osm_payload_audit/osm_map_overlay.json")
+          output.parent.mkdir(parents=True, exist_ok=True)
+          output.write_bytes(encoded)
+          print(json.dumps({
+              "feature_count": payload["feature_count"],
+              "response_bytes": len(encoded),
+              "provenance": payload["provenance"],
+              "limitations": payload["limitations"],
+          }, sort_keys=True))
+          PY
+
+      - name: Measure peak resident memory while building the real-data map response
+        run: |
+          python - <<'PY'
+          import json
+          import resource
+          from heatadapt.api import get_osm_context_extract
+
+          before_kib = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+          payload = get_osm_context_extract()
+          peak_kib = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+          report = {
+              "feature_count": payload["feature_count"],
+              "response_bytes": len(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")),
+              "baseline_max_rss_mib": round(before_kib / 1024, 2),
+              "peak_max_rss_mib": round(peak_kib / 1024, 2),
+              "incremental_peak_rss_mib": round(max(0, peak_kib - before_kib) / 1024, 2),
+              "measurement": "resource.getrusage(RUSAGE_SELF).ru_maxrss on ubuntu-latest",
+              "runtime_limit_mib": 512,
+          }
+          print(json.dumps(report, sort_keys=True))
+          PY
+
+      - name: Upload OSM payload audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blantyre-osm-payload-audit
+          path: reports/osm_payload_audit/
+          if-no-files-found: error
+          retention-days: 14

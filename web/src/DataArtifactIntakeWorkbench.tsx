@@ -69,6 +69,20 @@ type ArtifactReport = ArtifactRecord & {
 };
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+async function readIntakeFailure(response: Response, fallback: string): Promise<{message: string; code?: string}> {
+  try {
+    const payload = await response.json() as unknown;
+    if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
+      const value = payload as Record<string, unknown>;
+      const message = typeof value.detail === "string" ? value.detail : fallback;
+      return typeof value.code === "string" ? {message, code: value.code} : {message};
+    }
+  } catch {
+    // Keep the authored fallback when the server returns a non-JSON error.
+  }
+  return {message: fallback};
+}
+
 export default function DataArtifactIntakeWorkbench() {
   const [records, setRecords] = useState<ArtifactRecord[]>([]);
   const [report, setReport] = useState<ArtifactReport | null>(null);
@@ -84,18 +98,31 @@ export default function DataArtifactIntakeWorkbench() {
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewMessage, setReviewMessage] = useState("");
   const [reviewHistories, setReviewHistories] = useState<Record<string, ReviewHistory>>({});
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_BASE}/api/v1/data-intake/artifacts`)
+    if (authLoading) return () => { active = false; };
+    if (!session?.access_token) {
+      setError("Sign in with a verified account to access the data-intake register.");
+      return () => { active = false; };
+    }
+    fetch(`${API_BASE}/api/v1/data-intake/artifacts`, {
+      headers: {Authorization: `Bearer ${session.access_token}`},
+    })
       .then(async response => {
-        if (!response.ok) throw new Error("Artifact inventory is unavailable.");
+        if (!response.ok) {
+          const failure = await readIntakeFailure(response, "Artifact inventory is unavailable.");
+          if (failure.code === "durable_artifact_storage_unavailable") setStorageUnavailable(true);
+          throw new Error(failure.message);
+        }
+        setStorageUnavailable(false);
         return await response.json() as { records: ArtifactRecord[] };
       })
-      .then(payload => { if (active) setRecords(payload.records); })
+      .then(payload => { if (active) { setRecords(payload.records); setError(""); } })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load artifact inventory."); });
     return () => { active = false; };
-  }, [refresh]);
+  }, [refresh, session?.access_token, authLoading]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -104,14 +131,20 @@ export default function DataArtifactIntakeWorkbench() {
     const form = event.currentTarget;
     const selected = form.elements.namedItem("file");
     const file = selected instanceof HTMLInputElement ? selected.files?.[0] : undefined;
+    if (!session?.access_token) { setError("Sign in with a verified account before uploading data."); return; }
+    if (storageUnavailable) { setError("Data-intake storage is disabled on this deployment. No file was saved."); return; }
     if (!file) { setError("Select a CSV or GeoTIFF file."); return; }
     if (file.size > 50 * 1024 * 1024) { setError("The file exceeds the 50 MiB limit."); return; }
     setBusy(true);
     try {
       const response = await fetch(`${API_BASE}/api/v1/data-intake/artifacts`, { method: "POST", headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}, body: new FormData(form) });
-      const payload = await response.json() as ArtifactReport | { detail?: string };
-      if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Artifact intake failed.");
-      setReport(payload as ArtifactReport);
+      if (!response.ok) {
+        const failure = await readIntakeFailure(response, "Artifact intake failed.");
+        if (failure.code === "durable_artifact_storage_unavailable") setStorageUnavailable(true);
+        throw new Error(failure.message);
+      }
+      const payload = await response.json() as ArtifactReport;
+      setReport(payload);
       form.reset();
       setRefresh(value => value + 1);
     } catch (reason) {
@@ -125,7 +158,9 @@ export default function DataArtifactIntakeWorkbench() {
     setReviewBusy(true);
     setReviewMessage("");
     try {
-      const historyResponse = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(report.dataset_id)}/reviews`);
+      const historyResponse = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(report.dataset_id)}/reviews`, {
+        headers: {Authorization: `Bearer ${session.access_token}`},
+      });
       if (!historyResponse.ok) throw new Error("Unable to load the current review version.");
       const history = await historyResponse.json() as ReviewHistory;
       const response = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(report.dataset_id)}/reviews`, {
@@ -142,7 +177,9 @@ export default function DataArtifactIntakeWorkbench() {
       if (!response.ok) throw new Error(payload.detail ?? "Reviewer decision was not saved.");
       setReviewMessage(`Decision recorded as version ${payload.version}. Event SHA-256: ${payload.event_sha256}`);
       setReviewReason("");
-      const refreshed = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(report.dataset_id)}/reviews`);
+      const refreshed = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(report.dataset_id)}/reviews`, {
+        headers: {Authorization: `Bearer ${session.access_token}`},
+      });
       if (refreshed.ok) {
         const saved = await refreshed.json() as ReviewHistory;
         setReviewHistories(current => ({ ...current, [report.dataset_id]: saved }));
@@ -154,7 +191,9 @@ export default function DataArtifactIntakeWorkbench() {
 
   async function loadReviewHistory(datasetId: string) {
     try {
-      const response = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(datasetId)}/reviews`);
+      const response = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(datasetId)}/reviews`, {
+        headers: session?.access_token ? {Authorization: `Bearer ${session.access_token}`} : {},
+      });
       const payload = await response.json() as ReviewHistory & { detail?: string };
       if (!response.ok) throw new Error(payload.detail ?? "Review history is unavailable.");
       setReviewHistories(current => ({ ...current, [datasetId]: payload }));
@@ -169,6 +208,9 @@ export default function DataArtifactIntakeWorkbench() {
       <div className="quality-heading-icon"><FileUp size={19}/></div>
     </div>
     <div className="quality-auth-state" role="status"><strong>{authLoading ? "Checking Supabase session…" : user ? `Signed in as ${user.email ?? user.id}` : "Sign in required for verified data intake"}</strong><span>{user ? (roles.length ? `Account roles: ${roles.join(", ")}` : "Your account has no artifact review role. Uploads remain attributed to your verified account.") : "Use the account control in the top bar. Anonymous uploads are disabled in this workspace."}</span></div>
+    {storageUnavailable ? (
+      <div className="quality-error" role="status">Data-intake uploads and review manifests are disabled on this deployment until durable object storage is configured. No file was saved.</div>
+    ) : (
     <form className="quality-form" onSubmit={submit} aria-busy={busy}>
       <div className="quality-form-section"><h3>File and dataset identity</h3><div className="quality-fields">
         <label>Dataset validation profile<select name="profile" value={profile} onChange={event => setProfile(event.target.value)}><option value="generic">Generic structure review</option><option value="worldpop_population_raster">WorldPop population raster</option><option value="worldpop_population_table">WorldPop population table</option><option value="landsat_lst_raster">Landsat surface-temperature raster</option><option value="landsat_scene_table">Landsat scene inventory table</option><option value="sentinel2_ndvi_raster">Sentinel-2 NDVI raster</option><option value="sentinel2_ndvi_table">Sentinel-2 NDVI planning-area table</option><option value="worldcover_class_raster">ESA WorldCover classification raster</option><option value="worldcover_class_table">ESA WorldCover planning-area class table</option></select></label>
@@ -195,6 +237,7 @@ export default function DataArtifactIntakeWorkbench() {
       </div></div>}
       <div className="quality-submit-row"><span>CSV / GeoTIFF · maximum 50 MiB · HTTPS source required</span><button type="submit" disabled={busy || authLoading || !session}>{busy ? "Inspecting and storing…" : "Inspect and upload file"}</button></div>
     </form>
+    )}
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {report && <div className="quality-report" role="region" aria-label="Uploaded file inspection report" aria-live="polite">
       <div className="quality-report-title"><div><span className="quality-eyebrow">FILE INSPECTION RESULT</span><h3>{report.original_filename}</h3><p>{report.dataset_id} · {report.file_size_bytes.toLocaleString()} bytes · {String(report.inspection.format ?? "file")}</p></div><span className="quality-gate">{report.decision_gate === "hold" ? "Hold for correction" : "Independent review required"}</span></div>
@@ -204,7 +247,7 @@ export default function DataArtifactIntakeWorkbench() {
     </div>}
     <div className="geojson-inventory" aria-busy={busy}>
       <div className="geojson-inventory-heading"><div><span className="quality-eyebrow">PERSISTED INTAKE REGISTER</span><h3>Uploaded raster and tabular files</h3><p>Stored checksums are recomputed whenever the inventory loads.</p></div><span>{records.length} records</span></div>
-      {records.length === 0 && <p className="geojson-inventory-empty">No raster or tabular files have been uploaded.</p>}
+      {!storageUnavailable && !error && records.length === 0 && <p className="geojson-inventory-empty">No raster or tabular files have been uploaded.</p>}
       {records.map(item => <article className="geojson-inventory-item" key={item.dataset_id}>
         <div className="geojson-inventory-item-main"><strong>{item.dataset_id}</strong><span>{item.original_filename} · {item.profile} · {item.file_size_bytes.toLocaleString()} bytes</span><small>{item.source_name} · Version: {item.source_version}</small></div>
         <div className="geojson-inventory-item-status"><span>{item.integrity_status === "stored_bytes_match" ? "Stored checksum matches" : item.integrity_status === "stored_file_missing" ? "Stored file missing" : "Checksum mismatch"}</span><code>{item.sha256.slice(0, 12)}…</code></div>

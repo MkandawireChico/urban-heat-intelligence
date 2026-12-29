@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "./auth/AuthContext";
 import type { FormEvent } from "react";
 import { AlertCircle, CheckCircle2, FileUp, ShieldAlert } from "lucide-react";
 
@@ -44,6 +45,20 @@ type IntakeReport = {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+async function readApiFailure(response: Response, fallback: string): Promise<{message: string; code?: string}> {
+  try {
+    const payload = await response.json() as unknown;
+    if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
+      const value = payload as Record<string, unknown>;
+      const message = typeof value.detail === "string" ? value.detail : fallback;
+      return typeof value.code === "string" ? {message, code: value.code} : {message};
+    }
+  } catch {
+    // Keep the authored fallback when the server returns a non-JSON error.
+  }
+  return {message: fallback};
+}
+
 export default function GeoJSONIntakeWorkbench() {
   const [report, setReport] = useState<IntakeReport | null>(null);
   const [error, setError] = useState("");
@@ -51,12 +66,26 @@ export default function GeoJSONIntakeWorkbench() {
   const [inventory, setInventory] = useState<IntakeRecord[]>([]);
   const [inventoryError, setInventoryError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
+  const {session, user, loading: authLoading} = useAuth();
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_BASE}/api/v1/data-intake/geojson`)
+    if (authLoading) return () => { active = false; };
+    if (!session?.access_token) {
+      setInventoryError("Sign in with a verified account to access the spatial intake register.");
+      return () => { active = false; };
+    }
+    fetch(`${API_BASE}/api/v1/data-intake/geojson`, {
+      headers: {Authorization: `Bearer ${session.access_token}`},
+    })
       .then(async response => {
-        if (!response.ok) throw new Error("Intake inventory is unavailable.");
+        if (!response.ok) {
+          const failure = await readApiFailure(response, "Intake inventory is unavailable.");
+          if (failure.code === "durable_artifact_storage_unavailable") setStorageUnavailable(true);
+          throw new Error(failure.message);
+        }
+        setStorageUnavailable(false);
         return await response.json() as { records: IntakeRecord[] };
       })
       .then(payload => {
@@ -69,7 +98,7 @@ export default function GeoJSONIntakeWorkbench() {
         if (active) setInventoryError(reason instanceof Error ? reason.message : "Unable to load intake inventory.");
       });
     return () => { active = false; };
-  }, [refreshKey]);
+  }, [refreshKey, session?.access_token, authLoading]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,6 +107,14 @@ export default function GeoJSONIntakeWorkbench() {
     const form = event.currentTarget;
     const selected = form.elements.namedItem("file");
     const file = selected instanceof HTMLInputElement ? selected.files?.[0] : undefined;
+    if (!session?.access_token) {
+      setError("Sign in with a verified account before uploading spatial data.");
+      return;
+    }
+    if (storageUnavailable) {
+      setError("Data-intake storage is disabled on this deployment. No file was saved.");
+      return;
+    }
     if (!file) {
       setError("Select a GeoJSON file first.");
       return;
@@ -91,13 +128,16 @@ export default function GeoJSONIntakeWorkbench() {
       const body = new FormData(form);
       const response = await fetch(`${API_BASE}/api/v1/data-intake/geojson`, {
         method: "POST",
+        headers: {Authorization: `Bearer ${session.access_token}`},
         body,
       });
-      const payload = await response.json() as IntakeReport | { detail?: string };
       if (!response.ok) {
-        throw new Error("detail" in payload && payload.detail ? payload.detail : "GeoJSON intake failed.");
+        const failure = await readApiFailure(response, "GeoJSON intake failed.");
+        if (failure.code === "durable_artifact_storage_unavailable") setStorageUnavailable(true);
+        throw new Error(failure.message);
       }
-      setReport(payload as IntakeReport);
+      const payload = await response.json() as IntakeReport;
+      setReport(payload);
       setRefreshKey(value => value + 1);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Intake service unavailable.");
@@ -112,6 +152,10 @@ export default function GeoJSONIntakeWorkbench() {
       <div className="quality-heading-icon"><FileUp size={19}/></div>
     </div>
     <div className="quality-caveat"><ShieldAlert size={17}/><span>Upload does not establish legal authority, source authenticity, topology or fitness for analysis. Every accepted file stays pending independent review. The catalogue is not promoted automatically.</span></div>
+    <div className="quality-auth-state" role="status"><strong>{authLoading ? "Checking Supabase session…" : user ? `Signed in as ${user.email ?? user.id}` : "Sign in required for verified spatial intake"}</strong><span>{storageUnavailable ? "Persistent file storage is not configured on this deployment." : user ? "Uploads require a verified account and remain pending independent review." : "Use the account control in the top bar before accessing the intake register."}</span></div>
+    {storageUnavailable ? (
+      <div className="quality-error" role="status">Data-intake uploads and review manifests are disabled on this deployment until durable object storage is configured. No file was saved.</div>
+    ) : (
     <form className="quality-form" onSubmit={submit}>
       <div className="quality-form-section"><h3>File and dataset identity</h3><div className="quality-fields">
         <label>Dataset ID<input name="dataset_id" required maxLength={120} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,119}" placeholder="e.g. blantyre-wards-2026"/></label>
@@ -126,8 +170,9 @@ export default function GeoJSONIntakeWorkbench() {
         <label className="quality-field-wide">Source URL<input name="source_url" type="url" required placeholder="https://..."/></label>
         <label className="quality-field-wide">Intended use<input name="intended_use" required maxLength={500} placeholder="Describe the proposed analytical or planning use"/></label>
       </div></div>
-      <div className="quality-submit-row"><span>GeoJSON only · maximum 10 MiB · HTTPS source required</span><button type="submit" disabled={busy}>{busy ? "Inspecting and storing…" : "Inspect and upload GeoJSON"}</button></div>
+      <div className="quality-submit-row"><span>GeoJSON only · maximum 10 MiB · HTTPS source required</span><button type="submit" disabled={busy || authLoading || !session}>{busy ? "Inspecting and storing…" : "Inspect and upload GeoJSON"}</button></div>
     </form>
+    )}
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {report && <div className="quality-report" aria-live="polite">
       <div className="quality-report-title"><div><span className="quality-eyebrow">FILE INSPECTION RESULT</span><h3>{report.original_filename}</h3><p>{report.dataset_id} · {report.file_size_bytes.toLocaleString()} bytes · {report.feature_count} features</p></div><span className={report.decision_gate === "hold" ? "quality-gate quality-gate--hold" : "quality-gate"}>{report.decision_gate === "hold" ? "Hold for correction" : "Independent review required"}</span></div>

@@ -24,16 +24,19 @@ import zlib
 from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from tempfile import SpooledTemporaryFile
-from typing import Annotated, Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, TypedDict, cast
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
 
+import ijson
 from fastapi import FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
+from shapely import set_precision as shapely_set_precision
+from shapely.geometry import mapping as shapely_mapping
+from shapely.geometry import shape as shapely_shape
 
 from heatadapt.admin_governance_store import (
     AdminGovernanceConflict,
@@ -134,16 +137,17 @@ from heatadapt.postgres_store import (
     DatabaseConnectionError,
     check_database_connection,
     delete_private_dataset_asset,
+    postgres_enabled,
     publish_dataset_asset,
     register_dataset_asset,
 )
 from heatadapt.scoring import compare_weight_scenarios
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue.json"
+CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue_current.json"
 INTERVENTIONS_PATH = PROJECT_ROOT / "data" / "interventions.json"
 EVIDENCE_PATH = PROJECT_ROOT / "data" / "evidence_register.json"
-SOURCE_PROVENANCE_PATH = PROJECT_ROOT / "data" / "source_provenance.json"
+SOURCE_PROVENANCE_PATH = PROJECT_ROOT / "data" / "source_provenance_current.json"
 DEFAULT_INTAKE_DIR = PROJECT_ROOT / "data" / "intake" / "uploads"
 INTAKE_STORAGE_PATH = Path(os.getenv("HEATADAPT_INTAKE_DIR", str(DEFAULT_INTAKE_DIR)))
 MAX_GEOJSON_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -1351,7 +1355,14 @@ def get_source_provenance() -> SourceProvenanceResponse:
     artifact = load_sentinel3_screening_artifact()
     if artifact is not None and not any(isinstance(item, dict) and item.get("dataset_id") == "sentinel3-slstr-lst" for item in payload["records"]):
         observations = artifact.get("observations", [])
-        acquired_at = max((item.get("acquired_at") for item in observations if isinstance(item, dict) and isinstance(item.get("acquired_at"), str)), default=None)
+        acquired_at_values: list[str] = []
+        if isinstance(observations, list):
+            for item in observations:
+                if isinstance(item, dict):
+                    acquired_at_value = item.get("acquired_at")
+                    if isinstance(acquired_at_value, str):
+                        acquired_at_values.append(acquired_at_value)
+        acquired_at = max(acquired_at_values, default=None)
         payload["records"].append({
             "dataset_id": "sentinel3-slstr-lst",
             "source_version": str(artifact.get("processing_baseline", "SL__LST.004.08.00")),
@@ -1382,6 +1393,33 @@ def get_source_provenance() -> SourceProvenanceResponse:
         if dataset_id not in catalogue_ids and set(item) - known_event_fields:
             unrecognized_record_count += 1
             continue
+        if dataset_id == "sentinel3-slstr-lst" and set(item) - known_event_fields:
+            published_artifacts = item.get("published_artifacts")
+            artifact_reference = (
+                next(
+                    (
+                        value
+                        for value in published_artifacts
+                        if isinstance(value, str) and value.endswith(".json")
+                    ),
+                    None,
+                )
+                if isinstance(published_artifacts, list)
+                else None
+            )
+            item = {
+                "dataset_id": dataset_id,
+                "source_version": item.get("processing_baseline"),
+                "acquired_at": None,
+                "source_sha256": None,
+                "artifact_reference": artifact_reference,
+                "validation_status": "not_started",
+                "validation_report_sha256": None,
+                "reviewed_at": None,
+                "reviewer": None,
+                "review_notes": item.get("notes")
+                or "Sentinel-3 acquisition metadata is recorded; independent validation and review remain pending.",
+            }
         try:
             entries.append(SourceProvenanceEntry.model_validate(item))
         except Exception as error:
@@ -2496,38 +2534,170 @@ def get_worldcover_indicators() -> dict[str, Any]:
     return report
 
 
-_OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES = 512 * 1024 * 1024
-_OSM_CONTEXT_SPOOL_MEMORY_BYTES = 8 * 1024 * 1024
+_OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024
+_OSM_CONTEXT_MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+_OSM_CONTEXT_ROAD_SIMPLIFICATION_DEGREES = 0.00008
+_OSM_CONTEXT_AMENITY_SIMPLIFICATION_DEGREES = 0.00002
+_OSM_CONTEXT_COORDINATE_GRID_DEGREES = 0.00001
+_OSM_CONTEXT_CACHE_LOCK = threading.Lock()
+_OSM_CONTEXT_CACHE_KEY: tuple[Any, ...] | None = None
+_OSM_CONTEXT_CACHE_VALUE: dict[str, Any] | None = None
 
 
 class _OSMContextExtractTooLarge(ValueError):
     pass
 
 
-def _reject_osm_json_constant(value: str) -> Any:
-    raise json.JSONDecodeError(f"Non-standard JSON constant: {value}", value, 0)
+class _OSMHashingReader:
+    """Hash a decompressed GeoJSON stream while enforcing a byte ceiling."""
+
+    def __init__(self, stream: Any, max_bytes: int) -> None:
+        self.stream = stream
+        self.max_bytes = max_bytes
+        self.bytes_read = 0
+        self.digest = hashlib.sha256()
+
+    def _record(self, chunk: Any) -> None:
+        if not chunk:
+            return
+        self.bytes_read += len(chunk)
+        if self.bytes_read > self.max_bytes:
+            raise _OSMContextExtractTooLarge
+        self.digest.update(chunk)
+
+    def read(self, size: int = -1) -> bytes:
+        chunk = cast(bytes, self.stream.read(size))
+        self._record(chunk)
+        return chunk
+
+    def readinto(self, buffer: Any) -> int | None:
+        count = cast(int | None, self.stream.readinto(buffer))
+        if count:
+            self._record(memoryview(buffer)[:count])
+        return count
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.stream, name)
 
 
-def _read_osm_context_extract(path: Path) -> tuple[Any, str]:
-    """Read, hash and parse the decompressed bytes in one pass."""
-    digest = hashlib.sha256()
+def _read_osm_context_extract(path: Path) -> tuple[dict[str, Any], str]:
+    """Stream the raw extract and return a compact roads-and-amenities map layer."""
     opener = gzip.open if path.suffix.lower() == ".gz" else open
-    uncompressed_size = 0
-    with SpooledTemporaryFile(max_size=_OSM_CONTEXT_SPOOL_MEMORY_BYTES, mode="w+b") as decoded:
-        with opener(path, "rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                uncompressed_size += len(chunk)
-                if uncompressed_size > _OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES:
-                    raise _OSMContextExtractTooLarge
-                digest.update(chunk)
-                decoded.write(chunk)
-        decoded.seek(0)
-        text_stream = io.TextIOWrapper(decoded, encoding="utf-8")
+    features: list[dict[str, Any]] = []
+    raw_category_counts: dict[str, int] = {}
+    map_category_counts: dict[str, int] = {}
+    source_feature_count = 0
+
+    allowed_tags = {
+        "highway", "name", "ref", "surface", "service", "bridge", "tunnel",
+        "amenity", "healthcare", "emergency", "operator", "shop", "leisure",
+    }
+    supported_geometry_types = {
+        "Point", "LineString", "MultiLineString", "Polygon", "MultiPolygon",
+    }
+
+    with opener(path, "rb") as stream:
+        reader = _OSMHashingReader(stream, _OSM_CONTEXT_MAX_UNCOMPRESSED_BYTES)
         try:
-            document = json.load(text_stream, parse_constant=_reject_osm_json_constant)
-        finally:
-            text_stream.detach()
-    return document, digest.hexdigest()
+            for feature in ijson.items(reader, "features.item", use_float=True):
+                source_feature_count += 1
+                if not isinstance(feature, dict) or feature.get("type") != "Feature":
+                    raise ValueError("OSM extract contains a malformed GeoJSON feature")
+                properties = feature.get("properties")
+                if not isinstance(properties, dict):
+                    raise ValueError("OSM feature properties must be an object")
+
+                categories = properties.get("categories")
+                if not isinstance(categories, list) or not categories:
+                    raise ValueError("OSM feature categories are missing")
+                for category in categories:
+                    if not isinstance(category, str) or not category.strip():
+                        raise ValueError("OSM feature category is invalid")
+                    raw_category_counts[category] = raw_category_counts.get(category, 0) + 1
+
+                tags = properties.get("tags")
+                if not isinstance(tags, dict):
+                    continue
+                is_road = isinstance(tags.get("highway"), str)
+                is_amenity = isinstance(tags.get("amenity"), str)
+                is_healthcare = isinstance(tags.get("healthcare"), str)
+                if not (is_road or is_amenity or is_healthcare):
+                    continue
+
+                raw_geometry = feature.get("geometry")
+                _validate_osm_geometry(raw_geometry)
+                try:
+                    geometry = shapely_shape(raw_geometry)
+                    if geometry.is_empty:
+                        continue
+                    tolerance = (
+                        _OSM_CONTEXT_ROAD_SIMPLIFICATION_DEGREES
+                        if is_road
+                        else _OSM_CONTEXT_AMENITY_SIMPLIFICATION_DEGREES
+                    )
+                    if geometry.geom_type != "Point":
+                        geometry = geometry.simplify(tolerance, preserve_topology=True)
+                    geometry = shapely_set_precision(
+                        geometry, grid_size=_OSM_CONTEXT_COORDINATE_GRID_DEGREES
+                    )
+                    if geometry.is_empty or geometry.geom_type not in supported_geometry_types:
+                        continue
+                    simplified_geometry = json.loads(json.dumps(shapely_mapping(geometry), allow_nan=False))
+                except Exception as error:
+                    raise ValueError("OSM map feature geometry could not be simplified") from error
+
+                filtered_tags = {
+                    key: value
+                    for key, value in tags.items()
+                    if key in allowed_tags and isinstance(value, str)
+                }
+                osm_reference = properties.get("osm_reference", feature.get("id"))
+                output_properties: dict[str, Any] = {"tags": filtered_tags}
+                if isinstance(osm_reference, (str, int, float)) and not isinstance(osm_reference, bool):
+                    output_properties["osm_reference"] = str(osm_reference)
+                served_categories = [
+                    category for category in categories
+                    if category in {"highway", "amenity", "healthcare"}
+                ]
+                if served_categories:
+                    output_properties["categories"] = served_categories
+                for category in served_categories:
+                    map_category_counts[category] = map_category_counts.get(category, 0) + 1
+                features.append({
+                    "type": "Feature",
+                    "properties": output_properties,
+                    "geometry": simplified_geometry,
+                })
+        except ijson.common.JSONError as error:
+            cause: BaseException | None = error
+            while cause is not None:
+                if isinstance(cause, _OSMContextExtractTooLarge):
+                    raise cause from error
+                cause = cause.__cause__ or cause.__context__
+            raise ValueError("OSM extract is not valid streaming GeoJSON") from error
+
+        while reader.read(1024 * 1024):
+            pass
+        extract_sha256 = reader.digest.hexdigest()
+
+    document = {
+        "type": "FeatureCollection",
+        "features": features,
+        "source_feature_count": source_feature_count,
+        "source_category_feature_counts": dict(sorted(raw_category_counts.items())),
+        "map_category_feature_counts": dict(sorted(map_category_counts.items())),
+        "omitted_building_feature_count": raw_category_counts.get("building", 0),
+        "simplification_tolerance_degrees": {
+            "roads": _OSM_CONTEXT_ROAD_SIMPLIFICATION_DEGREES,
+            "amenities": _OSM_CONTEXT_AMENITY_SIMPLIFICATION_DEGREES,
+        },
+    }
+    response_size = len(
+        json.dumps(document, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    )
+    if response_size > _OSM_CONTEXT_MAX_RESPONSE_BYTES:
+        raise _OSMContextExtractTooLarge
+    return document, extract_sha256
 
 
 def _osm_timestamp_is_aware(value: Any) -> bool:
@@ -2707,7 +2877,9 @@ def _osm_context_sidecar_path(extract_path: Path) -> Path:
 
 
 def get_osm_context_extract() -> dict[str, Any]:
-    """Return OSM geometries only after sidecar, file and active-boundary checks."""
+    """Return a cached, simplified road and amenity layer after provenance checks."""
+    global _OSM_CONTEXT_CACHE_KEY, _OSM_CONTEXT_CACHE_VALUE
+
     path = get_osm_context_extract_path()
     sidecar_path = _resolve_published_dataset_path(
         _osm_context_sidecar_path(path), "osm"
@@ -2736,52 +2908,99 @@ def get_osm_context_extract() -> dict[str, Any]:
         raise HTTPException(
             status_code=422, detail="OSM metadata structure failed validation"
         ) from error
-    try:
-        document, extract_sha256 = _read_osm_context_extract(path)
-    except (
-        OSError,
-        EOFError,
-        UnicodeDecodeError,
-        json.JSONDecodeError,
-        RecursionError,
-        zlib.error,
-        _OSMContextExtractTooLarge,
-    ) as error:
-        raise HTTPException(
-            status_code=422, detail="OSM extract is unreadable or exceeds the size limit"
-        ) from error
-    if results["output_sha256"] != extract_sha256:
-        raise HTTPException(
-            status_code=422, detail="OSM extract provenance or checksum failed validation"
-        )
-    if source["boundary_sha256"] != _file_sha256(boundary_path):
+
+    boundary_sha256 = _file_sha256(boundary_path)
+    if source["boundary_sha256"] != boundary_sha256:
         raise HTTPException(
             status_code=409, detail="OSM extract uses a different active boundary version"
         )
     try:
-        features = _validate_osm_feature_collection(document, results["features_written"])
-    except (ValueError, RecursionError) as error:
-        raise HTTPException(
-            status_code=422, detail="OSM extract geometry structure failed validation"
-        ) from error
-    return {
-        "record_type": "openstreetmap_context_geometry",
-        "status": "review_required",
-        "type": "FeatureCollection",
-        "features": features,
-        "feature_count": len(features),
-        "provenance": {
-            "osm_extract_sha256": extract_sha256,
-            "osm_metadata_sha256": _file_sha256(sidecar_path),
-            "boundary_sha256": source["boundary_sha256"],
-            "osm_base_timestamp": source["osm_base_timestamp"],
-            "attribution": source["attribution"],
-            "licence": source["licence"],
-            "retrieved_at_utc": metadata["retrieved_at_utc"],
-            "category_feature_counts": results["category_feature_counts"],
-        },
-        "limitations": metadata["limitations"],
-    }
+        cache_key = (
+            str(path.resolve()),
+            path.stat().st_size,
+            path.stat().st_mtime_ns,
+            _file_sha256(sidecar_path),
+            boundary_sha256,
+        )
+    except OSError as error:
+        raise HTTPException(status_code=503, detail="OSM extract files are unavailable") from error
+
+    with _OSM_CONTEXT_CACHE_LOCK:
+        if _OSM_CONTEXT_CACHE_KEY == cache_key and _OSM_CONTEXT_CACHE_VALUE is not None:
+            return _OSM_CONTEXT_CACHE_VALUE
+
+        try:
+            document, extract_sha256 = _read_osm_context_extract(path)
+        except _OSMContextExtractTooLarge as error:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "OSM geometry overlay exceeds the memory-safe payload limit on this runtime; "
+                    "area-level OSM indicators remain available"
+                ),
+            ) from error
+        except (
+            OSError,
+            EOFError,
+            UnicodeDecodeError,
+            ValueError,
+            RecursionError,
+            zlib.error,
+        ) as error:
+            raise HTTPException(
+                status_code=422, detail="OSM extract is unreadable"
+            ) from error
+
+        if results["output_sha256"] != extract_sha256:
+            raise HTTPException(
+                status_code=422, detail="OSM extract provenance or checksum failed validation"
+            )
+        if document["source_feature_count"] != results["features_written"]:
+            raise HTTPException(
+                status_code=422, detail="OSM source feature count does not match its sidecar"
+            )
+        if document["source_category_feature_counts"] != results["category_feature_counts"]:
+            raise HTTPException(
+                status_code=422, detail="OSM source category counts do not match its sidecar"
+            )
+        try:
+            features = _validate_osm_feature_collection(document, len(document["features"]))
+        except (ValueError, RecursionError) as error:
+            raise HTTPException(
+                status_code=422, detail="OSM map geometry structure failed validation"
+            ) from error
+
+        limitations = list(metadata["limitations"])
+        limitations.extend([
+            "Interactive geometry contains simplified road, amenity and healthcare features only.",
+            "Individual building footprints are omitted from the geometry overlay; use the area-level OSM building indicators.",
+            "Road and amenity geometries are simplified for city-scale display and are not authoritative navigation data.",
+        ])
+        response = {
+            "record_type": "openstreetmap_context_geometry",
+            "status": "review_required",
+            "type": "FeatureCollection",
+            "features": features,
+            "feature_count": len(features),
+            "provenance": {
+                "osm_extract_sha256": extract_sha256,
+                "osm_metadata_sha256": cache_key[3],
+                "boundary_sha256": source["boundary_sha256"],
+                "osm_base_timestamp": source["osm_base_timestamp"],
+                "attribution": source["attribution"],
+                "licence": source["licence"],
+                "retrieved_at_utc": metadata["retrieved_at_utc"],
+                "category_feature_counts": results["category_feature_counts"],
+                "map_category_feature_counts": document["map_category_feature_counts"],
+                "source_feature_count": document["source_feature_count"],
+                "omitted_building_feature_count": document["omitted_building_feature_count"],
+                "simplification_tolerance_degrees": document["simplification_tolerance_degrees"],
+            },
+            "limitations": limitations,
+        }
+        _OSM_CONTEXT_CACHE_KEY = cache_key
+        _OSM_CONTEXT_CACHE_VALUE = response
+        return response
 
 
 def get_osm_area_indicators_path() -> Path:
@@ -2950,7 +3169,8 @@ def bootstrap_configured_first_platform_admin() -> None:
         ):
             raise RuntimeError("First-admin account role metadata is invalid")
         if "platform_admin" in roles:
-            raise RuntimeError("First-admin account already has platform administrator authority")
+            print("First platform administrator bootstrap already completed; no change made.")
+            return
 
         page = 1
         while True:
@@ -2967,7 +3187,8 @@ def bootstrap_configured_first_platform_admin() -> None:
                 user_metadata = user_metadata if isinstance(user_metadata, dict) else {}
                 user_roles = user_metadata.get("heatadapt_roles", [])
                 if isinstance(user_roles, list) and "platform_admin" in user_roles:
-                    raise RuntimeError("A platform administrator already exists")
+                    print("First platform administrator bootstrap already completed; no change made.")
+                    return
             if len(users) < 1000:
                 break
             page += 1
@@ -3041,6 +3262,8 @@ PLANNING_AUTH_PATHS = (
     "/api/v1/monitoring-alerts",
     "/api/v1/monitoring-alert-reviews",
     "/api/v1/monitoring-evidence",
+    "/api/v1/data-intake/artifacts",
+    "/api/v1/data-intake/geojson",
     "/api/v1/interventions/monitoring-assess",
     "/api/v1/interventions/feasibility-assess",
     "/api/v1/interventions/portfolio-optimise",
@@ -3048,9 +3271,66 @@ PLANNING_AUTH_PATHS = (
 )
 
 
+def _production_storage_block(path: str) -> dict[str, str] | None:
+    """Fail closed rather than persisting operational records to ephemeral Render disk."""
+    is_render = bool(os.getenv("RENDER_SERVICE_ID")) or os.getenv("RENDER", "").lower() == "true"
+    if not is_render:
+        return None
+
+    normalised_path = path.rstrip("/")
+    evidence_path = (
+        normalised_path.startswith("/api/v1/monitoring-evidence")
+        or normalised_path.endswith("/evidence")
+    )
+    if evidence_path:
+        return {
+            "code": "durable_evidence_storage_unavailable",
+            "message": (
+                "Monitoring evidence attachments are disabled on this deployment until "
+                "a durable object store is configured. No attachment was saved."
+            ),
+        }
+
+    artifact_paths = (
+        "/api/v1/data-intake/artifacts",
+        "/api/v1/data-intake/geojson",
+    )
+    if any(
+        normalised_path == prefix or normalised_path.startswith(prefix + "/")
+        for prefix in artifact_paths
+    ):
+        return {
+            "code": "durable_artifact_storage_unavailable",
+            "message": (
+                "Data-intake uploads and review manifests are disabled on this deployment "
+                "until durable object storage is configured. No file was saved."
+            ),
+        }
+
+    database_paths = (
+        "/api/v1/decisions",
+        "/api/v1/monitoring-plans",
+        "/api/v1/monitoring-imports",
+        "/api/v1/monitoring-alerts",
+        "/api/v1/monitoring-alert-reviews",
+    )
+    if any(
+        normalised_path == prefix or normalised_path.startswith(prefix + "/")
+        for prefix in database_paths
+    ) and not postgres_enabled():
+        return {
+            "code": "durable_database_storage_unavailable",
+            "message": (
+                "Planning records are disabled until PostgreSQL persistence is enabled. "
+                "The application will not write operational records to local SQLite storage."
+            ),
+        }
+    return None
+
+
 @app.middleware("http")
 async def require_planning_workspace_session(request: Any, call_next: Any) -> Any:
-    """Require a verified Supabase account for shared planning-workspace APIs."""
+    """Require verified sessions and durable storage for shared planning APIs."""
     path = request.url.path
     protected = any(
         path == prefix or path.startswith(prefix + "/") for prefix in PLANNING_AUTH_PATHS
@@ -3073,6 +3353,9 @@ async def require_planning_workspace_session(request: Any, call_next: Any) -> An
                 content={"detail": error.detail},
                 headers=error.headers,
             )
+        storage_block = _production_storage_block(path)
+        if storage_block is not None:
+            return JSONResponse(status_code=503, content={"detail": storage_block["message"], "code": storage_block["code"]})
     return await call_next(request)
 
 
@@ -3137,7 +3420,28 @@ def database_health() -> dict[str, Any]:
             status_code=503,
             detail={"message": "Database connection unavailable", "reason": "configuration_error"},
         ) from error
-    return {"status": "ok", "database": "connected", "schema": "uhi"}
+    is_render_runtime = bool(os.getenv("RENDER_SERVICE_ID") or os.getenv("RENDER"))
+    persistence_enabled = postgres_enabled()
+    return {
+        "status": "ok",
+        "database": "connected",
+        "schema": "uhi",
+        "application_role": "uhi_app",
+        "persistence_enabled": persistence_enabled,
+        "planning_record_store": (
+            "postgres"
+            if persistence_enabled
+            else "blocked_on_render"
+            if is_render_runtime
+            else "sqlite_demo"
+        ),
+        "evidence_attachment_store": (
+            "disabled_on_render" if is_render_runtime else "local_filesystem"
+        ),
+        "data_intake_storage": (
+            "disabled_on_render" if is_render_runtime else "local_filesystem"
+        ),
+    }
 
 
 @app.get("/api/v1/project", response_model=ProjectResponse, tags=["project"])
@@ -3292,7 +3596,44 @@ def data_readiness() -> ReadinessResponse:
     items: list[ReadinessItem] = []
     for record in records:
         label, note = readiness_label(record.status)
-        if record.dataset_id == "sentinel3-slstr-lst":
+        if record.dataset_id == "landsat-collection-2-level-2":
+            label = "Assessed · held"
+            note = (
+                "Landsat screening is held: 362 post-QA cells (0.1378%) from 262,667 study-grid "
+                "cells, below the user-stated 0.990% coverage target. No common valid cells "
+                "remain across all five scenes."
+            )
+        elif record.dataset_id == "sentinel-2-level-2a":
+            label = "Downloaded · review required"
+            note = (
+                "Four NDVI summaries are registered. September and October are in the current "
+                "26-area integrated join; November summaries are not integrated. All require review."
+            )
+        elif record.dataset_id == "worldpop-population":
+            label = "Downloaded · review required"
+            note = (
+                "2024 R2025A v1 alpha population estimates were technically validated. The "
+                "26-area summary remains review_required and uses provisional geography."
+            )
+        elif record.dataset_id == "openstreetmap-malawi":
+            label = "Downloaded · review required"
+            note = (
+                "A dated 2026-12-26 snapshot supports 26-area indicators and a simplified optional "
+                "overlay. Completeness and positional accuracy are unknown."
+            )
+        elif record.dataset_id == "esa-worldcover-2021":
+            label = "Downloaded · review required"
+            note = (
+                "The 2021 v200 summary reports full classified-pixel support, not local thematic "
+                "accuracy. Independent reference validation is pending."
+            )
+        elif record.dataset_id == "world-bank-malawi-city-extents":
+            label = "Downloaded · review required"
+            note = (
+                "The 2018 source contains 26 structurally inspected polygons. Legal authority, "
+                "currency and an NSO ward crosswalk are not established."
+            )
+        elif record.dataset_id == "sentinel3-slstr-lst":
             label = "Assessed · review required"
             note = "Eleven daytime scenes provide approximately 1 km morning LST observations across 26 planning areas; independent review is pending."
         items.append(

@@ -20,7 +20,6 @@ ST_OFFSET_K = 149.0
 KELVIN_TO_CELSIUS = 273.15
 ST_QA_SCALE_K = 0.01
 QA_PIXEL_EXCLUDED_BITS = sum(1 << bit for bit in range(6))
-QA_RADSAT_DROPPED_PIXEL_BIT = 1 << 9
 QA_RADSAT_TERRAIN_OCCLUSION_BIT = 1 << 11
 FILL_VALUE = 0
 OUTPUT_NODATA = -9999.0
@@ -45,9 +44,9 @@ def process_landsat_surface_temperature(
 
     Required files are lwir11.tif, qa_pixel.tif, qa_radsat.tif and st_qa.tif.
     The Planetary Computer STAC asset named lwir11 represents the Level-2
-    surface-temperature band. For Landsat 8/9 Collection 2, QA_RADSAT bit 9
-    flags dropped pixels and bit 11 flags terrain occlusion. Neither is a
-    Band 10 saturation flag.
+    surface-temperature band. For Landsat 8/9 Collection 2, QA_RADSAT bit 11
+    flags terrain occlusion. Bit 9 is unused for these sensors; the dropped-
+    pixel flag at bit 9 applies to Landsat 1-7.
     ST_QA values are scaled by 0.01 K. Pixel-level QA is applied before output.
     """
     if not np.isfinite(maximum_uncertainty_kelvin) or maximum_uncertainty_kelvin <= 0:
@@ -114,7 +113,7 @@ def process_landsat_surface_temperature(
     valid_pixels = 0
     masked_fill = 0
     masked_cloud_or_shadow = 0
-    masked_saturation = 0
+    masked_terrain_occlusion = 0
     masked_uncertainty = 0
     minimum_celsius: float | None = None
     maximum_celsius: float | None = None
@@ -179,7 +178,6 @@ def process_landsat_surface_temperature(
                     )
                     radsat_invalid = (
                         np.ma.getmaskarray(saturation_qa)
-                        | ((saturation_values & QA_RADSAT_DROPPED_PIXEL_BIT) != 0)
                         | ((saturation_values & QA_RADSAT_TERRAIN_OCCLUSION_BIT) != 0)
                     )
                     uncertainty = (
@@ -218,7 +216,9 @@ def process_landsat_surface_temperature(
                     valid_pixels += int((~invalid).sum())
                     masked_fill += int(fill.sum())
                     masked_cloud_or_shadow += int((contaminated & ~fill).sum())
-                    masked_saturation += int((radsat_invalid & ~fill & ~contaminated).sum())
+                    masked_terrain_occlusion += int(
+                        (radsat_invalid & ~fill & ~contaminated & ~uncertainty).sum()
+                    )
                     masked_uncertainty += int(
                         (uncertainty & ~fill & ~contaminated & ~radsat_invalid).sum()
                     )
@@ -230,7 +230,7 @@ def process_landsat_surface_temperature(
                     scale_factor=str(ST_SCALE),
                     add_offset_kelvin=str(ST_OFFSET_K),
                     qa_pixel_excluded_bits="0,1,2,3,4,5",
-                    qa_radsat_excluded_bits="9 (dropped pixel),11 (terrain occlusion)",
+                    qa_radsat_excluded_bits="11 (terrain occlusion)",
                     st_qa_scale_kelvin=str(ST_QA_SCALE_K),
                     maximum_st_qa_uncertainty_kelvin=str(maximum_uncertainty_kelvin),
                     nodata_value=str(OUTPUT_NODATA),
@@ -280,14 +280,13 @@ def process_landsat_surface_temperature(
             },
             "quality_control": {
                 "qa_pixel_excluded_bits": [0, 1, 2, 3, 4, 5],
-                "qa_radsat_excluded_bits": [9, 11],
-                "qa_radsat_bit_9_meaning": "dropped_pixel",
+                "qa_radsat_excluded_bits": [11],
                 "qa_radsat_bit_11_meaning": "terrain_occlusion",
                 "st_qa_scale_kelvin": ST_QA_SCALE_K,
                 "maximum_uncertainty_kelvin": maximum_uncertainty_kelvin,
                 "masked_fill_or_invalid_qa_pixels": masked_fill,
                 "masked_cloud_shadow_cirrus_or_snow_pixels": masked_cloud_or_shadow,
-                "masked_dropped_pixel_or_terrain_occlusion_pixels": masked_saturation,
+                "masked_terrain_occlusion_pixels": masked_terrain_occlusion,
                 "masked_uncertainty_pixels": masked_uncertainty,
             },
             "limitations": [

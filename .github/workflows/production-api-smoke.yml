@@ -1,0 +1,33 @@
+name: Production API acceptance smoke
+
+on:
+  push:
+    branches:
+      - redesign/blue-interface-foundation
+      - delivery/20-hour-completion
+    paths:
+      - scripts/production_api_smoke.py
+      - .github/workflows/production-api-smoke.yml
+  workflow_dispatch:
+    inputs:
+      check_osm_geometry:
+        description: Run the optional OSM geometry request. Use only after the bounded overlay backend is live.
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  api-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run read-only production API and CSV smoke checks
+        env:
+          HEATADAPT_API_BASE_URL: https://urban-heat-intelligence-api.onrender.com
+          HEATADAPT_SMOKE_OSM_GEOMETRY: ${{ inputs.check_osm_geometry || 'false' }}
+        run: python scripts/production_api_smoke.py
