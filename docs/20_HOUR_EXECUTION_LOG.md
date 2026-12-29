@@ -770,3 +770,28 @@ Next:
 1. Wait for the latest Python workflow to complete. Resolve any test, Ruff or mypy failures.
 2. Wait for the latest web workflow and preview deployment.
 3. Keep the Render production branch unchanged until the new backend guard and full API smoke are verified.
+
+
+## Entry 029. Recover the original 0.990% Landsat coverage target
+
+Status: Target context recovered; measured coverage is below target under both support interpretations
+
+Original target:
+- The earlier discussion confirms the user's 0.990% target referred to Landsat coverage, not a model confidence score.
+- The earlier raster diagnostic used 262,646 study-area grid cells. It reported 806 cells valid across all five scenes (0.307%) and 896 cells valid in at least one scene (0.341%).
+- The current five-scene audit grid contains 262,667 cells. The 21-cell denominator difference reflects a revised grid and must be stated when comparing diagnostics.
+- The target aggregation rule was not specified in the recovered discussion: it is not yet clear whether 0.990% means common support across all scenes or union support across any scene.
+
+Current five-scene audit:
+- Raw ST_B10 support: 946 cells, 0.360% of 262,667.
+- Post-QA support: 362 cells, 0.138% of 262,667.
+- Common valid support across all five scenes: zero cells.
+- 0.990% of the current grid corresponds to approximately 2,600 cells.
+- Post-QA union support is approximately 13.9% of the target. Raw support is approximately 36.4% of the target.
+- The dataset fails the target even under the more permissive union interpretation. It also fails the common-support interpretation.
+
+Decision:
+- Record 0.990% as the user-stated Landsat coverage target, with 262,667 as the current denominator.
+- Keep the exact union/common acceptance rule open until the original calculation specification is recovered.
+- Do not lower the target or relax QA to force a pass.
+- Maintain the Landsat publication hold. The selected scenes do not support a citywide or planning-area thermal product.
