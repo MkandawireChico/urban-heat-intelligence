@@ -3240,7 +3240,7 @@ PLANNING_AUTH_PATHS = (
 )
 
 
-def _production_storage_block(path: str, method: str) -> dict[str, str] | None:
+def _production_storage_block(path: str) -> dict[str, str] | None:
     """Fail closed rather than persisting operational records to ephemeral Render disk."""
     is_render = bool(os.getenv("RENDER_SERVICE_ID")) or os.getenv("RENDER", "").lower() == "true"
     if not is_render:
@@ -3306,7 +3306,7 @@ async def require_planning_workspace_session(request: Any, call_next: Any) -> An
                 content={"detail": error.detail},
                 headers=error.headers,
             )
-        storage_block = _production_storage_block(path, request.method)
+        storage_block = _production_storage_block(path)
         if storage_block is not None:
             return JSONResponse(status_code=503, content={"detail": storage_block})
     return await call_next(request)
