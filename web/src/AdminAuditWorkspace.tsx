@@ -35,7 +35,12 @@ export default function AdminAuditWorkspace() {
         headers: { Authorization: "Bearer " + session.access_token },
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.detail ?? "Unable to retrieve administrator audit events.");
+      if (!response.ok) {
+        if (response.status === 401) throw new Error("Your administrator session has expired. Sign in again.");
+        if (response.status === 403) throw new Error("Administrator access and verified MFA are required for this action.");
+        if (response.status >= 500) throw new Error("The administrator audit service is temporarily unavailable. Retry in a moment.");
+        throw new Error(payload.detail ?? "Unable to retrieve administrator audit events.");
+      }
       if (!Array.isArray(payload.events) || typeof payload.verified !== "boolean") throw new Error("The audit API returned an invalid response.");
       setPage(payload as AuditPage);
       if (!payload.verified) setNotice("Integrity verification failed for this page. Treat the records as untrusted until investigated.");
