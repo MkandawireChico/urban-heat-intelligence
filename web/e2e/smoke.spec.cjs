@@ -428,3 +428,24 @@ test("dashboard and integrated indicators show Sentinel-3 as coarse review-requi
   await expect(panel.getByText("26 / 26", { exact: true })).toBeVisible();
   await expect(panel.getByText("Review required", { exact: true })).toBeVisible();
 });
+
+test("captures desktop and mobile visual review screenshots", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Urban heat evidence for Blantyre", exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("visual-review-dashboard-desktop.png"), fullPage: true });
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Urban heat evidence for Blantyre", exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("visual-review-dashboard-mobile.png"), fullPage: true });
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/heat-exposure");
+  await expect(page.getByRole("heading", { name: "Heat & exposure", exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("visual-review-heat-workspace.png"), fullPage: true });
+
+  await page.goto("/methodology");
+  await expect(page.getByRole("heading", { name: "Methodology", exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("visual-review-methodology.png"), fullPage: true });
+});
