@@ -388,8 +388,8 @@ export default function IntegratedIndicatorsWorkspace() {
               key={id || index}
               d={pathFor(feature.geometry, bounds, width, height)}
               fill={record ? colorFor(record) : "#edf0f4"}
-              stroke="#ffffff"
-              strokeWidth="1.2"
+              stroke={id === selectedId ? "#155eb4" : "#ffffff"}
+              strokeWidth={id === selectedId ? 2.5 : 1.2}
               onClick={() => setSelectedId(id)}
               onKeyDown={event => {
                 if (event.key === "Enter" || event.key === " ") {
@@ -399,6 +399,7 @@ export default function IntegratedIndicatorsWorkspace() {
               }}
               role="button"
               tabIndex={0}
+              aria-pressed={id === selectedId}
               aria-label={`Planning area ${id}`}
             />;
           })}
