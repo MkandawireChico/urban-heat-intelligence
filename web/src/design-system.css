@@ -2340,7 +2340,7 @@ body { font-size: 14px; line-height: 1.55; }
   inset: 0;
   z-index: 1600;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   overflow-y: auto;
   overscroll-behavior: contain;
