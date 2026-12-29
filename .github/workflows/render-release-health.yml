@@ -1,0 +1,66 @@
+name: Render release acceptance
+
+on:
+  push:
+    branches:
+      - redesign/blue-interface-foundation
+    paths:
+      - src/heatadapt/api.py
+      - scripts/production_api_smoke.py
+      - .github/workflows/render-release-health.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-acceptance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Wait for the Render release and verify safe storage mode
+        env:
+          API_BASE_URL: https://urban-heat-intelligence-api.onrender.com
+        run: |
+          set -euo pipefail
+          ready=false
+          for attempt in $(seq 1 18); do
+            if curl --fail-with-body --silent --show-error "$API_BASE_URL/health/database" -o /tmp/database-health.json; then
+              if python - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("/tmp/database-health.json").read_text())
+          ready = (
+              data.get("status") == "ok"
+              and data.get("database") == "connected"
+              and data.get("schema") == "uhi"
+              and data.get("application_role") == "uhi_app"
+              and isinstance(data.get("persistence_enabled"), bool)
+              and data.get("planning_record_store") in {"postgres", "blocked_on_render"}
+              and data.get("evidence_attachment_store") == "disabled_on_render"
+          )
+          if ready:
+              print(json.dumps(data, indent=2))
+          raise SystemExit(0 if ready else 1)
+          PY
+              then
+                ready=true
+                break
+              fi
+            fi
+            echo "Render has not exposed the delivery health contract yet (attempt $attempt/18)."
+            sleep 10
+          done
+          if [ "$ready" != "true" ]; then
+            echo "The Render release did not become healthy with the expected storage guard." >&2
+            exit 1
+          fi
+
+      - name: Run API, CSV, data-readiness and optional OSM geometry acceptance
+        env:
+          HEATADAPT_API_BASE_URL: https://urban-heat-intelligence-api.onrender.com
+          HEATADAPT_SMOKE_OSM_GEOMETRY: "1"
+          HEATADAPT_REQUIRE_RELEASE_LABELS: "1"
+        run: python scripts/production_api_smoke.py
