@@ -130,17 +130,5 @@
     "intended_use": "Independent boundary comparison, terrain context and historical land-cover reference after direct download and metadata validation",
     "limitations": "Catalogue metadata confirms candidate records, not successful downloads. Blantyre boundary authority and lineage are unverified. Licences are unspecified on reviewed records. Direct files, service responses, geometry, CRS and Blantyre coverage remain unvalidated.",
     "status": "assessed"
-  },
-  {
-    "dataset_id": "sentinel-3-slstr-lst",
-    "title": "Copernicus Sentinel-3 SLSTR Level-2 land-surface temperature",
-    "provider": "Copernicus Sentinel-3; STAC access via Microsoft Planetary Computer",
-    "source_url": "https://sentinels.copernicus.eu/web/sentinel/missions/sentinel-3",
-    "licence": "Copernicus Sentinel data policy",
-    "spatial_resolution": "Approximately 1 km nominal resolution",
-    "temporal_coverage": "11 daytime observations from 2025-09-01 through 2025-10-29; morning overpasses around 09:00 to 09:40 Malawi local time; 1,402 quality-filtered pixel observations across 26 provisional planning areas.",
-    "intended_use": "Broad morning land-surface-temperature context only. Not neighbourhood-scale thermal evidence.",
-    "limitations": "All summaries remain review_required. Eleven snapshots do not form a continuous seasonal series or trend. Approximately 1 km resolution is too coarse for 30 m neighbourhood claims. LST is not air temperature, indoor temperature, personal exposure or clinical heat risk. Does not replace the held Landsat analysis or authorise area rankings.",
-    "status": "downloaded"
   }
 ]
