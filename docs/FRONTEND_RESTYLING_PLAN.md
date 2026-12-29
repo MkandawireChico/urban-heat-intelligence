@@ -1,0 +1,110 @@
+# Frontend Restyling Plan
+
+Updated: 2026-12-29
+Working branch: `frontend/professional-restyle`
+Base branch: `redesign/blue-interface-foundation`
+
+## Objective
+
+Present Urban Heat Intelligence as a credible, carefully designed research and decision-support product suitable for a professional portfolio and 2027 job applications.
+
+The interface must communicate analytical discipline, clear information architecture, strong implementation quality and respect for evidence limitations. Visual polish must not imply scientific validation which the project has not achieved.
+
+## Design direction
+
+- Light, research-oriented interface using restrained blue, white and blue-grey neutrals.
+- Clear typographic hierarchy with Manrope headings and DM Sans interface text.
+- Strong page structure, consistent spacing and readable data density.
+- Borders and subtle elevation instead of decorative shadows or gradient-heavy surfaces.
+- Solid blue primary actions and restrained status colours.
+- Consistent interaction states, keyboard focus, loading, empty, error and review-required states.
+- Responsive behaviour across mobile, tablet and desktop.
+- No fabricated metrics, map layers, data completeness, intervention outcomes or approval states.
+
+## Existing frontend inventory
+
+The application already includes:
+- Shared sidebar, top bar, route-aware breadcrumb, footer and account controls.
+- Dashboard with API-backed metrics, spatial overview, data readiness and analytical publication status.
+- Heat and exposure, population, planning-area profiles and integrated indicator workspaces.
+- Adaptation library, feasibility assessment, scenario analysis and equity assessment.
+- Evidence library, decision register, intervention monitoring, data sources and methodology.
+- Reviewer access, invitations, administrator governance, audit and dataset storage.
+- Shared map, table, card, form, status, loading, empty and error components.
+- Playwright smoke coverage for public routes, protected routes, administrator gates, MFA setup, data-intake storage states and responsive overflow.
+
+## Source audit findings
+
+- The shared design system is extensive and contains repeated refinement sections. Changes should consolidate existing rules where practical rather than adding endless override layers.
+- The legacy stylesheet contains the component-specific styles for many analytical and governance workspaces. Preserve these behaviours while refining the shared visual language.
+- The application has meaningful route coverage and existing responsive layouts. Preserve the route map, authorization guards and mobile drawer.
+- The live preview was not accessible during the source review. Current visual findings are source-based, not browser-confirmed.
+- No local build or browser suite has been run during this restyling pass yet.
+- Vercel reported its daily deployment limit on 2026-12-29. Do not claim a new preview is live until a deployment succeeds.
+
+## Work sequence
+
+### 1. Visual foundation
+- [x] Create a separate working branch.
+- [x] Refine the core palette toward restrained blue-grey tones.
+- [x] Remove gradient treatment from the primary action and metric surfaces.
+- [x] Refine the dashboard introduction copy.
+- [x] Align browser theme and social-sharing metadata.
+- [ ] Consolidate duplicate design-system rules and remove obsolete styling.
+- [ ] Review typography, spacing, borders, focus and hover states across shared components.
+
+### 2. Dashboard and application shell
+- [ ] Refine sidebar density, grouping, active state and mobile drawer.
+- [ ] Refine top bar, account controls and page context.
+- [ ] Make the dashboard hierarchy feel editorial and evidence-led.
+- [ ] Improve metric, spatial overview, readiness and publication sections without inventing values.
+- [ ] Review footer and application identity.
+
+### 3. Spatial and analytical workspaces
+- [ ] Heat and exposure map, layer controls, legends and no-data states.
+- [ ] Population analysis and planning-area profiles.
+- [ ] Integrated indicator map, area details, catalogues and comparison states.
+- [ ] Tables, filters, source metadata and provenance disclosures.
+- [ ] Preserve all coverage gates and review-required labels.
+
+### 4. Planning workspaces
+- [ ] Adaptation catalogue and feasibility assessment.
+- [ ] Scenario builder, assumptions and result presentation.
+- [ ] Equity assessment inputs, results and limitations.
+- [ ] Decision register and traceability views.
+
+### 5. Evidence, governance and administration
+- [ ] Evidence library and appraisal states.
+- [ ] Intervention monitoring, imports, analytics and review workflows.
+- [ ] Data source register and quality workbench.
+- [ ] Reviewer access, invitations, audit, governance and dataset storage.
+- [ ] Account sign-in, MFA and recovery states.
+
+### 6. Quality and release checks
+- [ ] TypeScript check and production build.
+- [ ] Playwright smoke tests.
+- [ ] Route-by-route browser review.
+- [ ] Check 375px, 768px and 1440px layouts for horizontal overflow.
+- [ ] Keyboard navigation and visible focus review.
+- [ ] Verify loading, empty, error, disabled and review-required states.
+- [ ] Confirm all visible controls perform their stated actions.
+- [ ] Verify a successful preview deployment before claiming visual completion.
+
+## Acceptance criteria
+
+The restyle is complete only when:
+1. The major workspaces share one coherent visual language.
+2. The interface reads as a professional research product rather than a generic dashboard template.
+3. Dense information remains readable and correctly prioritised.
+4. Maps, charts, tables and forms remain usable on small screens.
+5. No horizontal overflow occurs at the target viewport sizes.
+6. No route, permission gate, API integration or existing workflow is broken.
+7. Scientific caveats, source provenance and review states remain visible where decisions depend on them.
+8. Typecheck, production build and browser smoke tests pass.
+9. A live preview has been inspected at desktop and mobile sizes.
+
+## Change control
+
+This branch is for frontend presentation and usability. Do not change backend calculations, database schemas, authentication policy, permission rules, source data, analytical thresholds or API contracts as part of this restyling work. Any required functional correction must be documented separately and tested on its own merits.
+
+Do not merge or deploy without explicit approval.
