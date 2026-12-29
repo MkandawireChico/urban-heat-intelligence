@@ -238,6 +238,9 @@ test("platform administrators receive a TOTP enrollment prompt when no verified 
     if (path !== "/admin/datasets") {
       await expect(page.getByText(/CI fixture/)).toHaveCount(0);
     }
+    if (path === "/admin/reviewers") {
+      await expect(page.getByText("No accounts on this page match the filter.")).toHaveCount(0);
+    }
     await page.screenshot({ path: testInfo.outputPath(filename), fullPage: true });
   }
 });
