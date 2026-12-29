@@ -14,3 +14,7 @@ services:
         sync: false
       - key: HEATADAPT_DATA_BUNDLE_SHA256
         sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: UHI_ENABLE_PERSISTENCE
+        sync: false
