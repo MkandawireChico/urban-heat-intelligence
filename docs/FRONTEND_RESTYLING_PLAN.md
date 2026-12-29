@@ -77,7 +77,8 @@ The application already includes:
 - [x] Refine evidence summary, search/filter toolbar, record cards and appraisal guide.
 - [ ] Intervention monitoring, imports, analytics and review workflows.
 - [ ] Data source register and quality workbench.
-- [ ] Reviewer access, invitations, audit, governance and dataset storage.
+- [ ] Reviewer access, invitations, audit and governance screens.
+- [x] Align private dataset storage administration surfaces with the shared design system.
 - [ ] Account sign-in, MFA and recovery states.
 
 ### 6. Quality and release checks
@@ -144,3 +145,5 @@ Verification:
 - Visual review found overly tall no-data panels in population workspaces and a native-looking retry control in the evidence error state. These now have compact, consistent styles.
 - The mobile navigation test waits for the drawer transition and checks its position, width and horizontal overflow before capture.
 - API-dependent map and source-register errors shown in CI captures are environment/service states, not fabricated sample data. They must remain honest failure states.
+- The integrated-indicators workspace now owns the supporting land-cover, vegetation, OpenStreetMap and cross-source alignment sections, avoiding repeated evidence panels on the population and heat screens.
+- Spatial data tables now use right-aligned, tabular numeric values with restrained row banding.
