@@ -360,13 +360,7 @@ button:not(.mobile-backdrop):not(.sidebar-close):not(.mobile-menu):not(.notice-c
   padding: 16px 17px 14px;
   transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
-.metric-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: #c6dcf5;
-}
+.metric-card::before { display: none; }
 .metric-card:hover {
   transform: none;
   background: #fbfdff;
