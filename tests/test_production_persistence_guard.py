@@ -14,6 +14,9 @@ import heatadapt.api as api
         "/api/v1/monitoring-plans/example",
         "/api/v1/monitoring-imports/preview",
         "/api/v1/monitoring-alert-reviews",
+        "/api/v1/data-intake/artifacts",
+        "/api/v1/data-intake/artifacts/example/reviews",
+        "/api/v1/data-intake/geojson",
     ],
 )
 def test_render_blocks_database_backed_workspace_when_postgres_is_disabled(
@@ -85,6 +88,27 @@ def test_render_api_returns_503_for_decisions_when_postgres_is_disabled(monkeypa
 
     assert response.status_code == 503
     assert response.json()["code"] == "durable_database_storage_unavailable"
+
+
+@pytest.mark.auth_boundary
+def test_render_api_returns_503_for_data_intake_until_object_storage_exists(monkeypatch) -> None:
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("RENDER_SERVICE_ID", "srv-test")
+    monkeypatch.setattr(
+        api,
+        "_supabase_identity_from_authorization",
+        lambda authorization, required=True: {"subject": "test-user", "roles": []},
+    )
+
+    response = TestClient(api.app).get(
+        "/api/v1/data-intake/artifacts",
+        headers={"Authorization": "Bearer verified-session"},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["code"] == "durable_artifact_storage_unavailable"
+    assert "No file was saved" in response.json()["detail"]
 
 
 @pytest.mark.auth_boundary
