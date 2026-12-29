@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Download, Search, ShieldCheck } from "lucide-react";
 import BoundaryMap from "./BoundaryMap";
-import OSMContextIndicators from "./OSMContextIndicators";
-import WorldCoverIndicatorsWorkbench from "./WorldCoverIndicatorsWorkbench";
-import VegetationIndicatorsWorkbench from "./VegetationIndicatorsWorkbench";
-import CrossIndicatorEvidenceAlignment from "./CrossIndicatorEvidenceAlignment";
 
 type PopulationRecord = {
   ID_: string;
@@ -159,9 +155,6 @@ export default function PopulationIndicatorsWorkbench() {
       <AlertCircle size={19}/><div><strong>Population data not loaded</strong><p>{message}</p><button type="button" className="readiness-export" onClick={() => setRetryKey(current => current + 1)}>Retry data connection</button></div>
     </div>}
     <p className="map-indicator-caveat">WorldPop values are modelled 2024 estimates, not census counts. Population pixel support varies by planning area. These 2018 source polygons are provisional and are not confirmed NSO census wards. The table does not report individual exposure or population-weighted heat.</p>
-    <WorldCoverIndicatorsWorkbench/>
-    <VegetationIndicatorsWorkbench/>
-    <OSMContextIndicators/>
-    <CrossIndicatorEvidenceAlignment/>
+
   </section>;
 }
