@@ -2808,6 +2808,13 @@ def test_admin_mfa_status_reads_verified_factors_from_auth_admin_api(monkeypatch
         "has_verified_factor": True,
         "verified_factor_types": ["totp"],
         "factor_count": 1,
+        "unverified_factors": [
+            {
+                "id": "unverified-totp",
+                "factor_type": "totp",
+                "friendly_name": None,
+            }
+        ],
     }
 
 
