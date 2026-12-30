@@ -90,16 +90,17 @@ export default function SourceProvenanceWorkbench() {
   const [filter, setFilter] = useState<"all" | ProvenanceStatus>("all");
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setPayload(null);
     setError("");
-    fetch(`${API_BASE}/api/v1/source-provenance`)
+    fetch(`${API_BASE}/api/v1/source-provenance`, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error(`Source provenance request failed (${response.status}).`);
         return response.json() as Promise<unknown>;
       })
       .then(value => { if (active) setPayload(validate(value)); })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load source provenance."); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retry]);
   const visible = useMemo(
     () => (payload?.items ?? []).filter(item => filter === "all" || item.provenance_status === filter),

@@ -119,6 +119,7 @@ export default function DataArtifactIntakeWorkbench() {
   const [refresh, setRefresh] = useState(0);
   const submitInFlight = useRef(false);
   const reviewInFlight = useRef(false);
+  const historyRequestIds = useRef<Record<string, number>>({});
   const [profile, setProfile] = useState("generic");
   const { session, user, roles, loading: authLoading } = useAuth();
   const canReview = roles.includes("artifact_reviewer") || roles.includes("artifact_approver");
@@ -237,15 +238,21 @@ export default function DataArtifactIntakeWorkbench() {
   }
 
   async function loadReviewHistory(datasetId: string) {
+    const requestId = (historyRequestIds.current[datasetId] ?? 0) + 1;
+    historyRequestIds.current[datasetId] = requestId;
     try {
       const response = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(datasetId)}/reviews`, {
         headers: session?.access_token ? {Authorization: `Bearer ${session.access_token}`} : {},
       });
       const payload = await response.json() as ReviewHistory & { detail?: string };
       if (!response.ok) throw new Error(payload.detail ?? "Review history is unavailable.");
-      setReviewHistories(current => ({ ...current, [datasetId]: payload }));
+      if (historyRequestIds.current[datasetId] === requestId) {
+        setReviewHistories(current => ({ ...current, [datasetId]: payload }));
+      }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load review history.");
+      if (historyRequestIds.current[datasetId] === requestId) {
+        setError(reason instanceof Error ? reason.message : "Unable to load review history.");
+      }
     }
   }
 

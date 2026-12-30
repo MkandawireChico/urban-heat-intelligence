@@ -516,6 +516,7 @@ function ObservationEvidencePanel({
   const [notice, setNotice] = useState("");
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const attachmentRequestId = useRef(0);
+  const attachmentMutationInFlight = useRef(false);
   const endpoint = `${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planId)}/observations/${encodeURIComponent(indicatorId)}/${observationDate}/evidence`;
 
   const refresh = useCallback(async () => {
@@ -548,10 +549,11 @@ function ObservationEvidencePanel({
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || !description.trim() || !uploader.trim()) {
+    if (attachmentMutationInFlight.current || busy || !file || !description.trim() || !uploader.trim()) {
       setError("Select a file and enter its source description and uploader name.");
       return;
     }
+    attachmentMutationInFlight.current = true;
     const body = new FormData();
     body.append("file", file);
     body.append("source_description", description.trim());
@@ -576,11 +578,14 @@ function ObservationEvidencePanel({
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Attachment upload failed.");
     } finally {
+      attachmentMutationInFlight.current = false;
       setBusy(false);
     }
   }
 
   async function download(attachment: Attachment) {
+    if (attachmentMutationInFlight.current || busy) return;
+    attachmentMutationInFlight.current = true;
     setBusy(true); setError("");
     try {
       const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-evidence/${encodeURIComponent(attachment.attachment_id)}/content`);
@@ -595,6 +600,7 @@ function ObservationEvidencePanel({
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Attachment download failed.");
     } finally {
+      attachmentMutationInFlight.current = false;
       setBusy(false);
     }
   }
