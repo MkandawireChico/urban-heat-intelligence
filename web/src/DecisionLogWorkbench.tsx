@@ -250,6 +250,9 @@ export default function DecisionLogWorkbench() {
   const [monitoringLinksLoading, setMonitoringLinksLoading] = useState(false);
   const recordsRequestId = useRef(0);
   const monitoringLinksRequestId = useRef(0);
+  const recordsController = useRef<AbortController | null>(null);
+  const monitoringLinksController = useRef<AbortController | null>(null);
+  const historyController = useRef<AbortController | null>(null);
   const [title, setTitle] = useState("");
   const [question, setQuestion] = useState("");
   const [unit, setUnit] = useState("Blantyre planning area");
@@ -266,40 +269,48 @@ export default function DecisionLogWorkbench() {
   const [statusFilter, setStatusFilter] = useState("all");
 
   const loadRecords = useCallback(async () => {
+    recordsController.current?.abort();
+    const controller = new AbortController();
+    recordsController.current = controller;
     const requestId = ++recordsRequestId.current;
     setLoading(true);
     setError("");
     try {
-      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions`, { signal: controller.signal });
       if (!response.ok) throw new Error(await apiFailureMessage(response, "Decision register is unavailable."));
       const body = await response.json() as unknown;
       const loadedRecords = validateDecisionRegister(body);
       if (requestId === recordsRequestId.current) setRecords(loadedRecords);
     } catch (caught) {
-      if (requestId === recordsRequestId.current) {
+      if (!controller.signal.aborted && requestId === recordsRequestId.current) {
         setError(caught instanceof Error ? caught.message : "Unable to load decision records.");
       }
     } finally {
+      if (recordsController.current === controller) recordsController.current = null;
       if (requestId === recordsRequestId.current) setLoading(false);
     }
   }, []);
 
   const loadMonitoringLinks = useCallback(async () => {
+    monitoringLinksController.current?.abort();
+    const controller = new AbortController();
+    monitoringLinksController.current = controller;
     const requestId = ++monitoringLinksRequestId.current;
     setMonitoringLinksLoading(true);
     setMonitoringLinksError("");
     setMonitoringLinks([]);
     try {
-      const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`, { signal: controller.signal });
       if (!response.ok) throw new Error(await apiFailureMessage(response, `Monitoring register unavailable (HTTP ${response.status}).`));
       const loadedLinks = validateMonitoringLinks(await response.json() as unknown);
       if (requestId === monitoringLinksRequestId.current) setMonitoringLinks(loadedLinks);
     } catch (reason) {
-      if (requestId === monitoringLinksRequestId.current) {
+      if (!controller.signal.aborted && requestId === monitoringLinksRequestId.current) {
         setMonitoringLinks([]);
         setMonitoringLinksError(reason instanceof Error ? reason.message : "Monitoring links unavailable.");
       }
     } finally {
+      if (monitoringLinksController.current === controller) monitoringLinksController.current = null;
       if (requestId === monitoringLinksRequestId.current) setMonitoringLinksLoading(false);
     }
   }, []);
@@ -307,6 +318,15 @@ export default function DecisionLogWorkbench() {
   useEffect(() => { void loadMonitoringLinks(); }, [loadMonitoringLinks]);
 
   useEffect(() => { void loadRecords(); }, [loadRecords]);
+
+  useEffect(() => () => {
+    recordsRequestId.current += 1;
+    monitoringLinksRequestId.current += 1;
+    historyRequestId.current += 1;
+    recordsController.current?.abort();
+    monitoringLinksController.current?.abort();
+    historyController.current?.abort();
+  }, []);
 
   const filteredRecords = records.filter(item => {
     const query = recordSearch.trim().toLowerCase();
@@ -444,23 +464,27 @@ export default function DecisionLogWorkbench() {
   }
 
   async function viewHistory(decisionId: string) {
+    historyController.current?.abort();
+    const controller = new AbortController();
+    historyController.current = controller;
     const requestId = ++historyRequestId.current;
     setSelected(decisionId);
     setHistory(null);
     setHistoryLoading(true);
     setError("");
     try {
-      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}/history`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions/${encodeURIComponent(decisionId)}/history`, { signal: controller.signal });
       if (!response.ok) throw new Error(await apiFailureMessage(response, "Decision history is unavailable."));
       const body = await response.json() as unknown;
       const currentEnvelope = records.find(item => item.decision_id === decisionId);
       const loadedHistory = validateDecisionHistory(body, decisionId, currentEnvelope?.version, currentEnvelope?.record_hash);
       if (requestId === historyRequestId.current) setHistory(loadedHistory);
     } catch (caught) {
-      if (requestId === historyRequestId.current) {
+      if (!controller.signal.aborted && requestId === historyRequestId.current) {
         setError(caught instanceof Error ? caught.message : "Unable to load decision history.");
       }
     } finally {
+      if (historyController.current === controller) historyController.current = null;
       if (requestId === historyRequestId.current) setHistoryLoading(false);
     }
   }
