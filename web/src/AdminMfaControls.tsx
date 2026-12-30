@@ -21,6 +21,29 @@ type SetupMode = "idle" | "enroll" | "challenge" | "restart";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+function validateAdminMfaStatus(value: unknown): AdminMfaStatus {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("MFA status response is invalid.");
+  const payload = value as Record<string, unknown>;
+  if (typeof payload.ready !== "boolean" || !["aal1", "aal2"].includes(String(payload.aal)) ||
+    typeof payload.has_verified_factor !== "boolean" || !Array.isArray(payload.verified_factor_types) ||
+    !payload.verified_factor_types.every(item => typeof item === "string" && item.trim()) ||
+    !Number.isInteger(payload.factor_count) || (payload.factor_count as number) < 0 ||
+    (payload.next_step !== null && typeof payload.next_step !== "string") ||
+    (payload.unverified_factors !== undefined && !Array.isArray(payload.unverified_factors))) {
+    throw new Error("MFA status fields failed validation.");
+  }
+  const factors = (payload.unverified_factors ?? []) as unknown[];
+  for (const [index, item] of factors.entries()) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) throw new Error("MFA unverified factor " + (index + 1) + " is invalid.");
+    const factor = item as Record<string, unknown>;
+    if (typeof factor.id !== "string" || !factor.id.trim() || typeof factor.factor_type !== "string" || !factor.factor_type.trim() ||
+      (factor.friendly_name !== null && typeof factor.friendly_name !== "string")) {
+      throw new Error("MFA unverified factor " + (index + 1) + " has incomplete metadata.");
+    }
+  }
+  if (payload.ready && (payload.aal !== "aal2" || payload.has_verified_factor !== true)) throw new Error("MFA readiness does not match the verified administrator session.");
+  return payload as unknown as AdminMfaStatus;
+}
 function errorMessage(reason: unknown, fallback: string): string {
   return reason instanceof Error ? reason.message : fallback;
 }
@@ -49,15 +72,12 @@ export default function AdminMfaControls() {
     const response = await fetch(`${API_BASE}/api/v1/admin/mfa/status`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
-    const payload = await response.json().catch(() => ({})) as AdminMfaStatus & {
-      detail?: string | { message?: string };
-    };
-    if (!response.ok) {
-      const detail = typeof payload.detail === "string"
-        ? payload.detail
-        : payload.detail?.message;
-      throw new Error(detail || `MFA status request failed (${response.status}).`);
-    }
+    const body = await response.json().catch(() => ({})) as Record<string, unknown>;
+    const detail = typeof body.detail === "string" ? body.detail :
+      typeof body.detail === "object" && body.detail !== null && "message" in body.detail
+        ? String((body.detail as { message?: unknown }).message ?? "") : "";
+    if (!response.ok) throw new Error(detail || `MFA status request failed (${response.status}).`);
+    const payload = validateAdminMfaStatus(body);
     setStatus(payload);
     setStatusError("");
     if (payload.ready) {
@@ -87,19 +107,15 @@ export default function AdminMfaControls() {
         const response = await fetch(`${API_BASE}/api/v1/admin/mfa/status`, {
           headers: { Authorization: `Bearer ${session.access_token}` },
         });
-        const payload = await response.json().catch(() => ({})) as AdminMfaStatus & {
-          detail?: string | { message?: string };
-        };
+        const body = await response.json().catch(() => ({})) as Record<string, unknown>;
         if (!response.ok) {
-          const detail = typeof payload.detail === "string"
-            ? payload.detail
-            : payload.detail?.message;
+          const detail = typeof body.detail === "string" ? body.detail :
+            typeof body.detail === "object" && body.detail !== null && "message" in body.detail
+              ? String((body.detail as { message?: unknown }).message ?? "") : "";
           throw new Error(detail || `MFA status request failed (${response.status}).`);
         }
-        if (active) {
-          setStatus(payload);
-          setStatusError("");
-        }
+        const payload = validateAdminMfaStatus(body);
+        if (active) { setStatus(payload); setStatusError(""); }
       } catch (reason) {
         if (active) setStatusError(errorMessage(reason, "MFA status could not be checked."));
       } finally {

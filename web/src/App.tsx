@@ -571,13 +571,20 @@ function App() {
   const title = useMemo(() => navItems.find(item => item.path === location.pathname)?.label ?? "Overview", [location.pathname]);
 
   useEffect(() => {
-    if (!mobileOpen) return;
+    const sidebar = document.getElementById("primary-navigation");
+    if (!mobileOpen) {
+      if (sidebar?.contains(document.activeElement)) mobileMenuRef.current?.focus();
+      return;
+    }
     sidebarCloseRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobileOpen(false);
-        mobileMenuRef.current?.focus();
-      }
+      if (event.key === "Escape") { setMobileOpen(false); mobileMenuRef.current?.focus(); return; }
+      if (event.key !== "Tab") return;
+      const focusable = sidebar?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (!focusable?.length) return;
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
