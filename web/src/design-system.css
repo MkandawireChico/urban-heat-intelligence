@@ -6014,3 +6014,14 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   .readiness-copy strong { font-size: 11px; }
   .readiness-copy span { font-size: 10px; }
 }
+
+
+/* Respect the operating system's reduced-motion preference across every workspace. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
