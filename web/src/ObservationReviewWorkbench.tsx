@@ -965,8 +965,8 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
       const draft = drafts[key] ?? emptyDraft();
       const isExpanded = Boolean(expanded[key]);
       const isPending = observation.verification_status === "recorded_unverified";
-      return <article className="observation-review-card" key={key}>
-        <div className="observation-review-heading">
+      return <article className="observation-review-card" key={key} aria-labelledby={`observation-heading-${key}`}>
+        <div className="observation-review-heading" id={`observation-heading-${key}`}>
           <div><strong>{indicator.name}</strong><span>{record.manifest.site_id} · {record.manifest.geography} · {indicator.indicator_id} · plan v{record.version}</span></div>
           <span className={`observation-status observation-status-${observation.verification_status}`}>{observation.verification_status.replaceAll("_", " ")}</span>
         </div>
@@ -1004,10 +1004,16 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           selectedAttachmentIds={selectedAttachments[key] ?? []}
           onSelectionChange={ids => setSelectedAttachments(current => ({...current,[key]:ids}))}
         />
-        <button type="button" className="observation-review-toggle" onClick={() => setExpanded(current => ({...current,[key]:!current[key]}))}>
+        <button
+          type="button"
+          className="observation-review-toggle"
+          aria-expanded={isExpanded}
+          aria-controls={`observation-review-form-${key}`}
+          onClick={() => setExpanded(current => ({...current,[key]:!current[key]}))}
+        >
           {isExpanded ? "Close review" : "Review or correct observation"}
         </button>
-        {isExpanded && <div className="observation-review-form">
+        {isExpanded && <div className="observation-review-form" id={`observation-review-form-${key}`}>
           <label>Reviewer name<input value={draft.reviewer} onChange={event => updateDraft(key,"reviewer",event.target.value)} maxLength={200}/></label>
           <label>Review note / correction reason<textarea value={draft.notes} onChange={event => updateDraft(key,"notes",event.target.value)} maxLength={4000} rows={2} placeholder="Record what source material was checked and the basis for this decision."/></label>
           <fieldset className="observation-evidence-checklist">
