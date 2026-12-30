@@ -199,10 +199,10 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
   return <section className="panel spatial-screening-workbench" aria-busy={loading}>
     <div className="spatial-screening-heading">
       <div>
-        <h2>{mode === "heat" ? "Surface temperature indicators" : "Population and exposure indicators"}</h2>
+        <h2>{mode === "heat" ? "Surface temperature indicators" : "Population indicators"}</h2>
         <p>{mode === "heat"
           ? "Explore satellite surface-temperature patterns and supporting spatial evidence."
-          : "Explore modelled population patterns and supporting spatial evidence."}</p>
+          : "Review modelled population estimates by provisional planning area. These estimates describe population distribution, not individual heat exposure."}</p>
       </div>
       {payload && <a className="spatial-screening-export" href={`${API_BASE}/api/v1/analytical-screening.csv`}><Download size={14}/> Export CSV</a>}
     </div>
