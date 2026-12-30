@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, CheckCircle2, ClipboardCheck } from "lucide-react";
 import GeoJSONIntakeWorkbench from "./GeoJSONIntakeWorkbench";
@@ -60,8 +60,11 @@ export default function DataQualityWorkbench() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const requestInFlight = useRef(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     setError("");
     setReport(null);
     setBusy(true);
@@ -93,11 +96,20 @@ export default function DataQualityWorkbench() {
     );
     if (impossibleCount) {
       setError(`${impossibleCount[0]} cannot exceed the corresponding total.`);
+      requestInFlight.current = false;
+      setBusy(false);
+      return;
+    }
+    const suppliedCounts = [body.file_size_bytes, body.feature_count, body.invalid_geometry_count, body.missing_required_count, body.required_value_count, body.nodata_cell_count, body.total_cell_count].filter((value): value is number => value !== null);
+    if (suppliedCounts.some(value => !Number.isSafeInteger(value) || value < 0) || body.file_size_bytes <= 0) {
+      setError("File size and validation counts must be whole, non-negative safe integers. File size must be greater than zero.");
+      requestInFlight.current = false;
       setBusy(false);
       return;
     }
     if (body.data_start && body.data_end && body.data_start > body.data_end) {
       setError("Observation start must be on or before the observation end.");
+      requestInFlight.current = false;
       setBusy(false);
       return;
     }
@@ -116,12 +128,13 @@ export default function DataQualityWorkbench() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Assessment service unavailable.");
     } finally {
+      requestInFlight.current = false;
       setBusy(false);
     }
   }
   return <><section className="panel quality-workbench" aria-busy={busy}>
     <div className="quality-heading"><div><span className="quality-eyebrow">DATA GOVERNANCE WORKFLOW</span><h2>Metadata assessment</h2><p>Record file identity and validation summaries for a quality screening report.</p></div><div className="quality-heading-icon"><ClipboardCheck size={19}/></div></div>
-    <form className="quality-form" onSubmit={submit} aria-busy={busy}>
+    <form className="quality-form" onSubmit={submit} aria-busy={busy}><fieldset disabled={busy} className="quality-form-fields">
       <div className="quality-form-section"><h3>File identity and provenance</h3><div className="quality-fields">
         <label>Dataset ID<input name="dataset_id" required maxLength={120} placeholder="e.g. worldpop-population"/></label>
         <label>File name<input name="file_name" required maxLength={255} placeholder="population_2025.tif"/></label>
@@ -144,7 +157,7 @@ export default function DataQualityWorkbench() {
         <label>Total raster cells<input name="total_cell_count" type="number" min="0" placeholder="Raster datasets"/></label>
       </div></div>
       <div className="quality-submit-row"><span>Blank checks are reported as not assessed.</span><button type="submit" disabled={busy}>{busy ? "Assessing…" : "Generate quality report"}</button></div>
-    </form>
+    </fieldset></form>
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {report && <div className="quality-report" role="region" aria-label="Data quality screening report" aria-live="polite">
       <div className="quality-report-title"><div><span className="quality-eyebrow">SCREENING REPORT</span><h3>{report.file_name}</h3><p>{report.dataset_id} · {report.file_size_bytes.toLocaleString()} bytes</p></div><span className={report.decision_gate === "hold" ? "quality-gate quality-gate--hold" : "quality-gate"}>{report.decision_gate === "hold" ? "Hold for correction" : "Manual review required"}</span></div>
