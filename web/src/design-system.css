@@ -6727,3 +6727,15 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
 
 .equity-calculation-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .equity-calculation-fieldset:disabled { opacity: 0.82; }
+
+
+.scenario-calculation-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.scenario-calculation-fieldset:disabled {
+  opacity: 0.72;
+}
