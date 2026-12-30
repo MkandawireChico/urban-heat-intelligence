@@ -6289,3 +6289,23 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
     font-size: 12px;
   }
 }
+
+
+/* Dashboard metrics: distinguish unavailable evidence from a completed review. */
+.metric-bottom {
+  align-items: flex-start;
+  gap: 8px;
+  color: #627b9a;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.metric-bottom > span { min-width: 0; }
+.metric-bottom .muted {
+  color: #7187a3;
+  text-align: right;
+}
+.metric-card { min-width: 0; }
+@media (max-width: 600px) {
+  .metric-bottom { font-size: 10px; }
+  .metric-bottom .muted { max-width: 48%; }
+}
