@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
 
@@ -24,6 +24,8 @@ export default function AdminAuditWorkspace() {
   const [outcome, setOutcome] = useState("all");
   const [action, setAction] = useState("all");
   const [selected, setSelected] = useState<AuditEvent | null>(null);
+  const detailCloseRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLTableRowElement | null>(null);
 
   const load = useCallback(async (before: number | null) => {
     if (!session?.access_token || !isPlatformAdmin) return;
@@ -44,6 +46,19 @@ export default function AdminAuditWorkspace() {
   }, [session?.access_token, isPlatformAdmin]);
 
   useEffect(() => { void load(cursor); }, [load, cursor]);
+
+  useEffect(() => {
+    if (!selected) return;
+    detailCloseRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelected(null);
+        window.setTimeout(() => returnFocusRef.current?.focus(), 0);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selected]);
 
   const actions = useMemo(() => [...new Set((page?.events ?? []).map(event => event.action))].sort(), [page]);
   const filtered = useMemo(() => (page?.events ?? []).filter(event => {
@@ -86,14 +101,14 @@ export default function AdminAuditWorkspace() {
       <select aria-label="Filter by action" value={action} onChange={e => setAction(e.target.value)}><option value="all">All actions</option>{actions.map(value => <option key={value} value={value}>{value}</option>)}</select>
     </div>
     <div className="admin-audit-table-wrap" aria-busy={busy}><table className="admin-audit-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Outcome</th><th>Chain position</th></tr></thead><tbody>
-      {filtered.map(event => <tr key={event.event_uuid} onClick={() => setSelected(event)} tabIndex={0} aria-label={`Open audit event ${event.action} by ${event.actor_email ?? event.actor_subject}`} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") setSelected(event); }}>
+      {filtered.map(event => <tr key={event.event_uuid} ref={selected?.event_uuid === event.event_uuid ? returnFocusRef : undefined} onClick={e => { returnFocusRef.current = e.currentTarget; setSelected(event); }} tabIndex={0} aria-label={`Open audit event ${event.action} by ${event.actor_email ?? event.actor_subject}`} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); returnFocusRef.current = e.currentTarget; setSelected(event); } }}>
         <td>{new Date(event.occurred_at).toLocaleString()}</td><td>{event.actor_email ?? event.actor_subject}</td><td>{event.action}</td><td>{event.target_email ?? event.target_subject ?? "—"}</td><td><span className={"audit-outcome audit-" + event.outcome}>{event.outcome}</span></td><td>{event.chain_position}</td>
       </tr>)}
       {!busy && filtered.length === 0 && <tr><td colSpan={6}>No events match the current page filters.</td></tr>}
     </tbody></table></div>
     <div className="admin-audit-pagination"><span>Showing {filtered.length} of {page?.returned ?? 0} events on this page</span><div><button type="button" onClick={previousPage} disabled={busy || history.length === 0}>Newer events</button><button type="button" onClick={nextPage} disabled={busy || !page?.next_before_event_id}>Older events</button></div></div>
     {page && <details className="admin-audit-scope"><summary>Integrity verification scope</summary><p>{page.verification_scope}</p><p>Current page events are hash-checked. Adjacent records inside this page are chain-checked. A page beginning after the first event does not prove the integrity of omitted earlier events.</p></details>}
-    {selected && <div className="admin-audit-detail" role="dialog" aria-modal="true" aria-labelledby="admin-audit-detail-title"><div className="admin-audit-detail-head"><h2 id="admin-audit-detail-title">Audit event details</h2><button type="button" onClick={() => setSelected(null)}>Close</button></div>
+    {selected && <div className="admin-audit-detail" role="dialog" aria-modal="true" aria-labelledby="admin-audit-detail-title"><div className="admin-audit-detail-head"><h2 id="admin-audit-detail-title">Audit event details</h2><button ref={detailCloseRef} type="button" onClick={() => { setSelected(null); window.setTimeout(() => returnFocusRef.current?.focus(), 0); }}>Close</button></div>
       <dl><dt>Event UUID</dt><dd>{selected.event_uuid}</dd><dt>Actor</dt><dd>{selected.actor_email ?? selected.actor_subject}</dd><dt>Target</dt><dd>{selected.target_email ?? selected.target_subject ?? "Not recorded"}</dd><dt>Action / outcome</dt><dd>{selected.action} / {selected.outcome}</dd><dt>Reason</dt><dd>{selected.reason ?? "Not recorded"}</dd><dt>Request ID</dt><dd>{selected.request_id ?? "Not recorded"}</dd><dt>Previous hash</dt><dd>{selected.previous_event_hash ?? "Genesis event"}</dd><dt>Stored hash</dt><dd>{selected.event_hash}</dd><dt>Calculated hash</dt><dd>{selected.calculated_event_hash}</dd></dl>
       <h3>Event details</h3><pre>{JSON.stringify(selected.details ?? {}, null, 2)}</pre>
     </div>}
