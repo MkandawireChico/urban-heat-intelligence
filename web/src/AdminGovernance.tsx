@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { AlertCircle, CheckCircle2, Copy, RefreshCw, ShieldCheck } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
 
-const UUID_PATTERN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+const UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 type Recovery = { recovery_id: string; auth_subject: string; normalized_email: string; status: string; requested_at: string; expires_at: string; verified_at?: string | null; completed_at?: string | null; version: number; review_reason?: string | null };
@@ -233,19 +233,19 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       <div className="admin-governance-grid">
         <form className="admin-governance-card" onSubmit={issueRecovery}>
           <h2>Initiate account recovery</h2><p>Enter the administrator account UUID and a reason. The target must have a confirmed email and an active account.</p>
-          <label>Administrator account UUID<input required pattern={UUID_PATTERN} title="Enter a valid UUID in 8-4-4-4-12 format." autoComplete="off" spellCheck={false} value={recoveryUser} onChange={e => setRecoveryUser(e.target.value.trim())} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></label>
+          <label>Administrator account UUID<input required pattern={UUID_PATTERN.source} title="Enter a valid UUID in 8-4-4-4-12 format." autoComplete="off" spellCheck={false} value={recoveryUser} onChange={e => setRecoveryUser(e.target.value.trim())} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></label>
           <label>Reason<textarea required minLength={10} maxLength={2000} rows={3} value={recoveryReason} onChange={e => setRecoveryReason(e.target.value)} placeholder="Explain why recovery is required"/></label>
-          <button type="submit" disabled={!!working || !new RegExp("^" + UUID_PATTERN + "$").test(recoveryUser.trim()) || recoveryReason.trim().length < 10}>{working === "recovery-create" ? "Creating…" : "Create recovery request"}</button>
+          <button type="submit" disabled={!!working || !UUID_PATTERN.test(recoveryUser.trim()) || recoveryReason.trim().length < 10}>{working === "recovery-create" ? "Creating…" : "Create recovery request"}</button>
           {issuedToken && <div className="admin-token-disclosure"><strong>One-time recovery token</strong><code>{issuedToken}</code><span>Deliver to {issuedEmail}. Expires after 30 minutes. This value will not appear again after leaving or refreshing this page.</span><button type="button" onClick={() => { void navigator.clipboard.writeText(issuedToken).then(() => setNotice("Recovery token copied. Deliver only through the verified channel." )).catch(() => setError("Clipboard access was blocked. Select and copy the token manually.")); }}><Copy size={14}/> Copy token</button><button type="button" className="admin-text-button" onClick={() => setIssuedToken("")}>Dismiss token</button></div>}
         </form>
         <form className="admin-governance-card" onSubmit={createSuccession}>
           <h2>Propose administrator succession</h2><p>Both accounts must be valid and active. The incoming account needs a confirmed email.</p>
-          <label>Outgoing administrator UUID<input required pattern={UUID_PATTERN} title="Enter a valid UUID in 8-4-4-4-12 format." autoComplete="off" spellCheck={false} value={outgoing} onChange={e => setOutgoing(e.target.value.trim())} placeholder="Current administrator UUID"/></label>
-          <label>Incoming administrator UUID<input required pattern={UUID_PATTERN} title="Enter a valid UUID in 8-4-4-4-12 format." autoComplete="off" spellCheck={false} value={incoming} onChange={e => setIncoming(e.target.value.trim())} placeholder="Incoming administrator UUID"/></label>
+          <label>Outgoing administrator UUID<input required pattern={UUID_PATTERN.source} title="Enter a valid UUID in 8-4-4-4-12 format." autoComplete="off" spellCheck={false} value={outgoing} onChange={e => setOutgoing(e.target.value.trim())} placeholder="Current administrator UUID"/></label>
+          <label>Incoming administrator UUID<input required pattern={UUID_PATTERN.source} title="Enter a valid UUID in 8-4-4-4-12 format." autoComplete="off" spellCheck={false} value={incoming} onChange={e => setIncoming(e.target.value.trim())} placeholder="Incoming administrator UUID"/></label>
           <label>Reason<textarea required minLength={10} maxLength={2000} rows={3} value={successionReason} onChange={e => setSuccessionReason(e.target.value)} placeholder="Explain the succession requirement"/></label>
           {outgoing.trim() && incoming.trim() && outgoing.trim().toLowerCase() === incoming.trim().toLowerCase() && <p className="admin-governance-field-error" role="alert">Outgoing and incoming administrator accounts must be different.</p>}
           <label>Proposal expiry<select value={expiryHours} onChange={e => setExpiryHours(e.target.value)}><option value="24">24 hours</option><option value="48">48 hours</option><option value="72">72 hours</option><option value="120">5 days</option><option value="168">7 days</option></select></label>
-          <button type="submit" disabled={!!working || !new RegExp("^" + UUID_PATTERN + "$").test(outgoing.trim()) || !new RegExp("^" + UUID_PATTERN + "$").test(incoming.trim()) || outgoing.trim().toLowerCase() === incoming.trim().toLowerCase() || successionReason.trim().length < 10}>{working === "succession-create" ? "Submitting…" : "Create succession proposal"}</button>
+          <button type="submit" disabled={!!working || !UUID_PATTERN.test(outgoing.trim()) || !UUID_PATTERN.test(incoming.trim()) || outgoing.trim().toLowerCase() === incoming.trim().toLowerCase() || successionReason.trim().length < 10}>{working === "succession-create" ? "Submitting…" : "Create succession proposal"}</button>
         </form>
       </div>
 
