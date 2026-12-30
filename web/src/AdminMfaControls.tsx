@@ -350,7 +350,19 @@ export default function AdminMfaControls() {
             <button
               type="button"
               className="auth-button auth-mfa-button auth-mfa-button--warning"
-              onClick={() => { setStatusLoading(true); void loadStatus(session.access_token).catch(reason => setStatusError(errorMessage(reason, "MFA status could not be checked."))).finally(() => setStatusLoading(false)); }}
+              onClick={() => {
+                setStatusLoading(true);
+                setStatusError("");
+                const request = loadStatus(session.access_token);
+                const requestId = statusRequestRef.current;
+                void request.catch(reason => {
+                  if (requestId === statusRequestRef.current) {
+                    setStatusError(errorMessage(reason, "MFA status could not be checked."));
+                  }
+                }).finally(() => {
+                  if (requestId === statusRequestRef.current) setStatusLoading(false);
+                });
+              }}
             >
               Check MFA
             </button>

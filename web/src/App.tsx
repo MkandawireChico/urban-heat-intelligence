@@ -494,6 +494,7 @@ function AuthControls() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState("");
 
   async function handleSignIn(event: FormEvent<HTMLFormElement>) {
@@ -512,19 +513,23 @@ function AuthControls() {
   }
 
   async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
     setError("");
     try {
       await signOut();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Sign-out failed.");
+    } finally {
+      setSigningOut(false);
     }
   }
 
-  if (loading) return <span className="auth-loading">Checking account…</span>;
+  if (loading) return <span className="auth-loading" role="status" aria-live="polite">Checking account…</span>;
   if (session) return <div className="auth-controls">
     <div className="auth-account"><strong>{user?.email ?? "Signed in"}</strong><span>{isPlatformAdmin ? "Platform administrator" : roles.length ? roles.join(" · ") : "Project workspace access"}</span></div>
     <Suspense fallback={null}><AdminMfaControls/></Suspense>
-    <button type="button" className="auth-button" onClick={handleSignOut}>Sign out</button>
+    <button type="button" className="auth-button" onClick={handleSignOut} disabled={signingOut}>{signingOut ? "Signing out…" : "Sign out"}</button>
     {error && <span className="auth-inline-error" role="alert">{error}</span>}
   </div>;
 

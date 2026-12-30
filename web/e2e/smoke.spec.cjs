@@ -436,3 +436,22 @@ test("dashboard and integrated indicators show Sentinel-3 as coarse review-requi
   await expect(panel.getByText("26 / 26", { exact: true })).toBeVisible();
   await expect(panel.getByText("Review required", { exact: true })).toBeVisible();
 });
+
+
+test("workspace navigation updates the document title and moves focus to main content", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle(/Overview \| Urban Heat Intelligence/);
+  await page.getByRole("link", { name: "Methodology" }).click();
+  await expect(page).toHaveTitle(/Methodology \| Urban Heat Intelligence/);
+  await expect(page.getByRole("heading", { name: "Spatial indicator definitions" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main-content");
+});
+
+test("skip navigation link moves keyboard users to the main workspace", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  const skipLink = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skipLink).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main-content");
+});

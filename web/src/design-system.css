@@ -6025,3 +6025,91 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Shared shell refinements: keep account controls readable without compressing workspace content. */
+.topbar {
+  min-width: 0;
+}
+.topbar-left,
+.topbar-actions {
+  min-width: 0;
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.auth-controls {
+  min-width: 0;
+  max-width: 100%;
+}
+.auth-account {
+  min-width: 0;
+}
+.auth-account strong,
+.auth-account span {
+  overflow-wrap: anywhere;
+}
+.auth-button:disabled {
+  cursor: progress;
+  opacity: .62;
+}
+.auth-loading {
+  color: #58748f;
+  font-size: 12px;
+}
+.admin-mfa-status-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  min-width: 0;
+}
+.auth-inline-error {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .topbar {
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .topbar-actions {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+  .auth-controls {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 7px;
+  }
+  .auth-account {
+    max-width: min(42vw, 220px);
+  }
+}
+@media (max-width: 520px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+  .topbar-left {
+    flex: 1 1 100%;
+  }
+  .topbar-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .auth-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .auth-account {
+    max-width: calc(100% - 110px);
+  }
+  .auth-account strong {
+    font-size: 11px;
+  }
+  .auth-account span {
+    font-size: 10px;
+  }
+}
