@@ -250,6 +250,14 @@ test("route changes move keyboard focus to the main workspace", async ({ page })
   await expect(page.locator("#main-content")).toBeFocused();
 });
 
+test("project breadcrumb identifies the study and unknown routes show a clear page state", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".breadcrumb")).toContainText("Blantyre heat study");
+  await page.goto("/unknown-route");
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  await expect(page.getByText("This page is not available.")).toBeVisible();
+});
+
 test("sign-in popover opens and password recovery route is reachable", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

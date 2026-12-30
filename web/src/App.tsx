@@ -599,7 +599,7 @@ function NotFoundPage() {
   return <section className="panel empty-state-panel">
     <div className="large-empty-icon"><Map size={25}/></div>
     <h2>Page not found</h2>
-    <p>The requested workspace page does not exist.</p>
+    <p>This page is not available.</p>
     <NavLink className="button button--secondary" to="/">Return to overview</NavLink>
   </section>;
 }
@@ -662,7 +662,7 @@ function App() {
     <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)} closeButtonRef={sidebarCloseRef}/>
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <main ref={mainContentRef} id="main-content" className="main-area" tabIndex={-1}>
-      <header className="topbar"><div className="topbar-left"><button ref={mobileMenuRef} className="mobile-menu" type="button" aria-label="Open navigation" aria-controls="primary-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><AuthControls/></div></header>
+      <header className="topbar"><div className="topbar-left"><button ref={mobileMenuRef} className="mobile-menu" type="button" aria-label="Open navigation" aria-controls="primary-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Blantyre heat study</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><AuthControls/></div></header>
       <div className="content-area"><Suspense fallback={<section className="panel integrated-workspace-state workspace-loading" role="status" aria-live="polite"><span className="loading-dot" aria-hidden="true"/><span>Loading page…</span></section>}><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<AdminRoute><ReviewerAccessAdmin/></AdminRoute>}/><Route path="/admin/invitations" element={<AdminRoute><InvitationAdmin/></AdminRoute>}/><Route path="/admin/governance" element={<AdminRoute><AdminGovernance/></AdminRoute>}/><Route path="/account/recovery" element={<PasswordRecoveryRequestPage/>}/><Route path="/account/reset-password" element={<PasswordResetPage/>}/><Route path="/account/accept-invitation" element={<AcceptInvitationPage/>}/><Route path="/admin/audit" element={<AdminRoute><AdminAuditWorkspace/></AdminRoute>}/><Route path="/admin/datasets" element={<AdminRoute><div className="workspace-page"><div className="eyebrow">DATA GOVERNANCE <span className="eyebrow-line"/></div><div className="workspace-title-row"><div><h1>Dataset storage</h1><p className="page-subtitle">Manage private source intake and published spatial data products.</p></div><span className="page-icon"><Database size={21}/></span></div><DatasetStorageWorkbench/></div></AdminRoute>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={["/adaptation", "/scenarios", "/equity", "/decisions", "/monitoring"].includes(path) ? <PlanningRoute><WorkspacePage path={path}/></PlanningRoute> : <WorkspacePage path={path}/>}/>)}<Route path="*" element={<NotFoundPage/>}/></Routes></Suspense></div>
       <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> BLANTYRE, MALAWI</span><span><span className="footer-status-dot"/> Blantyre heat study</span></footer>
     </main>
