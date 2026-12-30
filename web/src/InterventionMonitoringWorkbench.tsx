@@ -115,6 +115,44 @@ type AlertDraft = {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+function validateMonitoringAlerts(value: unknown): MonitoringAlert[] {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || !Array.isArray((value as Record<string, unknown>).alerts)) {
+    throw new Error("Monitoring alert response did not contain an alert list.");
+  }
+  const alerts = ((value as {alerts: unknown[]}).alerts).map((entry, index): MonitoringAlert => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error("Monitoring alert " + (index + 1) + " is invalid.");
+    const item = entry as Record<string, unknown>;
+    if (typeof item.alert_id !== "string" || !item.alert_id.trim() || typeof item.alert_type !== "string" || !item.alert_type.trim() ||
+      !["follow_up", "review"].includes(String(item.severity)) || typeof item.plan_id !== "string" || !item.plan_id.trim() ||
+      typeof item.site_id !== "string" || typeof item.indicator_id !== "string" || !item.indicator_id.trim() ||
+      typeof item.indicator_name !== "string" || !item.indicator_name.trim() ||
+      (item.observed_date !== null && (typeof item.observed_date !== "string" || Number.isNaN(Date.parse(item.observed_date)))) ||
+      typeof item.message !== "string" || !item.message.trim() || typeof item.recommended_action !== "string" || !item.recommended_action.trim() ||
+      item.is_effectiveness_finding !== false) throw new Error("Monitoring alert " + (index + 1) + " failed validation.");
+    return item as unknown as MonitoringAlert;
+  });
+  if (new Set(alerts.map(item => item.alert_id)).size !== alerts.length) throw new Error("Monitoring alert register contains duplicate alert IDs.");
+  return alerts;
+}
+
+function validateAlertReviews(value: unknown): AlertReview[] {
+  if (!Array.isArray(value)) throw new Error("Monitoring alert review response is invalid.");
+  const reviews = value.map((entry, index): AlertReview => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error("Alert review " + (index + 1) + " is invalid.");
+    const item = entry as Record<string, unknown>;
+    if (typeof item.alert_id !== "string" || !item.alert_id.trim() ||
+      !["reviewed", "action_required", "not_applicable"].includes(String(item.disposition)) ||
+      typeof item.reviewer !== "string" || !item.reviewer.trim() || typeof item.notes !== "string" || !item.notes.trim() ||
+      typeof item.reviewed_at !== "string" || Number.isNaN(Date.parse(item.reviewed_at))) {
+      throw new Error("Alert review " + (index + 1) + " failed validation.");
+    }
+    return item as unknown as AlertReview;
+  });
+  if (new Set(reviews.map(item => item.alert_id)).size !== reviews.length) throw new Error("Alert review register contains duplicate alert IDs.");
+  return reviews;
+}
+
+
 async function apiFailureMessage(response: Response, fallback: string): Promise<string> {
   try {
     const payload = await response.json() as unknown;
@@ -450,13 +488,8 @@ export default function InterventionMonitoringWorkbench() {
       }
       const alertPayload = await alertsResponse.json() as unknown;
       const reviewPayload = await reviewsResponse.json() as unknown;
-      if (
-        typeof alertPayload !== "object" || alertPayload === null ||
-        !Array.isArray((alertPayload as {alerts?: unknown}).alerts) ||
-        !Array.isArray(reviewPayload)
-      ) throw new Error("Monitoring alert register returned an invalid response.");
-      const loadedAlerts = (alertPayload as {alerts: MonitoringAlert[]}).alerts;
-      const loadedReviews = reviewPayload as AlertReview[];
+      const loadedAlerts = validateMonitoringAlerts(alertPayload);
+      const loadedReviews = validateAlertReviews(reviewPayload);
       if (requestId !== alertRegisterRequestId.current) return false;
       setMonitoringAlerts(loadedAlerts);
       setAlertReviews(loadedReviews);

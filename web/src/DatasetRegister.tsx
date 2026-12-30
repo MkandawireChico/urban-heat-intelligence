@@ -76,9 +76,10 @@ export default function DatasetRegister() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setFailed(false);
-    fetch(`${API_BASE}/api/v1/datasets`)
+    fetch(`${API_BASE}/api/v1/datasets`, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error("Dataset request failed");
         return response.json() as Promise<unknown>;
@@ -86,7 +87,7 @@ export default function DatasetRegister() {
       .then(data => { if (active) setRecords(validateDatasetRegister(data)); })
       .catch(() => { if (active) setFailed(true); })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
 
   const filtered = useMemo(() => {
