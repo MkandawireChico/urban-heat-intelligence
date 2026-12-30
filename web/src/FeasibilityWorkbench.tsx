@@ -1,5 +1,5 @@
 import { authenticatedFetch } from "./auth/authenticatedFetch";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AlertCircle, ClipboardCheck, FileText, ShieldCheck } from "lucide-react";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -58,6 +58,14 @@ export default function FeasibilityWorkbench() {
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const assessmentRequestId = useRef(0);
+
+  function invalidateAssessment() {
+    assessmentRequestId.current += 1;
+    setAssessment(null);
+    setError("");
+    setLoading(false);
+  }
 
   async function assess() {
     setError("");
@@ -69,6 +77,7 @@ export default function FeasibilityWorkbench() {
       setError("The manifest is not valid JSON. Correct the syntax and submit again.");
       return;
     }
+    const requestId = ++assessmentRequestId.current;
     setLoading(true);
     try {
       const response = await authenticatedFetch(`${API_BASE}/api/v1/interventions/feasibility-assess`, {
@@ -78,11 +87,13 @@ export default function FeasibilityWorkbench() {
       });
       const payload = await response.json() as Assessment | { detail?: string };
       if (!response.ok) throw new Error("detail" in payload ? payload.detail ?? "Assessment rejected" : "Assessment rejected");
-      setAssessment(payload as Assessment);
+      if (requestId === assessmentRequestId.current) setAssessment(payload as Assessment);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The feasibility service is unavailable.");
+      if (requestId === assessmentRequestId.current) {
+        setError(reason instanceof Error ? reason.message : "The feasibility service is unavailable.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === assessmentRequestId.current) setLoading(false);
     }
   }
 
@@ -95,8 +106,8 @@ export default function FeasibilityWorkbench() {
       <span className="feasibility-count"><ShieldCheck size={15}/> 8 assessment criteria</span>
     </div>
     <label className="feasibility-editor-label" htmlFor="feasibility-manifest"><FileText size={15}/> Assessment manifest (JSON)</label>
-    <textarea id="feasibility-manifest" className="feasibility-editor" value={manifest} onChange={event => setManifest(event.target.value)} spellCheck={false}/>
-    <div className="feasibility-actions"><button type="button" className="button button--primary" onClick={assess} disabled={loading}>{loading ? "Assessing…" : "Assess feasibility"}</button><button type="button" className="button button--secondary" onClick={() => {setManifest(JSON.stringify(template, null, 2));setAssessment(null);setError("");}}>Reset template</button></div>
+    <textarea id="feasibility-manifest" className="feasibility-editor" value={manifest} onChange={event => { invalidateAssessment(); setManifest(event.target.value); }} spellCheck={false}/>
+    <div className="feasibility-actions"><button type="button" className="button button--primary" onClick={assess} disabled={loading}>{loading ? "Assessing…" : "Assess feasibility"}</button><button type="button" className="button button--secondary" onClick={() => {invalidateAssessment();setManifest(JSON.stringify(template, null, 2));}}>Reset template</button></div>
     {error && <div className="feasibility-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {assessment && <div className="feasibility-result" role="region" aria-label="Feasibility assessment result" aria-live="polite">
       <div className="feasibility-result-top"><div><span className="feasibility-eyebrow">ASSESSMENT RESULT</span><h3>{assessment.assessment_id}</h3></div><span className={`feasibility-status feasibility-status--${assessment.status}`}>{assessment.status.replaceAll("_", " ")}</span></div>
