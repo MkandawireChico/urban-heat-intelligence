@@ -5836,3 +5836,130 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
     flex-direction: column;
   }
 }
+
+/* Account recovery and invitation flows. */
+.account-access-panel {
+  display: grid;
+  gap: 13px;
+  width: min(100%, 520px);
+  margin: clamp(24px, 7vh, 72px) auto;
+  padding: clamp(22px, 4vw, 34px);
+  border: 1px solid #dce7f3;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 14px 38px rgba(30,76,126,.075);
+}
+.account-access-panel .large-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #dceafd;
+  border-radius: 13px;
+  background: #edf5ff;
+  color: #2f70bd;
+}
+.account-access-panel .section-eyebrow {
+  color: #6b89a8;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .11em;
+}
+.account-access-panel h1 {
+  margin: 0;
+  color: #193b60;
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+.account-access-panel > p {
+  margin: 0;
+  color: #71869c;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.account-access-form {
+  display: grid;
+  gap: 13px;
+  margin-top: 5px;
+}
+.account-access-form label {
+  display: grid;
+  gap: 6px;
+  color: #456582;
+  font-size: 11px;
+  font-weight: 750;
+}
+.account-access-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid #d7e4f1;
+  border-radius: 8px;
+  background: #fbfdff;
+  color: #254767;
+  font-size: 13px;
+}
+.account-access-form .auth-button {
+  min-height: 43px;
+  padding: 10px 15px;
+  justify-content: center;
+}
+.account-access-form .auth-button:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+.account-access-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 5px 0;
+  color: #8296aa;
+  font-size: 10px;
+  font-weight: 750;
+}
+.account-access-divider::before,
+.account-access-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #e7eef6;
+}
+.account-access-panel .auth-help {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.account-access-panel .auth-inline-error,
+.account-access-panel .reviewer-admin-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #f0d8d5;
+  border-radius: 8px;
+  background: #fff8f7;
+  color: #a44d46;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.account-access-panel .reviewer-admin-success {
+  border-color: #d7eadf;
+  background: #f4fbf6;
+  color: #397653;
+}
+.account-access-panel .auth-recovery-link {
+  justify-self: start;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  .account-access-panel {
+    margin: 18px auto;
+    padding: 21px 17px;
+    border-radius: 12px;
+  }
+}
