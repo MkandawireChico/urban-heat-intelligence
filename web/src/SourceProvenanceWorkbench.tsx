@@ -128,11 +128,11 @@ export default function SourceProvenanceWorkbench() {
       <div><h2>Source records and history</h2><p>Review each source version, downloaded file, checksum, validation result and reviewer record.</p></div>
       <div className="dataset-heading-actions">
         <span className="dataset-total"><ClipboardCheck size={14}/>{payload?.complete_sources ?? "—"} complete</span>
-        <button className="dataset-export-button" type="button" onClick={exportSnapshot} disabled={!payload}><Download size={14}/> Export lineage JSON</button>
+        <button className="dataset-export-button" type="button" onClick={exportSnapshot} disabled={!payload}><Download size={14}/> Export source history JSON</button>
       </div>
     </div>
     {error && <div className="dataset-state dataset-state--error" role="alert"><AlertCircle size={16}/><span>{error}</span><button type="button" onClick={() => setRetry(value => value + 1)}><RefreshCw size={14}/> Retry</button></div>}
-    {!payload && !error && <div className="dataset-state" role="status" aria-live="polite">Loading acquisition and review history…</div>}
+    {!payload && !error && <div className="dataset-state" role="status" aria-live="polite">Loading source records and review history…</div>}
     {payload && <>
       <div className="dataset-status-summary">
         <span><strong>{payload.total_sources}</strong> catalogue sources</span>
