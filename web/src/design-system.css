@@ -6715,3 +6715,6 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
     transition: transform .22s ease, visibility 0s;
   }
 }
+
+.monitoring-form-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.monitoring-form-fieldset:disabled { opacity: 0.82; }
