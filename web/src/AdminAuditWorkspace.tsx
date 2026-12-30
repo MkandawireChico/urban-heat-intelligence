@@ -12,6 +12,86 @@ type AuditEvent = {
 };
 type AuditPage = { verified: boolean; events: AuditEvent[]; next_before_event_id: number | null; chain_head?: { last_chain_position: number; last_event_hash: string } | null; verification_scope: string; returned: number; limit: number };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNullableString(value: unknown): boolean {
+  return value === null || typeof value === "string";
+}
+
+function validateAuditPage(value: unknown): AuditPage {
+  if (!isRecord(value)) throw new Error("The audit API returned an invalid page.");
+  const page = value;
+  if (
+    typeof page.verified !== "boolean" ||
+    !Array.isArray(page.events) ||
+    !Number.isInteger(page.returned) || (page.returned as number) < 0 ||
+    page.returned !== page.events.length ||
+    !Number.isInteger(page.limit) || (page.limit as number) < 1 || (page.limit as number) > 500 ||
+    page.events.length > (page.limit as number) ||
+    (page.next_before_event_id !== null && (!Number.isInteger(page.next_before_event_id) || (page.next_before_event_id as number) < 1)) ||
+    typeof page.verification_scope !== "string" || !page.verification_scope.trim()
+  ) throw new Error("The audit API returned invalid page metadata.");
+
+  const events = page.events.map((value, index): AuditEvent => {
+    if (!isRecord(value)) throw new Error(`Audit event ${index + 1} is invalid.`);
+    const event = value;
+    if (
+      !Number.isInteger(event.event_id) || (event.event_id as number) < 1 ||
+      !Number.isInteger(event.chain_position) || (event.chain_position as number) < 1 ||
+      typeof event.event_uuid !== "string" || !event.event_uuid.trim() ||
+      typeof event.occurred_at !== "string" || !Number.isFinite(Date.parse(event.occurred_at)) ||
+      typeof event.actor_subject !== "string" || !event.actor_subject.trim() ||
+      !isNullableString(event.actor_email) ||
+      typeof event.action !== "string" || !event.action.trim() ||
+      !isNullableString(event.target_subject) ||
+      !isNullableString(event.target_email) ||
+      !["succeeded", "rejected", "failed"].includes(String(event.outcome)) ||
+      !isNullableString(event.reason) ||
+      !isNullableString(event.request_id) ||
+      !isRecord(event.details) ||
+      !isNullableString(event.previous_event_hash) ||
+      (event.previous_event_hash !== null && !/^[a-f0-9]{64}$/i.test(event.previous_event_hash as string)) ||
+      typeof event.event_hash !== "string" || !/^[a-f0-9]{64}$/i.test(event.event_hash) ||
+      typeof event.calculated_event_hash !== "string" || !/^[a-f0-9]{64}$/i.test(event.calculated_event_hash)
+    ) throw new Error(`Audit event ${index + 1} has invalid identity, metadata or hash fields.`);
+    return event as unknown as AuditEvent;
+  });
+
+  if (events.some((event, index) => index > 0 && (
+    event.event_id <= events[index - 1].event_id ||
+    event.chain_position <= events[index - 1].chain_position
+  ))) throw new Error("Audit events are not in ascending chain order.");
+  if (page.next_before_event_id !== null && (
+    events.length === 0 || page.next_before_event_id !== events[0].event_id
+  )) throw new Error("Audit pagination cursor does not match the oldest event on the page.");
+
+  let chainHead: AuditPage["chain_head"] = null;
+  if (page.chain_head !== null && page.chain_head !== undefined) {
+    if (
+      !isRecord(page.chain_head) ||
+      !Number.isInteger(page.chain_head.last_chain_position) ||
+      (page.chain_head.last_chain_position as number) < 1 ||
+      typeof page.chain_head.last_event_hash !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(page.chain_head.last_event_hash)
+    ) throw new Error("The audit chain-head metadata is invalid.");
+    chainHead = {
+      last_chain_position: page.chain_head.last_chain_position as number,
+      last_event_hash: page.chain_head.last_event_hash,
+    };
+  }
+  return {
+    verified: page.verified,
+    events,
+    next_before_event_id: page.next_before_event_id as number | null,
+    chain_head: chainHead,
+    verification_scope: page.verification_scope,
+    returned: page.returned as number,
+    limit: page.limit as number,
+  };
+}
+
 export default function AdminAuditWorkspace() {
   const { session, isPlatformAdmin } = useAuth();
   const [page, setPage] = useState<AuditPage | null>(null);
@@ -36,7 +116,7 @@ export default function AdminAuditWorkspace() {
     const controller = new AbortController();
     loadController.current = controller;
     const requestId = ++loadRequestId.current;
-    setBusy(true); setError(""); setNotice("");
+    setBusy(true); setError(""); setNotice(""); setPage(null); setSelected(null);
     try {
       const params = new URLSearchParams({ limit: "100" });
       if (before !== null) params.set("before_event_id", String(before));
@@ -44,12 +124,15 @@ export default function AdminAuditWorkspace() {
         headers: { Authorization: "Bearer " + session.access_token },
         signal: controller.signal,
       });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.detail ?? "Unable to retrieve administrator audit events.");
-      if (!Array.isArray(payload.events) || typeof payload.verified !== "boolean") throw new Error("The audit API returned an invalid response.");
+      const payload = await response.json().catch(() => null) as unknown;
+      if (!response.ok) {
+        const detail = isRecord(payload) && typeof payload.detail === "string" ? payload.detail : "Unable to retrieve administrator audit events.";
+        throw new Error(detail);
+      }
+      const validatedPage = validateAuditPage(payload);
       if (requestId !== loadRequestId.current) return;
-      setPage(payload as AuditPage);
-      if (!payload.verified) setNotice("Integrity verification failed for this page. Treat the records as untrusted until investigated.");
+      setPage(validatedPage);
+      if (!validatedPage.verified) setNotice("Integrity verification failed for this page. Treat the records as untrusted until investigated.");
     } catch (reason) { if (requestId === loadRequestId.current && !controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Unable to retrieve audit events."); }
     finally { if (requestId === loadRequestId.current) { setBusy(false); loadController.current = null; } }
   }, [session?.access_token, isPlatformAdmin]);
