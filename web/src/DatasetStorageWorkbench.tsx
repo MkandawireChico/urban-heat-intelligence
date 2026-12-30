@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, CloudDownload, Database, FileUp, Globe, Lock, RefreshCw, Trash2 } from "lucide-react";
 import { supabase, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, useAuth } from "./auth/AuthContext";
 
@@ -181,24 +181,35 @@ export default function DatasetStorageWorkbench() {
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const refreshRequest = useRef(0);
 
   const refresh = useCallback(async () => {
+    const requestId = ++refreshRequest.current;
     setLoading(true);
     setError("");
-    const storage = supabase.storage.from(BUCKET);
-    const [incomingResult, publishedResult] = await Promise.all([
-      storage.list(`incoming/${datasetGroup}`, { limit: 100, sortBy: { column: "updated_at", order: "desc" } }),
-      storage.list(`published/${datasetGroup}`, { limit: 100, sortBy: { column: "updated_at", order: "desc" } }),
-    ]);
-    if (incomingResult.error || publishedResult.error) {
-      setError(incomingResult.error?.message || publishedResult.error?.message || "Storage listing failed.");
-      setIncoming([]);
-      setPublished([]);
-    } else {
+    setIncoming([]);
+    setPublished([]);
+    try {
+      const storage = supabase.storage.from(BUCKET);
+      const [incomingResult, publishedResult] = await Promise.all([
+        storage.list(`incoming/${datasetGroup}`, { limit: 100, sortBy: { column: "updated_at", order: "desc" } }),
+        storage.list(`published/${datasetGroup}`, { limit: 100, sortBy: { column: "updated_at", order: "desc" } }),
+      ]);
+      if (incomingResult.error || publishedResult.error) {
+        throw new Error(incomingResult.error?.message || publishedResult.error?.message || "Storage listing failed.");
+      }
+      if (requestId !== refreshRequest.current) return;
       setIncoming((incomingResult.data ?? []).filter(item => item.id !== null) as StorageObject[]);
       setPublished((publishedResult.data ?? []).filter(item => item.id !== null) as StorageObject[]);
+    } catch (reason) {
+      if (requestId === refreshRequest.current) {
+        setIncoming([]);
+        setPublished([]);
+        setError(reason instanceof Error ? reason.message : "Storage listing failed.");
+      }
+    } finally {
+      if (requestId === refreshRequest.current) setLoading(false);
     }
-    setLoading(false);
   }, [datasetGroup]);
 
   useEffect(() => {
@@ -281,10 +292,9 @@ export default function DatasetStorageWorkbench() {
     setBusyPath(source);
     setError("");
     setNotice("");
-    const { error: moveError } = await supabase.storage.from(BUCKET).move(source, destination);
-    if (moveError) {
-      setError(`Could not publish ${object.name}: ${moveError.message}`);
-    } else {
+    try {
+      const { error: moveError } = await supabase.storage.from(BUCKET).move(source, destination);
+      if (moveError) throw new Error(`Could not publish ${object.name}: ${moveError.message}`);
       try {
         const result = await postStorageApi("/api/v1/dataset-storage/publish", {
           source_path: source,
@@ -296,15 +306,18 @@ export default function DatasetStorageWorkbench() {
         setNotice(`Object moved to the read-only published area.${registryNote} Publication is not scientific approval.`);
       } catch (reason) {
         const rollback = await supabase.storage.from(BUCKET).move(destination, source);
-        setError(
+        throw new Error(
           reason instanceof Error
             ? `Registry update failed: ${reason.message}${rollback.error ? " Storage rollback also failed; inspect the published list." : " The object was returned to private intake."}`
             : "Registry update failed; the object was returned to private intake."
         );
       }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Dataset publication failed.");
+    } finally {
+      setBusyPath(null);
+      await refresh();
     }
-    setBusyPath(null);
-    await refresh();
   }
 
   async function deleteIncoming(object: StorageObject) {
@@ -312,10 +325,10 @@ export default function DatasetStorageWorkbench() {
     if (!window.confirm(`Delete ${object.name} from the private intake area?`)) return;
     setBusyPath(path);
     setError("");
-    const { error: removeError } = await supabase.storage.from(BUCKET).remove([path]);
-    if (removeError) {
-      setError(`Could not delete ${object.name}: ${removeError.message}`);
-    } else {
+    setNotice("");
+    try {
+      const { error: removeError } = await supabase.storage.from(BUCKET).remove([path]);
+      if (removeError) throw new Error(`Could not delete ${object.name}: ${removeError.message}`);
       try {
         const result = await postStorageApi("/api/v1/dataset-storage/delete", { object_path: path });
         setNotice(
@@ -324,18 +337,21 @@ export default function DatasetStorageWorkbench() {
             : "Private intake object deleted. No registry record existed for this object."
         );
       } catch (reason) {
-        setError(reason instanceof Error ? `Object deleted, but registry cleanup failed: ${reason.message}` : "Object deleted, but registry cleanup failed.");
+        throw new Error(reason instanceof Error ? `Object deleted, but registry cleanup failed: ${reason.message}` : "Object deleted, but registry cleanup failed.");
       }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Dataset deletion failed.");
+    } finally {
+      setBusyPath(null);
+      await refresh();
     }
-    setBusyPath(null);
-    await refresh();
   }
 
   if (!isPlatformAdmin) return null;
 
   return (
     <div className="data-storage-workbench">
-      <section className="panel data-storage-panel">
+      <section className="panel data-storage-panel" aria-busy={uploading || importingRepository || loading || busyPath !== null}>
         <div className="data-storage-heading">
           <div><span className="eyebrow">SUPABASE STORAGE</span><h2>Dataset storage</h2><p>Upload compact, Blantyre-clipped data products. Original source archives stay unchanged and are not replaced by these uploads.</p></div>
           <span className="data-storage-icon"><Database size={20}/></span>
@@ -343,11 +359,11 @@ export default function DatasetStorageWorkbench() {
         <div className="data-storage-notice"><Lock size={16}/><span>Private bucket: <strong>{BUCKET}</strong>. Only platform administrators manage intake files. Published files are readable by the map application.</span></div>
         <div className="data-storage-form">
           <label htmlFor="uhi-dataset-group">Dataset group</label>
-          <select id="uhi-dataset-group" value={datasetGroup} onChange={event => setDatasetGroup(event.target.value)}>
+          <select id="uhi-dataset-group" value={datasetGroup} disabled={uploading || importingRepository || busyPath !== null} onChange={event => setDatasetGroup(event.target.value)}>
             {DATASET_GROUPS.map(group => <option key={group.value} value={group.value}>{group.label}</option>)}
           </select>
           <label htmlFor="uhi-dataset-files">Select data files</label>
-          <input id="uhi-dataset-files" type="file" multiple accept={ALLOWED_EXTENSIONS.join(",")} onChange={event => setFiles(Array.from(event.target.files ?? []))}/>
+          <input id="uhi-dataset-files" type="file" multiple disabled={uploading || importingRepository} accept={ALLOWED_EXTENSIONS.join(",")} onChange={event => setFiles(Array.from(event.target.files ?? []))}/>
           <p className="data-storage-help">Maximum 45 MB per file on the current Free plan. Supported formats: GeoJSON, JSON, CSV, GeoTIFF, GeoPackage, Parquet and ZIP. Files are SHA-256 hashed before upload.</p>
           {files.length > 0 && <div className="data-storage-selection">{files.map(file => <div key={`${file.name}-${file.size}`}><span>{file.name}</span><span>{formatBytes(file.size)}</span></div>)}</div>}
           <div className="data-storage-actions">
@@ -364,12 +380,12 @@ export default function DatasetStorageWorkbench() {
 
       <section className="panel data-storage-panel">
         <div className="data-storage-list-heading"><div><h3>Private intake</h3><p>Files uploaded for review. Nothing here is automatically used in maps.</p></div><span>{incoming.length} files</span></div>
-        {loading ? <p className="data-storage-empty">Loading storage objects…</p> : incoming.length === 0 ? <p className="data-storage-empty">No intake files in this group.</p> : <div className="data-storage-list">{incoming.map(object => <div className="data-storage-item" key={object.name}><div className="data-storage-file"><Database size={16}/><div><strong>{object.name}</strong><span>{formatBytes(object.metadata?.size ?? 0)} · Private intake</span></div></div><div className="data-storage-item-actions"><button type="button" className="button button--secondary" disabled={busyPath !== null} onClick={() => void publishObject(object)}><Globe size={14}/>{busyPath === `incoming/${datasetGroup}/${object.name}` ? "Publishing…" : "Publish"}</button><button type="button" className="button button--secondary" disabled={busyPath !== null} aria-label={`Delete ${object.name}`} onClick={() => void deleteIncoming(object)}><Trash2 size={14}/></button></div></div>)}</div>}
+        {loading ? <p className="data-storage-empty" role="status" aria-live="polite">Loading storage objects…</p> : incoming.length === 0 ? <p className="data-storage-empty">No intake files in this group.</p> : <div className="data-storage-list">{incoming.map(object => <div className="data-storage-item" key={object.name}><div className="data-storage-file"><Database size={16}/><div><strong>{object.name}</strong><span>{formatBytes(object.metadata?.size ?? 0)} · Private intake</span></div></div><div className="data-storage-item-actions"><button type="button" className="button button--secondary" disabled={busyPath !== null} onClick={() => void publishObject(object)}><Globe size={14}/>{busyPath === `incoming/${datasetGroup}/${object.name}` ? "Publishing…" : "Publish"}</button><button type="button" className="button button--secondary" disabled={busyPath !== null} aria-label={`Delete ${object.name}`} onClick={() => void deleteIncoming(object)}><Trash2 size={14}/></button></div></div>)}</div>}
       </section>
 
       <section className="panel data-storage-panel">
         <div className="data-storage-list-heading"><div><h3>Published objects</h3><p>Read-only objects available to the application. Publication does not mean scientific validation.</p></div><span>{published.length} files</span></div>
-        {published.length === 0 ? <p className="data-storage-empty">No published files in this group.</p> : <div className="data-storage-list">{published.map(object => <div className="data-storage-item" key={object.name}><div className="data-storage-file"><Globe size={16}/><div><strong>{object.name}</strong><span>{formatBytes(object.metadata?.size ?? 0)} · Published for read access</span></div></div><span className="data-storage-published">Published</span></div>)}</div>}
+        {loading ? <p className="data-storage-empty" role="status" aria-live="polite">Loading published objects…</p> : published.length === 0 ? <p className="data-storage-empty">No published files in this group.</p> : <div className="data-storage-list">{published.map(object => <div className="data-storage-item" key={object.name}><div className="data-storage-file"><Globe size={16}/><div><strong>{object.name}</strong><span>{formatBytes(object.metadata?.size ?? 0)} · Published for read access</span></div></div><span className="data-storage-published">Published</span></div>)}</div>}
       </section>
     </div>
   );

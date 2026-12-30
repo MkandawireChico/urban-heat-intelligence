@@ -43,7 +43,25 @@ export default function ReviewerAccessAdmin() {
       });
       if (!response.ok) throw new Error((await response.text()) || "Unable to load accounts.");
       const payload = await response.json();
-      const rows: Account[] = Array.isArray(payload.accounts) ? payload.accounts : [];
+      if (!Array.isArray(payload.accounts)) throw new Error("Administrator directory did not return an account list.");
+      const rows: Account[] = payload.accounts.map((entry: unknown, index: number) => {
+        if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+          throw new Error(`Administrator account record ${index + 1} is invalid.`);
+        }
+        const account = entry as Record<string, unknown>;
+        if (
+          typeof account.user_id !== "string" || !account.user_id.trim() ||
+          !(account.email === null || typeof account.email === "string") ||
+          !(account.created_at === null || typeof account.created_at === "string") ||
+          !(account.last_sign_in_at === null || typeof account.last_sign_in_at === "string") ||
+          typeof account.disabled !== "boolean" ||
+          !Array.isArray(account.roles) || !account.roles.every((role: unknown) => typeof role === "string")
+        ) throw new Error(`Administrator account record ${index + 1} has invalid identity or role fields.`);
+        return account as unknown as Account;
+      });
+      if (new Set(rows.map(account => account.user_id)).size !== rows.length) {
+        throw new Error("Administrator directory contains duplicate account identifiers.");
+      }
       const pageInfo = payload.pagination ?? payload;
       if (!Number.isInteger(pageInfo.page) || !Number.isInteger(pageInfo.per_page) || !Number.isInteger(pageInfo.returned) || typeof pageInfo.has_more !== "boolean" || !(pageInfo.next_page === null || Number.isInteger(pageInfo.next_page)) || !(pageInfo.previous_page === null || Number.isInteger(pageInfo.previous_page))) throw new Error("Administrator directory returned invalid pagination metadata.");
       setAccounts(rows);
@@ -51,7 +69,23 @@ export default function ReviewerAccessAdmin() {
       setSelected(Object.fromEntries(rows.map(account => [account.user_id, account.roles.filter(role => role !== "platform_admin")])));
       const auditResponse = await fetch(API_BASE + "/api/v1/admin/reviewer-role-audit", { headers: { Authorization: "Bearer " + session.access_token } });
       if (!auditResponse.ok) throw new Error((await auditResponse.text()) || "Unable to verify role-change audit history.");
-      setAudit(await auditResponse.json());
+      const auditPayload = await auditResponse.json();
+      if (
+        typeof auditPayload.verified !== "boolean" ||
+        !Number.isInteger(auditPayload.event_count) || auditPayload.event_count < 0 ||
+        !Array.isArray(auditPayload.events) ||
+        auditPayload.events.some((event: unknown) => {
+          if (typeof event !== "object" || event === null || Array.isArray(event)) return true;
+          const row = event as Record<string, unknown>;
+          return typeof row.event_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(row.event_sha256) ||
+            typeof row.actor_subject !== "string" || typeof row.target_subject !== "string" ||
+            typeof row.changed_at_utc !== "string" || Number.isNaN(Date.parse(row.changed_at_utc)) ||
+            !Array.isArray(row.previous_roles) || !row.previous_roles.every((role: unknown) => typeof role === "string") ||
+            !Array.isArray(row.new_roles) || !row.new_roles.every((role: unknown) => typeof role === "string");
+        }) ||
+        auditPayload.event_count !== auditPayload.events.length
+      ) throw new Error("Role-change audit response is invalid. Stop role changes and investigate the audit service.");
+      setAudit(auditPayload);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to load accounts.");
     } finally {
@@ -102,7 +136,7 @@ export default function ReviewerAccessAdmin() {
     setError("");
     setNotice("");
     try {
-      const response = await fetch(API_BASE + "/api/v1/admin/reviewer-accounts/" + account.user_id + "/roles", {
+      const response = await fetch(API_BASE + "/api/v1/admin/reviewer-accounts/" + encodeURIComponent(account.user_id) + "/roles", {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
         body: JSON.stringify({ roles: [...(selected[account.user_id] ?? [])].sort() }),
