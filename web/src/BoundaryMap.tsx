@@ -352,6 +352,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setFailed(false);
     setBoundaryLoading(true);
     setBoundary(null);
@@ -361,7 +362,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
     setLandCover(null);
     setOsm(null);
     setOsmMessage("Checking optional OpenStreetMap map geometry…");
-    fetch(`${API_BASE}/api/v1/boundary`)
+    fetch(`${API_BASE}/api/v1/boundary` , { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error("Boundary request failed");
         return response.json() as Promise<unknown>;
@@ -369,7 +370,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       .then(payload => { if (active) setBoundary(validateBoundaryPayload(payload)); })
       .catch(() => { if (active) setFailed(true); })
       .finally(() => { if (active) setBoundaryLoading(false); });
-    fetch(`${API_BASE}/api/v1/integrated-dataset`)
+    fetch(`${API_BASE}/api/v1/integrated-dataset` , { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error("Integrated indicator dataset is unavailable.");
         return response.json() as Promise<unknown>;
@@ -396,7 +397,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         setIntegrated(payload as unknown as IntegratedPayload);
       })
       .catch(() => { if (active) setIntegrated(null); });
-    fetch(`${API_BASE}/api/v1/vegetation-indicators`)
+    fetch(`${API_BASE}/api/v1/vegetation-indicators` , { signal: controller.signal })
       .then(async response => {
         if (response.status === 503) {
           if (active) setVegetationMessage("No Sentinel-2 vegetation summary is published.");
@@ -436,7 +437,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         setVegetation(payload as unknown as VegetationPayload);
       })
       .catch(() => { if (active) setVegetationMessage("Vegetation data could not be loaded. Refresh to try again."); });
-    fetch(`${API_BASE}/api/v1/worldcover-indicators`)
+    fetch(`${API_BASE}/api/v1/worldcover-indicators` , { signal: controller.signal })
       .then(async response => {
         if (response.status === 503) {
           if (active) setLandCoverMessage("No ESA WorldCover planning-area summary is published.");
@@ -478,7 +479,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         setLandCover(payload as unknown as LandCoverPayload);
       })
       .catch(() => { if (active) setLandCoverMessage("Land-cover data could not be loaded. Refresh to try again."); });
-        fetch(`${API_BASE}/api/v1/analytical-screening`)
+        fetch(`${API_BASE}/api/v1/analytical-screening` , { signal: controller.signal })
       .then(async response => {
         if (response.status === 503 || response.status === 404) {
           return null;
@@ -502,7 +503,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
         }
       })
       .catch(() => {});
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
 
   useEffect(() => {
