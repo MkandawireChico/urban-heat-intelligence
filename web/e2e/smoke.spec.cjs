@@ -234,6 +234,14 @@ test("integrated planning-area polygons remain individually accessible and selec
 });
 
 test("dashboard export and mobile navigation controls use non-submit button types", async ({ page }) => {
+  await page.route("**/api/v1/data-readiness", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      total_sources: 0, verified_sources: 0, downloaded_sources: 0,
+      assessed_sources: 0, planned_sources: 0, items: [],
+    }),
+  }));
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Export screening snapshot" })).toHaveAttribute("type", "button");
   await expect(page.getByRole("button", { name: "Export readiness JSON" })).toHaveAttribute("type", "button");
