@@ -6494,3 +6494,140 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   .main-area { min-width: 0; }
   .main-area :is(.panel, .data-storage-panel) { border-radius: 9px; }
 }
+
+
+/* Dense workspaces: bring supporting copy and controls to a consistent readable scale. */
+.spatial-screening-provenance,
+.spatial-provenance-meta,
+.map-footer,
+.boundary-map-legend small,
+.boundary-map-missing,
+.spatial-screening-provenance summary,
+.spatial-provenance-hashes span,
+.evidence-state,
+.equity-mode,
+.equity-field,
+.decision-field,
+.equity-metric-description,
+.equity-result-value small,
+.decision-warning,
+.decision-create-footer > span,
+.decision-list-heading p,
+.decision-record-main > p,
+.ward-count,
+.ward-analytics-note,
+.ward-number,
+.ward-attributes strong,
+.quality-fields label,
+.quality-submit-row > span,
+.quality-report-title p,
+.quality-check,
+.monitoring-trend-select,
+.monitoring-trend-select select,
+.monitoring-chart-label,
+.monitoring-quality-stat,
+.monitoring-observation strong,
+.quality-limitations summary,
+.quality-limitations ul,
+.dataset-register-heading p,
+.evidence-toolbar p,
+.dataset-total,
+.intervention-count,
+.dataset-export-button,
+.dataset-search input,
+.evidence-search input,
+.intervention-search input,
+.dataset-filter,
+.evidence-filter,
+.intervention-category,
+.dataset-purpose,
+.evidence-finding,
+.dataset-metadata strong,
+.evidence-meta strong,
+.evidence-detail summary,
+.evidence-detail-grid span,
+.intervention-library-heading p,
+.intervention-description,
+.intervention-card-summary,
+.intervention-expand,
+.intervention-details h4,
+.intervention-details p,
+.intervention-details li,
+.scenario-intro p,
+.scenario-warning,
+.scenario-field,
+.scenario-field :is(input, select, textarea),
+.scenario-results-heading p,
+.scenario-result-notice,
+.scenario-rank-details summary,
+.intervention-notice,
+.intervention-results {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.spatial-provenance-hashes,
+.spatial-provenance-hashes code,
+.equity-result-meta > span,
+.equity-result-meta strong,
+.ward-attributes small,
+.ward-record-status,
+.quality-eyebrow,
+.field-optional,
+.monitoring-chart-meta span,
+.monitoring-chart-legend,
+.monitoring-analytics-note,
+.dataset-provider,
+.evidence-kicker,
+.dataset-metadata small,
+.evidence-meta small,
+.dataset-limitation,
+.evidence-limit,
+.provenance-hash,
+.evidence-summary span,
+.evidence-byline,
+.evidence-review,
+.evidence-detail-grid strong,
+.intervention-category-label,
+.intervention-id,
+.scenario-results-foot,
+.geojson-inventory-actions > span {
+  font-size: 11px;
+  line-height: 1.5;
+}
+.monitoring-analytics-table th,
+.scenario-result-table th {
+  font-size: 10px;
+  letter-spacing: .035em;
+}
+.monitoring-analytics-table td,
+.scenario-result-table td {
+  font-size: 11px;
+  line-height: 1.5;
+}
+.main-area :is(.section-heading h2, .dataset-register-heading h2, .evidence-library-heading h2, .intervention-library-heading h2) {
+  font-size: 15px;
+  line-height: 1.35;
+}
+.main-area :is(.section-heading p, .dataset-register-heading p, .evidence-toolbar p, .intervention-library-heading p) {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.main-area :is(.button, button) { font-size: 12px; }
+.main-area :is(.status, .status-pill, .badge) { letter-spacing: .01em; }
+@media (max-width: 600px) {
+  .spatial-screening-provenance,
+  .spatial-provenance-meta,
+  .equity-metric-description,
+  .decision-warning,
+  .ward-analytics-note,
+  .quality-fields label,
+  .monitoring-trend-select,
+  .dataset-purpose,
+  .evidence-finding,
+  .intervention-description,
+  .intervention-card-summary,
+  .scenario-intro p,
+  .scenario-warning,
+  .scenario-field,
+  .scenario-field :is(input, select, textarea) { font-size: 12px; }
+}
