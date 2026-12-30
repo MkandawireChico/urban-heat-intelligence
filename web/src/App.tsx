@@ -470,7 +470,7 @@ function WorkspacePage({ path }: { path: string }) {
       ) : path === "/heat-exposure" ? <SpatialIndicatorsWorkbench mode="heat"/> : path === "/population" ? <PopulationIndicatorsWorkbench/> : path === "/wards" ? <WardProfiles/> : <section className="panel empty-state-panel"><div className="large-empty-icon"><Icon size={25}/></div><h2>Analysis will be available after data validation</h2><p>This workspace is awaiting validated source data.</p><div className="empty-state-checks"><span><Check size={14}/> Source provenance</span><span><Check size={14}/> Quality checks</span><span><Check size={14}/> Reproducible processing</span></div></section>}
   </div>;
 }
-function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+function Sidebar({ open, onClose, closeButtonRef }: { open: boolean; onClose: () => void; closeButtonRef: React.RefObject<HTMLButtonElement> }) {
   const groups = ["WORKSPACE", "PLANNING", "GOVERNANCE", "ADMINISTRATION"];
   const { isPlatformAdmin } = useAuth();
   return <>
@@ -587,7 +587,7 @@ function App() {
     setMobileOpen(false);
   }, [location.pathname]);
   return <div className="app-shell">
-    <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)}/>
+    <Sidebar open={mobileOpen} onClose={() => setMobileOpen(false)} closeButtonRef={sidebarCloseRef}/>
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <main id="main-content" className="main-area" tabIndex={-1}>
       <header className="topbar"><div className="topbar-left"><button ref={mobileMenuRef} className="mobile-menu" type="button" aria-label="Open navigation" aria-controls="primary-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><AuthControls/></div></header>
