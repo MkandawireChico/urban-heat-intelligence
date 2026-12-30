@@ -158,9 +158,9 @@ export default function UnifiedDataQualityWorkbench() {
   return <section className="panel unified-quality-workbench" aria-busy={busy}>
     <div className="quality-heading">
       <div>
-        <span className="quality-eyebrow">CROSS-DATASET GOVERNANCE</span>
-        <h2>Unified review assessment</h2>
-        <p>Compile seven independent review records. Each record points to a supporting report by its SHA-256 digest.</p>
+        <span className="quality-eyebrow">DATA QUALITY REVIEW</span>
+        <h2>Data quality assessment</h2>
+        <p>Submit one review record for each required category. Each record must reference its supporting report by SHA-256 digest.</p>
       </div>
       <div className="quality-heading-icon"><ClipboardCheck size={19}/></div>
     </div>
@@ -180,7 +180,7 @@ export default function UnifiedDataQualityWorkbench() {
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {report && <div className="quality-report" role="region" aria-label="Unified quality assessment result" aria-live="polite">
       <div className="quality-report-title">
-        <div><span className="quality-eyebrow">UNIFIED SCREENING RESULT</span><h3>{report.check_count} review records</h3><p>{report.missing_categories.length} required categories missing</p></div>
+        <div><span className="quality-eyebrow">ASSESSMENT RESULT</span><h3>{report.check_count} review records</h3><p>{report.missing_categories.length} required categories missing</p></div>
         <span className={`quality-gate ${report.overall_status === "hold" ? "quality-gate--hold" : report.overall_status === "ready_for_analysis" ? "quality-gate--ready" : ""}`}>{report.overall_status.replaceAll("_", " ")}</span>
       </div>
       <div className="unified-quality-counts">

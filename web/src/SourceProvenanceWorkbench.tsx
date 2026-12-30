@@ -125,7 +125,7 @@ export default function SourceProvenanceWorkbench() {
   }
   return <section className="panel data-table-panel">
     <div className="dataset-register-heading">
-      <div><h2>Acquisition and provenance history</h2><p>Track the exact source version, retrieved artifact, integrity checksum, validation disposition and reviewer history.</p></div>
+      <div><h2>Source records and history</h2><p>Review each source version, downloaded file, checksum, validation result and reviewer record.</p></div>
       <div className="dataset-heading-actions">
         <span className="dataset-total"><ClipboardCheck size={14}/>{payload?.complete_sources ?? "—"} complete</span>
         <button className="dataset-export-button" type="button" onClick={exportSnapshot} disabled={!payload}><Download size={14}/> Export lineage JSON</button>

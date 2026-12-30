@@ -402,13 +402,13 @@ export default function IntegratedIndicatorsWorkspace() {
   if (error) {
     return <section className="panel integrated-workspace-state">
       <AlertCircle size={20}/>
-      <h2>Integrated indicator workspace unavailable</h2>
+      <h2>Indicator data could not be loaded</h2>
       <p>{error}</p>
       <button type="button" className="button button--secondary" onClick={() => setRetry(value => value + 1)}>Retry</button>
     </section>;
   }
   if (!boundary || !integrated || !catalogue || !readiness) {
-    return <section className="panel integrated-workspace-state" role="status" aria-live="polite">Loading validated integrated indicators…</section>;
+    return <section className="panel integrated-workspace-state" role="status" aria-live="polite">Loading indicator data…</section>;
   }
 
   const bounds = boundary.bounds_wgs84;
@@ -433,7 +433,7 @@ export default function IntegratedIndicatorsWorkspace() {
     <div className="integrated-grid">
       <section className="panel integrated-map-panel">
         <div className="integrated-heading">
-          <div><h2>Planning-area spatial explorer</h2><p>{indicator?.name ?? "Select an indicator"}</p></div>
+          <div><h2>Explore indicators by planning area</h2><p>{indicator?.name ?? "Select an indicator"}</p></div>
           <div className="integrated-heading-actions">
             <select value={indicatorId} onChange={event => setIndicatorId(event.target.value)} aria-label="Select indicator">
               {catalogue.indicators.map(item => <option key={item.indicator_id} value={item.indicator_id}>{item.name}</option>)}
@@ -504,7 +504,7 @@ export default function IntegratedIndicatorsWorkspace() {
     <section className="panel integrated-catalogue-detail">
       <h2>Sentinel-3 morning land-surface temperature</h2>
       {sentinel3 ? <>
-        <p>Separate coarse-resolution evidence from {sentinel3.observation_count} daytime SLSTR observations acquired during September and October 2025.</p>
+        <p>The summary uses {sentinel3.observation_count} daytime SLSTR observations collected in September and October 2025. The 1 km data provides city-scale context, not neighbourhood-level detail.</p>
         <div className="integrated-facts">
           <span><small>Nominal resolution</small><strong>1 km</strong></span>
           <span><small>Daytime scenes</small><strong>{sentinel3.observation_count}</strong></span>

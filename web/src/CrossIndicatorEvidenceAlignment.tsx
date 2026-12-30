@@ -132,8 +132,8 @@ export default function CrossIndicatorEvidenceAlignment() {
   return <section className="panel spatial-screening-workbench" aria-busy={loading}>
     <div className="spatial-screening-heading">
       <div>
-        <h2>Cross-indicator evidence alignment</h2>
-        <p>Independent source availability and planning-area lineage checks</p>
+        <h2>Source comparison checks</h2>
+        <p>Checks for shared area identifiers, dates and boundary versions</p>
       </div>
       <button type="button" className="button button--secondary" disabled={loading} onClick={() => setRetry(value => value + 1)}>
         <RefreshCw size={14}/> {loading ? "Checking evidence…" : "Refresh evidence"}
