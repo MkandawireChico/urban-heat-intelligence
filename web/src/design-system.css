@@ -5132,3 +5132,279 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   .quality-submit-row button { width: 100%; }
   .monitoring-observation { flex-direction: column; }
 }
+
+/* Dataset register and evidence library: structured research catalogue. */
+.data-table-panel {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #dce7f3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 14px rgba(32,75,120,.035);
+}
+.dataset-register-heading, .evidence-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dataset-register-heading h2, .evidence-toolbar h2 {
+  margin: 0;
+  color: #294f74;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+.dataset-register-heading p, .evidence-toolbar p {
+  margin: 5px 0 0;
+  color: #74889e;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.dataset-heading-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dataset-total, .intervention-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid #d9e6f3;
+  border-radius: 7px;
+  background: #f7faff;
+  color: #4f7397;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.dataset-export-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 7px 11px;
+  border: 1px solid #d5e4f3;
+  border-radius: 7px;
+  background: #fff;
+  color: #3b6b9a;
+  font-size: 10px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.dataset-export-button:hover { background: #f3f8fe; border-color: #a9c7e7; }
+.dataset-status-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  padding: 10px 12px;
+  border: 1px solid #e0e9f2;
+  border-radius: 8px;
+  background: #f8fafd;
+}
+.dataset-toolbar, .evidence-toolbar {
+  min-width: 0;
+}
+.dataset-search, .evidence-search, .intervention-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid #d9e4f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #8296ab;
+}
+.dataset-search input, .evidence-search input, .intervention-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 39px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #294c70;
+  font-size: 10px;
+}
+.dataset-search:focus-within, .evidence-search:focus-within,
+.intervention-search:focus-within {
+  border-color: #83afe0;
+  box-shadow: var(--uhi-focus-ring);
+}
+.dataset-filter, .evidence-filter, .intervention-category {
+  min-height: 39px;
+  padding: 7px 10px;
+  border: 1px solid #d9e4f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #496987;
+  font-size: 10px;
+}
+.dataset-list, .evidence-record-list {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 11px;
+}
+.dataset-card, .evidence-record {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e0e8f1;
+  border-radius: 10px;
+  background: #fff;
+  transition: border-color .15s ease,box-shadow .15s ease,transform .15s ease;
+}
+.dataset-card:hover, .evidence-record:hover {
+  border-color: #bfd3e8;
+  box-shadow: 0 4px 14px rgba(32,75,120,.045);
+  transform: translateY(-1px);
+}
+.dataset-card-top, .evidence-record-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #edf2f7;
+}
+.dataset-provider, .evidence-kicker {
+  color: #7890a8;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+.dataset-purpose, .evidence-finding {
+  margin: 0;
+  color: #526f8b;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.dataset-metadata, .evidence-meta {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+}
+.dataset-metadata > div, .evidence-meta > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 7px;
+  background: #f7faff;
+}
+.dataset-metadata small, .evidence-meta small {
+  color: #8294a7;
+  font-size: 9px;
+}
+.dataset-metadata strong, .evidence-meta strong {
+  color: #4a6a89;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+.dataset-limitation, .evidence-limit {
+  padding: 9px 11px;
+  border-left: 3px solid #9bbbe0;
+  border-radius: 0 7px 7px 0;
+  background: #f5f8fc;
+  color: #6d8298;
+  font-size: 9px;
+  line-height: 1.6;
+}
+.provenance-hash {
+  overflow-wrap: anywhere;
+  color: #597795;
+  font-family: ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size: 9px;
+}
+.evidence-summary {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 10px;
+}
+.evidence-summary > div {
+  padding: 13px 14px;
+  border: 1px solid #e0e9f2;
+  border-radius: 9px;
+  background: #fbfdff;
+}
+.evidence-summary strong {
+  display: block;
+  color: #234f7a;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.evidence-summary span { color: #788da2; font-size: 9px; }
+.evidence-byline { color: #8294a7; font-size: 9px; line-height: 1.5; }
+.evidence-review {
+  padding: 4px 8px;
+  border: 1px solid #dce6ef;
+  border-radius: 99px;
+  background: #f6f8fb;
+  color: #617991;
+  font-size: 9px;
+  font-weight: 750;
+  text-transform: capitalize;
+}
+.evidence-review--appraised {
+  border-color: #d2e6da;
+  background: #f2faf5;
+  color: #397653;
+}
+.evidence-review--review_required, .evidence-review--pending {
+  border-color: #eee0c5;
+  background: #fff9ee;
+  color: #936b2c;
+}
+.evidence-detail {
+  border-top: 1px solid #e8eef5;
+  border-bottom: 1px solid #e8eef5;
+}
+.evidence-detail summary {
+  padding: 10px 0;
+  color: #416a91;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.evidence-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+  padding: 5px 0 12px;
+}
+.evidence-detail-grid > div { display: grid; gap: 4px; min-width: 0; }
+.evidence-detail-grid strong { color: #8294a7; font-size: 9px; }
+.evidence-detail-grid span { color: #526f8b; font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; }
+.evidence-appraisal-guide {
+  padding: 14px;
+  border: 1px solid #e0e9f2;
+  border-radius: 10px;
+  background: #f9fbfe;
+}
+@media (max-width: 760px) {
+  .data-table-panel { padding: 15px; }
+  .dataset-register-heading, .evidence-toolbar { flex-direction: column; }
+  .dataset-heading-actions { width: 100%; }
+  .dataset-list, .evidence-record-list { grid-template-columns: minmax(0,1fr); }
+  .evidence-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 520px) {
+  .data-table-panel { padding: 12px; }
+  .dataset-heading-actions { align-items: stretch; }
+  .dataset-total, .dataset-export-button { justify-content: center; }
+  .dataset-metadata, .evidence-meta, .evidence-detail-grid { grid-template-columns: minmax(0,1fr); }
+  .evidence-summary { gap: 8px; }
+  .evidence-summary > div { padding: 10px; }
+  .evidence-summary strong { font-size: 19px; }
+}
