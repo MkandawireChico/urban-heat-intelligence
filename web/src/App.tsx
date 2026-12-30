@@ -1,28 +1,28 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import BoundaryMap from "./BoundaryMap";
-import DatasetRegister from "./DatasetRegister";
-import SourceProvenanceWorkbench from "./SourceProvenanceWorkbench";
-import WardProfiles from "./WardProfiles";
-import SpatialIndicatorsWorkbench from "./SpatialIndicatorsWorkbench";
-import PopulationIndicatorsWorkbench from "./PopulationIndicatorsWorkbench";
-import InterventionLibrary from "./InterventionLibrary";
-import FeasibilityWorkbench from "./FeasibilityWorkbench";
-import ScenarioWorkbench from "./ScenarioWorkbench";
-import EvidenceLibrary from "./EvidenceLibrary";
-import DataQualityWorkbench from "./DataQualityWorkbench";
-import DataArtifactIntakeWorkbench from "./DataArtifactIntakeWorkbench";
-import DatasetStorageWorkbench from "./DatasetStorageWorkbench";
-import ReviewerAccessAdmin from "./ReviewerAccessAdmin";
-import InvitationAdmin from "./InvitationAdmin";
-import AdminGovernance from "./AdminGovernance";
-import AdminAuditWorkspace from "./AdminAuditWorkspace";
-import { PasswordRecoveryRequestPage, PasswordResetPage, AcceptInvitationPage } from "./AccountAccessPages";
-import EquityAssessmentWorkbench from "./EquityAssessmentWorkbench";
-import DecisionLogWorkbench from "./DecisionLogWorkbench";
-import InterventionMonitoringWorkbench from "./InterventionMonitoringWorkbench";
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { useAuth } from "./auth/AuthContext";
-import AdminMfaControls from "./AdminMfaControls";
+
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import {
   Activity, BarChart3, BookOpen, Check,
@@ -31,6 +31,31 @@ import {
   ShieldCheck, SlidersHorizontal, Sparkles, ThermometerSun,
   Trees, Users, X, AlertCircle, Clock3,
 } from "lucide-react";
+
+
+const DatasetRegister = lazy(() => import("./DatasetRegister"));
+const SourceProvenanceWorkbench = lazy(() => import("./SourceProvenanceWorkbench"));
+const WardProfiles = lazy(() => import("./WardProfiles"));
+const SpatialIndicatorsWorkbench = lazy(() => import("./SpatialIndicatorsWorkbench"));
+const PopulationIndicatorsWorkbench = lazy(() => import("./PopulationIndicatorsWorkbench"));
+const InterventionLibrary = lazy(() => import("./InterventionLibrary"));
+const FeasibilityWorkbench = lazy(() => import("./FeasibilityWorkbench"));
+const ScenarioWorkbench = lazy(() => import("./ScenarioWorkbench"));
+const EvidenceLibrary = lazy(() => import("./EvidenceLibrary"));
+const DataQualityWorkbench = lazy(() => import("./DataQualityWorkbench"));
+const DataArtifactIntakeWorkbench = lazy(() => import("./DataArtifactIntakeWorkbench"));
+const DatasetStorageWorkbench = lazy(() => import("./DatasetStorageWorkbench"));
+const ReviewerAccessAdmin = lazy(() => import("./ReviewerAccessAdmin"));
+const InvitationAdmin = lazy(() => import("./InvitationAdmin"));
+const AdminGovernance = lazy(() => import("./AdminGovernance"));
+const AdminAuditWorkspace = lazy(() => import("./AdminAuditWorkspace"));
+const EquityAssessmentWorkbench = lazy(() => import("./EquityAssessmentWorkbench"));
+const DecisionLogWorkbench = lazy(() => import("./DecisionLogWorkbench"));
+const InterventionMonitoringWorkbench = lazy(() => import("./InterventionMonitoringWorkbench"));
+const AdminMfaControls = lazy(() => import("./AdminMfaControls"));
+const PasswordRecoveryRequestPage = lazy(() => import("./AccountAccessPages").then(module => ({ default: module.PasswordRecoveryRequestPage })));
+const PasswordResetPage = lazy(() => import("./AccountAccessPages").then(module => ({ default: module.PasswordResetPage })));
+const AcceptInvitationPage = lazy(() => import("./AccountAccessPages").then(module => ({ default: module.AcceptInvitationPage })));
 
 const IntegratedIndicatorsWorkspace = lazy(
   () => import("./IntegratedIndicatorsWorkspace"),
@@ -494,7 +519,7 @@ function AuthControls() {
   if (loading) return <span className="auth-loading">Checking account…</span>;
   if (session) return <div className="auth-controls">
     <div className="auth-account"><strong>{user?.email ?? "Signed in"}</strong><span>{isPlatformAdmin ? "Platform administrator" : roles.length ? roles.join(" · ") : "Project workspace access"}</span></div>
-    <AdminMfaControls/>
+    <Suspense fallback={null}><AdminMfaControls/></Suspense>
     <button type="button" className="auth-button" onClick={handleSignOut}>Sign out</button>
     {error && <span className="auth-inline-error" role="alert">{error}</span>}
   </div>;
@@ -547,7 +572,7 @@ function App() {
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <main id="main-content" className="main-area" tabIndex={-1}>
       <header className="topbar"><div className="topbar-left"><button className="mobile-menu" type="button" aria-label="Open navigation" aria-controls="primary-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><Menu size={20}/></button><div className="breadcrumb"><span>Workspace</span><ChevronRight size={13}/><strong>{title}</strong></div></div><div className="topbar-actions"><AuthControls/></div></header>
-      <div className="content-area"><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<AdminRoute><ReviewerAccessAdmin/></AdminRoute>}/><Route path="/admin/invitations" element={<AdminRoute><InvitationAdmin/></AdminRoute>}/><Route path="/admin/governance" element={<AdminRoute><AdminGovernance/></AdminRoute>}/><Route path="/account/recovery" element={<PasswordRecoveryRequestPage/>}/><Route path="/account/reset-password" element={<PasswordResetPage/>}/><Route path="/account/accept-invitation" element={<AcceptInvitationPage/>}/><Route path="/admin/audit" element={<AdminRoute><AdminAuditWorkspace/></AdminRoute>}/><Route path="/admin/datasets" element={<AdminRoute><div className="workspace-page"><div className="eyebrow">DATA GOVERNANCE <span className="eyebrow-line"/></div><div className="workspace-title-row"><div><h1>Dataset storage</h1><p className="page-subtitle">Manage private source intake and published spatial data products.</p></div><span className="page-icon"><Database size={21}/></span></div><DatasetStorageWorkbench/></div></AdminRoute>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={["/adaptation", "/scenarios", "/equity", "/decisions", "/monitoring"].includes(path) ? <PlanningRoute><WorkspacePage path={path}/></PlanningRoute> : <WorkspacePage path={path}/>}/>)}<Route path="*" element={<NotFoundPage/>}/></Routes></div>
+      <div className="content-area"><Suspense fallback={<section className="panel integrated-workspace-state">Loading workspace…</section>}><Routes><Route path="/" element={<Dashboard/>}/><Route path="/admin/reviewers" element={<AdminRoute><ReviewerAccessAdmin/></AdminRoute>}/><Route path="/admin/invitations" element={<AdminRoute><InvitationAdmin/></AdminRoute>}/><Route path="/admin/governance" element={<AdminRoute><AdminGovernance/></AdminRoute>}/><Route path="/account/recovery" element={<PasswordRecoveryRequestPage/>}/><Route path="/account/reset-password" element={<PasswordResetPage/>}/><Route path="/account/accept-invitation" element={<AcceptInvitationPage/>}/><Route path="/admin/audit" element={<AdminRoute><AdminAuditWorkspace/></AdminRoute>}/><Route path="/admin/datasets" element={<AdminRoute><div className="workspace-page"><div className="eyebrow">DATA GOVERNANCE <span className="eyebrow-line"/></div><div className="workspace-title-row"><div><h1>Dataset storage</h1><p className="page-subtitle">Manage private source intake and published spatial data products.</p></div><span className="page-icon"><Database size={21}/></span></div><DatasetStorageWorkbench/></div></AdminRoute>}/>{Object.keys(pageCopy).map(path => <Route key={path} path={path} element={["/adaptation", "/scenarios", "/equity", "/decisions", "/monitoring"].includes(path) ? <PlanningRoute><WorkspacePage path={path}/></PlanningRoute> : <WorkspacePage path={path}/>}/>)}<Route path="*" element={<NotFoundPage/>}/></Routes></Suspense></div>
       <footer className="app-footer"><span>URBAN HEAT INTELLIGENCE <span className="footer-dot">·</span> BLANTYRE, MALAWI</span><span><span className="footer-status-dot"/> Research workspace</span></footer>
     </main>
   </div>;
