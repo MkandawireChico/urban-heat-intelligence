@@ -456,7 +456,14 @@ export default function InterventionMonitoringWorkbench() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const loadPlanRequestId = useRef(0);
+  const loadPlanController = useRef<AbortController | null>(null);
   const compileInFlight = useRef(false);
+
+  useEffect(() => () => {
+    loadPlanRequestId.current += 1;
+    loadPlanController.current?.abort();
+    loadPlanController.current = null;
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -553,13 +560,16 @@ export default function InterventionMonitoringWorkbench() {
   }
 
   async function loadSavedPlan(planIdToLoad: string) {
+    loadPlanController.current?.abort();
+    const controller = new AbortController();
+    loadPlanController.current = controller;
     const requestId = ++loadPlanRequestId.current;
     setError("");
     setStorageError("");
     try {
       const [recordResponse, historyResponse] = await Promise.all([
-        authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}`),
-        authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}/history`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}`, { signal: controller.signal }),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans/${encodeURIComponent(planIdToLoad)}/history`, { signal: controller.signal }),
       ]);
       if (!recordResponse.ok || !historyResponse.ok) {
         const failedResponse = !recordResponse.ok ? recordResponse : historyResponse;
@@ -632,7 +642,7 @@ export default function InterventionMonitoringWorkbench() {
       setAuditHistory(audit.events); setAuditVerified(audit.verified); setHistory([]);
       if (!audit.verified) setStorageError("Warning: the stored audit hash chain did not verify.");
     } catch (reason) {
-      if (requestId === loadPlanRequestId.current) {
+      if (requestId === loadPlanRequestId.current && !controller.signal.aborted) {
         setError(reason instanceof Error ? reason.message : "Unable to load monitoring plan.");
       }
     }

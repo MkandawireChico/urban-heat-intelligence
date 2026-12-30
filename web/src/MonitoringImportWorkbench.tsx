@@ -1,5 +1,5 @@
 import { authenticatedFetch } from "./auth/authenticatedFetch";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, FileSpreadsheet, UploadCloud } from "lucide-react";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -115,13 +115,23 @@ export default function MonitoringImportWorkbench({
   const [approvalNote, setApprovalNote] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
   const previewRequestId = useRef(0);
+  const previewController = useRef<AbortController | null>(null);
   const commitInFlight = useRef(false);
+
+  useEffect(() => () => {
+    previewRequestId.current += 1;
+    previewController.current?.abort();
+    previewController.current = null;
+  }, []);
 
   async function createPreview() {
     if (!file) {
       setError("Choose a CSV file first.");
       return;
     }
+    previewController.current?.abort();
+    const controller = new AbortController();
+    previewController.current = controller;
     const requestId = ++previewRequestId.current;
     const selectedFile = file;
     setBusy(true); setError(""); setSuccess(""); setPreview(null); setSelected([]);
@@ -129,7 +139,7 @@ export default function MonitoringImportWorkbench({
       const form = new FormData();
       form.append("file", selectedFile);
       const response = await authenticatedFetch(`${API_BASE}/api/v1/monitoring-imports/preview`, {
-        method: "POST", body: form,
+        method: "POST", body: form, signal: controller.signal,
       });
       const payload = await response.json() as unknown;
       if (!response.ok) {
@@ -144,11 +154,14 @@ export default function MonitoringImportWorkbench({
       setSelected(result.rows.filter(row => row.status === "valid").map(row => row.row_number));
       if (!result.batch_id) setError("No valid rows are ready for import. Correct the rejected rows and upload a revised CSV.");
     } catch (reason) {
-      if (requestId === previewRequestId.current) {
+      if (requestId === previewRequestId.current && !controller.signal.aborted) {
         setError(reason instanceof Error ? reason.message : "Unable to preview CSV.");
       }
     } finally {
-      if (requestId === previewRequestId.current) setBusy(false);
+      if (requestId === previewRequestId.current) {
+        setBusy(false);
+        previewController.current = null;
+      }
     }
   }
 
