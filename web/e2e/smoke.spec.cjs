@@ -803,3 +803,56 @@ test("satellite indicator workspaces distinguish loading from unavailable data",
   await expect(page.getByRole("button", { name: "Retry vegetation report" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Retry WorldCover report" })).toBeEnabled();
 });
+
+test("administrator audit log rejects malformed event records before rendering", async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  const userId = "33333333-3333-4333-8333-333333333333";
+  const user = {
+    id: userId, aud: "authenticated", role: "authenticated",
+    email: "admin@example.test",
+    app_metadata: { provider: "email", providers: ["email"], heatadapt_roles: ["platform_admin"] },
+    user_metadata: {},
+    created_at: new Date(now * 1000).toISOString(),
+    updated_at: new Date(now * 1000).toISOString(),
+  };
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const accessToken = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
+    sub: userId, aud: "authenticated", role: "authenticated",
+    exp: now + 3600, iat: now, aal: "aal1",
+  })}.mock-signature`;
+  await page.addInitScript(session => {
+    window.sessionStorage.setItem("uhi-supabase-auth", JSON.stringify(session));
+  }, {
+    access_token: accessToken, token_type: "bearer", expires_in: 3600,
+    expires_at: now + 3600, refresh_token: "mock-refresh-token", user,
+  });
+  await page.route("**/auth/v1/user*", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(user),
+  }));
+  await page.route("**/api/v1/admin/audit-events**", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      verified: true,
+      events: [{
+        event_id: 1, chain_position: 1, event_uuid: "not-a-uuid",
+        occurred_at: new Date(now * 1000).toISOString(),
+        actor_subject: "admin-subject", actor_email: null,
+        action: "test_action", target_subject: null, target_email: null,
+        outcome: "succeeded", reason: null, request_id: null,
+        details: {}, previous_event_hash: null,
+        event_hash: "a".repeat(64), calculated_event_hash: "a".repeat(64),
+      }],
+      next_before_event_id: null,
+      chain_head: { last_chain_position: 1, last_event_hash: "a".repeat(64) },
+      verification_scope: "Synthetic browser fixture.",
+      returned: 1, limit: 100,
+    }),
+  }));
+
+  await page.goto("/admin/audit");
+  await expect(page.getByRole("heading", { name: "Administrator audit log" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("invalid identity, metadata or hash fields");
+  await expect(page.getByText("test_action")).toHaveCount(0);
+  await expect(page.getByText("Page integrity")).toBeVisible();
+});
