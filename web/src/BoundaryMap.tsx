@@ -628,7 +628,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       {(screening || integrated || vegetation || landCover) && <label className="map-layer-select"><Layers3 size={14}/><select value={metric} onChange={event => setMetric(event.target.value as MetricKey)} aria-label="Select map indicator layer">
         {METRICS.filter(option => option.value === "boundary" || (option.value === "ndvi_mean" ? vegetation !== null : option.value.startsWith("landcover_") ? landCover !== null : INTEGRATED_METRIC_FIELDS[option.value] ? integrated !== null : screening !== null)).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select></label>}
-      <button type="button" className="map-layer-pending" title="Reload boundary, satellite, land-cover and analytical indicators" onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Refresh layers</button>
+      <button type="button" className="map-layer-pending" title="Reload boundary, satellite, land-cover and analytical indicators" disabled={boundaryLoading} aria-busy={boundaryLoading} onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> {boundaryLoading ? "Loading layers…" : "Refresh layers"}</button>
     </div>
     <p className="map-indicator-caveat" role="status" aria-live="polite">{osmMessage}</p>
     {available ? <div className="boundary-map-canvas" role="img" aria-label={metricActive ? `Provisional Blantyre polygon map showing ${METRICS.find(item => item.value === metric)?.label}` : "Provisional Blantyre study-area polygon boundaries"}>

@@ -455,3 +455,34 @@ test("skip navigation link moves keyboard users to the main workspace", async ({
   await page.keyboard.press("Enter");
   await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main-content");
 });
+
+
+test("satellite indicator workspaces distinguish loading from unavailable data", async ({ page }) => {
+  await page.route("**/api/v1/vegetation-indicators", async route => {
+    await page.waitForTimeout(250);
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "No Sentinel-2 planning-area summary is published." }),
+    });
+  });
+  await page.route("**/api/v1/worldcover-indicators", async route => {
+    await page.waitForTimeout(250);
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "No reviewed WorldCover planning-area summary is published." }),
+    });
+  });
+
+  await page.goto("/heat-exposure");
+  await expect(page.getByRole("heading", { name: "Loading vegetation indicators" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Loading land-cover indicators" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry vegetation report" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Retry WorldCover report" })).toBeDisabled();
+
+  await expect(page.getByRole("heading", { name: "Vegetation indicators unavailable" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Land-cover indicators unavailable" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry vegetation report" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Retry WorldCover report" })).toBeEnabled();
+});
