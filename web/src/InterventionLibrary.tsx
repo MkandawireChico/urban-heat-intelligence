@@ -71,16 +71,20 @@ export default function InterventionLibrary() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setFailed(false);
     setCatalogue(null);
-    fetch(`${API_BASE}/api/v1/interventions`)
+    fetch(`${API_BASE}/api/v1/interventions`, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error("Intervention catalogue request failed");
         return response.json() as Promise<Catalogue>;
       })
       .then(data => { if (active) setCatalogue(validateCatalogue(data)); })
-      .catch(() => { if (active) setFailed(true); });
-    return () => { active = false; };
+      .catch(() => { if (active && !controller.signal.aborted) setFailed(true); });
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [retryKey]);
 
   const categories = useMemo(

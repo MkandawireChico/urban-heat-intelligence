@@ -6721,3 +6721,6 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
 
 .decision-create-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .decision-create-fieldset:disabled { opacity: 0.82; }
+
+.observation-upload-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.observation-upload-fieldset:disabled { opacity: 0.82; }
