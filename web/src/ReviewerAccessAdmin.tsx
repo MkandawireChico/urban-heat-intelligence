@@ -33,6 +33,7 @@ export default function ReviewerAccessAdmin() {
   const [notice, setNotice] = useState("");
   const [audit, setAudit] = useState<{ verified: boolean; event_count: number; events: RoleAuditEvent[] } | null>(null);
   const loadRequest = useRef(0);
+  const mutationInFlight = useRef(false);
 
   const load = useCallback(async () => {
     if (!session?.access_token || !isPlatformAdmin) return;
@@ -109,11 +110,12 @@ export default function ReviewerAccessAdmin() {
   ), [accounts, search]);
 
   async function changeAccountState(account: Account, action: "suspend" | "reinstate") {
-    if (!session?.access_token) return;
+    if (!session?.access_token || mutationInFlight.current) return;
     const reason = (stateReason[account.user_id] ?? "").trim();
     if (reason.length < 10) { setError("Enter a reason of at least 10 characters before changing account status."); return; }
     const actionLabel = action === "suspend" ? "suspend" : "reinstate";
     if (!window.confirm("Confirm " + actionLabel + " for " + (account.email ?? account.user_id) + "? This changes Supabase sign-in access and administrator roles.")) return;
+    mutationInFlight.current = true;
     setStateAction(account.user_id); setError(""); setNotice("");
     try {
       const headers = { Authorization: "Bearer " + session.access_token };
@@ -135,15 +137,16 @@ export default function ReviewerAccessAdmin() {
       await load();
     } catch (reasonValue) {
       setError(reasonValue instanceof Error ? reasonValue.message : "Account status change failed.");
-    } finally { setStateAction(""); }
+    } finally { mutationInFlight.current = false; setStateAction(""); }
   }
 
   async function save(account: Account) {
-    if (!session?.access_token) return;
+    if (!session?.access_token || mutationInFlight.current) return;
     if (!audit?.verified) {
       setError("Role changes are locked until the role-change audit passes integrity verification.");
       return;
     }
+    mutationInFlight.current = true;
     setSaving(account.user_id);
     setError("");
     setNotice("");
@@ -160,6 +163,7 @@ export default function ReviewerAccessAdmin() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to update reviewer roles.");
     } finally {
+      mutationInFlight.current = false;
       setSaving("");
     }
   }

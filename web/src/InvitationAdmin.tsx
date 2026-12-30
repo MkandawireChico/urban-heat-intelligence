@@ -99,6 +99,7 @@ export default function InvitationAdmin() {
   const [revokeReasons, setRevokeReasons] = useState<Record<string, string>>({});
   const [resendExpiry, setResendExpiry] = useState<Record<string, number>>({});
   const loadRequest = useRef(0);
+  const mutationInFlight = useRef(false);
 
   const load = useCallback(async (before: string | null = null) => {
     if (!session?.access_token || !isPlatformAdmin) return;
@@ -128,7 +129,8 @@ export default function InvitationAdmin() {
 
   async function createInvitation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!session?.access_token) return;
+    if (!session?.access_token || mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setCreating(true);
     setError("");
     setNotice("");
@@ -153,17 +155,19 @@ export default function InvitationAdmin() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to create invitation.");
     } finally {
+      mutationInFlight.current = false;
       setCreating(false);
     }
   }
 
   async function invitationAction(invitation: Invitation, action: "revoke" | "resend") {
-    if (!session?.access_token) return;
+    if (!session?.access_token || mutationInFlight.current) return;
     const reason = revokeReasons[invitation.invitation_id]?.trim() ?? "";
     if (action === "revoke" && reason.length < 10) {
       setError("Enter a revocation reason of at least 10 characters.");
       return;
     }
+    mutationInFlight.current = true;
     setActionId(invitation.invitation_id);
     setError("");
     setNotice("");
@@ -190,6 +194,7 @@ export default function InvitationAdmin() {
     } catch (reasonValue) {
       setError(reasonValue instanceof Error ? reasonValue.message : "Invitation action failed.");
     } finally {
+      mutationInFlight.current = false;
       setActionId("");
     }
   }
