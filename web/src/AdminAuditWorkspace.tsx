@@ -28,9 +28,13 @@ export default function AdminAuditWorkspace() {
   const detailDialogRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLTableRowElement | null>(null);
   const loadRequestId = useRef(0);
+  const loadController = useRef<AbortController | null>(null);
 
   const load = useCallback(async (before: number | null) => {
     if (!session?.access_token || !isPlatformAdmin) return;
+    loadController.current?.abort();
+    const controller = new AbortController();
+    loadController.current = controller;
     const requestId = ++loadRequestId.current;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -38,6 +42,7 @@ export default function AdminAuditWorkspace() {
       if (before !== null) params.set("before_event_id", String(before));
       const response = await fetch(API_BASE + "/api/v1/admin/audit-events?" + params.toString(), {
         headers: { Authorization: "Bearer " + session.access_token },
+        signal: controller.signal,
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail ?? "Unable to retrieve administrator audit events.");
@@ -45,11 +50,18 @@ export default function AdminAuditWorkspace() {
       if (requestId !== loadRequestId.current) return;
       setPage(payload as AuditPage);
       if (!payload.verified) setNotice("Integrity verification failed for this page. Treat the records as untrusted until investigated.");
-    } catch (reason) { if (requestId === loadRequestId.current) setError(reason instanceof Error ? reason.message : "Unable to retrieve audit events."); }
-    finally { if (requestId === loadRequestId.current) setBusy(false); }
+    } catch (reason) { if (requestId === loadRequestId.current && !controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Unable to retrieve audit events."); }
+    finally { if (requestId === loadRequestId.current) { setBusy(false); loadController.current = null; } }
   }, [session?.access_token, isPlatformAdmin]);
 
-  useEffect(() => { void load(cursor); }, [load, cursor]);
+  useEffect(() => {
+    void load(cursor);
+    return () => {
+      loadRequestId.current += 1;
+      loadController.current?.abort();
+      loadController.current = null;
+    };
+  }, [load, cursor]);
 
   useEffect(() => {
     if (!selected) return;

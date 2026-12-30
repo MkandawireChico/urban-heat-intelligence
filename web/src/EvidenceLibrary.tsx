@@ -95,19 +95,20 @@ export default function EvidenceLibrary() {
   const [relevance, setRelevance] = useState("all");
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setFailed(false);
     setError("");
     setPayload(null);
-    fetch(`${API_BASE}/api/v1/evidence`)
+    fetch(`${API_BASE}/api/v1/evidence`, { signal: controller.signal })
       .then(response => { if (!response.ok) throw new Error("Evidence register request failed"); return response.json() as Promise<unknown>; })
       .then(data => { if (active) setPayload(validateEvidencePayload(data)); })
       .catch(reason => {
-        if (active) {
+        if (active && !controller.signal.aborted) {
           setFailed(true);
           setError(reason instanceof Error ? reason.message : "Evidence register validation failed.");
         }
       });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
   const records = payload?.records ?? [];
   const types = useMemo(() => [...new Set(records.map(record => record.evidence_type))].sort(), [records]);

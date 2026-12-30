@@ -99,10 +99,14 @@ export default function InvitationAdmin() {
   const [revokeReasons, setRevokeReasons] = useState<Record<string, string>>({});
   const [resendExpiry, setResendExpiry] = useState<Record<string, number>>({});
   const loadRequest = useRef(0);
+  const loadController = useRef<AbortController | null>(null);
   const mutationInFlight = useRef(false);
 
   const load = useCallback(async (before: string | null = null) => {
     if (!session?.access_token || !isPlatformAdmin) return;
+    loadController.current?.abort();
+    const controller = new AbortController();
+    loadController.current = controller;
     const requestId = ++loadRequest.current;
     setBusy(true);
     setError("");
@@ -111,21 +115,29 @@ export default function InvitationAdmin() {
       if (before) params.set("before_created_at", before);
       const response = await fetch(API_BASE + "/api/v1/admin/invitations?" + params.toString(), {
         headers: { Authorization: "Bearer " + session.access_token },
+        signal: controller.signal,
       });
       if (!response.ok) throw await responseError(response, "Unable to load invitations.");
       const payload = validateInvitationPage(await response.json() as unknown);
       if (requestId === loadRequest.current) setPage(payload);
     } catch (reason) {
-      if (requestId === loadRequest.current) {
+      if (requestId === loadRequest.current && !controller.signal.aborted) {
         setPage({ invitations: [], has_more: false, next_before_created_at: null });
         setError(reason instanceof Error ? reason.message : "Unable to load invitations.");
       }
     } finally {
-      if (requestId === loadRequest.current) setBusy(false);
+      if (requestId === loadRequest.current) { setBusy(false); loadController.current = null; }
     }
   }, [session?.access_token, isPlatformAdmin]);
 
-  useEffect(() => { void load(cursor); }, [load, cursor]);
+  useEffect(() => {
+    void load(cursor);
+    return () => {
+      loadRequest.current += 1;
+      loadController.current?.abort();
+      loadController.current = null;
+    };
+  }, [load, cursor]);
 
   async function createInvitation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
