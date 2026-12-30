@@ -233,6 +233,64 @@ test("integrated planning-area polygons remain individually accessible and selec
   await expect(page.locator(".integrated-detail")).toContainText("1,000");
 });
 
+test("equity results are cleared when calculation inputs change", async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  const userId = "22222222-2222-4222-8222-222222222222";
+  const user = {
+    id: userId,
+    aud: "authenticated",
+    role: "authenticated",
+    email: "planner@example.test",
+    app_metadata: { provider: "email", providers: ["email"], heatadapt_roles: [] },
+    user_metadata: {},
+    created_at: new Date(now * 1000).toISOString(),
+    updated_at: new Date(now * 1000).toISOString(),
+  };
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const accessToken = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
+    sub: userId, aud: "authenticated", role: "authenticated",
+    exp: now + 3600, iat: now, aal: "aal1",
+  })}.mock-signature`;
+  await page.addInitScript(session => {
+    window.sessionStorage.setItem("uhi-supabase-auth", JSON.stringify(session));
+  }, {
+    access_token: accessToken, token_type: "bearer", expires_in: 3600,
+    expires_at: now + 3600, refresh_token: "mock-refresh-token", user,
+  });
+  await page.route("**/auth/v1/user*", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(user),
+  }));
+  await page.route("**/api/v1/decisions", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify([]),
+  }));
+  await page.route("**/api/v1/equity/metrics/calculate", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      metric_id: "EQ-01", status: "blocked_missing_data", value: null,
+      unit: "proportion", formula: "numerator / denominator",
+      explanation: "Synthetic browser fixture result.",
+      source_ids: ["fixture"], source_versions: ["v1"],
+      geography: "Blantyre", boundary_version: "boundary-v1",
+      reference_period: "2025", limitations: ["Synthetic fixture only."],
+    }),
+  }));
+
+  await page.goto("/equity");
+  await expect(page.getByRole("heading", { name: "Equity metric calculator" })).toBeVisible();
+  await page.getByLabel("Eligible population reached").fill("10");
+  await page.getByLabel("Total eligible population").fill("100");
+  await page.getByLabel("Source dataset IDs").fill("fixture");
+  await page.getByLabel("Matching source versions").fill("v1");
+  await page.getByLabel("Boundary version").fill("boundary-v1");
+  await page.getByLabel("Reference period").fill("2025");
+  await page.getByRole("button", { name: "Calculate provisional metric" }).click();
+  const result = page.getByRole("region", { name: "Equity metric calculation result" });
+  await expect(result).toBeVisible();
+  await expect(result).toContainText("Synthetic browser fixture result.");
+  await page.getByLabel("Eligible population reached").fill("20");
+  await expect(result).toHaveCount(0);
+});
+
 test("dashboard export and mobile navigation controls use non-submit button types", async ({ page }) => {
   await page.route("**/api/v1/data-readiness", route => route.fulfill({
     status: 200,

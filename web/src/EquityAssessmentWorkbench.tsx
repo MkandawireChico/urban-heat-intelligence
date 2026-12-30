@@ -85,6 +85,7 @@ export default function EquityAssessmentWorkbench() {
   const [attachMessage, setAttachMessage] = useState("");
   const decisionRecordsRequestId = useRef(0);
   const attachInFlight = useRef(false);
+  const calculationRequestId = useRef(0);
   const selected = metrics.find(metric => metric.id === metricId)!;
 
   async function loadDecisionRecords() {
@@ -113,16 +114,23 @@ export default function EquityAssessmentWorkbench() {
     ["proposed", "evidence_review", "on_hold", "reviewed"].includes(item.record.status)
   );
 
-  function changeMetric(value: MetricId) {
-    setMetricId(value);
+  function invalidateCalculation() {
+    calculationRequestId.current += 1;
     setResult(null);
     setRequestSnapshot(null);
     setAttachMessage("");
     setError("");
+    setLoading(false);
+  }
+
+  function changeMetric(value: MetricId) {
+    invalidateCalculation();
+    setMetricId(value);
   }
 
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const requestId = ++calculationRequestId.current;
     setLoading(true);
     setError("");
     setResult(null);
@@ -152,12 +160,16 @@ export default function EquityAssessmentWorkbench() {
       });
       const data = await response.json() as MetricResponse | { detail?: string };
       if (!response.ok) throw new Error("detail" in data && data.detail ? data.detail : "The metric request failed validation.");
-      setResult(data as MetricResponse);
-      setRequestSnapshot(payload);
+      if (requestId === calculationRequestId.current) {
+        setResult(data as MetricResponse);
+        setRequestSnapshot(payload);
+      }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "The equity service is unavailable.");
+      if (requestId === calculationRequestId.current) {
+        setError(caught instanceof Error ? caught.message : "The equity service is unavailable.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === calculationRequestId.current) setLoading(false);
     }
   }
 
@@ -248,32 +260,32 @@ export default function EquityAssessmentWorkbench() {
         <label className="equity-field"><span>Equity metric</span><select value={metricId} onChange={event => changeMetric(event.target.value as MetricId)}>{metrics.map(metric => <option key={metric.id} value={metric.id}>{metric.id} · {metric.name}</option>)}</select></label>
         <p className="equity-metric-description">{selected.description}</p>
         <div className="equity-fields">
-          <label className="equity-field"><span>{selected.numerator}</span><input type="number" step="any" value={numerator} onChange={event => setNumerator(event.target.value)} placeholder="Enter numerator"/></label>
-          <label className="equity-field"><span>{selected.denominator}</span><input type="number" step="any" value={denominator} onChange={event => setDenominator(event.target.value)} placeholder="Enter denominator"/></label>
+          <label className="equity-field"><span>{selected.numerator}</span><input type="number" step="any" value={numerator} onChange={event => { invalidateCalculation(); setNumerator(event.target.value); }} placeholder="Enter numerator"/></label>
+          <label className="equity-field"><span>{selected.denominator}</span><input type="number" step="any" value={denominator} onChange={event => { invalidateCalculation(); setDenominator(event.target.value); }} placeholder="Enter denominator"/></label>
           {metricId === "EQ-04" && <>
-            <label className="equity-field"><span>Group B covered population</span><input type="number" step="any" value={comparisonNumerator} onChange={event => setComparisonNumerator(event.target.value)} placeholder="Group B numerator"/></label>
-            <label className="equity-field"><span>Group B eligible population</span><input type="number" step="any" value={comparisonDenominator} onChange={event => setComparisonDenominator(event.target.value)} placeholder="Group B denominator"/></label>
+            <label className="equity-field"><span>Group B covered population</span><input type="number" step="any" value={comparisonNumerator} onChange={event => { invalidateCalculation(); setComparisonNumerator(event.target.value); }} placeholder="Group B numerator"/></label>
+            <label className="equity-field"><span>Group B eligible population</span><input type="number" step="any" value={comparisonDenominator} onChange={event => { invalidateCalculation(); setComparisonDenominator(event.target.value); }} placeholder="Group B denominator"/></label>
           </>}
-          <label className="equity-field"><span>Unit</span><input value={unit} onChange={event => setUnit(event.target.value)} required maxLength={40}/></label>
+          <label className="equity-field"><span>Unit</span><input value={unit} onChange={event => { invalidateCalculation(); setUnit(event.target.value); }} required maxLength={40}/></label>
         </div>
       </section>
       <section className="equity-form-section">
         <h3>02 · Provenance and scope</h3>
         <div className="equity-fields">
-          <label className="equity-field"><span>Source dataset IDs</span><input value={sourceId} onChange={event => setSourceId(event.target.value)} placeholder="e.g. population-grid" required/></label>
-          <label className="equity-field"><span>Matching source versions</span><input value={sourceVersion} onChange={event => setSourceVersion(event.target.value)} placeholder="e.g. 2025-v1" required/></label>
-          <label className="equity-field"><span>Analysis geography</span><input value={geography} onChange={event => setGeography(event.target.value)} required/></label>
-          <label className="equity-field"><span>Boundary version</span><input value={boundaryVersion} onChange={event => setBoundaryVersion(event.target.value)} placeholder="Record exact boundary version" required/></label>
-          <label className="equity-field"><span>Reference period</span><input value={referencePeriod} onChange={event => setReferencePeriod(event.target.value)} placeholder="e.g. 2025" required/></label>
+          <label className="equity-field"><span>Source dataset IDs</span><input value={sourceId} onChange={event => { invalidateCalculation(); setSourceId(event.target.value); }} placeholder="e.g. population-grid" required/></label>
+          <label className="equity-field"><span>Matching source versions</span><input value={sourceVersion} onChange={event => { invalidateCalculation(); setSourceVersion(event.target.value); }} placeholder="e.g. 2025-v1" required/></label>
+          <label className="equity-field"><span>Analysis geography</span><input value={geography} onChange={event => { invalidateCalculation(); setGeography(event.target.value); }} required/></label>
+          <label className="equity-field"><span>Boundary version</span><input value={boundaryVersion} onChange={event => { invalidateCalculation(); setBoundaryVersion(event.target.value); }} placeholder="Record exact boundary version" required/></label>
+          <label className="equity-field"><span>Reference period</span><input value={referencePeriod} onChange={event => { invalidateCalculation(); setReferencePeriod(event.target.value); }} placeholder="e.g. 2025" required/></label>
         </div>
       </section>
       <section className="equity-form-section">
         <h3>03 · Review gates</h3>
         <p>Record the completed source, privacy and spatial-compatibility checks.</p>
         <div className="equity-gates">
-          <label><input type="checkbox" checked={qualityGatePassed} onChange={event => setQualityGatePassed(event.target.checked)}/> Source quality checks passed</label>
-          <label><input type="checkbox" checked={privacyReviewed} onChange={event => setPrivacyReviewed(event.target.checked)}/> Privacy and disclosure review completed</label>
-          <label><input type="checkbox" checked={compatibilityConfirmed} onChange={event => setCompatibilityConfirmed(event.target.checked)}/> Spatial and temporal compatibility confirmed</label>
+          <label><input type="checkbox" checked={qualityGatePassed} onChange={event => { invalidateCalculation(); setQualityGatePassed(event.target.checked); }}/> Source quality checks passed</label>
+          <label><input type="checkbox" checked={privacyReviewed} onChange={event => { invalidateCalculation(); setPrivacyReviewed(event.target.checked); }}/> Privacy and disclosure review completed</label>
+          <label><input type="checkbox" checked={compatibilityConfirmed} onChange={event => { invalidateCalculation(); setCompatibilityConfirmed(event.target.checked); }}/> Spatial and temporal compatibility confirmed</label>
         </div>
       </section>
       <div className="equity-submit"><button type="submit" disabled={loading}>{loading ? "Calculating…" : "Calculate provisional metric"}</button></div>
