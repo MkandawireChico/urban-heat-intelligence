@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent, ReactNode, RefObject } from "react";
 import BoundaryMap from "./BoundaryMap";
 
 
@@ -470,7 +470,7 @@ function WorkspacePage({ path }: { path: string }) {
       ) : path === "/heat-exposure" ? <SpatialIndicatorsWorkbench mode="heat"/> : path === "/population" ? <PopulationIndicatorsWorkbench/> : path === "/wards" ? <WardProfiles/> : <section className="panel empty-state-panel"><div className="large-empty-icon"><Icon size={25}/></div><h2>Analysis will be available after data validation</h2><p>This workspace is awaiting validated source data.</p><div className="empty-state-checks"><span><Check size={14}/> Source provenance</span><span><Check size={14}/> Quality checks</span><span><Check size={14}/> Reproducible processing</span></div></section>}
   </div>;
 }
-function Sidebar({ open, onClose, closeButtonRef }: { open: boolean; onClose: () => void; closeButtonRef: React.RefObject<HTMLButtonElement> }) {
+function Sidebar({ open, onClose, closeButtonRef }: { open: boolean; onClose: () => void; closeButtonRef: RefObject<HTMLButtonElement> }) {
   const groups = ["WORKSPACE", "PLANNING", "GOVERNANCE", "ADMINISTRATION"];
   const { isPlatformAdmin } = useAuth();
   return <>
