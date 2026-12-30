@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, ClipboardCheck } from "lucide-react";
 
@@ -106,11 +106,20 @@ export default function UnifiedDataQualityWorkbench() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const requestInFlight = useRef(false);
+  const requestController = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    requestController.current?.abort();
+    requestController.current = null;
+    requestInFlight.current = false;
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (requestInFlight.current) return;
     requestInFlight.current = true;
+    const controller = new AbortController();
+    requestController.current = controller;
     setError("");
     setReport(null);
     let payload: unknown;
@@ -126,7 +135,8 @@ export default function UnifiedDataQualityWorkbench() {
       const response = await fetch(`${API_BASE}/api/v1/data-quality/compile`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: controller.signal,
       });
       const result = await response.json() as unknown;
       if (!response.ok) {
@@ -137,10 +147,11 @@ export default function UnifiedDataQualityWorkbench() {
       }
       setReport(validateUnifiedReport(result));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Assessment service unavailable.");
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Assessment service unavailable.");
     } finally {
+      if (requestController.current === controller) requestController.current = null;
       requestInFlight.current = false;
-      setBusy(false);
+      if (!controller.signal.aborted) setBusy(false);
     }
   }
 

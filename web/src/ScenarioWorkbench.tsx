@@ -256,32 +256,46 @@ export default function ScenarioWorkbench() {
   const [decisionRegisterError, setDecisionRegisterError] = useState("");
   const [decisionRegisterLoading, setDecisionRegisterLoading] = useState(false);
   const decisionRegisterRequestId = useRef(0);
+  const decisionRegisterController = useRef<AbortController | null>(null);
   const scenarioRequestId = useRef(0);
+  const scenarioController = useRef<AbortController | null>(null);
   const attachInFlight = useRef(false);
   const [selectedDecisionId, setSelectedDecisionId] = useState("");
   const [attaching, setAttaching] = useState(false);
   const [attachMessage, setAttachMessage] = useState("");
 
   async function loadDecisionRecords() {
+    decisionRegisterController.current?.abort();
+    const controller = new AbortController();
+    decisionRegisterController.current = controller;
     const requestId = ++decisionRegisterRequestId.current;
     setDecisionRegisterLoading(true);
     setDecisionRegisterError("");
     try {
-      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions`, { signal: controller.signal });
       if (!response.ok) throw new Error("Decision register unavailable. Retry after the API recovers.");
       const body = await response.json() as unknown;
       const loadedRecords = validateDecisionRegister(body);
       if (requestId === decisionRegisterRequestId.current) setDecisionRecords(loadedRecords);
     } catch (caught) {
-      if (requestId === decisionRegisterRequestId.current) {
+      if (!controller.signal.aborted && requestId === decisionRegisterRequestId.current) {
         setDecisionRegisterError(caught instanceof Error ? caught.message : "Unable to load decision records.");
       }
     } finally {
+      if (decisionRegisterController.current === controller) decisionRegisterController.current = null;
       if (requestId === decisionRegisterRequestId.current) setDecisionRegisterLoading(false);
     }
   }
 
-  useEffect(() => { void loadDecisionRecords(); }, []);
+  useEffect(() => {
+    void loadDecisionRecords();
+    return () => {
+      decisionRegisterRequestId.current += 1;
+      scenarioRequestId.current += 1;
+      decisionRegisterController.current?.abort();
+      scenarioController.current?.abort();
+    };
+  }, []);
 
   const attachableDecisions = decisionRecords.filter(item =>
     ["proposed", "evidence_review", "on_hold", "reviewed"].includes(item.record.status)
@@ -310,6 +324,9 @@ export default function ScenarioWorkbench() {
 
   async function runScenario(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    scenarioController.current?.abort();
+    const controller = new AbortController();
+    scenarioController.current = controller;
     const requestId = ++scenarioRequestId.current;
     setLoading(true); setError(""); setResult(null); setRequestSnapshot(null);
     try {
@@ -369,6 +386,7 @@ export default function ScenarioWorkbench() {
       };
       const response = await authenticatedFetch(`${API_BASE}/api/v1/scenarios/rank-sensitivity`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        signal: controller.signal,
       });
       const body = await response.json() as unknown;
       if (!response.ok) {
@@ -399,10 +417,11 @@ export default function ScenarioWorkbench() {
         setAttachMessage("");
       }
     } catch (caught) {
-      if (requestId === scenarioRequestId.current) {
+      if (!controller.signal.aborted && requestId === scenarioRequestId.current) {
         setError(caught instanceof Error ? caught.message : "Unable to run this scenario.");
       }
     } finally {
+      if (scenarioController.current === controller) scenarioController.current = null;
       if (requestId === scenarioRequestId.current) setLoading(false);
     }
   }
