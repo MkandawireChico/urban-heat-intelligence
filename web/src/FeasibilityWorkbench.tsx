@@ -96,7 +96,7 @@ export default function FeasibilityWorkbench() {
     </div>
     <label className="feasibility-editor-label" htmlFor="feasibility-manifest"><FileText size={15}/> Assessment manifest (JSON)</label>
     <textarea id="feasibility-manifest" className="feasibility-editor" value={manifest} onChange={event => setManifest(event.target.value)} spellCheck={false}/>
-    <div className="feasibility-actions"><button className="button button--primary" onClick={assess} disabled={loading}>{loading ? "Assessing…" : "Assess feasibility"}</button><button className="button button--secondary" onClick={() => {setManifest(JSON.stringify(template, null, 2));setAssessment(null);setError("");}}>Reset template</button></div>
+    <div className="feasibility-actions"><button type="button" className="button button--primary" onClick={assess} disabled={loading}>{loading ? "Assessing…" : "Assess feasibility"}</button><button type="button" className="button button--secondary" onClick={() => {setManifest(JSON.stringify(template, null, 2));setAssessment(null);setError("");}}>Reset template</button></div>
     {error && <div className="feasibility-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {assessment && <div className="feasibility-result" role="region" aria-label="Feasibility assessment result" aria-live="polite">
       <div className="feasibility-result-top"><div><span className="feasibility-eyebrow">ASSESSMENT RESULT</span><h3>{assessment.assessment_id}</h3></div><span className={`feasibility-status feasibility-status--${assessment.status}`}>{assessment.status.replaceAll("_", " ")}</span></div>

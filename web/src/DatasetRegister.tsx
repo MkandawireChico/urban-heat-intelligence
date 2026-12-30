@@ -136,7 +136,7 @@ export default function DatasetRegister() {
   return <section className="panel data-table-panel" aria-busy={loading}>
     <div className="dataset-register-heading">
       <div><h2>Source register</h2><p>Provenance, intended use, limitations and acquisition status.</p></div>
-      <div className="dataset-heading-actions"><span className="dataset-total"><Database size={14}/>{records.length} registered</span><button className="dataset-export-button" onClick={exportRegister} disabled={loading || failed || filtered.length === 0}><Download size={14}/> Export filtered CSV</button></div>
+      <div className="dataset-heading-actions"><span className="dataset-total"><Database size={14}/>{records.length} registered</span><button type="button" className="dataset-export-button" onClick={exportRegister} disabled={loading || failed || filtered.length === 0}><Download size={14}/> Export filtered CSV</button></div>
     </div>
     {!loading && !failed && <div className="dataset-status-summary">
       <span><strong>{counts.verified}</strong> verified</span>
