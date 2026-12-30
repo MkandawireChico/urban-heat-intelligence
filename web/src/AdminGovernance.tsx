@@ -91,7 +91,24 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
     finally { if (requestId === loadRequestId.current) setBusy(false); }
   }, [authHeaders, session?.access_token, isPlatformAdmin]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!session?.access_token || !isPlatformAdmin) {
+      loadRequestId.current += 1;
+      setRecoveryRows([]);
+      setSuccessionRows([]);
+      setIssuedToken("");
+      setIssuedEmail("");
+      setBusy(false);
+      setWorking("");
+      return;
+    }
+    void load();
+    return () => {
+      // Invalidate any response started under the previous administrator
+      // session before a new identity or privilege level is rendered.
+      loadRequestId.current += 1;
+    };
+  }, [load, session?.access_token, isPlatformAdmin]);
 
   async function issueRecovery(event: FormEvent) {
     event.preventDefault();
