@@ -96,6 +96,7 @@ export default function AdminMfaControls() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     if (!isPlatformAdmin || !session?.access_token) {
       setStatus(null);
       setStatusError("");
@@ -106,6 +107,7 @@ export default function AdminMfaControls() {
       try {
         const response = await fetch(`${API_BASE}/api/v1/admin/mfa/status`, {
           headers: { Authorization: `Bearer ${session.access_token}` },
+          signal: controller.signal,
         });
         const body = await response.json().catch(() => ({})) as Record<string, unknown>;
         if (!response.ok) {
@@ -122,7 +124,7 @@ export default function AdminMfaControls() {
         if (active) setStatusLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [isPlatformAdmin, session?.access_token]);
 
   useEffect(() => {

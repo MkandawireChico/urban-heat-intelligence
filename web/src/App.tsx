@@ -178,10 +178,11 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
   const [retryKey, setRetryKey] = useState(0);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setFailed(false);
     setError("");
     setPayload(null);
-    fetch(`${API_BASE}/api/v1/data-readiness`)
+    fetch(`${API_BASE}/api/v1/data-readiness`, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error("Readiness request failed");
         return response.json() as Promise<unknown>;
@@ -193,7 +194,7 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
           setError("The source register is temporarily unavailable. Please try again.");
         }
       });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
   if (failed) return <div className="api-empty" role="alert"><AlertCircle size={16}/><div><strong>Source data could not be loaded</strong><span>{error || "Please try again in a moment."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Try again</button></div></div>;
   if (!payload) return <div className="api-loading" role="status" aria-live="polite"><span className="loading-dot"/> Loading source register…</div>;
@@ -310,10 +311,11 @@ function Dashboard() {
   const [retryKey, setRetryKey] = useState(0);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setScreeningLoading(true);
     setScreeningError("");
     setScreening(null);
-    fetch(`${API_BASE}/api/v1/analytical-screening`)
+    fetch(`${API_BASE}/api/v1/analytical-screening`, { signal: controller.signal })
       .then(response => {
         if (response.status === 503) {
           throw new Error("No compiled screening report is published. Citywide Landsat coverage has not met the spatial-support requirement, so heat indicators remain withheld.");
@@ -326,13 +328,14 @@ function Dashboard() {
         if (active) setScreeningError(error instanceof Error ? error.message : "The screening report is unavailable.");
       })
       .finally(() => { if (active) setScreeningLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setIntegratedLoading(true);
     setIntegratedPopulationAreas(null);
-    fetch(`${API_BASE}/api/v1/integrated-dataset`)
+    fetch(`${API_BASE}/api/v1/integrated-dataset`, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error("Integrated contextual data is unavailable.");
         return response.json() as Promise<unknown>;
@@ -376,13 +379,14 @@ function Dashboard() {
       })
       .catch(() => { if (active) setIntegratedPopulationAreas(null); })
       .finally(() => { if (active) setIntegratedLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setSentinel3Loading(true);
     setSentinel3LSTAreas(null);
-    fetch("/data/sentinel3_slstr_lst_2025_planning_areas.json")
+    fetch("/data/sentinel3_slstr_lst_2025_planning_areas.json", { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error("Sentinel-3 evidence is unavailable.");
         return response.json() as Promise<unknown>;
@@ -396,7 +400,7 @@ function Dashboard() {
       })
       .catch(() => { if (active) setSentinel3LSTAreas(null); })
       .finally(() => { if (active) setSentinel3Loading(false); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
   const areasWithPopulation = screening
     ? screening.records.filter(record =>
