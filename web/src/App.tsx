@@ -83,18 +83,18 @@ const navItems: NavItem[] = [
   { label: "Dataset storage", path: "/admin/datasets", icon: Database, group: "ADMINISTRATION" },
 ];
 const pageCopy: Record<string, { eyebrow: string; title: string; description: string; icon: typeof Activity }> = {
-  "/integrated-indicators": { eyebrow: "INTEGRATED EVIDENCE", title: "Integrated indicators", description: "Explore the 26-area registry, source coverage and review-gated indicator values.", icon: BarChart3 },
-  "/heat-exposure": { eyebrow: "SPATIAL ANALYSIS", title: "Heat & exposure", description: "The five-scene Landsat audit found only 0.138% post-QA support across the study grid. Valid thermal pixels coincide with valid emissivity support, and the selected scenes remain withheld. Sentinel-3 at about 1 km remains broad, review-required context.", icon: ThermometerSun },
+  "/integrated-indicators": { eyebrow: "INTEGRATED EVIDENCE", title: "Integrated indicators", description: "Review available indicators for 26 planning areas, including source coverage and review status.", icon: BarChart3 },
+  "/heat-exposure": { eyebrow: "SPATIAL ANALYSIS", title: "Heat & exposure", description: "The Landsat assessment found valid pixels across 0.138% of the study grid after quality checks, so citywide results are withheld. Sentinel-3 observations at about 1 km provide broader context and still require review.", icon: ThermometerSun },
   "/population": { eyebrow: "DEMOGRAPHICS", title: "Population analysis", description: "Review modelled population estimates, pixel support and provisional planning-area summaries.", icon: Users },
   "/wards": { eyebrow: "LOCAL CONTEXT", title: "Planning-area profiles", description: "Browse provisional source polygons and available contextual indicators with their coverage and review limitations.", icon: Map },
-  "/adaptation": { eyebrow: "INTERVENTION PLANNING", title: "Adaptation options", description: "Compare locally feasible measures using transparent implementation and lifecycle criteria.", icon: Leaf },
-  "/scenarios": { eyebrow: "DECISION SUPPORT", title: "Scenario analysis", description: "Compare intervention portfolios under budget, feasibility and uncertainty constraints.", icon: SlidersHorizontal },
-  "/equity": { eyebrow: "DISTRIBUTIONAL IMPACT", title: "Equity assessment", description: "Examine how potential benefits, costs and implementation burdens are distributed.", icon: BarChart3 },
-  "/evidence": { eyebrow: "RESEARCH GOVERNANCE", title: "Evidence library", description: "Keep source material, analytical decisions and evidence limitations traceable.", icon: BookOpen },
-  "/decisions": { eyebrow: "DECISION GOVERNANCE", title: "Decision register", description: "Record planning questions, assumptions, review conditions and decision history.", icon: FileCheck2 },
-  "/monitoring": { eyebrow: "IMPLEMENTATION ACCOUNTABILITY", title: "Intervention monitoring", description: "Track site-level indicators, baselines, targets and verified observations without overstating impact.", icon: Activity },
-  "/data": { eyebrow: "DATA GOVERNANCE", title: "Data sources", description: "Track source coverage, provenance, quality checks and processing status.", icon: Database },
-  "/methodology": { eyebrow: "TRANSPARENCY", title: "Methodology", description: "Understand indicator definitions, scoring rules, assumptions and validation requirements.", icon: ClipboardList },
+  "/adaptation": { eyebrow: "INTERVENTION PLANNING", title: "Adaptation options", description: "Compare adaptation measures against local delivery requirements, lifecycle costs and maintenance needs.", icon: Leaf },
+  "/scenarios": { eyebrow: "DECISION SUPPORT", title: "Scenario analysis", description: "Test whether proposed intervention portfolios fit budget, feasibility and uncertainty limits.", icon: SlidersHorizontal },
+  "/equity": { eyebrow: "DISTRIBUTIONAL IMPACT", title: "Equity assessment", description: "Review how potential benefits, costs and delivery responsibilities are distributed.", icon: BarChart3 },
+  "/evidence": { eyebrow: "RESEARCH GOVERNANCE", title: "Evidence library", description: "Find source files, analysis decisions and notes on evidence limitations.", icon: BookOpen },
+  "/decisions": { eyebrow: "DECISION GOVERNANCE", title: "Decision register", description: "Record planning questions, assumptions, review conditions and decisions.", icon: FileCheck2 },
+  "/monitoring": { eyebrow: "IMPLEMENTATION ACCOUNTABILITY", title: "Intervention monitoring", description: "Record site indicators, baselines, targets and observations. Distinguish verified observations from reported results.", icon: Activity },
+  "/data": { eyebrow: "DATA GOVERNANCE", title: "Data sources", description: "Review source coverage, acquisition history, quality checks and processing status.", icon: Database },
+  "/methodology": { eyebrow: "TRANSPARENCY", title: "Methodology", description: "Read indicator definitions, scoring rules, assumptions and validation requirements.", icon: ClipboardList },
 };
 
 function StatusPill({ status, children }: { status: "pending" | "provisional" | "available" | "warning"; children: ReactNode }) {
