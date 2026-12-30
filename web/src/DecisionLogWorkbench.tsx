@@ -265,6 +265,7 @@ export default function DecisionLogWorkbench() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const createInFlight = useRef(false);
   const [recordSearch, setRecordSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
@@ -436,6 +437,8 @@ export default function DecisionLogWorkbench() {
 
   async function createRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (createInFlight.current) return;
+    createInFlight.current = true;
     setSaving(true);
     setError("");
     try {
@@ -459,6 +462,7 @@ export default function DecisionLogWorkbench() {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to create decision record.");
     } finally {
+      createInFlight.current = false;
       setSaving(false);
     }
   }
