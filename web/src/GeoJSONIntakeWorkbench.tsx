@@ -230,7 +230,7 @@ export default function GeoJSONIntakeWorkbench() {
 
   return <section className="panel geojson-intake-workbench" aria-busy={busy || authLoading || inventoryLoading}>
     <div className="quality-heading">
-      <div><span className="quality-eyebrow">FILE-AWARE DATA INTAKE</span><h2>Upload spatial boundary</h2><p>Upload a Polygon or MultiPolygon GeoJSON. The server inspects the file bytes and stores an immutable copy with its checksum and source declaration.</p></div>
+      <div><span className="quality-eyebrow">SPATIAL FILE INTAKE</span><h2>Upload spatial boundary</h2><p>Upload a Polygon or MultiPolygon GeoJSON file. The server checks its contents and stores the original file with its checksum and source details.</p></div>
       <div className="quality-heading-icon"><FileUp size={19}/></div>
     </div>
     <div className="quality-caveat"><ShieldAlert size={17}/><span>Upload does not establish legal authority, source authenticity, topology or fitness for analysis. Every accepted file stays pending independent review. The catalogue is not promoted automatically.</span></div>

@@ -887,7 +887,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
 
   return <section className="observation-review-workbench">
     <div className="monitoring-section-title">
-      <div><span className="quality-eyebrow">FIELD DATA GOVERNANCE</span><h3>Observation verification</h3>
+      <div><span className="quality-eyebrow">FIELD OBSERVATION REVIEW</span><h3>Observation verification</h3>
         <p>Review each saved measurement against its cited source. Every decision appends a new, traceable plan version.</p></div>
       <button type="button" className="monitoring-review-refresh" onClick={() => { setError(""); void refresh().catch(reason => setError(reason instanceof Error ? reason.message : "Refresh failed.")); }}><RefreshCw size={14}/> Refresh</button>
     </div>
@@ -913,7 +913,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
     {error && <div className="quality-error" role="alert"><AlertCircle size={15}/>{error}<button type="button" onClick={() => setRecordsRetry(value => value + 1)}>Retry monitoring records</button></div>}
     <section className="evidence-integrity-dashboard" aria-label="Evidence integrity summary">
       <div className="evidence-integrity-title">
-        <div><strong>Evidence integrity and coverage</strong><span>File integrity and observation review are reported separately.</span></div><button type="button" onClick={() => setIntegrityRetry(value => value + 1)}>Refresh integrity report</button>
+        <div><strong>Attachment integrity and coverage</strong><span>File checksums and observation review results are reported separately.</span></div><button type="button" onClick={() => setIntegrityRetry(value => value + 1)}>Refresh integrity report</button>
         <span className="observation-evidence-unverified">Screening report · review required</span>
       </div>
       {integrityError && <div className="quality-error" role="alert">{integrityError} <button type="button" onClick={() => setIntegrityRetry(value => value + 1)}>Retry</button></div>}

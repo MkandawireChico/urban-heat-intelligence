@@ -317,7 +317,7 @@ export default function DataArtifactIntakeWorkbench() {
 
   return <section className="panel geojson-intake-workbench" aria-busy={busy || reviewBusy}>
     <div className="quality-heading">
-      <div><span className="quality-eyebrow">FILE-AWARE DATA INTAKE</span><h2>Upload raster and tabular data</h2><p>Register CSV tables and GeoTIFF candidates with source version, SHA-256 and a persisted review record.</p></div>
+      <div><span className="quality-eyebrow">RASTER AND TABLE INTAKE</span><h2>Upload raster and tabular data</h2><p>Upload CSV tables and GeoTIFF files with their source version, SHA-256 checksum and review record.</p></div>
       <div className="quality-heading-actions">
         <button type="button" className="button button--secondary" onClick={() => setRefresh(value => value + 1)} disabled={inventoryLoading || authLoading || !session}><RefreshCw size={14}/>{inventoryLoading ? "Refreshing…" : "Refresh inventory"}</button>
         <div className="quality-heading-icon"><FileUp size={19}/></div>
@@ -340,7 +340,7 @@ export default function DataArtifactIntakeWorkbench() {
         <label className="quality-field-wide">Source URL<input name="source_url" type="url" required placeholder="https://..."/></label>
         <label className="quality-field-wide">Intended use<input name="intended_use" required maxLength={500}/></label>
       </div></div>
-      {profile !== "generic" && <div className="quality-form-section"><h3>Dataset-specific declarations</h3><p>Enter metadata from the source documentation or original sidecar. Record the values supplied by the source documentation or original sidecar.</p><div className="quality-fields">
+      {profile !== "generic" && <div className="quality-form-section"><h3>Dataset-specific declarations</h3><p>Enter the metadata reported in the source documentation or original sidecar.</p><div className="quality-fields">
         {(profile.startsWith("worldpop_")) && <><label>Source product<input name="source_product" defaultValue="WorldPop Global2 R2025A"/></label><label>Data year<input name="data_year" inputMode="numeric" placeholder="2025"/></label></>}
         {profile === "worldpop_population_raster" && <><label>Spatial resolution<select name="spatial_resolution" defaultValue=""><option value="">Select resolution</option><option value="100m">100 m</option><option value="1km">1 km</option></select></label><label>Raster variable<input name="raster_variable" defaultValue="population"/></label><label>Units<input name="units" defaultValue="people_per_cell"/></label><label>NoData value<input name="nodata_value" placeholder="-99999"/></label><label className="quality-field-wide">Source boundary SHA-256<input name="boundary_sha256" placeholder="64 hexadecimal characters"/></label></>}
         {profile === "worldpop_population_table" && <label>Population type<input name="population_type" placeholder="Total population, age/sex layer, etc."/></label>}

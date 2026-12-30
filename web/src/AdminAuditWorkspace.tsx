@@ -122,7 +122,7 @@ export default function AdminAuditWorkspace() {
   if (!isPlatformAdmin) return <section className="reviewer-admin panel"><AlertCircle size={22}/><h2>Administrator access required</h2><p>This workspace requires the platform_admin role and verified MFA.</p></section>;
 
   return <section className="admin-audit" aria-busy={busy}>
-    <header className="reviewer-admin-heading"><div><span className="section-eyebrow">SECURITY & ACCOUNTABILITY</span><h1>Administrator audit workspace</h1><p>Review durable governance events and inspect integrity evidence.</p></div><button type="button" onClick={() => void load(cursor)} disabled={busy}><RefreshCw size={15}/> Refresh</button></header>
+    <header className="reviewer-admin-heading"><div><span className="section-eyebrow">SECURITY & ACCOUNTABILITY</span><h1>Administrator audit log</h1><p>Review administrator actions, affected accounts and audit-chain verification.</p></div><button type="button" onClick={() => void load(cursor)} disabled={busy}><RefreshCw size={15}/> Refresh</button></header>
     {error && <div className="reviewer-admin-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {notice && <div className={page?.verified ? "reviewer-admin-notice" : "reviewer-admin-error"} role="status"><AlertCircle size={16}/>{notice}</div>}
     <div className="admin-audit-summary" aria-live="polite">

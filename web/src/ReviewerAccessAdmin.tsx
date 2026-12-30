@@ -182,7 +182,7 @@ export default function ReviewerAccessAdmin() {
 
   if (!isPlatformAdmin) return <section className="reviewer-admin panel">
     <AlertCircle size={22}/><h2>Administrator access required</h2>
-    <p>This workspace section requires the platform_admin role in trusted Supabase app metadata.</p>
+    <p>This page requires the platform_admin role in trusted Supabase app metadata.</p>
   </section>;
 
   return <section className="reviewer-admin" aria-busy={busy || Boolean(saving) || Boolean(stateAction)}>

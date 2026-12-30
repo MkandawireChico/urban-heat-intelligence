@@ -221,7 +221,7 @@ export default function InvitationAdmin() {
     }
   }
 
-  if (!isPlatformAdmin) return <section className="reviewer-admin panel"><AlertCircle size={22}/><h2>Administrator access required</h2><p>This workspace section requires the platform_admin role.</p></section>;
+  if (!isPlatformAdmin) return <section className="reviewer-admin panel"><AlertCircle size={22}/><h2>Administrator access required</h2><p>This page requires the platform_admin role.</p></section>;
 
   return <section className="reviewer-admin invitation-admin" aria-busy={busy || creating || Boolean(actionId)}>
     <div className="reviewer-admin-heading">

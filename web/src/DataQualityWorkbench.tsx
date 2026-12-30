@@ -144,7 +144,7 @@ export default function DataQualityWorkbench() {
     }
   }
   return <><section className="panel quality-workbench" aria-busy={busy}>
-    <div className="quality-heading"><div><span className="quality-eyebrow">DATA GOVERNANCE WORKFLOW</span><h2>Metadata assessment</h2><p>Record file identity and validation summaries for a quality screening report.</p></div><div className="quality-heading-icon"><ClipboardCheck size={19}/></div></div>
+    <div className="quality-heading"><div><span className="quality-eyebrow">DATA QUALITY REVIEW</span><h2>Metadata assessment</h2><p>Enter file details and results from completed validation checks.</p></div><div className="quality-heading-icon"><ClipboardCheck size={19}/></div></div>
     <form className="quality-form" onSubmit={submit} aria-busy={busy}><fieldset disabled={busy} className="quality-form-fields">
       <div className="quality-form-section"><h3>File identity and provenance</h3><div className="quality-fields">
         <label>Dataset ID<input name="dataset_id" required maxLength={120} placeholder="e.g. worldpop-population"/></label>
