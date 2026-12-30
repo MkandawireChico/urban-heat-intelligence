@@ -14,7 +14,7 @@ function AccessFrame({ title, description, children }: { title: string; descript
     <h1>{title}</h1>
     <p>{description}</p>
     {children}
-    <Link to="/" className="auth-recovery-link">Return to the public workspace</Link>
+    <Link to="/" className="auth-recovery-link">Return to the project overview</Link>
   </section>;
 }
 
@@ -148,8 +148,8 @@ export function AcceptInvitationPage() {
 
   if (loading) return <AccessFrame title="Checking invitation" description="Verifying your invitation session…"><p>Please wait.</p></AccessFrame>;
   if (!token) return <AccessFrame title="Invitation link is incomplete" description="The invitation token is missing. Ask the administrator to issue a new invitation." />;
-  if (complete) return <AccessFrame title="Account setup complete" description="Your account is ready and the invited permissions are active. You may now use your email and password to sign in."><Link className="button button--secondary" to="/">Open workspace</Link></AccessFrame>;
-  if (session) return <AccessFrame title="Accept your invitation" description={"Confirm the invitation for " + (session.user.email ?? "your account") + " to activate the assigned workspace permissions."}>
+  if (complete) return <AccessFrame title="Account setup complete" description="Your account is ready. The permissions assigned with your invitation are active. Sign in with your email and password."><Link className="button button--secondary" to="/">Open project</Link></AccessFrame>;
+  if (session) return <AccessFrame title="Accept your invitation" description={"Confirm the project invitation for " + (session.user.email ?? "your account") + " to activate the permissions assigned by the administrator."}>
     {error && <p className="auth-inline-error" role="alert">{error}</p>}
     <button className="auth-button" type="button" onClick={() => void acceptInvitation()} disabled={busy}>{busy ? "Activating access…" : "Accept invitation"}</button>
   </AccessFrame>;

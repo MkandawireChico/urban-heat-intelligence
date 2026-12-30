@@ -670,7 +670,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       <div className="map-empty-content">
         <div className="map-empty-icon"><MapIcon size={24}/></div>
         <h3>{boundaryLoading ? "Loading Blantyre spatial data" : failed ? "Spatial service unavailable" : boundary?.status === "invalid" ? "Boundary validation failed" : "Boundary data not published"}</h3>
-        <p>{boundaryLoading ? "Checking boundary metadata and validating the source geometry." : failed ? "We could not connect to the spatial data service. Try again shortly." : boundary?.validation_note ?? "Boundary files are being prepared for this workspace."}</p>
+        <p>{boundaryLoading ? "Checking boundary metadata and validating the source geometry." : failed ? "We could not connect to the spatial data service. Try again shortly." : boundary?.validation_note ?? "The study boundary has not been published."}</p>
         {boundary && <p className="boundary-source-note">Source: {boundary.source_name} · {boundary.licence}</p>}
         {boundary?.status === "invalid" && <div className="boundary-warning"><AlertCircle size={14}/> The boundary file must pass structural validation before rendering.</div>}
         <button type="button" className="button button--secondary" disabled={boundaryLoading} aria-busy={boundaryLoading} onClick={() => setRetryKey(current => current + 1)}>{boundaryLoading ? "Loading spatial services…" : "Retry spatial services"}</button>

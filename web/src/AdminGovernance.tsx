@@ -222,7 +222,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
 
   return <section className="admin-governance" aria-busy={busy || !!working}>
     {!recoveryOnly && <>
-    <header className="reviewer-admin-heading"><div><span className="section-eyebrow">IDENTITY GOVERNANCE</span><h1>Recovery & administrator succession</h1><p>Manage verified account recovery and two-person platform administrator transfers.</p></div>{isPlatformAdmin && <button type="button" onClick={() => void load()} disabled={busy}><RefreshCw size={15}/> Refresh</button>}</header>
+    <header className="reviewer-admin-heading"><div><span className="section-eyebrow">ADMINISTRATOR CONTROLS</span><h1>Recovery & administrator succession</h1><p>Manage verified account recovery and two-person platform administrator transfers.</p></div>{isPlatformAdmin && <button type="button" onClick={() => void load()} disabled={busy}><RefreshCw size={15}/> Refresh</button>}</header>
     <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Every privileged action requires a current platform administrator session with verified MFA. Recovery tokens are single-use and never appear in request history.</span></div>
     </>}
     {error && <div className="reviewer-admin-error" role="alert" aria-live="assertive"><AlertCircle size={16}/>{error}</div>}
@@ -249,7 +249,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
         </form>
       </div>
 
-      <section className="admin-governance-section"><div className="section-heading"><div><h2>Succession requests</h2><p>Latest 100 requests. Approval and completion use the stored version.</p></div></div>
+      <section className="admin-governance-section"><div className="section-heading"><div><h2>Succession requests</h2><p>Showing the latest 100 requests. Approval and completion apply to the displayed record version.</p></div></div>
         {busy && <p role="status" aria-live="polite">Loading governance records…</p>}
         {!busy && successionRows.length === 0 && <p className="admin-governance-empty">No succession requests recorded.</p>}
         <div className="admin-governance-list">{successionRows.map(row => {
@@ -272,7 +272,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
         })}</div>
       </section>
 
-      <section className="admin-governance-section"><div className="section-heading"><div><h2>Recovery requests</h2><p>Latest 100 records. Token digests and raw tokens are excluded.</p></div></div>
+      <section className="admin-governance-section"><div className="section-heading"><div><h2>Recovery requests</h2><p>Showing the latest 100 records. Token digests and raw tokens are not displayed.</p></div></div>
         {busy && <p role="status" aria-live="polite">Loading recovery records…</p>}
         {!busy && recoveryRows.length === 0 && <p className="admin-governance-empty">No recovery requests recorded.</p>}
         <div className="admin-governance-list">{recoveryRows.map(row => <article className="admin-governance-record" key={row.recovery_id}>
