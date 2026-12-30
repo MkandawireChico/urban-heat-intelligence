@@ -51,7 +51,7 @@ function errorMessage(reason: unknown, fallback: string): string {
 export default function AdminMfaControls() {
   const { session, isPlatformAdmin } = useAuth();
   const [status, setStatus] = useState<AdminMfaStatus | null>(null);
-  const [statusLoading, setStatusLoading] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(Boolean(isPlatformAdmin && session?.access_token));
   const [statusError, setStatusError] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [mode, setMode] = useState<SetupMode>("idle");

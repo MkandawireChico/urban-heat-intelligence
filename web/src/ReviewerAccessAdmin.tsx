@@ -33,16 +33,21 @@ export default function ReviewerAccessAdmin() {
   const [notice, setNotice] = useState("");
   const [audit, setAudit] = useState<{ verified: boolean; event_count: number; events: RoleAuditEvent[] } | null>(null);
   const loadRequest = useRef(0);
+  const loadController = useRef<AbortController | null>(null);
   const mutationInFlight = useRef(false);
 
   const load = useCallback(async () => {
     if (!session?.access_token || !isPlatformAdmin) return;
+    loadController.current?.abort();
+    const controller = new AbortController();
+    loadController.current = controller;
     const requestId = ++loadRequest.current;
     setBusy(true);
     setError("");
     try {
       const response = await fetch(API_BASE + `/api/v1/admin/accounts?page=${page}&per_page=${perPage}`, {
         headers: { Authorization: "Bearer " + session.access_token },
+        signal: controller.signal,
       });
       if (!response.ok) throw new Error((await response.text()) || "Unable to load accounts.");
       const payload = await response.json();
@@ -67,7 +72,7 @@ export default function ReviewerAccessAdmin() {
       }
       const pageInfo = payload.pagination ?? payload;
       if (!Number.isInteger(pageInfo.page) || !Number.isInteger(pageInfo.per_page) || !Number.isInteger(pageInfo.returned) || typeof pageInfo.has_more !== "boolean" || !(pageInfo.next_page === null || Number.isInteger(pageInfo.next_page)) || !(pageInfo.previous_page === null || Number.isInteger(pageInfo.previous_page))) throw new Error("Administrator directory returned invalid pagination metadata.");
-      const auditResponse = await fetch(API_BASE + "/api/v1/admin/reviewer-role-audit", { headers: { Authorization: "Bearer " + session.access_token } });
+      const auditResponse = await fetch(API_BASE + "/api/v1/admin/reviewer-role-audit", { headers: { Authorization: "Bearer " + session.access_token }, signal: controller.signal });
       if (!auditResponse.ok) throw new Error((await auditResponse.text()) || "Unable to verify role-change audit history.");
       const auditPayload = await auditResponse.json();
       if (
@@ -92,7 +97,7 @@ export default function ReviewerAccessAdmin() {
         setAudit(auditPayload);
       }
     } catch (reason) {
-      if (requestId === loadRequest.current) {
+      if (requestId === loadRequest.current && !controller.signal.aborted) {
         setAccounts([]);
         setAudit(null);
         setError(reason instanceof Error ? reason.message : "Unable to load accounts.");
@@ -102,7 +107,14 @@ export default function ReviewerAccessAdmin() {
     }
   }, [session?.access_token, isPlatformAdmin, page]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => {
+      loadRequest.current += 1;
+      loadController.current?.abort();
+      loadController.current = null;
+    };
+  }, [load]);
 
   const filtered = useMemo(() => accounts.filter(account =>
     (account.email ?? "").toLowerCase().includes(search.toLowerCase()) ||
