@@ -300,6 +300,41 @@ function validateDashboardScreening(value: unknown): DashboardScreening {
   return payload as unknown as DashboardScreening;
 }
 
+function validateSentinel3AreaCount(value: unknown): number {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Sentinel-3 evidence envelope is invalid.");
+  }
+  const payload = value as Record<string, unknown>;
+  if (
+    payload.record_type !== "sentinel3_slstr_lst_planning_area_screening" ||
+    payload.status !== "review_required" ||
+    !Number.isInteger(payload.observation_count) ||
+    !Array.isArray(payload.observations) ||
+    payload.observations.length !== payload.observation_count ||
+    !Array.isArray(payload.planning_area_summary) ||
+    payload.planning_area_summary.length !== 26
+  ) throw new Error("Sentinel-3 evidence metadata or area count failed validation.");
+
+  const identifiers = new Set<string>();
+  for (const [index, item] of payload.planning_area_summary.entries()) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) {
+      throw new Error(`Sentinel-3 planning area ${index + 1} is invalid.`);
+    }
+    const area = item as Record<string, unknown>;
+    if (
+      typeof area.ID_ !== "string" || !area.ID_.trim() || identifiers.has(area.ID_) ||
+      typeof area.area_name !== "string" || !area.area_name.trim() ||
+      typeof area.mean_of_scene_means_c !== "number" || !Number.isFinite(area.mean_of_scene_means_c) ||
+      typeof area.median_of_scene_means_c !== "number" || !Number.isFinite(area.median_of_scene_means_c) ||
+      !Number.isInteger(area.valid_pixel_observations) || (area.valid_pixel_observations as number) < 0 ||
+      !Number.isInteger(area.valid_scene_count) || (area.valid_scene_count as number) < 0 ||
+      area.status !== "review_required"
+    ) throw new Error(`Sentinel-3 planning area ${index + 1} has incomplete or invalid summary fields.`);
+    identifiers.add(area.ID_);
+  }
+  return identifiers.size;
+}
+
 function Dashboard() {
   const [screening, setScreening] = useState<DashboardScreening | null>(null);
   const [screeningError, setScreeningError] = useState("");
@@ -392,10 +427,7 @@ function Dashboard() {
         return response.json() as Promise<unknown>;
       })
       .then(value => {
-        if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Sentinel-3 evidence envelope is invalid.");
-        const payload = value as Record<string, unknown>;
-        if (payload.record_type !== "sentinel3_slstr_lst_planning_area_screening" || payload.status !== "review_required" || !Array.isArray(payload.planning_area_summary) || payload.planning_area_summary.length !== 26) throw new Error("Sentinel-3 evidence failed validation.");
-        const count = payload.planning_area_summary.filter(item => typeof item === "object" && item !== null && typeof (item as Record<string, unknown>).mean_of_scene_means_c === "number" && (item as Record<string, unknown>).status === "review_required").length;
+        const count = validateSentinel3AreaCount(value);
         if (active) setSentinel3LSTAreas(count);
       })
       .catch(() => { if (active) setSentinel3LSTAreas(null); })
