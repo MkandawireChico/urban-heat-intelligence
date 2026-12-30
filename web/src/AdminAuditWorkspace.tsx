@@ -25,6 +25,7 @@ export default function AdminAuditWorkspace() {
   const [action, setAction] = useState("all");
   const [selected, setSelected] = useState<AuditEvent | null>(null);
   const detailCloseRef = useRef<HTMLButtonElement>(null);
+  const detailDialogRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLTableRowElement | null>(null);
   const loadRequestId = useRef(0);
 
@@ -57,6 +58,26 @@ export default function AdminAuditWorkspace() {
       if (event.key === "Escape") {
         setSelected(null);
         window.setTimeout(() => returnFocusRef.current?.focus(), 0);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = detailDialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )).filter(element => element.getAttribute("aria-hidden") !== "true");
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -111,7 +132,7 @@ export default function AdminAuditWorkspace() {
     </tbody></table></div>
     <div className="admin-audit-pagination"><span>Showing {filtered.length} of {page?.returned ?? 0} events on this page</span><div><button type="button" onClick={previousPage} disabled={busy || history.length === 0}>Newer events</button><button type="button" onClick={nextPage} disabled={busy || !page?.next_before_event_id}>Older events</button></div></div>
     {page && <details className="admin-audit-scope"><summary>Integrity verification scope</summary><p>{page.verification_scope}</p><p>Current page events are hash-checked. Adjacent records inside this page are chain-checked. A page beginning after the first event does not prove the integrity of omitted earlier events.</p></details>}
-    {selected && <div className="admin-audit-detail" role="dialog" aria-modal="true" aria-labelledby="admin-audit-detail-title"><div className="admin-audit-detail-head"><h2 id="admin-audit-detail-title">Audit event details</h2><button ref={detailCloseRef} type="button" onClick={() => { setSelected(null); window.setTimeout(() => returnFocusRef.current?.focus(), 0); }}>Close</button></div>
+    {selected && <div ref={detailDialogRef} className="admin-audit-detail" role="dialog" aria-modal="true" aria-labelledby="admin-audit-detail-title"><div className="admin-audit-detail-head"><h2 id="admin-audit-detail-title">Audit event details</h2><button ref={detailCloseRef} type="button" onClick={() => { setSelected(null); window.setTimeout(() => returnFocusRef.current?.focus(), 0); }}>Close</button></div>
       <dl><dt>Event UUID</dt><dd>{selected.event_uuid}</dd><dt>Actor</dt><dd>{selected.actor_email ?? selected.actor_subject}</dd><dt>Target</dt><dd>{selected.target_email ?? selected.target_subject ?? "Not recorded"}</dd><dt>Action / outcome</dt><dd>{selected.action} / {selected.outcome}</dd><dt>Reason</dt><dd>{selected.reason ?? "Not recorded"}</dd><dt>Request ID</dt><dd>{selected.request_id ?? "Not recorded"}</dd><dt>Previous hash</dt><dd>{selected.previous_event_hash ?? "Genesis event"}</dd><dt>Stored hash</dt><dd>{selected.event_hash}</dd><dt>Calculated hash</dt><dd>{selected.calculated_event_hash}</dd></dl>
       <h3>Event details</h3><pre>{JSON.stringify(selected.details ?? {}, null, 2)}</pre>
     </div>}
