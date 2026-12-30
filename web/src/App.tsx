@@ -28,7 +28,7 @@ import {
   Activity, BarChart3, BookOpen, Check,
   ChevronRight, ClipboardList, Database,
   Download, FileCheck2, Leaf, Map, Menu,
-  ShieldCheck, SlidersHorizontal, Sparkles, ThermometerSun,
+  ShieldCheck, SlidersHorizontal, ThermometerSun,
   Trees, Users, X, AlertCircle, Clock3,
 } from "lucide-react";
 
@@ -515,7 +515,7 @@ function Sidebar({ open, onClose, closeButtonRef }: { open: boolean; onClose: ()
       <div className="brand"><div className="brand-mark"><ThermometerSun size={20}/></div><div className="brand-copy"><strong>Urban Heat</strong><span>INTELLIGENCE</span></div><button ref={closeButtonRef} className="sidebar-close" onClick={onClose} aria-label="Close menu"><X size={18}/></button></div>
       <div className="city-switcher"><div className="city-avatar">B</div><div><strong>Blantyre</strong><span>Malawi · Study area</span></div></div>
       <nav className="side-nav" aria-label="Main navigation">{groups.filter(group => group !== "ADMINISTRATION" || isPlatformAdmin).map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{navItems.filter(item => item.group === group && (group !== "ADMINISTRATION" || isPlatformAdmin)).map(item => {const Icon = item.icon;return <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onClose} className={({isActive}) => isActive ? "nav-link nav-link--active" : "nav-link"}><Icon size={17}/><span>{item.label}</span>{item.path === "/data" && <span className="nav-indicator"/>}</NavLink>})}</div>)}</nav>
-      <div className="sidebar-bottom"><div className="support-card"><div className="support-icon"><Sparkles size={16}/></div><strong>Planning with evidence</strong><p>Transparent methods. Local context. Equitable decisions.</p><NavLink to="/methodology" onClick={onClose}>Explore methodology <ChevronRight size={13}/></NavLink></div><div className="profile-row"><div className="profile-avatar">UH</div><div><strong>Research workspace</strong><span>Blantyre, Malawi</span></div></div></div>
+      <div className="sidebar-bottom"><div className="support-card"><div className="support-icon"><BookOpen size={16}/></div><strong>Research methods</strong><p>Sources, definitions and review standards.</p><NavLink to="/methodology" onClick={onClose}>View methods <ChevronRight size={13}/></NavLink></div><div className="profile-row"><div className="profile-avatar">UH</div><div><strong>Urban heat research</strong><span>Blantyre, Malawi</span></div></div></div>
     </aside>
   </>;
 }
