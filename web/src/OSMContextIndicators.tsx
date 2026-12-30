@@ -130,6 +130,15 @@ export default function OSMContextIndicators() {
       <button type="button" className="button button--secondary" onClick={() => setRetry(value => value + 1)}>Retry OSM report loading</button>
     </div> : <>
       <div className="spatial-screening-status"><AlertCircle size={15}/><span>{payload.area_count} planning areas · review required · OSM completeness unknown</span></div>
+      <div className="spatial-screening-summary osm-context-summary">
+        <div><small>Areas in report</small><strong>{payload.area_count}</strong></div>
+        <div><small>Areas with mapped buildings</small><strong>{payload.records.filter(row => (row.mapped_building_count ?? 0) > 0).length}</strong></div>
+        <div><small>Areas with mapped amenities</small><strong>{payload.records.filter(row => (row.mapped_amenity_count ?? 0) > 0).length}</strong></div>
+      </div>
+      <label className="spatial-screening-search">
+        <Search size={15}/>
+        <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Filter by planning-area ID" aria-label="Filter OpenStreetMap planning areas"/>
+      </label>
       <div className="spatial-screening-table-wrap">
         <table className="spatial-screening-table">
           <thead><tr><th>Planning area</th><th>Mapped buildings</th><th>Mapped footprint</th><th>Mapped road km/km²</th><th>Mapped amenities</th><th>Review state</th></tr></thead>
@@ -142,6 +151,7 @@ export default function OSMContextIndicators() {
             <td>Review required</td>
           </tr>)}</tbody>
         </table>
+        {filtered.length === 0 && <p className="spatial-screening-empty">No planning-area identifiers match your filter.</p>}
       </div>
       <div className="spatial-screening-limitations">
         <strong>Interpretation limits</strong>
