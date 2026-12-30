@@ -77,9 +77,13 @@ export default function CrossIndicatorEvidenceAlignment() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    setStates(SOURCES.map(source => ({
+      ...source, status: "loading", detail: "Checking published report…", areaIds: [],
+    })));
     Promise.all(SOURCES.map(async source => {
       try {
-        const response = await fetch(`${API_BASE}${source.endpoint}`);
+        const response = await fetch(`${API_BASE}${source.endpoint}`, { signal: controller.signal });
         if (!response.ok) {
           const reason = response.status === 503 ? "No report published" :
             response.status === 409 ? "Boundary or geometry version is stale" :
@@ -89,6 +93,9 @@ export default function CrossIndicatorEvidenceAlignment() {
         const checked = inspectPayload(source.key, await response.json());
         return { ...source, ...checked, status: "available" as const };
       } catch (error) {
+        if (controller.signal.aborted) {
+          return { ...source, status: "loading" as const, detail: "Request cancelled.", areaIds: [] };
+        }
         return {
           ...source,
           status: "invalid" as const,
@@ -97,7 +104,7 @@ export default function CrossIndicatorEvidenceAlignment() {
         };
       }
     })).then(results => { if (active) setStates(results); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retry]);
 
   const alignment = useMemo(() => {
@@ -121,14 +128,15 @@ export default function CrossIndicatorEvidenceAlignment() {
   }, [states]);
 
   const availableCount = states.filter(item => item.status === "available").length;
-  return <section className="panel spatial-screening-workbench">
+  const loading = states.some(item => item.status === "loading");
+  return <section className="panel spatial-screening-workbench" aria-busy={loading}>
     <div className="spatial-screening-heading">
       <div>
         <h2>Cross-indicator evidence alignment</h2>
         <p>Independent source availability and planning-area lineage checks</p>
       </div>
-      <button type="button" className="button button--secondary" onClick={() => setRetry(value => value + 1)}>
-        <RefreshCw size={14}/> Refresh evidence
+      <button type="button" className="button button--secondary" disabled={loading} onClick={() => setRetry(value => value + 1)}>
+        <RefreshCw size={14}/> {loading ? "Checking evidence…" : "Refresh evidence"}
       </button>
     </div>
     <div className="spatial-screening-status">
