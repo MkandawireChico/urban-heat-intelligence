@@ -1008,7 +1008,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           type="button"
           className="observation-review-toggle"
           aria-expanded={isExpanded}
-          aria-controls={`observation-review-form-${key}`}
+          aria-controls={isExpanded ? `observation-review-form-${key}` : undefined}
           onClick={() => setExpanded(current => ({...current,[key]:!current[key]}))}
         >
           {isExpanded ? "Close review" : "Review or correct observation"}
