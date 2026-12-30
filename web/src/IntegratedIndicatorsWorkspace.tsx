@@ -180,8 +180,9 @@ function validateCataloguePayload(value: unknown): CataloguePayload {
       !Array.isArray(item.limitations) || !item.limitations.every(note => typeof note === "string" && note.trim())) {
       throw new Error("Indicator catalogue entry " + (index + 1) + " has incomplete metadata.");
     }
-    if (!(item.indicator_id as string in FIELD_BY_INDICATOR)) throw new Error("Indicator catalogue contains an unsupported indicator field.");
-    return item.indicator_id as string;
+    const indicatorId = item.indicator_id as string;
+    if (!(indicatorId in FIELD_BY_INDICATOR)) throw new Error("Indicator catalogue contains an unsupported indicator field.");
+    return indicatorId;
   });
   if (new Set(ids).size !== ids.length) throw new Error("Indicator catalogue contains duplicate identifiers.");
   return payload as unknown as CataloguePayload;
