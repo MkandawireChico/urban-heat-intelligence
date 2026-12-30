@@ -226,6 +226,20 @@ test("integrated planning-area polygons remain individually accessible and selec
   await expect(page.locator(".integrated-detail")).toContainText("1,000");
 });
 
+test("mobile navigation closes with Escape and restores focus", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const openButton = page.getByRole("button", { name: "Open navigation" });
+  await expect(openButton).toHaveAttribute("aria-expanded", "false");
+  await openButton.click();
+  await expect(openButton).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Close menu" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(openButton).toHaveAttribute("aria-expanded", "false");
+  await expect(openButton).toBeFocused();
+});
+
 test("route changes move keyboard focus to the main workspace", async ({ page }) => {
   await page.goto("/");
   const destination = page.getByRole("link", { name: "Heat & exposure" });
