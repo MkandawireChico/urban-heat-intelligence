@@ -4342,3 +4342,59 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   .spatial-screening-export { width: 100%; }
   .spatial-provenance-hashes > div { grid-template-columns: 1fr; gap: 3px; }
 }
+
+/* Evidence alignment: distinguish publication state from analytical compatibility. */
+.evidence-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid #dce5ee;
+  border-radius: 999px;
+  background: #f6f8fb;
+  color: #63788f;
+  font-size: 9px;
+  font-weight: 750;
+  line-height: 1.35;
+  text-align: center;
+  text-transform: capitalize;
+}
+.evidence-state--available {
+  border-color: #c8e4d9;
+  background: #f0faf5;
+  color: #267455;
+}
+.evidence-state--loading {
+  border-color: #d6e5f5;
+  background: #f1f7fe;
+  color: #3e6f9f;
+}
+.evidence-state--unavailable, .evidence-state--invalid {
+  border-color: #ead9d4;
+  background: #fff7f4;
+  color: #99604f;
+}
+.alignment-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #456582;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+.alignment-state::before {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #91a5ba;
+  content: "";
+}
+.alignment-state--aligned { color: #267455; }
+.alignment-state--aligned::before { background: #3b9a72; }
+.alignment-state--mismatch { color: #9b604f; }
+.alignment-state--mismatch::before { background: #c77b62; }
+.alignment-state--insufficient { color: #8b6b35; }
+.alignment-state--insufficient::before { background: #c99a49; }
