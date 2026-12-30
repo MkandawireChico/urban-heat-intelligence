@@ -69,6 +69,72 @@ type ReadinessPayload = {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+function validPosition(value: unknown): value is number[] {
+  return Array.isArray(value) && value.length >= 2 &&
+    typeof value[0] === "number" && Number.isFinite(value[0]) && value[0] >= -180 && value[0] <= 180 &&
+    typeof value[1] === "number" && Number.isFinite(value[1]) && value[1] >= -90 && value[1] <= 90;
+}
+
+function validRing(value: unknown): value is number[][] {
+  if (!Array.isArray(value) || value.length < 4 || !value.every(validPosition)) return false;
+  const first = value[0];
+  const last = value[value.length - 1];
+  return first[0] === last[0] && first[1] === last[1];
+}
+
+function validateBoundaryPayload(value: unknown): BoundaryPayload {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Planning-area boundary response is invalid.");
+  }
+  const payload = value as Record<string, unknown>;
+  const bounds = payload.bounds_wgs84;
+  const geojson = payload.geojson as Record<string, unknown> | null;
+  if (
+    payload.status !== "available" ||
+    typeof payload.authority_note !== "string" ||
+    typeof payload.validation_note !== "string" ||
+    !Array.isArray(bounds) || bounds.length !== 4 ||
+    !bounds.every(item => typeof item === "number" && Number.isFinite(item)) ||
+    bounds[0] < -180 || bounds[1] < -90 || bounds[2] > 180 || bounds[3] > 90 ||
+    bounds[0] >= bounds[2] || bounds[1] >= bounds[3] ||
+    !geojson || geojson.type !== "FeatureCollection" ||
+    !Array.isArray(geojson.features) || !geojson.features.length ||
+    payload.feature_count !== geojson.features.length
+  ) throw new Error("Planning-area boundary metadata, feature count or WGS84 bounds failed validation.");
+
+  const identifiers: string[] = [];
+  for (const [index, item] of geojson.features.entries()) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) {
+      throw new Error(`Boundary feature ${index + 1} is invalid.`);
+    }
+    const feature = item as Record<string, unknown>;
+    const properties = feature.properties;
+    const geometry = feature.geometry as Record<string, unknown> | null;
+    if (
+      feature.type !== "Feature" ||
+      (properties !== null && (typeof properties !== "object" || Array.isArray(properties))) ||
+      !geometry || typeof geometry !== "object"
+    ) throw new Error(`Boundary feature ${index + 1} has invalid properties or geometry.`);
+    const validPolygon = (coordinates: unknown): boolean =>
+      Array.isArray(coordinates) && coordinates.length > 0 && coordinates.every(validRing);
+    const validGeometry = geometry.type === "Polygon"
+      ? validPolygon(geometry.coordinates)
+      : geometry.type === "MultiPolygon" &&
+        Array.isArray(geometry.coordinates) && geometry.coordinates.length > 0 &&
+        geometry.coordinates.every(validPolygon);
+    if (!validGeometry) throw new Error(`Boundary feature ${index + 1} has invalid or unclosed polygon rings.`);
+    const id = (properties as Record<string, unknown> | null)?.ID_;
+    if (typeof id !== "string" || !id.trim()) {
+      throw new Error(`Boundary feature ${index + 1} has no planning-area identifier.`);
+    }
+    identifiers.push(id);
+  }
+  if (new Set(identifiers).size !== identifiers.length) {
+    throw new Error("Planning-area boundary contains duplicate identifiers.");
+  }
+  return payload as unknown as BoundaryPayload;
+}
+
 function validateIntegratedPayload(value: unknown): IntegratedPayload {
   if (typeof value !== "object" || value === null) {
     throw new Error("Integrated dataset response is invalid.");
@@ -224,7 +290,7 @@ export default function IntegratedIndicatorsWorkspace() {
     Promise.all([
       fetch(`${API_BASE}/api/v1/boundary`).then(async response => {
         if (!response.ok) throw new Error("Boundary request failed");
-        return response.json() as Promise<BoundaryPayload>;
+        return response.json() as Promise<unknown>;
       }),
       fetch(`${API_BASE}/api/v1/integrated-dataset`).then(async response => {
         if (!response.ok) throw new Error("Integrated dataset request failed");
@@ -240,8 +306,7 @@ export default function IntegratedIndicatorsWorkspace() {
       }),
     ]).then(([boundaryValue, integratedValue, catalogueValue, readinessValue]) => {
       if (!active) return;
-      if (boundaryValue.status !== "available") throw new Error("Planning-area boundary is unavailable");
-      setBoundary(boundaryValue);
+      setBoundary(validateBoundaryPayload(boundaryValue));
       setIntegrated(validateIntegratedPayload(integratedValue));
       setCatalogue(validateCataloguePayload(catalogueValue));
       setReadiness(validateReadinessPayload(readinessValue));
