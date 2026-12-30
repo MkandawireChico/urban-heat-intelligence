@@ -103,7 +103,7 @@ export default function ReviewerAccessAdmin() {
             !Array.isArray(row.previous_roles) || !row.previous_roles.every((role: unknown) => typeof role === "string") ||
             !Array.isArray(row.new_roles) || !row.new_roles.every((role: unknown) => typeof role === "string");
         }) ||
-        !Number.isInteger(auditPayload.event_count) || auditPayload.event_count < auditPayload.events.length ||
+        auditPayload.event_count < auditPayload.events.length ||
         typeof auditPayload.truncated !== "boolean" ||
         auditPayload.truncated !== (auditPayload.event_count > auditPayload.events.length) ||
         (auditPayload.verified && auditPayload.truncated)
