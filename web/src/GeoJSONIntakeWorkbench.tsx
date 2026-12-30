@@ -45,6 +45,35 @@ type IntakeReport = {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+function validateGeoJSONInventory(value: unknown): IntakeRecord[] {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || !Array.isArray((value as Record<string, unknown>).records)) {
+    throw new Error("Spatial intake response did not contain a record list.");
+  }
+  const records = (value as { records: unknown[] }).records.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Spatial intake record ${index + 1} is invalid.`);
+    }
+    const row = entry as Record<string, unknown>;
+    if (
+      typeof row.dataset_id !== "string" || !row.dataset_id.trim() ||
+      typeof row.original_filename !== "string" || !row.original_filename.trim() ||
+      !Number.isSafeInteger(row.file_size_bytes) || (row.file_size_bytes as number) < 0 ||
+      typeof row.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(row.sha256) ||
+      typeof row.source_version !== "string" || typeof row.source_name !== "string" ||
+      typeof row.source_url !== "string" || typeof row.licence !== "string" ||
+      typeof row.intended_use !== "string" ||
+      typeof row.inspected_at_utc !== "string" || Number.isNaN(Date.parse(row.inspected_at_utc)) ||
+      row.integrity_status !== "stored_bytes_match" && row.integrity_status !== "stored_file_missing" && row.integrity_status !== "stored_bytes_mismatch" ||
+      row.intake_status !== "uploaded_pending_review" || row.catalogue_promoted !== false
+    ) throw new Error(`Spatial intake record ${index + 1} has invalid identity, checksum or review metadata.`);
+    return row as unknown as IntakeRecord;
+  });
+  if (new Set(records.map(record => record.dataset_id)).size !== records.length) {
+    throw new Error("Spatial intake contains duplicate dataset identifiers.");
+  }
+  return records;
+}
+
 async function readApiFailure(response: Response, fallback: string): Promise<{message: string; code?: string}> {
   try {
     const payload = await response.json() as unknown;
@@ -82,15 +111,15 @@ export default function GeoJSONIntakeWorkbench() {
       .then(async response => {
         if (!response.ok) {
           const failure = await readApiFailure(response, "Intake inventory is unavailable.");
-          if (failure.code === "durable_artifact_storage_unavailable") setStorageUnavailable(true);
+          if (active && failure.code === "durable_artifact_storage_unavailable") setStorageUnavailable(true);
           throw new Error(failure.message);
         }
-        setStorageUnavailable(false);
-        return await response.json() as { records: IntakeRecord[] };
+        if (active) setStorageUnavailable(false);
+        return await response.json() as unknown;
       })
       .then(payload => {
         if (active) {
-          setInventory(payload.records);
+          setInventory(validateGeoJSONInventory(payload));
           setInventoryError("");
         }
       })
@@ -146,7 +175,7 @@ export default function GeoJSONIntakeWorkbench() {
     }
   }
 
-  return <section className="panel geojson-intake-workbench">
+  return <section className="panel geojson-intake-workbench" aria-busy={busy || authLoading}>
     <div className="quality-heading">
       <div><span className="quality-eyebrow">FILE-AWARE DATA INTAKE</span><h2>Upload spatial boundary</h2><p>Upload a Polygon or MultiPolygon GeoJSON. The server inspects the file bytes and stores an immutable copy with its checksum and source declaration.</p></div>
       <div className="quality-heading-icon"><FileUp size={19}/></div>

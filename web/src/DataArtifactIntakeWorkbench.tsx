@@ -69,6 +69,34 @@ type ArtifactReport = ArtifactRecord & {
 };
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+function validateArtifactInventory(value: unknown): ArtifactRecord[] {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || !Array.isArray((value as Record<string, unknown>).records)) {
+    throw new Error("Artifact inventory response did not contain a record list.");
+  }
+  const records = (value as { records: unknown[] }).records.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Artifact inventory record ${index + 1} is invalid.`);
+    }
+    const row = entry as Record<string, unknown>;
+    if (
+      typeof row.dataset_id !== "string" || !row.dataset_id.trim() ||
+      typeof row.original_filename !== "string" || !row.original_filename.trim() ||
+      typeof row.profile !== "string" || !row.profile.trim() ||
+      typeof row.source_name !== "string" || typeof row.source_version !== "string" ||
+      !Number.isSafeInteger(row.file_size_bytes) || (row.file_size_bytes as number) < 0 ||
+      typeof row.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(row.sha256) ||
+      !["stored_bytes_match", "stored_file_missing", "stored_bytes_mismatch"].includes(String(row.integrity_status)) ||
+      typeof row.inspection !== "object" || row.inspection === null || Array.isArray(row.inspection) ||
+      typeof row.inspected_at_utc !== "string" || Number.isNaN(Date.parse(row.inspected_at_utc))
+    ) throw new Error(`Artifact inventory record ${index + 1} has invalid identity, checksum or inspection metadata.`);
+    return row as unknown as ArtifactRecord;
+  });
+  if (new Set(records.map(record => record.dataset_id)).size !== records.length) {
+    throw new Error("Artifact inventory contains duplicate dataset identifiers.");
+  }
+  return records;
+}
+
 async function readIntakeFailure(response: Response, fallback: string): Promise<{message: string; code?: string}> {
   try {
     const payload = await response.json() as unknown;
@@ -113,13 +141,13 @@ export default function DataArtifactIntakeWorkbench() {
       .then(async response => {
         if (!response.ok) {
           const failure = await readIntakeFailure(response, "Artifact inventory is unavailable.");
-          if (failure.code === "durable_artifact_storage_unavailable") setStorageUnavailable(true);
+          if (active && failure.code === "durable_artifact_storage_unavailable") setStorageUnavailable(true);
           throw new Error(failure.message);
         }
-        setStorageUnavailable(false);
-        return await response.json() as { records: ArtifactRecord[] };
+        if (active) setStorageUnavailable(false);
+        return await response.json() as unknown;
       })
-      .then(payload => { if (active) { setRecords(payload.records); setError(""); } })
+      .then(payload => { if (active) { setRecords(validateArtifactInventory(payload)); setError(""); } })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load artifact inventory."); });
     return () => { active = false; };
   }, [refresh, session?.access_token, authLoading]);
@@ -207,7 +235,7 @@ export default function DataArtifactIntakeWorkbench() {
       <div><span className="quality-eyebrow">FILE-AWARE DATA INTAKE</span><h2>Upload raster and tabular data</h2><p>Register CSV tables and GeoTIFF candidates with source version, SHA-256 and a persisted review record.</p></div>
       <div className="quality-heading-icon"><FileUp size={19}/></div>
     </div>
-    <div className="quality-auth-state" role="status"><strong>{authLoading ? "Checking Supabase session…" : user ? `Signed in as ${user.email ?? user.id}` : "Sign in required for verified data intake"}</strong><span>{user ? (roles.length ? `Account roles: ${roles.join(", ")}` : "Your account has no artifact review role. Uploads remain attributed to your verified account.") : "Use the account control in the top bar. Anonymous uploads are disabled in this workspace."}</span></div>
+    <div className="quality-auth-state" role="status" aria-live="polite"><strong>{authLoading ? "Checking Supabase session…" : user ? `Signed in as ${user.email ?? user.id}` : "Sign in required for verified data intake"}</strong><span>{user ? (roles.length ? `Account roles: ${roles.join(", ")}` : "Your account has no artifact review role. Uploads remain attributed to your verified account.") : "Use the account control in the top bar. Anonymous uploads are disabled in this workspace."}</span></div>
     {storageUnavailable ? (
       <div className="quality-error" role="status">Data-intake uploads and review manifests are disabled on this deployment until durable object storage is configured. No file was saved.</div>
     ) : (
@@ -215,7 +243,7 @@ export default function DataArtifactIntakeWorkbench() {
       <div className="quality-form-section"><h3>File and dataset identity</h3><div className="quality-fields">
         <label>Dataset validation profile<select name="profile" value={profile} onChange={event => setProfile(event.target.value)}><option value="generic">Generic structure review</option><option value="worldpop_population_raster">WorldPop population raster</option><option value="worldpop_population_table">WorldPop population table</option><option value="landsat_lst_raster">Landsat surface-temperature raster</option><option value="landsat_scene_table">Landsat scene inventory table</option><option value="sentinel2_ndvi_raster">Sentinel-2 NDVI raster</option><option value="sentinel2_ndvi_table">Sentinel-2 NDVI planning-area table</option><option value="worldcover_class_raster">ESA WorldCover classification raster</option><option value="worldcover_class_table">ESA WorldCover planning-area class table</option></select></label>
         <label>Dataset ID<input name="dataset_id" required maxLength={120} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,119}" placeholder="e.g. worldpop-blantyre-2025"/></label>
-        <label className="quality-field-wide">CSV or GeoTIFF file<input name="file" type="file" accept=".csv,.tif,.tiff,text/csv,image/tiff" required/></label>
+        <label className="quality-field-wide">CSV or GeoTIFF file<input name="file" type="file" accept=".csv,.tif,.tiff,text/csv,image/tiff" required disabled={busy || authLoading || !session || storageUnavailable}/></label>
       </div></div>
       <div className="quality-form-section"><h3>Source provenance</h3><div className="quality-fields">
         <label>Source or custodian<input name="source_name" required maxLength={200}/></label>
