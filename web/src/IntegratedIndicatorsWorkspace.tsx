@@ -170,14 +170,20 @@ function validateCataloguePayload(value: unknown): CataloguePayload {
     throw new Error("Indicator catalogue response is invalid.");
   }
   const payload = value as Record<string, unknown>;
-  if (
-    payload.indicator_count !== 15
-    || payload.overall_review_status !== "review_required"
-    || !Array.isArray(payload.indicators)
-    || payload.indicators.length !== 15
-  ) {
-    throw new Error("Indicator catalogue failed validation.");
-  }
+  if (payload.indicator_count !== 15 || payload.overall_review_status !== "review_required" ||
+    !Array.isArray(payload.indicators) || payload.indicators.length !== 15) throw new Error("Indicator catalogue failed validation.");
+  const ids = payload.indicators.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error("Indicator catalogue entry " + (index + 1) + " is invalid.");
+    const item = entry as Record<string, unknown>;
+    const fields = ["indicator_id", "name", "domain", "unit", "reference_period", "source_id", "spatial_method", "review_status"];
+    if (fields.some(field => typeof item[field] !== "string" || !(item[field] as string).trim()) ||
+      !Array.isArray(item.limitations) || !item.limitations.every(note => typeof note === "string" && note.trim())) {
+      throw new Error("Indicator catalogue entry " + (index + 1) + " has incomplete metadata.");
+    }
+    if (!(item.indicator_id as string in FIELD_BY_INDICATOR)) throw new Error("Indicator catalogue contains an unsupported indicator field.");
+    return item.indicator_id as string;
+  });
+  if (new Set(ids).size !== ids.length) throw new Error("Indicator catalogue contains duplicate identifiers.");
   return payload as unknown as CataloguePayload;
 }
 
@@ -191,9 +197,10 @@ function validateReadinessPayload(value: unknown): ReadinessPayload {
     || payload.indicator_count !== 15
     || typeof payload.comparison_readiness !== "object"
     || payload.comparison_readiness === null
-  ) {
-    throw new Error("Indicator readiness metadata failed validation.");
-  }
+  ) throw new Error("Indicator readiness metadata failed validation.");
+  const comparison = payload.comparison_readiness as Record<string, unknown>;
+  if (!Number.isInteger(comparison.approved_comparisons) || (comparison.approved_comparisons as number) < 0 ||
+    !Array.isArray(comparison.pairwise_results)) throw new Error("Indicator comparison-readiness summary failed validation.");
   return payload as unknown as ReadinessPayload;
 }
 
@@ -286,21 +293,22 @@ export default function IntegratedIndicatorsWorkspace() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setError("");
     Promise.all([
-      fetch(`${API_BASE}/api/v1/boundary`).then(async response => {
+      fetch(`${API_BASE}/api/v1/boundary`, { signal: controller.signal }).then(async response => {
         if (!response.ok) throw new Error("Boundary request failed");
         return response.json() as Promise<unknown>;
       }),
-      fetch(`${API_BASE}/api/v1/integrated-dataset`).then(async response => {
+      fetch(`${API_BASE}/api/v1/integrated-dataset`, { signal: controller.signal }).then(async response => {
         if (!response.ok) throw new Error("Integrated dataset request failed");
         return response.json() as Promise<IntegratedPayload>;
       }),
-      fetch(`${API_BASE}/api/v1/indicator-catalogue`).then(async response => {
+      fetch(`${API_BASE}/api/v1/indicator-catalogue`, { signal: controller.signal }).then(async response => {
         if (!response.ok) throw new Error("Indicator catalogue request failed");
         return response.json() as Promise<CataloguePayload>;
       }),
-      fetch(`${API_BASE}/api/v1/indicator-readiness`).then(async response => {
+      fetch(`${API_BASE}/api/v1/indicator-readiness`, { signal: controller.signal }).then(async response => {
         if (!response.ok) throw new Error("Indicator readiness request failed");
         return response.json() as Promise<ReadinessPayload>;
       }),
@@ -313,13 +321,14 @@ export default function IntegratedIndicatorsWorkspace() {
     }).catch(reason => {
       if (active) setError(reason instanceof Error ? reason.message : "Integrated data unavailable");
     });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retry]);
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setSentinel3(null);
-    fetch("/data/sentinel3_slstr_lst_2025_planning_areas.json")
+    fetch("/data/sentinel3_slstr_lst_2025_planning_areas.json", { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error("Sentinel-3 artifact unavailable");
         return response.json() as Promise<unknown>;
@@ -327,11 +336,30 @@ export default function IntegratedIndicatorsWorkspace() {
       .then(value => {
         if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Invalid Sentinel-3 artifact");
         const payload = value as Record<string, unknown>;
-        if (payload.record_type !== "sentinel3_slstr_lst_planning_area_screening" || payload.status !== "review_required" || !Array.isArray(payload.planning_area_summary) || payload.planning_area_summary.length !== 26) throw new Error("Sentinel-3 artifact failed validation");
+        if (payload.record_type !== "sentinel3_slstr_lst_planning_area_screening" || payload.status !== "review_required" ||
+          !Number.isInteger(payload.observation_count) || (payload.observation_count as number) < 0 ||
+          !Number.isInteger(payload.valid_pixel_observations) || (payload.valid_pixel_observations as number) < 0 ||
+          !Number.isInteger(payload.planning_areas_with_observations) ||
+          (payload.planning_areas_with_observations as number) < 0 || (payload.planning_areas_with_observations as number) > 26 ||
+          !Array.isArray(payload.planning_area_summary) || payload.planning_area_summary.length !== 26) {
+          throw new Error("Sentinel-3 artifact failed validation");
+        }
+        const ids = payload.planning_area_summary.map((entry, index) => {
+          if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error("Sentinel-3 area " + (index + 1) + " is invalid.");
+          const area = entry as Record<string, unknown>;
+          if (typeof area.ID_ !== "string" || !area.ID_.trim() || typeof area.area_name !== "string" || !area.area_name.trim() ||
+            !Number.isInteger(area.valid_pixel_observations) || (area.valid_pixel_observations as number) < 0 ||
+            !Number.isInteger(area.valid_scene_count) || (area.valid_scene_count as number) < 0 ||
+            (area.mean_of_scene_means_c !== null && (typeof area.mean_of_scene_means_c !== "number" || !Number.isFinite(area.mean_of_scene_means_c))) ||
+            (area.median_of_scene_means_c !== null && (typeof area.median_of_scene_means_c !== "number" || !Number.isFinite(area.median_of_scene_means_c))) ||
+            typeof area.status !== "string") throw new Error("Sentinel-3 area " + (index + 1) + " failed validation.");
+          return area.ID_;
+        });
+        if (new Set(ids).size !== 26) throw new Error("Sentinel-3 artifact contains duplicate planning-area identifiers.");
         if (active) setSentinel3(payload as unknown as Sentinel3Summary);
       })
       .catch(() => { if (active) setSentinel3(null); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retry]);
 
   const indicator = useMemo(
