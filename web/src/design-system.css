@@ -5963,3 +5963,21 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
     border-radius: 12px;
   }
 }
+
+/* Keep disabled governance forms visually consistent while requests are running. */
+.quality-form-fields {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.quality-form-fields:disabled {
+  opacity: .72;
+}
+.quality-form-fields input:disabled,
+.quality-form-fields select:disabled,
+.quality-form-fields textarea:disabled {
+  cursor: wait;
+}
