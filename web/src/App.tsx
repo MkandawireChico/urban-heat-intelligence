@@ -572,7 +572,23 @@ function App() {
   const mobileMenuRef = useRef<HTMLButtonElement>(null);
   const sidebarCloseRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
-  const title = useMemo(() => navItems.find(item => item.path === location.pathname)?.label ?? "Overview", [location.pathname]);
+  const title = useMemo(() => {
+    const routeTitles: Record<string, string> = {
+      "/account/recovery": "Account recovery",
+      "/account/reset-password": "Reset password",
+      "/account/accept-invitation": "Accept invitation",
+      "/admin/governance": "Recovery & succession",
+      "/admin/audit": "Audit workspace",
+      "/admin/datasets": "Dataset storage",
+      "/admin/invitations": "Invitations",
+      "/admin/reviewers": "Reviewer access",
+    };
+    return routeTitles[location.pathname] ?? navItems.find(item => item.path === location.pathname)?.label ?? "Page not found";
+  }, [location.pathname]);
+
+  useEffect(() => {
+    document.title = `${title} | Urban Heat Intelligence`;
+  }, [title]);
 
   useEffect(() => {
     const sidebar = document.getElementById("primary-navigation");
