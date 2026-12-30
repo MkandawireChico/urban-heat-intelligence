@@ -6113,3 +6113,46 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
     font-size: 10px;
   }
 }
+
+
+/* File selection summaries and import controls. */
+.data-storage-selection {
+  display: grid;
+  gap: 6px;
+}
+.data-storage-selection-heading {
+  padding-bottom: 5px;
+  color: #456987;
+  font-size: 11px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.data-storage-selection > div:not(.data-storage-selection-heading) {
+  min-width: 0;
+}
+.data-storage-selection > div:not(.data-storage-selection-heading) span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.monitoring-import-file-meta {
+  align-self: center;
+  color: #52718f;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.data-storage-form input:focus-visible,
+.monitoring-import-file input:focus-visible {
+  outline: 3px solid rgba(52,123,213,.28);
+  outline-offset: 2px;
+}
+@media (max-width: 520px) {
+  .data-storage-selection > div:not(.data-storage-selection-heading) {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .monitoring-import-file-meta {
+    width: 100%;
+  }
+}

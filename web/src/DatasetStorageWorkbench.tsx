@@ -249,6 +249,22 @@ export default function DatasetStorageWorkbench() {
 
   async function uploadSelected() {
     if (!files.length || !isPlatformAdmin || mutationInFlight.current) return;
+    const invalidFile = files.find(file =>
+      file.size === 0 ||
+      file.size > MAX_FILE_BYTES ||
+      !ALLOWED_EXTENSIONS.some(extension => file.name.toLowerCase().endsWith(extension))
+    );
+    if (invalidFile) {
+      const lowerName = invalidFile.name.toLowerCase();
+      const reason = invalidFile.size === 0
+        ? "is empty. Select a file containing data."
+        : invalidFile.size > MAX_FILE_BYTES
+          ? "is larger than the 45 MB upload limit. Clip or compress the file before uploading."
+          : "has an unsupported format. Use GeoJSON, JSON, CSV, GeoTIFF, GeoPackage, Parquet or ZIP.";
+      setError(`${invalidFile.name} ${reason} No files were uploaded.`);
+      setNotice("");
+      return;
+    }
     mutationInFlight.current = true;
     setUploading(true);
     setError("");
@@ -408,9 +424,9 @@ export default function DatasetStorageWorkbench() {
             {DATASET_GROUPS.map(group => <option key={group.value} value={group.value}>{group.label}</option>)}
           </select>
           <label htmlFor="uhi-dataset-files">Select data files</label>
-          <input id="uhi-dataset-files" type="file" multiple disabled={uploading || importingRepository || busyPath !== null} accept={ALLOWED_EXTENSIONS.join(",")} onChange={event => setFiles(Array.from(event.target.files ?? []))}/>
-          <p className="data-storage-help">Maximum 45 MB per file on the current Free plan. Supported formats: GeoJSON, JSON, CSV, GeoTIFF, GeoPackage, Parquet and ZIP. Files are SHA-256 hashed before upload.</p>
-          {files.length > 0 && <div className="data-storage-selection">{files.map(file => <div key={`${file.name}-${file.size}`}><span>{file.name}</span><span>{formatBytes(file.size)}</span></div>)}</div>}
+          <input id="uhi-dataset-files" type="file" multiple disabled={uploading || importingRepository || busyPath !== null} accept={ALLOWED_EXTENSIONS.join(",")} aria-describedby="uhi-dataset-file-help" onChange={event => setFiles(Array.from(event.target.files ?? []))}/>
+          <p id="uhi-dataset-file-help" className="data-storage-help">Maximum 45 MB per file on the current Free plan. Supported formats: GeoJSON, JSON, CSV, GeoTIFF, GeoPackage, Parquet and ZIP. Files are SHA-256 hashed before upload. All selected files are checked before the first upload begins.</p>
+          {files.length > 0 && <div className="data-storage-selection" aria-label={`${files.length} selected files`}><div className="data-storage-selection-heading" role="status">{files.length} files selected · {formatBytes(files.reduce((total, file) => total + file.size, 0))} total</div>{files.map(file => <div key={`${file.name}-${file.size}`}><span>{file.name}</span><span>{formatBytes(file.size)}</span></div>)}</div>}
           <div className="data-storage-actions">
             <button type="button" className="button button--primary" onClick={uploadSelected} disabled={!files.length || uploading || importingRepository || busyPath !== null}><FileUp size={15}/>{uploading ? "Uploading…" : `Upload ${files.length || ""} file${files.length === 1 ? "" : "s"}`}</button>
             <button type="button" className="button button--secondary" onClick={() => void importRepositoryAssets()} disabled={importingRepository || uploading || busyPath !== null}><CloudDownload size={15}/>{importingRepository ? "Importing repository data…" : "Import prepared repository datasets"}</button>

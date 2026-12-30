@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, FileSpreadsheet, UploadCloud } from "lucide-react";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 type PreviewRow = {
   row_number: number;
@@ -223,19 +224,28 @@ export default function MonitoringImportWorkbench({
     <div className="monitoring-import-upload">
       <label className="monitoring-import-file">
         <span>CSV file</span>
-        <input key={fileInputKey} type="file" accept=".csv,text/csv" disabled={busy} onChange={event => {
+        <input key={fileInputKey} type="file" accept=".csv,text/csv" disabled={busy} aria-describedby="monitoring-import-format" onChange={event => {
           previewRequestId.current += 1;
           setBusy(false);
-          setFile(event.target.files?.[0] ?? null); setPreview(null);
+          const selectedFile = event.target.files?.[0] ?? null;
+          setPreview(null);
           setSelected([]); setError(""); setSuccess("");
+          if (selectedFile && selectedFile.size > MAX_IMPORT_BYTES) {
+            setFile(null);
+            setFileInputKey(key => key + 1);
+            setError("CSV files must be 5 MiB or smaller. Select a smaller export before previewing.");
+            return;
+          }
+          setFile(selectedFile);
         }}/>
       </label>
       <button type="button" className="button button--secondary" disabled={!file || busy} onClick={() => void createPreview()}>
         <UploadCloud size={15}/>{busy ? "Working…" : "Preview CSV"}
       </button>
       
+      {file && <span className="monitoring-import-file-meta" role="status">{file.name} · {(file.size / (1024 * 1024)).toFixed(2)} MiB</span>}
     </div>
-    <p className="monitoring-import-format">Required columns: plan_id, indicator_id, date, value, source_reference, verification_method. Optional: notes. One existing plan per CSV. Maximum 1,000 rows and 5 MiB.</p>
+    <p id="monitoring-import-format" className="monitoring-import-format">Required columns: plan_id, indicator_id, date, value, source_reference, verification_method. Optional: notes. One existing plan per CSV. Maximum 1,000 rows and 5 MiB.</p>
     {error && <div className="quality-error" role="alert"><AlertCircle size={15}/>{error}</div>}
     {success && <div className="monitoring-import-success" role="status"><CheckCircle2 size={16}/>{success}</div>}
     {preview && <div className="monitoring-import-preview" aria-live="polite">
