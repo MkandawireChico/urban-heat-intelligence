@@ -462,6 +462,8 @@ export default function InterventionMonitoringWorkbench() {
       return true;
     } catch (reason) {
       if (requestId === alertRegisterRequestId.current) {
+        setMonitoringAlerts([]);
+        setAlertReviews([]);
         setAlertRegisterError(reason instanceof Error ? reason.message : "Monitoring alerts unavailable.");
       }
       return false;
@@ -880,10 +882,10 @@ export default function InterventionMonitoringWorkbench() {
           <p>{alert.message}</p><p className="monitoring-alert-action"><strong>Suggested follow-up:</strong> {alert.recommended_action}</p>
           {review && <div className="monitoring-alert-review-status">Latest disposition: <strong>{review.disposition.replaceAll("_"," ")}</strong> by {review.reviewer} · {review.reviewed_at}<p>{review.notes}</p></div>}
           <div className="monitoring-alert-review-form">
-            <label>Disposition<select value={draft.disposition} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,disposition:event.target.value as AlertDraft["disposition"]}}))}><option value="reviewed">Reviewed</option><option value="action_required">Action required</option><option value="not_applicable">Not applicable</option></select></label>
-            <label>Reviewer<input value={draft.reviewer} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,reviewer:event.target.value}}))} placeholder="Reviewer name"/></label>
-            <label className="alert-review-notes">Review note<input value={draft.notes} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,notes:event.target.value}}))} placeholder="Record evidence checked and next step"/></label>
-            <button type="button" className="button button--secondary" disabled={reviewBusy === alert.alert_id} onClick={() => void submitAlertReview(alert)}>{reviewBusy === alert.alert_id ? "Saving…" : "Save review"}</button>
+            <label>Disposition<select disabled={Boolean(reviewBusy)} value={draft.disposition} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,disposition:event.target.value as AlertDraft["disposition"]}}))}><option value="reviewed">Reviewed</option><option value="action_required">Action required</option><option value="not_applicable">Not applicable</option></select></label>
+            <label>Reviewer<input disabled={Boolean(reviewBusy)} value={draft.reviewer} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,reviewer:event.target.value}}))} placeholder="Reviewer name"/></label>
+            <label className="alert-review-notes">Review note<input disabled={Boolean(reviewBusy)} value={draft.notes} onChange={event => setAlertDrafts(items => ({...items,[alert.alert_id]:{...draft,notes:event.target.value}}))} placeholder="Record evidence checked and next step"/></label>
+            <button type="button" className="button button--secondary" disabled={Boolean(reviewBusy)} onClick={() => void submitAlertReview(alert)}>{reviewBusy === alert.alert_id ? "Saving…" : "Save review"}</button>
           </div>
         </article>;
       })}</div> : <p className="monitoring-empty">No active monitoring alerts. Unsupported collection schedules are not assigned inferred due dates.</p>}
