@@ -79,7 +79,7 @@ const navItems: NavItem[] = [
   { label: "Reviewer access", path: "/admin/reviewers", icon: ShieldCheck, group: "ADMINISTRATION" },
   { label: "Invitations", path: "/admin/invitations", icon: ShieldCheck, group: "ADMINISTRATION" },
   { label: "Recovery & succession", path: "/admin/governance", icon: ShieldCheck, group: "ADMINISTRATION" },
-  { label: "Audit workspace", path: "/admin/audit", icon: ShieldCheck, group: "ADMINISTRATION" },
+  { label: "Administrator audit log", path: "/admin/audit", icon: ShieldCheck, group: "ADMINISTRATION" },
   { label: "Dataset storage", path: "/admin/datasets", icon: Database, group: "ADMINISTRATION" },
 ];
 const pageCopy: Record<string, { eyebrow: string; title: string; description: string; icon: typeof Activity }> = {
@@ -617,7 +617,7 @@ function App() {
       "/account/reset-password": "Reset password",
       "/account/accept-invitation": "Accept invitation",
       "/admin/governance": "Recovery & succession",
-      "/admin/audit": "Audit workspace",
+      "/admin/audit": "Administrator audit log",
       "/admin/datasets": "Dataset storage",
       "/admin/invitations": "Invitations",
       "/admin/reviewers": "Reviewer access",
