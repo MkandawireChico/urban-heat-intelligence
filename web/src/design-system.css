@@ -6701,3 +6701,17 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   .workspace-title-row h1 { font-size: 24px; }
   .workspace-title-row .page-subtitle { font-size: 12px; }
 }
+
+/* Keep the off-canvas navigation out of keyboard and accessibility navigation. */
+@media (max-width: 900px) {
+  .sidebar {
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform .22s ease, visibility 0s linear .22s;
+  }
+  .sidebar.sidebar--open {
+    visibility: visible;
+    pointer-events: auto;
+    transition: transform .22s ease, visibility 0s;
+  }
+}

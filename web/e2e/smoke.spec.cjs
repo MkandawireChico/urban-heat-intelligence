@@ -230,10 +230,12 @@ test("mobile navigation closes with Escape and restores focus", async ({ page })
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
   const openButton = page.getByRole("button", { name: "Open navigation" });
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await expect(openButton).toHaveAttribute("aria-expanded", "false");
+  await expect(navigation).toBeHidden();
   await openButton.click();
   await expect(openButton).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+  await expect(navigation).toBeVisible();
   await expect(page.getByRole("button", { name: "Close menu" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(openButton).toHaveAttribute("aria-expanded", "false");
