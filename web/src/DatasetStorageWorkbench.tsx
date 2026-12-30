@@ -362,6 +362,7 @@ export default function DatasetStorageWorkbench() {
   }
 
   async function deleteIncoming(object: StorageObject) {
+    if (!isPlatformAdmin || mutationInFlight.current) return;
     const path = `incoming/${datasetGroup}/${object.name}`;
     if (!window.confirm(`Delete ${object.name} from the private intake area?`)) return;
     if (!isPlatformAdmin || mutationInFlight.current) return;
@@ -407,13 +408,13 @@ export default function DatasetStorageWorkbench() {
             {DATASET_GROUPS.map(group => <option key={group.value} value={group.value}>{group.label}</option>)}
           </select>
           <label htmlFor="uhi-dataset-files">Select data files</label>
-          <input id="uhi-dataset-files" type="file" multiple disabled={uploading || importingRepository} accept={ALLOWED_EXTENSIONS.join(",")} onChange={event => setFiles(Array.from(event.target.files ?? []))}/>
+          <input id="uhi-dataset-files" type="file" multiple disabled={uploading || importingRepository || busyPath !== null} accept={ALLOWED_EXTENSIONS.join(",")} onChange={event => setFiles(Array.from(event.target.files ?? []))}/>
           <p className="data-storage-help">Maximum 45 MB per file on the current Free plan. Supported formats: GeoJSON, JSON, CSV, GeoTIFF, GeoPackage, Parquet and ZIP. Files are SHA-256 hashed before upload.</p>
           {files.length > 0 && <div className="data-storage-selection">{files.map(file => <div key={`${file.name}-${file.size}`}><span>{file.name}</span><span>{formatBytes(file.size)}</span></div>)}</div>}
           <div className="data-storage-actions">
-            <button type="button" className="button button--primary" onClick={uploadSelected} disabled={!files.length || uploading || importingRepository}><FileUp size={15}/>{uploading ? "Uploading…" : `Upload ${files.length || ""} file${files.length === 1 ? "" : "s"}`}</button>
-            <button type="button" className="button button--secondary" onClick={() => void importRepositoryAssets()} disabled={importingRepository || uploading}><CloudDownload size={15}/>{importingRepository ? "Importing repository data…" : "Import prepared repository datasets"}</button>
-            <button type="button" className="button button--secondary" onClick={() => void refresh()} disabled={loading}><RefreshCw size={15}/>{loading ? "Refreshing…" : "Refresh files"}</button>
+            <button type="button" className="button button--primary" onClick={uploadSelected} disabled={!files.length || uploading || importingRepository || busyPath !== null}><FileUp size={15}/>{uploading ? "Uploading…" : `Upload ${files.length || ""} file${files.length === 1 ? "" : "s"}`}</button>
+            <button type="button" className="button button--secondary" onClick={() => void importRepositoryAssets()} disabled={importingRepository || uploading || busyPath !== null}><CloudDownload size={15}/>{importingRepository ? "Importing repository data…" : "Import prepared repository datasets"}</button>
+            <button type="button" className="button button--secondary" onClick={() => void refresh()} disabled={loading || uploading || importingRepository || busyPath !== null}><RefreshCw size={15}/>{loading ? "Refreshing…" : "Refresh files"}</button>
           </div>
           <p className="data-storage-help">Repository import copies the compact, version-pinned boundary and indicator files into private intake. It does not publish files or approve scientific use.</p>
           {uploading && <div className="data-storage-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}><span style={{ width: `${uploadProgress}%` }}/><small>{uploadProgress}% uploaded</small></div>}

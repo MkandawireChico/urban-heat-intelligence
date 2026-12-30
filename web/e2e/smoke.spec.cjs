@@ -64,6 +64,14 @@ test("all public workspaces render and protected workspaces show the sign-in gat
   expect(pageErrors).toEqual([]);
 });
 
+test("route changes move keyboard focus to the main workspace", async ({ page }) => {
+  await page.goto("/");
+  const destination = page.getByRole("link", { name: "Heat & exposure" });
+  await destination.click();
+  await expect(page).toHaveURL(/\/heat-exposure$/);
+  await expect(page.locator("#main-content")).toBeFocused();
+});
+
 test("sign-in popover opens and password recovery route is reachable", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

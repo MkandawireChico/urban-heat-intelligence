@@ -346,13 +346,16 @@ export default function AdminMfaControls() {
           </button>
         )}
         {!statusLoading && statusError && (
-          <button
-            type="button"
-            className="auth-button auth-mfa-button auth-mfa-button--warning"
-            onClick={() => { setStatusLoading(true); void loadStatus(session.access_token).catch(reason => setStatusError(errorMessage(reason, "MFA status could not be checked."))).finally(() => setStatusLoading(false)); }}
-          >
-            Check MFA
-          </button>
+          <div className="auth-mfa-status-error">
+            <button
+              type="button"
+              className="auth-button auth-mfa-button auth-mfa-button--warning"
+              onClick={() => { setStatusLoading(true); void loadStatus(session.access_token).catch(reason => setStatusError(errorMessage(reason, "MFA status could not be checked."))).finally(() => setStatusLoading(false)); }}
+            >
+              Check MFA
+            </button>
+            <span className="auth-inline-error" role="alert">{statusError}</span>
+          </div>
         )}
       </div>
 
