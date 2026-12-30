@@ -64,6 +64,11 @@ test("all public workspaces render and protected workspaces show the sign-in gat
   expect(pageErrors).toEqual([]);
 });
 
+test("scenario analysis distinguishes user assumptions from measured outcomes", async ({ page }) => {
+  await page.goto("/scenarios");
+  await expect(page.getByText(/not measured Blantyre outcomes or validated area scores/)).toBeVisible();
+});
+
 test("dashboard validates all Sentinel-3 planning-area summaries before reporting coverage", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "City overview", exact: true })).toBeVisible();
