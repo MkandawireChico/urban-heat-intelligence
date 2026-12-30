@@ -31,7 +31,7 @@ export default function ReviewerAccessAdmin() {
   const [stateAction, setStateAction] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [audit, setAudit] = useState<{ verified: boolean; event_count: number; events: RoleAuditEvent[] } | null>(null);
+  const [audit, setAudit] = useState<{ verified: boolean; event_count: number; events: RoleAuditEvent[]; truncated: boolean } | null>(null);
   const loadRequest = useRef(0);
   const loadController = useRef<AbortController | null>(null);
   const mutationInFlight = useRef(false);
@@ -210,7 +210,7 @@ export default function ReviewerAccessAdmin() {
     </div>
     <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Changes update trusted Supabase app metadata. The API verifies every protected request against Supabase Auth.</span></div>
     {error && <div className="reviewer-admin-error" role="alert">{error}</div>}
-    {audit && <div className={audit.verified ? "reviewer-admin-notice" : "reviewer-admin-error"} role="status"><ShieldCheck size={17}/><span>Role-change audit: {audit.verified ? "verified" : "integrity check failed"} · {audit.event_count} events. {audit.verified ? "Latest events appear below." : "Stop role changes and investigate the audit file."}</span></div>}
+    {audit && <div className={audit.verified ? "reviewer-admin-notice" : "reviewer-admin-error"} role="status"><ShieldCheck size={17}/><span>Role-change audit: {audit.verified ? "verified" : audit.truncated ? "verification incomplete; history exceeds the returned page" : "integrity check failed"} · {audit.event_count} events. {audit.verified ? "Latest events appear below." : "Role changes remain locked until the complete audit history verifies."}</span></div>}
     {audit?.verified && audit.events.length > 0 && <section className="reviewer-audit-panel"><h2>Recent role changes</h2>{audit.events.slice(-10).reverse().map(event => <div className="reviewer-audit-row" key={event.event_sha256}><div><strong>{event.new_roles.length ? event.new_roles.join(", ") : "All reviewer roles revoked"}</strong><span>Account {event.target_subject} · changed by {event.actor_subject}</span><span>{new Date(event.changed_at_utc).toLocaleString()}</span></div><code>{event.event_sha256.slice(0, 16)}…</code></div>)}</section>}
     {notice && <div className="reviewer-admin-success" role="status">{notice}</div>}
     <label className="reviewer-admin-search">Filter accounts<input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by email or account ID"/></label>
