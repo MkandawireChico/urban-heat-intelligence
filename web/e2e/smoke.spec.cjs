@@ -42,7 +42,7 @@ test("all public workspaces render and protected workspaces show the sign-in gat
   for (const path of protectedRoutes) {
     await page.goto(path);
     await expect(
-      page.getByRole("heading", { name: "Sign in to access planning workspaces" }),
+      page.getByRole("heading", { name: "Sign in to access planning and evidence tools" }),
     ).toBeVisible();
   }
 
@@ -390,7 +390,7 @@ test("public and protected workspaces fit desktop, tablet and mobile viewports",
     for (const path of protectedRoutes) {
       await page.goto(path);
       await expect(
-        page.getByRole("heading", { name: "Sign in to access planning workspaces" }),
+        page.getByRole("heading", { name: "Sign in to access planning and evidence tools" }),
       ).toBeVisible();
       const overflow = await page.evaluate(() => ({
         viewport: window.innerWidth,
