@@ -125,8 +125,9 @@ async function tusUpload(
           const previousOffset = offset;
           const serverOffset = await readOffset();
           if (serverOffset <= previousOffset) {
-            lastError = new Error("Storage rejected the chunk without advancing the upload offset.");
-            offset = serverOffset;
+            lastError = new Error(serverOffset < previousOffset
+              ? "Storage upload offset moved backwards."
+              : "Storage rejected the chunk without advancing the upload offset.");
             continue;
           }
           offset = serverOffset;
@@ -149,9 +150,14 @@ async function tusUpload(
         try {
           const previousOffset = offset;
           const serverOffset = await readOffset();
-          offset = serverOffset;
-          completed = serverOffset > previousOffset;
-          if (!completed) lastError = new Error("Upload retry did not advance the server offset.");
+          if (serverOffset < previousOffset) {
+            lastError = new Error("Storage upload offset moved backwards.");
+            completed = false;
+          } else {
+            offset = serverOffset;
+            completed = serverOffset > previousOffset;
+            if (!completed) lastError = new Error("Upload retry did not advance the server offset.");
+          }
         } catch {
           completed = false;
         }
