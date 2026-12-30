@@ -93,7 +93,11 @@ async function tusUpload(
       headers: { ...authHeaders, "Tus-Resumable": "1.0.0" },
     });
     if (!response.ok) throw new Error(`Could not resume upload (${response.status}).`);
-    return Number(response.headers.get("Upload-Offset") ?? "0");
+    const offset = Number(response.headers.get("Upload-Offset") ?? "0");
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > file.size) {
+      throw new Error("Storage returned an invalid resumable upload offset.");
+    }
+    return offset;
   };
 
   let offset = await readOffset();
@@ -118,12 +122,24 @@ async function tusUpload(
           body: chunk,
         });
         if (response.status === 409) {
-          offset = await readOffset();
+          const previousOffset = offset;
+          const serverOffset = await readOffset();
+          if (serverOffset <= previousOffset) {
+            lastError = new Error("Storage rejected the chunk without advancing the upload offset.");
+            offset = serverOffset;
+            continue;
+          }
+          offset = serverOffset;
           completed = true;
         } else if (!response.ok) {
           throw new Error(`Storage chunk upload failed (${response.status}): ${await response.text()}`);
         } else {
-          offset = Number(response.headers.get("Upload-Offset") ?? String(offset + chunk.size));
+          const previousOffset = offset;
+          const nextOffset = Number(response.headers.get("Upload-Offset") ?? String(offset + chunk.size));
+          if (!Number.isSafeInteger(nextOffset) || nextOffset <= previousOffset || nextOffset > file.size) {
+            throw new Error("Storage returned an invalid chunk upload offset.");
+          }
+          offset = nextOffset;
           completed = true;
         }
       } catch (reason) {
@@ -131,8 +147,11 @@ async function tusUpload(
         if (attempt === 3) break;
         await new Promise(resolve => window.setTimeout(resolve, [1000, 2500, 5000][attempt]));
         try {
-          offset = await readOffset();
-          completed = true;
+          const previousOffset = offset;
+          const serverOffset = await readOffset();
+          offset = serverOffset;
+          completed = serverOffset > previousOffset;
+          if (!completed) lastError = new Error("Upload retry did not advance the server offset.");
         } catch {
           completed = false;
         }
@@ -228,6 +247,9 @@ export default function DatasetStorageWorkbench() {
         throw new Error("Your sign-in session has expired. Sign in again before uploading.");
       }
       for (const file of files) {
+        if (file.size === 0) {
+          throw new Error(`${file.name} is empty. Select a file containing data.`);
+        }
         if (file.size > MAX_FILE_BYTES) {
           throw new Error(`${file.name} is larger than the 45 MB upload limit. Clip or compress the file before uploading.`);
         }
