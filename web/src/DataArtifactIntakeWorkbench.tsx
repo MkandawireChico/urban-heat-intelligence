@@ -142,6 +142,8 @@ export default function DataArtifactIntakeWorkbench() {
   const submitInFlight = useRef(false);
   const reviewInFlight = useRef(false);
   const historyRequestIds = useRef<Record<string, number>>({});
+  const historyControllers = useRef<Record<string, AbortController>>({});
+  const reviewController = useRef<AbortController | null>(null);
   const [profile, setProfile] = useState("generic");
   const { session, user, roles, loading: authLoading } = useAuth();
   const canReview = roles.includes("artifact_reviewer") || roles.includes("artifact_approver");
@@ -187,6 +189,12 @@ export default function DataArtifactIntakeWorkbench() {
     return () => { active = false; controller.abort(); };
   }, [refresh, session?.access_token, authLoading]);
 
+  useEffect(() => () => {
+    Object.values(historyControllers.current).forEach(controller => controller.abort());
+    historyControllers.current = {};
+    reviewController.current?.abort();
+  }, []);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitInFlight.current) return;
@@ -224,16 +232,21 @@ export default function DataArtifactIntakeWorkbench() {
     event.preventDefault();
     if (!report || !comparison.validation_evidence || !session?.access_token || reviewInFlight.current) return;
     reviewInFlight.current = true;
+    reviewController.current?.abort();
+    const controller = new AbortController();
+    reviewController.current = controller;
     setReviewBusy(true);
     setReviewMessage("");
     try {
       const historyResponse = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(report.dataset_id)}/reviews`, {
+        signal: controller.signal,
         headers: {Authorization: `Bearer ${session.access_token}`},
       });
       if (!historyResponse.ok) throw new Error("Unable to load the current review version.");
-      const history = await historyResponse.json() as ReviewHistory;
+      const history = validateReviewHistory(await historyResponse.json() as unknown, report.dataset_id);
       const response = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(report.dataset_id)}/reviews`, {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({
           disposition: reviewDisposition, reason: reviewReason,
@@ -247,25 +260,31 @@ export default function DataArtifactIntakeWorkbench() {
       setReviewMessage(`Decision recorded as version ${payload.version}. Event SHA-256: ${payload.event_sha256}`);
       setReviewReason("");
       const refreshed = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(report.dataset_id)}/reviews`, {
+        signal: controller.signal,
         headers: {Authorization: `Bearer ${session.access_token}`},
       });
       if (refreshed.ok) {
-        const saved = await refreshed.json() as ReviewHistory;
+        const saved = validateReviewHistory(await refreshed.json() as unknown, report.dataset_id);
         setReviewHistories(current => ({ ...current, [report.dataset_id]: saved }));
       }
     } catch (reason) {
-      setReviewMessage(reason instanceof Error ? reason.message : "Reviewer decision failed.");
+      if (!controller.signal.aborted) setReviewMessage(reason instanceof Error ? reason.message : "Reviewer decision failed.");
     } finally {
+      if (reviewController.current === controller) reviewController.current = null;
       reviewInFlight.current = false;
       setReviewBusy(false);
     }
   }
 
   async function loadReviewHistory(datasetId: string) {
+    historyControllers.current[datasetId]?.abort();
+    const controller = new AbortController();
+    historyControllers.current[datasetId] = controller;
     const requestId = (historyRequestIds.current[datasetId] ?? 0) + 1;
     historyRequestIds.current[datasetId] = requestId;
     try {
       const response = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(datasetId)}/reviews`, {
+        signal: controller.signal,
         headers: session?.access_token ? {Authorization: `Bearer ${session.access_token}`} : {},
       });
       const body = await response.json() as unknown;
@@ -278,9 +297,11 @@ export default function DataArtifactIntakeWorkbench() {
         setReviewHistories(current => ({ ...current, [datasetId]: payload }));
       }
     } catch (reason) {
-      if (historyRequestIds.current[datasetId] === requestId) {
+      if (!controller.signal.aborted && historyRequestIds.current[datasetId] === requestId) {
         setError(reason instanceof Error ? reason.message : "Unable to load review history.");
       }
+    } finally {
+      if (historyControllers.current[datasetId] === controller) delete historyControllers.current[datasetId];
     }
   }
 

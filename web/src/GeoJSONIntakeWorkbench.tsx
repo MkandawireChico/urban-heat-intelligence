@@ -45,6 +45,34 @@ type IntakeReport = {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+function validateGeoJSONReport(value: unknown): IntakeReport {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Spatial intake report is invalid.");
+  }
+  const report = value as Record<string, unknown>;
+  const counts = ["file_size_bytes", "feature_count", "unique_id_count", "missing_id_count", "missing_name_count"];
+  if (report.intake_status !== "uploaded_pending_review" ||
+    !["hold", "review_required"].includes(String(report.decision_gate)) ||
+    typeof report.dataset_id !== "string" || !report.dataset_id.trim() ||
+    typeof report.original_filename !== "string" || !report.original_filename.trim() ||
+    typeof report.stored_filename !== "string" || !report.stored_filename.trim() ||
+    typeof report.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(report.sha256) ||
+    typeof report.source_version !== "string" || !report.source_version.trim() ||
+    report.stored_bytes_verified !== true ||
+    !counts.every(key => Number.isSafeInteger(report[key]) && (report[key] as number) >= 0) ||
+    !Array.isArray(report.geometry_types) || !report.geometry_types.every(item => typeof item === "string") ||
+    !Array.isArray(report.bounds_wgs84) || report.bounds_wgs84.length !== 4 ||
+    !report.bounds_wgs84.every(item => typeof item === "number" && Number.isFinite(item)) ||
+    !Array.isArray(report.duplicate_ids) || !report.duplicate_ids.every(item => typeof item === "string") ||
+    typeof report.source_name !== "string" || typeof report.source_url !== "string" ||
+    typeof report.licence !== "string" || typeof report.intended_use !== "string" ||
+    typeof report.inspected_at_utc !== "string" || Number.isNaN(Date.parse(report.inspected_at_utc)) ||
+    !Array.isArray(report.limitations) || !report.limitations.every(item => typeof item === "string")) {
+    throw new Error("Spatial intake report failed identity, checksum or inspection validation.");
+  }
+  return report as unknown as IntakeReport;
+}
+
 function validateGeoJSONInventory(value: unknown): IntakeRecord[] {
   if (typeof value !== "object" || value === null || Array.isArray(value) || !Array.isArray((value as Record<string, unknown>).records)) {
     throw new Error("Spatial intake response did not contain a record list.");
@@ -178,7 +206,10 @@ export default function GeoJSONIntakeWorkbench() {
         if (failure.code === "durable_artifact_storage_unavailable") setStorageUnavailable(true);
         throw new Error(failure.message);
       }
-      const payload = await response.json() as IntakeReport;
+      const payload = validateGeoJSONReport(await response.json() as unknown);
+      if (payload.dataset_id !== String(new FormData(form).get("dataset_id") ?? "").trim()) {
+        throw new Error("Spatial intake response dataset ID does not match the submitted dataset.");
+      }
       setReport(payload);
       setRefreshKey(value => value + 1);
     } catch (reason) {
@@ -199,10 +230,10 @@ export default function GeoJSONIntakeWorkbench() {
     {storageUnavailable ? (
       <div className="quality-error" role="status">Data-intake uploads and review manifests are disabled on this deployment until durable object storage is configured. No file was saved.</div>
     ) : (
-    <form className="quality-form" onSubmit={submit}>
+    <form className="quality-form" onSubmit={submit} aria-busy={busy}>
       <div className="quality-form-section"><h3>File and dataset identity</h3><div className="quality-fields">
-        <label>Dataset ID<input name="dataset_id" required maxLength={120} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,119}" placeholder="e.g. blantyre-wards-2026"/></label>
-        <label className="quality-field-wide">GeoJSON file<input name="file" type="file" accept=".geojson,.json,application/geo+json,application/json" required/></label>
+        <label>Dataset ID<input name="dataset_id" required disabled={busy || authLoading || !session} maxLength={120} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,119}" placeholder="e.g. blantyre-wards-2026"/></label>
+        <label className="quality-field-wide">GeoJSON file<input name="file" type="file" accept=".geojson,.json,application/geo+json,application/json" required disabled={busy || authLoading || !session || storageUnavailable}/></label>
         <label>Identifier field<input name="id_field" defaultValue="source_id" maxLength={120} required/></label>
         <label>Area name field<input name="name_field" defaultValue="ward_name" maxLength={120} required/></label>
       </div></div>
