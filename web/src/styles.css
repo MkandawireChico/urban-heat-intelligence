@@ -1297,3 +1297,10 @@ button,input,select,textarea{color:inherit}
   .data-storage-heading p, .data-storage-list-heading p { font-size: 11px; }
   .data-storage-item { gap: 10px; }
 }
+
+
+/* Shared workspace loading and administrator status presentation. */
+.workspace-loading { display: flex; align-items: center; gap: 10px; min-height: 120px; padding: 22px; color: #567391; font-size: 13px; }
+.workspace-loading .loading-dot { flex: none; }
+.auth-mfa-status-error { display: grid; justify-items: start; gap: 5px; max-width: 300px; }
+.auth-mfa-status-error .auth-inline-error { font-size: 10px; line-height: 1.45; }

@@ -424,12 +424,12 @@ export default function DatasetStorageWorkbench() {
       </section>
 
       <section className="panel data-storage-panel">
-        <div className="data-storage-list-heading"><div><h3>Private intake</h3><p>Files uploaded for review. Nothing here is automatically used in maps.</p></div><span>{incoming.length} files</span></div>
+        <div className="data-storage-list-heading"><div><h3>Private intake</h3><p>Files uploaded for review. Nothing here is automatically used in maps.</p></div><span aria-live="polite">{incoming.length} files</span></div>
         {loading ? <p className="data-storage-empty" role="status" aria-live="polite">Loading storage objects…</p> : incoming.length === 0 ? <p className="data-storage-empty">No intake files in this group.</p> : <div className="data-storage-list">{incoming.map(object => <div className="data-storage-item" key={object.name}><div className="data-storage-file"><Database size={16}/><div><strong>{object.name}</strong><span>{formatBytes(object.metadata?.size ?? 0)} · Private intake</span></div></div><div className="data-storage-item-actions"><button type="button" className="button button--secondary" disabled={busyPath !== null} onClick={() => void publishObject(object)}><Globe size={14}/>{busyPath === `incoming/${datasetGroup}/${object.name}` ? "Publishing…" : "Publish"}</button><button type="button" className="button button--secondary" disabled={busyPath !== null} aria-label={`Delete ${object.name}`} onClick={() => void deleteIncoming(object)}><Trash2 size={14}/></button></div></div>)}</div>}
       </section>
 
       <section className="panel data-storage-panel">
-        <div className="data-storage-list-heading"><div><h3>Published objects</h3><p>Read-only objects available to the application. Publication does not mean scientific validation.</p></div><span>{published.length} files</span></div>
+        <div className="data-storage-list-heading"><div><h3>Published objects</h3><p>Read-only objects available to the application. Publication does not mean scientific validation.</p></div><span aria-live="polite">{published.length} files</span></div>
         {loading ? <p className="data-storage-empty" role="status" aria-live="polite">Loading published objects…</p> : published.length === 0 ? <p className="data-storage-empty">No published files in this group.</p> : <div className="data-storage-list">{published.map(object => <div className="data-storage-item" key={object.name}><div className="data-storage-file"><Globe size={16}/><div><strong>{object.name}</strong><span>{formatBytes(object.metadata?.size ?? 0)} · Published for read access</span></div></div><span className="data-storage-published">Published</span></div>)}</div>}
       </section>
     </div>
