@@ -171,7 +171,7 @@ async function resolveDecisionLink(
   const decisionById = new Map(decisionEvidence.map(item => [item.evidence_id, item]));
   let evidenceById = new Map<string, {source_version: string; review_status: string; relevance_to_blantyre: string; linked_decisions: string[]}>();
   if (evidenceReferences.length) {
-    const evidenceResponse = await fetch(`${API_BASE}/api/v1/evidence`);
+    const evidenceResponse = await authenticatedFetch(`${API_BASE}/api/v1/evidence`);
     if (!evidenceResponse.ok) throw new Error(`Evidence register could not be loaded (HTTP ${evidenceResponse.status}).`);
     const evidenceValue = await evidenceResponse.json() as unknown;
     if (typeof evidenceValue !== "object" || evidenceValue === null || Array.isArray(evidenceValue)) throw new Error("Evidence register returned an invalid response.");
@@ -418,6 +418,7 @@ export default function InterventionMonitoringWorkbench() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const loadPlanRequestId = useRef(0);
+  const compileInFlight = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -765,6 +766,8 @@ export default function InterventionMonitoringWorkbench() {
 
   async function compileAssessment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (compileInFlight.current) return;
+    compileInFlight.current = true;
     setError("");
     setStorageError("");
     setAssessment(null);
@@ -861,6 +864,7 @@ export default function InterventionMonitoringWorkbench() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Monitoring service unavailable.");
     } finally {
+      compileInFlight.current = false;
       setBusy(false);
     }
   }

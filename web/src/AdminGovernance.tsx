@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, CheckCircle2, Copy, RefreshCw, ShieldCheck } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
@@ -62,6 +62,8 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
   const [proofEmail, setProofEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [proofVerified, setProofVerified] = useState(false);
+  const loadRequestId = useRef(0);
+  const mutationInFlight = useRef(false);
 
   const authHeaders = useCallback(() => {
     if (!session?.access_token) throw new Error("Sign in with a platform administrator account to manage requests.");
@@ -70,6 +72,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
 
   const load = useCallback(async () => {
     if (!session?.access_token || !isPlatformAdmin) return;
+    const requestId = ++loadRequestId.current;
     setBusy(true); setError("");
     try {
       const headers = authHeaders();
@@ -80,16 +83,21 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       const [recoveryPayload, successionPayload] = await Promise.all([readPayload(recoveryResponse), readPayload(successionResponse)]);
       const nextRecovery = validateRequests<Recovery>(recoveryPayload.requests, "recovery_id", "Recovery");
       const nextSuccession = validateRequests<Succession>(successionPayload.requests, "succession_id", "Succession");
-      setRecoveryRows(nextRecovery);
-      setSuccessionRows(nextSuccession);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load governance requests."); }
-    finally { setBusy(false); }
+      if (requestId === loadRequestId.current) {
+        setRecoveryRows(nextRecovery);
+        setSuccessionRows(nextSuccession);
+      }
+    } catch (reason) { if (requestId === loadRequestId.current) setError(reason instanceof Error ? reason.message : "Unable to load governance requests."); }
+    finally { if (requestId === loadRequestId.current) setBusy(false); }
   }, [authHeaders, session?.access_token, isPlatformAdmin]);
 
   useEffect(() => { void load(); }, [load]);
 
   async function issueRecovery(event: FormEvent) {
-    event.preventDefault(); setWorking("recovery-create"); setError(""); setNotice(""); setIssuedToken("");
+    event.preventDefault();
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
+    setWorking("recovery-create"); setError(""); setNotice(""); setIssuedToken("");
     try {
       const payload = await readPayload(await fetch(API_BASE + "/api/v1/admin/recovery-requests", {
         method: "POST", headers: authHeaders(),
@@ -101,11 +109,14 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       setNotice("Recovery request created. The token is displayed once. Deliver it only to the previously confirmed email through a verified channel.");
       await load();
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to create recovery request."); }
-    finally { setWorking(""); }
+    finally { mutationInFlight.current = false; setWorking(""); }
   }
 
   async function createSuccession(event: React.FormEvent) {
-    event.preventDefault(); setWorking("succession-create"); setError(""); setNotice("");
+    event.preventDefault();
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
+    setWorking("succession-create"); setError(""); setNotice("");
     try {
       const payload = await readPayload(await fetch(API_BASE + "/api/v1/admin/succession-requests", {
         method: "POST", headers: authHeaders(),
@@ -116,7 +127,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       setOutgoing(""); setIncoming(""); setSuccessionReason("");
       await load();
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to create succession proposal."); }
-    finally { setWorking(""); }
+    finally { mutationInFlight.current = false; setWorking(""); }
   }
 
   async function successionAction(row: Succession, action: "approve" | "complete" | "reject" | "cancel" | "expire") {
@@ -124,6 +135,8 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
     if (["reject", "cancel", "expire"].includes(action) && reason.length < 10) { setError("Enter a reason of at least 10 characters for this decision."); return; }
     const labels: Record<string, string> = { approve: "record an independent approval", complete: "transfer platform administrator authority", reject: "reject this proposal", cancel: "cancel this proposal", expire: "mark this proposal expired" };
     if (!window.confirm("Confirm action: " + labels[action] + "?")) return;
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setWorking(row.succession_id); setError(""); setNotice("");
     try {
       const body = action === "approve" || action === "complete"
@@ -136,13 +149,15 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       setDecisionReasons(current => ({ ...current, [row.succession_id]: "" }));
       await load();
     } catch (reasonValue) { setError(reasonValue instanceof Error ? reasonValue.message : "Succession action failed."); }
-    finally { setWorking(""); }
+    finally { mutationInFlight.current = false; setWorking(""); }
   }
 
   async function revokeRecovery(row: Recovery) {
     const reason = (decisionReasons[row.recovery_id] ?? "").trim();
     if (reason.length < 10) { setError("Enter a reason of at least 10 characters to revoke recovery."); return; }
     if (!window.confirm("Revoke this outstanding recovery request?")) return;
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setWorking(row.recovery_id); setError(""); setNotice("");
     try {
       await readPayload(await fetch(API_BASE + "/api/v1/admin/recovery-requests/" + encodeURIComponent(row.recovery_id) + "/revoke", {
@@ -151,11 +166,14 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       setNotice("Recovery request revoked."); setDecisionReasons(current => ({ ...current, [row.recovery_id]: "" }));
       await load();
     } catch (reasonValue) { setError(reasonValue instanceof Error ? reasonValue.message : "Unable to revoke recovery request."); }
-    finally { setWorking(""); }
+    finally { mutationInFlight.current = false; setWorking(""); }
   }
 
   async function verifyRecovery(event: React.FormEvent) {
-    event.preventDefault(); setWorking("proof-verify"); setError(""); setNotice(""); setProofVerified(false);
+    event.preventDefault();
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
+    setWorking("proof-verify"); setError(""); setNotice(""); setProofVerified(false);
     try {
       const payload = await readPayload(await fetch(API_BASE + "/api/v1/admin/recovery-requests/verify", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -164,11 +182,14 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       setProofVerified(payload.recovery?.status === "verified");
       setNotice(payload.message ?? "Recovery proof verified. Set a new password below.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Recovery verification failed."); }
-    finally { setWorking(""); }
+    finally { mutationInFlight.current = false; setWorking(""); }
   }
 
   async function completeRecovery(event: React.FormEvent) {
-    event.preventDefault(); setWorking("proof-complete"); setError(""); setNotice("");
+    event.preventDefault();
+    if (mutationInFlight.current) return;
+    mutationInFlight.current = true;
+    setWorking("proof-complete"); setError(""); setNotice("");
     try {
       const payload = await readPayload(await fetch(API_BASE + "/api/v1/admin/recovery-requests/complete", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -177,7 +198,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       setNotice(payload.message ?? "Password updated. Sign in again.");
       setProofToken(""); setProofEmail(""); setNewPassword(""); setProofVerified(false);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Password recovery failed."); }
-    finally { setWorking(""); }
+    finally { mutationInFlight.current = false; setWorking(""); }
   }
 
   return <section className="admin-governance" aria-busy={busy || !!working}>
