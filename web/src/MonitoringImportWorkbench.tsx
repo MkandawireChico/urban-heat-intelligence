@@ -64,7 +64,7 @@ function validatePreview(value: unknown): Preview {
     }
     const row = entry as Record<string, unknown>;
     if (
-      !Number.isInteger(row.row_number) || (row.row_number as number) < 1 ||
+      !Number.isInteger(row.row_number) || (row.row_number as number) < 1 || (row.row_number as number) > (preview.row_count as number) ||
       typeof row.plan_id !== "string" || typeof row.indicator_id !== "string" ||
       (row.indicator_name !== null && typeof row.indicator_name !== "string") ||
       (row.unit !== null && typeof row.unit !== "string") ||
@@ -91,8 +91,8 @@ function validatePreview(value: unknown): Preview {
     if (
       typeof warning.indicator_id !== "string" || typeof warning.indicator_name !== "string" ||
       typeof warning.message !== "string" ||
-      !Number.isFinite(warning.remaining_capacity) ||
-      !Number.isInteger(warning.valid_rows_offered)
+      !Number.isFinite(warning.remaining_capacity) || (warning.remaining_capacity as number) < 0 ||
+      !Number.isInteger(warning.valid_rows_offered) || (warning.valid_rows_offered as number) < 0
     ) throw new Error(`Capacity warning ${index + 1} has invalid fields.`);
     return warning;
   });
@@ -154,7 +154,16 @@ export default function MonitoringImportWorkbench({
   async function commitImport() {
     const currentPreview = preview;
     const selectedRows = [...selected];
-    if (commitInFlight.current || !currentPreview?.batch_id || !currentPreview.plan_version || !currentPreview.plan_id || !selectedRows.length) return;
+    if (
+      commitInFlight.current ||
+      currentPreview?.status !== "ready_for_review" ||
+      !currentPreview.batch_id ||
+      !currentPreview.plan_version ||
+      !currentPreview.plan_id ||
+      !selectedRows.length ||
+      new Set(selectedRows).size !== selectedRows.length ||
+      selectedRows.some(rowNumber => !currentPreview.rows.some(row => row.row_number === rowNumber && row.status === "valid"))
+    ) return;
     if (!reviewer.trim() || !approvalNote.trim()) {
       setError("Enter the approving reviewer and approval note before importing.");
       return;
