@@ -6351,3 +6351,52 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   .integrated-detail dt { font-size: 11px; }
   .integrated-detail dd { font-size: 11px; }
 }
+
+
+/* Evidence tables remain readable and keyboard-scrollable on narrow screens. */
+.table-scroll {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.table-scroll:focus-visible {
+  outline: 3px solid rgba(52,123,213,.28);
+  outline-offset: 3px;
+}
+.table-scroll table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+}
+.table-scroll th,
+.table-scroll td {
+  min-width: 96px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e8eef6;
+  color: #405f7d;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.table-scroll th {
+  background: #f1f6fd;
+  color: #4e6d8c;
+  font-size: 11px;
+  font-weight: 750;
+}
+.table-scroll td small {
+  display: block;
+  margin-top: 3px;
+  color: #7188a1;
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.table-scroll tr:last-child td { border-bottom: 0; }
+@media (max-width: 520px) {
+  .table-scroll table { min-width: 680px; }
+  .table-scroll th,
+  .table-scroll td { padding: 9px 10px; }
+}

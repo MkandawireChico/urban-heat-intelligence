@@ -941,7 +941,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           <summary>Attachment exceptions ({integrityExceptions.length})</summary>
           {integrityExceptions.length === 0
             ? <p>No attachment-level exceptions were returned by this report.</p>
-            : <div className="table-scroll"><table>
+            : <div className="table-scroll" role="region" tabIndex={0} aria-label="Attachment integrity exceptions table"><table aria-label="Attachment integrity exceptions">
               <thead><tr><th>File</th><th>Observation</th><th>Content</th><th>Metadata</th><th>Link</th><th>Duplicate hash</th></tr></thead>
               <tbody>{integrityExceptions.map(item => <tr key={item.attachment_id}>
                 <td><strong>{item.filename}</strong><small>{item.attachment_id}</small><small>{item.media_type} · {(item.byte_size / 1024).toFixed(1)} KB</small></td>
@@ -957,7 +957,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
           <summary>Observations without attachments ({integrity.observation_coverage.observations_without_attachments_refs.length})</summary>
           {integrity.observation_coverage.observations_without_attachments_refs.length === 0
             ? <p>Every observation in this snapshot has at least one registered attachment.</p>
-            : <div className="table-scroll"><table>
+            : <div className="table-scroll" role="region" tabIndex={0} aria-label="Observations without attachments table"><table aria-label="Observations without attachments">
               <thead><tr><th>Plan</th><th>Indicator</th><th>Observation date</th></tr></thead>
               <tbody>{integrity.observation_coverage.observations_without_attachments_refs.map(ref => <tr key={[ref.plan_id, ref.indicator_id, ref.observation_date].join("::")}>
                 <td>{ref.plan_id}</td><td>{ref.indicator_id}</td><td>{ref.observation_date}</td>
