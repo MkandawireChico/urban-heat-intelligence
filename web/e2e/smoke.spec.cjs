@@ -64,7 +64,7 @@ test("all public workspaces render and protected workspaces show the sign-in gat
   expect(pageErrors).toEqual([]);
 });
 
-test("scenario analysis distinguishes user assumptions from measured outcomes", async ({ page }) => {
+test("dashboard identifies held screening publication and disables snapshot export", async ({ page }) => {\n  await page.goto("/");\n  await expect(page.getByRole("heading", { name: "Screening report not published" })).toBeVisible();\n  await expect(page.getByRole("button", { name: "Export screening snapshot" })).toBeDisabled();\n  await expect(page.getByText(/citywide heat indicators remain withheld/i)).toBeVisible();\n});\n\ntest("scenario analysis distinguishes user assumptions from measured outcomes", async ({ page }) => {
   const now = Math.floor(Date.now() / 1000);
   const userId = "22222222-2222-4222-8222-222222222222";
   const user = {

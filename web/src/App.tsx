@@ -94,7 +94,7 @@ const pageCopy: Record<string, { eyebrow: string; title: string; description: st
   "/decisions": { eyebrow: "DECISION GOVERNANCE", title: "Decision register", description: "Record planning questions, assumptions, review conditions and decisions.", icon: FileCheck2 },
   "/monitoring": { eyebrow: "IMPLEMENTATION ACCOUNTABILITY", title: "Intervention monitoring", description: "Record site indicators, baselines, targets and observations. Distinguish verified observations from reported results.", icon: Activity },
   "/data": { eyebrow: "DATA GOVERNANCE", title: "Data sources", description: "Review source coverage, acquisition history, quality checks and processing status.", icon: Database },
-  "/methodology": { eyebrow: "TRANSPARENCY", title: "Methodology", description: "Read indicator definitions, scoring rules, assumptions and validation requirements.", icon: ClipboardList },
+  "/methodology": { eyebrow: "TRANSPARENCY", title: "Methodology", description: "Read indicator definitions, calculation methods, assumptions and validation requirements.", icon: ClipboardList },
 };
 
 function StatusPill({ status, children }: { status: "pending" | "provisional" | "available" | "warning"; children: ReactNode }) {
@@ -461,7 +461,7 @@ function Dashboard() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return <>
-    <div className="welcome-row"><div className="welcome-copy"><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">Review the available heat, population and land-cover evidence for Blantyre, alongside the status of adaptation planning inputs.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the published report" : "No published report is available"}><Download size={15}/> Export report</button></div>
+    <div className="welcome-row"><div className="welcome-copy"><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">Review the available heat, population and land-cover evidence for Blantyre, alongside the status of adaptation planning inputs.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the current screening snapshot" : "No screening snapshot is available"}><Download size={15}/> Export screening snapshot</button></div>
     {!screening && !screeningLoading && <div className="api-empty dashboard-api-error" role="status"><AlertCircle size={18}/><div><strong>Screening report not published</strong><span>{screeningError || "Citywide heat indicators remain withheld until the spatial coverage and review requirements pass. Available population and contextual indicators remain separate."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Refresh data status</button></div></div>}
     <div className="metric-grid" aria-busy={screeningLoading || integratedLoading || sentinel3Loading}>
       <MetricCard label="Areas with Sentinel-3 LST" value={sentinel3Loading ? "Loading…" : sentinel3LSTAreas === null ? "—" : String(sentinel3LSTAreas)} unit={sentinel3Loading ? "Checking source summary" : sentinel3LSTAreas === null ? "Source summary unavailable" : "1 km morning snapshots · review required"} note="11 scenes · Sep–Oct 2025" icon={ThermometerSun}/>
