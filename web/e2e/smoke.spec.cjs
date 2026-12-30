@@ -65,6 +65,39 @@ test("all public workspaces render and protected workspaces show the sign-in gat
 });
 
 test("scenario analysis distinguishes user assumptions from measured outcomes", async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  const userId = "22222222-2222-4222-8222-222222222222";
+  const user = {
+    id: userId,
+    aud: "authenticated",
+    role: "authenticated",
+    email: "planner@example.test",
+    app_metadata: { provider: "email", providers: ["email"], heatadapt_roles: [] },
+    user_metadata: {},
+    created_at: new Date(now * 1000).toISOString(),
+    updated_at: new Date(now * 1000).toISOString(),
+  };
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const accessToken = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
+    sub: userId, aud: "authenticated", role: "authenticated",
+    exp: now + 3600, iat: now, aal: "aal1",
+  })}.mock-signature`;
+  await page.addInitScript(session => {
+    window.sessionStorage.setItem("uhi-supabase-auth", JSON.stringify(session));
+  }, {
+    access_token: accessToken,
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: now + 3600,
+    refresh_token: "mock-refresh-token",
+    user,
+  });
+  await page.route("**/auth/v1/user*", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify(user),
+  }));
+
   await page.goto("/scenarios");
   await expect(page.getByText(/not measured Blantyre outcomes or validated area scores/)).toBeVisible();
 });
