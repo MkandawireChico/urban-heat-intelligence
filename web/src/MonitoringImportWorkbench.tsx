@@ -114,6 +114,7 @@ export default function MonitoringImportWorkbench({
   const [approvalNote, setApprovalNote] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
   const previewRequestId = useRef(0);
+  const commitInFlight = useRef(false);
 
   async function createPreview() {
     if (!file) {
@@ -151,20 +152,23 @@ export default function MonitoringImportWorkbench({
   }
 
   async function commitImport() {
-    if (!preview?.batch_id || !preview.plan_version || !preview.plan_id || !selected.length) return;
+    const currentPreview = preview;
+    const selectedRows = [...selected];
+    if (commitInFlight.current || !currentPreview?.batch_id || !currentPreview.plan_version || !currentPreview.plan_id || !selectedRows.length) return;
     if (!reviewer.trim() || !approvalNote.trim()) {
       setError("Enter the approving reviewer and approval note before importing.");
       return;
     }
+    commitInFlight.current = true;
     setBusy(true); setError(""); setSuccess("");
     try {
       const response = await authenticatedFetch(
-        `${API_BASE}/api/v1/monitoring-imports/${encodeURIComponent(preview.batch_id)}/commit`,
+        `${API_BASE}/api/v1/monitoring-imports/${encodeURIComponent(currentPreview.batch_id)}/commit`,
         {
           method: "POST", headers: {"Content-Type":"application/json"},
           body: JSON.stringify({
-            selected_row_numbers: selected,
-            expected_version: preview.plan_version,
+            selected_row_numbers: selectedRows,
+            expected_version: currentPreview.plan_version,
             reviewer: reviewer.trim(),
             approval_note: approvalNote.trim(),
           }),
@@ -180,23 +184,24 @@ export default function MonitoringImportWorkbench({
       if (
         typeof payload !== "object" || payload === null ||
         (payload as Record<string, unknown>).status !== "committed" ||
-        (payload as Record<string, unknown>).batch_id !== preview.batch_id ||
-        (payload as Record<string, unknown>).plan_id !== preview.plan_id ||
+        (payload as Record<string, unknown>).batch_id !== currentPreview.batch_id ||
+        (payload as Record<string, unknown>).plan_id !== currentPreview.plan_id ||
         (payload as Record<string, unknown>).verification_status !== "recorded_unverified" ||
         !Number.isInteger((payload as Record<string, unknown>).imported_observation_count) ||
-        ((payload as Record<string, unknown>).imported_observation_count as number) !== selected.length ||
+        ((payload as Record<string, unknown>).imported_observation_count as number) !== selectedRows.length ||
         !Number.isInteger((payload as Record<string, unknown>).version) ||
-        ((payload as Record<string, unknown>).version as number) !== preview.plan_version + 1 ||
+        ((payload as Record<string, unknown>).version as number) !== currentPreview.plan_version + 1 ||
         typeof (payload as Record<string, unknown>).record_hash !== "string" ||
         !/^[a-f0-9]{64}$/i.test((payload as Record<string, unknown>).record_hash as string)
       ) throw new Error("Import commit response does not reconcile with the batch, selected rows, unverified status and expected plan version.");
       const committed = payload as { imported_observation_count: number; version: number };
       setSuccess(`${committed.imported_observation_count} observations appended as unverified. Monitoring plan is now version ${committed.version}.`);
-      onImported(preview.plan_id);
+      onImported(currentPreview.plan_id);
       setPreview(null); setSelected([]); setFile(null); setFileInputKey(key => key + 1);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to commit CSV import.");
     } finally {
+      commitInFlight.current = false;
       setBusy(false);
     }
   }
@@ -237,20 +242,20 @@ export default function MonitoringImportWorkbench({
         </p>)}
       </div>}
       <div className="monitoring-import-select-actions">
-        <label><input type="checkbox" checked={preview.valid_row_count > 0 && selected.length === preview.valid_row_count} onChange={event => setSelected(event.target.checked ? preview.rows.filter(row => row.status === "valid").map(row => row.row_number) : [])}/> Select all valid rows</label>
+        <label><input type="checkbox" disabled={busy} checked={preview.valid_row_count > 0 && selected.length === preview.valid_row_count} onChange={event => setSelected(event.target.checked ? preview.rows.filter(row => row.status === "valid").map(row => row.row_number) : [])}/> Select all valid rows</label>
         <span>{selected.length} selected</span>
       </div>
       <div className="monitoring-import-table-wrap" aria-busy={busy}><table className="monitoring-import-table">
         <thead><tr><th>Import</th><th>CSV row</th><th>Indicator / unit</th><th>Date</th><th>Value</th><th>Source reference</th><th>Method</th><th>Validation</th></tr></thead>
         <tbody>{preview.rows.map(row => <tr key={row.row_number}>
-          <td>{row.status === "valid" ? <input aria-label={`Select CSV row ${row.row_number}`} type="checkbox" checked={selected.includes(row.row_number)} onChange={event => setSelected(items => event.target.checked ? [...items, row.row_number] : items.filter(value => value !== row.row_number))}/> : "—"}</td>
+          <td>{row.status === "valid" ? <input aria-label={`Select CSV row ${row.row_number}`} type="checkbox" disabled={busy} checked={selected.includes(row.row_number)} onChange={event => setSelected(items => event.target.checked ? [...items, row.row_number] : items.filter(value => value !== row.row_number))}/> : "—"}</td>
           <td>{row.row_number}</td><td>{row.indicator_name ?? (row.indicator_id || "Missing")} <small>{row.indicator_id} · {row.unit ?? "unit unknown"}</small></td><td>{row.date}</td><td>{row.value ?? "Invalid"}</td><td>{row.source_reference || "Missing"}</td><td>{row.verification_method || "Missing"}</td>
           <td><span className={row.status === "valid" ? "monitoring-import-valid" : "monitoring-import-rejected"}>{row.status}</span>{row.errors.length > 0 && <small>{row.errors.join("; ")}</small>}</td>
         </tr>)}</tbody>
       </table></div>
       <div className="monitoring-import-approval">
-        <label>Import reviewer<input required value={reviewer} onChange={event => setReviewer(event.target.value)} placeholder="Name of person approving the import"/></label>
-        <label>Approval note<input required value={approvalNote} onChange={event => setApprovalNote(event.target.value)} placeholder="Record reconciliation checks and approval rationale"/></label>
+        <label>Import reviewer<input required disabled={busy} value={reviewer} onChange={event => setReviewer(event.target.value)} placeholder="Name of person approving the import"/></label>
+        <label>Approval note<input required disabled={busy} value={approvalNote} onChange={event => setApprovalNote(event.target.value)} placeholder="Record reconciliation checks and approval rationale"/></label>
       </div>
       <div className="monitoring-import-commit">
         <span>CSV SHA-256: {preview.csv_sha256.slice(0, 16)}…</span>
