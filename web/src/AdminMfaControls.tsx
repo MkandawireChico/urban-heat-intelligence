@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { supabase, useAuth } from "./auth/AuthContext";
@@ -41,6 +41,9 @@ export default function AdminMfaControls() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const loadStatus = useCallback(async (accessToken: string) => {
     const response = await fetch(`${API_BASE}/api/v1/admin/mfa/status`, {
@@ -105,6 +108,33 @@ export default function AdminMfaControls() {
     })();
     return () => { active = false; };
   }, [isPlatformAdmin, session?.access_token]);
+
+  useEffect(() => {
+    if (!dialogOpen) return;
+    closeButtonRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) {
+        closeDialog();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), [href], select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [dialogOpen, busy]);
 
   if (!isPlatformAdmin || !session) return null;
 
@@ -257,6 +287,7 @@ export default function AdminMfaControls() {
 
   function closeDialog() {
     setDialogOpen(false);
+    window.setTimeout(() => triggerRef.current?.focus(), 0);
     setMode("idle");
     setFactorId("");
     setPendingFactorId("");
@@ -288,7 +319,7 @@ export default function AdminMfaControls() {
         {statusLoading && <span className="auth-mfa-muted">Checking MFA…</span>}
         {!statusLoading && status?.ready && <span className="auth-mfa-ready">MFA verified</span>}
         {!statusLoading && !status?.ready && !statusError && (
-          <button type="button" className="auth-button auth-mfa-button" onClick={openDialog}>
+          <button ref={triggerRef} type="button" className="auth-button auth-mfa-button" onClick={openDialog}>
             {status?.has_verified_factor ? "Verify MFA" : "Set up MFA"}
           </button>
         )}
@@ -306,6 +337,7 @@ export default function AdminMfaControls() {
       {dialogOpen && createPortal(
         <div className="admin-mfa-backdrop" role="presentation" onClick={() => { if (!busy) closeDialog(); }}>
           <section
+            ref={dialogRef}
             className="admin-mfa-dialog"
             role="dialog"
             aria-modal="true"
@@ -317,7 +349,7 @@ export default function AdminMfaControls() {
                 <span className="eyebrow">ACCOUNT SECURITY</span>
                 <h2 id="admin-mfa-title">Secure administrator access</h2>
               </div>
-              <button type="button" className="admin-mfa-close" onClick={closeDialog} disabled={busy} aria-label="Close MFA setup">×</button>
+              <button ref={closeButtonRef} type="button" className="admin-mfa-close" onClick={closeDialog} disabled={busy} aria-label="Close MFA setup">×</button>
             </div>
             <p className="admin-mfa-intro">
               Privileged administration requires a verified authenticator factor and an AAL2 session.
@@ -369,7 +401,7 @@ export default function AdminMfaControls() {
             {error && <p className="admin-mfa-error" role="alert">{error}</p>}
             <div className="admin-mfa-dialog-footer">
               <span>Admin actions stay blocked until verification succeeds.</span>
-              <button type="button" className="button button--secondary" onClick={() => setDialogOpen(false)}>Close</button>
+              <button type="button" className="button button--secondary" onClick={closeDialog} disabled={busy}>Close</button>
             </div>
           </section>
         </div>,
