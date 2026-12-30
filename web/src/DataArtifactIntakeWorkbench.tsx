@@ -230,7 +230,10 @@ export default function DataArtifactIntakeWorkbench() {
       }
     } catch (reason) {
       setReviewMessage(reason instanceof Error ? reason.message : "Reviewer decision failed.");
-    } finally { setReviewBusy(false); }
+    } finally {
+      reviewInFlight.current = false;
+      setReviewBusy(false);
+    }
   }
 
   async function loadReviewHistory(datasetId: string) {
