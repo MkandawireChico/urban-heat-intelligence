@@ -51,6 +51,15 @@ function validateGeoJSONReport(value: unknown): IntakeReport {
   }
   const report = value as Record<string, unknown>;
   const counts = ["file_size_bytes", "feature_count", "unique_id_count", "missing_id_count", "missing_name_count"];
+  const validCounts = counts.every(key => {
+    const count = report[key];
+    return typeof count === "number" && Number.isSafeInteger(count) && count >= 0;
+  });
+  const bounds = report.bounds_wgs84;
+  const validBounds = Array.isArray(bounds) && bounds.length === 4 &&
+    bounds.every(item => typeof item === "number" && Number.isFinite(item)) &&
+    (bounds[0] as number) <= (bounds[2] as number) &&
+    (bounds[1] as number) <= (bounds[3] as number);
   if (report.intake_status !== "uploaded_pending_review" ||
     !["hold", "review_required"].includes(String(report.decision_gate)) ||
     typeof report.dataset_id !== "string" || !report.dataset_id.trim() ||
@@ -59,10 +68,9 @@ function validateGeoJSONReport(value: unknown): IntakeReport {
     typeof report.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(report.sha256) ||
     typeof report.source_version !== "string" || !report.source_version.trim() ||
     report.stored_bytes_verified !== true ||
-    !counts.every(key => Number.isSafeInteger(report[key]) && (report[key] as number) >= 0) ||
+    !validCounts ||
     !Array.isArray(report.geometry_types) || !report.geometry_types.every(item => typeof item === "string") ||
-    !Array.isArray(report.bounds_wgs84) || report.bounds_wgs84.length !== 4 ||
-    !report.bounds_wgs84.every(item => typeof item === "number" && Number.isFinite(item)) ||
+    !validBounds ||
     !Array.isArray(report.duplicate_ids) || !report.duplicate_ids.every(item => typeof item === "string") ||
     typeof report.source_name !== "string" || typeof report.source_url !== "string" ||
     typeof report.licence !== "string" || typeof report.intended_use !== "string" ||
@@ -234,8 +242,8 @@ export default function GeoJSONIntakeWorkbench() {
       <div className="quality-form-section"><h3>File and dataset identity</h3><div className="quality-fields">
         <label>Dataset ID<input name="dataset_id" required disabled={busy || authLoading || !session} maxLength={120} pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,119}" placeholder="e.g. blantyre-wards-2026"/></label>
         <label className="quality-field-wide">GeoJSON file<input name="file" type="file" accept=".geojson,.json,application/geo+json,application/json" required disabled={busy || authLoading || !session || storageUnavailable}/></label>
-        <label>Identifier field<input name="id_field" defaultValue="source_id" maxLength={120} required/></label>
-        <label>Area name field<input name="name_field" defaultValue="ward_name" maxLength={120} required/></label>
+        <label>Identifier field<input name="id_field" defaultValue="source_id" maxLength={120} required disabled={busy || authLoading || !session}/></label>
+        <label>Area name field<input name="name_field" defaultValue="ward_name" maxLength={120} required disabled={busy || authLoading || !session}/></label>
       </div></div>
       <div className="quality-form-section"><h3>Source provenance</h3><div className="quality-fields">
         <label>Source or custodian<input name="source_name" required maxLength={200} placeholder="Publishing organisation"/></label>

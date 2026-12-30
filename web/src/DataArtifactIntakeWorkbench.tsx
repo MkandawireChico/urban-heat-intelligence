@@ -255,9 +255,19 @@ export default function DataArtifactIntakeWorkbench() {
           expected_version: history.current_version,
         }),
       });
-      const payload = await response.json() as { detail?: string; version?: number; event_sha256?: string };
-      if (!response.ok) throw new Error(payload.detail ?? "Reviewer decision was not saved.");
-      setReviewMessage(`Decision recorded as version ${payload.version}. Event SHA-256: ${payload.event_sha256}`);
+      const payload = await response.json() as unknown;
+      if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+        throw new Error("Reviewer decision response is invalid.");
+      }
+      const result = payload as Record<string, unknown>;
+      if (!response.ok) {
+        throw new Error(typeof result.detail === "string" ? result.detail : "Reviewer decision was not saved.");
+      }
+      if (!Number.isSafeInteger(result.version) || (result.version as number) < 1 ||
+        typeof result.event_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(result.event_sha256)) {
+        throw new Error("Reviewer decision response failed version and event-checksum validation.");
+      }
+      setReviewMessage(`Decision recorded as version ${result.version}. Event SHA-256: ${result.event_sha256}`);
       setReviewReason("");
       const refreshed = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(report.dataset_id)}/reviews`, {
         signal: controller.signal,
