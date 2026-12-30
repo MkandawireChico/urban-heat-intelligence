@@ -9,10 +9,26 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ""
 type Recovery = { recovery_id: string; auth_subject: string; normalized_email: string; status: string; requested_at: string; expires_at: string; verified_at?: string | null; completed_at?: string | null; version: number; review_reason?: string | null };
 type Succession = { succession_id: string; outgoing_subject: string; incoming_subject: string; requested_by: string; reason: string; status: string; requested_at: string; expires_at: string; first_approver?: string | null; first_approved_at?: string | null; second_approver?: string | null; second_approved_at?: string | null; completed_at?: string | null; version: number };
 
-async function readPayload(response: Response) {
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.detail ?? payload.message ?? "The administrator governance request failed.");
-  return payload;
+async function readPayload(response: Response): Promise<Record<string, unknown>> {
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  const record = typeof payload === "object" && payload !== null && !Array.isArray(payload)
+    ? payload as Record<string, unknown>
+    : {};
+  if (!response.ok) {
+    const detail = typeof record.detail === "string" ? record.detail :
+      typeof record.message === "string" ? record.message :
+      `The administrator governance request failed (${response.status}).`;
+    throw new Error(detail);
+  }
+  if (!Object.keys(record).length) {
+    throw new Error("The administrator governance service returned an invalid response.");
+  }
+  return record;
 }
 function dateLabel(value?: string | null) { return value ? new Date(value).toLocaleString() : "Not recorded"; }
 
@@ -65,6 +81,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
   const [newPassword, setNewPassword] = useState("");
   const [proofVerified, setProofVerified] = useState(false);
   const loadRequestId = useRef(0);
+  const loadController = useRef<AbortController | null>(null);
   const mutationInFlight = useRef(false);
 
   const authHeaders = useCallback(() => {
@@ -74,13 +91,18 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
 
   const load = useCallback(async () => {
     if (!session?.access_token || !isPlatformAdmin) return;
+    loadController.current?.abort();
+    const controller = new AbortController();
+    loadController.current = controller;
     const requestId = ++loadRequestId.current;
     setBusy(true); setError("");
+    setRecoveryRows([]);
+    setSuccessionRows([]);
     try {
       const headers = authHeaders();
       const [recoveryResponse, successionResponse] = await Promise.all([
-        fetch(API_BASE + "/api/v1/admin/recovery-requests?limit=100", { headers }),
-        fetch(API_BASE + "/api/v1/admin/succession-requests?limit=100", { headers }),
+        fetch(API_BASE + "/api/v1/admin/recovery-requests?limit=100", { headers, signal: controller.signal }),
+        fetch(API_BASE + "/api/v1/admin/succession-requests?limit=100", { headers, signal: controller.signal }),
       ]);
       const [recoveryPayload, successionPayload] = await Promise.all([readPayload(recoveryResponse), readPayload(successionResponse)]);
       const nextRecovery = validateRequests<Recovery>(recoveryPayload.requests, "recovery_id", "Recovery");
@@ -89,13 +111,25 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
         setRecoveryRows(nextRecovery);
         setSuccessionRows(nextSuccession);
       }
-    } catch (reason) { if (requestId === loadRequestId.current) setError(reason instanceof Error ? reason.message : "Unable to load governance requests."); }
-    finally { if (requestId === loadRequestId.current) setBusy(false); }
+    } catch (reason) {
+      if (requestId === loadRequestId.current && !controller.signal.aborted) {
+        setRecoveryRows([]);
+        setSuccessionRows([]);
+        setError(reason instanceof Error ? reason.message : "Unable to load governance requests.");
+      }
+    } finally {
+      if (requestId === loadRequestId.current) {
+        setBusy(false);
+        loadController.current = null;
+      }
+    }
   }, [authHeaders, session?.access_token, isPlatformAdmin]);
 
   useEffect(() => {
     if (!session?.access_token || !isPlatformAdmin) {
       loadRequestId.current += 1;
+      loadController.current?.abort();
+      loadController.current = null;
       setRecoveryRows([]);
       setSuccessionRows([]);
       setIssuedToken("");
@@ -109,6 +143,8 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       // Invalidate any response started under the previous administrator
       // session before a new identity or privilege level is rendered.
       loadRequestId.current += 1;
+      loadController.current?.abort();
+      loadController.current = null;
     };
   }, [load, session?.access_token, isPlatformAdmin]);
 
@@ -122,8 +158,14 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
         method: "POST", headers: authHeaders(),
         body: JSON.stringify({ user_id: recoveryUser.trim(), reason: recoveryReason.trim() }),
       }));
-      if (!payload.recovery_token || !payload.recovery?.recovery_id) throw new Error("The API did not return the expected one-time recovery disclosure.");
-      setIssuedToken(payload.recovery_token); setIssuedEmail(payload.recovery.normalized_email ?? "the registered email address");
+      const recovery = typeof payload.recovery === "object" && payload.recovery !== null
+        ? payload.recovery as Record<string, unknown>
+        : null;
+      if (typeof payload.recovery_token !== "string" || !payload.recovery_token.trim() ||
+          typeof recovery?.recovery_id !== "string" || !recovery.recovery_id.trim()) {
+        throw new Error("The API did not return the expected one-time recovery disclosure.");
+      }
+      setIssuedToken(payload.recovery_token); setIssuedEmail(typeof recovery.normalized_email === "string" ? recovery.normalized_email : "the registered email address");
       setRecoveryUser(""); setRecoveryReason("");
       setNotice("Recovery request created. The token is displayed once. Deliver it only to the previously confirmed email through a verified channel.");
       await load();
@@ -141,7 +183,12 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
         method: "POST", headers: authHeaders(),
         body: JSON.stringify({ outgoing_user_id: outgoing.trim(), incoming_user_id: incoming.trim(), reason: successionReason.trim(), expires_in_hours: Number(expiryHours) }),
       }));
-      if (!payload.succession?.succession_id) throw new Error("The API did not return a succession request.");
+      const succession = typeof payload.succession === "object" && payload.succession !== null
+        ? payload.succession as Record<string, unknown>
+        : null;
+      if (typeof succession?.succession_id !== "string" || !succession.succession_id.trim()) {
+        throw new Error("The API did not return a succession request.");
+      }
       setNotice("Succession proposal created. Two distinct eligible platform administrators must approve it.");
       setOutgoing(""); setIncoming(""); setSuccessionReason("");
       await load();

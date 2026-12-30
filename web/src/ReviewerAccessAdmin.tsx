@@ -63,7 +63,12 @@ export default function ReviewerAccessAdmin() {
           !(account.created_at === null || typeof account.created_at === "string") ||
           !(account.last_sign_in_at === null || typeof account.last_sign_in_at === "string") ||
           typeof account.disabled !== "boolean" ||
-          !Array.isArray(account.roles) || !account.roles.every((role: unknown) => typeof role === "string")
+          !Array.isArray(account.roles) || !account.roles.every((role: unknown) =>
+            typeof role === "string" && ["platform_admin", "artifact_reviewer", "artifact_approver"].includes(role)
+          ) ||
+          (typeof account.email === "string" && !account.email.includes("@")) ||
+          (typeof account.created_at === "string" && Number.isNaN(Date.parse(account.created_at))) ||
+          (typeof account.last_sign_in_at === "string" && Number.isNaN(Date.parse(account.last_sign_in_at)))
         ) throw new Error(`Administrator account record ${index + 1} has invalid identity or role fields.`);
         return account as unknown as Account;
       });
@@ -71,7 +76,17 @@ export default function ReviewerAccessAdmin() {
         throw new Error("Administrator directory contains duplicate account identifiers.");
       }
       const pageInfo = payload.pagination ?? payload;
-      if (!Number.isInteger(pageInfo.page) || !Number.isInteger(pageInfo.per_page) || !Number.isInteger(pageInfo.returned) || typeof pageInfo.has_more !== "boolean" || !(pageInfo.next_page === null || Number.isInteger(pageInfo.next_page)) || !(pageInfo.previous_page === null || Number.isInteger(pageInfo.previous_page))) throw new Error("Administrator directory returned invalid pagination metadata.");
+      if (
+        !Number.isInteger(pageInfo.page) || pageInfo.page !== page ||
+        !Number.isInteger(pageInfo.per_page) || pageInfo.per_page !== perPage ||
+        !Number.isInteger(pageInfo.returned) || pageInfo.returned !== rows.length ||
+        typeof pageInfo.has_more !== "boolean" ||
+        !(pageInfo.next_page === null || pageInfo.next_page === pageInfo.page + 1) ||
+        !(pageInfo.previous_page === null || pageInfo.previous_page === Math.max(1, pageInfo.page - 1)) ||
+        (pageInfo.page === 1 && pageInfo.previous_page !== null) ||
+        (pageInfo.page > 1 && pageInfo.previous_page === null) ||
+        (pageInfo.has_more !== (pageInfo.next_page !== null))
+      ) throw new Error("Administrator directory returned invalid pagination metadata.");
       const auditResponse = await fetch(API_BASE + "/api/v1/admin/reviewer-role-audit", { headers: { Authorization: "Bearer " + session.access_token }, signal: controller.signal });
       if (!auditResponse.ok) throw new Error((await auditResponse.text()) || "Unable to verify role-change audit history.");
       const auditPayload = await auditResponse.json();
@@ -88,7 +103,10 @@ export default function ReviewerAccessAdmin() {
             !Array.isArray(row.previous_roles) || !row.previous_roles.every((role: unknown) => typeof role === "string") ||
             !Array.isArray(row.new_roles) || !row.new_roles.every((role: unknown) => typeof role === "string");
         }) ||
-        auditPayload.event_count !== auditPayload.events.length
+        !Number.isInteger(auditPayload.event_count) || auditPayload.event_count < auditPayload.events.length ||
+        typeof auditPayload.truncated !== "boolean" ||
+        auditPayload.truncated !== (auditPayload.event_count > auditPayload.events.length) ||
+        (auditPayload.verified && auditPayload.truncated)
       ) throw new Error("Role-change audit response is invalid. Stop role changes and investigate the audit service.");
       if (requestId === loadRequest.current) {
         setAccounts(rows);
