@@ -6718,3 +6718,6 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
 
 .monitoring-form-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .monitoring-form-fieldset:disabled { opacity: 0.82; }
+
+.decision-create-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.decision-create-fieldset:disabled { opacity: 0.82; }

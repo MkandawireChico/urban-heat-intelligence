@@ -546,6 +546,7 @@ export default function DecisionLogWorkbench() {
     <div className="decision-intro"><div><h2>Decision register</h2><p>Record the question, geography, evidence and review trail for each planning choice.</p></div><button type="button" className="decision-refresh" onClick={() => void loadRecords()} disabled={loading}><RefreshCw size={14}/> Refresh</button></div>
     <div className="decision-warning"><ShieldCheck size={16}/><span>Records are versioned and auditable. All signed-in project accounts currently share the same planning records. Planning roles, organisation-level separation and record ownership are not yet implemented. Do not enter personal or confidential information.</span></div>
     <form className="decision-create-form" onSubmit={createRecord} aria-busy={saving}>
+      <fieldset className="decision-create-fieldset" disabled={saving}>
       <h3><FilePlus2 size={15}/> Create a proposed decision</h3>
       <label className="decision-field"><span>Decision title</span><input required maxLength={180} value={title} onChange={event => setTitle(event.target.value)} placeholder="e.g. Appraise shaded public waiting areas"/></label>
       <label className="decision-field"><span>Decision question</span><textarea required maxLength={1000} rows={2} value={question} onChange={event => setQuestion(event.target.value)} placeholder="What planning question needs a documented answer?"/></label>
@@ -555,6 +556,7 @@ export default function DecisionLogWorkbench() {
         <label className="decision-field"><span>Boundary version</span><input required value={boundaryVersion} onChange={event => setBoundaryVersion(event.target.value)} placeholder="Enter exact source version"/></label>
       </div>
       <div className="decision-create-footer"><span>New records start as proposed. No approval is implied.</span><button type="submit" disabled={saving}>{saving ? "Saving…" : "Create decision record"}</button></div>
+      </fieldset>
     </form>
     {error && <div className="decision-error" role="alert"><AlertCircle size={15}/>{error}</div>}
     <section className="decision-list-section">
