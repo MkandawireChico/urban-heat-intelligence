@@ -119,21 +119,22 @@ export default function WardProfiles() {
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
     setFailed(false);
     setBoundary(null);
     setIntegrated(null);
     setIntegratedMessage("Loading available contextual indicators…");
 
-    fetch(`${API_BASE}/api/v1/boundary`)
+    fetch(`${API_BASE}/api/v1/boundary`, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error("Boundary request failed");
         return response.json() as Promise<BoundaryPayload>;
       })
       .then(payload => { if (active) setBoundary(payload); })
-      .catch(() => { if (active) setFailed(true); });
+      .catch(() => { if (active && !controller.signal.aborted) setFailed(true); });
 
-    fetch(`${API_BASE}/api/v1/integrated-dataset`)
+    fetch(`${API_BASE}/api/v1/integrated-dataset`, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error("Integrated contextual dataset request failed");
         return response.json() as Promise<unknown>;
@@ -146,9 +147,9 @@ export default function WardProfiles() {
         }
       })
       .catch(() => {
-        if (active) setIntegratedMessage("Contextual indicators are unavailable. Retry to load the latest published dataset.");
+        if (active && !controller.signal.aborted) setIntegratedMessage("Contextual indicators are unavailable. Retry to load the latest published dataset.");
       });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
 
   const areas = useMemo(() => {

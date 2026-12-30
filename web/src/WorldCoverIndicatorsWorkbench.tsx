@@ -109,10 +109,15 @@ export default function WorldCoverIndicatorsWorkbench() {
   const [message, setMessage] = useState("Loading validated ESA WorldCover class areas…");
   const [query, setQuery] = useState("");
   const [retryKey, setRetryKey] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
-    fetch(`${API_BASE}/api/v1/worldcover-indicators`)
+    setLoading(true);
+    setReport(null);
+    setMessage("Loading validated ESA WorldCover class areas…");
+    fetch(`${API_BASE}/api/v1/worldcover-indicators`, { signal: controller.signal })
       .then(async response => {
         if (response.status === 503) throw new Error("No reviewed WorldCover planning-area summary is published.");
         if (response.status === 409) throw new Error("WorldCover summary uses a stale boundary or planning-area version.");
@@ -124,9 +129,10 @@ export default function WorldCoverIndicatorsWorkbench() {
         if (active) setReport(checked);
       })
       .catch(error => {
-        if (active) setMessage(error instanceof Error ? error.message : "WorldCover summary is unavailable.");
-      });
-    return () => { active = false; };
+        if (active && !controller.signal.aborted) setMessage(error instanceof Error ? error.message : "WorldCover summary is unavailable.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
 
   const filtered = useMemo(() => {
@@ -139,12 +145,12 @@ export default function WorldCoverIndicatorsWorkbench() {
   }, [report, query]);
 
   if (!report) {
-    return <section className="panel spatial-screening-state">
-      <AlertCircle size={20}/>
-      <h2>Land-cover indicators unavailable</h2>
-      <p>{message}</p>
+    return <section className="panel spatial-screening-state" aria-busy={loading}>
+      {loading ? <ShieldCheck size={20}/> : <AlertCircle size={20}/>}
+      <h2>{loading ? "Loading land-cover indicators" : "Land-cover indicators unavailable"}</h2>
+      <p role={loading ? "status" : "alert"} aria-live="polite">{message}</p>
       <p>ESA WorldCover 2021 v200 is historical modelled classification. No class proportions are estimated in the browser.</p>
-      <button type="button" className="button button--secondary" onClick={() => setRetryKey(value => value + 1)}>Retry WorldCover report</button>
+      <button type="button" className="button button--secondary" disabled={loading} onClick={() => setRetryKey(value => value + 1)}>Retry WorldCover report</button>
     </section>;
   }
 

@@ -145,10 +145,15 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
   const [message, setMessage] = useState("Loading validated analytical screening records…");
   const [query, setQuery] = useState("");
   const [retryKey, setRetryKey] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
-    fetch(`${API_BASE}/api/v1/analytical-screening`)
+    setLoading(true);
+    setPayload(null);
+    setMessage("Loading validated analytical screening records…");
+    fetch(`${API_BASE}/api/v1/analytical-screening`, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) {
           const detail = response.status === 503
@@ -164,9 +169,10 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
       })
       .then(data => { if (active) setPayload(data); })
       .catch(error => {
-        if (active) setMessage(error instanceof Error ? error.message : "The analytical screening service is unavailable.");
-      });
-    return () => { active = false; };
+        if (active && !controller.signal.aborted) setMessage(error instanceof Error ? error.message : "The analytical screening service is unavailable.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
 
   const records = useMemo(() => {
@@ -190,7 +196,7 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
     typeof record.population_weighted_lst_celsius === "number" && Number.isFinite(record.population_weighted_lst_celsius)
   ).length;
 
-  return <section className="panel spatial-screening-workbench" aria-busy={!payload}>
+  return <section className="panel spatial-screening-workbench" aria-busy={loading}>
     <div className="spatial-screening-heading">
       <div>
         <h2>{mode === "heat" ? "Surface temperature indicators" : "Population and exposure indicators"}</h2>
@@ -203,8 +209,8 @@ export default function SpatialIndicatorsWorkbench({ mode }: { mode: "heat" | "p
     {!payload ? <>
       <div className="spatial-screening-state spatial-screening-state--inline" role="status" aria-live="polite">
         <AlertCircle size={19}/>
-        <div><strong>Area statistics not loaded</strong><p>{message}</p>
-          <button type="button" className="readiness-export" onClick={() => setRetryKey(current => current + 1)}>Retry data connection</button>
+        <div><strong>{loading ? "Loading analytical screening" : "Area statistics not loaded"}</strong><p>{message}</p>
+          <button type="button" className="readiness-export" disabled={loading} onClick={() => setRetryKey(current => current + 1)}>{loading ? "Loading…" : "Retry data connection"}</button>
         </div>
       </div>
       <BoundaryMap initialMetric={mode === "heat" ? "lst_mean_celsius" : "population_estimate_people"}/>

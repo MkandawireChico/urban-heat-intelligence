@@ -257,6 +257,7 @@ export default function ScenarioWorkbench() {
   const [decisionRegisterLoading, setDecisionRegisterLoading] = useState(false);
   const decisionRegisterRequestId = useRef(0);
   const scenarioRequestId = useRef(0);
+  const attachInFlight = useRef(false);
   const [selectedDecisionId, setSelectedDecisionId] = useState("");
   const [attaching, setAttaching] = useState(false);
   const [attachMessage, setAttachMessage] = useState("");
@@ -465,12 +466,13 @@ export default function ScenarioWorkbench() {
   }
 
   async function attachScenarioToDecision() {
-    if (!result || !requestSnapshot || !selectedDecisionId) return;
+    if (attachInFlight.current || !result || !requestSnapshot || !selectedDecisionId) return;
     const selectedDecision = decisionRecords.find(item => item.decision_id === selectedDecisionId);
     if (!selectedDecision) {
       setAttachMessage("Select an available decision record.");
       return;
     }
+    attachInFlight.current = true;
     setAttaching(true);
     setAttachMessage("");
     const analysisRunId = crypto.randomUUID();
@@ -530,6 +532,7 @@ export default function ScenarioWorkbench() {
     } catch (caught) {
       setAttachMessage(caught instanceof Error ? caught.message : "Unable to save scenario analysis.");
     } finally {
+      attachInFlight.current = false;
       setAttaching(false);
     }
   }

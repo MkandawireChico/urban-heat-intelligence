@@ -97,11 +97,12 @@ export default function PopulationIndicatorsWorkbench() {
   const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
+    const controller = new AbortController();
     let active = true;
     setPayload(null);
     setLoading(true);
     setMessage("Loading modelled population estimates…");
-    fetch(`${API_BASE}/api/v1/integrated-dataset`)
+    fetch(`${API_BASE}/api/v1/integrated-dataset`, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error("The integrated population dataset is unavailable.");
         return response.json() as Promise<unknown>;
@@ -111,12 +112,12 @@ export default function PopulationIndicatorsWorkbench() {
         if (active) setPayload(validated);
       })
       .catch(error => {
-        if (active) setMessage(error instanceof Error ? error.message : "The population dataset could not be loaded.");
+        if (active && !controller.signal.aborted) setMessage(error instanceof Error ? error.message : "The population dataset could not be loaded.");
       })
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
 
   const records = useMemo(() => [...(payload?.records ?? [])].sort((a, b) => a.ID_.localeCompare(b.ID_)), [payload]);

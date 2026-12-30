@@ -1,5 +1,5 @@
 import { authenticatedFetch } from "./auth/authenticatedFetch";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, Calculator, CheckCircle2 } from "lucide-react";
 
@@ -83,9 +83,12 @@ export default function EquityAssessmentWorkbench() {
   const [selectedDecisionId, setSelectedDecisionId] = useState("");
   const [attaching, setAttaching] = useState(false);
   const [attachMessage, setAttachMessage] = useState("");
+  const decisionRecordsRequestId = useRef(0);
+  const attachInFlight = useRef(false);
   const selected = metrics.find(metric => metric.id === metricId)!;
 
   async function loadDecisionRecords() {
+    const requestId = ++decisionRecordsRequestId.current;
     setDecisionRecordsLoading(true);
     setDecisionRecordsError("");
     try {
@@ -93,16 +96,18 @@ export default function EquityAssessmentWorkbench() {
       if (!response.ok) throw new Error("Decision register unavailable. Retry after the API recovers.");
       const body = await response.json() as unknown;
       if (!Array.isArray(body)) throw new Error("Decision register returned an invalid response.");
-      setDecisionRecords(body as DecisionEnvelope[]);
+      if (requestId === decisionRecordsRequestId.current) setDecisionRecords(body as DecisionEnvelope[]);
     } catch (caught) {
-      setDecisionRecords([]);
-      setDecisionRecordsError(caught instanceof Error ? caught.message : "Unable to load decision records.");
+      if (requestId === decisionRecordsRequestId.current) {
+        setDecisionRecords([]);
+        setDecisionRecordsError(caught instanceof Error ? caught.message : "Unable to load decision records.");
+      }
     } finally {
-      setDecisionRecordsLoading(false);
+      if (requestId === decisionRecordsRequestId.current) setDecisionRecordsLoading(false);
     }
   }
 
-  useEffect(() => { void loadDecisionRecords(); }, []);
+  useEffect(() => () => { decisionRecordsRequestId.current += 1; }, []);
 
   const attachableDecisions = decisionRecords.filter(item =>
     ["proposed", "evidence_review", "on_hold", "reviewed"].includes(item.record.status)
@@ -158,12 +163,13 @@ export default function EquityAssessmentWorkbench() {
 
 
   async function attachEquityAssessment() {
-    if (!result || !requestSnapshot || !selectedDecisionId) return;
+    if (attachInFlight.current || !result || !requestSnapshot || !selectedDecisionId) return;
     const selectedDecision = decisionRecords.find(item => item.decision_id === selectedDecisionId);
     if (!selectedDecision) {
       setAttachMessage("Select an available decision record.");
       return;
     }
+    attachInFlight.current = true;
     setAttaching(true);
     setAttachMessage("");
     const analysisRunId = crypto.randomUUID();
@@ -229,6 +235,7 @@ export default function EquityAssessmentWorkbench() {
     } catch (caught) {
       setAttachMessage(caught instanceof Error ? caught.message : "Unable to save equity assessment.");
     } finally {
+      attachInFlight.current = false;
       setAttaching(false);
     }
   }
