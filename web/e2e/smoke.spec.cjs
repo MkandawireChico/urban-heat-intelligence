@@ -67,8 +67,9 @@ test("all public workspaces render and protected workspaces show the sign-in gat
 test("dashboard validates all Sentinel-3 planning-area summaries before reporting coverage", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "City overview", exact: true })).toBeVisible();
-  await expect(page.getByText("26", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("1 km morning snapshots · review required")).toBeVisible();
+  const sentinelMetric = page.locator(".metric-card").filter({ hasText: "Areas with Sentinel-3 LST" });
+  await expect(sentinelMetric.getByText("26", { exact: true })).toBeVisible();
+  await expect(sentinelMetric).toContainText("1 km morning snapshots · review required");
 });
 
 test("route changes move keyboard focus to the main workspace", async ({ page }) => {
