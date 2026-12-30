@@ -16,6 +16,42 @@ type Report = {
   checks: Check[];
   limitations: string[];
 };
+function validateDataQualityReport(value: unknown): Report {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Data-quality service returned an invalid report.");
+  }
+  const report = value as Record<string, unknown>;
+  if (
+    report.assessment_status !== "metadata_assessment" ||
+    !["hold", "review_required"].includes(String(report.decision_gate)) ||
+    typeof report.dataset_id !== "string" || !report.dataset_id.trim() ||
+    typeof report.file_name !== "string" || !report.file_name.trim() ||
+    !Number.isSafeInteger(report.file_size_bytes) || (report.file_size_bytes as number) <= 0 ||
+    typeof report.sha256_recorded !== "string" || !/^[a-f0-9]{64}$/i.test(report.sha256_recorded) ||
+    report.checksum_verified !== false ||
+    !Array.isArray(report.checks) || !report.checks.length ||
+    !Array.isArray(report.limitations) || !report.limitations.every(item => typeof item === "string" && item.trim())
+  ) throw new Error("Data-quality report failed metadata, checksum-boundary or decision-gate validation.");
+
+  const checks = report.checks.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Data-quality check ${index + 1} is invalid.`);
+    }
+    const check = entry as Record<string, unknown>;
+    if (
+      typeof check.check_id !== "string" || !check.check_id.trim() ||
+      typeof check.label !== "string" || !check.label.trim() ||
+      !["pass", "warning", "fail", "not_assessed"].includes(String(check.status)) ||
+      typeof check.detail !== "string" || !check.detail.trim()
+    ) throw new Error(`Data-quality check ${index + 1} has invalid fields.`);
+    return check as unknown as Check;
+  });
+  if (new Set(checks.map(check => check.check_id)).size !== checks.length) {
+    throw new Error("Data-quality report contains duplicate check identifiers.");
+  }
+  return { ...report, checks } as unknown as Report;
+}
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const optionalNumber = (value: FormDataEntryValue | null) => value === null || value === "" ? null : Number(value);
 const optionalString = (value: FormDataEntryValue | null) => value === null || value === "" ? null : String(value);
@@ -69,9 +105,14 @@ export default function DataQualityWorkbench() {
       const response = await fetch(`${API_BASE}/api/v1/data-quality/assess`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
-      const payload = await response.json() as Report | { detail?: string };
-      if (!response.ok) throw new Error("detail" in payload && payload.detail ? payload.detail : "Assessment request failed.");
-      setReport(payload as Report);
+      const payload = await response.json() as unknown;
+      if (!response.ok) {
+        const detail = typeof payload === "object" && payload !== null
+          ? (payload as { detail?: unknown }).detail
+          : undefined;
+        throw new Error(typeof detail === "string" ? detail : "Assessment request failed.");
+      }
+      setReport(validateDataQualityReport(payload));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Assessment service unavailable.");
     } finally {
