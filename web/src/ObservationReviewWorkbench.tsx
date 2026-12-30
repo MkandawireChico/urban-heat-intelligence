@@ -666,6 +666,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
   const [integrityRetry, setIntegrityRetry] = useState(0);
   const recordsRequestId = useRef(0);
   const integrityRequestId = useRef(0);
+  const reviewMutationInFlight = useRef(false);
   const [selectedAttachments, setSelectedAttachments] = useState<Record<string, string[]>>({});
   const [exportBusy, setExportBusy] = useState("");
   const [exportError, setExportError] = useState("");
@@ -786,6 +787,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
     record: MonitoringRecord, indicator: Indicator, observation: Observation,
     action: "accept" | "reject" | "correct",
   ) {
+    if (reviewMutationInFlight.current) return;
     const key = keyFor(record.plan_id, indicator.indicator_id, observation.date);
     const draft = drafts[key] ?? emptyDraft();
     if (!draft.reviewer.trim() || !draft.notes.trim()) {
@@ -811,6 +813,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
       setError("A correction requires a finite value, source reference and measurement method.");
       return;
     }
+    reviewMutationInFlight.current = true;
     setBusy(key); setError(""); setNotice("");
     try {
       const response = await authenticatedFetch(
@@ -864,6 +867,7 @@ export default function ObservationReviewWorkbench({ onUpdated }: { onUpdated?: 
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to save observation review.");
     } finally {
+      reviewMutationInFlight.current = false;
       setBusy("");
     }
   }
