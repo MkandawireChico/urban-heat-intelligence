@@ -233,6 +233,17 @@ test("integrated planning-area polygons remain individually accessible and selec
   await expect(page.locator(".integrated-detail")).toContainText("1,000");
 });
 
+test("dashboard export and mobile navigation controls use non-submit button types", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Export screening snapshot" })).toHaveAttribute("type", "button");
+  await expect(page.getByRole("button", { name: "Export readiness JSON" })).toHaveAttribute("type", "button");
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(page.getByRole("button", { name: "Close menu" })).toHaveAttribute("type", "button");
+  await expect(page.getByRole("button", { name: "Close navigation" })).toHaveAttribute("type", "button");
+});
+
 test("mobile navigation closes with Escape and restores focus", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");

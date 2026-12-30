@@ -2,25 +2,6 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode, RefObject } from "react";
 import BoundaryMap from "./BoundaryMap";
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 import { useAuth } from "./auth/AuthContext";
 
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
@@ -235,7 +216,7 @@ function DataReadiness({ showAll = false }: { showAll?: boolean }) {
       <div className="readiness-copy"><strong>{item.title}</strong><span>{item.note}</span></div>
       <StatusPill status={statusMap[item.status]}>{item.readiness_label}</StatusPill>
     </div>)}</div>
-    <div className="readiness-foot"><span className="readiness-count">{payload.verified_sources} verified · {payload.total_sources} registered sources</span><div className="progress-track"><span style={{width:`${payload.total_sources ? (payload.verified_sources / payload.total_sources) * 100 : 0}%`}}/></div><button className="readiness-export" onClick={exportReadinessSnapshot}><Download size={13}/> Export readiness JSON</button></div>
+    <div className="readiness-foot"><span className="readiness-count">{payload.verified_sources} verified · {payload.total_sources} registered sources</span><div className="progress-track"><span style={{width:`${payload.total_sources ? (payload.verified_sources / payload.total_sources) * 100 : 0}%`}}/></div><button type="button" className="readiness-export" onClick={exportReadinessSnapshot}><Download size={13}/> Export readiness JSON</button></div>
   </>;
 }
 type DashboardScreeningRecord = {
@@ -461,7 +442,7 @@ function Dashboard() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return <>
-    <div className="welcome-row"><div className="welcome-copy"><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">Review the available heat, population and land-cover evidence for Blantyre, alongside the status of adaptation planning inputs.</p></div><button className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the current screening snapshot" : "No screening snapshot is available"}><Download size={15}/> Export screening snapshot</button></div>
+    <div className="welcome-row"><div className="welcome-copy"><div className="eyebrow">BLANTYRE · MALAWI <span className="eyebrow-line"/></div><h1>City overview</h1><p className="page-subtitle">Review the available heat, population and land-cover evidence for Blantyre, alongside the status of adaptation planning inputs.</p></div><button type="button" className="button button--secondary" onClick={exportScreeningReport} disabled={!screening} title={screening ? "Download the current screening snapshot" : "No screening snapshot is available"}><Download size={15}/> Export screening snapshot</button></div>
     {!screening && !screeningLoading && <div className="api-empty dashboard-api-error" role="status"><AlertCircle size={18}/><div><strong>Screening report not published</strong><span>{screeningError || "Citywide heat indicators remain withheld until the spatial coverage and review requirements pass. Available population and contextual indicators remain separate."}</span><button type="button" className="readiness-export" onClick={() => setRetryKey(value => value + 1)}>Refresh data status</button></div></div>}
     <div className="metric-grid" aria-busy={screeningLoading || integratedLoading || sentinel3Loading}>
       <MetricCard label="Areas with Sentinel-3 LST" value={sentinel3Loading ? "Loading…" : sentinel3LSTAreas === null ? "—" : String(sentinel3LSTAreas)} unit={sentinel3Loading ? "Checking source summary" : sentinel3LSTAreas === null ? "Source summary unavailable" : "1 km morning snapshots · review required"} note="11 scenes · Sep–Oct 2025" icon={ThermometerSun}/>
@@ -510,9 +491,9 @@ function Sidebar({ open, onClose, closeButtonRef }: { open: boolean; onClose: ()
   const groups = ["WORKSPACE", "PLANNING", "GOVERNANCE", "ADMINISTRATION"];
   const { isPlatformAdmin } = useAuth();
   return <>
-    {open && <button className="mobile-backdrop" aria-label="Close navigation" onClick={onClose}/>}
+    {open && <button type="button" className="mobile-backdrop" aria-label="Close navigation" onClick={onClose}/>}
     <aside id="primary-navigation" className={open ? "sidebar sidebar--open" : "sidebar"} aria-label="Application sidebar">
-      <div className="brand"><div className="brand-mark"><ThermometerSun size={20}/></div><div className="brand-copy"><strong>Urban Heat</strong><span>INTELLIGENCE</span></div><button ref={closeButtonRef} className="sidebar-close" onClick={onClose} aria-label="Close menu"><X size={18}/></button></div>
+      <div className="brand"><div className="brand-mark"><ThermometerSun size={20}/></div><div className="brand-copy"><strong>Urban Heat</strong><span>INTELLIGENCE</span></div><button type="button" ref={closeButtonRef} className="sidebar-close" onClick={onClose} aria-label="Close menu"><X size={18}/></button></div>
       <div className="city-switcher"><div className="city-avatar">B</div><div><strong>Blantyre</strong><span>Malawi · Study area</span></div></div>
       <nav className="side-nav" aria-label="Main navigation">{groups.filter(group => group !== "ADMINISTRATION" || isPlatformAdmin).map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{navItems.filter(item => item.group === group && (group !== "ADMINISTRATION" || isPlatformAdmin)).map(item => {const Icon = item.icon;return <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onClose} className={({isActive}) => isActive ? "nav-link nav-link--active" : "nav-link"}><Icon size={17}/><span>{item.label}</span>{item.path === "/data" && <span className="nav-indicator"/>}</NavLink>})}</div>)}</nav>
       <div className="sidebar-bottom"><div className="support-card"><div className="support-icon"><BookOpen size={16}/></div><strong>Research methods</strong><p>Sources, definitions and review standards.</p><NavLink to="/methodology" onClick={onClose}>View methods <ChevronRight size={13}/></NavLink></div><div className="profile-row"><div className="profile-avatar">UH</div><div><strong>Blantyre heat study</strong><span>Blantyre, Malawi</span></div></div></div>
