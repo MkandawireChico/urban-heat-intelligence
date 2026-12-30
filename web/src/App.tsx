@@ -141,7 +141,7 @@ function validateReadinessPayload(value: unknown): ReadinessPayload {
     !Array.isArray(payload.items) ||
     payload.total_sources !== payload.items.length
   ) throw new Error("Data readiness totals or source list failed validation.");
-  const statuses = new Set(["planned", "assessed", "downloaded", "verified"]);
+  const statuses = new Set(["planned", "assessed", "downloaded", "verified", "rejected"]);
   const items = payload.items.map((entry, index) => {
     if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
       throw new Error(`Readiness source ${index + 1} is invalid.`);
@@ -476,7 +476,7 @@ function Sidebar({ open, onClose, closeButtonRef }: { open: boolean; onClose: ()
   return <>
     {open && <button className="mobile-backdrop" aria-label="Close navigation" onClick={onClose}/>}
     <aside id="primary-navigation" className={open ? "sidebar sidebar--open" : "sidebar"} aria-label="Application sidebar">
-      <div className="brand"><div className="brand-mark"><ThermometerSun size={20}/></div><div className="brand-copy"><strong>Urban Heat</strong><span>INTELLIGENCE</span></div><button className="sidebar-close" onClick={onClose} aria-label="Close menu"><X size={18}/></button></div>
+      <div className="brand"><div className="brand-mark"><ThermometerSun size={20}/></div><div className="brand-copy"><strong>Urban Heat</strong><span>INTELLIGENCE</span></div><button ref={closeButtonRef} className="sidebar-close" onClick={onClose} aria-label="Close menu"><X size={18}/></button></div>
       <div className="city-switcher"><div className="city-avatar">B</div><div><strong>Blantyre</strong><span>Malawi · Study area</span></div></div>
       <nav className="side-nav" aria-label="Main navigation">{groups.filter(group => group !== "ADMINISTRATION" || isPlatformAdmin).map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{navItems.filter(item => item.group === group && (group !== "ADMINISTRATION" || isPlatformAdmin)).map(item => {const Icon = item.icon;return <NavLink key={item.path} to={item.path} end={item.path === "/"} onClick={onClose} className={({isActive}) => isActive ? "nav-link nav-link--active" : "nav-link"}><Icon size={17}/><span>{item.label}</span>{item.path === "/data" && <span className="nav-indicator"/>}</NavLink>})}</div>)}</nav>
       <div className="sidebar-bottom"><div className="support-card"><div className="support-icon"><Sparkles size={16}/></div><strong>Planning with evidence</strong><p>Transparent methods. Local context. Equitable decisions.</p><NavLink to="/methodology" onClick={onClose}>Explore methodology <ChevronRight size={13}/></NavLink></div><div className="profile-row"><div className="profile-avatar">UH</div><div><strong>Research workspace</strong><span>Blantyre, Malawi</span></div></div></div>
