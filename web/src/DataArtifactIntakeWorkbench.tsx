@@ -97,6 +97,28 @@ function validateArtifactInventory(value: unknown): ArtifactRecord[] {
   return records;
 }
 
+function validateReviewHistory(value: unknown, datasetId: string): ReviewHistory {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Review history response is invalid.");
+  const payload = value as Record<string, unknown>;
+  if (payload.dataset_id !== datasetId || payload.verified !== true || !Number.isSafeInteger(payload.current_version) ||
+    (payload.current_version as number) < 0 || !Array.isArray(payload.events) ||
+    payload.events.length !== payload.current_version) throw new Error("Review history metadata failed validation.");
+  const events = payload.events.map((entry, index): ReviewEvent => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) throw new Error("Review event " + (index + 1) + " is invalid.");
+    const event = entry as Record<string, unknown>;
+    if (event.version !== index + 1 || typeof event.reviewer !== "string" || !event.reviewer.trim() ||
+      !Array.isArray(event.reviewer_roles) || !event.reviewer_roles.every(role => typeof role === "string" && role.trim()) ||
+      event.identity_verified !== true || typeof event.disposition !== "string" ||
+      !["approve_screening_evidence", "reject_screening_evidence", "request_revision"].includes(event.disposition) ||
+      typeof event.reason !== "string" || !event.reason.trim() || typeof event.reviewed_at_utc !== "string" ||
+      Number.isNaN(Date.parse(event.reviewed_at_utc)) || typeof event.event_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(event.event_sha256) ||
+      typeof event.evidence_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(event.evidence_sha256)) {
+      throw new Error("Review event " + (index + 1) + " failed metadata validation.");
+    }
+    return event as unknown as ReviewEvent;
+  });
+  return { current_version: payload.current_version as number, verified: true, events };
+}
 async function readIntakeFailure(response: Response, fallback: string): Promise<{message: string; code?: string}> {
   try {
     const payload = await response.json() as unknown;
@@ -244,8 +266,12 @@ export default function DataArtifactIntakeWorkbench() {
       const response = await fetch(`${API_BASE}/api/v1/data-intake/artifacts/${encodeURIComponent(datasetId)}/reviews`, {
         headers: session?.access_token ? {Authorization: `Bearer ${session.access_token}`} : {},
       });
-      const payload = await response.json() as ReviewHistory & { detail?: string };
-      if (!response.ok) throw new Error(payload.detail ?? "Review history is unavailable.");
+      const body = await response.json() as unknown;
+      if (!response.ok) {
+        const detail = typeof body === "object" && body !== null && "detail" in body && typeof body.detail === "string" ? body.detail : "Review history is unavailable.";
+        throw new Error(detail);
+      }
+      const payload = validateReviewHistory(body, datasetId);
       if (historyRequestIds.current[datasetId] === requestId) {
         setReviewHistories(current => ({ ...current, [datasetId]: payload }));
       }
