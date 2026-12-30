@@ -6400,3 +6400,97 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   .table-scroll th,
   .table-scroll td { padding: 9px 10px; }
 }
+
+
+/* Final workspace-wide presentation rules. This file loads after the base stylesheet. */
+:root {
+  --uhi-ink: #183b66;
+  --uhi-body: #405b7a;
+  --uhi-muted: #7186a1;
+  --uhi-border: #dce7f4;
+  --uhi-primary: #2868c7;
+  --uhi-primary-hover: #1f56aa;
+}
+.main-area {
+  color: var(--uhi-body);
+  background: #f6f9fd;
+}
+.main-area :is(h1, h2, h3, h4) {
+  color: var(--uhi-ink);
+  text-wrap: balance;
+}
+.main-area h1 { letter-spacing: -.035em; }
+.main-area h2 { letter-spacing: -.02em; }
+.main-area :is(p, li, dd, dt) { line-height: 1.6; }
+.main-area :is(.panel, .workspace-panel, .data-storage-panel, .equity-form-section, .scenario-entry, .decision-create-form) {
+  border-color: var(--uhi-border);
+  border-radius: 11px;
+  box-shadow: 0 1px 2px rgba(27, 62, 105, .025);
+}
+.main-area :is(.section-heading p, .page-subtitle, .panel-description, .workspace-description) {
+  color: var(--uhi-muted);
+}
+.main-area :is(input, select, textarea) {
+  min-height: 40px;
+  border-color: #d2dfed;
+  border-radius: 7px;
+  color: #294b72;
+  background: #fff;
+}
+.main-area :is(input, select, textarea)::placeholder { color: #91a1b5; }
+.main-area :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid rgba(47, 112, 194, .28);
+  outline-offset: 2px;
+}
+.main-area :is(.button--primary, .primary-button) {
+  border-color: var(--uhi-primary);
+  background: var(--uhi-primary);
+  color: #fff;
+}
+.main-area :is(.button--primary, .primary-button):hover:not(:disabled) {
+  border-color: var(--uhi-primary-hover);
+  background: var(--uhi-primary-hover);
+}
+.main-area :is(button, .button):disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+.main-area :is(table th, .table-header) {
+  color: #496584;
+  font-weight: 700;
+}
+.main-area :is(table td, table th) {
+  border-color: #e8eef6;
+  line-height: 1.5;
+}
+.main-area :is(.notice, .alert, .empty-state-panel, .api-empty) { border-radius: 9px; }
+.main-area :is(.notice, .alert) { line-height: 1.6; }
+.main-area :is(.form-field label, .field label, .data-storage-form label) {
+  color: #365575;
+  font-size: 12px;
+  font-weight: 650;
+}
+.main-area :is(.form-help, .field-help, .helper-text) {
+  color: #7589a3;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.sidebar {
+  background: #fff;
+  border-right-color: #dfe8f3;
+}
+.nav-link { min-height: 38px; color: #58718f; }
+.nav-link--active {
+  background: #edf4ff;
+  color: #245fae;
+  box-shadow: inset 3px 0 0 #3979cb;
+}
+.nav-label { color: #8294aa; letter-spacing: .09em; }
+.support-card { border-radius: 10px; }
+.support-card strong { font-size: 12px; }
+.support-card p, .support-card a { font-size: 11px; line-height: 1.55; }
+.app-footer { color: #778ba5; font-size: 10px; }
+@media (max-width: 760px) {
+  .main-area { min-width: 0; }
+  .main-area :is(.panel, .data-storage-panel) { border-radius: 9px; }
+}
