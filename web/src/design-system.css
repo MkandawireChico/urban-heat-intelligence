@@ -5981,3 +5981,36 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
 .quality-form-fields textarea:disabled {
   cursor: wait;
 }
+
+
+/* Readability pass: raise dense shell and dashboard labels without enlarging data tables indiscriminately. */
+.brand-copy span { font-size: 9px; }
+.city-switcher span { font-size: 11px; }
+.nav-label { font-size: 10px; }
+.nav-link { font-size: 13px; }
+.support-card strong { font-size: 12px; }
+.support-card p, .support-card a { font-size: 11px; }
+.profile-row strong { font-size: 11px; }
+.profile-row span { font-size: 10px; }
+.breadcrumb { font-size: 12px; }
+.eyebrow { font-size: 10px; }
+.page-subtitle { font-size: 13px; }
+.button { font-size: 11px; }
+.section-heading h2, .dataset-register-heading h2 { font-size: 14px; }
+.section-heading p, .dataset-register-heading p { font-size: 11px; }
+.metric-top { font-size: 11px; }
+.metric-bottom { font-size: 10px; }
+.readiness-copy strong { font-size: 11px; }
+.readiness-copy span { font-size: 10px; }
+.readiness-count { font-size: 10px; }
+.status { font-size: 9px; }
+.app-footer { font-size: 9px; }
+.empty-state-panel > p { font-size: 12px; }
+@media (max-width: 600px) {
+  .nav-link { font-size: 13px; }
+  .page-subtitle { font-size: 12px; }
+  .metric-top { font-size: 10px; }
+  .metric-bottom { font-size: 9px; }
+  .readiness-copy strong { font-size: 11px; }
+  .readiness-copy span { font-size: 10px; }
+}
