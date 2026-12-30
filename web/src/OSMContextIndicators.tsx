@@ -141,7 +141,7 @@ export default function OSMContextIndicators() {
     <div className="spatial-screening-heading">
       <div>
         <h2><MapPinned size={18}/> OpenStreetMap context indicators</h2>
-        <p>Mapped buildings, roads, amenities and tagged land-use context. Kept separate from heat and population measurements.</p>
+        <p>Review mapped buildings, roads, amenities and land-use tags. OpenStreetMap coverage is incomplete, so mapped features are contextual evidence, not a complete inventory.</p>
       </div>
       {payload && <a className="spatial-screening-export" href={`${API_BASE}/api/v1/osm-area-indicators.csv`}><Download size={14}/> Export CSV</a>}
     </div>

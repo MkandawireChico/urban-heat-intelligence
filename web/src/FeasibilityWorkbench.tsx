@@ -90,7 +90,7 @@ export default function FeasibilityWorkbench() {
     <div className="feasibility-heading">
       <div><span className="feasibility-eyebrow"><ClipboardCheck size={14}/> SITE-LEVEL SCREENING</span>
         <h2>Intervention feasibility assessment</h2>
-        <p>Record site conditions, evidence references and lifecycle costs before advancing an option.</p>
+        <p>Assess site conditions, supporting evidence, delivery requirements and lifecycle costs before considering an adaptation measure.</p>
       </div>
       <span className="feasibility-count"><ShieldCheck size={15}/> 8 assessment criteria</span>
     </div>
