@@ -4398,3 +4398,369 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
 .alignment-state--mismatch::before { background: #c77b62; }
 .alignment-state--insufficient { color: #8b6b35; }
 .alignment-state--insufficient::before { background: #c99a49; }
+
+/* Decision, equity and planning-area profile workspaces. */
+.equity-workbench {
+  padding: 21px;
+  border: 1px solid #dce7f3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 14px rgba(32,75,120,.035);
+}
+.equity-intro, .decision-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #e8eef5;
+}
+.equity-intro h2, .decision-intro h2 {
+  margin: 0;
+  color: #234b73;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.equity-intro p, .decision-intro p {
+  margin: 5px 0 0;
+  color: #71869d;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.equity-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid #d7e5f4;
+  border-radius: 7px;
+  background: #f6faff;
+  color: #50769c;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.equity-form { display: grid; gap: 14px; }
+.equity-form-section {
+  display: grid;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid #e2eaf3;
+  border-radius: 10px;
+  background: #fbfdff;
+}
+.equity-form-section h3 {
+  margin: 0;
+  color: #3d6285;
+  font-size: 12px;
+  font-weight: 800;
+}
+.equity-field, .decision-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  color: #496987;
+  font-size: 10px;
+  font-weight: 700;
+}
+.equity-field input, .equity-field select,
+.decision-field input, .decision-field select,
+.decision-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 39px;
+  padding: 9px 11px;
+  border: 1px solid #d8e4f0;
+  border-radius: 7px;
+  background: #fff;
+  color: #294c70;
+  font-size: 11px;
+  font-weight: 500;
+}
+.equity-metric-description {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid #8bb3df;
+  border-radius: 0 7px 7px 0;
+  background: #f2f7fd;
+  color: #66809a;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.equity-gates {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid #dce8f4;
+  border-radius: 9px;
+  background: #f7faff;
+}
+.equity-submit button, .decision-create-footer button {
+  min-height: 39px;
+  padding: 9px 15px;
+  border: 1px solid #2e70bd;
+  border-radius: 7px;
+  background: #347bd5;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.equity-submit button:hover, .decision-create-footer button:hover {
+  background: #2869b9;
+}
+.equity-result {
+  display: grid;
+  gap: 14px;
+  padding: 17px;
+  border: 1px solid #d7e5f4;
+  border-radius: 11px;
+  background: linear-gradient(180deg,#fff 0%,#f8fbff 100%);
+}
+.equity-result-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.equity-result-heading h3 { margin: 4px 0 0; color: #2b5278; font-size: 14px; }
+.equity-result-value {
+  color: #1d4c7c;
+  font-size: clamp(28px,4vw,40px);
+  font-weight: 800;
+  letter-spacing: -.045em;
+  font-variant-numeric: tabular-nums;
+}
+.equity-result-value small {
+  display: block;
+  margin-top: 3px;
+  color: #71869d;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.equity-result-meta {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 9px;
+}
+.equity-result-meta > span {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid #e1eaf3;
+  border-radius: 8px;
+  color: #7b8fa4;
+  font-size: 9px;
+}
+.equity-result-meta strong { color: #456987; font-size: 10px; overflow-wrap: anywhere; }
+.decision-workbench {
+  display: grid;
+  gap: 15px;
+  padding: 21px;
+  border: 1px solid #dce7f3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 14px rgba(32,75,120,.035);
+}
+.decision-warning {
+  padding: 12px 14px;
+  border: 1px solid #dce8f5;
+  border-radius: 9px;
+  background: #f5f9fe;
+  color: #5f7b97;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.decision-create-form {
+  display: grid;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid #e0e9f3;
+  border-radius: 10px;
+  background: #fbfdff;
+}
+.decision-fields {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+.decision-field textarea { min-height: 76px; resize: vertical; }
+.decision-create-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e8eef5;
+}
+.decision-create-footer > span {
+  color: #788ba0;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.decision-list-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.decision-list-heading h3 { margin: 0; color: #315879; font-size: 14px; }
+.decision-list-heading p { margin: 4px 0 0; color: #7a8ea3; font-size: 10px; }
+.decision-record-list { display: grid; gap: 9px; }
+.decision-record {
+  padding: 13px 15px;
+  border: 1px solid #e0e8f1;
+  border-radius: 9px;
+  background: #fff;
+  transition: border-color .15s ease,background .15s ease,box-shadow .15s ease;
+}
+.decision-record:hover {
+  border-color: #bfd3e8;
+  background: #fbfdff;
+  box-shadow: 0 3px 12px rgba(32,75,120,.04);
+}
+.decision-record--active {
+  border-color: #8eb6e2;
+  background: #f5f9ff;
+  box-shadow: inset 3px 0 #4d8acb;
+}
+.decision-record-main > strong { color: #2d5276; font-size: 12px; }
+.decision-record-main > p { color: #6e8399; font-size: 10px; line-height: 1.55; }
+.decision-history {
+  padding: 14px;
+  border: 1px solid #e0e9f3;
+  border-radius: 10px;
+  background: #fbfdff;
+}
+.decision-event {
+  padding: 11px 0;
+  border-bottom: 1px solid #e8eef5;
+}
+.decision-event:last-child { border-bottom: 0; }
+.ward-workspace {
+  display: grid;
+  gap: 15px;
+  padding: 20px;
+  border: 1px solid #dce7f3;
+  border-radius: 14px;
+  background: #fff;
+}
+.ward-workspace-heading h2 { color: #294f74; font-size: 17px; font-weight: 800; }
+.ward-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid #d9e6f3;
+  border-radius: 7px;
+  background: #f7faff;
+  color: #53779b;
+  font-size: 10px;
+  font-weight: 700;
+}
+.ward-analytics-note {
+  padding: 11px 13px;
+  border: 1px solid #e1e8f0;
+  border-radius: 8px;
+  background: #f8fafd;
+  color: #71859a;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.ward-analytics-note--available {
+  border-color: #d5e6df;
+  background: #f5faf7;
+  color: #547b68;
+}
+.ward-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 11px;
+}
+.ward-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e0e8f1;
+  border-radius: 10px;
+  background: #fff;
+  transition: border-color .15s ease,box-shadow .15s ease,transform .15s ease;
+}
+.ward-card:hover {
+  border-color: #bfd3e8;
+  box-shadow: 0 5px 16px rgba(32,75,120,.05);
+  transform: translateY(-1px);
+}
+.ward-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #edf2f7;
+}
+.ward-number {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border: 1px solid #d7e5f4;
+  border-radius: 8px;
+  background: #f2f7fd;
+  color: #4775a1;
+  font-size: 10px;
+  font-weight: 800;
+}
+.ward-attributes {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 9px;
+}
+.ward-attributes > span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 7px;
+  background: #f7faff;
+}
+.ward-attributes small { color: #8294a7; font-size: 9px; }
+.ward-attributes strong { color: #496b8b; font-size: 10px; overflow-wrap: anywhere; }
+.ward-indicator-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+}
+.ward-indicator-grid > * {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #e7edf4;
+  border-radius: 7px;
+  background: #fcfdff;
+}
+.ward-record-status {
+  padding-top: 9px;
+  border-top: 1px solid #edf2f7;
+  color: #7a8ea3;
+  font-size: 9px;
+  line-height: 1.55;
+}
+@media (max-width: 760px) {
+  .equity-workbench, .decision-workbench, .ward-workspace { padding: 15px; }
+  .equity-intro, .decision-intro { flex-direction: column; }
+  .equity-result-meta, .ward-grid { grid-template-columns: minmax(0,1fr); }
+  .decision-fields { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 520px) {
+  .equity-workbench, .decision-workbench, .ward-workspace { padding: 12px; }
+  .equity-form-section, .decision-create-form { padding: 11px; }
+  .equity-result { padding: 13px; }
+  .equity-result-heading { flex-direction: column; }
+  .equity-submit button, .decision-create-footer button { width: 100%; }
+  .decision-create-footer { align-items: stretch; flex-direction: column; }
+  .ward-card { padding: 11px; }
+}
