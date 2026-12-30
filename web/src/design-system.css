@@ -6309,3 +6309,45 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   .metric-bottom { font-size: 10px; }
   .metric-bottom .muted { max-width: 48%; }
 }
+
+
+/* Keep the planning-area map keyboard-operable and visually legible. */
+.integrated-map path:focus-visible {
+  outline: none;
+  stroke: #174f91;
+  stroke-width: 3.5;
+  stroke-dasharray: 4 2;
+}
+.integrated-map path[aria-pressed="true"] {
+  stroke: #174f91;
+  stroke-width: 2.8;
+}
+.admin-governance-field-error {
+  margin: -4px 0 8px;
+  color: #a34e55;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.admin-governance-card input:invalid:not(:placeholder-shown) {
+  border-color: #d98b91;
+}
+.admin-governance-card input:focus-visible,
+.admin-governance-card textarea:focus-visible,
+.admin-governance-card select:focus-visible {
+  outline: 3px solid rgba(52,123,213,.24);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .admin-governance-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-governance-actions { align-items: stretch; }
+  .admin-governance-actions > button { min-height: 38px; }
+  .integrated-heading { flex-direction: column; align-items: stretch; }
+  .integrated-heading-actions { width: 100%; }
+  .integrated-heading-actions select { flex: 1 1 100%; min-width: 0; }
+}
+@media (max-width: 520px) {
+  .integrated-detail { padding: 13px; }
+  .integrated-detail dl { grid-template-columns: minmax(0, 1fr) minmax(76px, .75fr); gap: 8px; }
+  .integrated-detail dt { font-size: 11px; }
+  .integrated-detail dd { font-size: 11px; }
+}

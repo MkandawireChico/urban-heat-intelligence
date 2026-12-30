@@ -451,10 +451,12 @@ export default function IntegratedIndicatorsWorkspace() {
           <span>{indicator.unit}</span>
           <span>Review status: {indicator.review_status.replaceAll("_", " ")}</span>
         </div>}
-        <svg className="integrated-map" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Blantyre planning-area thematic map">
+        <svg className="integrated-map" viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Blantyre planning-area selector. Choose an area to inspect ${indicator?.name ?? "indicator"} values.`}>
           {boundary.geojson.features.map((feature, index) => {
             const id = String(feature.properties?.ID_ ?? "");
             const record = records.find(item => item.ID_ === id);
+            const areaName = String(feature.properties?.area_name ?? feature.properties?.name ?? id);
+            const mapValue = field && record ? formatValue(record[field], indicator?.unit ?? "") : "No linked indicator record";
             return <path
               key={id || index}
               d={pathFor(feature.geometry, bounds, width, height)}
@@ -470,7 +472,7 @@ export default function IntegratedIndicatorsWorkspace() {
               }}
               role="button"
               tabIndex={0}
-              aria-label={`Planning area ${id}`}
+              aria-label={`Planning area ${areaName}, ${id}. ${indicator?.name ?? "Indicator"}: ${mapValue}` }
               aria-pressed={selectedId === id}
             />;
           })}

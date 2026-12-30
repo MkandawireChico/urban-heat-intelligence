@@ -98,6 +98,18 @@ test("dashboard withholds the Sentinel-3 area count when a summary record is mal
   await expect(sentinelMetric).toContainText("Source summary unavailable");
 });
 
+test("integrated planning-area polygons remain individually accessible and selectable", async ({ page }) => {
+  await page.goto("/integrated-indicators");
+  const map = page.locator(".integrated-map");
+  await expect(map).toHaveAttribute("role", "group");
+  const firstArea = map.locator('[role="button"]').first();
+  await expect(firstArea).toHaveAttribute("aria-label", /Planning area .*worldpop|Planning area .*Population/i);
+  await firstArea.focus();
+  await page.keyboard.press("Enter");
+  await expect(firstArea).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".integrated-detail")).toContainText("Planning-area detail");
+});
+
 test("route changes move keyboard focus to the main workspace", async ({ page }) => {
   await page.goto("/");
   const destination = page.getByRole("link", { name: "Heat & exposure" });
