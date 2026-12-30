@@ -14,7 +14,7 @@ async function readPayload(response: Response) {
 }
 function dateLabel(value?: string | null) { return value ? new Date(value).toLocaleString() : "Not recorded"; }
 
-function validateRequests<T extends { [key: string]: unknown }>(
+function validateRequests<T>(
   value: unknown,
   idField: string,
   label: string,
@@ -37,7 +37,7 @@ function validateRequests<T extends { [key: string]: unknown }>(
       !Number.isInteger(row.version) || (row.version as number) < 1
     ) throw new Error(`${label} record ${index + 1} has invalid status, dates or version metadata.`);
     ids.add(id);
-    return row as T;
+    return row as unknown as T;
   });
 }
 
@@ -180,12 +180,12 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
     finally { setWorking(""); }
   }
 
-  return <section className="admin-governance">
+  return <section className="admin-governance" aria-busy={busy || !!working}>
     {!recoveryOnly && <>
     <header className="reviewer-admin-heading"><div><span className="section-eyebrow">IDENTITY GOVERNANCE</span><h1>Recovery & administrator succession</h1><p>Manage verified account recovery and two-person platform administrator transfers.</p></div>{isPlatformAdmin && <button type="button" onClick={() => void load()} disabled={busy}><RefreshCw size={15}/> Refresh</button>}</header>
     <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Every privileged action requires a current platform administrator session with verified MFA. Recovery tokens are single-use and never appear in request history.</span></div>
     </>}
-    {error && <div className="reviewer-admin-error" role="alert"><AlertCircle size={16}/>{error}</div>}
+    {error && <div className="reviewer-admin-error" role="alert" aria-live="assertive"><AlertCircle size={16}/>{error}</div>}
     {notice && <div className="reviewer-admin-success" role="status" aria-live="polite"><CheckCircle2 size={16}/>{notice}</div>}
 
     {!recoveryOnly && <>
