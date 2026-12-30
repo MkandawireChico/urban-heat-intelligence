@@ -72,6 +72,32 @@ test("dashboard validates all Sentinel-3 planning-area summaries before reportin
   await expect(sentinelMetric).toContainText("1 km morning snapshots · review required");
 });
 
+test("dashboard withholds the Sentinel-3 area count when a summary record is malformed", async ({ page }) => {
+  await page.route("**/data/sentinel3_slstr_lst_2025_planning_areas.json", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      record_type: "sentinel3_slstr_lst_planning_area_screening",
+      status: "review_required",
+      observation_count: 1,
+      observations: [{}],
+      planning_area_summary: Array.from({ length: 26 }, (_, index) => ({
+        ID_: `area-${index + 1}`,
+        area_name: `Area ${index + 1}`,
+        mean_of_scene_means_c: 34,
+        median_of_scene_means_c: 34,
+        status: "review_required",
+        valid_pixel_observations: 10,
+        valid_scene_count: 1,
+      })).map((area, index) => index === 4 ? { ...area, valid_scene_count: -1 } : area),
+    }),
+  }));
+  await page.goto("/");
+  const sentinelMetric = page.locator(".metric-card").filter({ hasText: "Areas with Sentinel-3 LST" });
+  await expect(sentinelMetric.getByText("—", { exact: true })).toBeVisible();
+  await expect(sentinelMetric).toContainText("Source summary unavailable");
+});
+
 test("route changes move keyboard focus to the main workspace", async ({ page }) => {
   await page.goto("/");
   const destination = page.getByRole("link", { name: "Heat & exposure" });
