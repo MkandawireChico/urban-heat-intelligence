@@ -445,6 +445,8 @@ export default function InterventionMonitoringWorkbench() {
   const [alertRegisterError, setAlertRegisterError] = useState("");
   const [alertRegisterLoading, setAlertRegisterLoading] = useState(false);
   const alertRegisterRequestId = useRef(0);
+  const alertRegisterController = useRef<AbortController | null>(null);
+  const recordsController = useRef<AbortController | null>(null);
   const [reviewBusy, setReviewBusy] = useState("");
 
   const [currentVersion, setCurrentVersion] = useState<number | null>(null);
@@ -463,11 +465,16 @@ export default function InterventionMonitoringWorkbench() {
     loadPlanRequestId.current += 1;
     loadPlanController.current?.abort();
     loadPlanController.current = null;
+    alertRegisterRequestId.current += 1;
+    alertRegisterController.current?.abort();
+    recordsController.current?.abort();
   }, []);
 
   useEffect(() => {
     let active = true;
-    authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`)
+    const controller = new AbortController();
+    recordsController.current = controller;
+    authenticatedFetch(`${API_BASE}/api/v1/monitoring-plans`, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) {
           throw new Error(await apiFailureMessage(response, "Persistent monitoring records are unavailable."));
@@ -475,19 +482,26 @@ export default function InterventionMonitoringWorkbench() {
         return response.json() as Promise<MonitoringRecord[]>;
       })
       .then(data => { if (active) setRecords(validateMonitoringRecords(data)); })
-      .catch(reason => { if (active) setStorageError(reason instanceof Error ? reason.message : "Monitoring storage unavailable."); });
-    return () => { active = false; };
+      .catch(reason => { if (active && !controller.signal.aborted) setStorageError(reason instanceof Error ? reason.message : "Monitoring storage unavailable."); });
+    return () => {
+      active = false;
+      controller.abort();
+      if (recordsController.current === controller) recordsController.current = null;
+    };
   }, []);
 
 
   async function loadAlertRegister() {
+    alertRegisterController.current?.abort();
+    const controller = new AbortController();
+    alertRegisterController.current = controller;
     const requestId = ++alertRegisterRequestId.current;
     setAlertRegisterLoading(true);
     setAlertRegisterError("");
     try {
       const [alertsResponse, reviewsResponse] = await Promise.all([
-        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alerts`),
-        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alert-reviews`),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alerts`, { signal: controller.signal }),
+        authenticatedFetch(`${API_BASE}/api/v1/monitoring-alert-reviews`, { signal: controller.signal }),
       ]);
       if (!alertsResponse.ok || !reviewsResponse.ok) {
         const failedResponse = !alertsResponse.ok ? alertsResponse : reviewsResponse;
@@ -502,13 +516,14 @@ export default function InterventionMonitoringWorkbench() {
       setAlertReviews(loadedReviews);
       return true;
     } catch (reason) {
-      if (requestId === alertRegisterRequestId.current) {
+      if (!controller.signal.aborted && requestId === alertRegisterRequestId.current) {
         setMonitoringAlerts([]);
         setAlertReviews([]);
         setAlertRegisterError(reason instanceof Error ? reason.message : "Monitoring alerts unavailable.");
       }
       return false;
     } finally {
+      if (alertRegisterController.current === controller) alertRegisterController.current = null;
       if (requestId === alertRegisterRequestId.current) setAlertRegisterLoading(false);
     }
   }

@@ -43,6 +43,62 @@ type IntegratedPayload = {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 
+function validPosition(value: unknown): value is Position {
+  return Array.isArray(value) && value.length >= 2 &&
+    typeof value[0] === "number" && Number.isFinite(value[0]) && value[0] >= -180 && value[0] <= 180 &&
+    typeof value[1] === "number" && Number.isFinite(value[1]) && value[1] >= -90 && value[1] <= 90;
+}
+
+function validRing(value: unknown): value is Position[] {
+  if (!Array.isArray(value) || value.length < 4 || !value.every(validPosition)) return false;
+  const first = value[0], last = value[value.length - 1];
+  return first[0] === last[0] && first[1] === last[1];
+}
+
+function validateBoundary(value: unknown): BoundaryPayload {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Boundary service returned an invalid response.");
+  }
+  const payload = value as Record<string, unknown>;
+  if (!["missing", "available", "invalid"].includes(String(payload.status)) ||
+      typeof payload.name !== "string" || typeof payload.authority_note !== "string" ||
+      typeof payload.validation_note !== "string") {
+    throw new Error("Boundary metadata is incomplete or has an unknown status.");
+  }
+  if (payload.status !== "available") {
+    if (payload.geojson !== null && payload.geojson !== undefined) {
+      throw new Error("Unavailable boundary metadata unexpectedly includes geometry.");
+    }
+    return payload as unknown as BoundaryPayload;
+  }
+  const collection = payload.geojson as Record<string, unknown> | null;
+  if (!collection || collection.type !== "FeatureCollection" ||
+      !Array.isArray(collection.features) || collection.features.length === 0 ||
+      !Number.isInteger(payload.feature_count) || payload.feature_count !== collection.features.length) {
+    throw new Error("Boundary feature collection or feature count failed validation.");
+  }
+  for (const [index, item] of collection.features.entries()) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) {
+      throw new Error(`Boundary feature ${index + 1} is invalid.`);
+    }
+    const feature = item as Record<string, unknown>;
+    const geometry = feature.geometry as Record<string, unknown> | null;
+    const coordinates = geometry?.coordinates;
+    const validGeometry = geometry?.type === "Polygon"
+      ? Array.isArray(coordinates) && coordinates.length > 0 && coordinates.every(validRing)
+      : geometry?.type === "MultiPolygon"
+        ? Array.isArray(coordinates) && coordinates.length > 0 &&
+          coordinates.every(polygon => Array.isArray(polygon) && polygon.length > 0 && polygon.every(validRing))
+        : false;
+    if (feature.type !== "Feature" ||
+        (feature.properties !== null && (typeof feature.properties !== "object" || Array.isArray(feature.properties))) ||
+        !validGeometry) {
+      throw new Error(`Boundary feature ${index + 1} has invalid GeoJSON geometry or properties.`);
+    }
+  }
+  return payload as unknown as BoundaryPayload;
+}
+
 function sourceValue(properties: Record<string, unknown> | null, key: string): string | null {
   const value = properties?.[key];
   return typeof value === "string" || typeof value === "number" ? String(value) : null;
@@ -129,9 +185,9 @@ export default function WardProfiles() {
     fetch(`${API_BASE}/api/v1/boundary`, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error("Boundary request failed");
-        return response.json() as Promise<BoundaryPayload>;
+        return response.json() as Promise<unknown>;
       })
-      .then(payload => { if (active) setBoundary(payload); })
+      .then(payload => { if (active) setBoundary(validateBoundary(payload)); })
       .catch(() => { if (active && !controller.signal.aborted) setFailed(true); });
 
     fetch(`${API_BASE}/api/v1/integrated-dataset`, { signal: controller.signal })
