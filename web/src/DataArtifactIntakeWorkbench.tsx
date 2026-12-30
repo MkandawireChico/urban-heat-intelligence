@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, FileUp, RefreshCw } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
@@ -117,6 +117,7 @@ export default function DataArtifactIntakeWorkbench() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const submitInFlight = useRef(false);
   const [profile, setProfile] = useState("generic");
   const { session, user, roles, loading: authLoading } = useAuth();
   const canReview = roles.includes("artifact_reviewer") || roles.includes("artifact_approver");
@@ -162,6 +163,7 @@ export default function DataArtifactIntakeWorkbench() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitInFlight.current) return;
     setError("");
     setReport(null);
     const form = event.currentTarget;
@@ -171,6 +173,7 @@ export default function DataArtifactIntakeWorkbench() {
     if (storageUnavailable) { setError("Data-intake storage is disabled on this deployment. No file was saved."); return; }
     if (!file) { setError("Select a CSV or GeoTIFF file."); return; }
     if (file.size > 50 * 1024 * 1024) { setError("The file exceeds the 50 MiB limit."); return; }
+    submitInFlight.current = true;
     setBusy(true);
     try {
       const response = await fetch(`${API_BASE}/api/v1/data-intake/artifacts`, { method: "POST", headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}, body: new FormData(form) });

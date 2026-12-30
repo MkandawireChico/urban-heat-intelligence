@@ -26,9 +26,11 @@ export default function AdminAuditWorkspace() {
   const [selected, setSelected] = useState<AuditEvent | null>(null);
   const detailCloseRef = useRef<HTMLButtonElement>(null);
   const returnFocusRef = useRef<HTMLTableRowElement | null>(null);
+  const loadRequestId = useRef(0);
 
   const load = useCallback(async (before: number | null) => {
     if (!session?.access_token || !isPlatformAdmin) return;
+    const requestId = ++loadRequestId.current;
     setBusy(true); setError(""); setNotice("");
     try {
       const params = new URLSearchParams({ limit: "100" });
@@ -39,10 +41,11 @@ export default function AdminAuditWorkspace() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.detail ?? "Unable to retrieve administrator audit events.");
       if (!Array.isArray(payload.events) || typeof payload.verified !== "boolean") throw new Error("The audit API returned an invalid response.");
+      if (requestId !== loadRequestId.current) return;
       setPage(payload as AuditPage);
       if (!payload.verified) setNotice("Integrity verification failed for this page. Treat the records as untrusted until investigated.");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to retrieve audit events."); }
-    finally { setBusy(false); }
+    } catch (reason) { if (requestId === loadRequestId.current) setError(reason instanceof Error ? reason.message : "Unable to retrieve audit events."); }
+    finally { if (requestId === loadRequestId.current) setBusy(false); }
   }, [session?.access_token, isPlatformAdmin]);
 
   useEffect(() => { void load(cursor); }, [load, cursor]);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./auth/AuthContext";
 import type { FormEvent } from "react";
 import { AlertCircle, CheckCircle2, FileUp, RefreshCw, ShieldAlert } from "lucide-react";
@@ -97,6 +97,7 @@ export default function GeoJSONIntakeWorkbench() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [inventoryLoading, setInventoryLoading] = useState(false);
+  const submitInFlight = useRef(false);
   const {session, user, loading: authLoading} = useAuth();
 
   useEffect(() => {
@@ -139,6 +140,7 @@ export default function GeoJSONIntakeWorkbench() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitInFlight.current) return;
     setError("");
     setReport(null);
     const form = event.currentTarget;
@@ -160,6 +162,7 @@ export default function GeoJSONIntakeWorkbench() {
       setError("The file exceeds the 10 MiB upload limit.");
       return;
     }
+    submitInFlight.current = true;
     setBusy(true);
     try {
       const body = new FormData(form);
@@ -179,6 +182,7 @@ export default function GeoJSONIntakeWorkbench() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Intake service unavailable.");
     } finally {
+      submitInFlight.current = false;
       setBusy(false);
     }
   }
