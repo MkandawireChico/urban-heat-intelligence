@@ -377,6 +377,7 @@ export default function IntegratedIndicatorsWorkspace() {
               role="button"
               tabIndex={0}
               aria-label={`Planning area ${id}`}
+              aria-pressed={selectedId === id}
             />;
           })}
         </svg>

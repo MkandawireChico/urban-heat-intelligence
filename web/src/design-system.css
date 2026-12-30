@@ -5696,3 +5696,73 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   .scenario-fields, .scenario-settings { grid-template-columns: minmax(0,1fr); }
   .scenario-submit-row { align-items: stretch; flex-direction: column; }
 }
+
+
+/* Intervention library content and accessible loading states. */
+.intervention-notice {
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid #dce8f5;
+  border-left: 3px solid #78a9df;
+  border-radius: 8px;
+  background: #f6faff;
+  color: #5f7892;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.intervention-results {
+  color: #7b8fa4;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.intervention-detail {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid #e7eef6;
+}
+.intervention-detail h4 {
+  margin: 0;
+  color: #456987;
+  font-size: 10px;
+  font-weight: 800;
+}
+.intervention-detail ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding-left: 17px;
+  color: #71869c;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.intervention-detail li { overflow-wrap: anywhere; }
+.intervention-empty, .intervention-state {
+  color: #71869c;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.intervention-empty {
+  padding: 18px;
+  border: 1px dashed #cbd9e8;
+  border-radius: 9px;
+  background: #fafcff;
+  text-align: center;
+}
+.intervention-state {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 22px;
+}
+.intervention-state h2 { margin: 0; color: #315a80; font-size: 15px; }
+.intervention-state p { margin: 0; }
+.intervention-expand:focus-visible {
+  border-radius: 5px;
+  outline: 3px solid rgba(52,123,213,.3);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .intervention-card { transition: none; }
+  .intervention-card:hover { transform: none; }
+}

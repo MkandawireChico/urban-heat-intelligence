@@ -81,11 +81,15 @@ function numeric(value: unknown, digits = 1): string {
 export default function OSMContextIndicators() {
   const [payload, setPayload] = useState<OSMPayload | null>(null);
   const [message, setMessage] = useState("Loading separately published OSM context indicators…");
+  const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setPayload(null);
+    setMessage("Loading separately published OSM context indicators…");
     fetch(`${API_BASE}/api/v1/osm-area-indicators`)
       .then(async response => {
         if (!response.ok) {
@@ -103,7 +107,8 @@ export default function OSMContextIndicators() {
       .then(data => { if (active) setPayload(validatePayload(data)); })
       .catch(error => {
         if (active) setMessage(error instanceof Error ? error.message : "OSM indicator service unavailable.");
-      });
+      })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [retry]);
 
@@ -116,7 +121,7 @@ export default function OSMContextIndicators() {
       .sort((a, b) => a.id.localeCompare(b.id));
   }, [payload, query]);
 
-  return <section className="panel spatial-screening-workbench osm-context-workbench">
+  return <section className="panel spatial-screening-workbench osm-context-workbench" aria-busy={loading}>
     <div className="spatial-screening-heading">
       <div>
         <h2><MapPinned size={18}/> OpenStreetMap context indicators</h2>
@@ -124,10 +129,10 @@ export default function OSMContextIndicators() {
       </div>
       {payload && <a className="spatial-screening-export" href={`${API_BASE}/api/v1/osm-area-indicators.csv`}><Download size={14}/> Export CSV</a>}
     </div>
-    {!payload ? <div className="spatial-screening-state">
-      <AlertCircle size={18}/>
+    {!payload ? <div className="spatial-screening-state" role={loading ? "status" : "alert"} aria-live="polite">
+      {loading ? <span className="loading-dot" aria-hidden="true"/> : <AlertCircle size={18}/>}
       <p>{message}</p>
-      <button type="button" className="button button--secondary" onClick={() => setRetry(value => value + 1)}>Retry OSM report loading</button>
+      {!loading && <button type="button" className="button button--secondary" onClick={() => setRetry(value => value + 1)}>Retry OSM report loading</button>}
     </div> : <>
       <div className="spatial-screening-status"><AlertCircle size={15}/><span>{payload.area_count} planning areas · review required · OSM completeness unknown</span></div>
       <div className="spatial-screening-summary osm-context-summary">
