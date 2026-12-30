@@ -6724,3 +6724,6 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
 
 .observation-upload-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .observation-upload-fieldset:disabled { opacity: 0.82; }
+
+.equity-calculation-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.equity-calculation-fieldset:disabled { opacity: 0.82; }

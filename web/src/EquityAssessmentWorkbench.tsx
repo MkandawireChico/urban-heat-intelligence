@@ -84,31 +84,44 @@ export default function EquityAssessmentWorkbench() {
   const [attaching, setAttaching] = useState(false);
   const [attachMessage, setAttachMessage] = useState("");
   const decisionRecordsRequestId = useRef(0);
+  const decisionRecordsController = useRef<AbortController | null>(null);
   const attachInFlight = useRef(false);
   const calculationRequestId = useRef(0);
+  const calculationController = useRef<AbortController | null>(null);
   const selected = metrics.find(metric => metric.id === metricId)!;
 
   async function loadDecisionRecords() {
+    decisionRecordsController.current?.abort();
+    const controller = new AbortController();
+    decisionRecordsController.current = controller;
     const requestId = ++decisionRecordsRequestId.current;
     setDecisionRecordsLoading(true);
     setDecisionRecordsError("");
     try {
-      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions`);
+      const response = await authenticatedFetch(`${API_BASE}/api/v1/decisions`, { signal: controller.signal });
       if (!response.ok) throw new Error("Decision register unavailable. Retry after the API recovers.");
       const body = await response.json() as unknown;
       if (!Array.isArray(body)) throw new Error("Decision register returned an invalid response.");
       if (requestId === decisionRecordsRequestId.current) setDecisionRecords(body as DecisionEnvelope[]);
     } catch (caught) {
-      if (requestId === decisionRecordsRequestId.current) {
+      if (requestId === decisionRecordsRequestId.current && !controller.signal.aborted) {
         setDecisionRecords([]);
         setDecisionRecordsError(caught instanceof Error ? caught.message : "Unable to load decision records.");
       }
     } finally {
-      if (requestId === decisionRecordsRequestId.current) setDecisionRecordsLoading(false);
+      if (requestId === decisionRecordsRequestId.current) {
+        decisionRecordsController.current = null;
+        setDecisionRecordsLoading(false);
+      }
     }
   }
 
-  useEffect(() => () => { decisionRecordsRequestId.current += 1; }, []);
+  useEffect(() => () => {
+    decisionRecordsRequestId.current += 1;
+    decisionRecordsController.current?.abort();
+    calculationRequestId.current += 1;
+    calculationController.current?.abort();
+  }, []);
 
   const attachableDecisions = decisionRecords.filter(item =>
     ["proposed", "evidence_review", "on_hold", "reviewed"].includes(item.record.status)
@@ -116,6 +129,8 @@ export default function EquityAssessmentWorkbench() {
 
   function invalidateCalculation() {
     calculationRequestId.current += 1;
+    calculationController.current?.abort();
+    calculationController.current = null;
     setResult(null);
     setRequestSnapshot(null);
     setAttachMessage("");
@@ -130,6 +145,9 @@ export default function EquityAssessmentWorkbench() {
 
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    calculationController.current?.abort();
+    const controller = new AbortController();
+    calculationController.current = controller;
     const requestId = ++calculationRequestId.current;
     setLoading(true);
     setError("");
@@ -157,6 +175,7 @@ export default function EquityAssessmentWorkbench() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
       const data = await response.json() as MetricResponse | { detail?: string };
       if (!response.ok) throw new Error("detail" in data && data.detail ? data.detail : "The metric request failed validation.");
@@ -165,11 +184,14 @@ export default function EquityAssessmentWorkbench() {
         setRequestSnapshot(payload);
       }
     } catch (caught) {
-      if (requestId === calculationRequestId.current) {
+      if (requestId === calculationRequestId.current && !controller.signal.aborted) {
         setError(caught instanceof Error ? caught.message : "The equity service is unavailable.");
       }
     } finally {
-      if (requestId === calculationRequestId.current) setLoading(false);
+      if (requestId === calculationRequestId.current) {
+        calculationController.current = null;
+        setLoading(false);
+      }
     }
   }
 
@@ -255,6 +277,7 @@ export default function EquityAssessmentWorkbench() {
   return <div className="equity-workbench" aria-busy={loading || attaching}>
     <div className="equity-intro"><div><h2>Equity metric calculator</h2><p>Calculate distributional indicators using documented sources and compatible geographies.</p></div><span className="equity-mode"><Calculator size={14}/> Equity calculation</span></div>
     <form className="equity-form" onSubmit={calculate} aria-busy={loading}>
+      <fieldset className="equity-calculation-fieldset" disabled={loading}>
       <section className="equity-form-section">
         <h3>01 · Indicator</h3>
         <label className="equity-field"><span>Equity metric</span><select value={metricId} onChange={event => changeMetric(event.target.value as MetricId)}>{metrics.map(metric => <option key={metric.id} value={metric.id}>{metric.id} · {metric.name}</option>)}</select></label>
@@ -289,6 +312,7 @@ export default function EquityAssessmentWorkbench() {
         </div>
       </section>
       <div className="equity-submit"><button type="submit" disabled={loading}>{loading ? "Calculating…" : "Calculate provisional metric"}</button></div>
+      </fieldset>
     </form>
     {error && <div className="equity-error" role="alert"><AlertCircle size={15}/>{error}</div>}
     {result && <section className="equity-result" role="region" aria-label="Equity metric calculation result" aria-live="polite">
