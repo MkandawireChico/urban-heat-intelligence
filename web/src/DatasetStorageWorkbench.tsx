@@ -207,6 +207,7 @@ export default function DatasetStorageWorkbench() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const refreshRequest = useRef(0);
+  const mutationInFlight = useRef(false);
 
   const refresh = useCallback(async () => {
     const requestId = ++refreshRequest.current;
@@ -242,7 +243,8 @@ export default function DatasetStorageWorkbench() {
   }, [isPlatformAdmin, refresh]);
 
   async function uploadSelected() {
-    if (!files.length || !isPlatformAdmin) return;
+    if (!files.length || !isPlatformAdmin || mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setUploading(true);
     setError("");
     setNotice("");
@@ -289,12 +291,14 @@ export default function DatasetStorageWorkbench() {
       if (uploaded) setNotice(`${uploaded} file${uploaded === 1 ? "" : "s"} uploaded before the error. Review the intake list.`);
       await refresh();
     } finally {
+      mutationInFlight.current = false;
       setUploading(false);
     }
   }
 
   async function importRepositoryAssets() {
-    if (!isPlatformAdmin || importingRepository || uploading) return;
+    if (!isPlatformAdmin || mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setImportingRepository(true);
     setError("");
     setNotice("");
@@ -310,11 +314,14 @@ export default function DatasetStorageWorkbench() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Repository dataset import failed.");
     } finally {
+      mutationInFlight.current = false;
       setImportingRepository(false);
     }
   }
 
   async function publishObject(object: StorageObject) {
+    if (!isPlatformAdmin || mutationInFlight.current) return;
+    mutationInFlight.current = true;
     const source = `incoming/${datasetGroup}/${object.name}`;
     const destination = `published/${datasetGroup}/${object.name}`;
     setBusyPath(source);
@@ -344,6 +351,7 @@ export default function DatasetStorageWorkbench() {
       setError(reason instanceof Error ? reason.message : "Dataset publication failed.");
     } finally {
       setBusyPath(null);
+      mutationInFlight.current = false;
       await refresh();
     }
   }
@@ -351,6 +359,8 @@ export default function DatasetStorageWorkbench() {
   async function deleteIncoming(object: StorageObject) {
     const path = `incoming/${datasetGroup}/${object.name}`;
     if (!window.confirm(`Delete ${object.name} from the private intake area?`)) return;
+    if (!isPlatformAdmin || mutationInFlight.current) return;
+    mutationInFlight.current = true;
     setBusyPath(path);
     setError("");
     setNotice("");
@@ -371,6 +381,7 @@ export default function DatasetStorageWorkbench() {
       setError(reason instanceof Error ? reason.message : "Dataset deletion failed.");
     } finally {
       setBusyPath(null);
+      mutationInFlight.current = false;
       await refresh();
     }
   }
