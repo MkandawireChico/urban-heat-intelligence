@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Download, MapPinned } from "lucide-react";
+import { AlertCircle, Download, MapPinned, Search } from "lucide-react";
 
 type OSMRecord = {
   [key: string]: unknown;
@@ -82,6 +82,7 @@ export default function OSMContextIndicators() {
   const [payload, setPayload] = useState<OSMPayload | null>(null);
   const [message, setMessage] = useState("Loading separately published OSM context indicators…");
   const [retry, setRetry] = useState(0);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -106,6 +107,15 @@ export default function OSMContextIndicators() {
     return () => { active = false; };
   }, [retry]);
 
+  const filtered = useMemo(() => {
+    if (!payload) return [];
+    const term = query.trim().toLowerCase();
+    return payload.records
+      .map(record => ({ record, id: String(record[payload.area_id_field]) }))
+      .filter(item => item.id.toLowerCase().includes(term))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  }, [payload, query]);
+
   return <section className="panel spatial-screening-workbench osm-context-workbench">
     <div className="spatial-screening-heading">
       <div>
@@ -123,7 +133,7 @@ export default function OSMContextIndicators() {
       <div className="spatial-screening-table-wrap">
         <table className="spatial-screening-table">
           <thead><tr><th>Planning area</th><th>Mapped buildings</th><th>Mapped footprint</th><th>Mapped road km/km²</th><th>Mapped amenities</th><th>Review state</th></tr></thead>
-          <tbody>{payload.records.map(row => <tr key={String(row[payload.area_id_field])}>
+          <tbody>{filtered.map(({record: row, id}) => <tr key={id}>
             <td>{String(row[payload.area_id_field])}</td>
             <td>{numeric(row.mapped_building_count, 0)}</td>
             <td>{row.mapped_building_footprint_percent == null ? "Not available" : `${numeric(row.mapped_building_footprint_percent)}%`}</td>
