@@ -1271,3 +1271,29 @@ button,input,select,textarea{color:inherit}
 .admin-mfa-dialog-footer span{color:#8294ab;font-size:9px;line-height:1.5}
 .admin-mfa-dialog-footer .button{flex:none}
 @media(max-width:600px){.admin-mfa-backdrop{padding:10px}.admin-mfa-dialog{width:100%;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);padding:17px;border-radius:11px}.admin-mfa-dialog-header h2{font-size:17px}.admin-mfa-intro{font-size:10px}.admin-mfa-step{padding:12px}.admin-mfa-qr{width:min(210px,100%);max-height:210px}.admin-mfa-dialog-footer{align-items:flex-start;flex-direction:column}.admin-mfa-dialog-footer .button{align-self:flex-end}}
+
+
+/* Dataset storage: restore readable metadata and consistent administration controls. */
+.data-storage-panel { padding: 20px; }
+.data-storage-heading h2 { font-size: 19px; line-height: 1.3; }
+.data-storage-heading p, .data-storage-list-heading p { font-size: 12px; line-height: 1.6; }
+.data-storage-notice { font-size: 12px; line-height: 1.6; }
+.data-storage-form label { font-size: 12px; }
+.data-storage-form select, .data-storage-form input[type=file] { min-height: 42px; font-size: 12px; }
+.data-storage-help { font-size: 11px; line-height: 1.6; }
+.data-storage-selection > div { font-size: 11px; }
+.data-storage-message { font-size: 11px; line-height: 1.6; }
+.data-storage-list-heading h3 { font-size: 14px; }
+.data-storage-list-heading > span { font-size: 11px; }
+.data-storage-empty { font-size: 11px; line-height: 1.6; }
+.data-storage-file strong { font-size: 12px; line-height: 1.45; }
+.data-storage-file span { font-size: 10px; }
+.data-storage-published { font-size: 10px; }
+.data-storage-item-actions .button { min-height: 34px; font-size: 10px; }
+.data-storage-panel :is(button, select, input):focus-visible { outline: 3px solid rgba(52,123,213,.28); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .data-storage-panel { padding: 15px; }
+  .data-storage-heading h2 { font-size: 17px; }
+  .data-storage-heading p, .data-storage-list-heading p { font-size: 11px; }
+  .data-storage-item { gap: 10px; }
+}

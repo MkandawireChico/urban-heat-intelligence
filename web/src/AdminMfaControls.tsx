@@ -64,11 +64,13 @@ export default function AdminMfaControls() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const statusRequestRef = useRef(0);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const loadStatus = useCallback(async (accessToken: string) => {
+    const requestId = ++statusRequestRef.current;
     const response = await fetch(`${API_BASE}/api/v1/admin/mfa/status`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
@@ -78,6 +80,7 @@ export default function AdminMfaControls() {
         ? String((body.detail as { message?: unknown }).message ?? "") : "";
     if (!response.ok) throw new Error(detail || `MFA status request failed (${response.status}).`);
     const payload = validateAdminMfaStatus(body);
+    if (requestId !== statusRequestRef.current) return payload;
     setStatus(payload);
     setStatusError("");
     if (payload.ready) {
@@ -97,10 +100,11 @@ export default function AdminMfaControls() {
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
+    const requestId = ++statusRequestRef.current;
     if (!isPlatformAdmin || !session?.access_token) {
       setStatus(null);
       setStatusError("");
-      return () => { active = false; };
+      return () => { active = false; if (statusRequestRef.current === requestId) statusRequestRef.current += 1; };
     }
     setStatusLoading(true);
     void (async () => {
@@ -117,14 +121,14 @@ export default function AdminMfaControls() {
           throw new Error(detail || `MFA status request failed (${response.status}).`);
         }
         const payload = validateAdminMfaStatus(body);
-        if (active) { setStatus(payload); setStatusError(""); }
+        if (active && requestId === statusRequestRef.current) { setStatus(payload); setStatusError(""); }
       } catch (reason) {
-        if (active) setStatusError(errorMessage(reason, "MFA status could not be checked."));
+        if (active && requestId === statusRequestRef.current) setStatusError(errorMessage(reason, "MFA status could not be checked."));
       } finally {
-        if (active) setStatusLoading(false);
+        if (active && requestId === statusRequestRef.current) setStatusLoading(false);
       }
     })();
-    return () => { active = false; controller.abort(); };
+    return () => { active = false; if (statusRequestRef.current === requestId) statusRequestRef.current += 1; controller.abort(); };
   }, [isPlatformAdmin, session?.access_token]);
 
   useEffect(() => {
