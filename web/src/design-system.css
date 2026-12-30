@@ -5766,3 +5766,73 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   .intervention-card { transition: none; }
   .intervention-card:hover { transform: none; }
 }
+
+
+/* Intake workspace action alignment and narrow-screen controls. */
+.quality-heading-actions,
+.geojson-inventory-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  flex: none;
+}
+.quality-heading-actions .button,
+.geojson-inventory-actions .button {
+  min-height: 34px;
+  white-space: nowrap;
+}
+.geojson-inventory-actions > span {
+  flex: none;
+  padding: 6px 9px;
+  border-radius: 99px;
+  background: #edf5ff;
+  color: #386da7;
+  font-size: 9px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.geojson-inventory-item > button { flex: none; }
+.quality-report pre {
+  max-width: 100%;
+  overflow: auto;
+  padding: 11px 12px;
+  border: 1px solid #e1eaf4;
+  border-radius: 8px;
+  background: #f5f9fe;
+  color: #4e6c8a;
+  font-size: 9px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.quality-report code,
+.geojson-inventory-item code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 760px) {
+  .quality-heading-actions {
+    align-items: flex-start;
+    flex-direction: column-reverse;
+  }
+  .geojson-inventory-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 480px) {
+  .quality-heading-actions {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .quality-heading-actions .button { min-width: 0; }
+  .geojson-inventory-actions { width: 100%; }
+  .geojson-inventory-actions .button { flex: 1; }
+  .geojson-inventory-item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
