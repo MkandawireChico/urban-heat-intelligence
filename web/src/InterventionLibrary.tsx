@@ -113,8 +113,8 @@ export default function InterventionLibrary() {
       <div className="intervention-card-top"><span className="intervention-category-label">{item.category}</span><span className="intervention-id">{item.intervention_id}</span></div>
       <h3>{item.name}</h3><p className="intervention-description">{item.description}</p>
       <div className="intervention-card-summary"><span><ClipboardCheck size={13}/> {item.planning_requirements.length} planning checks</span><span>{item.lifecycle_obligations.length} lifecycle duties</span></div>
-      <button type="button" className="intervention-expand" onClick={() => setExpanded(expanded === item.intervention_id ? null : item.intervention_id)} aria-expanded={expanded === item.intervention_id}>{expanded === item.intervention_id ? "Hide planning details" : "View planning details"}<span>{expanded === item.intervention_id ? "−" : "+"}</span></button>
-      {expanded === item.intervention_id && <div className="intervention-details">
+      <button type="button" className="intervention-expand" onClick={() => setExpanded(expanded === item.intervention_id ? null : item.intervention_id)} aria-expanded={expanded === item.intervention_id} aria-controls={`intervention-details-${item.intervention_id}`}>{expanded === item.intervention_id ? "Hide planning details" : "View planning details"}<span aria-hidden="true">{expanded === item.intervention_id ? "−" : "+"}</span></button>
+      {expanded === item.intervention_id && <div className="intervention-details" id={`intervention-details-${item.intervention_id}`}>
         <DetailList title="Planning requirements" items={item.planning_requirements}/>
         <DetailList title="Lifecycle obligations" items={item.lifecycle_obligations}/>
         <DetailList title="Equity considerations" items={item.equity_considerations}/>
