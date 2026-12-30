@@ -99,15 +99,93 @@ test("dashboard withholds the Sentinel-3 area count when a summary record is mal
 });
 
 test("integrated planning-area polygons remain individually accessible and selectable", async ({ page }) => {
+  const ids = Array.from({ length: 26 }, (_, index) => `area-${index + 1}`);
+  const features = ids.map((id, index) => {
+    const column = index % 5;
+    const row = Math.floor(index / 5);
+    const west = 35 + column * 0.03;
+    const south = -15.8 + row * 0.03;
+    const ring = [
+      [west, south], [west + 0.02, south],
+      [west + 0.02, south + 0.02], [west, south + 0.02],
+      [west, south],
+    ];
+    return {
+      type: "Feature",
+      properties: { ID_: id, area_name: `Area ${index + 1}` },
+      geometry: { type: "Polygon", coordinates: [ring] },
+    };
+  });
+  const indicatorIds = [
+    "worldpop_population_estimate", "worldpop_population_density",
+    "ndvi_sep_mean", "ndvi_oct_mean", "worldcover_tree_cover_fraction",
+    "worldcover_shrubland_fraction", "worldcover_grassland_fraction",
+    "worldcover_cropland_fraction", "worldcover_built_up_fraction",
+    "worldcover_bare_sparse_fraction", "worldcover_water_fraction",
+    "osm_building_footprint_fraction", "osm_road_length_density",
+    "osm_building_density", "osm_amenity_density",
+  ];
+  await page.route("**/api/v1/boundary", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      status: "available",
+      bounds_wgs84: [35, -15.8, 35.2, -15.6],
+      feature_count: 26,
+      authority_note: "Synthetic browser fixture only.",
+      validation_note: "Synthetic browser fixture only.",
+      geojson: { type: "FeatureCollection", features },
+    }),
+  }));
+  await page.route("**/api/v1/integrated-dataset", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      record_type: "blantyre_planning_area_integrated_dataset",
+      area_count: 26,
+      overall_status: "review_required",
+      limitations: ["Synthetic browser fixture only."],
+      records: ids.map((ID_, index) => ({
+        ID_, worldpop_population_estimate_people: 1000 + index,
+        worldpop_valid_fraction: 0.9,
+      })),
+    }),
+  }));
+  await page.route("**/api/v1/indicator-catalogue", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      indicator_count: 15,
+      overall_review_status: "review_required",
+      indicators: indicatorIds.map((indicator_id, index) => ({
+        indicator_id,
+        name: index === 0 ? "Population estimate" : `Indicator ${index + 1}`,
+        domain: "Synthetic fixture",
+        unit: index === 0 ? "people" : "unit",
+        reference_period: "Synthetic fixture",
+        source_id: "fixture-only",
+        spatial_method: "Synthetic fixture only.",
+        limitations: ["Not real analytical data."],
+        review_status: "review_required",
+      })),
+    }),
+  }));
+  await page.route("**/api/v1/indicator-readiness", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      status: "review_required",
+      indicator_count: 15,
+      comparison_readiness: { approved_comparisons: 0, pairwise_results: [] },
+    }),
+  }));
+
   await page.goto("/integrated-indicators");
   const map = page.locator(".integrated-map");
   await expect(map).toHaveAttribute("role", "group");
   const firstArea = map.locator('[role="button"]').first();
-  await expect(firstArea).toHaveAttribute("aria-label", /Planning area .*worldpop|Planning area .*Population/i);
+  await expect(firstArea).toHaveAttribute("aria-label", /Planning area Area 1, area-1\. Population estimate: 1,000/);
   await firstArea.focus();
   await page.keyboard.press("Enter");
   await expect(firstArea).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".integrated-detail")).toContainText("Planning-area detail");
+  await expect(page.locator(".integrated-detail")).toContainText("area-1");
+  await expect(page.locator(".integrated-detail")).toContainText("1,000");
 });
 
 test("route changes move keyboard focus to the main workspace", async ({ page }) => {
