@@ -118,6 +118,7 @@ export default function DataArtifactIntakeWorkbench() {
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const submitInFlight = useRef(false);
+  const reviewInFlight = useRef(false);
   const [profile, setProfile] = useState("generic");
   const { session, user, roles, loading: authLoading } = useAuth();
   const canReview = roles.includes("artifact_reviewer") || roles.includes("artifact_approver");
@@ -188,12 +189,16 @@ export default function DataArtifactIntakeWorkbench() {
       setRefresh(value => value + 1);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Artifact intake service unavailable.");
-    } finally { setBusy(false); }
+    } finally {
+      submitInFlight.current = false;
+      setBusy(false);
+    }
   }
 
   async function submitEvidenceReview(event: FormEvent<HTMLFormElement>, comparison: GridComparison) {
     event.preventDefault();
-    if (!report || !comparison.validation_evidence || !session?.access_token) return;
+    if (!report || !comparison.validation_evidence || !session?.access_token || reviewInFlight.current) return;
+    reviewInFlight.current = true;
     setReviewBusy(true);
     setReviewMessage("");
     try {
