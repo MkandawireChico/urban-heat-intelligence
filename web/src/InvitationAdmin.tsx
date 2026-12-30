@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, Clipboard, RefreshCw, Send, ShieldCheck } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
@@ -22,6 +22,47 @@ type Invitation = {
 };
 type InvitationPage = { invitations: Invitation[]; has_more: boolean; next_before_created_at: string | null };
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+
+function validateInvitationPage(value: unknown): InvitationPage {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Invitation service returned an invalid response.");
+  }
+  const payload = value as Record<string, unknown>;
+  if (!Array.isArray(payload.invitations) || typeof payload.has_more !== "boolean" ||
+      !(payload.next_before_created_at === null || typeof payload.next_before_created_at === "string")) {
+    throw new Error("Invitation service returned invalid pagination metadata.");
+  }
+  const invitations = payload.invitations.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Invitation record ${index + 1} is invalid.`);
+    }
+    const row = entry as Record<string, unknown>;
+    const validNullableDate = (field: unknown) => field === null || (typeof field === "string" && !Number.isNaN(Date.parse(field)));
+    if (
+      typeof row.invitation_id !== "string" || !row.invitation_id.trim() ||
+      typeof row.email !== "string" || !row.email.includes("@") ||
+      !Array.isArray(row.assigned_roles) || !row.assigned_roles.every((role: unknown) => typeof role === "string" && role.trim()) ||
+      typeof row.status !== "string" || !row.status.trim() ||
+      typeof row.created_by !== "string" || !row.created_by.trim() ||
+      typeof row.created_at !== "string" || Number.isNaN(Date.parse(row.created_at)) ||
+      typeof row.expires_at !== "string" || Number.isNaN(Date.parse(row.expires_at)) ||
+      !validNullableDate(row.last_sent_at) || !validNullableDate(row.accepted_at) || !validNullableDate(row.revoked_at) ||
+      !(row.accepted_by === null || typeof row.accepted_by === "string") ||
+      !(row.revoked_by === null || typeof row.revoked_by === "string") ||
+      !(row.revoke_reason === null || typeof row.revoke_reason === "string") ||
+      !Number.isSafeInteger(row.resend_count) || (row.resend_count as number) < 0 ||
+      !Number.isSafeInteger(row.version) || (row.version as number) < 1
+    ) throw new Error(`Invitation record ${index + 1} has invalid identity, status or audit fields.`);
+    return row as unknown as Invitation;
+  });
+  if (new Set(invitations.map(row => row.invitation_id)).size !== invitations.length) {
+    throw new Error("Invitation service returned duplicate invitation identifiers.");
+  }
+  if (payload.has_more && (typeof payload.next_before_created_at !== "string" || Number.isNaN(Date.parse(payload.next_before_created_at)))) {
+    throw new Error("Invitation pagination cursor is missing or invalid.");
+  }
+  return { invitations, has_more: payload.has_more, next_before_created_at: payload.next_before_created_at as string | null };
+}
 
 async function responseError(response: Response, fallback: string): Promise<Error> {
   let message = fallback;
@@ -57,9 +98,11 @@ export default function InvitationAdmin() {
   const [tokenMessage, setTokenMessage] = useState("");
   const [revokeReasons, setRevokeReasons] = useState<Record<string, string>>({});
   const [resendExpiry, setResendExpiry] = useState<Record<string, number>>({});
+  const loadRequest = useRef(0);
 
   const load = useCallback(async (before: string | null = null) => {
     if (!session?.access_token || !isPlatformAdmin) return;
+    const requestId = ++loadRequest.current;
     setBusy(true);
     setError("");
     try {
@@ -69,15 +112,15 @@ export default function InvitationAdmin() {
         headers: { Authorization: "Bearer " + session.access_token },
       });
       if (!response.ok) throw await responseError(response, "Unable to load invitations.");
-      const payload = await response.json() as InvitationPage;
-      if (!Array.isArray(payload.invitations) || typeof payload.has_more !== "boolean" || !(payload.next_before_created_at === null || typeof payload.next_before_created_at === "string")) {
-        throw new Error("Invitation service returned invalid pagination metadata.");
-      }
-      setPage(payload);
+      const payload = validateInvitationPage(await response.json() as unknown);
+      if (requestId === loadRequest.current) setPage(payload);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load invitations.");
+      if (requestId === loadRequest.current) {
+        setPage({ invitations: [], has_more: false, next_before_created_at: null });
+        setError(reason instanceof Error ? reason.message : "Unable to load invitations.");
+      }
     } finally {
-      setBusy(false);
+      if (requestId === loadRequest.current) setBusy(false);
     }
   }, [session?.access_token, isPlatformAdmin]);
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, RefreshCw, ShieldCheck, UserRoundCog } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
 
@@ -32,9 +32,11 @@ export default function ReviewerAccessAdmin() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [audit, setAudit] = useState<{ verified: boolean; event_count: number; events: RoleAuditEvent[] } | null>(null);
+  const loadRequest = useRef(0);
 
   const load = useCallback(async () => {
     if (!session?.access_token || !isPlatformAdmin) return;
+    const requestId = ++loadRequest.current;
     setBusy(true);
     setError("");
     try {
@@ -64,9 +66,6 @@ export default function ReviewerAccessAdmin() {
       }
       const pageInfo = payload.pagination ?? payload;
       if (!Number.isInteger(pageInfo.page) || !Number.isInteger(pageInfo.per_page) || !Number.isInteger(pageInfo.returned) || typeof pageInfo.has_more !== "boolean" || !(pageInfo.next_page === null || Number.isInteger(pageInfo.next_page)) || !(pageInfo.previous_page === null || Number.isInteger(pageInfo.previous_page))) throw new Error("Administrator directory returned invalid pagination metadata.");
-      setAccounts(rows);
-      setPagination(pageInfo as AccountPagination);
-      setSelected(Object.fromEntries(rows.map(account => [account.user_id, account.roles.filter(role => role !== "platform_admin")])));
       const auditResponse = await fetch(API_BASE + "/api/v1/admin/reviewer-role-audit", { headers: { Authorization: "Bearer " + session.access_token } });
       if (!auditResponse.ok) throw new Error((await auditResponse.text()) || "Unable to verify role-change audit history.");
       const auditPayload = await auditResponse.json();
@@ -85,11 +84,20 @@ export default function ReviewerAccessAdmin() {
         }) ||
         auditPayload.event_count !== auditPayload.events.length
       ) throw new Error("Role-change audit response is invalid. Stop role changes and investigate the audit service.");
-      setAudit(auditPayload);
+      if (requestId === loadRequest.current) {
+        setAccounts(rows);
+        setPagination(pageInfo as AccountPagination);
+        setSelected(Object.fromEntries(rows.map(account => [account.user_id, account.roles.filter(role => role !== "platform_admin")])));
+        setAudit(auditPayload);
+      }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load accounts.");
+      if (requestId === loadRequest.current) {
+        setAccounts([]);
+        setAudit(null);
+        setError(reason instanceof Error ? reason.message : "Unable to load accounts.");
+      }
     } finally {
-      setBusy(false);
+      if (requestId === loadRequest.current) setBusy(false);
     }
   }, [session?.access_token, isPlatformAdmin, page]);
 
@@ -132,6 +140,10 @@ export default function ReviewerAccessAdmin() {
 
   async function save(account: Account) {
     if (!session?.access_token) return;
+    if (!audit?.verified) {
+      setError("Role changes are locked until the role-change audit passes integrity verification.");
+      return;
+    }
     setSaving(account.user_id);
     setError("");
     setNotice("");
@@ -177,7 +189,7 @@ export default function ReviewerAccessAdmin() {
           <label><input type="checkbox" checked={(selected[account.user_id] ?? []).includes("artifact_reviewer")} onChange={event => setSelected(current => ({ ...current, [account.user_id]: event.target.checked ? [...(current[account.user_id] ?? []).filter(role => role !== "artifact_reviewer"), "artifact_reviewer"] : (current[account.user_id] ?? []).filter(role => role !== "artifact_reviewer") }))}/> Artifact reviewer</label>
           <label><input type="checkbox" checked={(selected[account.user_id] ?? []).includes("artifact_approver")} onChange={event => setSelected(current => ({ ...current, [account.user_id]: event.target.checked ? [...(current[account.user_id] ?? []).filter(role => role !== "artifact_approver"), "artifact_approver"] : (current[account.user_id] ?? []).filter(role => role !== "artifact_approver") }))}/> Artifact approver</label>
         </div>
-        <div className="reviewer-account-foot"><span>Current roles: {account.roles.length ? account.roles.join(", ") : "None"}</span><button type="button" disabled={saving === account.user_id || JSON.stringify([...(selected[account.user_id] ?? [])].sort()) === JSON.stringify(account.roles.filter(role => role !== "platform_admin"))} onClick={() => void save(account)}>{saving === account.user_id ? "Saving…" : "Save roles"}</button></div>
+        <div className="reviewer-account-foot"><span>Current roles: {account.roles.length ? account.roles.join(", ") : "None"}</span><button type="button" disabled={!audit?.verified || busy || saving === account.user_id || JSON.stringify([...(selected[account.user_id] ?? [])].sort()) === JSON.stringify(account.roles.filter(role => role !== "platform_admin"))} onClick={() => void save(account)}>{saving === account.user_id ? "Saving…" : "Save roles"}</button></div>
         <div className="account-state-controls">
           <div><strong>Account status</strong><span className={account.disabled ? "reviewer-state reviewer-state--disabled" : "reviewer-state"}>{account.disabled ? "Suspended / restricted" : "Active"}</span></div>
           <label>Reason for {account.disabled ? "reinstatement" : "suspension"}<textarea rows={2} minLength={10} maxLength={2000} value={stateReason[account.user_id] ?? ""} onChange={event => setStateReason(current => ({ ...current, [account.user_id]: event.target.value }))} placeholder="Provide at least 10 characters"/></label>
