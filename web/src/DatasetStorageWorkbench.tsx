@@ -240,6 +240,11 @@ export default function DatasetStorageWorkbench() {
 
   useEffect(() => {
     if (isPlatformAdmin) void refresh();
+    return () => {
+      // Invalidate pending storage listings when the administrator leaves this workspace
+      // or changes dataset groups. A late response must not repopulate an inactive view.
+      refreshRequest.current += 1;
+    };
   }, [isPlatformAdmin, refresh]);
 
   async function uploadSelected() {
