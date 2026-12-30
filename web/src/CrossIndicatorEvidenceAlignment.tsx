@@ -141,13 +141,13 @@ export default function CrossIndicatorEvidenceAlignment() {
         <tbody>{states.map(source => <tr key={source.key}>
           <td>{source.title}</td>
           <td>{source.reference}</td>
-          <td>{source.status.replaceAll("_", " ")}</td>
+          <td><span className={`evidence-state evidence-state--${source.status}`}>{source.status.replaceAll("_", " ")}</span></td>
           <td>{source.detail}</td>
         </tr>)}</tbody>
       </table>
     </div>
     <div className="spatial-screening-limitations">
-      <strong>Planning-area join assessment: {alignment.status}</strong>
+      <strong className={`alignment-state alignment-state--${alignment.status}`}>Planning-area join assessment: {alignment.status}</strong>
       <p>{alignment.note}</p>
       <p>Landsat surface temperature, modelled population, historical land-cover classes, Sentinel-2 NDVI and OpenStreetMap features measure different things. Matching identifiers do not establish common dates, compatible resolutions, statistical association, causation or intervention effects. Missing reports and values stay unavailable, not zero. OSM feature absence is not evidence of real-world absence.</p>
     </div>
