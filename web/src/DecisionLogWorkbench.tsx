@@ -574,7 +574,8 @@ export default function DecisionLogWorkbench() {
         </div>
         <button type="button" onClick={() => void viewHistory(item.decision_id)}><History size={14}/> Audit history</button>
       </article>)}</div>
-      {monitoringLinksLoading && <p className="decision-empty" role="status" aria-live="polite">Loading linked monitoring plans…</p>}\n      {monitoringLinksError && <p className="decision-empty" role="alert">Monitoring cross-links unavailable: {monitoringLinksError}</p>}
+      {monitoringLinksLoading && <p className="decision-empty" role="status" aria-live="polite">Loading linked monitoring plans…</p>}
+      {monitoringLinksError && <p className="decision-empty" role="alert">Monitoring cross-links unavailable: {monitoringLinksError}</p>}
     </section>
     {historyLoading && <p className="decision-empty" role="status" aria-live="polite">Loading audit history…</p>}
     {history && <section className="decision-history">
