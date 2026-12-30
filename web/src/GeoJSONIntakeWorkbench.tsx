@@ -102,6 +102,7 @@ export default function GeoJSONIntakeWorkbench() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     if (authLoading) {
       setInventoryLoading(true);
       return () => { active = false; };
@@ -114,6 +115,7 @@ export default function GeoJSONIntakeWorkbench() {
     }
     setInventoryLoading(true);
     fetch(`${API_BASE}/api/v1/data-intake/geojson`, {
+      signal: controller.signal,
       headers: {Authorization: `Bearer ${session.access_token}`},
     })
       .then(async response => {
@@ -135,7 +137,7 @@ export default function GeoJSONIntakeWorkbench() {
         if (active) setInventoryError(reason instanceof Error ? reason.message : "Unable to load intake inventory.");
       })
       .finally(() => { if (active) setInventoryLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [refreshKey, session?.access_token, authLoading]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {

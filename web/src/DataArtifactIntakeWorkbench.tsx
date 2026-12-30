@@ -156,6 +156,7 @@ export default function DataArtifactIntakeWorkbench() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     if (authLoading) {
       setInventoryLoading(true);
       return () => { active = false; };
@@ -168,6 +169,7 @@ export default function DataArtifactIntakeWorkbench() {
     }
     setInventoryLoading(true);
     fetch(`${API_BASE}/api/v1/data-intake/artifacts`, {
+      signal: controller.signal,
       headers: {Authorization: `Bearer ${session.access_token}`},
     })
       .then(async response => {
@@ -182,7 +184,7 @@ export default function DataArtifactIntakeWorkbench() {
       .then(payload => { if (active) { setRecords(validateArtifactInventory(payload)); setError(""); } })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load artifact inventory."); })
       .finally(() => { if (active) setInventoryLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [refresh, session?.access_token, authLoading]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
