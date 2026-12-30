@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "./auth/AuthContext";
 import type { FormEvent } from "react";
-import { AlertCircle, CheckCircle2, FileUp, ShieldAlert } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileUp, RefreshCw, ShieldAlert } from "lucide-react";
 
 type IntakeRecord = {
   dataset_id: string;
@@ -96,15 +96,22 @@ export default function GeoJSONIntakeWorkbench() {
   const [inventoryError, setInventoryError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
   const {session, user, loading: authLoading} = useAuth();
 
   useEffect(() => {
     let active = true;
-    if (authLoading) return () => { active = false; };
+    if (authLoading) {
+      setInventoryLoading(true);
+      return () => { active = false; };
+    }
     if (!session?.access_token) {
+      setInventory([]);
+      setInventoryLoading(false);
       setInventoryError("Sign in with a verified account to access the spatial intake register.");
       return () => { active = false; };
     }
+    setInventoryLoading(true);
     fetch(`${API_BASE}/api/v1/data-intake/geojson`, {
       headers: {Authorization: `Bearer ${session.access_token}`},
     })
@@ -125,7 +132,8 @@ export default function GeoJSONIntakeWorkbench() {
       })
       .catch(reason => {
         if (active) setInventoryError(reason instanceof Error ? reason.message : "Unable to load intake inventory.");
-      });
+      })
+      .finally(() => { if (active) setInventoryLoading(false); });
     return () => { active = false; };
   }, [refreshKey, session?.access_token, authLoading]);
 
@@ -175,7 +183,7 @@ export default function GeoJSONIntakeWorkbench() {
     }
   }
 
-  return <section className="panel geojson-intake-workbench" aria-busy={busy || authLoading}>
+  return <section className="panel geojson-intake-workbench" aria-busy={busy || authLoading || inventoryLoading}>
     <div className="quality-heading">
       <div><span className="quality-eyebrow">FILE-AWARE DATA INTAKE</span><h2>Upload spatial boundary</h2><p>Upload a Polygon or MultiPolygon GeoJSON. The server inspects the file bytes and stores an immutable copy with its checksum and source declaration.</p></div>
       <div className="quality-heading-icon"><FileUp size={19}/></div>
@@ -218,8 +226,9 @@ export default function GeoJSONIntakeWorkbench() {
     <div className="geojson-inventory">
       <div className="geojson-inventory-heading"><div><span className="quality-eyebrow">PERSISTED INTAKE REGISTER</span><h3>Uploaded spatial files</h3><p>Original uploads and provenance manifests. Stored-byte checksums are recomputed when the inventory loads.</p></div><span>{inventory.length} records</span></div>
       {inventoryError && <div className="quality-error" role="alert"><AlertCircle size={15}/>{inventoryError}</div>}
-      {!inventoryError && inventory.length === 0 && <p className="geojson-inventory-empty">No GeoJSON files have been uploaded to this environment.</p>}
-      {inventory.map(item => <article className="geojson-inventory-item" key={item.dataset_id}>
+      {inventoryLoading && <p className="geojson-inventory-empty" role="status" aria-live="polite">Loading spatial intake records…</p>}
+      {!inventoryLoading && !inventoryError && inventory.length === 0 && <p className="geojson-inventory-empty">No GeoJSON files have been uploaded to this environment.</p>}
+      {!inventoryLoading && inventory.map(item => <article className="geojson-inventory-item" key={item.dataset_id}>
         <div className="geojson-inventory-item-main"><strong>{item.dataset_id}</strong><span>{item.original_filename} · {item.file_size_bytes.toLocaleString()} bytes</span><small>{item.source_name} · {item.licence} · Version: {item.source_version}</small></div>
         <div className="geojson-inventory-item-status"><span>{item.integrity_status === "stored_bytes_match" ? "Stored checksum matches" : item.integrity_status === "stored_file_missing" ? "Stored file missing" : "Checksum mismatch"}</span><code>{item.sha256.slice(0, 12)}…</code></div>
         <small className="geojson-inventory-date">{new Date(item.inspected_at_utc).toLocaleString()}</small>

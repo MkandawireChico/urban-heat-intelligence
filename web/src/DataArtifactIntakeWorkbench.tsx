@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { AlertCircle, FileUp } from "lucide-react";
+import { AlertCircle, FileUp, RefreshCw } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
 
 type ArtifactRecord = {
@@ -127,14 +127,21 @@ export default function DataArtifactIntakeWorkbench() {
   const [reviewMessage, setReviewMessage] = useState("");
   const [reviewHistories, setReviewHistories] = useState<Record<string, ReviewHistory>>({});
   const [storageUnavailable, setStorageUnavailable] = useState(false);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
-    if (authLoading) return () => { active = false; };
+    if (authLoading) {
+      setInventoryLoading(true);
+      return () => { active = false; };
+    }
     if (!session?.access_token) {
+      setRecords([]);
+      setInventoryLoading(false);
       setError("Sign in with a verified account to access the data-intake register.");
       return () => { active = false; };
     }
+    setInventoryLoading(true);
     fetch(`${API_BASE}/api/v1/data-intake/artifacts`, {
       headers: {Authorization: `Bearer ${session.access_token}`},
     })
@@ -148,7 +155,8 @@ export default function DataArtifactIntakeWorkbench() {
         return await response.json() as unknown;
       })
       .then(payload => { if (active) { setRecords(validateArtifactInventory(payload)); setError(""); } })
-      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load artifact inventory."); });
+      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : "Unable to load artifact inventory."); })
+      .finally(() => { if (active) setInventoryLoading(false); });
     return () => { active = false; };
   }, [refresh, session?.access_token, authLoading]);
 
@@ -233,7 +241,10 @@ export default function DataArtifactIntakeWorkbench() {
   return <section className="panel geojson-intake-workbench" aria-busy={busy || reviewBusy}>
     <div className="quality-heading">
       <div><span className="quality-eyebrow">FILE-AWARE DATA INTAKE</span><h2>Upload raster and tabular data</h2><p>Register CSV tables and GeoTIFF candidates with source version, SHA-256 and a persisted review record.</p></div>
-      <div className="quality-heading-icon"><FileUp size={19}/></div>
+      <div className="quality-heading-actions">
+        <button type="button" className="button button--secondary" onClick={() => setRefresh(value => value + 1)} disabled={inventoryLoading || authLoading || !session}><RefreshCw size={14}/>{inventoryLoading ? "Refreshing…" : "Refresh inventory"}</button>
+        <div className="quality-heading-icon"><FileUp size={19}/></div>
+      </div>
     </div>
     <div className="quality-auth-state" role="status" aria-live="polite"><strong>{authLoading ? "Checking Supabase session…" : user ? `Signed in as ${user.email ?? user.id}` : "Sign in required for verified data intake"}</strong><span>{user ? (roles.length ? `Account roles: ${roles.join(", ")}` : "Your account has no artifact review role. Uploads remain attributed to your verified account.") : "Use the account control in the top bar. Anonymous uploads are disabled in this workspace."}</span></div>
     {storageUnavailable ? (
@@ -273,10 +284,11 @@ export default function DataArtifactIntakeWorkbench() {
       {reviewMessage && <p role="status">{reviewMessage}</p>}
       {reviewHistories[report.dataset_id] && <div><strong>Verified reviewer history · version {reviewHistories[report.dataset_id].current_version}</strong><ul>{reviewHistories[report.dataset_id].events.map(event => <li key={event.event_sha256}>{event.version}. {event.disposition.replaceAll("_", " ")} by {event.reviewer} ({event.reviewer_roles?.join(", ") ?? "role unavailable"}) · {new Date(event.reviewed_at_utc).toLocaleString()} · {event.reason}<small>Event hash: <code>{event.event_sha256}</code></small></li>)}</ul></div>}
     </div>}
-    <div className="geojson-inventory" aria-busy={busy}>
+    <div className="geojson-inventory" aria-busy={busy || inventoryLoading}>
       <div className="geojson-inventory-heading"><div><span className="quality-eyebrow">PERSISTED INTAKE REGISTER</span><h3>Uploaded raster and tabular files</h3><p>Stored checksums are recomputed whenever the inventory loads.</p></div><span>{records.length} records</span></div>
-      {!storageUnavailable && !error && records.length === 0 && <p className="geojson-inventory-empty">No raster or tabular files have been uploaded.</p>}
-      {records.map(item => <article className="geojson-inventory-item" key={item.dataset_id}>
+      {inventoryLoading && <p className="geojson-inventory-empty" role="status" aria-live="polite">Loading persisted intake records…</p>}
+      {!inventoryLoading && !storageUnavailable && !error && records.length === 0 && <p className="geojson-inventory-empty">No raster or tabular files have been uploaded.</p>}
+      {!inventoryLoading && records.map(item => <article className="geojson-inventory-item" key={item.dataset_id}>
         <div className="geojson-inventory-item-main"><strong>{item.dataset_id}</strong><span>{item.original_filename} · {item.profile} · {item.file_size_bytes.toLocaleString()} bytes</span><small>{item.source_name} · Version: {item.source_version}</small></div>
         <div className="geojson-inventory-item-status"><span>{item.integrity_status === "stored_bytes_match" ? "Stored checksum matches" : item.integrity_status === "stored_file_missing" ? "Stored file missing" : "Checksum mismatch"}</span><code>{item.sha256.slice(0, 12)}…</code></div>
         <small className="geojson-inventory-date">{new Date(item.inspected_at_utc).toLocaleString()}</small><button type="button" onClick={() => loadReviewHistory(item.dataset_id)}>Load reviewer history</button>{reviewHistories[item.dataset_id] && <div><small>History integrity: {reviewHistories[item.dataset_id].verified ? "verified" : "failed"} · {reviewHistories[item.dataset_id].current_version} decision(s)</small><ul>{reviewHistories[item.dataset_id].events.map(event => <li key={event.event_sha256}>{event.version}. {event.disposition.replaceAll("_", " ")} · {event.reviewer} ({event.reviewer_roles?.join(", ") ?? "role unavailable"}) · {event.reason}</li>)}</ul></div>}

@@ -629,7 +629,7 @@ export default function BoundaryMap({ initialMetric = "boundary" }: { initialMet
       </select></label>}
       <button type="button" className="map-layer-pending" title="Reload boundary, satellite, land-cover and analytical indicators" onClick={() => setRetryKey(current => current + 1)}><Layers3 size={14}/> Refresh layers</button>
     </div>
-    <p className="map-indicator-caveat" role="status" aria-live="polite">{osm ? osmMessage : osmMessage}</p>
+    <p className="map-indicator-caveat" role="status" aria-live="polite">{osmMessage}</p>
     {available ? <div className="boundary-map-canvas" role="img" aria-label={metricActive ? `Provisional Blantyre polygon map showing ${METRICS.find(item => item.value === metric)?.label}` : "Provisional Blantyre study-area polygon boundaries"}>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid meet">
         <defs><pattern id="boundary-grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M 36 0 L 0 0 0 36" fill="none" stroke="#e9eef5" strokeWidth="1"/></pattern></defs>
