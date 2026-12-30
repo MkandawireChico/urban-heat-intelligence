@@ -14,6 +14,33 @@ async function readPayload(response: Response) {
 }
 function dateLabel(value?: string | null) { return value ? new Date(value).toLocaleString() : "Not recorded"; }
 
+function validateRequests<T extends { [key: string]: unknown }>(
+  value: unknown,
+  idField: string,
+  label: string,
+): T[] {
+  if (!Array.isArray(value)) throw new Error(`${label} response did not contain a request list.`);
+  const ids = new Set<string>();
+  return value.map((entry, index) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`${label} record ${index + 1} is invalid.`);
+    }
+    const row = entry as Record<string, unknown>;
+    const id = row[idField];
+    if (typeof id !== "string" || !id.trim() || ids.has(id)) {
+      throw new Error(`${label} record ${index + 1} has a missing or duplicate identifier.`);
+    }
+    if (
+      typeof row.status !== "string" || !row.status.trim() ||
+      typeof row.requested_at !== "string" || Number.isNaN(Date.parse(row.requested_at)) ||
+      typeof row.expires_at !== "string" || Number.isNaN(Date.parse(row.expires_at)) ||
+      !Number.isInteger(row.version) || (row.version as number) < 1
+    ) throw new Error(`${label} record ${index + 1} has invalid status, dates or version metadata.`);
+    ids.add(id);
+    return row as T;
+  });
+}
+
 export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly?: boolean }) {
   const { session, isPlatformAdmin } = useAuth();
   const [recoveryRows, setRecoveryRows] = useState<Recovery[]>([]);
@@ -51,8 +78,10 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
         fetch(API_BASE + "/api/v1/admin/succession-requests?limit=100", { headers }),
       ]);
       const [recoveryPayload, successionPayload] = await Promise.all([readPayload(recoveryResponse), readPayload(successionResponse)]);
-      setRecoveryRows(Array.isArray(recoveryPayload.requests) ? recoveryPayload.requests : []);
-      setSuccessionRows(Array.isArray(successionPayload.requests) ? successionPayload.requests : []);
+      const nextRecovery = validateRequests<Recovery>(recoveryPayload.requests, "recovery_id", "Recovery");
+      const nextSuccession = validateRequests<Succession>(successionPayload.requests, "succession_id", "Succession");
+      setRecoveryRows(nextRecovery);
+      setSuccessionRows(nextSuccession);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load governance requests."); }
     finally { setBusy(false); }
   }, [authHeaders, session?.access_token, isPlatformAdmin]);
@@ -157,7 +186,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
     <div className="reviewer-admin-notice"><ShieldCheck size={17}/><span>Every privileged action requires a current platform administrator session with verified MFA. Recovery tokens are single-use and never appear in request history.</span></div>
     </>}
     {error && <div className="reviewer-admin-error" role="alert"><AlertCircle size={16}/>{error}</div>}
-    {notice && <div className="reviewer-admin-success" role="status"><CheckCircle2 size={16}/>{notice}</div>}
+    {notice && <div className="reviewer-admin-success" role="status" aria-live="polite"><CheckCircle2 size={16}/>{notice}</div>}
 
     {!recoveryOnly && <>
     {isPlatformAdmin ? <>
@@ -167,7 +196,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
           <label>Administrator account UUID<input required value={recoveryUser} onChange={e => setRecoveryUser(e.target.value)} placeholder="Supabase Auth user UUID"/></label>
           <label>Reason<textarea required minLength={10} maxLength={2000} rows={3} value={recoveryReason} onChange={e => setRecoveryReason(e.target.value)} placeholder="Explain why recovery is required"/></label>
           <button type="submit" disabled={working === "recovery-create" || recoveryReason.trim().length < 10}>{working === "recovery-create" ? "Creating…" : "Create recovery request"}</button>
-          {issuedToken && <div className="admin-token-disclosure"><strong>One-time recovery token</strong><code>{issuedToken}</code><span>Deliver to {issuedEmail}. Expires after 30 minutes. This value will not appear again after leaving or refreshing this page.</span><button type="button" onClick={() => void navigator.clipboard.writeText(issuedToken)}><Copy size={14}/> Copy token</button><button type="button" className="admin-text-button" onClick={() => setIssuedToken("")}>Dismiss token</button></div>}
+          {issuedToken && <div className="admin-token-disclosure"><strong>One-time recovery token</strong><code>{issuedToken}</code><span>Deliver to {issuedEmail}. Expires after 30 minutes. This value will not appear again after leaving or refreshing this page.</span><button type="button" onClick={() => { void navigator.clipboard.writeText(issuedToken).then(() => setNotice("Recovery token copied. Deliver only through the verified channel." )).catch(() => setError("Clipboard access was blocked. Select and copy the token manually.")); }}><Copy size={14}/> Copy token</button><button type="button" className="admin-text-button" onClick={() => setIssuedToken("")}>Dismiss token</button></div>}
         </form>
         <form className="admin-governance-card" onSubmit={createSuccession}>
           <h2>Propose administrator succession</h2><p>Both accounts must be valid and active. The incoming account needs a confirmed email.</p>
@@ -180,8 +209,8 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       </div>
 
       <section className="admin-governance-section"><div className="section-heading"><div><h2>Succession requests</h2><p>Latest 100 requests. Approval and completion use the stored version.</p></div></div>
-        {busy && <p>Loading governance records…</p>}
-        {!busy && successionRows.length === 0 && <p>No succession requests recorded.</p>}
+        {busy && <p role="status" aria-live="polite">Loading governance records…</p>}
+        {!busy && successionRows.length === 0 && <p className="admin-governance-empty">No succession requests recorded.</p>}
         <div className="admin-governance-list">{successionRows.map(row => {
           const actionable = ["pending", "approved"].includes(row.status);
           const expired = new Date(row.expires_at).getTime() <= Date.now();
@@ -203,7 +232,8 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       </section>
 
       <section className="admin-governance-section"><div className="section-heading"><div><h2>Recovery requests</h2><p>Latest 100 records. Token digests and raw tokens are excluded.</p></div></div>
-        {!busy && recoveryRows.length === 0 && <p>No recovery requests recorded.</p>}
+        {busy && <p role="status" aria-live="polite">Loading recovery records…</p>}
+        {!busy && recoveryRows.length === 0 && <p className="admin-governance-empty">No recovery requests recorded.</p>}
         <div className="admin-governance-list">{recoveryRows.map(row => <article className="admin-governance-record" key={row.recovery_id}>
           <div className="admin-governance-record-head"><strong>{row.status.toUpperCase()}</strong><span>Version {row.version} · Expires {dateLabel(row.expires_at)}</span></div>
           <p>{row.normalized_email} · {row.auth_subject}</p><small>Requested {dateLabel(row.requested_at)} · Verified {dateLabel(row.verified_at)} · Completed {dateLabel(row.completed_at)}</small>

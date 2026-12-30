@@ -37,13 +37,17 @@ function validate(value: unknown): Payload {
   const payload = value as Record<string, unknown>;
   if (
     payload.schema_version !== "1.0.0" || payload.status !== "source_provenance_register" ||
-    typeof payload.notice !== "string" || !Array.isArray(payload.items) ||
+    typeof payload.notice !== "string" || !payload.notice.trim() || !Array.isArray(payload.items) ||
     !Number.isInteger(payload.total_sources) || !Number.isInteger(payload.recorded_sources) ||
     !Number.isInteger(payload.complete_sources) ||
     typeof payload.unrecognized_record_count !== "number" ||
     !Number.isInteger(payload.unrecognized_record_count) ||
     payload.unrecognized_record_count < 0 ||
-    payload.total_sources !== payload.items.length
+    payload.total_sources !== payload.items.length ||
+    (payload.recorded_sources as number) < 0 ||
+    (payload.complete_sources as number) < 0 ||
+    (payload.recorded_sources as number) > (payload.total_sources as number) ||
+    (payload.complete_sources as number) > (payload.recorded_sources as number)
   ) throw new Error("Source provenance summary failed validation.");
   const items = payload.items.map((value, index): Item => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -61,8 +65,11 @@ function validate(value: unknown): Payload {
       !Array.isArray(item.missing_fields) || !item.missing_fields.every(field => typeof field === "string") ||
       nullableText.some(field => item[field] !== null && typeof item[field] !== "string")
     ) throw new Error(`Source provenance item ${index + 1} has invalid fields.`);
-    if (item.provenance_status === "complete" && (item.missing_fields as unknown[]).length !== 0) {
-      throw new Error("A complete provenance record must not list missing fields.");
+    if (
+      item.provenance_status === "complete" &&
+      ((item.missing_fields as unknown[]).length !== 0 || item.validation_status === "failed")
+    ) {
+      throw new Error("A complete provenance record must not list missing fields or carry a failed validation status.");
     }
     return item as unknown as Item;
   });
