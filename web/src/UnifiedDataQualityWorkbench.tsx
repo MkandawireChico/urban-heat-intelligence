@@ -169,10 +169,10 @@ export default function UnifiedDataQualityWorkbench() {
         <h3>Review manifest</h3>
         <p>Supply one check for each required category: boundary, raster_compatibility, provenance, temporal, units, coverage and analytical_fitness. Use the schema in schemas/data-quality-manifest.schema.json.</p>
         <label className="quality-field-wide">JSON manifest
-          <textarea className="unified-quality-editor" value={manifest} onChange={event => setManifest(event.target.value)} spellCheck={false} rows={12} aria-label="Unified data quality JSON manifest"/>
+          <textarea className="unified-quality-editor" value={manifest} onChange={event => { setReport(null); setError(""); setManifest(event.target.value); }} spellCheck={false} rows={12} aria-label="Unified data quality JSON manifest"/>
         </label>
         <div className="quality-submit-row">
-          <button type="button" className="quality-secondary-button" onClick={() => setManifest(JSON.stringify(example, null, 2))}>Load example structure</button>
+          <button type="button" className="quality-secondary-button" onClick={() => { setReport(null); setError(""); setManifest(JSON.stringify(example, null, 2)); }}>Load example structure</button>
           <button type="submit" disabled={busy}>{busy ? "Compiling…" : "Compile assessment"}</button>
         </div>
       </div>
