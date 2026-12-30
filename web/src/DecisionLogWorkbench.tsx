@@ -270,6 +270,11 @@ export default function DecisionLogWorkbench() {
   const [statusFilter, setStatusFilter] = useState("all");
 
   const loadRecords = useCallback(async () => {
+    historyRequestId.current += 1;
+    historyController.current?.abort();
+    historyController.current = null;
+    setHistory(null);
+    setHistoryLoading(false);
     recordsController.current?.abort();
     const controller = new AbortController();
     recordsController.current = controller;
