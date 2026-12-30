@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AlertCircle, ClipboardCheck } from "lucide-react";
 
@@ -30,13 +30,19 @@ function validateUnifiedReport(value: unknown): UnifiedReport {
   }
   const report = value as Record<string, unknown>;
   const validStatuses = new Set(["passed", "review_required", "hold", "not_assessed"]);
+  const requiredCategories = report.required_categories as unknown[];
+  const missingCategories = report.missing_categories as unknown[];
   if (
     report.record_type !== "unified_data_quality_assessment" ||
     !["hold", "review_required", "ready_for_analysis"].includes(String(report.overall_status)) ||
     !Array.isArray(report.required_categories) ||
-    !report.required_categories.every(item => typeof item === "string") ||
+    !report.required_categories.every(item => typeof item === "string" && item.trim()) ||
+    new Set(requiredCategories).size !== requiredCategories.length ||
     !Array.isArray(report.missing_categories) ||
-    !report.missing_categories.every(item => typeof item === "string") ||
+    !report.missing_categories.every(item => typeof item === "string" && item.trim()) ||
+    new Set(missingCategories).size !== missingCategories.length ||
+    missingCategories.some(item => !requiredCategories.includes(item)) ||
+    (report.overall_status === "ready_for_analysis" && missingCategories.length > 0) ||
     !Number.isInteger(report.check_count) ||
     !Array.isArray(report.checks) ||
     report.check_count !== report.checks.length ||
@@ -55,11 +61,13 @@ function validateUnifiedReport(value: unknown): UnifiedReport {
       typeof check.check_id !== "string" || !check.check_id.trim() ||
       typeof check.category !== "string" || !check.category.trim() ||
       typeof check.status !== "string" || !validStatuses.has(check.status) ||
-      typeof check.declared_status !== "string" ||
+      typeof check.declared_status !== "string" || !validStatuses.has(check.declared_status) ||
       typeof check.source_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(check.source_sha256) ||
       typeof check.summary !== "string" ||
       !Array.isArray(check.limitations) || !check.limitations.every(item => typeof item === "string") ||
-      (check.review_note !== null && typeof check.review_note !== "string")
+      (check.review_note !== null && typeof check.review_note !== "string") ||
+      (check.reviewed_by !== undefined && check.reviewed_by !== null && typeof check.reviewed_by !== "string") ||
+      (check.reviewed_at !== undefined && check.reviewed_at !== null && (typeof check.reviewed_at !== "string" || !Number.isFinite(Date.parse(check.reviewed_at))))
     ) throw new Error(`Quality check ${index + 1} has invalid metadata or provenance.`);
     return check as unknown as UnifiedReport["checks"][number];
   });
@@ -97,9 +105,12 @@ export default function UnifiedDataQualityWorkbench() {
   const [report, setReport] = useState<UnifiedReport | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const requestInFlight = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     setError("");
     setReport(null);
     let payload: unknown;
@@ -107,6 +118,7 @@ export default function UnifiedDataQualityWorkbench() {
       payload = JSON.parse(manifest);
     } catch {
       setError("The manifest is not valid JSON.");
+      requestInFlight.current = false;
       return;
     }
     setBusy(true);
@@ -127,6 +139,7 @@ export default function UnifiedDataQualityWorkbench() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Assessment service unavailable.");
     } finally {
+      requestInFlight.current = false;
       setBusy(false);
     }
   }
@@ -140,7 +153,7 @@ export default function UnifiedDataQualityWorkbench() {
       </div>
       <div className="quality-heading-icon"><ClipboardCheck size={19}/></div>
     </div>
-    <form className="quality-form" onSubmit={submit} aria-busy={busy}>
+    <form className="quality-form" onSubmit={submit} aria-busy={busy}><fieldset disabled={busy} className="quality-form-fields">
       <div className="quality-form-section">
         <h3>Review manifest</h3>
         <p>Supply one check for each required category: boundary, raster_compatibility, provenance, temporal, units, coverage and analytical_fitness. Use the schema in schemas/data-quality-manifest.schema.json.</p>
@@ -152,7 +165,7 @@ export default function UnifiedDataQualityWorkbench() {
           <button type="submit" disabled={busy}>{busy ? "Compiling…" : "Compile assessment"}</button>
         </div>
       </div>
-    </form>
+    </fieldset></form>
     {error && <div className="quality-error" role="alert"><AlertCircle size={16}/>{error}</div>}
     {report && <div className="quality-report" role="region" aria-label="Unified quality assessment result" aria-live="polite">
       <div className="quality-report-title">

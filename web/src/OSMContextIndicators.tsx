@@ -64,6 +64,22 @@ function validatePayload(value: unknown): OSMPayload {
       row.record_status !== "review_required" ||
       row.osm_completeness_status !== "unknown_volunteered_geographic_information"
     ) throw new Error(`OSM indicator record ${index + 1} failed review-state validation.`);
+    const countFields = ["mapped_building_count", "mapped_amenity_count"];
+    for (const key of countFields) {
+      const count = row[key];
+      if (count !== undefined && (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0)) {
+        throw new Error(`OSM indicator record ${index + 1} has an invalid ${key}.`);
+      }
+    }
+    const measureFields = ["mapped_building_footprint_percent", "mapped_road_length_km_per_km2"];
+    for (const key of measureFields) {
+      const measure = row[key];
+      if (measure !== undefined && measure !== null &&
+        (typeof measure !== "number" || !Number.isFinite(measure) || measure < 0 ||
+          (key === "mapped_building_footprint_percent" && measure > 100))) {
+        throw new Error(`OSM indicator record ${index + 1} has an invalid ${key}.`);
+      }
+    }
     return id;
   });
   if (new Set(ids).size !== ids.length) {
