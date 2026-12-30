@@ -302,9 +302,14 @@ export default function ScenarioWorkbench() {
   );
 
   function invalidateScenarioResult() {
+    scenarioRequestId.current += 1;
+    scenarioController.current?.abort();
+    scenarioController.current = null;
+    setLoading(false);
+    setResult(null);
+    setRequestSnapshot(null);
+    setError("");
     if (result || requestSnapshot) {
-      setResult(null);
-      setRequestSnapshot(null);
       setAttachMessage("Inputs changed. Run the comparison again before exporting or attaching results.");
     }
   }

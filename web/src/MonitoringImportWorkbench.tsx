@@ -239,6 +239,8 @@ export default function MonitoringImportWorkbench({
         <span>CSV file</span>
         <input key={fileInputKey} type="file" accept=".csv,text/csv" disabled={busy} aria-describedby="monitoring-import-format" onChange={event => {
           previewRequestId.current += 1;
+          previewController.current?.abort();
+          previewController.current = null;
           setBusy(false);
           const selectedFile = event.target.files?.[0] ?? null;
           setPreview(null);
