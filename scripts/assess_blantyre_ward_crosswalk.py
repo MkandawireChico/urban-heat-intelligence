@@ -148,6 +148,33 @@ def assess(source_dir: Path, repo_root: Path, output: Path) -> dict[str, Any]:
             "overlaps": overlaps,
         })
 
+    candidate_total_area = sum(row["area_km2"] for row in ward_rows)
+    planning_total_area = sum(row["area_km2"] for row in planning_rows)
+    intersection_total_area = sum(row["intersection_km2"] for row in intersections)
+    union_total_area = candidate_total_area + planning_total_area - intersection_total_area
+    significant_1pct = [
+        item for item in intersections
+        if item["candidate_ward_coverage_fraction"] >= 0.01
+        and item["planning_area_coverage_fraction"] >= 0.01
+    ]
+    significant_5pct = [
+        item for item in intersections
+        if item["candidate_ward_coverage_fraction"] >= 0.05
+        and item["planning_area_coverage_fraction"] >= 0.05
+    ]
+    ward_counts_1pct = {
+        row["ward_code"]: sum(
+            item["candidate_ward_code"] == row["ward_code"] for item in significant_1pct
+        )
+        for row in ward_rows
+    }
+    planning_counts_1pct = {
+        row["planning_area_code"]: sum(
+            item["planning_area_code"] == row["planning_area_code"] for item in significant_1pct
+        )
+        for row in planning_rows
+    }
+
     population_path = repo_root / "data/reference/blantyre_city_2018_ward_population.csv"
     with population_path.open(encoding="utf-8", newline="") as stream:
         population_rows = list(csv.DictReader(stream))
@@ -193,11 +220,29 @@ def assess(source_dir: Path, repo_root: Path, output: Path) -> dict[str, Any]:
         "comparison": {
             "crs_epsg": 32736,
             "intersection_pair_count": len(intersections),
+            "coverage_summary": {
+                "candidate_city_area_km2": candidate_total_area,
+                "world_bank_planning_area_union_km2": planning_total_area,
+                "intersection_area_km2": intersection_total_area,
+                "union_area_km2": union_total_area,
+                "candidate_city_covered_by_world_bank_pct": intersection_total_area / candidate_total_area * 100,
+                "world_bank_covered_by_candidate_city_pct": intersection_total_area / planning_total_area * 100,
+                "intersection_over_union": intersection_total_area / union_total_area,
+                "symmetric_difference_km2": candidate_total_area + planning_total_area - 2 * intersection_total_area,
+                "positive_intersection_pairs": len(intersections),
+                "pairs_with_at_least_1pct_of_both_units": len(significant_1pct),
+                "pairs_with_at_least_5pct_of_both_units": len(significant_5pct),
+                "candidate_wards_with_multiple_planning_area_overlaps_at_1pct": sum(value > 1 for value in ward_counts_1pct.values()),
+                "planning_areas_with_multiple_candidate_ward_overlaps_at_1pct": sum(value > 1 for value in planning_counts_1pct.values()),
+                "candidate_wards_with_single_planning_area_overlap": sum(row["intersecting_planning_area_count"] == 1 for row in ward_rows),
+                "planning_areas_with_single_candidate_ward_overlap": sum(row["intersecting_candidate_ward_count"] == 1 for row in planning_rows),
+            },
             "candidate_wards": ward_rows,
             "planning_areas": planning_rows,
             "intersection_matrix": intersections,
         },
         "decision": {
+            "crosswalk_matrix_status": "exploratory_many_to_many_area_overlap_matrix_created",
             "crosswalk_approved": False,
             "population_join_approved": False,
             "analysis_geography": "Retain 26 World Bank polygons as provisional planning areas.",
@@ -205,6 +250,7 @@ def assess(source_dir: Path, repo_root: Path, output: Path) -> dict[str, Any]:
             "reason": [
                 "The candidate geometry has an unusually strong name and census-mapping lineage match, but it is redistributed through a third-party research package rather than obtained from an official NSO or national geospatial repository.",
                 "The embedded shapefile metadata identifies a 2018 census enumeration-area dissolve and a 2018 file-geodatabase feature class; formal NSO confirmation of the boundary semantics, codes, release status and reuse terms is still required.",
+                "The overlay is many-to-many: each candidate ward and each World Bank planning area intersects multiple units, including when a 1% minimum coverage threshold is applied to both sides.",
                 "Area-overlap statistics are descriptive. They do not by themselves establish administrative identity or justify areal allocation of ward population.",
                 "No population values are joined or allocated to the 26 planning areas."
             ],
@@ -234,6 +280,7 @@ def main() -> int:
         "nso_names_match": report["nso_reference"]["candidate_name_set_matches_nso_register"],
         "planning_areas": report["world_bank_reference"]["feature_count"],
         "intersection_pairs": report["comparison"]["intersection_pair_count"],
+        "coverage_summary": report["comparison"]["coverage_summary"],
         "crosswalk_approved": report["decision"]["crosswalk_approved"],
         "output": str(args.output),
     }, indent=2))
