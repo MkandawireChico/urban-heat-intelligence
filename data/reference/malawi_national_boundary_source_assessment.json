@@ -1,0 +1,134 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "malawi_national_boundary_source_assessment",
+  "review_date": "2026-12-31",
+  "study_area": "Blantyre City, Malawi",
+  "purpose": "Identify national or nationally sourced boundary products suitable for geographic context and possible comparison with the preserved World Bank 2018 Blantyre planning-area polygons and NSO 2018 ward reference.",
+  "city_council_dependency": false,
+  "source_assessments": [
+    {
+      "source_id": "MWI_COD_AB_V02",
+      "name": "Malawi - Subnational Administrative Boundaries (COD-AB), version 02",
+      "provider": "UN OCHA / Humanitarian Data Exchange",
+      "underlying_source": "National Statistical Office of Malawi",
+      "source_url": "https://data.humdata.org/dataset/cod-ab-mwi",
+      "discovery_reference": "https://findgis.com/datasets/ocha/malawi-subnational-administrative-boundaries-cod-ab",
+      "formats_advertised": ["File Geodatabase", "Shapefile", "GeoJSON"],
+      "administrative_levels": {
+        "ADM1": 3,
+        "ADM2": 32,
+        "ADM3": 433
+      },
+      "source_boundary_creation_date": "2018-10-22",
+      "humanitarian_validity_date": "2023-04-05",
+      "quality_review_date": "2024-10-04",
+      "catalogue_update_observed": "2026-01-26",
+      "licence_summary": "Attribution; follow the HDX dataset record and source terms for modification and redistribution.",
+      "blantyre_relevance": "Strong national reference candidate. ADM2 includes the city-level administrative unit Blantyre City in the version 02 family. ADM3 is described as Traditional Authority geography, not Blantyre City wards.",
+      "role_in_project": "Candidate for national administrative context and comparison of the city-level outer extent. ADM3 may be examined for context but must not be treated as the 23 NSO urban wards.",
+      "acquisition_status": "catalogue and metadata reviewed; source archive not downloaded or independently inspected in this prompt",
+      "geometry_validation_status": "not_performed",
+      "authority_caveat": "NSO is identified as the underlying source and OCHA/HDX as publisher/distributor. Confirm the dataset's current source version and exact Blantyre feature semantics from the downloaded metadata before accepting geometry.",
+      "priority": "high"
+    },
+    {
+      "source_id": "MWI_SALB",
+      "name": "UN Second Administrative Level Boundaries (SALB), Malawi",
+      "provider": "United Nations Geospatial Information Section and Statistics Division",
+      "national_geospatial_information_authority": "Surveys Department, National Spatial Data Centre, Malawi",
+      "source_url": "https://salb.un.org/en/data/mwi",
+      "formats_advertised": ["CSV", "Excel", "GeoJSON", "Shapefile", "REST API", "Map Viewer"],
+      "geometry_type": "Polygon",
+      "validation_status": "Validated (as reported by SALB catalogue)",
+      "temporal_validity": "2002-08-22 to 2022-10-27",
+      "licence_summary": "No project-specific redistribution licence established from the reviewed catalogue landing page; verify dataset terms and attribution before copying.",
+      "blantyre_relevance": "Potential independent national geospatial authority reference for administrative levels up to SALB's second administrative level. The catalogue does not establish availability of Blantyre City ward polygons.",
+      "role_in_project": "Historical independent national reference for administrative hierarchy and possible outer-boundary comparison, subject to inspection of actual level definitions and geometry.",
+      "acquisition_status": "catalogue metadata reviewed; data files not downloaded or independently inspected in this prompt",
+      "geometry_validation_status": "not_performed",
+      "authority_caveat": "The catalogue identifies Malawi's National Geospatial Information Authority / Surveys Department / National Spatial Data Centre. Do not assume SALB ADM2 corresponds to census wards.",
+      "priority": "medium"
+    },
+    {
+      "source_id": "MWI_MASDAP",
+      "name": "Malawi Spatial Data Platform (MASDAP)",
+      "provider": "Malawi Spatial Data Platform; National Spatial Data Centre / Department of Surveys identified as platform contact",
+      "source_url": "https://masdap.gov.mw/",
+      "historical_catalogue_evidence": "https://test-african-data.survey.okfn.org/entry/mw/map.html",
+      "formats_advertised_historically": ["DBF", "GML", "GeoJSON", "KML", "SHP", "SHX"],
+      "candidate_layers": [
+        {
+          "name": "Malawi district boundaries",
+          "historical_layer_reference": "https://www.masdap.mw/layers/geonode%3Amalawi_district_b",
+          "reported_provider": "Department of Surveys, Lilongwe",
+          "reported_scale": "1:250,000",
+          "reported_last_modified": "2018-05-07",
+          "use": "Historical national district boundary comparator only, pending current metadata and download verification."
+        },
+        {
+          "name": "Malawi international boundary",
+          "historical_layer_reference": "https://www.masdap.mw/layers/geonode%3Amwi_adm0",
+          "reported_provider": "Malawi Surveys Department",
+          "use": "National extent context only."
+        }
+      ],
+      "blantyre_relevance": "Potential government spatial-data catalogue and source-discovery route. The reviewed current landing page advertises boundary datasets but did not expose individual Blantyre ward geometry or downloadable layer metadata through the available page extraction.",
+      "role_in_project": "Continue searching for survey-authority city and ward layers and record exact source metadata if found.",
+      "acquisition_status": "portal landing page reviewed; current individual layer metadata and binaries not verified",
+      "geometry_validation_status": "not_performed",
+      "licence_summary": "Historical catalogue records refer to layer-specific licence information. No blanket platform licence assumed.",
+      "priority": "high"
+    },
+    {
+      "source_id": "MWI_COD_EM",
+      "name": "Malawi Subnational Edge-matched Administrative Boundaries (COD-EM)",
+      "provider": "UN OCHA Field Information Services Section",
+      "source_url": "https://data.humdata.org/dataset/cod-em-mwi",
+      "licence_summary": "CC BY-IGO reported by secondary catalogue; confirm current HDX record before use.",
+      "blantyre_relevance": "Cartographic edge-matched derivative. Publisher documentation explicitly says COD-EM does not replace authoritative COD-AB and may be preferred for cartographic purposes.",
+      "role_in_project": "Optional cartographic comparison only; not the primary administrative authority source.",
+      "acquisition_status": "secondary catalogue metadata reviewed; direct dataset record and files not independently verified",
+      "geometry_validation_status": "not_performed",
+      "priority": "low"
+    },
+    {
+      "source_id": "MWI_EASTVIEW_2018_CENSUS_GIS",
+      "name": "East View reprocessed Malawi 2018 Census GIS",
+      "provider": "East View Geospatial, distributed under institutional licence",
+      "source_url": "https://guides.library.upenn.edu/EastViewCensusGIS/Malawi2018CensusData",
+      "blantyre_relevance": "Secondary licensed census GIS source. Public documentation describes ADM3 as Traditional Authority. Access and unit semantics do not establish the 23 Blantyre urban ward geometries.",
+      "role_in_project": "Optional licensed research route only if the licence and precise urban ward coverage are confirmed.",
+      "acquisition_status": "public documentation reviewed; licensed files not available",
+      "geometry_validation_status": "not_performed",
+      "priority": "low"
+    }
+  ],
+  "screening_conclusions": {
+    "best_national_administrative_candidate": "MWI_COD_AB_V02",
+    "best_independent_national_authority_candidate": "MWI_SALB",
+    "best_local_catalogue_and_discovery_route": "MWI_MASDAP",
+    "cartographic_only_candidate": "MWI_COD_EM",
+    "candidate_identified_for_23_blantyre_urban_ward_polygons": false,
+    "candidate_identified_for_blantyre_city_outer_administrative_extent": true,
+    "city_ward_vector_obtained": false,
+    "crosswalk_authorised": false,
+    "city_council_contact_required": false
+  },
+  "next_inspection_requirements": [
+    "Acquire COD-AB version 02 source archive from the HDX record and inspect its metadata, ADM2 and ADM3 records, feature codes, geometry and CRS.",
+    "Confirm the exact ADM2 feature name and P-code for Blantyre City, its polygon validity and its relationship to the World Bank city extent.",
+    "Inspect ADM3 records associated with Blantyre City. Determine whether they are Traditional Authorities or other units; do not call them census wards.",
+    "Retrieve SALB Malawi polygon data and inspect administrative levels, temporal validity, feature codes, CRS, licence and Blantyre coverage.",
+    "Inspect current MASDAP layer records, downloadable services, metadata, data dates, licences and any city/ward layer.",
+    "Compare all candidate outer boundaries against the preserved World Bank outline only after source geometries are acquired and validated.",
+    "Keep 23 NSO ward references and 26 World Bank planning areas separate unless authoritative ward geometry and documentary evidence establish a crosswalk."
+  ],
+  "limitations": [
+    "This is a catalogue and metadata screening, not a geometry acquisition or spatial validation exercise.",
+    "No source binary was downloaded, hashed, opened in GIS or compared geometrically in this prompt.",
+    "No candidate source is accepted as a replacement for the preserved World Bank 2018 package.",
+    "No national ADM2 or ADM3 layer is assumed to provide the 23 urban census wards.",
+    "The exact current COD-AB release and MASDAP individual layer metadata require direct archive inspection.",
+    "No City Council data access or correspondence is required for the next phase."
+  ]
+}
