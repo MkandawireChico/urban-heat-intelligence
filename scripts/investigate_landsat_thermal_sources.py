@@ -122,7 +122,10 @@ def inspect_scene(item: dict, aoi, session: requests.Session) -> dict:
     stqa_url = asset_href(item, "qa", "st_qa", "ST_QA")
     emis_url = asset_href(item, "emis", "ST_EMIS")
     emsd_url = asset_href(item, "emsd", "ST_EMSD")
-    record = {"item_id": item.get("id"), "assets_present": {
+    record = {"item_id": item.get("id"),
+              "wrs_path": item.get("properties", {}).get("landsat:wrs_path"),
+              "wrs_row": item.get("properties", {}).get("landsat:wrs_row"),
+              "assets_present": {
         "st_b10": bool(st_url), "qa_pixel": bool(qp_url),
         "qa_radsat": bool(sat_url), "st_qa": bool(stqa_url),
         "st_emis": bool(emis_url), "st_emsd": bool(emsd_url)
@@ -185,9 +188,12 @@ def inspect_scene(item: dict, aoi, session: requests.Session) -> dict:
                     "crs": st.crs.to_string(),
                     "native_resolution": list(st.res),
                     "native_window_shape": list(st_values.shape),
+                    "native_window_transform": list(transform)[:6],
                     "aoi_pixels_in_window": n_aoi,
                     "raw_st_valid_pixels": n_st,
                     "qa_valid_pixels": n_qa,
+                    "qa_valid_linear_indices": np.flatnonzero(qa_valid).astype(int).tolist(),
+                    "st_emis_mask_mismatch_pixels": int((st_valid != (inside & (emis_values != 0))).sum()) if emis_url else None,
                     "st_emis_valid_pixels": emis_valid_pixels,
                     "st_emsd_valid_pixels": emsd_valid_pixels,
                     "st_qa_uncertainty_kelvin_median": float(np.median(stqa_valid_values) * 0.01) if stqa_valid_values.size else None,
@@ -283,6 +289,26 @@ def main() -> int:
         for item in sample:
             planetary_computer.sign_inplace(item)
         inspections = [inspect_scene(item, aoi, session) for item in sample]
+        support_groups = {}
+        for path_row in sorted({(str(x.get("wrs_path")), str(x.get("wrs_row"))) for x in inspections if x.get("status") == "inspected"}):
+            group = [x for x in inspections if x.get("status") == "inspected" and
+                     (str(x.get("wrs_path")), str(x.get("wrs_row"))) == path_row]
+            transforms = {tuple(x.get("native_window_transform", [])) for x in group}
+            shapes = {tuple(x.get("native_window_shape", [])) for x in group}
+            if len(transforms) == 1 and len(shapes) == 1:
+                masks = [set(x.get("qa_valid_linear_indices", [])) for x in group]
+                union = set.union(*masks) if masks else set()
+                common = set.intersection(*masks) if masks else set()
+                support_groups[f"{path_row[0]}/{path_row[1]}"] = {
+                    "scene_count": len(group), "native_window_shape": list(next(iter(shapes))),
+                    "union_qa_valid_pixels": len(union), "common_qa_valid_pixels": len(common),
+                    "union_coverage_fraction": len(union) / int(group[0]["aoi_pixels_in_window"]),
+                    "common_coverage_fraction": len(common) / int(group[0]["aoi_pixels_in_window"])
+                }
+            else:
+                support_groups[f"{path_row[0]}/{path_row[1]}"] = {
+                    "scene_count": len(group), "status": "native_grids_differ_common_support_not_computed"
+                }
         report.update({
             "catalogue_item_count_in_bbox": len(items),
             "sample_catalogue_item_ids": [x.get("id") for x in items[:5]],
@@ -297,6 +323,7 @@ def main() -> int:
             "inspection_sample_count": len(sample),
             "eligible_scene_metadata": metadata,
             "inspection_results": inspections,
+            "sample_temporal_common_support_by_wrs_path_row": support_groups,
             "inspected_scene_count": sum(x.get("status") == "inspected" for x in inspections),
             "inspection_failure_count": sum(x.get("status") == "inspection_failed" for x in inspections),
             "raw_st_positive_scene_count": sum(x.get("raw_st_valid_pixels", 0) > 0 for x in inspections),
