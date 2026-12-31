@@ -4,8 +4,9 @@
   "audit_date": "2026-12-31",
   "repository": {
     "name": "MkandawireChico/urban-heat-intelligence",
-    "commit": "9149666b4cae53d49acc5101ef8f58e4e909e473",
-    "git_tree_sha": "6930d69f4d5012829d92cbe05cb78dd44e4b53a5"
+    "commit": "08d51eb98e0db69e5bfa141ff7132691b8a79884",
+    "git_tree_sha": "ee2a28b7163f8c57b814d9f9d5c0d141501f1099",
+    "snapshot_semantics": "Inventory reconciled against this repository revision; the final closeout commit records the audit result."
   },
   "summary": {
     "repository_tracked_file_count": 438,

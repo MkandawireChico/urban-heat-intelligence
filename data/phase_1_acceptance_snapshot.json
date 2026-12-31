@@ -4,9 +4,10 @@
   "audit_date": "2026-12-31",
   "repository": {
     "name": "MkandawireChico/urban-heat-intelligence",
-    "staged_head": "8965b2f0b73599d2da06625f40494e9b4838445c",
+    "staged_head": "08d51eb98e0db69e5bfa141ff7132691b8a79884",
     "connected_branch": "redesign/blue-interface-foundation",
-    "connected_branch_sha": "dfe9efb5dc82b2bf29deaa81a51f26bb09163552"
+    "connected_branch_sha": "dfe9efb5dc82b2bf29deaa81a51f26bb09163552",
+    "snapshot_semantics": "Final independent closeout audit performed against this revision before the closeout commit."
   },
   "status": {
     "audit_deliverables": "complete",
@@ -36,7 +37,31 @@
     "structured_temporal_bounds_missing": 17,
     "structured_acquired_at_missing": 17,
     "metadata_candidates_prepared": 17,
-    "supabase_metadata_writes": 0
+    "supabase_metadata_writes": 0,
+    "schema_fields": {
+      "provider": "provider_name",
+      "source_url": "source_url",
+      "licence": "licence",
+      "attribution": "attribution",
+      "crs": "crs",
+      "temporal_start": "temporal_start",
+      "temporal_end": "temporal_end",
+      "acquired_at": "acquired_at"
+    },
+    "live_read_only_recheck": {
+      "current_rows": 17,
+      "provider_name_filled": 0,
+      "source_url_filled": 0,
+      "licence_filled": 0,
+      "attribution_filled": 0,
+      "crs_filled": 0,
+      "temporal_start_filled": 0,
+      "temporal_end_filled": 0,
+      "acquired_at_filled": 0,
+      "approved": 0,
+      "review_required": 17,
+      "published": 4
+    }
   },
   "artifact_lineage": {
     "registry_artifacts": 17,
@@ -115,7 +140,14 @@
     "published_boundary_objects": 4,
     "published_boundary_objects_review_required": 4,
     "public_read_policy_checks_published_prefix_not_registry_approval": true,
-    "policy_changes_made": 0
+    "policy_changes_made": 0,
+    "live_policy_recheck": {
+      "storage_objects_policy_count": 5,
+      "anonymous_published_read_policy": "UHI published spatial layers are readable",
+      "predicate": "bucket_id = uhi-datasets AND name LIKE published/%",
+      "registry_review_status_checked": false,
+      "proposal_applied": false
+    }
   },
   "verification": {
     "tests_added_or_updated": true,
@@ -123,7 +155,8 @@
     "live_render_api_verified": false,
     "render_deployment_performed": false,
     "connected_branch_updated": false,
-    "supabase_writes": 0
+    "supabase_writes": 0,
+    "github_commit_status_checks": 0
   },
   "blockers": [
     {
@@ -210,5 +243,10 @@
     "No review status or visibility state was changed.",
     "No deployment was triggered.",
     "The connected branch remains unchanged."
-  ]
+  ],
+  "repository_delta": {
+    "connected_branch_ahead_by": 141,
+    "connected_branch_behind_by": 0,
+    "connected_branch_sha": "dfe9efb5dc82b2bf29deaa81a51f26bb09163552"
+  }
 }
