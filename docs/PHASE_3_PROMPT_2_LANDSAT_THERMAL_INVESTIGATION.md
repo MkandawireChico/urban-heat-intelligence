@@ -23,7 +23,7 @@ Their recorded post-QA union coverage is 0.137817% of the frozen analysis grid; 
 
 The workflow queries Microsoft's Planetary Computer STAC mirror, collection `landsat-c2-l2`, for the USGS Landsat Collection 2 source. The USGS catalogue exposes separate `landsat-c2l2-st` (surface temperature) and `landsat-c2l2-sr` (surface reflectance) collections. The Planetary Computer collection combines these source records and exposes the thermal COG assets needed for pixel inspection. for intersecting Landsat 8/9 items from 2018-01-01 through 2026-12-31. It retains L2SP products with scene cloud cover at or below 80%, intersects the actual preserved Blantyre city polygon, and records item IDs, dates, platforms, WRS path/row, cloud cover and required asset links.
 
-The inventory includes all eligible catalogue results returned for the AOI bounding box. For pixel-level source inspection, up to two lowest-cloud scenes per calendar month are sampled, capped at 48. This stratification avoids selecting only a handful of globally clearest dates. It is a diagnostic sample, not a claim that every available scene was inspected.
+The inventory includes all eligible catalogue results returned for the AOI bounding box. For pixel-level source inspection, every eligible scene is inspected when the catalogue inventory fits the configured 300-scene cap. If the inventory exceeds the cap, the script falls back to a monthly cloud-stratified sample and reports the sample limitation.
 
 ## Native-pixel diagnostic
 
