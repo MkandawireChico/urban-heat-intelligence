@@ -1,0 +1,1030 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "dataset_registry_authoritative_metadata_review",
+  "audit_date": "2026-12-31",
+  "supabase_project_ref": "vkpurosmomfwuegsjfsz",
+  "schema": "uhi",
+  "table": "dataset_registry",
+  "source_plan": "data/registry_metadata_normalization_plan.json",
+  "live_registry_snapshot": {
+    "current_rows": 17,
+    "missing": {
+      "description": 17,
+      "provider_name": 17,
+      "product_name": 17,
+      "source_url": 17,
+      "licence": 17,
+      "attribution": 17,
+      "crs": 17,
+      "temporal_start": 17,
+      "temporal_end": 17,
+      "acquired_at": 17
+    },
+    "review_status": {
+      "review_required": 17
+    },
+    "visibility": {
+      "published": 4,
+      "private": 13
+    },
+    "lifecycle_status": {
+      "available": 4,
+      "acquired": 13
+    },
+    "data_role": {
+      "published": 4,
+      "processed": 13
+    },
+    "geographic_scope_existing": "Blantyre, Malawi",
+    "registry_timestamps_are_not_source_acquisition_timestamps": true
+  },
+  "source_evidence": [
+    {
+      "provider": "World Bank Data Catalog",
+      "url": "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents",
+      "verified_claims": [
+        "Malawi City Extents includes city and ward polygons",
+        "Licence is CC BY 4.0",
+        "Blantyre package last updated 24 February 2018"
+      ],
+      "limitation": "Source licensing and package lineage do not establish current legal boundary authority or NSO census-ward equivalence."
+    },
+    {
+      "provider": "WorldPop",
+      "url": "https://hub.worldpop.org/geodata/summary?id=74254",
+      "verified_claims": [
+        "2024 Malawi population counts at 3 arc-second resolution in WGS84",
+        "R2025A v1 alpha release",
+        "DOI 10.5258/SOTON/WP00839",
+        "CC BY 4.0"
+      ],
+      "limitation": "Modelled estimates, not census counts."
+    },
+    {
+      "provider": "European Commission Copernicus",
+      "url": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+      "verified_claims": [
+        "Free, full and open access to Sentinel data subject to the legal notice",
+        "Modified Sentinel data distributed publicly must use the notice Contains modified Copernicus Sentinel data [Year]"
+      ],
+      "limitation": "This is the Sentinel data legal notice, not a blanket CC BY licence."
+    },
+    {
+      "provider": "ESA WorldCover",
+      "url": "https://esa-worldcover.org/en/data-access",
+      "verified_claims": [
+        "WorldCover 2021 v200 product",
+        "CC BY 4.0",
+        "Specified map attribution text"
+      ],
+      "limitation": "Global product licence does not establish local thematic accuracy."
+    },
+    {
+      "provider": "OpenStreetMap Foundation",
+      "url": "https://osmfoundation.org/wiki/Licence/Attribution_Guidelines",
+      "verified_claims": [
+        "OSM data is distributed under ODbL 1.0",
+        "Public use requires OpenStreetMap attribution",
+        "Attribution should link to copyright/licence information"
+      ],
+      "limitation": "ODbL share-alike obligations for derived databases need separate compatibility review."
+    }
+  ],
+  "field_application_rules": {
+    "product_name": "Use the artifact-specific human-readable product name from the reviewed candidate plan.",
+    "description": "Describe the artifact and its source relationship without implying scientific approval.",
+    "provider_name": "Populate only for single-source artifacts or boundary files with direct source lineage. Keep null for multi-source integrated products.",
+    "source_url": "Use the source catalogue or data-access page, not a guessed direct download URL.",
+    "licence": "Record the source-specific terms. Do not assign a single licence to multi-source integrated outputs.",
+    "attribution": "Use the exact source-specific notice. Sentinel-2 modified products require the Copernicus modified-data notice. OSM public products need attribution and licence information.",
+    "geographic_scope": "Replace the generic label only with the explicit provisional 26-polygon geography warning. Never label these polygons as confirmed NSO wards.",
+    "crs": "Set EPSG:4326 only on GeoJSON geometry records. Keep null for sidecars and tabular JSON/CSV summaries. Store source-raster CRS in metadata.",
+    "temporal_start_end": "Use source observation/reference dates only. Keep null where a defensible interval is unavailable or where an integrated artifact mixes epochs.",
+    "acquired_at": "Use source acquisition/retrieval time only where explicitly recorded in provenance. Never use Storage ingestion, update or publication timestamps."
+  },
+  "record_candidates": [
+    {
+      "dataset_key": "boundaries:blantyre_city_2018.geojson",
+      "artifact_kind": "boundary_geometry",
+      "product_name_candidate": "Blantyre city boundary, 2018",
+      "description_candidate": "Dissolved study-area polygon derived from 26 World Bank 2018 Blantyre polygons.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "World Bank Data Catalog",
+        "source_url": "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents",
+        "licence": "CC BY 4.0",
+        "attribution": "World Bank Data Catalog, Malawi City Extents (dataset 0042046)",
+        "crs": "EPSG:4326",
+        "temporal_start": null,
+        "temporal_end": null,
+        "acquired_at": null
+      },
+      "source_provenance_dataset_ids": [
+        "world-bank-malawi-city-extents-blantyre-2018"
+      ],
+      "additional_metadata_candidates": {
+        "reference_year": 2018,
+        "source_archive_sha256": "8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7",
+        "delivery_package_sha256": "696718b3a8cd996aade0207bb3a8c446e340c51f22ed65e9c7ea51948cd7bedb",
+        "boundary_status": "provisional_not_authoritative",
+        "provenance_link_status": "linked_to_source_archive_record; legal_authority_unconfirmed"
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "published",
+        "lifecycle_status": "available",
+        "data_role": "published",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "boundaries:blantyre_city_2018.geojson.json",
+      "artifact_kind": "boundary_sidecar",
+      "product_name_candidate": "Blantyre city boundary metadata, 2018",
+      "description_candidate": "Metadata sidecar for the provisional Blantyre city boundary.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "World Bank Data Catalog",
+        "source_url": "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents",
+        "licence": "CC BY 4.0",
+        "attribution": "World Bank Data Catalog, Malawi City Extents (dataset 0042046)",
+        "crs": null,
+        "temporal_start": null,
+        "temporal_end": null,
+        "acquired_at": null
+      },
+      "source_provenance_dataset_ids": [
+        "world-bank-malawi-city-extents-blantyre-2018"
+      ],
+      "additional_metadata_candidates": {
+        "linked_geometry_crs": "EPSG:4326",
+        "reference_year": 2018,
+        "provenance_link_status": "linked_to_source_archive_record; legal_authority_unconfirmed"
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "published",
+        "lifecycle_status": "available",
+        "data_role": "published",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "boundaries:blantyre_wards_2018.geojson",
+      "artifact_kind": "boundary_geometry",
+      "product_name_candidate": "Blantyre 26 planning-area polygons, 2018",
+      "description_candidate": "Provisional 26-polygon planning-area geography; not confirmed NSO census wards.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "World Bank Data Catalog",
+        "source_url": "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents",
+        "licence": "CC BY 4.0",
+        "attribution": "World Bank Data Catalog, Malawi City Extents (dataset 0042046)",
+        "crs": "EPSG:4326",
+        "temporal_start": null,
+        "temporal_end": null,
+        "acquired_at": null
+      },
+      "source_provenance_dataset_ids": [
+        "world-bank-malawi-city-extents-blantyre-2018"
+      ],
+      "additional_metadata_candidates": {
+        "reference_year": 2018,
+        "feature_count": 26,
+        "source_archive_sha256": "8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7",
+        "delivery_package_sha256": "696718b3a8cd996aade0207bb3a8c446e340c51f22ed65e9c7ea51948cd7bedb",
+        "boundary_status": "provisional_not_authoritative",
+        "provenance_link_status": "linked_to_source_archive_record; legal_authority_unconfirmed"
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "published",
+        "lifecycle_status": "available",
+        "data_role": "published",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "boundaries:blantyre_wards_2018.geojson.json",
+      "artifact_kind": "boundary_sidecar",
+      "product_name_candidate": "Blantyre planning-area boundary metadata, 2018",
+      "description_candidate": "Metadata sidecar for the provisional 26 planning-area polygons.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "World Bank Data Catalog",
+        "source_url": "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents",
+        "licence": "CC BY 4.0",
+        "attribution": "World Bank Data Catalog, Malawi City Extents (dataset 0042046)",
+        "crs": null,
+        "temporal_start": null,
+        "temporal_end": null,
+        "acquired_at": null
+      },
+      "source_provenance_dataset_ids": [
+        "world-bank-malawi-city-extents-blantyre-2018"
+      ],
+      "additional_metadata_candidates": {
+        "linked_geometry_crs": "EPSG:4326",
+        "reference_year": 2018,
+        "feature_count": 26,
+        "provenance_link_status": "linked_to_source_archive_record; legal_authority_unconfirmed"
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "published",
+        "lifecycle_status": "available",
+        "data_role": "published",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "integrated:analytical_readiness.json",
+      "artifact_kind": "derived_multi_source_report",
+      "product_name_candidate": "Blantyre analytical readiness report",
+      "description_candidate": "Readiness assessment for 15 indicators across 26 provisional planning areas.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": null,
+        "source_url": null,
+        "licence": null,
+        "attribution": null,
+        "crs": null,
+        "temporal_start": null,
+        "temporal_end": null,
+        "acquired_at": null
+      },
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+        "esa-worldcover-2021-blantyre",
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "additional_metadata_candidates": {
+        "source_provenance_dataset_ids": [
+          "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+          "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+          "esa-worldcover-2021-blantyre",
+          "openstreetmap-malawi-blantyre-context"
+        ],
+        "licence_components": [
+          {
+            "source": "WorldPop",
+            "licence": "CC BY 4.0"
+          },
+          {
+            "source": "Copernicus Sentinel-2",
+            "licence": "Copernicus Sentinel data terms"
+          },
+          {
+            "source": "ESA WorldCover",
+            "licence": "CC BY 4.0"
+          },
+          {
+            "source": "OpenStreetMap",
+            "licence": "ODbL 1.0"
+          }
+        ],
+        "licence_assessment": "multi_source_licence_and_attribution_review_required",
+        "temporal_coverage": "mixed source epochs: WorldPop 2024; WorldCover 2021; Sentinel-2 2025; OSM snapshot 2026-12-26",
+        "crs_applicability": "tabular planning-area summaries; no geometry coordinates embedded",
+        "planning_area_count": 26
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "integrated:blantyre_26_area_integrated_dataset.csv",
+      "artifact_kind": "derived_multi_source_table",
+      "product_name_candidate": "Blantyre 26-area integrated dataset (CSV)",
+      "description_candidate": "Tabular integrated indicator values for 26 provisional planning areas.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": null,
+        "source_url": null,
+        "licence": null,
+        "attribution": null,
+        "crs": null,
+        "temporal_start": null,
+        "temporal_end": null,
+        "acquired_at": null
+      },
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+        "esa-worldcover-2021-blantyre",
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "additional_metadata_candidates": {
+        "source_provenance_dataset_ids": [
+          "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+          "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+          "esa-worldcover-2021-blantyre",
+          "openstreetmap-malawi-blantyre-context"
+        ],
+        "licence_components": [
+          {
+            "source": "WorldPop",
+            "licence": "CC BY 4.0"
+          },
+          {
+            "source": "Copernicus Sentinel-2",
+            "licence": "Copernicus Sentinel data terms"
+          },
+          {
+            "source": "ESA WorldCover",
+            "licence": "CC BY 4.0"
+          },
+          {
+            "source": "OpenStreetMap",
+            "licence": "ODbL 1.0"
+          }
+        ],
+        "licence_assessment": "multi_source_licence_and_attribution_review_required",
+        "temporal_coverage": "mixed source epochs: WorldPop 2024; WorldCover 2021; Sentinel-2 2025; OSM snapshot 2026-12-26",
+        "crs_applicability": "tabular planning-area summaries; no geometry coordinates embedded",
+        "planning_area_count": 26
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "integrated:blantyre_26_area_integrated_dataset.json",
+      "artifact_kind": "derived_multi_source_table",
+      "product_name_candidate": "Blantyre 26-area integrated dataset (JSON)",
+      "description_candidate": "Structured integrated indicator values for 26 provisional planning areas.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": null,
+        "source_url": null,
+        "licence": null,
+        "attribution": null,
+        "crs": null,
+        "temporal_start": null,
+        "temporal_end": null,
+        "acquired_at": null
+      },
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+        "esa-worldcover-2021-blantyre",
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "additional_metadata_candidates": {
+        "source_provenance_dataset_ids": [
+          "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+          "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+          "esa-worldcover-2021-blantyre",
+          "openstreetmap-malawi-blantyre-context"
+        ],
+        "licence_components": [
+          {
+            "source": "WorldPop",
+            "licence": "CC BY 4.0"
+          },
+          {
+            "source": "Copernicus Sentinel-2",
+            "licence": "Copernicus Sentinel data terms"
+          },
+          {
+            "source": "ESA WorldCover",
+            "licence": "CC BY 4.0"
+          },
+          {
+            "source": "OpenStreetMap",
+            "licence": "ODbL 1.0"
+          }
+        ],
+        "licence_assessment": "multi_source_licence_and_attribution_review_required",
+        "temporal_coverage": "mixed source epochs: WorldPop 2024; WorldCover 2021; Sentinel-2 2025; OSM snapshot 2026-12-26",
+        "crs_applicability": "tabular planning-area summaries; no geometry coordinates embedded",
+        "planning_area_count": 26
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "integrated:indicator_profile.json",
+      "artifact_kind": "derived_multi_source_registry",
+      "product_name_candidate": "Blantyre indicator profile",
+      "description_candidate": "Indicator definitions, source references and analytical metadata for 15 indicators.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": null,
+        "source_url": null,
+        "licence": null,
+        "attribution": null,
+        "crs": null,
+        "temporal_start": null,
+        "temporal_end": null,
+        "acquired_at": null
+      },
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+        "esa-worldcover-2021-blantyre",
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "additional_metadata_candidates": {
+        "source_provenance_dataset_ids": [
+          "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+          "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+          "esa-worldcover-2021-blantyre",
+          "openstreetmap-malawi-blantyre-context"
+        ],
+        "licence_components": [
+          {
+            "source": "WorldPop",
+            "licence": "CC BY 4.0"
+          },
+          {
+            "source": "Copernicus Sentinel-2",
+            "licence": "Copernicus Sentinel data terms"
+          },
+          {
+            "source": "ESA WorldCover",
+            "licence": "CC BY 4.0"
+          },
+          {
+            "source": "OpenStreetMap",
+            "licence": "ODbL 1.0"
+          }
+        ],
+        "licence_assessment": "multi_source_licence_and_attribution_review_required",
+        "temporal_coverage": "mixed source epochs: WorldPop 2024; WorldCover 2021; Sentinel-2 2025; OSM snapshot 2026-12-26",
+        "crs_applicability": "tabular planning-area summaries; no geometry coordinates embedded",
+        "planning_area_count": 26
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "integrated:indicator_review_report.json",
+      "artifact_kind": "derived_multi_source_review",
+      "product_name_candidate": "Blantyre indicator review report",
+      "description_candidate": "Review status and evidence coverage for the 15 provisional indicators.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": null,
+        "source_url": null,
+        "licence": null,
+        "attribution": null,
+        "crs": null,
+        "temporal_start": null,
+        "temporal_end": null,
+        "acquired_at": null
+      },
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+        "esa-worldcover-2021-blantyre",
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "additional_metadata_candidates": {
+        "source_provenance_dataset_ids": [
+          "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+          "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+          "esa-worldcover-2021-blantyre",
+          "openstreetmap-malawi-blantyre-context"
+        ],
+        "licence_components": [
+          {
+            "source": "WorldPop",
+            "licence": "CC BY 4.0"
+          },
+          {
+            "source": "Copernicus Sentinel-2",
+            "licence": "Copernicus Sentinel data terms"
+          },
+          {
+            "source": "ESA WorldCover",
+            "licence": "CC BY 4.0"
+          },
+          {
+            "source": "OpenStreetMap",
+            "licence": "ODbL 1.0"
+          }
+        ],
+        "licence_assessment": "multi_source_licence_and_attribution_review_required",
+        "temporal_coverage": "mixed source epochs: WorldPop 2024; WorldCover 2021; Sentinel-2 2025; OSM snapshot 2026-12-26",
+        "crs_applicability": "tabular planning-area summaries; no geometry coordinates embedded",
+        "planning_area_count": 26
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "sentinel2:ndvi_20250904_planning_areas.json",
+      "artifact_kind": "derived_single_scene_summary",
+      "product_name_candidate": "Sentinel-2 NDVI planning-area summary, 2025-09-04",
+      "description_candidate": "26-area NDVI summary derived from a single Sentinel-2 L2A scene.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "Copernicus Sentinel-2",
+        "source_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
+        "licence": "Copernicus Sentinel Data legal notice: free, full and open access; attribution required",
+        "attribution": "Contains modified Copernicus Sentinel data 2025",
+        "crs": null,
+        "temporal_start": "2025-09-04",
+        "temporal_end": "2025-09-04",
+        "acquired_at": "2025-09-04T07:36:31.025000Z"
+      },
+      "source_provenance_dataset_ids": [
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30"
+      ],
+      "additional_metadata_candidates": {
+        "scene_id": "S2C_MSIL2A_20250904T073631_R092_T36LYH_20250904T124917",
+        "scene_crs": "EPSG:32736",
+        "cloud_cover_percent": 0,
+        "valid_pixel_fraction": 0.49118240317716266,
+        "processing_index": "(B08 - B04) / (B08 + B04)",
+        "source_bands": [
+          "B04",
+          "B08",
+          "SCL"
+        ],
+        "review_status": "review_required",
+        "integrated_in_current_join": true,
+        "geography_status": "provisional_not_authoritative",
+        "access_platform": "Microsoft Planetary Computer",
+        "source_crs": "EPSG:32736",
+        "attribution_basis": "European Commission Sentinel Data Legal Notice, modified-data notice"
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "sentinel2:ndvi_20251016_planning_areas.json",
+      "artifact_kind": "derived_single_scene_summary",
+      "product_name_candidate": "Sentinel-2 NDVI planning-area summary, 2025-10-16",
+      "description_candidate": "26-area NDVI summary derived from a single Sentinel-2 L2A scene.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "Copernicus Sentinel-2",
+        "source_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
+        "licence": "Copernicus Sentinel Data legal notice: free, full and open access; attribution required",
+        "attribution": "Contains modified Copernicus Sentinel data 2025",
+        "crs": null,
+        "temporal_start": "2025-10-16",
+        "temporal_end": "2025-10-16",
+        "acquired_at": "2025-10-16T07:54:51.024000Z"
+      },
+      "source_provenance_dataset_ids": [
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30"
+      ],
+      "additional_metadata_candidates": {
+        "scene_id": "S2A_MSIL2A_20251016T075451_R092_T36LYH_20251016T103126",
+        "scene_crs": "EPSG:32736",
+        "cloud_cover_percent": 0.007974,
+        "valid_pixel_fraction": 0.5000778199143334,
+        "processing_index": "(B08 - B04) / (B08 + B04)",
+        "source_bands": [
+          "B04",
+          "B08",
+          "SCL"
+        ],
+        "review_status": "review_required",
+        "integrated_in_current_join": true,
+        "geography_status": "provisional_not_authoritative",
+        "access_platform": "Microsoft Planetary Computer",
+        "source_crs": "EPSG:32736",
+        "attribution_basis": "European Commission Sentinel Data Legal Notice, modified-data notice"
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "sentinel2:ndvi_20251102_planning_areas.json",
+      "artifact_kind": "derived_single_scene_summary",
+      "product_name_candidate": "Sentinel-2 NDVI planning-area summary, 2025-11-02",
+      "description_candidate": "26-area NDVI summary derived from a single Sentinel-2 L2A scene.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "Copernicus Sentinel-2",
+        "source_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
+        "licence": "Copernicus Sentinel Data legal notice: free, full and open access; attribution required",
+        "attribution": "Contains modified Copernicus Sentinel data 2025",
+        "crs": null,
+        "temporal_start": "2025-11-02",
+        "temporal_end": "2025-11-02",
+        "acquired_at": "2025-11-02T07:44:41.024000Z"
+      },
+      "source_provenance_dataset_ids": [
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30"
+      ],
+      "additional_metadata_candidates": {
+        "scene_id": "S2A_MSIL2A_20251102T074441_R049_T36LYH_20251102T101610",
+        "scene_crs": "EPSG:32736",
+        "cloud_cover_percent": 2.789971,
+        "valid_pixel_fraction": 0.7722193605860631,
+        "processing_index": "(B08 - B04) / (B08 + B04)",
+        "source_bands": [
+          "B04",
+          "B08",
+          "SCL"
+        ],
+        "review_status": "review_required",
+        "integrated_in_current_join": false,
+        "geography_status": "provisional_not_authoritative",
+        "access_platform": "Microsoft Planetary Computer",
+        "source_crs": "EPSG:32736",
+        "attribution_basis": "European Commission Sentinel Data Legal Notice, modified-data notice"
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "sentinel2:ndvi_20251128_planning_areas.json",
+      "artifact_kind": "derived_single_scene_summary",
+      "product_name_candidate": "Sentinel-2 NDVI planning-area summary, 2025-11-28",
+      "description_candidate": "26-area NDVI summary derived from a single Sentinel-2 L2A scene.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "Copernicus Sentinel-2",
+        "source_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
+        "licence": "Copernicus Sentinel Data legal notice: free, full and open access; attribution required",
+        "attribution": "Contains modified Copernicus Sentinel data 2025",
+        "crs": null,
+        "temporal_start": "2025-11-28",
+        "temporal_end": "2025-11-28",
+        "acquired_at": "2025-11-28T07:41:49.024000Z"
+      },
+      "source_provenance_dataset_ids": [
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30"
+      ],
+      "additional_metadata_candidates": {
+        "scene_id": "S2B_MSIL2A_20251128T074149_R092_T36LYH_20251128T173905",
+        "scene_crs": "EPSG:32736",
+        "cloud_cover_percent": 29.646868,
+        "valid_pixel_fraction": 0.2968806175161994,
+        "processing_index": "(B08 - B04) / (B08 + B04)",
+        "source_bands": [
+          "B04",
+          "B08",
+          "SCL"
+        ],
+        "review_status": "review_required",
+        "integrated_in_current_join": false,
+        "geography_status": "provisional_not_authoritative",
+        "access_platform": "Microsoft Planetary Computer",
+        "source_crs": "EPSG:32736",
+        "attribution_basis": "European Commission Sentinel Data Legal Notice, modified-data notice"
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "worldcover:worldcover_2021_planning_areas.json",
+      "artifact_kind": "derived_single_source_summary",
+      "product_name_candidate": "ESA WorldCover 2021 planning-area summary",
+      "description_candidate": "Class-fraction summary for 26 provisional planning areas from ESA WorldCover v200.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "European Space Agency WorldCover consortium",
+        "source_url": "https://esa-worldcover.org/en/data-access",
+        "licence": "CC BY 4.0",
+        "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+        "crs": null,
+        "temporal_start": "2021-01-01",
+        "temporal_end": "2021-12-31",
+        "acquired_at": null
+      },
+      "source_provenance_dataset_ids": [
+        "esa-worldcover-2021-blantyre"
+      ],
+      "additional_metadata_candidates": {
+        "product_version": "v200",
+        "reference_year": 2021,
+        "source_raster_crs": "EPSG:4326",
+        "source_tile_id": "ESA_WorldCover_10m_2021_v200_S18E033",
+        "source_tile_sha256": "10c42fbe66adeed913f2649ad0414e1f70382df46df616c5b7f89b98e5bca819",
+        "clipped_raster_sha256": "fd3695cf9c3d799dd8174f6e4c7baef4577186baed6eeed286e7f705498d8f66",
+        "local_accuracy_assessment": "not_performed"
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "worldpop:worldpop_2024_planning_areas.json",
+      "artifact_kind": "derived_single_source_summary",
+      "product_name_candidate": "WorldPop 2024 planning-area population summary",
+      "description_candidate": "Population estimates aggregated to 26 provisional planning areas from WorldPop R2025A v1.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "WorldPop, University of Southampton",
+        "source_url": "https://hub.worldpop.org/geodata/summary?id=74254",
+        "licence": "CC BY 4.0",
+        "attribution": "WorldPop, University of Southampton. Bondarenko et al. (2025), DOI: 10.5258/SOTON/WP00839",
+        "crs": null,
+        "temporal_start": "2024-01-01",
+        "temporal_end": "2024-12-31",
+        "acquired_at": "2026-12-23T13:32:21.864956Z"
+      },
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1"
+      ],
+      "additional_metadata_candidates": {
+        "source_release": "R2025A",
+        "source_version": "v1",
+        "release_status": "alpha",
+        "source_raster_crs": "EPSG:4326",
+        "source_raster_sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+        "source_raster_bytes": 29076731,
+        "planning_area_count": 26
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "osm:blantyre_osm_area_indicators.csv",
+      "artifact_kind": "derived_single_source_summary",
+      "product_name_candidate": "Blantyre OSM area indicators (CSV)",
+      "description_candidate": "Area-level OpenStreetMap context indicators for 26 provisional planning areas.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "OpenStreetMap contributors; Geofabrik (extract distributor)",
+        "source_url": "https://download.geofabrik.de/africa/malawi.html",
+        "licence": "Open Database License (ODbL) 1.0",
+        "attribution": "© OpenStreetMap contributors; https://www.openstreetmap.org/copyright",
+        "crs": null,
+        "temporal_start": "2026-12-26",
+        "temporal_end": "2026-12-26",
+        "acquired_at": "2026-12-26T06:38:15.397752Z"
+      },
+      "source_provenance_dataset_ids": [
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "additional_metadata_candidates": {
+        "osm_replication_timestamp": "2026-12-26T06:32:34Z",
+        "source_file_sha256": "dcde81000c030a06bb4a8e68a7c1ab28091e4f7dc26283b3827e3f297a1515cd",
+        "source_file_bytes": 12422806,
+        "uncompressed_geojson_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
+        "source_feature_count": 198545,
+        "odbl_compliance_review": "required before public redistribution of derived database content",
+        "distribution_source": "Geofabrik"
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    },
+    {
+      "dataset_key": "osm:blantyre_osm_area_indicators.json",
+      "artifact_kind": "derived_single_source_summary",
+      "product_name_candidate": "Blantyre OSM area indicators (JSON)",
+      "description_candidate": "Area-level OpenStreetMap context indicators for 26 provisional planning areas.",
+      "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
+      "structured_field_candidates": {
+        "provider_name": "OpenStreetMap contributors; Geofabrik (extract distributor)",
+        "source_url": "https://download.geofabrik.de/africa/malawi.html",
+        "licence": "Open Database License (ODbL) 1.0",
+        "attribution": "© OpenStreetMap contributors; https://www.openstreetmap.org/copyright",
+        "crs": null,
+        "temporal_start": "2026-12-26",
+        "temporal_end": "2026-12-26",
+        "acquired_at": "2026-12-26T06:38:15.397752Z"
+      },
+      "source_provenance_dataset_ids": [
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "additional_metadata_candidates": {
+        "osm_replication_timestamp": "2026-12-26T06:32:34Z",
+        "source_file_sha256": "dcde81000c030a06bb4a8e68a7c1ab28091e4f7dc26283b3827e3f297a1515cd",
+        "source_file_bytes": 12422806,
+        "uncompressed_geojson_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
+        "source_feature_count": 198545,
+        "odbl_compliance_review": "required before public redistribution of derived database content",
+        "distribution_source": "Geofabrik"
+      },
+      "preserve_current": {
+        "review_status": "review_required",
+        "visibility": "private",
+        "lifecycle_status": "acquired",
+        "data_role": "processed",
+        "is_current": true
+      },
+      "decision_status": "candidate_only_not_applied"
+    }
+  ],
+  "group_decisions": [
+    {
+      "group": "boundary geometry",
+      "count": 2,
+      "top_level_fields": [
+        "provider_name",
+        "product_name",
+        "source_url",
+        "licence",
+        "attribution",
+        "crs"
+      ],
+      "deferred_fields": [
+        "temporal_start",
+        "temporal_end",
+        "acquired_at"
+      ],
+      "notes": "CC BY 4.0 and source catalogue attribution are supported. CRS EPSG:4326 applies to the GeoJSON geometry, not its JSON sidecar. Boundary legal authority and NSO equivalence remain unconfirmed."
+    },
+    {
+      "group": "boundary sidecar",
+      "count": 2,
+      "top_level_fields": [
+        "provider_name",
+        "product_name",
+        "source_url",
+        "licence",
+        "attribution"
+      ],
+      "deferred_fields": [
+        "crs",
+        "temporal_start",
+        "temporal_end",
+        "acquired_at"
+      ],
+      "notes": "The sidecar contains metadata, not geometry. Keep CRS null and preserve linked geometry CRS in metadata."
+    },
+    {
+      "group": "single-scene Sentinel-2 summaries",
+      "count": 4,
+      "top_level_fields": [
+        "provider_name",
+        "product_name",
+        "source_url",
+        "licence",
+        "attribution",
+        "temporal_start",
+        "temporal_end",
+        "acquired_at"
+      ],
+      "deferred_fields": [
+        "crs"
+      ],
+      "notes": "Use the Copernicus legal notice rather than labelling Sentinel data CC BY. Use 'Contains modified Copernicus Sentinel data 2025'. Keep CRS null on the tabular summary and store source CRS EPSG:32736 in metadata."
+    },
+    {
+      "group": "WorldCover summary",
+      "count": 1,
+      "top_level_fields": [
+        "provider_name",
+        "product_name",
+        "source_url",
+        "licence",
+        "attribution",
+        "temporal_start",
+        "temporal_end"
+      ],
+      "deferred_fields": [
+        "crs",
+        "acquired_at"
+      ],
+      "notes": "Use ESA WorldCover 2021 v200 attribution and CC BY 4.0. The 2021 reference year is not a verified acquisition timestamp."
+    },
+    {
+      "group": "WorldPop summary",
+      "count": 1,
+      "top_level_fields": [
+        "provider_name",
+        "product_name",
+        "source_url",
+        "licence",
+        "attribution",
+        "temporal_start",
+        "temporal_end",
+        "acquired_at"
+      ],
+      "deferred_fields": [
+        "crs"
+      ],
+      "notes": "Use the official R2025A v1 record, CC BY 4.0, 2024 reference period and recorded 2026-12-23 source retrieval timestamp. Keep source CRS in metadata."
+    },
+    {
+      "group": "OSM summaries",
+      "count": 2,
+      "top_level_fields": [
+        "provider_name",
+        "product_name",
+        "source_url",
+        "licence",
+        "attribution",
+        "temporal_start",
+        "temporal_end",
+        "acquired_at"
+      ],
+      "deferred_fields": [
+        "crs"
+      ],
+      "notes": "Use ODbL 1.0 and OpenStreetMap attribution with the copyright link. Keep source CRS in metadata. Review share-alike obligations before redistribution."
+    },
+    {
+      "group": "multi-source integrated outputs",
+      "count": 5,
+      "top_level_fields": [
+        "product_name",
+        "description",
+        "geographic_scope"
+      ],
+      "deferred_fields": [
+        "provider_name",
+        "source_url",
+        "licence",
+        "attribution",
+        "crs",
+        "temporal_start",
+        "temporal_end",
+        "acquired_at"
+      ],
+      "notes": "Keep source-level provider/licence/attribution details in metadata as component records. Do not invent one provider, one licence or one acquisition date for mixed-source products."
+    }
+  ],
+  "protected_state": {
+    "review_status": "review_required for all 17 current rows",
+    "visibility": "4 published boundary artifacts; 13 private artifacts",
+    "lifecycle_status": "4 available; 13 acquired",
+    "data_role": "4 published; 13 processed",
+    "is_current": "true for all 17",
+    "change_policy": "No status, visibility, lifecycle, data-role or current-version changes in metadata normalization."
+  },
+  "execution": {
+    "database_writes_performed": false,
+    "registry_rows_changed": 0,
+    "storage_policies_changed": 0,
+    "storage_objects_changed": 0,
+    "deployment_triggered": false,
+    "tests_run": false,
+    "reason": "The task is a read-only audit and metadata preparation. No explicit approval to write the live Supabase registry was given."
+  },
+  "decision": "METADATA CANDIDATES VERIFIED; LIVE REGISTRY NORMALIZATION NOT APPLIED."
+}
