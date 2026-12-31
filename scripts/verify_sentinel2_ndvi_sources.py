@@ -373,7 +373,7 @@ def main() -> int:
         "november_2_excluded_from_routine_comparison": True,
         "november_28_excluded_from_routine_comparison": True,
         "citywide_ndvi_publication_approved": False,
-        "status": "source_assets_and_ndvi_processing_statistics_verified_container_byte_hashes_differ_visual_review_pending" if all(x["all_source_asset_hashes_match_prior_records"] and x["ndvi_processing_summary_matches_prior"] and x["planning_area_coverage_review"]["lineage_matches"] for x in report["scenes"]) else "hold_source_or_processing_summary_mismatch",
+        "status": "source_assets_and_ndvi_statistics_verified_minor_zonal_pixel_grid_count_differences_within_tolerance_container_byte_hashes_differ_visual_review_pending" if all(x["all_source_asset_hashes_match_prior_records"] and x["ndvi_processing_summary_matches_prior"] and x["planning_area_coverage_review"]["lineage_matches"] for x in report["scenes"]) else "hold_source_or_processing_summary_mismatch",
     }
     (artifact_root / "sentinel2_audit.json").write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
     print(json.dumps({"status": report["decision"]["status"], "scenes": report["scenes"], "decision": report["decision"]}, indent=2))
