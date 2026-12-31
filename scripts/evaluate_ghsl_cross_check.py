@@ -21,7 +21,7 @@ SOURCES = [
     {
         "product": "GHS-POP R2023A",
         "product_id": "GHS_POP_GLOBE_R2023A",
-        "doi": "10.2905/0C6B9751-A71F-4062-830B-43C9F432370F",
+        "doi": "10.2905/2FF68A52-5B5B-4A22-8F40-C41DA8332CFE",
         "official_url": "https://human-settlement.emergency.copernicus.eu/ghs_pop2023.php",
         "aws_registry": "https://registry.opendata.aws/ghs-pop/",
         "bucket_prefix": "ghs-pop/",
@@ -81,21 +81,31 @@ def list_bucket(prefix: str) -> dict[str, Any]:
     probe = fetch(S3_BASE + "?" + query)
     body = probe.pop("_body")
     keys: list[str] = []
+    objects: list[dict[str, Any]] = []
     common_prefixes: list[str] = []
     truncated = False
     if probe["http_status"] == 200:
         try:
             root = ET.fromstring(body)
             ns = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
-            keys = [node.text or "" for node in root.findall(".//s3:Contents/s3:Key", ns)]
+            for node in root.findall(".//s3:Contents", ns):
+                key = node.findtext("s3:Key", default="", namespaces=ns)
+                size = node.findtext("s3:Size", default="", namespaces=ns)
+                etag = node.findtext("s3:ETag", default="", namespaces=ns)
+                keys.append(key)
+                objects.append({"key": key, "size_bytes": int(size) if size.isdigit() else None,
+                                "etag": etag.strip('"')})
             common_prefixes = [node.text or "" for node in root.findall(".//s3:CommonPrefixes/s3:Prefix", ns)]
             truncated = (root.findtext("s3:IsTruncated", default="false", namespaces=ns).lower() == "true")
         except ET.ParseError as exc:
             probe["parse_error"] = str(exc)
+    e2020_100m = [obj for obj in objects if "/54009/100m/2020/" in obj["key"]]
+    e2020_3arcsec = [obj for obj in objects if "/4326/3asec/2020/" in obj["key"]]
     return {**probe, "prefix": prefix, "keys_returned": len(keys),
             "sample_keys": keys[:30], "common_prefixes": common_prefixes[:30],
+            "e2020_100m_objects": e2020_100m, "e2020_3arcsec_objects": e2020_3arcsec,
             "listing_truncated": truncated,
-            "note": "A bucket listing is catalogue evidence only; no raster bytes were acquired."}
+            "note": "Object keys, sizes and ETags are catalogue evidence only; ETags are not asserted as SHA256. No raster bytes were acquired."}
 
 def build_report() -> dict[str, Any]:
     products = []
