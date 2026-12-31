@@ -170,11 +170,13 @@ def inspect_scene(item: dict, aoi, session: requests.Session) -> dict:
                 stqa_valid = valid_stqa_mask(stqa_values, stqa.nodata if stqa.nodata is not None else -9999)
                 qa_valid = st_valid & clear & unsaturated & stqa_valid
                 emis_valid_pixels = None
+                emis_valid_mask = None
                 emsd_valid_pixels = None
                 if emis_url:
                     with rasterio.open(emis_url) as emis:
                         emis_values = emis.read(1, window=window)
-                        emis_valid_pixels = int((inside & (emis_values != emis.nodata if emis.nodata is not None else emis_values != 0) & (emis_values != 0)).sum())
+                        emis_valid_mask = inside & (emis_values != emis.nodata if emis.nodata is not None else emis_values != 0) & (emis_values != 0)
+                        emis_valid_pixels = int(emis_valid_mask.sum())
                 if emsd_url:
                     with rasterio.open(emsd_url) as emsd:
                         emsd_values = emsd.read(1, window=window)
@@ -193,7 +195,7 @@ def inspect_scene(item: dict, aoi, session: requests.Session) -> dict:
                     "raw_st_valid_pixels": n_st,
                     "qa_valid_pixels": n_qa,
                     "qa_valid_linear_indices": np.flatnonzero(qa_valid).astype(int).tolist(),
-                    "st_emis_mask_mismatch_pixels": int((st_valid != (inside & (emis_values != 0))).sum()) if emis_url else None,
+                    "st_emis_mask_mismatch_pixels": int((st_valid != emis_valid_mask).sum()) if emis_valid_mask is not None else None,
                     "st_emis_valid_pixels": emis_valid_pixels,
                     "st_emsd_valid_pixels": emsd_valid_pixels,
                     "st_qa_uncertainty_kelvin_median": float(np.median(stqa_valid_values) * 0.01) if stqa_valid_values.size else None,
