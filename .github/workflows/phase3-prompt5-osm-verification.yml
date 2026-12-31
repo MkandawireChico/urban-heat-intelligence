@@ -1,0 +1,40 @@
+name: Phase 3 Prompt 5 OSM extract verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [phase3/prompt-5-osm-extract-attribution-verification]
+    paths:
+      - scripts/verify_blantyre_osm_extract.py
+      - qa_tests/test_phase3_prompt5_osm.py
+      - .github/workflows/phase3-prompt5-osm-verification.yml
+      - data/deployment_data_manifest.json
+permissions:
+  contents: read
+jobs:
+  verify-osm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install geospatial dependencies
+        run: python -m pip install -e ".[api,geo]" pytest
+      - name: Run verifier tests
+        run: pytest -q qa_tests/test_phase3_prompt5_osm.py
+      - name: Install checksum-pinned runtime data bundle
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          HEATADAPT_DATA_BUNDLE_SHA256: ${{ secrets.HEATADAPT_DATA_BUNDLE_SHA256 }}
+        run: python -m heatadapt.deployment_data fetch-and-install
+      - name: Verify original OSM extract, clipping and attribution
+        run: python scripts/verify_blantyre_osm_extract.py --output reports/phase3_prompt5_osm_verification.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase3-prompt5-osm-extract-verification
+          path: reports/phase3_prompt5_osm_verification.json
+          if-no-files-found: error
+          retention-days: 90
