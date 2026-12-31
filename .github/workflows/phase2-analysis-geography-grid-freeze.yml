@@ -1,0 +1,41 @@
+name: Phase 2 analysis geography and grid freeze
+
+on:
+  push:
+    branches:
+      - phase2/prompt-6-analysis-geography-grid
+    paths:
+      - "scripts/freeze_blantyre_analysis_grid.py"
+      - "tests/test_phase2_prompt6_grid_freeze.py"
+      - "src/heatadapt/analysis_grid.py"
+      - "data/boundaries/processed/blantyre_wards_2018.geojson"
+      - "data/boundaries/processed/blantyre_wards_2018.geojson.json"
+      - ".github/workflows/phase2-analysis-geography-grid-freeze.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  freeze:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install geospatial dependencies
+        run: python -m pip install --upgrade pip "geopandas>=1.1,<1.3" "rasterio>=1.4.4,<1.5" "numpy>=2,<3" "pyproj>=3.6"
+      - name: Run focused grid-freeze tests
+        run: python -m pytest tests/test_analysis_grid.py tests/test_phase2_prompt6_grid_freeze.py -q
+      - name: Build frozen grid and mask
+        run: PYTHONPATH=src python scripts/freeze_blantyre_analysis_grid.py
+      - name: Upload grid, mask and freeze record
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase2-prompt6-frozen-grid-and-mask
+          path: build/phase2-prompt6/
+          if-no-files-found: error
