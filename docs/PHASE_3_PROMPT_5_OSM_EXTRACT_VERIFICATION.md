@@ -35,3 +35,27 @@ The workflow tests the verifier with synthetic fixtures for gzip decoding, succe
 A successful commit does not establish data-byte verification. If bundle secrets or installation fail, report data verification as blocked.
 
 No source data was refreshed. No branch was merged and no deployment was performed.
+
+
+## Verified runtime result
+
+The GitHub Actions verification completed successfully on 31 December 2026.
+
+- Workflow run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53030549534
+- Run ID: 53030549534
+- Verified commit: bee51ecee96ad9c2b7a89e82a8402819c1680fff
+- Artifact: phase3-prompt5-osm-extract-verification
+- Artifact ID: 18357367053
+- Artifact SHA-256: f7091b07ed3b12e92abb32be1ae1b92298c41a5c7d1fa6f49aae60ace6e71db8
+- Artifact expires: 2027-03-31T20:06:59Z
+- Result: passed_with_scope_limitations
+
+The verified uncompressed GeoJSON payload is 12,422,806 bytes and contains 198,545 features: 184,479 Polygon, 5 MultiPolygon, 13,906 LineString, 67 MultiLineString and 88 Point features. The selected category counts are amenity 236, building 184,150, healthcare 39, highway 13,524, landuse 212, leisure 133, natural 91 and waterway 343.
+
+The uncompressed payload SHA-256 matched the pinned value and the sidecar output checksum. The boundary checksum matched. All nine emitted checks passed. The verifier reported zero duplicate OSM references, invalid identities, empty geometries, invalid geometries or geometries outside the boundary.
+
+The recorded compressed payload checksum and sidecar file checksum remain provenance metadata; the verifier's explicit payload hash comparison is against the uncompressed GeoJSON bytes. The bundle installer separately validates the pinned deployment bundle. The emitted verification report does not claim a separate direct comparison of the sidecar file's own SHA-256.
+
+The verification artifact was downloaded and its JSON report inspected. The machine-readable reference receipt was updated with the actual run, artifact and payload results.
+
+Prompt 5 is complete with the documented scope limitations. No source data was refreshed. No branch was merged and no deployment was performed.
