@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -20,7 +21,7 @@ from rasterio.windows import from_bounds
 from shapely.geometry import shape, mapping
 
 STAC = "https://landsatlook.usgs.gov/stac-server"
-COLLECTION = "landsat-c2l2-st"
+COLLECTION = os.getenv("LANDSAT_STAC_COLLECTION", "landsat-c2l2-st")
 AOI_PATH = "data/boundaries/processed/blantyre_city_2018.geojson"
 START = "2018-01-01T00:00:00Z"
 END = "2026-12-31T23:59:59Z"
@@ -118,9 +119,12 @@ def inspect_scene(item: dict, aoi, session: requests.Session) -> dict:
     qp_url = asset_href(item, "qa_pixel", "QA_PIXEL")
     sat_url = asset_href(item, "qa_radsat", "QA_RADSAT")
     stqa_url = asset_href(item, "qa", "st_qa", "ST_QA")
+    emis_url = asset_href(item, "emis", "ST_EMIS")
+    emsd_url = asset_href(item, "emsd", "ST_EMSD")
     record = {"item_id": item.get("id"), "assets_present": {
         "st_b10": bool(st_url), "qa_pixel": bool(qp_url),
-        "qa_radsat": bool(sat_url), "st_qa": bool(stqa_url)
+        "qa_radsat": bool(sat_url), "st_qa": bool(stqa_url),
+        "st_emis": bool(emis_url), "st_emsd": bool(emsd_url)
     }}
     if not all((st_url, qp_url, sat_url, stqa_url)):
         record["status"] = "required_thermal_or_qa_asset_missing"
@@ -161,6 +165,17 @@ def inspect_scene(item: dict, aoi, session: requests.Session) -> dict:
                 unsaturated = (sat_values.astype("uint32") & QA_RADSAT_B10_BIT) == 0
                 stqa_valid = valid_stqa_mask(stqa_values, stqa.nodata if stqa.nodata is not None else -9999)
                 qa_valid = st_valid & clear & unsaturated & stqa_valid
+                emis_valid_pixels = None
+                emsd_valid_pixels = None
+                if emis_url:
+                    with rasterio.open(emis_url) as emis:
+                        emis_values = emis.read(1, window=window)
+                        emis_valid_pixels = int((inside & (emis_values != emis.nodata if emis.nodata is not None else emis_values != 0) & (emis_values != 0)).sum())
+                if emsd_url:
+                    with rasterio.open(emsd_url) as emsd:
+                        emsd_values = emsd.read(1, window=window)
+                        emsd_valid_pixels = int((inside & (emsd_values != emsd.nodata if emsd.nodata is not None else emsd_values != 0) & (emsd_values != 0)).sum())
+                stqa_valid_values = stqa_values[st_valid & stqa_valid]
                 n_aoi = int(inside.sum())
                 n_st = int(st_valid.sum())
                 n_qa = int(qa_valid.sum())
@@ -172,6 +187,10 @@ def inspect_scene(item: dict, aoi, session: requests.Session) -> dict:
                     "aoi_pixels_in_window": n_aoi,
                     "raw_st_valid_pixels": n_st,
                     "qa_valid_pixels": n_qa,
+                    "st_emis_valid_pixels": emis_valid_pixels,
+                    "st_emsd_valid_pixels": emsd_valid_pixels,
+                    "st_qa_uncertainty_kelvin_median": float(np.median(stqa_valid_values) * 0.01) if stqa_valid_values.size else None,
+                    "st_qa_uncertainty_kelvin_p90": float(np.percentile(stqa_valid_values, 90) * 0.01) if stqa_valid_values.size else None,
                     "raw_st_valid_fraction_of_aoi_window": n_st / n_aoi if n_aoi else 0,
                     "qa_valid_fraction_of_aoi_window": n_qa / n_aoi if n_aoi else 0,
                     "st_dn_min": int(st_values[st_valid].min()) if n_st else None,
