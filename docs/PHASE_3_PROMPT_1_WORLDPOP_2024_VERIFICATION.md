@@ -42,9 +42,24 @@ A checksum mismatch is a hard failure. Do not silently replace the expected hash
 - Do not join NSO 23-ward population totals to the 26 World Bank provisional planning areas.
 - Do not interpret the source as an official census count or as a measure of individual heat exposure.
 
-## Current delivery status
+## Verified acquisition result
 
-The source binary is not committed to Git. The workflow artifact is the acquisition handover. Until the workflow passes and the artifact is retained, the product remains pending binary verification. The prior hash is a verification target, not proof that the file is currently present.
+Workflow run [53009906130](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53009906130) passed. Two unit tests passed. The live STAC record resolved the source asset and the downloaded 29,076,731-byte GeoTIFF matched the Phase 2 SHA-256 exactly:
+
+`44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88`
+
+Raster inspection confirmed:
+
+- Dimensions: 3,895 columns × 9,314 rows; one band.
+- CRS: EPSG:4326; pixel size: 0.00083333333 degrees (3 arc-seconds).
+- Data type: Float32; NoData: -99,999.
+- Valid cells: 4,994,848; minimum: 0; maximum: 312.1924; mean: 4.2796.
+- Sum across valid national cells: 21,376,132 estimated people.
+- Source asset URL resolved from STAC: `https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2024/MWI/v1/100m/constrained/mwi_pop_2024_CN_100m_R2025A_v1.tif`.
+
+The source raster and acquisition JSON were retained in artifact `phase3-prompt1-worldpop-2024-source` (ID `18349175267`, SHA-256 `54352920bbab0ee7aae9f677bc2d3489b516f4a379ddecfd497ffa8dad32b0e3`). The artifact expires 31 March 2027. Transfer the source to durable controlled storage before expiry. The binary is intentionally not committed to Git.
+
+Prompt 1 acceptance is complete for source identity, licence metadata, national raster structure and checksum. Blantyre-specific clipping, alignment to the frozen 100 m grid, valid-footprint review and population-conservation QA remain for the later analytical preparation stage. The R2025A v1 alpha qualification remains in force.
 
 ## References
 
