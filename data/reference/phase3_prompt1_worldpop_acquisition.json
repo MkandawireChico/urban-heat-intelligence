@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "record_type": "phase3_prompt1_worldpop_acquisition",
   "review_date": "2026-12-31",
-  "status": "pending_workflow_acquisition_and_checksum_verification",
+  "status": "verified_checksum_raster_structure_and_source_artifact",
   "study_area": "Blantyre City, Malawi",
   "analytical_purpose": "Population context for urban heat evidence screening and, after grid alignment and conservation checks, population-weighted summaries.",
   "source": {
@@ -16,28 +16,65 @@
     "doi": "10.5258/SOTON/WP00839",
     "licence": "CC BY 4.0",
     "stac_item": "https://api.stac.worldpop.org/collections/MWI/items/mwi_pop_2024_CN_100m_R2025A_v1",
-    "expected_sha256_from_phase2": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88"
+    "asset_url": "https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2024/MWI/v1/100m/constrained/mwi_pop_2024_CN_100m_R2025A_v1.tif",
+    "expected_sha256_from_phase2": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+    "verified_sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+    "file_size_bytes": 29076731
   },
   "verification": {
-    "binary_acquired": false,
-    "sha256_verified": false,
-    "raster_structure_verified": false,
+    "binary_acquired": true,
+    "sha256_verified": true,
+    "raster_structure_verified": true,
     "native_grid_preserved": true,
     "workflow": ".github/workflows/phase3-prompt1-worldpop-verification.yml",
-    "acquisition_script": "scripts/acquire_worldpop_2024.py",
-    "artifact_name": "phase3-prompt1-worldpop-2024-source"
+    "workflow_run_id": 53009906130,
+    "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53009906130",
+    "workflow_head_sha": "38cb2afc7fcfd59539a3da12e86e11df2b915979",
+    "tests": "2 passed",
+    "artifact_name": "phase3-prompt1-worldpop-2024-source",
+    "artifact_id": 18349175267,
+    "artifact_sha256": "54352920bbab0ee7aae9f677bc2d3489b516f4a379ddecfd497ffa8dad32b0e3",
+    "artifact_expires": "2027-03-31"
+  },
+  "raster": {
+    "width": 3895,
+    "height": 9314,
+    "bands": 1,
+    "crs": "EPSG:4326",
+    "dtype": "float32",
+    "nodata": -99999,
+    "pixel_size_degrees": [
+      0.00083333333,
+      0.00083333333
+    ],
+    "bounds": [
+      32.67333248264,
+      -17.129999595480015,
+      35.91916580299,
+      -9.368332959860016
+    ],
+    "valid_cells": 4994848,
+    "minimum": 0,
+    "maximum": 312.1923828125,
+    "mean": 4.279635906219482,
+    "national_grid_sum": 21376132
   },
   "acceptance_requirements": [
-    "Resolve the STAC item and HTTPS GeoTIFF asset.",
-    "Download the exact source raster and compute SHA-256.",
-    "Require an exact match to the Phase 2 recorded hash; investigate any mismatch.",
-    "Verify EPSG:4326, one band, 3 arc-second pixel size, readable values and non-negative valid counts.",
-    "Retain source bytes, acquisition JSON, attribution and licence in one artifact."
+    "STAC item and HTTPS GeoTIFF asset resolve successfully.",
+    "Downloaded file hash exactly matches the Phase 2 recorded hash.",
+    "Single-band raster is readable, uses EPSG:4326 and a 3 arc-second grid.",
+    "Valid cells exist and contain no negative population counts.",
+    "Source bytes and acquisition JSON are retained together in a workflow artifact."
   ],
   "processing_controls": {
     "population_units": "people per source grid cell",
     "resampling": "conservative area-weighted remapping; preserve totals",
     "bilinear_population_interpolation_allowed": false,
     "nso_23_ward_to_26_planning_area_join_approved": false
-  }
+  },
+  "limitations": [
+    "R2025A v1 is explicitly an alpha release.",
+    "Successful national-raster verification does not replace Blantyre-specific clipping, alignment, valid-footprint and population-conservation QA.",
+    "GitHub Actions artifact retention is time-limited; transfer the source and report to controlled durable storage before expiry."
+  ]
 }
