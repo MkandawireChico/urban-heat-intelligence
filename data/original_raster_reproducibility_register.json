@@ -1,0 +1,300 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "original_raster_reproducibility_register",
+  "audit_date": "2026-12-31",
+  "audit_revision": "142c420108360a24fd90e4c27f99d9914b3a9b24",
+  "study_geography": "Provisional World Bank Blantyre 2018 geography. Not confirmed as current legal/planning boundary or equivalent to NSO census wards.",
+  "verification_scope": {
+    "repository_metadata_and_tracked_sidecars_reviewed": true,
+    "live_storage_metadata_reviewed": true,
+    "original_raster_bytes_downloaded_or_rehashed_in_this_audit": false,
+    "raster_processing_reexecuted": false,
+    "live_deployment_reverified": false
+  },
+  "summary": {
+    "source_families_reviewed": 4,
+    "worldpop_source_raster_count": 1,
+    "landsat_scene_count": 5,
+    "sentinel2_scene_count": 4,
+    "worldcover_source_tile_count": 1,
+    "original_or_derived_raster_binaries_tracked_in_git": 0,
+    "raster_objects_in_uhi_datasets_storage": 0,
+    "raster_sidecars_tracked_in_git": 6,
+    "landsat_scenes_with_individual_input_hashes_persisted_in_git": 1,
+    "sentinel2_scenes_with_b04_b08_scl_hashes_in_tracked_sidecars": 4,
+    "byte_level_verification_performed_in_this_audit": 0
+  },
+  "assets": {
+    "worldpop": {
+      "dataset_id": "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+      "provider": "WorldPop, University of Southampton",
+      "product": "Global2 R2025A v1, 2024 constrained population counts",
+      "release_status": "alpha",
+      "doi": "10.5258/SOTON/WP00839",
+      "source_url": "https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2024/MWI/v1/100m/constrained/mwi_pop_2024_CN_100m_R2025A_v1.tif",
+      "file_name": "mwi_pop_2024_CN_100m_R2025A_v1.tif",
+      "size_bytes": 29076731,
+      "sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+      "raster_metadata": {
+        "driver": "GTiff",
+        "width": 3895,
+        "height": 9314,
+        "bands": 1,
+        "dtype": "float32",
+        "crs": "EPSG:4326",
+        "pixel_size_degrees": [
+          0.00083333333,
+          0.00083333333
+        ],
+        "nodata": -99999,
+        "valid_cell_count": 4994848,
+        "minimum_population_per_pixel": 0,
+        "maximum_population_per_pixel": 312.1923828125
+      },
+      "validation_evidence": "Provenance records a successful local validation on 2026-12-23. This audit did not possess the source binary and did not independently repeat the checksum or raster inspection.",
+      "repository_path": null,
+      "storage_path": null,
+      "review_status": "review_required",
+      "limitations": [
+        "Alpha modelled estimate, not census counts.",
+        "Coverage check uses the provisional World Bank 2018 extent.",
+        "No NSO ward crosswalk or census validation."
+      ]
+    },
+    "landsat": {
+      "dataset_id": "usgs-landsat-8-9-c2-l2-blantyre-2025-09-01_2025-11-30",
+      "provider": "USGS Landsat Collection 2 Level-2 via Microsoft Planetary Computer STAC",
+      "selection": {
+        "platforms": [
+          "Landsat 8",
+          "Landsat 9"
+        ],
+        "processing_level": "L2SP",
+        "window_utc": [
+          "2025-09-01",
+          "2025-11-30"
+        ],
+        "maximum_scene_cloud_cover_percent": 20,
+        "scenes": [
+          {
+            "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+            "acquired_at": "2025-09-14T07:41:12.915197Z",
+            "platform": "landsat-9",
+            "cloud_cover_percent": 0.71
+          },
+          {
+            "scene_id": "LC08_L2SP_167071_20250922_02_T1",
+            "acquired_at": "2025-09-22T07:41:13.705225Z",
+            "platform": "landsat-8",
+            "cloud_cover_percent": 0.1
+          },
+          {
+            "scene_id": "LC09_L2SP_167071_20251016_02_T1",
+            "acquired_at": "2025-10-16T07:41:22.552613Z",
+            "platform": "landsat-9",
+            "cloud_cover_percent": 0.09
+          },
+          {
+            "scene_id": "LC08_L2SP_167071_20251024_02_T1",
+            "acquired_at": "2025-10-24T07:41:13.351346Z",
+            "platform": "landsat-8",
+            "cloud_cover_percent": 0.08
+          },
+          {
+            "scene_id": "LC09_L2SP_167071_20251101_02_T1",
+            "acquired_at": "2025-11-01T07:41:17.348117Z",
+            "platform": "landsat-9",
+            "cloud_cover_percent": 1.52
+          }
+        ]
+      },
+      "tracked_processing_sidecar": "data/processed/landsat/LC09_L2SP_167071_20250914_02_T1_lst_celsius.tif.json",
+      "persisted_input_checksums": {
+        "scene_id": "LC09_L2SP_167071_20250914_02_T1",
+        "assets": [
+          {
+            "asset": "lwir11",
+            "file": "lwir11.tif",
+            "sha256": "be578788d3ebdad0b2a481a9473ab5457fe04613074321ead9ce369dd4576892",
+            "size_bytes": 71401500
+          },
+          {
+            "asset": "qa_pixel",
+            "file": "qa_pixel.tif",
+            "sha256": "1d0dfb3ef7f1d60d07a512c809eaf6cc4656b53c489da2da88a6f92d74c653b1"
+          },
+          {
+            "asset": "qa_radsat",
+            "file": "qa_radsat.tif",
+            "sha256": "b7fc6fc3f7d0f864b0fb03f756318db4ed1e05c64e5fb0e50ca339ea2cda4e8e"
+          },
+          {
+            "asset": "st_qa",
+            "file": "st_qa.tif",
+            "sha256": "fd93dde4f1b90e6b7c219542f3b5b07705266089428f9bf46367e4a3a74385ac"
+          }
+        ],
+        "scene_metadata_sha256": "1f0ef6da7aa5fa0fd745bec75d343f5dffd0c927642dde3916a8ff12c8fdf682",
+        "note": "The tracked sidecar provides the four input hashes and output hash for the 2025-09-14 scene. Central provenance also records MTL validation, but the exact MTL hash is not present in the tracked processing sidecar."
+      },
+      "remaining_four_scene_hash_status": "Provenance says all required assets for the other four scenes were downloaded and locally checksum-validated. Their individual asset hashes are not persisted in the current Git tree or central provenance register. Do not infer or reconstruct hashes from ETags.",
+      "derived_lst_output": {
+        "file": "LC09_L2SP_167071_20250914_02_T1_lst_celsius.tif",
+        "sha256": "9a7c7fcefbccc93424f798a9e1606c48f4cc079debefa1f4d9108a36700946ee",
+        "valid_pixel_fraction": 0.08985648163548816,
+        "min_celsius": 22.08656768000003,
+        "max_celsius": 53.75452298000005
+      },
+      "thermal_support": {
+        "diagnostic_grid_cells": 262667,
+        "raw_st_union_pixels": 946,
+        "raw_st_union_fraction": 0.0036015182721849336,
+        "post_qa_union_pixels": 362,
+        "post_qa_union_fraction": 0.001378170839884721,
+        "post_qa_common_pixels": 0,
+        "required_coverage_percent": 0.99,
+        "publication_status": "held_insufficient_post_qa_coverage"
+      },
+      "alignment_status": "Source raster transforms differ. An explicit documented alignment method is required before a multi-scene composite.",
+      "binary_availability": {
+        "git": false,
+        "storage": false
+      },
+      "scientific_status": "held"
+    },
+    "sentinel2": {
+      "dataset_id": "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+      "provider": "Copernicus Sentinel-2 L2A via Microsoft Planetary Computer",
+      "processing": {
+        "index": "(B08 - B04) / (B08 + B04)",
+        "reflectance_scaling": "GDAL per-band scale and offset metadata applied before NDVI calculation",
+        "scl_excluded_classes": [
+          0,
+          1,
+          2,
+          3,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "scl_resampling": "nearest"
+      },
+      "scenes": [
+        {
+          "date": "2025-09-04",
+          "scene_id": "S2C_MSIL2A_20250904T073631_R092_T36LYH_20250904T124917",
+          "cloud_cover_percent": 0,
+          "valid_pixel_fraction": 0.49118240317716266,
+          "source_sha256": {
+            "B04": "78087ebc085831748d83b58059dd896799c882b9c1677c0f6ce6842b485f698c",
+            "B08": "89fc9380c851e92a625075d5e2a81c15d22d0ce27042b0297cf49bba04b4227d",
+            "SCL": "739cbf743e5bf8a812a070757b12128fb2135cb94cfa612cc69d554bba456fc3"
+          },
+          "output_file": "ndvi_20250904.tif",
+          "output_sha256": "63046079192aa330848fcc1a49c9997547dd47757c77ca1a5a1ce1a8356e477f",
+          "integrated_in_current_join": true,
+          "sidecar": "data/processed/sentinel2/ndvi_20250904.tif.json"
+        },
+        {
+          "date": "2025-10-16",
+          "scene_id": "S2A_MSIL2A_20251016T075451_R092_T36LYH_20251016T103126",
+          "cloud_cover_percent": 0.007974,
+          "valid_pixel_fraction": 0.5000778199143334,
+          "source_sha256": {
+            "B04": "1e98cc03842ca344d42a5b30c0de99c72ebc167e3f93e2f3fcfe6df31bfbbc2f",
+            "B08": "86e5e78c00e4ed8d5ef1637a6c58ee1dcd1241fc60f6b92c1db6dcbfa429dea1",
+            "SCL": "0a5794d33d248f4beb056b7589685032a11697bfa64e8cf3bf9235c79ad16f4c"
+          },
+          "output_file": "ndvi_20251016.tif",
+          "output_sha256": "7f292400bf2906c1320af45bc667b0eacc329a94602f9f49ba6eb5b88ee36633",
+          "integrated_in_current_join": true,
+          "sidecar": "data/processed/sentinel2/ndvi_20251016.tif.json"
+        },
+        {
+          "date": "2025-11-02",
+          "scene_id": "S2A_MSIL2A_20251102T074441_R049_T36LYH_20251102T101610",
+          "cloud_cover_percent": 2.789971,
+          "valid_pixel_fraction": 0.7722193605860631,
+          "source_sha256": {
+            "B04": "f89052a019c9e4d50ce8a5c00803c498706f8e630939ccb64e7550bd9ecb79ff",
+            "B08": "68a27ba4c6b37e661f29673d096bc08e6b56e0fa7c8c54f72bc1a9f0d50cc270",
+            "SCL": "cdae60495384677f80339243fa3cfafd7a0361117a42a7ca8f5cc7a253644558"
+          },
+          "output_file": "ndvi_20251102.tif",
+          "output_sha256": "b168a6c4cae0ff65f7ddea64defcd7015b790bcc7c3e46fd1354fa88f600af25",
+          "integrated_in_current_join": false,
+          "sidecar": "data/processed/sentinel2/ndvi_20251102.tif.json"
+        },
+        {
+          "date": "2025-11-28",
+          "scene_id": "S2B_MSIL2A_20251128T074149_R092_T36LYH_20251128T173905",
+          "cloud_cover_percent": 29.646868,
+          "expanded_search_max_cloud_cover_percent": 80,
+          "valid_pixel_fraction": 0.2968806175161994,
+          "source_sha256": {
+            "B04": "4ece1b78a777843c2f9d02d7e3ed6726f61585f8325767134360865f5c2d0051",
+            "B08": "14c0c275c7bf7bd0ab5503d86ab7ca5f28be18df7b45de77dd97ddafe1eca893",
+            "SCL": "1326ef704346a50919eb862d8dce8c773ccf8f7f231f30c41b0d37142f496078"
+          },
+          "output_file": "ndvi_20251128.tif",
+          "output_sha256": "dd1db20eb53396986417aed94782a121c029c5510f501d61e698c13442414e97",
+          "integrated_in_current_join": false,
+          "sidecar": "data/processed/sentinel2/ndvi_20251128.tif.json"
+        }
+      ],
+      "binary_availability": {
+        "source_bands_in_git": false,
+        "derived_ndvi_tiffs_in_git": false,
+        "source_or_derived_rasters_in_storage": false
+      },
+      "review_status": "review_required",
+      "limitations": [
+        "NDVI is spectral vegetation greenness, not canopy cover, shade, cooling or heat risk.",
+        "The 2025-11-28 scene is from the separate expanded 80% cloud search and is not in the current integrated join.",
+        "A single-scene index is not a seasonal baseline."
+      ]
+    },
+    "worldcover": {
+      "dataset_id": "esa-worldcover-2021-blantyre",
+      "provider": "European Space Agency WorldCover",
+      "reference_year": 2021,
+      "product_version": "v200",
+      "source_tile_id": "ESA_WorldCover_10m_2021_v200_S18E033",
+      "source_tile_sha256": "10c42fbe66adeed913f2649ad0414e1f70382df46df616c5b7f89b98e5bca819",
+      "clipped_raster_sha256": "fd3695cf9c3d799dd8174f6e4c7baef4577186baed6eeed286e7f705498d8f66",
+      "clipped_raster_checksum_evidence": {
+        "processing_sidecar": "data/processed/worldcover/worldcover_2021_blantyre.tif.json",
+        "current_source_provenance_field": "data/source_provenance_current.json:records[esa-worldcover-2021-blantyre].clipped_raster_sha256",
+        "deployment_manifest_checksum": "matches",
+        "historical_asset_inventory_snapshot": "records null, now stale relative to the current provenance file"
+      },
+      "resolution_meters": 10,
+      "licence": "CC BY 4.0",
+      "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+      "binary_availability": {
+        "source_tile_in_git": false,
+        "clipped_raster_in_git": false,
+        "source_or_clipped_raster_in_storage": false
+      },
+      "local_accuracy_assessment": "not_performed",
+      "review_status": "review_required"
+    }
+  },
+  "cross_cutting_findings": [
+    "No original or derived raster binary is tracked in Git. The live uhi-datasets Storage bucket contains 22 objects but no TIFF/GeoTIFF object.",
+    "The WorldPop binary has a recorded full SHA-256 and local validation result, but this audit did not re-download or re-hash it.",
+    "The five Landsat scenes have reported local validation statuses, but only the 2025-09-14 scene has individual input hashes preserved in the tracked repository sidecar. Four scenes need an immutable checksum manifest.",
+    "All four Sentinel-2 scenes have B04, B08, SCL and derived NDVI SHA-256 values in tracked sidecars. The raster bytes are not retained in Git or Storage.",
+    "The WorldCover clipped raster checksum agrees between its tracked processing sidecar and the current source provenance record. The older analytical asset inventory snapshot still reports null and should be treated as stale for this field.",
+    "No binary was independently re-hashed and no raster processing pipeline was rerun during this audit."
+  ],
+  "next_actions": [
+    "Preserve the exact individual asset checksums and scene metadata for all five Landsat scenes in a repository-accessible immutable manifest.",
+    "Keep the original WorldPop, Landsat, Sentinel-2 and WorldCover raster binaries in a controlled reproducibility archive or provide a supported server-side acquisition workflow. Do not place large source rasters in Git.",
+    "Before any rerun, verify source product versions, exact input hashes, grid transforms, resampling rules, NoData handling and boundary checksum.",
+    "Keep Landsat thermal publication held until the coverage denominator, alignment method and coverage threshold are documented and passed.",
+    "Keep all summaries review_required until source, boundary and quality review is complete."
+  ]
+}
