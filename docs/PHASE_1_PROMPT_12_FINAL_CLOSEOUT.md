@@ -5,7 +5,7 @@ Audit base revision: `08d51eb98e0db69e5bfa141ff7132691b8a79884`
 
 ## Scope
 
-This is the final prompt in Phase 1. It independently rechecks the staged audit state, verifies live registry and Storage policy metadata using read-only SQL, corrects stale snapshot revision references, and records the final acceptance decision.
+This was the planned final prompt at the time of the Prompt 12 closeout. Prompts 13–16 add subsequent Storage, raster reproducibility, authoritative metadata and final acceptance checks. The Prompt 12 findings remain a historical snapshot and are superseded where later evidence is more current.
 
 ## Final live checks
 

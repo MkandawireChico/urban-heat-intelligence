@@ -127,7 +127,7 @@ This metadata prompt does not change visibility, lifecycle status, data role, re
 - No registry rows were updated.
 - No Storage objects, bucket settings or policies changed.
 - No review status or visibility state changed.
-- No deployment was triggered.
+- No manual deployment or production promotion was triggered. Vercel Git integration automatically created preview builds for commits on the working branch; see Prompt 16.
 - The connected branch was not updated.
 - No tests were run.
 

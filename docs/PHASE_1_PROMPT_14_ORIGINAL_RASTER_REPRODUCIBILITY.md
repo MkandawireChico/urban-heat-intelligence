@@ -67,7 +67,7 @@ The source and clipped raster binaries are absent from Git and Storage. Local Bl
 - Work was performed through the connected GitHub and Supabase project tools. No terminal commands were requested from the user's Mac.
 - Supabase access was read-only.
 - No Storage objects, registry rows, bucket settings or policies were changed.
-- No deployment was triggered.
+- No manual deployment or production promotion was triggered. Vercel Git integration later auto-created preview builds for commits on the working branch; see Prompt 16.
 - The connected branch `redesign/blue-interface-foundation` was not updated.
 - No tests or raster rebuilds were executed.
 

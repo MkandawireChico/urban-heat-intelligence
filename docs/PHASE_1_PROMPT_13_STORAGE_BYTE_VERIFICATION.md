@@ -60,4 +60,4 @@ Required external input: an authorized export of the private `uhi-datasets` buck
 
 ## Change control
 
-No Supabase writes, Storage mutations, policy changes, deployment or connected-branch update were performed.
+No Supabase writes, Storage mutations, policy changes, manual deployment or connected-branch update were performed during this prompt. Subsequent Vercel Git integration checks on the later working branch confirmed automatic preview builds; see the Prompt 16 acceptance report.

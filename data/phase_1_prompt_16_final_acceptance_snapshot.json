@@ -1,0 +1,171 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase_1_prompt_16_final_acceptance_snapshot",
+  "audit_date": "2026-12-31",
+  "snapshot_base_commit": "1aaf01639de89ba3387ba17a7a62de647fdb6a53",
+  "repository": {
+    "name": "MkandawireChico/urban-heat-intelligence",
+    "working_branch": "phase1/prompt-14-original-raster-reproducibility",
+    "connected_branch": "redesign/blue-interface-foundation",
+    "connected_branch_sha": "dfe9efb5dc82b2bf29deaa81a51f26bb09163552",
+    "connected_branch_comparison": {
+      "ahead_by": 148,
+      "behind_by": 0
+    },
+    "connected_branch_updated": false
+  },
+  "status": {
+    "audit_deliverables": "complete",
+    "formal_data_acceptance": "blocked",
+    "scientific_release": "not_accepted",
+    "production_deployment": "not_deployed",
+    "preview_build": "error"
+  },
+  "registry": {
+    "table": "uhi.dataset_registry",
+    "current_rows": 17,
+    "missing_fields": {
+      "description": 17,
+      "provider_name": 17,
+      "product_name": 17,
+      "source_url": 17,
+      "licence": 17,
+      "attribution": 17,
+      "crs": 17,
+      "temporal_start": 17,
+      "temporal_end": 17,
+      "acquired_at": 17
+    },
+    "review_required": 17,
+    "approved": 0,
+    "published": 4,
+    "private": 13,
+    "lifecycle_available": 4,
+    "lifecycle_acquired": 13,
+    "metadata_candidate_rows_prepared": 17,
+    "metadata_writes": 0,
+    "state_changes": 0
+  },
+  "storage": {
+    "bucket": "uhi-datasets",
+    "objects": 22,
+    "total_bytes": 14867350,
+    "registered_objects": 17,
+    "unregistered_objects": 5,
+    "registered_size_metadata_matches": 17,
+    "filename_sha256_prefix_matches": 17,
+    "runtime_manifest_checksum_declaration_matches": 15,
+    "runtime_manifest_declaration_mismatches": 2,
+    "boundary_incoming_published_pairs_with_matching_size_and_etag": 4,
+    "object_byte_checks": 0,
+    "object_byte_checks_pending": 17,
+    "tiff_or_geotiff_objects": 0,
+    "deployment_archive": {
+      "path": "deployment/uhi-deployment-data-a2268cb20946b1911342d6e5f6d04bf5626bb781194cb3ac90d87cbaa1bdcd27.zip",
+      "size_bytes": 12499813,
+      "sha256": "a2268cb20946b1911342d6e5f6d5f6d04bf5626bb781194cb3ac90d87cbaa1bdcd27",
+      "prior_independent_verification_date": "2026-12-28",
+      "reverified_in_this_audit": false
+    },
+    "storage_download_capability_in_connected_supabase_tools": false,
+    "edge_functions_available": 0,
+    "policy_changes": 0
+  },
+  "analytical_assets": {
+    "tracked_repository_files": 438,
+    "tracked_analytical_assets": 52,
+    "raster_binaries_tracked_in_git": 0,
+    "raster_sidecars_tracked_in_git": 6,
+    "raw_source_files_tracked_in_git": 0,
+    "planning_areas": 26,
+    "indicators": 15,
+    "indicators_review_required": 15,
+    "indicators_approved": 0
+  },
+  "raster_reproducibility": {
+    "worldpop": {
+      "year": 2024,
+      "release": "R2025A v1 alpha",
+      "recorded_sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+      "prior_local_validation_recorded": true,
+      "byte_reverified": false
+    },
+    "landsat": {
+      "selected_scenes": 5,
+      "post_qa_union_coverage_fraction": 0.001378170839884721,
+      "post_qa_common_pixels": 0,
+      "target_coverage_fraction": 0.009,
+      "scenes_with_individual_input_hashes_persisted": 1,
+      "publication_status": "held_insufficient_post_qa_coverage"
+    },
+    "sentinel2": {
+      "scene_count": 4,
+      "scenes_with_b04_b08_scl_hashes_in_tracked_sidecars": 4,
+      "source_and_derived_raster_bytes_available": false
+    },
+    "worldcover": {
+      "reference_year": 2021,
+      "product_version": "v200",
+      "sidecar_and_current_source_provenance_checksum_match": true,
+      "local_accuracy_assessment": false
+    },
+    "raster_bytes_downloaded_or_rehashed": false,
+    "raster_pipeline_reexecuted": false
+  },
+  "source_identity": {
+    "catalogue_records": 11,
+    "provenance_records": 10,
+    "identity_map_records": 10,
+    "provenance_ids_match": true,
+    "multi_source_integrated_artifacts": 5,
+    "exact_multi_source_dependencies_still_require_review": true
+  },
+  "scientific_gates": {
+    "boundary_legal_authority_confirmed": false,
+    "nso_ward_crosswalk_completed": false,
+    "worldpop_census_validation_completed": false,
+    "worldcover_local_accuracy_assessment_completed": false,
+    "osm_completeness_known": false,
+    "osm_odbl_compatibility_review_completed": false,
+    "landsat_thermal_publication_approved": false,
+    "indicators_approved": 0
+  },
+  "vercel": {
+    "automatic_preview_deployments_on_working_branch": 6,
+    "failed": 6,
+    "latest_deployment_id": "dpl_92JimRsp1MwnpGr91amV5M73jbed",
+    "latest_commit_sha": "1aaf01639de89ba3387ba17a7a62de647fdb6a53",
+    "latest_state": "ERROR",
+    "target": "preview",
+    "production_deployment_triggered": false,
+    "manual_deployment_triggered": false,
+    "build_command": "tsc --noEmit && vite build",
+    "typescript_errors": [
+      "src/AdminGovernance.tsx:214 Argument of type '{}' is not assignable to SetStateAction<string>.",
+      "src/AdminGovernance.tsx:248 Property 'status' does not exist on type '{}'.",
+      "src/AdminGovernance.tsx:249 Argument of type '{}' is not assignable to SetStateAction<string>.",
+      "src/AdminGovernance.tsx:264 Argument of type '{}' is not assignable to SetStateAction<string>.",
+      "src/App.tsx:643 RefObject<HTMLButtonElement | null> is not assignable to RefObject<HTMLButtonElement>.",
+      "src/DatasetStorageWorkbench.tsx:320 Unused variable lowerName.",
+      "src/GeoJSONIntakeWorkbench.tsx:4 Unused import RefreshCw."
+    ],
+    "source": "Vercel Git integration automatically starts preview builds for non-production branch pushes."
+  },
+  "tests": {
+    "python_tests_run": false,
+    "frontend_tests_run": false,
+    "frontend_build_run_by_vercel": true,
+    "frontend_build_result": "failed_typescript",
+    "github_actions_runs_for_latest_commit": 0
+  },
+  "change_control": {
+    "supabase_writes": 0,
+    "storage_object_mutations": 0,
+    "bucket_or_policy_changes": 0,
+    "connected_branch_updates": 0,
+    "manual_deployments": 0,
+    "production_promotions": 0,
+    "local_mac_commands_requested": 0
+  },
+  "acceptance_decision": "AUDIT_PACKAGE_COMPLETE; FORMAL_DATA_ACCEPTANCE_BLOCKED; SCIENTIFIC_RELEASE_NOT_ACCEPTED."
+}

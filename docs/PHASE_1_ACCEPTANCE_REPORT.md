@@ -1,94 +1,132 @@
-# Phase 1: Independent reconciliation and acceptance
+# Urban Heat Intelligence: Phase 1 Acceptance Report
 
 Audit date: 31 December 2026
-Audit base revision: `08d51eb98e0db69e5bfa141ff7132691b8a79884`
+Snapshot base commit: `1aaf01639de89ba3387ba17a7a62de647fdb6a53`
+Working branch: `phase1/prompt-14-original-raster-reproducibility`
 Connected branch: `redesign/blue-interface-foundation`
-Connected branch SHA: `dfe9efb5dc82b2bf29deaa81a51f26bb09163552`
 
-## Decision
+## Acceptance decision
 
-**BLOCKED.** Phase 1 audit and reconciliation deliverables are complete. Formal data acceptance and scientific release are not granted.
+**Phase 1 audit package: complete. Formal data acceptance: blocked. Scientific release: not accepted. Production deployment: not performed.**
 
-The final read-only database recheck confirms 17 current registry rows, all 17 review_required, zero approved and four published. The live Storage policy still grants anonymous and authenticated SELECT to objects under `published/` based on path prefix alone. The proposed registry-backed approval gate has not been applied.
+The audit and reconciliation documents are complete. The evidence does not support formal data acceptance, scientific release or production readiness. The remaining blockers are recorded below. This report supersedes the earlier Prompt 12 acceptance snapshot where later checks provide newer evidence.
 
-## Reconciled evidence
+## 1. Repository and source identity
 
-| Area | Verified result | Status |
-|---|---|---|
-| Catalogue and provenance | 11 static catalogue families; 10 source-level provenance records; zero unmapped IDs. Conditional Sentinel-3 adds one record when its screening artifact validates. | Pass |
-| Registry lineage | 17 registered artifacts; 12 direct links; 5 provisional multi-source links; zero unresolved boundary links. | Partial |
-| Storage inventory | 22 objects; 17 registered paths; 5 unregistered objects; 14,867,350 total bytes. | Metadata pass |
-| Registry metadata | 17 current rows; all eight structured metadata fields checked remain empty. | Blocked |
-| Object metadata checks | 17/17 sizes and filename SHA-256 prefixes match registry metadata. | Metadata pass |
-| Object byte integrity | 0/17 registered objects independently checked from downloaded bytes. | Blocked |
-| Analytical assets | 52 analytical files among 438 tracked files; zero raster binaries; six raster sidecars. | Inventory pass |
-| Indicators | 15 indicators across 26 provisional planning areas; 0 approved; 15 review_required. | Blocked |
-| Landsat thermal support | 0.1378% post-QA union coverage; zero common pixels; 0.99% minimum target not met. | Held |
-| Storage publication | Four published boundary objects remain review_required; anonymous policy does not inspect registry approval. | Critical |
-| Automated verification | Tests added or updated but not executed in this audit. No commit status checks returned. | Pending |
-| Live deployment | Render API and deployed revision not independently verified. | Pending |
+- 11 static catalogue records.
+- 10 source provenance records.
+- 10 source identity map records.
+- Source provenance IDs reconcile with the identity map.
+- Five multi-source integrated artifacts still require exact per-file dependency review.
+- The connected branch remains at `dfe9efb5dc82b2bf29deaa81a51f26bb09163552`.
+- The working branch was 148 commits ahead and zero behind at the snapshot base. The connected branch was not updated.
 
-## Critical findings
+## 2. Live registry
 
-### 1. Public-read governance
+A read-only query of `uhi.dataset_registry` returned 17 current rows.
 
-Live policy: `UHI published spatial layers are readable`.
+All 17 rows lack each of these ten fields: description, provider_name, product_name, source_url, licence, attribution, crs, temporal_start, temporal_end and acquired_at.
 
-Its predicate checks the `uhi-datasets` bucket and `published/%` object path. It does not check the matching registry row, current version, lifecycle, data role, publication timestamp or scientific review status.
+Current governance state:
+- 17 review_required.
+- 0 approved.
+- 4 published and available boundary artifacts.
+- 13 private and acquired processed artifacts.
+- All 17 remain current.
 
-Four published boundary objects remain review_required. The replacement policy proposal in `docs/sql/PROPOSED_UHI_STORAGE_PUBLICATION_REVIEW_GATE.sql` is not an active migration. Do not apply without explicit approval and controlled testing.
+The 17-row metadata plan now includes source-specific candidate values checked against official source records. The revised Sentinel-2 attribution uses the Copernicus modified-data notice. The integrated multi-source records keep single-provider and single-licence fields null. No live registry write was made.
 
-### 2. Registry metadata
+The four published boundary artifacts remain review_required. The public-read Storage policy is path-prefix based and does not check registry review status.
 
-The live schema uses `provider_name`, not `provider`. The final read-only query checked `provider_name`, `source_url`, `licence`, `attribution`, `crs`, `temporal_start`, `temporal_end` and `acquired_at`. All 17 rows have null or empty values for each field.
+## 3. Storage integrity and governance
 
-A candidate plan exists for all 17 records. Do not populate uncertain licence or attribution fields for multi-source products without source-level review.
+The private `uhi-datasets` bucket contains 22 objects totalling 14,867,350 bytes:
+- 17 registered objects.
+- 5 unregistered objects.
+- 17/17 registered metadata sizes match.
+- 17/17 filename SHA-256 prefixes match the registry checksum values.
+- 15/17 runtime manifest checksum declarations match.
+- Four incoming/published boundary pairs have matching size and ETag metadata.
+- Zero object bytes were independently re-hashed in this audit.
+- Zero TIFF or GeoTIFF objects are present in Storage.
 
-### 3. Storage byte integrity
+The deployment ZIP is 12,499,813 bytes. Its SHA-256 is documented and prior independent verification is recorded for 28 December 2026. The archive was not downloaded or reverified during this audit.
 
-Size and filename digest matches are metadata checks. They do not prove byte-level integrity. The connector did not expose an object download/export operation. Export the private bucket with paths preserved, then run `scripts/verify_storage_export.py`.
+The connected Supabase tools expose read-only SQL and project metadata but no Storage object download/export operation. The Edge Functions listing is empty. The existing offline verifier is ready, but its tests and byte-level execution remain outstanding. No bucket policy was changed.
 
-The deployment ZIP has a documented SHA-256 and a prior independent verification dated 28 December 2026. This closeout did not download or reverify the archive.
+## 4. Original raster reproducibility
 
-### 4. Scientific readiness
+The repository contains 438 tracked files, 52 analytical assets, six raster sidecars and no original or derived raster binaries. Storage contains no TIFF or GeoTIFF.
 
-- Landsat thermal products stay held. Post-QA union support is 0.1378%; common support is zero.
-- WorldCover has full valid-pixel coverage, but no local thematic accuracy assessment.
-- Four OSM per-indicator CSVs are blank across all 26 planning areas. OSM completeness remains unknown.
-- All four Sentinel-2 summaries remain review_required; only two feed the current integrated indicator join.
-- WorldPop R2025A v1 is an alpha modelled estimate, not a census.
-- Boundary source-package lineage is recorded. Legal authority, current planning status and NSO census-ward equivalence remain unconfirmed.
-- Five integrated artifacts have provisional multi-source dependencies. Exact per-file dependencies still require content review.
-- All 15 indicator profiles remain review_required. No composite score or priority ranking is approved.
+- WorldPop 2024 R2025A v1 is an alpha modelled estimate. Its source checksum and prior local validation are recorded, but the binary was not reverified here.
+- Five Landsat L2SP scenes are selected. Post-QA union coverage is 0.1378% of the diagnostic grid, with zero common post-QA pixels. The 0.99% target is not met. Thermal publication remains held.
+- Four Sentinel-2 scenes have B04, B08, SCL and derived NDVI checksums in tracked sidecars. Their raster bytes are not retained in Git or Storage.
+- The WorldCover 2021 v200 clipped-raster checksum matches between the current source provenance record and its processing sidecar. Local thematic accuracy remains unassessed.
+- Four Landsat scenes still lack persisted individual input hashes in the current repository.
 
-### 5. Snapshot metadata correction
+No raster pipeline was re-executed. End-to-end analytical reproducibility is not certified.
 
-The analytical asset inventory previously pointed to a different repository revision. The inventory now records the exact audit base revision and Git tree used for the final reconciliation. The acceptance snapshot also records the current audit base revision rather than an earlier staged commit.
+## 5. Scientific and boundary gates
 
-## Closure conditions
+- The 26 planning-area polygons remain provisional World Bank 2018 geography, not confirmed NSO census wards.
+- Legal boundary authority and a current NSO ward crosswalk are unresolved.
+- All 15 indicator profiles remain review_required. Zero are approved.
+- WorldPop census validation is incomplete.
+- Sentinel-2 summaries remain review_required.
+- WorldCover local accuracy assessment is incomplete.
+- OSM completeness is unknown. ODbL compatibility for derived database redistribution still needs review.
+- Landsat thermal publication remains held because coverage and alignment gates have not passed.
+- Exact dependencies for the five integrated multi-source artifacts still need review.
 
-1. Approve and implement a registry-backed Storage read policy, then test anonymous and platform-admin access.
-2. Export Storage and independently verify all 17 registered object hashes.
-3. Review the 17-row metadata plan and authorize controlled updates.
-4. Confirm authoritative boundaries and complete the NSO crosswalk.
-5. Assess WorldCover local accuracy and resolve OSM extraction/completeness.
-6. Keep Landsat thermal products held until coverage and alignment gates pass.
-7. Verify exact dependencies for all integrated multi-source artifacts.
-8. Complete formal review for each indicator.
-9. Run the full Python and frontend test/build suites.
-10. Verify the live Render API and deployed commit after explicit deployment approval.
+## 6. Vercel preview build status
 
-## Change control
+Vercel Git integration automatically starts preview builds for pushes to non-production branches. Six preview builds were created for commits on the working branch. All six ended in ERROR.
 
-- Supabase checks were read-only.
-- No registry rows, Storage objects, bucket settings or policies changed.
-- No review status or visibility state changed.
-- No deployment was triggered.
+The latest observed preview was for commit `1aaf01639de89ba3387ba17a7a62de647fdb6a53`. Its build ran `tsc --noEmit && vite build` and failed on TypeScript errors in:
+- `src/AdminGovernance.tsx` at lines 214, 248, 249 and 264.
+- `src/App.tsx` at line 643.
+- `src/DatasetStorageWorkbench.tsx` at line 320.
+- `src/GeoJSONIntakeWorkbench.tsx` at line 4.
+
+These errors are present in the working branch frontend. The documentation and metadata commits did not modify these frontend files. No manual deployment, production deployment or promotion was requested or performed. The automatic preview failures are recorded as a separate release blocker.
+
+## 7. Test status
+
+- Python tests were not run.
+- Frontend test suite was not run.
+- GitHub Actions returned no workflow runs for the latest audit commit.
+- Vercel ran the frontend TypeScript/build command automatically and it failed.
+
+No test suite is represented as passing.
+
+## 8. Change control
+
+- All work was performed through connected GitHub, Supabase and Vercel inspection tools.
+- No local Mac terminal commands were requested.
+- Supabase operations were read-only.
+- No registry rows, Storage objects, bucket settings or policies were changed.
+- No review status, visibility, lifecycle or data-role state changed.
 - The connected branch was not updated.
-- The final audit work is staged separately from the connected branch.
+- No manual deployment or production promotion was performed.
+- Vercel automatically started preview builds on the working branch because of Git integration. All six failed.
+
+## 9. Closure conditions
+
+1. Obtain a supported server-side route to the private Storage object bytes and run byte-level verification for all 17 registered objects and the five unregistered objects.
+2. Review and separately authorize the exact 17-row metadata update set. Preserve all existing review and access states.
+3. Resolve the published-boundary read policy so public access follows an approved publication state, not only a path prefix.
+4. Confirm authoritative Blantyre boundary status and complete the NSO ward crosswalk.
+5. Complete WorldPop census and uncertainty review.
+6. Assess local WorldCover accuracy.
+7. Resolve OSM completeness and ODbL compatibility for derived products.
+8. Persist individual checksums for all five Landsat scenes and rerun the thermal coverage/alignment assessment.
+9. Complete exact source-dependency review for all five integrated artifacts.
+10. Complete review for all 15 indicators.
+11. Fix the recorded frontend TypeScript errors and run Python/frontend test suites.
+12. After explicit approval, run one planned deployment and verify the exact deployed commit and live Render API.
 
 ## Final status
 
-**Phase 1 audit: complete. Formal data acceptance: blocked. Scientific release: not accepted.**
+**The Phase 1 audit package is complete. Formal data acceptance remains blocked. Scientific release is not accepted. Production deployment has not been performed.**
 
-Phase 1 closes with an auditable inventory, source lineage, artifact reconciliation, Storage governance proposal, checksum-verification workflow and explicit acceptance blockers. The closeout does not certify scientific validity or production readiness.
+The repository now has explicit evidence, metadata candidates, reproducibility gaps and closure conditions. No claim of byte-level integrity, scientific validation, passing tests or production readiness is made.
