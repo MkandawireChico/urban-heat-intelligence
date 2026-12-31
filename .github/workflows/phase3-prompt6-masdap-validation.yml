@@ -1,0 +1,34 @@
+name: Phase 3 Prompt 6 MASDAP candidate validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [phase3/prompt-6-masdap-candidate-validation]
+    paths:
+      - scripts/validate_masdap_candidates.py
+      - qa_tests/test_phase3_prompt6_masdap.py
+      - .github/workflows/phase3-prompt6-masdap-validation.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate-masdap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run candidate validation tests
+        run: python -m unittest qa_tests.test_phase3_prompt6_masdap -v
+      - name: Probe MASDAP metadata and service endpoints
+        run: python scripts/validate_masdap_candidates.py --output reports/phase3_prompt6_masdap_validation.json
+      - name: Upload validation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase3-prompt6-masdap-candidate-validation
+          path: reports/phase3_prompt6_masdap_validation.json
+          if-no-files-found: error
+          retention-days: 90
