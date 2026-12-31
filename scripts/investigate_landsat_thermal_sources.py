@@ -15,6 +15,7 @@ from urllib.parse import urljoin
 
 import numpy as np
 import rasterio
+import planetary_computer
 import requests
 from rasterio.features import geometry_mask
 from rasterio.windows import from_bounds
@@ -279,6 +280,8 @@ def main() -> int:
                 "assets": {k: v.get("href") for k, v in item.get("assets", {}).items()
                            if k in ("lwir11", "qa_pixel", "qa_radsat", "qa", "mtl.json")}
             })
+        for item in sample:
+            planetary_computer.sign_inplace(item)
         inspections = [inspect_scene(item, aoi, session) for item in sample]
         report.update({
             "catalogue_item_count_in_bbox": len(items),
