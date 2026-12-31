@@ -125,3 +125,8 @@ Do not fabricate a replacement boundary by digitising the MEC map image or by su
 The repository's earlier acquisition table and evidence section were stale. The World Bank archive has since been supplied and structurally inspected. The unresolved issue is no longer basic retrieval. It is the mismatch between the archive's 26 polygon features and the 23 NSO 2018 census wards. The source attribute `TA_NAME` is the preferred display label; source `TOTAL` is zero for all features and is not population.
 
 Next analytical gate: compare all 26 source names/IDs with the NSO 23-ward list and MapAction's ward-name reference. Document exact matches, aliases, splits, merges and unmatched units. If no defensible crosswalk exists, retain the 26-polygon geography for boundary-only city screening and do not produce ward-level population or equity results.
+
+
+## Prompt 5 update, 31 December 2026
+
+A separate 23-feature 2018 census-mapping-derived candidate geometry was identified in the pinned `openwashdata/wasteskipsblantyre` repository. Its Blantyre names match the 23 NSO reference wards exactly. Hosted comparison against the 26 World Bank planning areas produced 109 positive-area intersections and a many-to-many relationship. The source lineage is promising but the original custodian and official NSO status remain unconfirmed. No population crosswalk is approved. See `docs/PHASE_2_PROMPT_5_CROSSWALK_DECISION.md` and `data/reference/phase2_prompt5_crosswalk_decision.json` for the complete decision and metrics.

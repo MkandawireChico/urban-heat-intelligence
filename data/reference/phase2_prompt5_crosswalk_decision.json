@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase2_prompt5_crosswalk_decision",
+  "review_date": "2026-12-31",
+  "working_branch": "phase2/prompt-5-ward-crosswalk-decision",
+  "status": "complete_no_approved_population_crosswalk",
+  "nso_ward_reference": {
+    "count": 23,
+    "exact_name_match_to_candidate_geometry": 23,
+    "population_2018": 800264,
+    "male_2018": 401172,
+    "female_2018": 399092
+  },
+  "candidate_geometry": {
+    "repository": "openwashdata/wasteskipsblantyre",
+    "commit": "cc4dc66ff472880f71c17f3a3b15af738a96cec0",
+    "path": "vignettes/articles/traditional-authorities/Malawi_TA_2018.shp",
+    "metadata_title": "c2018_MPHC_EAs_March_2018_Di6",
+    "national_feature_count": 433,
+    "blantyre_feature_count": 23,
+    "crs": "EPSG:20936",
+    "repository_license": "CC BY 4.0",
+    "original_custodian_confirmed": false,
+    "official_nso_release_confirmed": false
+  },
+  "world_bank": {
+    "dataset": "Malawi City Extents",
+    "dataset_id": "0042046",
+    "feature_count": 26,
+    "classification": "provisional planning areas",
+    "geojson_sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291"
+  },
+  "comparison": {
+    "crs_epsg": 32736,
+    "candidate_area_km2": 240.4983746014043,
+    "world_bank_area_km2": 236.38043882812482,
+    "intersection_area_km2": 229.84970675569284,
+    "union_area_km2": 247.0291066738363,
+    "candidate_covered_by_world_bank_pct": 95.57224955746155,
+    "world_bank_covered_by_candidate_pct": 97.23719436988584,
+    "intersection_over_union": 0.9304559687339751,
+    "symmetric_difference_km2": 17.179399918143474,
+    "positive_intersection_pairs": 109,
+    "pairs_at_least_1pct_of_both_units": 81,
+    "pairs_at_least_5pct_of_both_units": 63,
+    "candidate_wards_with_multiple_overlaps_at_1pct": 23,
+    "world_bank_areas_with_multiple_overlaps_at_1pct": 26
+  },
+  "decision": {
+    "exploratory_many_to_many_overlay_created": true,
+    "crosswalk_approved": false,
+    "population_join_approved": false,
+    "boundary_replacement_approved": false,
+    "retain_world_bank_26_as": "provisional planning areas",
+    "retain_nso_23_as": "separate 2018 census ward statistical geography",
+    "reason": "Candidate census-mapping-derived geometry is not confirmed by NSO or the national geospatial custodian; overlay is many-to-many and area allocation is not justified."
+  },
+  "workflow": {
+    "run_id": 52948732244,
+    "artifact_name": "phase2-prompt5-candidate-geometry-comparison"
+  }
+}
