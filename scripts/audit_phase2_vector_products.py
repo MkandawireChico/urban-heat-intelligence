@@ -59,9 +59,9 @@ def load_features(path: Path):
 
 
 def project_geometry(geometry, transformer):
-    from shapely.ops import transform
+    from shapely import transform
 
-    return transform(transformer.transform, geometry)
+    return transform(geometry, transformer.transform, interleaved=False)
 
 
 def audit_vectors(root: Path) -> dict[str, Any]:
