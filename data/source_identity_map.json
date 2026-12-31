@@ -1,0 +1,177 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "source_identity_mapping",
+  "purpose": "Explicit relationship between broad catalogue source families and source-specific acquisition or discovery records. IDs are not rewritten or inferred.",
+  "identity_rules": [
+    "catalogue_source_id identifies a broad source family or discovery platform.",
+    "provenance_dataset_id preserves the exact dataset_id in source_provenance_current.json.",
+    "One catalogue source may have multiple provenance records.",
+    "A related_catalogue_source_id is contextual only and does not assert that the provenance product is an authoritative instance of that source.",
+    "A catalogue entry without a provenance record is not acquired by implication.",
+    "Dynamic catalogue entries are recorded separately from the eleven static catalogue records."
+  ],
+  "catalogue_sources": [
+    {
+      "catalogue_source_id": "landsat-collection-2-level-2",
+      "record_state": "mapped_to_acquisition_record",
+      "provenance_record_count": 1
+    },
+    {
+      "catalogue_source_id": "sentinel-2-level-2a",
+      "record_state": "mapped_to_acquisition_record",
+      "provenance_record_count": 1
+    },
+    {
+      "catalogue_source_id": "worldpop-population",
+      "record_state": "mapped_to_acquisition_record",
+      "provenance_record_count": 1
+    },
+    {
+      "catalogue_source_id": "ghsl",
+      "record_state": "no_acquisition_record",
+      "provenance_record_count": 0,
+      "notes": "Catalogue candidate only; no source-specific acquisition record."
+    },
+    {
+      "catalogue_source_id": "openstreetmap-malawi",
+      "record_state": "mapped_to_acquisition_record",
+      "provenance_record_count": 1
+    },
+    {
+      "catalogue_source_id": "malawi-administrative-boundaries",
+      "record_state": "no_acquisition_record",
+      "provenance_record_count": 0,
+      "notes": "No authoritative national boundary acquisition is recorded. The MASDAP boundary catalogue candidate is linked contextually, not treated as proof of this source."
+    },
+    {
+      "catalogue_source_id": "era5-land",
+      "record_state": "no_acquisition_record",
+      "provenance_record_count": 0,
+      "notes": "Catalogue candidate only; no source-specific acquisition record."
+    },
+    {
+      "catalogue_source_id": "malawi-salb-administrative-units",
+      "record_state": "no_acquisition_record",
+      "provenance_record_count": 0,
+      "notes": "Catalogue candidate only; no source-specific acquisition record."
+    },
+    {
+      "catalogue_source_id": "world-bank-malawi-city-extents",
+      "record_state": "no_acquisition_record",
+      "provenance_record_count": 0,
+      "notes": "The provisional 2018 geometry is in the repository and Storage, but no corresponding source acquisition event is present in the current provenance file. This mapping does not assert the source was never acquired."
+    },
+    {
+      "catalogue_source_id": "esa-worldcover-2021",
+      "record_state": "mapped_to_acquisition_record",
+      "provenance_record_count": 1
+    },
+    {
+      "catalogue_source_id": "masdap-malawi-spatial-data-platform",
+      "record_state": "mapped_to_discovery_records",
+      "provenance_record_count": 4,
+      "notes": "Four distinct MASDAP catalogue candidates share the MASDAP discovery platform as their catalogue parent. None is represented as a verified binary acquisition."
+    }
+  ],
+  "provenance_records": [
+    {
+      "provenance_dataset_id": "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+      "catalogue_source_id": "worldpop-population",
+      "relationship": "specific_product_acquisition",
+      "evidence_state": "raw_raster_downloaded_and_technically_validated_locally",
+      "binary_checksum_recorded": true,
+      "raw_binary_in_repository": false
+    },
+    {
+      "provenance_dataset_id": "usgs-landsat-8-9-c2-l2-blantyre-2025-09-01_2025-11-30",
+      "catalogue_source_id": "landsat-collection-2-level-2",
+      "relationship": "study_area_scene_set",
+      "evidence_state": "five_scenes_downloaded_and_processed; spatial_support_gate_failed",
+      "binary_checksum_recorded_in_current_record": false,
+      "raw_scene_assets_in_repository": false
+    },
+    {
+      "provenance_dataset_id": "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+      "catalogue_source_id": "sentinel-2-level-2a",
+      "relationship": "study_area_scene_set",
+      "evidence_state": "four_planning_area_summary_artifacts_registered; all_review_required",
+      "binary_checksum_recorded_in_current_record": false,
+      "raw_scene_assets_in_repository": false
+    },
+    {
+      "provenance_dataset_id": "esa-worldcover-2021-blantyre",
+      "catalogue_source_id": "esa-worldcover-2021",
+      "relationship": "study_area_product_and_summary",
+      "evidence_state": "planning_area_summary_artifact_registered; local_thematic_accuracy_not_validated",
+      "binary_checksum_recorded_in_current_record": false,
+      "raw_source_raster_in_repository": false
+    },
+    {
+      "provenance_dataset_id": "openstreetmap-malawi-blantyre-context",
+      "catalogue_source_id": "openstreetmap-malawi",
+      "relationship": "dated_extract_and_derived_context",
+      "evidence_state": "dated_extract_acquired_and_processed; derived_artifacts_review_required",
+      "binary_checksum_recorded_in_current_record": false,
+      "raw_extract_in_repository": true
+    },
+    {
+      "provenance_dataset_id": "masdap-blantyre-boundary-2019",
+      "catalogue_source_id": "masdap-malawi-spatial-data-platform",
+      "related_catalogue_source_ids": [
+        "malawi-administrative-boundaries"
+      ],
+      "relationship": "catalogue_candidate_discovery",
+      "evidence_state": "metadata_only; geometry_not_downloaded; authority_and_licence_unconfirmed",
+      "binary_checksum_recorded_in_current_record": false,
+      "raw_binary_in_repository": false
+    },
+    {
+      "provenance_dataset_id": "masdap-srtm-color-relief",
+      "catalogue_source_id": "masdap-malawi-spatial-data-platform",
+      "relationship": "catalogue_candidate_discovery",
+      "evidence_state": "metadata_only; raster_not_verified; licence_unconfirmed",
+      "binary_checksum_recorded_in_current_record": false,
+      "raw_binary_in_repository": false
+    },
+    {
+      "provenance_dataset_id": "masdap-malawi-landcover-2010-scheme-i",
+      "catalogue_source_id": "masdap-malawi-spatial-data-platform",
+      "relationship": "catalogue_candidate_discovery",
+      "evidence_state": "metadata_only; raster_and_class_schema_not_verified; licence_unconfirmed",
+      "binary_checksum_recorded_in_current_record": false,
+      "raw_binary_in_repository": false
+    },
+    {
+      "provenance_dataset_id": "masdap-land-use-land-cover-2016",
+      "catalogue_source_id": "masdap-malawi-spatial-data-platform",
+      "relationship": "catalogue_candidate_discovery",
+      "evidence_state": "metadata_only; product_version_and_local_validation_unverified; licence_unconfirmed",
+      "binary_checksum_recorded_in_current_record": false,
+      "raw_binary_in_repository": false
+    }
+  ],
+  "dynamic_catalogue_sources": [
+    {
+      "catalogue_source_id": "sentinel3-slstr-lst",
+      "catalogue_state": "conditionally_appended_by_api_from_screening_artifact",
+      "source_artifact": "web/public/data/sentinel3_slstr_lst_2025_planning_areas.json",
+      "provenance_state": "conditionally_synthesised_by_api_from_same_artifact",
+      "static_catalogue_record": false,
+      "static_provenance_record": false,
+      "notes": "The API adds this source only when the screening artifact passes its loader checks. This is not one of the eleven static catalogue entries or nine static provenance records."
+    }
+  ],
+  "reconciliation": {
+    "static_catalogue_records": 11,
+    "static_provenance_records": 9,
+    "provenance_records_mapped": 9,
+    "unmapped_provenance_records": 0,
+    "catalogue_sources_with_acquisition_or_discovery_records": 6,
+    "catalogue_sources_without_provenance_records": 5,
+    "many_to_one_parent_relationships": 1,
+    "dynamic_catalogue_sources": 1,
+    "dynamic_sentinel3_not_in_static_counts": true,
+    "mapping_is_consumed_by_current_api": false,
+    "api_join_remains_unresolved_for_prompt_3": true
+  }
+}
