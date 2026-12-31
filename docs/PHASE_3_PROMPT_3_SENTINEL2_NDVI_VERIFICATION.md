@@ -69,16 +69,31 @@ The four Blantyre-window NDVI quicklooks were inspected:
 
 The visual evidence agrees with the AOI coverage statistics. September and October are the only current city-wide screening candidates. November scenes must not be used to fill gaps or treated as city-wide observations.
 
+## Reacquisition results and Blantyre AOI coverage
+
+Hosted workflow run [53025015843](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53025015843) completed successfully on commit `ed4965694014a1f1dd3754e8cfd3e15dcb2b2d6f`. Three deterministic QA tests passed. The workflow reacquired all 12 B04/B08/SCL assets. Every asset SHA-256 matched its recorded value. All four NDVI full-scene valid fractions and minimum/maximum values matched the earlier processing records.
+
+The independently calculated AOI coverage is:
+
+| Date | Valid Blantyre pixel centres | Valid fraction | Planning areas with zero valid pixels | Planning areas below 50% valid |
+|---|---:|---:|---:|---:|
+| 2025-09-04 | 2,351,173 / 2,363,841 | 99.46% | 0 | 0 |
+| 2025-10-16 | 2,362,747 / 2,363,841 | 99.95% | 0 | 0 |
+| 2025-11-02 | 564,563 / 2,363,841 | 23.88% | 18 | 22 |
+| 2025-11-28 | 534,770 / 2,363,841 | 22.62% | 2 | 24 |
+
+AOI-window outputs share EPSG:32736, 10 m pixels, 1,740 × 2,151 dimensions and NoData -9999. The output window is a rectangular raster crop. The AOI validity fraction uses pixel centres inside the dissolved city geometry.
+
 ## Existing planning-area support findings
 
 The original planning-area summaries contain 26 unique polygons per date. The original records show:
 
 | Date | Minimum area valid fraction | Median | Areas with zero valid pixels | Areas below 50% |
 |---|---:|---:|---:|---:|
-| 2025-09-04 | 93.19% | 99.83% | 0 | 0 |
+| 2025-09-04 | 93.19% | 99.81% | 0 | 0 |
 | 2025-10-16 | 99.71% | 100% | 0 | 0 |
 | 2025-11-02 | 0% | 0% | 18 | 22 |
-| 2025-11-28 | 0% | 18.56% | 2 | 24 |
+| 2025-11-28 | 0% | 16.47% | 2 | 24 |
 
 The recomputed summaries retain 26 unique planning-area IDs and match the original statistics within the documented edge-cell tolerance. These are provisional planning areas, not confirmed current wards. No population join or policy-facing ward ranking is approved.
 
