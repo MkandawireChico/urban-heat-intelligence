@@ -102,6 +102,24 @@ def select_inspection_sample(items: list[dict], maximum: int) -> list[dict]:
         float(x.get("properties", {}).get("eo:cloud_cover", 100)),
         x.get("properties", {}).get("datetime", "")
     ))
+    represented = {
+        (str(x.get("properties", {}).get("landsat:wrs_path")),
+         str(x.get("properties", {}).get("landsat:wrs_row"))) for x in chosen
+    }
+    groups = defaultdict(list)
+    for item in items:
+        props = item.get("properties", {})
+        groups[(str(props.get("landsat:wrs_path")), str(props.get("landsat:wrs_row")))].append(item)
+    for key, bucket in sorted(groups.items()):
+        if key not in represented:
+            best = min(bucket, key=lambda x: (
+                float(x.get("properties", {}).get("eo:cloud_cover", 100)), x.get("id", "")
+            ))
+            if len(chosen) >= maximum:
+                chosen[-1] = best
+            else:
+                chosen.append(best)
+            represented.add(key)
     return chosen[:maximum]
 
 
