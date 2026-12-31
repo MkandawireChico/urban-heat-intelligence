@@ -213,6 +213,12 @@ def main() -> None:
                         "geometry_type": row.geometry.geom_type,
                         "is_valid": bool(row.geometry.is_valid),
                         "area_km2_projected": round(float(row.geometry.area / 1_000_000), 6),
+                        "source_area_sqkm": float(row["area_sqkm"]) if "area_sqkm" in row and row["area_sqkm"] is not None else None,
+                        "source_version": json_safe(row["version"]) if "version" in row else None,
+                        "source_updated": json_safe(row["updated"]) if "updated" in row else None,
+                        "source_valid_from": json_safe(row["valid_from"]) if "valid_from" in row else None,
+                        "source_valid_to": json_safe(row["valid_to"]) if "valid_to" in row else None,
+                        "administrative_level": json_safe(row["level"]) if "level" in row else None,
                     }
                     for _, row in city_rows.iterrows()
                 ],
