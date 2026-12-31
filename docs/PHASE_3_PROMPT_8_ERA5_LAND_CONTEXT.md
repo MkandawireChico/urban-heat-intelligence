@@ -78,3 +78,27 @@ The workflow runs `scripts/evaluate_era5_land_context.py`, probes the official E
 ## Attribution
 
 Suggested attribution: `Contains modified Copernicus Climate Change Service Information [year]`. Cite the relevant CDS dataset and DOI. The ERA5-Land monthly means dataset DOI is `10.24381/cds.68d2bb30`. Licence: CC-BY-4.0.
+
+
+## Workflow verification results
+
+The final GitHub Actions run completed successfully.
+
+- Run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53034940044
+- Tested commit: `969183342dcdcff6346ccb5ab3432c0bd8354736`.
+- Unit tests: 5 passed.
+- All six workflow steps completed successfully, including report upload.
+- Artifact: `phase3-prompt8-era5-land-context`, ID `18358631216`.
+- Artifact ZIP size: 3,486 bytes.
+- Artifact ZIP SHA256: `23284ea52bc9b39a3c472f174cdba027ea0718c68d4c3566b4f8195fc321af78`.
+- Artifact expires: 2027-03-31.
+
+The artifact was downloaded and inspected. Its JSON receipt contains seven endpoint probes:
+- ECMWF overview: HTTP 200, ERA5-Land mention found.
+- CDS monthly means catalogue: HTTP 200, ERA5-Land and CC-BY-4.0 mentions found.
+- CDS hourly catalogue: HTTP 200, ERA5-Land and CC-BY-4.0 mentions found.
+- Google Earth Engine monthly aggregate catalogue: HTTP 200, ERA5-Land mention found.
+- Google Earth Engine hourly catalogue: HTTP 200, ERA5-Land mention found.
+- Two ECMWF Confluence documentation pages returned HTTP 403 from the GitHub runner. These failures are access restrictions in the runner environment, not evidence that the documentation is absent.
+
+Five catalogue endpoints were reachable. The evaluation did not download data values, build a Blantyre extract or validate against a weather station. ERA5-Land therefore remains a candidate rather than an accepted project source.
