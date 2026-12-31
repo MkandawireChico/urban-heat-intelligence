@@ -1457,7 +1457,7 @@ def get_source_provenance() -> SourceProvenanceResponse:
                 else None
             )
             artifact_references: list[str] = []
-            for field_name in ("summary_artifact", "processed_summary_artifacts", "area_summary_artifacts"):
+            for field_name in ("summary_artifact", "processed_summary_artifact", "processed_summary_artifacts", "area_summary_artifacts"):
                 value = raw.get(field_name)
                 if isinstance(value, str):
                     artifact_references.append(value)
