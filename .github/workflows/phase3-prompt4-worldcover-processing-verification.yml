@@ -38,7 +38,7 @@ jobs:
           python scripts/verify_worldcover_processing.py \
             --boundary data/boundaries/processed/blantyre_city_2018.geojson \
             --planning-areas data/boundaries/processed/blantyre_wards_2018.geojson \
-            --area-id-field source_id
+            --area-id-field ID_
       - name: Upload source receipts, clipped raster and verification
         if: always()
         uses: actions/upload-artifact@v4
