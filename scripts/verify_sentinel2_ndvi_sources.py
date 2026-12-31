@@ -1,4 +1,7 @@
-"""Reacquire and independently verify the four recorded Sentinel-2 L2A NDVI scenes."""
+"""Reacquire and independently verify the four recorded Sentinel-2 L2A NDVI scenes.
+
+The audit verifies full-source checksums and the existing deterministic NDVI processing chain.
+"""
 
 from __future__ import annotations
 
