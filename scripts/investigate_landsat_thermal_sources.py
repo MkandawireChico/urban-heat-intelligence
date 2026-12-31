@@ -148,10 +148,13 @@ def inspect_scene(item: dict, aoi, session: requests.Session) -> dict:
                     sat_values = sat.read(1, window=window)
                     stqa_values = stqa.read(1, window=window)
                     if not (qp_values.shape == sat_values.shape == stqa_values.shape == st_values.shape):
-                        raise ValueError("ST and QA assets have mismatched dimensions or transforms")
+                        raise ValueError("ST and QA assets have mismatched dimensions")
+                    for label, dataset in (("QA_PIXEL", qp), ("QA_RADSAT", sat), ("ST_QA", stqa)):
+                        if dataset.crs != st.crs or dataset.transform != st.transform:
+                            raise ValueError(f"{label} georeferencing does not match ST_B10")
                 clear = (qp_values.astype("uint32") & QA_PIXEL_EXCLUDE_BITS) == 0
                 unsaturated = (sat_values.astype("uint32") & QA_RADSAT_B10_BIT) == 0
-                stqa_valid = (stqa_values != -9999) & (stqa_values != 0)
+                stqa_valid = stqa_values != -9999
                 qa_valid = st_valid & clear & unsaturated & stqa_valid
                 n_aoi = int(inside.sum())
                 n_st = int(st_valid.sum())
