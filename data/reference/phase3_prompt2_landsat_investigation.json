@@ -2,48 +2,39 @@
   "schema_version": "1.0.0",
   "record_type": "phase3_prompt2_landsat_investigation",
   "review_date": "2026-12-31",
-  "status": "pending_full_eligible_scene_native_pixel_audit",
+  "status": "complete_full_inventory_and_native_pixel_audit_citywide_surface_temperature_held",
   "study_area": "Blantyre City, Malawi",
   "catalogue": {
-    "provider": "USGS LandsatLook STAC",
-    "endpoint": "https://landsatlook.usgs.gov/stac-server",
-    "collection": "landsat-c2l2-st",
-    "product": "Landsat 8/9 Collection 2 Level-2 Surface Temperature (L2SP)",
-    "date_range": [
-      "2018-01-01",
-      "2026-12-31"
-    ],
-    "maximum_scene_cloud_percent": 80,
-    "licence": "Public domain, U.S. Government work",
+    "provider": "U.S. Geological Survey (USGS)",
+    "authoritative_dataset": "Landsat 8/9 Collection 2 Level-2 Surface Temperature (L2SP)",
     "dataset_doi": "10.5066/P9OGBGM6",
+    "licence": "Public domain, U.S. Government work",
+    "search_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
+    "search_collection": "landsat-c2-l2",
     "asset_distribution_provider": "Microsoft Planetary Computer",
     "asset_distribution_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
-    "asset_distribution_collection": "landsat-c2-l2"
+    "asset_distribution_collection": "landsat-c2-l2",
+    "note": "Planetary Computer is used as STAC/COG mirror for native reads; USGS remains authoritative source lineage."
   },
   "phase2_baseline": {
     "scene_count": 5,
     "wrs_path_row": "167/071",
-    "scene_ids": [
-      "LC09_L2SP_167071_20250914_02_T1",
-      "LC08_L2SP_167071_20250922_02_T1",
-      "LC09_L2SP_167071_20251016_02_T1",
-      "LC08_L2SP_167071_20251024_02_T1",
-      "LC09_L2SP_167071_20251101_02_T1"
-    ],
     "post_qa_union_coverage_fraction": 0.001378170839884721,
     "post_qa_common_pixels": 0,
-    "coverage_target_fraction": 0.0099,
     "publication_allowed": false
   },
   "inspection_policy": {
-    "all_catalogue_l2sp_intersections_inventoried": true,
-    "sample": "Inspect every eligible scene up to a maximum of 300; only fall back to monthly cloud-stratified sampling if the inventory exceeds the cap.",
+    "all_eligible_scene_inventory": true,
+    "maximum_inspections": 300,
+    "actual_inspections": 279,
     "native_grid_pixel_inspection": true,
     "assets": [
-      "lwir11",
-      "qa_pixel",
-      "qa_radsat",
-      "qa"
+      "ST_B10",
+      "QA_PIXEL",
+      "QA_RADSAT",
+      "ST_QA",
+      "ST_EMIS",
+      "ST_EMSD"
     ],
     "qa_pixel_excluded_bits": [
       0,
@@ -62,7 +53,46 @@
     "citywide_surface_temperature_publication_allowed": false,
     "interpolation_to_fill_missing_thermal_data_allowed": false,
     "brightness_temperature_substitution_allowed": false,
-    "status": "pending_workflow_evidence"
+    "status": "hold_citywide_landsat_st_due_to_sparse_and_nonpersistent_qa_valid_coverage",
+    "likely_limitation": "Missing ASTER GED emissivity support is consistent with the sparse ST_B10/ST_EMIS valid footprint. Treat as a likely major source limitation, not an exclusive proven cause.",
+    "alternative_workstream_required": true
   },
-  "scientific_notice": "Landsat land-surface temperature is not air temperature, indoor temperature, personal exposure or clinical heat risk."
+  "scientific_notice": "Landsat land-surface temperature is not air temperature, indoor temperature, personal exposure or clinical heat risk. No city-wide thermal product or trend is approved.",
+  "inventory": {
+    "catalogue_records_in_bbox": 482,
+    "eligible_l2sp_scenes": 279,
+    "inspected_scenes": 279,
+    "inspection_failures": 0,
+    "wrs_path_row_counts": {
+      "167/071": 278,
+      "168/071": 1
+    },
+    "qa_positive_scenes": 236,
+    "zero_qa_scenes": 43
+  },
+  "native_pixel_findings": {
+    "median_qa_valid_pixels_per_scene": 632,
+    "maximum_qa_valid_pixels_per_scene": 1375,
+    "median_qa_coverage_percent_per_scene": 0.2406280697212217,
+    "maximum_qa_coverage_percent_per_scene": 0.5235183478903163,
+    "path_167_071_union_valid_pixels": 7475,
+    "path_167_071_union_coverage_fraction": 0.028460361094400827,
+    "path_167_071_common_valid_pixels": 0,
+    "path_168_071_scene_valid_pixels": 684,
+    "path_168_071_scene_coverage_fraction": 0.0026042658178689186,
+    "st_b10_st_emis_mask_mismatch_pixels": 0,
+    "st_emsd_valid_pixels_total": 0,
+    "median_of_scene_median_st_qa_uncertainty_kelvin": 4.06,
+    "median_of_scene_p90_st_qa_uncertainty_kelvin": 5.9
+  },
+  "workflow": {
+    "run_id": 53014313875,
+    "run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53014313875",
+    "result": "success",
+    "artifact_id": 18350488465,
+    "artifact_name": "phase3-prompt2-landsat-thermal-investigation",
+    "artifact_sha256": "4a801cdbd4d73df904e7f6f95e04ad82984a77fbf38f94fea07e732225d0fa2d",
+    "artifact_size_bytes": 123132,
+    "artifact_expires_at": "2027-03-31"
+  }
 }
