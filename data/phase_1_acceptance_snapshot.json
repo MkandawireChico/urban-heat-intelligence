@@ -6,11 +6,7 @@
     "name": "MkandawireChico/urban-heat-intelligence",
     "staged_head": "8965b2f0b73599d2da06625f40494e9b4838445c",
     "connected_branch": "redesign/blue-interface-foundation",
-    "connected_branch_sha": "dfe9efb5dc82b2bf29deaa81a51f26bb09163552",
-    "staged_commits_ahead": 136,
-    "behind": 0,
-    "acceptance_record_commit": "99cf1851c05ce9b757ab0a62ce80caf2d612fc8f",
-    "staged_commits_ahead_after_acceptance_record": 137
+    "connected_branch_sha": "dfe9efb5dc82b2bf29deaa81a51f26bb09163552"
   },
   "status": {
     "audit_deliverables": "complete",

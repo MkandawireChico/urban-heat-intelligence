@@ -84,7 +84,7 @@ Integrated products have multiple source licences. Do not force one licence into
 - No review or visibility state changed.
 - No deployment was performed.
 - No update was made to the connected branch.
-- Staged branch is 137 commits ahead and zero behind the connected branch.
+- The connected branch remains unchanged. The staged branch contains the audit work separately.
 
 ## Final status
 
