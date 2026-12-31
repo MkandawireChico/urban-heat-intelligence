@@ -8,7 +8,7 @@ on:
       - "data/analytical_asset_inventory.json"
       - "data/reference/phase2_prompt6_analysis_geography_grid_freeze.json"
       - "scripts/audit_phase2_raster_products.py"
-      - "tests/test_phase2_prompt7_raster_product_qa.py"
+      - "qa_tests/test_phase2_prompt7_raster_product_qa.py"
       - ".github/workflows/phase2-raster-product-qa.yml"
   workflow_dispatch:
 
@@ -33,7 +33,7 @@ jobs:
           python -m pip install -e ".[dev]"
 
       - name: Run focused Prompt 7 tests
-        run: python -m pytest -q tests/test_phase2_prompt7_raster_product_qa.py
+        run: python -m pytest -q --confcutdir=qa_tests qa_tests/test_phase2_prompt7_raster_product_qa.py
 
       - name: Generate metadata QA report
         run: python scripts/audit_phase2_raster_products.py
