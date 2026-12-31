@@ -1,0 +1,25 @@
+from scripts.investigate_landsat_thermal_sources import (
+    QA_PIXEL_EXCLUDE_BITS, QA_RADSAT_B10_BIT, select_inspection_sample
+)
+
+
+def test_qa_mask_excludes_cloud_shadow_fill_and_cirrus_bits():
+    assert QA_PIXEL_EXCLUDE_BITS == 63
+    assert QA_RADSAT_B10_BIT == 512
+
+
+def test_inspection_sample_is_monthly_stratified_and_capped():
+    items = []
+    for month in range(1, 13):
+        for cloud in (5.0, 20.0, 40.0):
+            items.append({
+                "id": f"scene-{month}-{cloud}",
+                "properties": {
+                    "datetime": f"2025-{month:02d}-15T07:00:00Z",
+                    "eo:cloud_cover": cloud
+                }
+            })
+    selected = select_inspection_sample(items, 48)
+    assert len(selected) == 24
+    assert len({x["properties"]["datetime"][:7] for x in selected}) == 12
+    assert all(x["properties"]["eo:cloud_cover"] in (5.0, 20.0) for x in selected)
