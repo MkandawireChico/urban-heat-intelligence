@@ -134,6 +134,7 @@ Decisions:
 - `data/reference/cod_ab_v02_blantyre_geometry_comparison.json`: NSO-sourced COD-AB v02 comparison.
 - `data/reference/phase2_prompt4_independent_source_assessment.json`: source provenance and acceptance decisions.
 - `data/reference/salb_masdap_source_inspection.json`: hosted source inspection result.
+- Successful NSO COD-AB v02 comparison workflow: run `52946992092` (all steps passed). A later report-format-only cleanup run is being checked separately.
 
 The original COD-AB archives and the derived RDA were not committed as large binary data. Their resource IDs, repository commit/blob identity and checksums are recorded for reproducibility.
 
