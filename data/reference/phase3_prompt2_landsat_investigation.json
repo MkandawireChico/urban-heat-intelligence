@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "record_type": "phase3_prompt2_landsat_investigation",
   "review_date": "2026-12-31",
-  "status": "pending_planetary_computer_cog_native_pixel_inspection",
+  "status": "pending_full_eligible_scene_native_pixel_audit",
   "study_area": "Blantyre City, Malawi",
   "catalogue": {
     "provider": "USGS LandsatLook STAC",
@@ -37,7 +37,7 @@
   },
   "inspection_policy": {
     "all_catalogue_l2sp_intersections_inventoried": true,
-    "sample": "up to two lowest-cloud scenes per calendar month, maximum 48",
+    "sample": "Inspect every eligible scene up to a maximum of 300; only fall back to monthly cloud-stratified sampling if the inventory exceeds the cap.",
     "native_grid_pixel_inspection": true,
     "assets": [
       "lwir11",
