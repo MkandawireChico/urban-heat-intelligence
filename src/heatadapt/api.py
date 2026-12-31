@@ -1542,12 +1542,36 @@ def get_source_provenance() -> SourceProvenanceResponse:
     for record in catalogue:
         related = grouped.get(record.dataset_id, [])
         event = explicit_events.get(record.dataset_id)
-        values = event.model_dump() if event else {}
+        if event:
+            values = event.model_dump()
+        elif len(related) == 1:
+            product_record = related[0]
+            values = {
+                "source_version": product_record.source_version,
+                "acquired_at": product_record.acquired_at,
+                "source_sha256": (
+                    product_record.recorded_sha256
+                    if product_record.checksum_scope == "source_file"
+                    else None
+                ),
+                "artifact_reference": (
+                    product_record.artifact_references[0]
+                    if product_record.artifact_references
+                    else None
+                ),
+                "validation_status": "not_started",
+                "validation_report_sha256": None,
+                "reviewed_at": None,
+                "reviewer": None,
+                "review_notes": product_record.notes,
+            }
+        else:
+            values = {}
         missing = [
             field_name for field_name in required
             if values.get(field_name) is None
             or (field_name == "validation_status" and values.get(field_name) == "not_started")
-        ] if event else list(required)
+        ]
         complete = bool(event) and not missing and values.get("validation_status") in {"passed", "not_applicable"}
         items.append(
             SourceProvenanceItem(
