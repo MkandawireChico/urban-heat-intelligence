@@ -3,40 +3,89 @@
   "record_type": "phase2_prompt4_geometry_comparison_status",
   "review_date": "2026-12-31",
   "study_area": "Blantyre City, Malawi",
-  "status": "in_progress_source_acquisition_not_executed",
+  "status": "partially_complete_cod_ab_outer_extent_comparison_completed",
   "working_branch": "phase2/prompt-4-geometry-comparison",
-  "source_candidate": "MWI_COD_AB_V02",
-  "baseline_files": [
-    "data/boundaries/processed/blantyre_city_2018.geojson",
-    "data/boundaries/processed/blantyre_wards_2018.geojson"
-  ],
+  "baseline_branch": "phase2/prompt-3-national-boundary-sources",
   "implementation": {
     "acquisition_and_comparison_script": "scripts/compare_cod_ab_blantyre.py",
     "hosted_workflow": ".github/workflows/phase2-cod-ab-geometry-comparison.yml",
-    "expected_report": "data/reference/cod_ab_blantyre_geometry_comparison.json",
-    "workflow_registered": true,
-    "workflow_run_observed": false
+    "comparison_report": "data/reference/cod_ab_blantyre_geometry_comparison.json",
+    "successful_workflow_run_id": 52945464815,
+    "successful_workflow_head_sha": "fe984ea9dccec66ffce3442c32b2d385f32ba5e7"
   },
-  "acquisition": {
-    "attempted": true,
-    "source_archive_downloaded": false,
-    "source_archive_sha256": null,
-    "reason": "HDX CKAN API could not be accessed by the connected web reader; the execution container could not resolve data.humdata.org. No GitHub Actions run was returned for the workflow commit.",
-    "feature_inspection": "pending",
-    "geometry_validation": "pending",
-    "spatial_comparison": "pending"
+  "cod_ab_acquisition": {
+    "hdx_dataset_id": "cod-ab-mwi",
+    "dataset_title": "Malawi - Subnational Administrative Boundaries",
+    "dataset_metadata_modified": "2026-12-18T15:25:03.648581",
+    "resource_id": "2fdb9fc7-9b8a-44d1-a8e9-b5539f34f36b",
+    "resource_name": "mwi_admin_boundaries.geojson.zip",
+    "download_bytes": 20662864,
+    "download_sha256": "c30ccc4bc1912d35231a19372f9c733e96c846dcd8c466eed94904040fd6671c",
+    "licence": "Creative Commons Attribution for Intergovernmental Organisations (CC BY-IGO)",
+    "archive_members": [
+      "mwi_admin2.geojson",
+      "mwi_adminlines.geojson",
+      "mwi_admin3.geojson",
+      "mwi_admin1.geojson",
+      "mwi_admin0.geojson",
+      "mwi_adminpoints.geojson"
+    ],
+    "adm2_feature_count": 32,
+    "crs": "EPSG:4326",
+    "geometry_type": "MultiPolygon",
+    "selected_feature": {
+      "name": "Blantyre City",
+      "pcode": "MWI.003.003",
+      "administrative_level": 2,
+      "is_valid": true,
+      "source_version": "1",
+      "source_updated": "2026-12-18 00:00:00",
+      "source_valid_from": null,
+      "source_valid_to": null,
+      "source_area_sqkm": 240.4036899315883,
+      "projected_area_km2": 240.498428
+    },
+    "separate_blantyre_district_feature": {
+      "name": "Blantyre",
+      "pcode": "MWI.003.002",
+      "note": "Separate ADM2 feature; excluded from the Blantyre City comparison."
+    },
+    "version_identity_caveat": "Prompt 3 secondary catalogue described COD-AB v02. The acquired current HDX package does not explicitly identify package version in the API metadata; the selected feature has version=1. Reconciliation remains open."
+  },
+  "comparison": {
+    "comparison_crs": "EPSG:32736",
+    "cod_ab_area_km2": 240.498428,
+    "world_bank_area_km2": 236.380439,
+    "intersection_area_km2": 230.304008,
+    "union_area_km2": 246.574859,
+    "cod_ab_coverage_of_world_bank_pct": 97.429385,
+    "world_bank_coverage_of_cod_ab_pct": 95.761128,
+    "intersection_over_union": 0.93401253,
+    "symmetric_difference_km2": 16.270851,
+    "hausdorff_distance_m": 1419.85,
+    "both_geometries_valid": true,
+    "interpretation": "Strong overlap, but the outer boundaries are not identical. The result does not establish legal authority or positional accuracy."
+  },
+  "remaining_work": {
+    "salb_geometry_acquired": false,
+    "salb_comparison_complete": false,
+    "masdap_current_layer_inspection_complete": false,
+    "public_vector_for_23_nso_wards_established": false
   },
   "geographic_decisions": {
     "world_bank_26_areas": "retain_as_provisional_planning_areas",
     "nso_23_wards": "retain_as_separate_statistical_reference",
+    "cod_ab_role": "separate national outer-boundary comparison candidate",
     "ward_crosswalk_authorised": false,
     "boundary_replacement_authorised": false,
+    "population_join_authorised": false,
     "city_council_dependency": false
   },
   "limitations": [
-    "No COD-AB binary was downloaded or hashed.",
-    "No COD-AB feature count, field list, CRS or Blantyre feature code was independently inspected.",
-    "No geometry metrics are available; none are estimated or inferred.",
-    "SALB geometry and current MASDAP layer records remain uninspected."
+    "The 2018 World Bank outline and COD-AB feature updated in 2026 do not have a confirmed common reference epoch.",
+    "The source version identity requires reconciliation with the earlier v02 catalogue description.",
+    "The comparison measures geometric agreement, not legal authority or positional accuracy.",
+    "SALB geometry and current MASDAP individual layers remain uninspected.",
+    "No public vector for the 23 NSO urban wards has been established."
   ]
 }
