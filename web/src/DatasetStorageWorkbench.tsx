@@ -25,6 +25,38 @@ type StorageObject = {
   metadata?: { size?: number; mimetype?: string } | null;
 };
 
+function validateStorageObjects(value: unknown, label: string): StorageObject[] {
+  if (!Array.isArray(value)) throw new Error(`Storage returned an invalid ${label} listing.`);
+  const rows = value.filter((entry: unknown) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      throw new Error(`Storage returned an invalid ${label} record.`);
+    }
+    const row = entry as Record<string, unknown>;
+    if (row.id === null) return false;
+    const validDate = (date: unknown) => date === undefined || date === null ||
+      (typeof date === "string" && !Number.isNaN(Date.parse(date)));
+    const metadataValid = row.metadata === undefined || row.metadata === null ||
+      (typeof row.metadata === "object" && !Array.isArray(row.metadata) &&
+        (("size" in row.metadata) === false ||
+          (Number.isSafeInteger((row.metadata as Record<string, unknown>).size) &&
+            ((row.metadata as Record<string, unknown>).size as number) >= 0)) &&
+        (("mimetype" in row.metadata) === false ||
+          typeof (row.metadata as Record<string, unknown>).mimetype === "string"));
+    if (
+      typeof row.id !== "string" || !row.id.trim() ||
+      typeof row.name !== "string" || !row.name.trim() ||
+      row.name === "." || row.name === ".." || /[\\/]/.test(row.name) ||
+      !validDate(row.updated_at) || !validDate(row.created_at) || !metadataValid
+    ) throw new Error(`Storage returned an invalid ${label} object record.`);
+    return true;
+  }) as Record<string, unknown>[];
+  const names = rows.map(row => row.name as string);
+  if (new Set(names).size !== names.length) {
+    throw new Error(`Storage returned duplicate names in the ${label} listing.`);
+  }
+  return rows as unknown as StorageObject[];
+}
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -210,11 +242,16 @@ async function postStorageApi(path: string, body: Record<string, unknown>): Prom
     },
     body: JSON.stringify(body),
   });
-  const result = await response.json().catch(() => ({})) as Record<string, unknown>;
+  let payload: unknown;
+  try { payload = await response.json(); } catch { payload = null; }
+  const result = typeof payload === "object" && payload !== null && !Array.isArray(payload)
+    ? payload as Record<string, unknown>
+    : {};
   if (!response.ok) {
     const detail = typeof result.detail === "string" ? result.detail : "Dataset storage request failed.";
     throw new Error(detail);
   }
+  if (!Object.keys(result).length) throw new Error("Dataset storage service returned an invalid response.");
   return result;
 }
 
@@ -250,8 +287,8 @@ export default function DatasetStorageWorkbench() {
         throw new Error(incomingResult.error?.message || publishedResult.error?.message || "Storage listing failed.");
       }
       if (requestId !== refreshRequest.current) return;
-      setIncoming((incomingResult.data ?? []).filter(item => item.id !== null) as StorageObject[]);
-      setPublished((publishedResult.data ?? []).filter(item => item.id !== null) as StorageObject[]);
+      setIncoming(validateStorageObjects(incomingResult.data ?? [], "private intake"));
+      setPublished(validateStorageObjects(publishedResult.data ?? [], "published"));
     } catch (reason) {
       if (requestId === refreshRequest.current) {
         setIncoming([]);
@@ -317,7 +354,7 @@ export default function DatasetStorageWorkbench() {
         const path = `incoming/${datasetGroup}/${objectName}`;
         await tusUpload(file, path, session.access_token, setUploadProgress);
         uploaded += 1;
-        await postStorageApi("/api/v1/dataset-storage/register", {
+        const registration = await postStorageApi("/api/v1/dataset-storage/register", {
           group: datasetGroup,
           filename,
           object_path: path,
@@ -325,6 +362,10 @@ export default function DatasetStorageWorkbench() {
           media_type: file.type || "application/octet-stream",
           file_size_bytes: file.size,
         });
+        if (typeof registration.dataset_id !== "string" || !registration.dataset_id.trim() ||
+            registration.status !== "review_required") {
+          throw new Error("The uploaded object was not confirmed in the dataset register. Keep the intake object private and reconcile its metadata before publishing.");
+        }
         setUploadProgress(0);
       }
       setNotice(`${uploaded} file${uploaded === 1 ? "" : "s"} uploaded to the private intake area. Uploading does not approve the data for analysis.`);
@@ -350,9 +391,11 @@ export default function DatasetStorageWorkbench() {
     setNotice("");
     try {
       const result = await postStorageApi("/api/v1/dataset-storage/import-repository", {});
-      const uploadedCount = Number(result.uploaded_count ?? 0);
-      const existingCount = Number(result.already_present_count ?? 0);
-      const failedCount = Number(result.failed_count ?? 0);
+      const counts = [result.uploaded_count, result.already_present_count, result.failed_count];
+      if (!counts.every(value => Number.isSafeInteger(value) && (value as number) >= 0)) {
+        throw new Error("Repository import returned invalid file counts. Refresh storage and inspect the intake records.");
+      }
+      const [uploadedCount, existingCount, failedCount] = counts as number[];
       setNotice(
         `Repository import finished: ${uploadedCount} uploaded, ${existingCount} already present, ${failedCount} failed. All imported files remain private and await review.`
       );
@@ -381,7 +424,10 @@ export default function DatasetStorageWorkbench() {
           source_path: source,
           destination_path: destination,
         });
-        const registryNote = result.registry_updated === true
+        if (result.published !== true || typeof result.registry_updated !== "boolean") {
+          throw new Error("The publication request returned an unconfirmed registry state.");
+        }
+        const registryNote = result.registry_updated
           ? " Registry updated; scientific review remains pending."
           : " No registry row existed for this older object.";
         setNotice(`Object moved to the read-only published area.${registryNote} Publication is not scientific approval.`);
@@ -416,8 +462,11 @@ export default function DatasetStorageWorkbench() {
       if (removeError) throw new Error(`Could not delete ${object.name}: ${removeError.message}`);
       try {
         const result = await postStorageApi("/api/v1/dataset-storage/delete", { object_path: path });
+        if (result.deleted !== true || typeof result.registry_updated !== "boolean") {
+          throw new Error("The deletion request returned an unconfirmed registry state.");
+        }
         setNotice(
-          result.registry_updated === true
+          result.registry_updated
             ? "Private intake object and registry record deleted."
             : "Private intake object deleted. No registry record existed for this object."
         );

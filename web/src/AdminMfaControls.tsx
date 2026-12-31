@@ -26,8 +26,10 @@ function validateAdminMfaStatus(value: unknown): AdminMfaStatus {
   const payload = value as Record<string, unknown>;
   if (typeof payload.ready !== "boolean" || !["aal1", "aal2"].includes(String(payload.aal)) ||
     typeof payload.has_verified_factor !== "boolean" || !Array.isArray(payload.verified_factor_types) ||
-    !payload.verified_factor_types.every(item => typeof item === "string" && item.trim()) ||
-    !Number.isInteger(payload.factor_count) || (payload.factor_count as number) < 0 ||
+    !payload.verified_factor_types.every(item => typeof item === "string" && ["totp", "phone"].includes(item)) ||
+    new Set(payload.verified_factor_types as string[]).size !== payload.verified_factor_types.length ||
+    !Number.isSafeInteger(payload.factor_count) || (payload.factor_count as number) < 0 ||
+    (payload.factor_count as number) !== payload.verified_factor_types.length ||
     (payload.next_step !== null && typeof payload.next_step !== "string") ||
     (payload.unverified_factors !== undefined && !Array.isArray(payload.unverified_factors))) {
     throw new Error("MFA status fields failed validation.");
@@ -36,12 +38,19 @@ function validateAdminMfaStatus(value: unknown): AdminMfaStatus {
   for (const [index, item] of factors.entries()) {
     if (typeof item !== "object" || item === null || Array.isArray(item)) throw new Error("MFA unverified factor " + (index + 1) + " is invalid.");
     const factor = item as Record<string, unknown>;
-    if (typeof factor.id !== "string" || !factor.id.trim() || typeof factor.factor_type !== "string" || !factor.factor_type.trim() ||
+    if (typeof factor.id !== "string" || !factor.id.trim() ||
+      typeof factor.factor_type !== "string" || !["totp", "phone"].includes(factor.factor_type) ||
       (factor.friendly_name !== null && typeof factor.friendly_name !== "string")) {
       throw new Error("MFA unverified factor " + (index + 1) + " has incomplete metadata.");
     }
   }
-  if (payload.ready && (payload.aal !== "aal2" || payload.has_verified_factor !== true)) throw new Error("MFA readiness does not match the verified administrator session.");
+  if (payload.ready !== (payload.aal === "aal2" && payload.has_verified_factor) ||
+      payload.has_verified_factor !== (payload.factor_count as number > 0)) {
+    throw new Error("MFA readiness does not match the verified administrator session.");
+  }
+  if (new Set(factors.map(item => (item as Record<string, unknown>).id)).size !== factors.length) {
+    throw new Error("MFA status returned duplicate unverified factor identifiers.");
+  }
   return payload as unknown as AdminMfaStatus;
 }
 function errorMessage(reason: unknown, fallback: string): string {

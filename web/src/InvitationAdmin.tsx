@@ -42,7 +42,8 @@ function validateInvitationPage(value: unknown): InvitationPage {
       typeof row.invitation_id !== "string" || !row.invitation_id.trim() ||
       typeof row.email !== "string" || !row.email.includes("@") ||
       !Array.isArray(row.assigned_roles) || !row.assigned_roles.every((role: unknown) => typeof role === "string" && role.trim()) ||
-      typeof row.status !== "string" || !row.status.trim() ||
+      typeof row.status !== "string" || !["pending", "accepted", "revoked", "expired"].includes(row.status) ||
+      !row.assigned_roles.every((role: string) => ["artifact_reviewer", "artifact_approver"].includes(role)) ||
       typeof row.created_by !== "string" || !row.created_by.trim() ||
       typeof row.created_at !== "string" || Number.isNaN(Date.parse(row.created_at)) ||
       typeof row.expires_at !== "string" || Number.isNaN(Date.parse(row.expires_at)) ||
@@ -50,7 +51,7 @@ function validateInvitationPage(value: unknown): InvitationPage {
       !(row.accepted_by === null || typeof row.accepted_by === "string") ||
       !(row.revoked_by === null || typeof row.revoked_by === "string") ||
       !(row.revoke_reason === null || typeof row.revoke_reason === "string") ||
-      !Number.isSafeInteger(row.resend_count) || (row.resend_count as number) < 0 ||
+      !Number.isSafeInteger(row.resend_count) || (row.resend_count as number) < 0 || (row.resend_count as number) > 5 ||
       !Number.isSafeInteger(row.version) || (row.version as number) < 1
     ) throw new Error(`Invitation record ${index + 1} has invalid identity, status or audit fields.`);
     return row as unknown as Invitation;
@@ -58,10 +59,46 @@ function validateInvitationPage(value: unknown): InvitationPage {
   if (new Set(invitations.map(row => row.invitation_id)).size !== invitations.length) {
     throw new Error("Invitation service returned duplicate invitation identifiers.");
   }
-  if (payload.has_more && (typeof payload.next_before_created_at !== "string" || Number.isNaN(Date.parse(payload.next_before_created_at)))) {
-    throw new Error("Invitation pagination cursor is missing or invalid.");
+  if (payload.has_more && (
+    typeof payload.next_before_created_at !== "string" ||
+    Number.isNaN(Date.parse(payload.next_before_created_at)) ||
+    !invitations.length ||
+    Date.parse(payload.next_before_created_at) !== Date.parse(invitations[invitations.length - 1].created_at)
+  )) {
+    throw new Error("Invitation pagination cursor is missing or does not match the last invitation.");
+  }
+  if (!payload.has_more && payload.next_before_created_at !== null) {
+    throw new Error("Invitation service returned a cursor without another page.");
+  }
+  for (let index = 1; index < invitations.length; index += 1) {
+    if (Date.parse(invitations[index - 1].created_at) < Date.parse(invitations[index].created_at)) {
+      throw new Error("Invitation service returned records outside newest-first order.");
+    }
   }
   return { invitations, has_more: payload.has_more, next_before_created_at: payload.next_before_created_at as string | null };
+}
+
+function validateInvitationMutation(value: unknown, requireToken: boolean): { token?: string; disclosure?: string } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Invitation service returned an invalid mutation response.");
+  }
+  const payload = value as Record<string, unknown>;
+  const invitation = payload.invitation;
+  if (typeof invitation !== "object" || invitation === null || Array.isArray(invitation) ||
+      typeof (invitation as Record<string, unknown>).invitation_id !== "string" ||
+      !(invitation as Record<string, unknown>).invitation_id) {
+    throw new Error("Invitation service did not confirm the invitation record.");
+  }
+  if (requireToken && (typeof payload.invitation_token !== "string" || !payload.invitation_token.trim())) {
+    throw new Error("Invitation was updated but the one-time token was not returned. Refresh the invitation list and reconcile the record before issuing another invitation.");
+  }
+  if (payload.token_disclosure !== undefined && typeof payload.token_disclosure !== "string") {
+    throw new Error("Invitation service returned invalid token disclosure text.");
+  }
+  return {
+    token: typeof payload.invitation_token === "string" ? payload.invitation_token : undefined,
+    disclosure: typeof payload.token_disclosure === "string" ? payload.token_disclosure : undefined,
+  };
 }
 
 async function responseError(response: Response, fallback: string): Promise<Error> {
@@ -155,10 +192,9 @@ export default function InvitationAdmin() {
         body: JSON.stringify({ email: email.trim(), roles, expires_in_hours: expiry }),
       });
       if (!response.ok) throw await responseError(response, "Unable to create invitation.");
-      const payload = await response.json();
-      if (typeof payload.invitation_token !== "string" || !payload.invitation_token) throw new Error("Invitation was created but the one-time token was not returned. Refresh the invitation list and contact an administrator before issuing another invitation.");
-      setOneTimeToken(window.location.origin + "/account/accept-invitation?invitation_token=" + encodeURIComponent(payload.invitation_token));
-      setTokenMessage(payload.token_disclosure ?? "Copy this token now. The token is shown once.");
+      const payload = validateInvitationMutation(await response.json(), true);
+      setOneTimeToken(window.location.origin + "/account/accept-invitation?invitation_token=" + encodeURIComponent(payload.token as string));
+      setTokenMessage(payload.disclosure ?? "Copy this token now. The token is shown once.");
       setEmail("");
       setNotice("Invitation created. Copy the secure link and send it to the invited person.");
       setCursor(null);
@@ -192,11 +228,10 @@ export default function InvitationAdmin() {
         body: JSON.stringify(action === "revoke" ? { reason } : { expires_in_hours: resendExpiry[invitation.invitation_id] ?? 72 }),
       });
       if (!response.ok) throw await responseError(response, action === "revoke" ? "Unable to revoke invitation." : "Unable to replace invitation token.");
-      const payload = await response.json();
+      const payload = validateInvitationMutation(await response.json(), action === "resend");
       if (action === "resend") {
-        if (typeof payload.invitation_token !== "string" || !payload.invitation_token) throw new Error("Replacement token was not returned. Refresh the invitation list and contact an administrator.");
-        setOneTimeToken(window.location.origin + "/account/accept-invitation?invitation_token=" + encodeURIComponent(payload.invitation_token));
-        setTokenMessage(payload.token_disclosure ?? "The replacement link is shown once. The previous token is invalid.");
+        setOneTimeToken(window.location.origin + "/account/accept-invitation?invitation_token=" + encodeURIComponent(payload.token as string));
+        setTokenMessage(payload.disclosure ?? "The replacement link is shown once. The previous token is invalid.");
         setNotice("Invitation link replaced. Send the new link and discard any previous link.");
       } else {
         setNotice("Invitation revoked.");
@@ -245,7 +280,7 @@ export default function InvitationAdmin() {
         <label><input type="checkbox" checked={roles.includes("artifact_approver")} onChange={event => setRoles(current => event.target.checked ? [...current.filter(role => role !== "artifact_approver"), "artifact_approver"] : current.filter(role => role !== "artifact_approver"))}/> Artifact approver</label>
       </fieldset>
       <label>Invitation validity<select value={expiry} onChange={event => setExpiry(Number(event.target.value))}><option value={24}>24 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option><option value={120}>5 days</option><option value={168}>7 days</option></select></label>
-      <button type="submit" disabled={creating || !email.trim() || roles.length === 0}>{creating ? "Creating…" : "Create invitation"}</button>
+      <button type="submit" disabled={creating || busy || Boolean(actionId) || !email.trim() || roles.length === 0}>{creating ? "Creating…" : "Create invitation"}</button>
     </form>
     <div className="invitation-list-heading"><div><h2>Issued invitations</h2><p>Newest invitations appear first. Expired invitations are updated by the API when the list loads.</p></div><span>{page.invitations.length} records</span></div>
     {busy && <p role="status" aria-live="polite">Loading invitations…</p>}
