@@ -16,13 +16,13 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
+    container:
+      image: rocker/geospatial:4.4.3
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: r-lib/actions/setup-r@v2
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          packages: any::sf, any::jsonlite
+      - name: Check spatial R dependencies
+        run: Rscript -e 'stopifnot(requireNamespace("sf"), requireNamespace("jsonlite"))'
       - name: Acquire packaged NSO COD-AB v02 geometry and compare
         run: Rscript scripts/compare_cod_ab_v02_blantyre.R
       - name: Upload v02 comparison report
