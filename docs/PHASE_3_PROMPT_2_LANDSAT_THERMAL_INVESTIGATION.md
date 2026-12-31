@@ -21,7 +21,7 @@ Their recorded post-QA union coverage is 0.137817% of the frozen analysis grid; 
 
 ## Catalogue investigation
 
-The workflow queries the USGS LandsatLook STAC API, collection `landsat-c2l2-st` (the dedicated surface-temperature collection, not the separate `landsat-c2l2-sr` surface-reflectance collection), for intersecting Landsat 8/9 items from 2018-01-01 through 2026-12-31. It retains L2SP products with scene cloud cover at or below 80%, intersects the actual preserved Blantyre city polygon, and records item IDs, dates, platforms, WRS path/row, cloud cover and required asset links.
+The workflow queries Microsoft's Planetary Computer STAC mirror, collection `landsat-c2-l2`, for the USGS Landsat Collection 2 source. The USGS catalogue exposes separate `landsat-c2l2-st` (surface temperature) and `landsat-c2l2-sr` (surface reflectance) collections. The Planetary Computer collection combines these source records and exposes the thermal COG assets needed for pixel inspection. for intersecting Landsat 8/9 items from 2018-01-01 through 2026-12-31. It retains L2SP products with scene cloud cover at or below 80%, intersects the actual preserved Blantyre city polygon, and records item IDs, dates, platforms, WRS path/row, cloud cover and required asset links.
 
 The inventory includes all eligible catalogue results returned for the AOI bounding box. For pixel-level source inspection, up to two lowest-cloud scenes per calendar month are sampled, capped at 48. This stratification avoids selecting only a handful of globally clearest dates. It is a diagnostic sample, not a claim that every available scene was inspected.
 
@@ -29,7 +29,7 @@ The inventory includes all eligible catalogue results returned for the AOI bound
 
 For each sampled scene, the script reads the ST_B10, QA_PIXEL, QA_RADSAT and ST_QA assets using native COG windows. The AOI mask is rasterized on the native scene grid with pixel-centre inclusion. The report records native grid metadata, AOI pixel count, raw ST valid pixels, QA-valid pixels and valid fractions.
 
-The initial conservative QA exclusion removes QA_PIXEL bits 0-5 (fill, dilated cloud, cirrus, cloud, cloud shadow and snow) and Landsat 8/9 QA_RADSAT bit 9 (Band 10 saturation). ST_QA fill value -9999 is excluded; zero is retained as a valid uncertainty value; uncertainty values are retained for later threshold sensitivity analysis. Water is not excluded at this stage because water exclusion is an analytical choice to document separately, not an automatic cloud-quality rule.
+Planetary Computer is used as the COG distribution mirror for native pixel reads; USGS remains the authoritative source and citation. The initial conservative QA exclusion removes QA_PIXEL bits 0-5 (fill, dilated cloud, cirrus, cloud, cloud shadow and snow) and Landsat 8/9 QA_RADSAT bit 9 (Band 10 saturation). ST_QA fill value -9999 is excluded; zero is retained as a valid uncertainty value; uncertainty values are retained for later threshold sensitivity analysis. Water is not excluded at this stage because water exclusion is an analytical choice to document separately, not an automatic cloud-quality rule.
 
 ST_B10 is converted from digital number to Kelvin using USGS scaling: DN × 0.00341802 + 149.0. Preserve native source values and metadata. Do not interpret this surface temperature as air temperature or personal exposure.
 
@@ -57,3 +57,10 @@ USGS specifies the Collection 2 Level-2 ST scale as DN × 0.00341802 + 149.0 K. 
 ## Acceptance
 
 Prompt 2 is accepted only when the workflow records a complete STAC inventory, native source asset inspection and an explicit decision about whether L2SP supports Blantyre analysis. If no sufficient coverage is found, retain a documented hold and identify what additional thermal evidence or alternative method is needed. A failed acquisition must not be represented as a completed data package.
+
+
+## Catalogue and mirror distinction
+
+The USGS LandsatLook API is the authoritative source catalogue. The separate surface-temperature collection is `landsat-c2l2-st`; `landsat-c2l2-sr` is surface reflectance. The initial USGS ST collection query identified 517 catalogue items in the Blantyre bounding box and 286 L2SP Landsat 8/9 items intersecting the city geometry with scene cloud cover at or below 80%. Direct Rasterio access to the USGS item asset links failed because the returned URLs were not recognized as readable COGs in the hosted inspection environment.
+
+The workflow therefore uses the Microsoft Planetary Computer `landsat-c2-l2` mirror for the COG byte-range reads while retaining the USGS dataset DOI, product definitions and QA documentation as the authoritative source lineage. Scene IDs and acquisition metadata must be reconciled across the two catalogues. This is a distribution-path workaround, not a change in the underlying data provider.
