@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 120
     # Keep the full native-scene coverage diagnostic bounded and retain QA sidecars.
     env:
-      LANDSAT_STAC_COLLECTION: landsat-c2l2-st
+      LANDSAT_STAC_COLLECTION: landsat-c2-l2
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
