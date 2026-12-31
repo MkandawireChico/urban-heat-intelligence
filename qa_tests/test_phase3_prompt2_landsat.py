@@ -1,5 +1,5 @@
 from scripts.investigate_landsat_thermal_sources import (
-    QA_PIXEL_EXCLUDE_BITS, QA_RADSAT_B10_BIT, select_inspection_sample, valid_stqa_mask
+    COLLECTION, QA_PIXEL_EXCLUDE_BITS, QA_RADSAT_B10_BIT, select_inspection_sample, valid_stqa_mask
 )
 
 
@@ -29,3 +29,7 @@ def test_st_qa_zero_is_valid_and_only_fill_is_excluded():
     import numpy as np
     values = np.array([-9999, 0, 1, 250], dtype=np.int16)
     assert valid_stqa_mask(values).tolist() == [False, True, True, True]
+
+
+def test_catalogue_targets_surface_temperature_collection():
+    assert COLLECTION == "landsat-c2l2-st"
