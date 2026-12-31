@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -144,3 +145,26 @@ def test_registry_definitions_are_conservative_and_ndvi_comparison_is_blocked(
     comparison = result["comparisons"][0]
     assert comparison["compatibility"] == "not_comparable"
     assert any("approved" in blocker.lower() for blocker in comparison["blockers"])
+
+def test_readiness_source_report_checksums_reference_tracked_inputs() -> None:
+    report = assess_indicator_analytical_readiness(
+        profile_path=ROOT / "data/processed/indicators/indicator_profile.json",
+        review_path=ROOT / "data/processed/indicators/indicator_review_report.json",
+        integrated_csv=ROOT / "data/processed/blantyre_26_area_integrated_dataset.csv",
+        boundary_path=ROOT / "data/boundaries/processed/blantyre_wards_2018.geojson",
+    )
+    source_paths = {
+        "worldpop": ROOT / "data/processed/worldpop_2024_planning_areas.json",
+        "ndvi_sep": ROOT / "data/processed/sentinel2/ndvi_20250904.tif.json",
+        "ndvi_oct": ROOT / "data/processed/sentinel2/ndvi_20251016.tif.json",
+        "worldcover": ROOT / "data/processed/worldcover/worldcover_2021_planning_areas.json",
+        "osm": ROOT / "data/processed/osm/blantyre_osm_area_indicators.json",
+    }
+    expected = {
+        name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for name, path in source_paths.items()
+    }
+
+    assert all(path.is_file() for path in source_paths.values())
+    assert report["provenance"]["source_report_sha256"] == expected
+

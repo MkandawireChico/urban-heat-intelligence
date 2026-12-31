@@ -332,7 +332,7 @@ def assess_indicator_analytical_readiness(
         "worldpop": Path("data/processed/worldpop_2024_planning_areas.json"),
         "ndvi_sep": Path("data/processed/sentinel2/ndvi_20250904.tif.json"),
         "ndvi_oct": Path("data/processed/sentinel2/ndvi_20251016.tif.json"),
-        "worldcover": Path("data/processed/worldcover/worldcover_2021_planning_areas.csv"),
+        "worldcover": Path("data/processed/worldcover/worldcover_2021_planning_areas.json"),
         "osm": Path("data/processed/osm/blantyre_osm_area_indicators.json"),
     }
     return {
