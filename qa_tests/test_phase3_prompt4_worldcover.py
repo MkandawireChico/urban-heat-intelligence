@@ -15,7 +15,7 @@ def test_worldcover_class_values_remain_categorical(tmp_path):
     expected = np.array([[10, 20], [40, 50]], dtype=np.uint8)
     with rasterio.open(path, "w", driver="GTiff", width=2, height=2, count=1,
         dtype="uint8", crs="EPSG:4326",
-        transform=from_origin(35, -15, 1 / 3600, 1 / 3600), nodata=0) as dataset:
+        transform=from_origin(35, -15, 1 / 12000, 1 / 12000), nodata=0) as dataset:
         dataset.write(expected, 1)
     with rasterio.open(path) as dataset:
         assert dataset.dtypes == ("uint8",)
