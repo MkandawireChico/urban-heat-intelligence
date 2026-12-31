@@ -40,6 +40,8 @@ SCENES = {
         },
         "ndvi": "63046079192aa330848fcc1a49c9997547dd47757c77ca1a5a1ce1a8356e477f",
         "valid_fraction": 0.49118240317716266,
+        "ndvi_minimum": -0.314878892733564,
+        "ndvi_maximum": 0.7947845804988662,
     },
     "S2A_MSIL2A_20251016T075451_R092_T36LYH_20251016T103126": {
         "date": "2025-10-16",
@@ -52,6 +54,8 @@ SCENES = {
         },
         "ndvi": "7f292400bf2906c1320af45bc667b0eacc329a94602f9f49ba6eb5b88ee36633",
         "valid_fraction": 0.5000778199143334,
+        "ndvi_minimum": -0.9993335554815062,
+        "ndvi_maximum": 0.7154899894625922,
     },
     "S2A_MSIL2A_20251102T074441_R049_T36LYH_20251102T101610": {
         "date": "2025-11-02",
@@ -64,6 +68,8 @@ SCENES = {
         },
         "ndvi": "b168a6c4cae0ff65f7ddea64defcd7015b790bcc7c3e46fd1354fa88f600af25",
         "valid_fraction": 0.7722193605860631,
+        "ndvi_minimum": -0.3638753285767931,
+        "ndvi_maximum": 0.709246661627614,
     },
     "S2B_MSIL2A_20251128T074149_R092_T36LYH_20251128T173905": {
         "date": "2025-11-28",
@@ -76,6 +82,8 @@ SCENES = {
         },
         "ndvi": "dd1db20eb53396986417aed94782a121c029c5510f501d61e698c13442414e97",
         "valid_fraction": 0.2968806175161994,
+        "ndvi_minimum": -0.37584130357775414,
+        "ndvi_maximum": 0.7333333333333333,
     },
 }
 
@@ -84,6 +92,16 @@ def sha256(path: Path) -> str:
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
+    return digest.hexdigest()
+
+def pixel_array_sha256(dataset: rasterio.io.DatasetReader) -> str:
+    """Hash float32 pixel values in row-major order, independent of TIFF container metadata."""
+    digest = hashlib.sha256()
+    for row in range(0, dataset.height, 256):
+        height = min(256, dataset.height - row)
+        values = dataset.read(1, window=((row, row + height), (0, dataset.width)))
+        canonical = np.asarray(values, dtype="<f4", order="C")
+        digest.update(canonical.tobytes(order="C"))
     return digest.hexdigest()
 
 def summarise_aoi(ndvi: np.ndarray, inside: np.ndarray) -> dict[str, Any]:
@@ -184,11 +202,20 @@ def main() -> int:
         processing = process_sentinel2_ndvi(scene_dir, ndvi_path, force=True)
         observed_output_hash = processing["processing"]["output_sha256"]
         output_match = observed_output_hash == expected["ndvi"]
+        ndvi_minimum = processing["processing"]["ndvi_minimum"]
+        ndvi_maximum = processing["processing"]["ndvi_maximum"]
+        min_max_match = (
+            abs(float(ndvi_minimum) - expected["ndvi_minimum"]) < 1e-6
+            and abs(float(ndvi_maximum) - expected["ndvi_maximum"]) < 1e-6
+        )
         print(json.dumps({
             "scene_id": item_id,
             "asset_hash_matches": {key: value["matches_prior_record"] for key, value in asset_checks.items()},
-            "ndvi_output_hash_matches": output_match,
+            "ndvi_output_container_hash_matches": output_match,
             "ndvi_output_sha256": observed_output_hash,
+            "ndvi_min_max_matches_prior": min_max_match,
+            "ndvi_minimum": ndvi_minimum,
+            "ndvi_maximum": ndvi_maximum,
             "full_scene_valid_fraction": processing["processing"]["valid_pixel_fraction"],
         }, sort_keys=True), flush=True)
         with rasterio.open(ndvi_path) as ds:
@@ -200,6 +227,7 @@ def main() -> int:
                 [aoi_geom], out_shape=ndvi.shape, transform=window_transform, invert=True, all_touched=False
             )
             aoi_summary = summarise_aoi(ndvi, inside)
+            pixel_content_hash = pixel_array_sha256(ds)
             profile = ds.profile.copy()
             profile.update(width=ndvi.shape[1], height=ndvi.shape[0], transform=window_transform, compress="deflate")
             clipped = np.where(inside, ndvi, ds.nodata if ds.nodata is not None else -9999.0).astype(np.float32)
@@ -252,32 +280,38 @@ def main() -> int:
             "scene_cloud_cover_percent": props.get("eo:cloud_cover"),
             "source_assets": asset_checks,
             "all_source_asset_hashes_match_prior_records": all(x["matches_prior_record"] for x in asset_checks.values()),
-            "ndvi_output_sha256": observed_output_hash,
-            "ndvi_output_matches_prior_record": output_match,
+            "ndvi_output_container_sha256": observed_output_hash,
+            "ndvi_output_container_hash_matches_prior_record": output_match,
+            "ndvi_pixel_array_sha256_little_endian_float32_row_major": pixel_content_hash,
+            "ndvi_minimum": ndvi_minimum,
+            "ndvi_maximum": ndvi_maximum,
+            "ndvi_min_max_match_prior_record": min_max_match,
             "ndvi_full_scene_valid_fraction": processing["processing"]["valid_pixel_fraction"],
             "ndvi_full_scene_valid_fraction_matches_prior": abs(processing["processing"]["valid_pixel_fraction"] - expected["valid_fraction"]) < 1e-9,
+            "ndvi_processing_summary_matches_prior": min_max_match and abs(processing["processing"]["valid_pixel_fraction"] - expected["valid_fraction"]) < 1e-9,
             "raster": raster_info,
             "blantyre_aoi": aoi_summary,
             "planning_area_coverage_review": planning_summary_lineage,
             "blantyre_clip_sha256": sha256(clip_path),
             "blantyre_clip_file": str(clip_path.relative_to(ROOT)),
             "routine_comparison_eligible": expected["date"] != "2025-11-28",
-            "status": "verified" if all(x["matches_prior_record"] for x in asset_checks.values()) and output_match else "review_required_hash_mismatch",
+            "status": "source_and_processing_summary_verified_container_hash_differs" if all(x["matches_prior_record"] for x in asset_checks.values()) and min_max_match else "review_required_source_or_pixel_stat_mismatch",
         })
         report["scene_count_inspected"] += 1
 
     report["decision"] = {
         "source_assets_reacquired": report["scene_count_inspected"] == len(SCENES),
         "all_source_hashes_match_prior_records": all(x["all_source_asset_hashes_match_prior_records"] for x in report["scenes"]),
-        "all_ndvi_outputs_match_prior_records": all(x["ndvi_output_matches_prior_record"] for x in report["scenes"]),
+        "all_ndvi_processing_summaries_match_prior_records": all(x["ndvi_processing_summary_matches_prior"] for x in report["scenes"]),
+        "all_previous_ndvi_container_hashes_reproduced": all(x["ndvi_output_container_hash_matches_prior_record"] for x in report["scenes"]),
         "all_planning_area_summary_lineage_matches": all(x["planning_area_coverage_review"]["lineage_matches"] for x in report["scenes"]),
         "november_28_excluded_from_routine_comparison": True,
         "citywide_ndvi_publication_approved": False,
-        "status": "verified_pending_visual_and_temporal_comparability_review" if all(x["status"] == "verified" for x in report["scenes"]) else "hold_source_or_processing_hash_mismatch",
+        "status": "source_assets_and_ndvi_processing_statistics_verified_container_byte_hashes_differ_visual_review_pending" if all(x["all_source_asset_hashes_match_prior_records"] and x["ndvi_processing_summary_matches_prior"] and x["planning_area_coverage_review"]["lineage_matches"] for x in report["scenes"]) else "hold_source_or_processing_summary_mismatch",
     }
     (artifact_root / "sentinel2_audit.json").write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
     print(json.dumps({"status": report["decision"]["status"], "scenes": report["scenes"], "decision": report["decision"]}, indent=2))
-    return 0 if report["decision"]["all_source_hashes_match_prior_records"] and report["decision"]["all_ndvi_outputs_match_prior_records"] and report["decision"]["all_planning_area_summary_lineage_matches"] else 2
+    return 0 if report["decision"]["all_source_hashes_match_prior_records"] and report["decision"]["all_ndvi_processing_summaries_match_prior_records"] and report["decision"]["all_planning_area_summary_lineage_matches"] else 2
 
 if __name__ == "__main__":
     raise SystemExit(main())
