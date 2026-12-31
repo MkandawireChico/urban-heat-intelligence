@@ -7,7 +7,7 @@
   "catalogue": {
     "provider": "USGS LandsatLook STAC",
     "endpoint": "https://landsatlook.usgs.gov/stac-server",
-    "collection": "landsat-c2l2-sr",
+    "collection": "landsat-c2l2-st",
     "product": "Landsat 8/9 Collection 2 Level-2 Surface Temperature (L2SP)",
     "date_range": ["2018-01-01", "2026-12-31"],
     "maximum_scene_cloud_percent": 80,
