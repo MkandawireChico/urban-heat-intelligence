@@ -184,6 +184,13 @@ def main() -> int:
         processing = process_sentinel2_ndvi(scene_dir, ndvi_path, force=True)
         observed_output_hash = processing["processing"]["output_sha256"]
         output_match = observed_output_hash == expected["ndvi"]
+        print(json.dumps({
+            "scene_id": item_id,
+            "asset_hash_matches": {key: value["matches_prior_record"] for key, value in asset_checks.items()},
+            "ndvi_output_hash_matches": output_match,
+            "ndvi_output_sha256": observed_output_hash,
+            "full_scene_valid_fraction": processing["processing"]["valid_pixel_fraction"],
+        }, sort_keys=True), flush=True)
         with rasterio.open(ndvi_path) as ds:
             aoi_geom = transform_geom("EPSG:4326", ds.crs, geometry)
             window = rasterio.features.geometry_window(ds, [aoi_geom])
@@ -196,7 +203,8 @@ def main() -> int:
             profile = ds.profile.copy()
             profile.update(width=ndvi.shape[1], height=ndvi.shape[0], transform=window_transform, compress="deflate")
             clipped = np.where(inside, ndvi, ds.nodata if ds.nodata is not None else -9999.0).astype(np.float32)
-            clip_path = out_dir / "ndvi_blantyre_window.tif"
+            clip_path = artifact_root / "ndvi" / expected["date"] / "ndvi_blantyre_window.tif"
+            clip_path.parent.mkdir(parents=True, exist_ok=True)
             with rasterio.open(clip_path, "w", **profile) as dst:
                 dst.write(clipped, 1)
             raster_info = {
