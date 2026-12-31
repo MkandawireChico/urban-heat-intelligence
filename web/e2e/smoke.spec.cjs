@@ -856,3 +856,63 @@ test("administrator audit log rejects malformed event records before rendering",
   await expect(page.getByText("test_action")).toHaveCount(0);
   await expect(page.getByText("Page integrity")).toBeVisible();
 });
+
+
+test("administrator invitations reject malformed records before rendering", async ({ page }) => {
+  const now = Math.floor(Date.now() / 1000);
+  const userId = "44444444-4444-4444-8444-444444444444";
+  const user = {
+    id: userId, aud: "authenticated", role: "authenticated",
+    email: "admin@example.test",
+    app_metadata: { provider: "email", providers: ["email"], heatadapt_roles: ["platform_admin"] },
+    user_metadata: {},
+    created_at: new Date(now * 1000).toISOString(),
+    updated_at: new Date(now * 1000).toISOString(),
+  };
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const accessToken = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
+    sub: userId, aud: "authenticated", role: "authenticated",
+    exp: now + 3600, iat: now, aal: "aal1",
+  })}.mock-signature`;
+  await page.addInitScript(session => {
+    window.sessionStorage.setItem("uhi-supabase-auth", JSON.stringify(session));
+  }, {
+    access_token: accessToken, token_type: "bearer", expires_in: 3600,
+    expires_at: now + 3600, refresh_token: "mock-refresh-token", user,
+  });
+  await page.route("**/auth/v1/user*", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify(user),
+  }));
+  await page.route("**/api/v1/admin/mfa/status", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      required: true, aal: "aal1", aal2_verified: false,
+      has_verified_factor: false, verified_factor_types: [], factor_count: 0,
+      unverified_factors: [], ready: false,
+      next_step: "Enroll and verify an MFA factor.",
+    }),
+  }));
+  await page.route("**/api/v1/admin/invitations**", route => {
+    if (route.request().method() !== "GET") return route.continue();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        invitations: [{
+          invitation_id: "invalid-id",
+          email: "reviewer@example.test",
+          assigned_roles: ["platform_admin"],
+          status: "unknown",
+        }],
+        has_more: false,
+        next_before_created_at: null,
+      }),
+    });
+  });
+
+  await page.goto("/admin/invitations");
+  await expect(page.getByRole("heading", { name: "Invitation management" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Invitation record 1 has invalid identity, status or audit fields.");
+  await expect(page.getByText("reviewer@example.test")).toHaveCount(0);
+});
