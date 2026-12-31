@@ -1,0 +1,244 @@
+"""Reacquire and independently verify the four recorded Sentinel-2 L2A NDVI scenes."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import planetary_computer
+import rasterio
+from pystac_client import Client
+from rasterio.mask import mask
+from rasterio.warp import transform_geom
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from heatadapt.sentinel2_download import download_sentinel2_scene_assets
+from heatadapt.sentinel2_processing import process_sentinel2_ndvi
+
+ROOT = Path(__file__).resolve().parents[1]
+BOUNDARY = ROOT / "data/boundaries/processed/blantyre_city_2018.geojson"
+BOUNDARY_META = ROOT / "data/boundaries/processed/blantyre_city_2018.geojson.json"
+STAC_ENDPOINT = "https://planetarycomputer.microsoft.com/api/stac/v1"
+COLLECTION = "sentinel-2-l2a"
+SCENES = {
+    "S2C_MSIL2A_20250904T073631_R092_T36LYH_20250904T124917": {
+        "date": "2025-09-04",
+        "cloud_cover_percent": 0.0,
+        "platform": "Sentinel-2C",
+        "assets": {
+            "B04": "78087ebc085831748d83b58059dd896799c882b9c1677c0f6ce6842b485f698c",
+            "B08": "89fc9380c851e92a625075d5e2a81c15d22d0ce27042b0297cf49bba04b4227d",
+            "SCL": "739cbf743e5bf8a812a070757b12128fb2135cb94cfa612cc69d554bba456fc3",
+        },
+        "ndvi": "63046079192aa330848fcc1a49c9997547dd47757c77ca1a5a1ce1a8356e477f",
+        "valid_fraction": 0.49118240317716266,
+    },
+    "S2A_MSIL2A_20251016T075451_R092_T36LYH_20251016T103126": {
+        "date": "2025-10-16",
+        "cloud_cover_percent": 0.007974,
+        "platform": "Sentinel-2A",
+        "assets": {
+            "B04": "1e98cc03842ca344d42a5b30c0de99c72ebc167e3f93e2f3fcfe6df31bfbbc2f",
+            "B08": "86e5e78c00e4ed8d5ef1637a6c58ee1dcd1241fc60f6b92c1db6dcbfa429dea1",
+            "SCL": "0a5794d33d248f4beb056b7589685032a11697bfa64e8cf3bf9235c79ad16f4c",
+        },
+        "ndvi": "7f292400bf2906c1320af45bc667b0eacc329a94602f9f49ba6eb5b88ee36633",
+        "valid_fraction": 0.5000778199143334,
+    },
+    "S2A_MSIL2A_20251102T074441_R049_T36LYH_20251102T101610": {
+        "date": "2025-11-02",
+        "cloud_cover_percent": 2.789971,
+        "platform": "Sentinel-2A",
+        "assets": {
+            "B04": "f89052a019c9e4d50ce8a5c00803c498706f8e630939ccb64e7550bd9ecb79ff",
+            "B08": "68a27ba4c6b37e661f29673d096bc08e6b56e0fa7c8c54f72bc1a9f0d50cc270",
+            "SCL": "cdae60495384677f80339243fa3cfafd7a0361117a42a7ca8f5cc7a253644558",
+        },
+        "ndvi": "b168a6c4cae0ff65f7ddea64defcd7015b790bcc7c3e46fd1354fa88f600af25",
+        "valid_fraction": 0.7722193605860631,
+    },
+    "S2B_MSIL2A_20251128T074149_R092_T36LYH_20251128T173905": {
+        "date": "2025-11-28",
+        "cloud_cover_percent": 29.646868,
+        "platform": "Sentinel-2B",
+        "assets": {
+            "B04": "4ece1b78a777843c2f9d02d7e3ed6726f61585f8325767134360865f5c2d0051",
+            "B08": "14c0c275c7bf7bd0ab5503d86ab7ca5f28be18df7b45de77dd97ddafe1eca893",
+            "SCL": "1326ef704346a50919eb862d8dce8c773ccf8f7f231f30c41b0d37142f496078",
+        },
+        "ndvi": "dd1db20eb53396986417aed94782a121c029c5510f501d61e698c13442414e97",
+        "valid_fraction": 0.2968806175161994,
+    },
+}
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+def summarise_aoi(ndvi: np.ndarray, inside: np.ndarray) -> dict[str, Any]:
+    if ndvi.shape != inside.shape:
+        raise ValueError("NDVI and AOI mask shapes differ")
+    total = int(inside.sum())
+    if total == 0:
+        raise ValueError("Boundary contains no pixel centres on this scene grid")
+    valid = inside & np.isfinite(ndvi) & (ndvi != -9999.0)
+    values = ndvi[valid].astype(np.float64)
+    return {
+        "aoi_pixel_centres": total,
+        "valid_aoi_pixels": int(valid.sum()),
+        "valid_aoi_fraction": float(valid.sum() / total),
+        "masked_aoi_pixels": int(total - valid.sum()),
+        "ndvi_minimum": float(values.min()) if values.size else None,
+        "ndvi_median": float(np.median(values)) if values.size else None,
+        "ndvi_mean": float(values.mean()) if values.size else None,
+        "ndvi_maximum": float(values.max()) if values.size else None,
+    }
+
+def main() -> int:
+    import rasterio.features
+
+    boundary_meta = json.loads(BOUNDARY_META.read_text(encoding="utf-8"))
+    boundary_hash = sha256(BOUNDARY)
+    expected_boundary_hash = boundary_meta.get("processing", {}).get("output_sha256")
+    if boundary_hash != expected_boundary_hash:
+        raise RuntimeError("Frozen provisional city boundary checksum mismatch")
+    boundary_doc = json.loads(BOUNDARY.read_text(encoding="utf-8"))
+    if len(boundary_doc.get("features", [])) != 1:
+        raise RuntimeError("Expected one dissolved city polygon")
+    geometry = boundary_doc["features"][0]["geometry"]
+
+    client = Client.open(STAC_ENDPOINT)
+    item_ids = list(SCENES)
+    found = list(client.search(collections=[COLLECTION], ids=item_ids).items())
+    by_id = {item.id: item for item in found}
+    missing = sorted(set(item_ids) - set(by_id))
+    if missing:
+        raise RuntimeError(f"STAC collection did not return exact scene IDs: {missing}")
+
+    artifact_root = ROOT / "artifacts/sentinel2"
+    raw_root = artifact_root / "source_assets"
+    output_root = artifact_root / "ndvi"
+    raw_root.mkdir(parents=True, exist_ok=True)
+    output_root.mkdir(parents=True, exist_ok=True)
+
+    report: dict[str, Any] = {
+        "record_type": "phase3_prompt3_sentinel2_native_asset_and_ndvi_audit",
+        "created_at_utc": datetime.now(UTC).isoformat(),
+        "source": {
+            "provider": "Copernicus Sentinel-2",
+            "collection": COLLECTION,
+            "catalogue": STAC_ENDPOINT,
+            "asset_distribution": "Microsoft Planetary Computer signed COG assets",
+            "attribution": "Contains modified Copernicus Sentinel data 2025",
+            "boundary_sha256": boundary_hash,
+            "boundary_status": boundary_meta.get("status"),
+            "licence_note": "Copernicus Sentinel data terms apply; attribution retained. Confirm current redistribution terms before public redistribution of source imagery.",
+        },
+        "scene_count_expected": len(SCENES),
+        "scene_count_inspected": 0,
+        "scenes": [],
+        "limitations": [
+            "The World Bank 2018 dissolved boundary is provisional and not confirmed as current legal or planning geography.",
+            "NDVI describes spectral vegetation greenness, not canopy, shade, cooling, LST, air temperature or personal heat exposure.",
+            "Full-scene valid fractions are not Blantyre AOI valid fractions.",
+            "The 2025-11-28 scene has 29.646868% scene cloud and is excluded from the routine comparison set.",
+            "The four dates do not alone establish a seasonal climatology or long-term trend.",
+        ],
+    }
+
+    for item_id, expected in SCENES.items():
+        item = by_id[item_id]
+        planetary_computer.sign_inplace(item)
+        props = item.properties
+        scene = {
+            "item_id": item.id,
+            "collection_id": COLLECTION,
+            "acquired_at": props.get("datetime"),
+            "cloud_cover_percent": props.get("eo:cloud_cover"),
+            "platform": props.get("platform"),
+            "epsg": props.get("proj:epsg"),
+            "ground_sample_distance_meters": None,
+            "assets": {key: item.assets[key].href for key in ("B04", "B08", "SCL")},
+        }
+        if any(key not in item.assets for key in ("B04", "B08", "SCL")):
+            raise RuntimeError(f"{item_id} is missing B04, B08 or SCL")
+        scene_dir = raw_root / item_id
+        acquisition = download_sentinel2_scene_assets(scene, raw_root, force=True, timeout_seconds=240)
+        asset_checks = {}
+        for key, expected_hash in expected["assets"].items():
+            observed = acquisition["assets"][key]["sha256"]
+            asset_checks[key] = {"expected_sha256": expected_hash, "observed_sha256": observed, "matches_prior_record": observed == expected_hash}
+        out_dir = output_root / expected["date"]
+        out_dir.mkdir(parents=True, exist_ok=True)
+        ndvi_path = out_dir / "ndvi.tif"
+        processing = process_sentinel2_ndvi(scene_dir, ndvi_path, force=True)
+        observed_output_hash = processing["processing"]["output_sha256"]
+        output_match = observed_output_hash == expected["ndvi"]
+        with rasterio.open(ndvi_path) as ds:
+            aoi_geom = transform_geom("EPSG:4326", ds.crs, geometry)
+            window = rasterio.features.geometry_window(ds, [aoi_geom])
+            window_transform = ds.window_transform(window)
+            ndvi = ds.read(1, window=window)
+            inside = rasterio.features.geometry_mask(
+                [aoi_geom], out_shape=ndvi.shape, transform=window_transform, invert=True, all_touched=False
+            )
+            aoi_summary = summarise_aoi(ndvi, inside)
+            profile = ds.profile.copy()
+            profile.update(width=ndvi.shape[1], height=ndvi.shape[0], transform=window_transform, compress="deflate", tiled=False)
+            clipped = np.where(inside, ndvi, ds.nodata if ds.nodata is not None else -9999.0).astype(np.float32)
+            clip_path = out_dir / "ndvi_blantyre_window.tif"
+            with rasterio.open(clip_path, "w", **profile) as dst:
+                dst.write(clipped, 1)
+            raster_info = {
+                "crs": ds.crs.to_string(),
+                "width": ds.width,
+                "height": ds.height,
+                "pixel_size": [ds.transform.a, ds.transform.e],
+                "bounds": [ds.bounds.left, ds.bounds.bottom, ds.bounds.right, ds.bounds.top],
+                "nodata": ds.nodata,
+                "dtype": ds.dtypes[0],
+                "aoi_window": [int(window.col_off), int(window.row_off), int(window.width), int(window.height)],
+            }
+        report["scenes"].append({
+            "item_id": item_id,
+            "date": expected["date"],
+            "platform": props.get("platform"),
+            "acquired_at": props.get("datetime"),
+            "scene_cloud_cover_percent": props.get("eo:cloud_cover"),
+            "source_assets": asset_checks,
+            "all_source_asset_hashes_match_prior_records": all(x["matches_prior_record"] for x in asset_checks.values()),
+            "ndvi_output_sha256": observed_output_hash,
+            "ndvi_output_matches_prior_record": output_match,
+            "ndvi_full_scene_valid_fraction": processing["processing"]["valid_pixel_fraction"],
+            "ndvi_full_scene_valid_fraction_matches_prior": abs(processing["processing"]["valid_pixel_fraction"] - expected["valid_fraction"]) < 1e-9,
+            "raster": raster_info,
+            "blantyre_aoi": aoi_summary,
+            "blantyre_clip_sha256": sha256(clip_path),
+            "blantyre_clip_file": str(clip_path.relative_to(ROOT)),
+            "routine_comparison_eligible": expected["date"] != "2025-11-28",
+            "status": "verified" if all(x["matches_prior_record"] for x in asset_checks.values()) and output_match else "review_required_hash_mismatch",
+        })
+        report["scene_count_inspected"] += 1
+
+    report["decision"] = {
+        "source_assets_reacquired": report["scene_count_inspected"] == len(SCENES),
+        "all_source_hashes_match_prior_records": all(x["all_source_asset_hashes_match_prior_records"] for x in report["scenes"]),
+        "all_ndvi_outputs_match_prior_records": all(x["ndvi_output_matches_prior_record"] for x in report["scenes"]),
+        "november_28_excluded_from_routine_comparison": True,
+        "citywide_ndvi_publication_approved": False,
+        "status": "verified_pending_visual_and_temporal_comparability_review" if all(x["status"] == "verified" for x in report["scenes"]) else "hold_source_or_processing_hash_mismatch",
+    }
+    (artifact_root / "sentinel2_audit.json").write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps({"status": report["decision"]["status"], "scenes": report["scenes"], "decision": report["decision"]}, indent=2))
+    return 0 if report["decision"]["all_source_hashes_match_prior_records"] and report["decision"]["all_ndvi_outputs_match_prior_records"] else 2
+
+if __name__ == "__main__":
+    raise SystemExit(main())
