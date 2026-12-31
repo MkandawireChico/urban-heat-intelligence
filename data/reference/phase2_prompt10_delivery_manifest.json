@@ -1,0 +1,111 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase2_prompt10_data_delivery_manifest",
+  "review_date": "2026-12-31",
+  "package_name": "Blantyre Urban Heat Intelligence Phase 2 Spatial Foundation",
+  "package_status": "reproducibility_documentation_and_metadata_complete_source_and_raster_binary_delivery_incomplete",
+  "project": "Equity-aware, locally feasible urban heat adaptation decision support",
+  "study_area": "Blantyre City, Malawi",
+  "geography": {
+    "primary_layer": {
+      "path": "data/boundaries/processed/blantyre_wards_2018.geojson",
+      "sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291",
+      "features": 26,
+      "crs": "EPSG:4326",
+      "classification": "26 provisional planning areas; not confirmed legal wards"
+    },
+    "city_outline": {
+      "path": "data/boundaries/processed/blantyre_city_2018.geojson",
+      "sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+      "features": 1,
+      "crs": "EPSG:4326",
+      "derivation": "dissolved union of the 26 planning areas"
+    },
+    "nso_reference": {
+      "path": "data/boundaries/NSO_2018_WARD_REFERENCE.json",
+      "ward_count": 23,
+      "geometry_status": "not_obtained",
+      "crosswalk_status": "unresolved",
+      "population_join_approved": false
+    }
+  },
+  "source": {
+    "provider": "World Bank Data Catalog",
+    "dataset": "Malawi City Extents",
+    "dataset_id": "0042046",
+    "url": "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents",
+    "download_url": "https://datacatalogfiles.worldbank.org/ddh-published/0042046/1/DR0052566/mwi_blantyrecity.zip",
+    "licence": "CC BY 4.0",
+    "last_updated": "2018-02-24",
+    "archive_sha256": "8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7",
+    "archive_available_in_repository": false,
+    "archive_preservation_record": "data/boundaries/source_package_preservation.json"
+  },
+  "analysis_grid": {
+    "freeze_record": "data/reference/phase2_prompt6_analysis_geography_grid_freeze.json",
+    "crs": "EPSG:32736",
+    "resolution_m": 100,
+    "width": 175,
+    "height": 216,
+    "inside_mask_cells": 23636,
+    "template_sha256": "48c022b289f2a1f955389e232bb2959305559bf28f0b9e502746ec1b79d50e59",
+    "mask_sha256": "19755d1a5aba614fe24d1fcca8059d58d411ce178e542f8293a2b0724596396b",
+    "binary_artifact_location": "GitHub Actions artifact phase2-prompt6-frozen-grid-and-mask; not committed in repository"
+  },
+  "qa_records": [
+    "data/reference/phase2_prompt4_geometry_comparison_status.json",
+    "data/reference/phase2_prompt6_analysis_geography_grid_freeze.json",
+    "data/reference/phase2_prompt7_raster_product_qa.json",
+    "data/reference/phase2_prompt8_vector_product_qa.json",
+    "data/reference/phase2_prompt9_final_boundary_metadata_register.json"
+  ],
+  "reproducibility": {
+    "boundary_preservation": "scripts/audit_blantyre_boundary_package.py",
+    "grid_freeze": "scripts/freeze_blantyre_analysis_grid.py",
+    "raster_qa": "scripts/audit_phase2_raster_products.py",
+    "vector_qa": "scripts/audit_phase2_vector_products.py",
+    "final_boundary_metadata": "scripts/audit_phase2_final_boundary_metadata.py",
+    "prompt10_package_audit": "scripts/audit_phase2_delivery_package.py",
+    "tests": [
+      "qa_tests/test_phase2_prompt7_raster_product_qa.py",
+      "qa_tests/test_phase2_prompt8_vector_product_qa.py",
+      "qa_tests/test_phase2_prompt9_final_boundary_metadata.py",
+      "qa_tests/test_phase2_prompt10_delivery_package.py"
+    ]
+  },
+  "raster_status": {
+    "worldpop": {
+      "file": "mwi_pop_2024_CN_100m_R2025A_v1.tif",
+      "sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+      "status": "previously validated locally; binary not present in repository; alpha release review required"
+    },
+    "landsat": {
+      "status": "held_insufficient_post_qa_coverage",
+      "post_qa_union_coverage_fraction": 0.001378170839884721,
+      "common_valid_pixels_across_five_scenes": 0,
+      "publication_allowed": false
+    },
+    "sentinel2": {
+      "status": "four NDVI products require review; binary data not present in repository"
+    },
+    "worldcover": {
+      "status": "local accuracy assessment absent; source provenance checksum missing"
+    }
+  },
+  "not_included": [
+    "Original World Bank source archive and original shapefile sidecars; checksum and delivery-package verification are recorded, but the original archive is not committed.",
+    "Frozen grid and mask GeoTIFF binaries; retrieve from the named Prompt 6 workflow artifact.",
+    "WorldPop raster binary; checksum recorded but not present in the repository.",
+    "Landsat and Sentinel-2 raster binaries; not present in the repository and not cleared for analytical publication.",
+    "WorldCover raster binary; not present in the repository and source checksum remains unresolved."
+  ],
+  "release_gates": [
+    "Do not treat 26 planning areas as the 23 NSO census wards.",
+    "Do not join or allocate NSO ward population to the 26 planning areas.",
+    "Do not publish city-wide Landsat thermal conclusions with current post-QA coverage.",
+    "Do not describe the 2018 boundary as current legal or planning authority.",
+    "Reacquire and independently checksum all required raster binaries before pixel-level QA.",
+    "Obtain authoritative boundary geometry, effective date and positional accuracy evidence before policy-facing boundary analysis."
+  ],
+  "scientific_notice": "Landsat land-surface temperature is not air temperature, indoor temperature, personal exposure or clinical heat risk. Scenario outputs are not measured outcomes."
+}
