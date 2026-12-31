@@ -30,6 +30,8 @@ class GhslEvaluationTests(unittest.TestCase):
             result = ghsl.list_bucket("ghs-pop/")
         self.assertEqual(result["sample_keys"], ["ghs-pop/example.tif"])
         self.assertTrue(result["listing_truncated"])
+        self.assertEqual(result["e2020_100m_objects"], [])
+        self.assertEqual(result["e2020_3arcsec_objects"], [])
 
     def test_no_source_is_accepted_without_raster_acquisition(self):
         fake = {"http_status": 503, "_body": b"", "url": "x", "final_url": None,
