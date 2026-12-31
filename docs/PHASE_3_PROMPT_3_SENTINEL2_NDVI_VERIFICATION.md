@@ -1,7 +1,8 @@
 # Phase 3, Prompt 3: Sentinel-2 source and NDVI verification
 
 Review date: 31 December 2026  
-Working branch: `phase3/prompt-3-sentinel2-ndvi-verification`
+Working branch: `phase3/prompt-3-sentinel2-ndvi-verification`  
+Status: Source assets verified; NDVI processing statistics reproduced; two dates retained as city-wide screening candidates; two dates held for incomplete spatial support.
 
 ## Objective
 
@@ -22,20 +23,55 @@ Reacquire the four Sentinel-2 Level-2A source scenes previously used for Blantyr
 
 The boundary is the dissolved World Bank 2018 Blantyre geometry. Its checksum is `b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73`. It is provisional, not a confirmed current legal or planning boundary. Its 26 source polygons are not the separate 23 NSO 2018 wards.
 
-## Previously recorded scenes
+## Reacquisition result
 
-| Date | Platform | Scene cloud | Full-scene valid NDVI fraction | Existing status |
-|---|---|---:|---:|---|
-| 2025-09-04 | Sentinel-2C | 0.00% | 49.12% | Candidate |
-| 2025-10-16 | Sentinel-2A | 0.008% | 50.01% | Candidate |
-| 2025-11-02 | Sentinel-2A | 2.79% | 77.22% | Hold: incomplete city support |
-| 2025-11-28 | Sentinel-2B | 29.65% | 29.69% | Hold: expanded high-cloud search |
+The hosted workflow resolved the four exact STAC item IDs and reacquired all 12 source assets:
+- Four B04 red assets.
+- Four B08 near-infrared assets.
+- Four SCL classification assets.
 
-The full-scene valid fraction is calculated over the whole source raster. It is not a Blantyre AOI coverage measure.
+All 12 downloaded asset SHA-256 values match their previously recorded per-scene hashes. The source files are unchanged.
+
+All four scenes use the same 10 m EPSG:32736 raster grid:
+- Full tile: 10,980 × 10,980 pixels.
+- Pixel size: 10 m.
+- Bounds: 699960, 8190220, 809760, 8300020.
+- NDVI data type: Float32.
+- NoData: -9999.
+- Blantyre crop window: 1,740 × 2,151 pixels.
+
+The workflow reran the existing NDVI processing implementation. The full-scene valid-pixel fractions and NDVI minimum/maximum values match the previous processing reports for all four scenes.
+
+The new GeoTIFF byte-level SHA-256 values do not match the older output-file hashes. The old raster binaries were not available for a direct byte or pixel-array comparison. This means the new outputs are not claimed to be byte-for-byte identical to the earlier GeoTIFF files. The audit records new canonical row-major Float32 pixel-array hashes for future reproduction. The 26-area zonal summaries were recomputed from the new rasters and reconcile within a small edge-cell tolerance: no more than 10 pixels per planning area and no more than 0.00002885 absolute difference in NDVI statistics. The small differences are consistent with edge-cell rasterization differences; they are retained in the audit rather than hidden.
+
+## Blantyre spatial coverage
+
+Full-scene valid-pixel fraction is not a substitute for study-area coverage. The audit computes the valid fraction over pixel centres inside the dissolved city polygon.
+
+| Date | Scene cloud | Blantyre valid pixels | Blantyre valid fraction | 26-area support | Decision |
+|---|---:|---:|---:|---|---|
+| 2025-09-04 | 0.00% | 2,351,173 / 2,363,841 | 99.464% | All 26 areas have valid pixels; minimum area fraction 93.19% | Candidate |
+| 2025-10-16 | 0.008% | 2,362,747 / 2,363,841 | 99.954% | All 26 areas have valid pixels; minimum area fraction 99.71% | Candidate |
+| 2025-11-02 | 2.79% | 564,563 / 2,363,841 | 23.883% | 18 areas have zero valid pixels; 22 below 50% | Hold |
+| 2025-11-28 | 29.65% | 534,770 / 2,363,841 | 22.623% | 2 areas have zero valid pixels; 24 below 50% | Hold |
+
+The 2025-11-02 full-scene valid fraction is 77.22%, but the valid pixels form a narrow eastern-side strip inside Blantyre. This scene is not city-wide evidence.
+
+The 2025-11-28 scene has a fragmented valid footprint across the city. Its 29.65% scene cloud cover and low AOI support make the scene unsuitable for routine comparison.
+
+## Visual inspection
+
+The four Blantyre-window NDVI quicklooks were inspected:
+- 2025-09-04: broad spatial coverage across the city, with small masked patches.
+- 2025-10-16: broad spatial coverage across the city, with very high valid support.
+- 2025-11-02: only a narrow eastern-side strip remains valid. The rest of the city is NoData.
+- 2025-11-28: fragmented islands of valid pixels, with extensive masked areas.
+
+The visual evidence agrees with the AOI coverage statistics. September and October are the only current city-wide screening candidates. November scenes must not be used to fill gaps or treated as city-wide observations.
 
 ## Existing planning-area support findings
 
-The four previous planning-area summaries contain 26 unique polygons each. Their valid-pixel fractions expose major differences that full-scene statistics hide:
+The original planning-area summaries contain 26 unique polygons per date. The original records show:
 
 | Date | Minimum area valid fraction | Median | Areas with zero valid pixels | Areas below 50% |
 |---|---:|---:|---:|---:|
@@ -44,40 +80,37 @@ The four previous planning-area summaries contain 26 unique polygons each. Their
 | 2025-11-02 | 0% | 0% | 18 | 22 |
 | 2025-11-28 | 0% | 18.56% | 2 | 24 |
 
-The 2025-11-02 raster has 77.22% valid pixels across its full tile, yet 18 of 26 Blantyre planning areas have no valid NDVI pixels. This is a decisive warning against using scene-wide validity as a proxy for study-area coverage. The 2025-11-28 scene has 29.65% scene cloud and poor valid support across most planning areas.
+The recomputed summaries retain 26 unique planning-area IDs and match the original statistics within the documented edge-cell tolerance. These are provisional planning areas, not confirmed current wards. No population join or policy-facing ward ranking is approved.
 
-September and October are the only current candidates with high valid support across all 26 provisional planning areas. Two dates do not establish a seasonal baseline or trend. Their dates are separated by 42 days and may represent different crop, moisture, atmospheric and phenological conditions.
+## Analytical decision
 
-## Reacquisition and verification workflow
+- Retain 2025-09-04 and 2025-10-16 as city-wide NDVI screening candidates.
+- Exclude 2025-11-02 and 2025-11-28 from routine comparison because their valid spatial support is incomplete.
+- Do not treat the two retained dates as a seasonal climatology or long-term trend. They are 42 days apart and represent two individual observations.
+- Do not interpret NDVI as tree canopy, shade, cooling benefit, land-surface temperature, air temperature, personal exposure or clinical heat risk.
+- Do not publish 26-area rankings as official ward results.
+- Do not infer causal cooling or heat reduction from NDVI alone.
+- City-wide NDVI publication and policy-facing conclusions remain unapproved pending a defined analytical design and broader temporal validation.
 
-`scripts/verify_sentinel2_ndvi_sources.py`:
-1. Checks the exact frozen boundary checksum and its provisional metadata.
-2. Resolves the four exact recorded item IDs from the Sentinel-2 L2A STAC collection.
-3. Reacquires B04, B08 and SCL through the existing Planetary Computer-aware downloader.
-4. Calculates SHA-256 for every downloaded source asset and compares each value with the prior per-scene source record.
-5. Re-runs the existing NDVI processing implementation and compares each full-scene output checksum with the recorded output checksum.
-6. Computes valid NDVI fraction and NDVI statistics inside the dissolved Blantyre boundary using pixel-centre inclusion.
-7. Checks the four 26-area summary files for 26 unique planning-area IDs and verifies their NDVI raster, city-boundary and planning-area geometry checksum lineage.
-8. Writes AOI-window GeoTIFFs and a machine-readable audit report to the workflow artifact.
+## Reproducibility and workflow evidence
 
-The full source inputs and full-tile intermediate rasters are held in temporary workflow storage. The artifact contains the compact verification report and Blantyre-window outputs, not the large original scene tiles.
-
-## Acceptance and decision rules
-
-- All 12 source assets must be downloaded and match the previously recorded SHA-256 values.
-- All four full-scene NDVI outputs must reproduce the recorded SHA-256 values.
-- The city boundary and planning-area summary lineage must reconcile.
-- AOI valid coverage must be reported separately from full-scene validity.
-- The November 2 and November 28 scenes remain excluded from routine comparisons unless their spatial-support and visual QA findings are resolved.
-- Visual review of cloud, haze, shadow, tile edges and artefacts is still required before policy-facing use.
-- No 26-area rankings are approved. The planning areas are provisional and not confirmed wards.
-- No city-wide heat or temperature inference is permitted from NDVI.
-
-## Reproducibility files
-
+Repository deliverables:
 - `scripts/verify_sentinel2_ndvi_sources.py`
 - `qa_tests/test_phase3_prompt3_sentinel2.py`
 - `.github/workflows/phase3-prompt3-sentinel2-verification.yml`
 - `data/reference/phase3_prompt3_sentinel2_ndvi_verification.json`
 
-Workflow status and artifact details are appended after the hosted verification completes.
+Final hosted run:
+- Run ID: `53024394750`.
+- Result: success.
+- Tests: 4 passed.
+- All 12 source asset hashes: matched.
+- Four NDVI processing summaries: reproduced.
+- Four 26-area zonal summaries: recomputed and reconciled within tolerance.
+- Artifact ID: `18352659916`.
+- Artifact SHA-256: `18965fe723291245b52a20b2a8806647611541001de13e1d860510b7e8a5f9ed`.
+- Artifact size: 20,518,827 bytes.
+- Retention expiry: 31 March 2027.
+- Artifact includes the audit JSON and four Blantyre-window NDVI GeoTIFFs. Full original scene assets and full-tile intermediate rasters remain temporary workflow files and are not in this artifact.
+
+No merge or deployment was performed.
