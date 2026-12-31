@@ -36,7 +36,7 @@
     "assets": ["lwir11", "qa_pixel", "qa_radsat", "qa"],
     "qa_pixel_excluded_bits": [0, 1, 2, 3, 4, 5],
     "qa_radsat_excluded_bit": 9,
-    "st_qa_policy": "exclude fill and zero; retain uncertainty values for sensitivity review",
+    "st_qa_policy": "exclude only fill value -9999; zero is valid; retain uncertainty values for sensitivity review",
     "st_b10_scale": 0.00341802,
     "st_b10_offset_kelvin": 149
   },
