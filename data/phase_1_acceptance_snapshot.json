@@ -1,0 +1,216 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase_1_acceptance_snapshot",
+  "audit_date": "2026-12-31",
+  "repository": {
+    "name": "MkandawireChico/urban-heat-intelligence",
+    "staged_head": "8965b2f0b73599d2da06625f40494e9b4838445c",
+    "connected_branch": "redesign/blue-interface-foundation",
+    "connected_branch_sha": "dfe9efb5dc82b2bf29deaa81a51f26bb09163552",
+    "staged_commits_ahead": 136,
+    "behind": 0
+  },
+  "status": {
+    "audit_deliverables": "complete",
+    "formal_data_acceptance": "blocked",
+    "scientific_release": "not_accepted",
+    "production_deployment": "not_deployed"
+  },
+  "source_identity": {
+    "static_catalogue_records": 11,
+    "static_provenance_records": 10,
+    "identity_map_records": 10,
+    "provenance_ids_match": true,
+    "api_consumes_identity_map": true,
+    "expected_api_source_records_with_sentinel3": 11,
+    "expected_catalogue_families_with_records": 8
+  },
+  "registry": {
+    "current_rows": 17,
+    "review_required": 17,
+    "published_visibility": 4,
+    "private_visibility": 13,
+    "structured_provider_missing": 17,
+    "structured_source_url_missing": 17,
+    "structured_licence_missing": 17,
+    "structured_attribution_missing": 17,
+    "structured_crs_missing": 17,
+    "structured_temporal_bounds_missing": 17,
+    "structured_acquired_at_missing": 17,
+    "metadata_candidates_prepared": 17,
+    "supabase_metadata_writes": 0
+  },
+  "artifact_lineage": {
+    "registry_artifacts": 17,
+    "direct_source_links": 12,
+    "multi_source_links_provisional": 5,
+    "unresolved_boundary_links": 0,
+    "exact_multi_source_dependencies_still_require_review": true
+  },
+  "storage": {
+    "objects": 22,
+    "registered_objects": 17,
+    "unregistered_objects": 5,
+    "registered_size_matches": 17,
+    "filename_sha256_prefix_matches": 17,
+    "runtime_manifest_checksum_declaration_matches": 15,
+    "registered_object_byte_checks_performed": 0,
+    "registered_object_byte_checks_pending": 17,
+    "tiff_or_geotiff_objects": 0,
+    "deployment_archive": {
+      "size_bytes": 12499813,
+      "sha256": "a2268cb20946b1911342d6e5f6d04bf5626bb781194cb3ac90d87cbaa1bdcd27",
+      "prior_independent_verification_documented": "2026-12-28",
+      "reverified_in_this_audit": false
+    }
+  },
+  "analytical_assets": {
+    "tracked_repository_files": 438,
+    "tracked_analytical_assets": 52,
+    "tracked_raster_binaries": 0,
+    "tracked_raster_sidecars": 6,
+    "tracked_raw_source_files": 0,
+    "planning_area_count": 26,
+    "indicator_count": 15,
+    "indicators_review_required": 15,
+    "indicators_approved": 0
+  },
+  "scientific_gates": {
+    "boundary": {
+      "source_lineage_recorded": true,
+      "geometry_integrity_checks_recorded": true,
+      "legal_authority_confirmed": false,
+      "nso_ward_crosswalk_completed": false
+    },
+    "worldpop": {
+      "release": "R2025A v1 alpha",
+      "raw_raster_locally_validated": true,
+      "summary_review_required": true,
+      "census_validation_completed": false
+    },
+    "sentinel2": {
+      "summary_artifacts": 4,
+      "review_required": 4,
+      "integrated_summaries": 2,
+      "expanded_cloud_search_context_recorded": true
+    },
+    "worldcover": {
+      "summary_valid_pixel_coverage_fraction": 1,
+      "local_thematic_accuracy_assessment": false,
+      "review_required": true
+    },
+    "osm": {
+      "source_snapshot": "2026-12-26T06:32:34Z",
+      "feature_count": 198545,
+      "indicator_files_with_blank_values": 4,
+      "completeness_known": false
+    },
+    "landsat": {
+      "selected_scenes": 5,
+      "post_qa_union_coverage_fraction": 0.001378170839884721,
+      "post_qa_common_pixels": 0,
+      "target_coverage_fraction": 0.009,
+      "publication_status": "held_insufficient_post_qa_coverage"
+    }
+  },
+  "governance": {
+    "published_boundary_objects": 4,
+    "published_boundary_objects_review_required": 4,
+    "public_read_policy_checks_published_prefix_not_registry_approval": true,
+    "policy_changes_made": 0
+  },
+  "verification": {
+    "tests_added_or_updated": true,
+    "tests_executed": 0,
+    "live_render_api_verified": false,
+    "render_deployment_performed": false,
+    "connected_branch_updated": false,
+    "supabase_writes": 0
+  },
+  "blockers": [
+    {
+      "id": "P1-B01",
+      "severity": "critical",
+      "area": "Storage integrity",
+      "condition": "Independent SHA-256 verification is pending for all 17 registered Storage objects.",
+      "required_evidence": "Authorized export of uhi-datasets with object paths preserved, checked with scripts/verify_storage_export.py."
+    },
+    {
+      "id": "P1-B02",
+      "severity": "critical",
+      "area": "Publication governance",
+      "condition": "Four boundary objects are publicly readable under the published/ path while all four remain review_required. The read policy does not consult registry review_status.",
+      "required_decision": "Approve a policy design that gates public reads on both publication visibility and scientific review state, or explicitly accept and document the current exposure."
+    },
+    {
+      "id": "P1-B03",
+      "severity": "high",
+      "area": "Registry metadata",
+      "condition": "All 17 registry rows have null structured provider, source URL, licence, attribution, CRS, temporal bounds and acquired_at fields.",
+      "required_action": "Review the 17-row metadata candidate plan and authorize a controlled database update. Keep multi-source licence fields unresolved until reviewed."
+    },
+    {
+      "id": "P1-B04",
+      "severity": "critical_scientific",
+      "area": "Landsat thermal validity",
+      "condition": "Post-QA union support is 0.1378%, common support is zero, and the 0.99% target is not met.",
+      "required_action": "Keep thermal products held until coverage and alignment gates pass."
+    },
+    {
+      "id": "P1-B05",
+      "severity": "high_scientific",
+      "area": "Boundary authority",
+      "condition": "World Bank 2018 geometry has verified source-package lineage but legal authority, current planning status and equivalence to NSO census wards remain unconfirmed.",
+      "required_evidence": "Authoritative boundary confirmation and NSO crosswalk."
+    },
+    {
+      "id": "P1-B06",
+      "severity": "high_scientific",
+      "area": "WorldCover validity",
+      "condition": "Valid classified-pixel coverage is 100%, but local thematic accuracy has not been assessed.",
+      "required_evidence": "Blantyre reference sample and accuracy assessment."
+    },
+    {
+      "id": "P1-B07",
+      "severity": "high_scientific",
+      "area": "OSM completeness",
+      "condition": "Four OSM per-indicator CSVs have blank values for all 26 planning areas.",
+      "required_action": "Resolve feature extraction and coverage completeness before interpreting those indicators."
+    },
+    {
+      "id": "P1-B08",
+      "severity": "high",
+      "area": "Integrated lineage",
+      "condition": "Five multi-source integrated artifacts link to four source families, but exact per-file dependencies remain provisional.",
+      "required_evidence": "Content-level dependency verification for each integrated artifact."
+    },
+    {
+      "id": "P1-B09",
+      "severity": "high",
+      "area": "Quality review",
+      "condition": "All 15 indicator profiles remain review_required and none is approved.",
+      "required_action": "Complete formal source, coverage, quality and reviewer sign-off."
+    },
+    {
+      "id": "P1-B10",
+      "severity": "medium",
+      "area": "Test verification",
+      "condition": "New and updated tests have not been executed.",
+      "required_action": "Run the full Python and frontend test/build suites in the project environment."
+    },
+    {
+      "id": "P1-B11",
+      "severity": "medium",
+      "area": "Deployment verification",
+      "condition": "The current live Render API response and deployed commit were not independently verified.",
+      "required_action": "Verify the deployed API and SHA after an approved deployment."
+    }
+  ],
+  "non_changes": [
+    "No Supabase registry or Storage objects were modified.",
+    "No Storage policies or bucket settings were modified.",
+    "No review status or visibility state was changed.",
+    "No deployment was triggered.",
+    "The connected branch remains unchanged."
+  ]
+}
