@@ -1,7 +1,6 @@
 #!/usr/bin/env Rscript
 suppressPackageStartupMessages({
   library(sf)
-  library(lwgeom)
   library(jsonlite)
 })
 
@@ -51,7 +50,6 @@ area_cod <- as.numeric(st_area(g_cod)) / 1e6
 area_wb <- as.numeric(st_area(g_wb)) / 1e6
 area_intersection <- as.numeric(st_area(intersection)) / 1e6
 area_union <- as.numeric(st_area(union_geom)) / 1e6
-hausdorff <- as.numeric(st_hausdorff_distance(g_cod, g_wb))
 
 report <- list(
   schema_version = "1.0.0",
@@ -96,12 +94,12 @@ report <- list(
     world_bank_coverage_of_cod_ab_pct = round(area_intersection / area_cod * 100, 6),
     intersection_over_union = round(area_intersection / area_union, 8),
     symmetric_difference_km2 = round(as.numeric(st_area(symdiff)) / 1e6, 6),
-    hausdorff_distance_m = round(hausdorff, 2),
+    hausdorff_distance_m = NULL,
     both_geometries_valid = isTRUE(st_is_valid(city)[[1]]) && isTRUE(st_is_valid(world_bank)[[1]])
   ),
   interpretation = list(
     status = "comparison_completed",
-    note = "This is the NSO-sourced COD-AB v02 packaged geometry. It is distinct from the current OCHA FISS v01 resource downloaded from the HDX package endpoint earlier in Prompt 4. Outer-boundary agreement does not establish ward-level equivalence or legal authority."
+    note = "This is the NSO-sourced COD-AB v02 packaged geometry. It is distinct from the current OCHA FISS v01 resource downloaded from the HDX package endpoint earlier in Prompt 4. Hausdorff distance is omitted in this R comparison. Outer-boundary agreement does not establish ward-level equivalence or legal authority."
   )
 )
 
