@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase_1_prompt_1_audit_snapshot",
+  "audit_date": "2026-12-31",
+  "repository": {
+    "name": "MkandawireChico/urban-heat-intelligence",
+    "baseline_commit": "b119fbd709635a9b1179d88e88d9e4fe39f36801",
+    "connected_branch_unchanged": true,
+    "staged_only": true
+  },
+  "supabase": {
+    "project_name": "project_curious",
+    "region": "eu-west-1",
+    "bucket": "uhi-datasets",
+    "bucket_private": true,
+    "bucket_limit_bytes": 47185920
+  },
+  "catalogue": {
+    "legacy_file": "data/catalogue.json",
+    "legacy_count": 11,
+    "current_file": "data/catalogue_current.json",
+    "current_count": 11,
+    "exact_id_overlap": 11,
+    "api_dynamic_sentinel3": true,
+    "api_static_plus_dynamic_count": 12,
+    "api_catalogue_path": "data/catalogue_current.json"
+  },
+  "provenance": {
+    "legacy_file": "data/source_provenance.json",
+    "legacy_count": 9,
+    "current_file": "data/source_provenance_current.json",
+    "current_count": 9,
+    "exact_id_matches_to_static_catalogue": 0,
+    "unmatched_provenance_ids": 9,
+    "api_provenance_path": "data/source_provenance_current.json",
+    "deployment_manifest_pins_current_file": false
+  },
+  "deployment_manifest": {
+    "path": "data/deployment_data_manifest.json",
+    "runtime_file_count": 40,
+    "processing_input_count": 6,
+    "review_required_json_count": 8,
+    "generated_csv_count": 3,
+    "pins_legacy_catalogue": true,
+    "pins_current_catalogue": false,
+    "pins_legacy_provenance": true,
+    "pins_current_provenance": false
+  },
+  "indicators": {
+    "manifest_indicator_count": 15,
+    "profile_indicator_count": 15,
+    "profile_planning_area_count": 26,
+    "review_manifest_count": 15,
+    "approved_for_screening": 0,
+    "review_required": 15,
+    "rejected": 0,
+    "approved_comparisons": 0,
+    "source_csv_count": 15
+  },
+  "storage": {
+    "actual_object_count": 22,
+    "total_bytes": 14867350,
+    "registry_row_count": 17,
+    "objects_with_registry_match": 17,
+    "unregistered_objects": 5,
+    "registry_rows_without_object": 0,
+    "acquired_private_review_required": 13,
+    "available_published_review_required": 4,
+    "all_registry_rows_review_required": true,
+    "unregistered_object_types": [
+      "one deployment ZIP",
+      "four incoming boundary copies with registered published counterparts"
+    ],
+    "structured_metadata_null_counts": {
+      "provider_name": 17,
+      "source_url": 17,
+      "licence": 17,
+      "attribution": 17,
+      "crs": 17,
+      "temporal_start": 17,
+      "temporal_end": 17,
+      "acquired_at": 17
+    },
+    "all_registry_rows_have_checksum_size_media_type": true
+  },
+  "findings": [
+    "The deployment manifest pins catalogue.json and source_provenance.json while the API reads the corresponding *_current.json files.",
+    "All nine current provenance dataset IDs are distinct from the eleven static catalogue IDs.",
+    "The API conditionally adds Sentinel-3 as a twelfth catalogue source when its separate artifact validates.",
+    "Fifteen indicator definitions and seventeen Storage dataset artifacts are different record types.",
+    "The 22-object Storage inventory contains five unregistered objects: one deployment ZIP and four incoming boundary copies.",
+    "All seventeen dataset-registry rows lack structured provider, source URL, licence, attribution, CRS, temporal start/end and acquisition timestamp fields.",
+    "Checksums are recorded but actual bytes have not yet been independently verified across the complete inventory."
+  ],
+  "no_remote_or_production_mutations": true
+}
