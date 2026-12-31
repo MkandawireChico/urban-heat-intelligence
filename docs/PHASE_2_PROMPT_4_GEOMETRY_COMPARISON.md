@@ -6,46 +6,107 @@ Baseline: `phase2/prompt-3-national-boundary-sources`
 
 ## Objective
 
-Acquire the COD-AB version 02 national administrative dataset and compare its Blantyre City ADM2 outer extent with the preserved World Bank 2018 city outline. Keep the 23 NSO census wards and 26 World Bank provisional planning areas separate.
+Acquire national administrative geometry and compare Blantyre City with the preserved World Bank 2018 outer outline. Keep the 23 NSO census wards and 26 World Bank provisional planning areas separate.
 
-## Work completed
+## COD-AB source acquisition
 
-- Created `scripts/compare_cod_ab_blantyre.py`. The script reads the current HDX CKAN package metadata, selects a GeoJSON resource, downloads and hashes the source archive, identifies the Blantyre ADM2 feature, validates its geometry, and computes area, intersection, coverage, IoU, symmetric difference and Hausdorff distance against the preserved World Bank outline in EPSG:32736.
-- Created `.github/workflows/phase2-cod-ab-geometry-comparison.yml` to run the acquisition and comparison in GitHub-hosted Actions and retain the JSON report as an artifact.
-- Confirmed the workflow file is registered as an active GitHub Actions workflow.
-- Confirmed the preserved World Bank city outline and 26-area GeoJSON remain the comparison baseline. No source or baseline geometry has been modified.
+The current HDX package record `cod-ab-mwi` was queried through the CKAN API in a GitHub-hosted workflow. The GeoJSON resource was downloaded, hashed and inspected.
 
-## Acquisition and execution status
+| Property | Observed value |
+|---|---|
+| HDX dataset title | Malawi - Subnational Administrative Boundaries |
+| Dataset metadata modified | 18 December 2026 |
+| Resource | `mwi_admin_boundaries.geojson.zip` |
+| Resource ID | `2fdb9fc7-9b8a-44d1-a8e9-b5539f34f36b` |
+| Download size | 20,662,864 bytes |
+| SHA-256 | `c30ccc4bc1912d35231a19372f9c733e96c846dcd8c466eed94904040fd6671c` |
+| HDX licence field | Creative Commons Attribution for Intergovernmental Organisations (CC BY-IGO) |
+| ADM2 file | `mwi_admin2.geojson` |
+| ADM2 feature count | 32 |
+| Geometry type | MultiPolygon |
+| CRS | EPSG:4326 |
 
-**The actual COD-AB source archive has not yet been acquired in this execution.**
+The archive contains six files: ADM0, ADM1, ADM2, ADM3, admin lines and admin points. The ADM2 layer includes 32 features. The two distinct southern administrative features named Blantyre and Blantyre City have separate P-codes. Blantyre City is `MWI.003.003`; Blantyre is `MWI.003.002`. The comparison uses only the exact Blantyre City feature.
 
-The connected web reader could retrieve catalogue descriptions but could not open the HDX CKAN API endpoint. The available execution container also failed DNS resolution for `data.humdata.org`. The GitHub workflow is present on this branch, but no workflow run was returned for the latest workflow commit. Therefore no source archive hash, feature inspection, geometry validation or spatial comparison result is claimed.
+### Version identity caution
 
-The acquisition script and workflow are prepared for a hosted run. The report file `data/reference/cod_ab_blantyre_geometry_comparison.json` will be generated only after a successful run. Do not populate it with catalogue-derived or estimated geometry metrics.
+The Prompt 3 secondary catalogue screening described COD-AB version 02. The downloaded current HDX package record does not explicitly label the package version in the metadata returned by the API. The selected Blantyre City feature carries `version=1` and `updated=2026-12-18`; its `valid_from` and `valid_to` fields are null. Do not assume this download is identical to the earlier catalogue's v02 snapshot until the source-version lineage is reconciled. The actual resource ID, metadata date, feature fields and checksum above define the acquired source used for this comparison.
 
-## Interpretation guardrails
+## Blantyre City feature inspection
 
-- COD-AB ADM2 is a candidate for the Blantyre City outer administrative extent.
-- COD-AB ADM3 is not to be treated as the 23 NSO urban wards.
-- The 26 World Bank polygons remain provisional planning areas.
-- Do not calculate a ward crosswalk or attach the 23 NSO population records to the 26 polygons.
-- Do not replace the World Bank baseline or select the final analysis boundary from an unexecuted workflow.
-- SALB geometry and current MASDAP ward-layer availability remain uninspected.
+- Exact feature name: Blantyre City.
+- ADM2 P-code: `MWI.003.003`.
+- Administrative level: 2.
+- Geometry: valid MultiPolygon.
+- Source CRS: EPSG:4326.
+- Source attribute area: 240.403690 km².
+- Reprojected geometry area in EPSG:32736: 240.498428 km².
+- Feature update field: 18 December 2026.
+- Source validity start/end: not populated.
+
+The source attribute area and projected geometry area differ slightly because they are separate area calculations. The projected geometry area is used in the overlay metrics below.
+
+## Outer-boundary comparison
+
+The exact COD-AB Blantyre City feature was compared with the preserved World Bank 2018 city outline. Both were projected to EPSG:32736. Both geometries passed the validity check. No geometry repair was applied before comparison.
+
+| Metric | COD-AB Blantyre City vs World Bank 2018 |
+|---|---:|
+| COD-AB area | 240.498428 km² |
+| World Bank area | 236.380439 km² |
+| Intersection | 230.304008 km² |
+| Union | 246.574859 km² |
+| COD-AB coverage of World Bank | 97.429385% |
+| World Bank coverage of COD-AB | 95.761128% |
+| Intersection over union | 0.93401253 |
+| Symmetric difference | 16.270851 km² |
+| Hausdorff distance | 1,419.85 m |
+
+The two outlines overlap strongly but are not identical. The COD-AB polygon covers about 97.43% of the World Bank outline, while the World Bank outline covers about 95.76% of COD-AB. Their symmetric difference is 16.27 km². The Hausdorff distance records the largest separation between the boundaries; it is not a positional-accuracy estimate.
+
+The results support COD-AB as a strong national administrative comparison source. They do not establish which boundary is legally authoritative for the project's study definition, nor whether the difference reflects administrative change, source revision, digitising method or positional accuracy. The 2018 World Bank outline and the COD-AB feature updated in 2026 do not have a confirmed common reference epoch.
+
+## Geographic decision
+
+1. Preserve the World Bank 2018 package and its 26 polygons unchanged.
+2. Retain COD-AB Blantyre City ADM2 as a separate outer-boundary reference candidate.
+3. Do not replace the World Bank outline at this stage.
+4. Do not call the 26 polygons wards.
+5. Do not join the 23 NSO ward population records to the 26 polygons.
+6. Do not infer a ward crosswalk from the high outer-boundary overlap.
+7. Keep the COD-AB version identity reconciliation open.
+
+## Remaining source work
+
+- Acquire and inspect the UN SALB Malawi polygon dataset, including its exact administrative levels, source codes, temporal validity, licence and Blantyre extent.
+- Revisit current MASDAP service metadata for any survey-authority city or ward layer.
+- Inspect COD-AB ADM3 only as a separate administrative hierarchy. Do not use it as a substitute for the 23 NSO urban wards.
+- Reconcile the current HDX resource's feature-level version field with the earlier v02 catalogue description.
+
+## Reproducibility
+
+- Acquisition and comparison script: `scripts/compare_cod_ab_blantyre.py`.
+- Hosted workflow: `.github/workflows/phase2-cod-ab-geometry-comparison.yml`.
+- Machine-readable comparison: `data/reference/cod_ab_blantyre_geometry_comparison.json`.
+- Successful hosted run: `52945464815`.
+- Source archive SHA-256 and all comparison metrics are recorded in the JSON report.
+- The 20.7 MB source archive is not committed to Git. The download URL and checksum are retained for reproducibility.
 
 ## Acceptance
 
 | Requirement | Result |
 |---|---|
-| Create reproducible COD-AB acquisition and comparison script | Complete |
-| Add hosted execution workflow | Complete |
-| Confirm workflow registration | Complete |
-| Download and hash COD-AB source archive | Blocked; not executed |
-| Inspect Blantyre ADM2 feature, fields, codes and CRS | Pending |
-| Validate source geometry | Pending |
-| Compare COD-AB city outline with World Bank outline | Pending |
+| Acquire current HDX COD-AB GeoJSON resource | Complete |
+| Record resource identity, licence, size and SHA-256 | Complete |
+| Inspect ADM2 fields, count, CRS and geometry type | Complete |
+| Identify exact Blantyre City feature and P-code | Complete |
+| Validate Blantyre City geometry | Complete |
+| Compare COD-AB outer boundary with World Bank 2018 outline | Complete |
+| Reconcile COD-AB package identity with v02 catalogue | Pending |
 | Acquire and inspect SALB geometry | Pending |
-| Verify any public 23-ward vector | Not established |
-| Authorise crosswalk or boundary substitution | No |
+| Inspect current MASDAP ward/city layers | Pending |
+| Establish vector source for the 23 NSO wards | Not established |
+| Authorise crosswalk or boundary replacement | No |
 | Update connected branch or deploy | Not performed |
 
-**Prompt 4 is in progress, not complete.** The remaining blocker is a successful hosted acquisition and execution of the COD-AB workflow. The next work should resolve that run and inspect the resulting source metadata before making any geographic decision.
+**COD-AB outer-boundary acquisition and comparison are complete. Prompt 4 remains partially complete until the independent SALB comparison and source-version reconciliation are addressed.**
