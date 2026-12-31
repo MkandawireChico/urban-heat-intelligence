@@ -2,17 +2,23 @@
   "schema_version": "1.0.0",
   "record_type": "phase3_prompt2_landsat_investigation",
   "review_date": "2026-12-31",
-  "status": "pending_catalogue_and_native_pixel_investigation",
+  "status": "pending_planetary_computer_cog_native_pixel_inspection",
   "study_area": "Blantyre City, Malawi",
   "catalogue": {
     "provider": "USGS LandsatLook STAC",
     "endpoint": "https://landsatlook.usgs.gov/stac-server",
     "collection": "landsat-c2l2-st",
     "product": "Landsat 8/9 Collection 2 Level-2 Surface Temperature (L2SP)",
-    "date_range": ["2018-01-01", "2026-12-31"],
+    "date_range": [
+      "2018-01-01",
+      "2026-12-31"
+    ],
     "maximum_scene_cloud_percent": 80,
     "licence": "Public domain, U.S. Government work",
-    "dataset_doi": "10.5066/P9OGBGM6"
+    "dataset_doi": "10.5066/P9OGBGM6",
+    "asset_distribution_provider": "Microsoft Planetary Computer",
+    "asset_distribution_endpoint": "https://planetarycomputer.microsoft.com/api/stac/v1",
+    "asset_distribution_collection": "landsat-c2-l2"
   },
   "phase2_baseline": {
     "scene_count": 5,
@@ -33,10 +39,22 @@
     "all_catalogue_l2sp_intersections_inventoried": true,
     "sample": "up to two lowest-cloud scenes per calendar month, maximum 48",
     "native_grid_pixel_inspection": true,
-    "assets": ["lwir11", "qa_pixel", "qa_radsat", "qa"],
-    "qa_pixel_excluded_bits": [0, 1, 2, 3, 4, 5],
+    "assets": [
+      "lwir11",
+      "qa_pixel",
+      "qa_radsat",
+      "qa"
+    ],
+    "qa_pixel_excluded_bits": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
     "qa_radsat_excluded_bit": 9,
-    "st_qa_policy": "exclude only fill value -9999; zero is valid; retain uncertainty values for sensitivity review",
+    "st_qa_policy": "exclude only fill value -9999; zero is valid and retained",
     "st_b10_scale": 0.00341802,
     "st_b10_offset_kelvin": 149
   },
