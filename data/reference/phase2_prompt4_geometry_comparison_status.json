@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase2_prompt4_geometry_comparison_status",
+  "review_date": "2026-12-31",
+  "study_area": "Blantyre City, Malawi",
+  "status": "in_progress_source_acquisition_not_executed",
+  "working_branch": "phase2/prompt-4-geometry-comparison",
+  "source_candidate": "MWI_COD_AB_V02",
+  "baseline_files": [
+    "data/boundaries/processed/blantyre_city_2018.geojson",
+    "data/boundaries/processed/blantyre_wards_2018.geojson"
+  ],
+  "implementation": {
+    "acquisition_and_comparison_script": "scripts/compare_cod_ab_blantyre.py",
+    "hosted_workflow": ".github/workflows/phase2-cod-ab-geometry-comparison.yml",
+    "expected_report": "data/reference/cod_ab_blantyre_geometry_comparison.json",
+    "workflow_registered": true,
+    "workflow_run_observed": false
+  },
+  "acquisition": {
+    "attempted": true,
+    "source_archive_downloaded": false,
+    "source_archive_sha256": null,
+    "reason": "HDX CKAN API could not be accessed by the connected web reader; the execution container could not resolve data.humdata.org. No GitHub Actions run was returned for the workflow commit.",
+    "feature_inspection": "pending",
+    "geometry_validation": "pending",
+    "spatial_comparison": "pending"
+  },
+  "geographic_decisions": {
+    "world_bank_26_areas": "retain_as_provisional_planning_areas",
+    "nso_23_wards": "retain_as_separate_statistical_reference",
+    "ward_crosswalk_authorised": false,
+    "boundary_replacement_authorised": false,
+    "city_council_dependency": false
+  },
+  "limitations": [
+    "No COD-AB binary was downloaded or hashed.",
+    "No COD-AB feature count, field list, CRS or Blantyre feature code was independently inspected.",
+    "No geometry metrics are available; none are estimated or inferred.",
+    "SALB geometry and current MASDAP layer records remain uninspected."
+  ]
+}
