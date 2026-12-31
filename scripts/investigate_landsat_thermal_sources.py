@@ -294,6 +294,26 @@ def main() -> int:
             filtered.append(item)
         filtered.sort(key=lambda x: x.get("properties", {}).get("datetime", ""))
         sample = select_inspection_sample(filtered, MAX_INSPECTIONS)
+        # Explicitly preserve one sample from every distinct WRS path/row.
+        all_path_rows = {
+            (str(x.get("properties", {}).get("landsat:wrs_path")),
+             str(x.get("properties", {}).get("landsat:wrs_row"))) for x in filtered
+        }
+        for path_row in sorted(all_path_rows):
+            if path_row in {(
+                str(x.get("properties", {}).get("landsat:wrs_path")),
+                str(x.get("properties", {}).get("landsat:wrs_row"))) for x in sample}:
+                continue
+            candidate = min(
+                [x for x in filtered if (
+                    str(x.get("properties", {}).get("landsat:wrs_path")),
+                    str(x.get("properties", {}).get("landsat:wrs_row"))) == path_row],
+                key=lambda x: (float(x.get("properties", {}).get("eo:cloud_cover", 100)), x.get("id", ""))
+            )
+            if len(sample) >= MAX_INSPECTIONS:
+                sample[-1] = candidate
+            else:
+                sample.append(candidate)
         metadata = []
         for item in filtered:
             p = item.get("properties", {})
@@ -341,6 +361,10 @@ def main() -> int:
             "sample_item_asset_keys": sorted(items[0].get("assets", {}).keys()) if items else [],
             "eligible_l2sp_intersecting_scene_count": len(filtered),
             "inspection_sample_count": len(sample),
+            "inspection_sample_wrs_path_rows": sorted({
+                f"{x.get('properties', {}).get('landsat:wrs_path')}/{x.get('properties', {}).get('landsat:wrs_row')}"
+                for x in sample
+            }),
             "eligible_scene_metadata": metadata,
             "inspection_results": inspections,
             "sample_temporal_common_support_by_wrs_path_row": support_groups,
