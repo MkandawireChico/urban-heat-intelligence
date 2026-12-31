@@ -21,7 +21,10 @@ def digest(path: Path)->str:
  return h.hexdigest()
 
 def read_fc(path:Path)->dict[str,Any]:
- doc=json.loads(path.read_text(encoding="utf-8"))
+ if path.suffix==".gz":
+  with gzip.open(path,"rt",encoding="utf-8") as stream: doc=json.load(stream)
+ else:
+  doc=json.loads(path.read_text(encoding="utf-8"))
  if not isinstance(doc,dict) or doc.get("type")!="FeatureCollection" or not isinstance(doc.get("features"),list):
   raise ValueError(f"{path} must be a GeoJSON FeatureCollection")
  return doc
@@ -40,7 +43,14 @@ def verify(osm_path:Path,sidecar_path:Path,boundary_path:Path)->dict[str,Any]:
  datetime.fromisoformat(ts.replace("Z","+00:00")); datetime.fromisoformat(rt.replace("Z","+00:00"))
  bh=digest(boundary_path)
  if bh!=BOUNDARY_SHA or src.get("boundary_sha256")!=bh or src.get("boundary_status")!="provisional_not_authoritative": raise ValueError("Boundary lineage mismatch")
- doc=read_fc(osm_path); ph=digest(osm_path)
+ doc=read_fc(osm_path)
+ if osm_path.suffix==".gz":
+  h=hashlib.sha256()
+  with gzip.open(osm_path,"rb") as stream:
+   for chunk in iter(lambda:stream.read(1024*1024),b""): h.update(chunk)
+  ph=h.hexdigest()
+ else:
+  ph=digest(osm_path)
  if ph!=PAYLOAD_SHA or res.get("output_sha256")!=ph: raise ValueError("Pinned payload checksum mismatch")
  bdoc=read_fc(boundary_path)
  if len(bdoc["features"])!=1: raise ValueError("Expected one dissolved boundary")
