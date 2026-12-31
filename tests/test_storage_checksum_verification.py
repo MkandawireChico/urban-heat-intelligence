@@ -119,5 +119,20 @@ def test_export_verifier_rejects_symlinked_objects(tmp_path: Path) -> None:
         "registry_checksum_sha256": None, "registry_size_bytes": None,
     }])
 
-    with pytest.raises(ValueError, match="escapes export directory"):
+    with pytest.raises(ValueError, match="symlink"):
+        verify_export(export, snapshot)
+
+
+def test_export_verifier_rejects_symlink_aliases_inside_export_root(tmp_path: Path) -> None:
+    export = tmp_path / "export"
+    export.mkdir()
+    target = export / "real.bin"
+    target.write_bytes(b"real")
+    (export / "alias.bin").symlink_to(target)
+    snapshot = _snapshot(tmp_path / "snapshot.json", [{
+        "name": "alias.bin", "registry_match": False,
+        "registry_checksum_sha256": None, "registry_size_bytes": None,
+    }])
+
+    with pytest.raises(ValueError, match="symlink"):
         verify_export(export, snapshot)

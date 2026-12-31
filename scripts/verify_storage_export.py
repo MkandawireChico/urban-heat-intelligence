@@ -38,7 +38,10 @@ def verify_export(
 
     for item in snapshot["objects"]:
         relative_path = Path(item["name"])
-        candidate = (root / relative_path).resolve()
+        unresolved_candidate = root / relative_path
+        if unresolved_candidate.is_symlink():
+            raise ValueError(f"Storage export contains a symlink: {item['name']}")
+        candidate = unresolved_candidate.resolve()
         if root not in candidate.parents:
             raise ValueError(f"Storage path escapes export directory: {item['name']}")
 
