@@ -1,0 +1,158 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase3_prompt3_sentinel2_ndvi_verification",
+  "review_date": "2026-12-31",
+  "status": "pending_native_source_reacquisition_and_pixel_qa",
+  "study_area": "Blantyre City, Malawi",
+  "boundary": {
+    "file": "data/boundaries/processed/blantyre_city_2018.geojson",
+    "sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+    "source": "World Bank Malawi City Extents, dataset 0042046",
+    "licence": "CC BY 4.0",
+    "status": "provisional_for_pipeline_development_and_initial_city_wide_screening",
+    "planning_areas": 26,
+    "note": "The dissolved outline is derived from 26 provisional planning polygons. These are not confirmed current legal wards and are not reconciled with the separate 23 NSO 2018 wards."
+  },
+  "source": {
+    "provider": "Copernicus Sentinel-2",
+    "collection": "sentinel-2-l2a",
+    "catalogue": "https://planetarycomputer.microsoft.com/api/stac/v1",
+    "asset_distribution": "Microsoft Planetary Computer signed COG assets",
+    "attribution": "Contains modified Copernicus Sentinel data 2025",
+    "assets": [
+      "B04",
+      "B08",
+      "SCL"
+    ],
+    "native_resolution_m": {
+      "B04": 10,
+      "B08": 10,
+      "SCL": 20
+    },
+    "scl_alignment": "Nearest neighbour to B04/B08 10 m grid",
+    "ndvi_formula": "(B08 - B04) / (B08 + B04)",
+    "scl_excluded_classes": [
+      0,
+      1,
+      2,
+      3,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "licence_note": "Copernicus Sentinel data terms apply. Retain attribution and verify applicable redistribution terms before redistributing imagery."
+  },
+  "existing_products": [
+    {
+      "date": "2025-09-04",
+      "item_id": "S2C_MSIL2A_20250904T073631_R092_T36LYH_20250904T124917",
+      "platform": "Sentinel-2C",
+      "cloud_cover_percent": 0,
+      "full_scene_valid_fraction": 0.49118240317716266,
+      "asset_sha256": {
+        "B04": "78087ebc085831748d83b58059dd896799c882b9c1677c0f6ce6842b485f698c",
+        "B08": "89fc9380c851e92a625075d5e2a81c15d22d0ce27042b0297cf49bba04b4227d",
+        "SCL": "739cbf743e5bf8a812a070757b12128fb2135cb94cfa612cc69d554bba456fc3"
+      },
+      "ndvi_sha256": "63046079192aa330848fcc1a49c9997547dd47757c77ca1a5a1ce1a8356e477f",
+      "planning_area_valid_fraction": {
+        "min": 0.9318976600668553,
+        "median": 0.9982844838465421,
+        "max": 1,
+        "zero_areas": 0,
+        "below_50_percent_areas": 0
+      },
+      "routine_comparison_candidate": true
+    },
+    {
+      "date": "2025-10-16",
+      "item_id": "S2A_MSIL2A_20251016T075451_R092_T36LYH_20251016T103126",
+      "platform": "Sentinel-2A",
+      "cloud_cover_percent": 0.007974,
+      "full_scene_valid_fraction": 0.5000778199143334,
+      "asset_sha256": {
+        "B04": "1e98cc03842ca344d42a5b30c0de99c72ebc167e3f93e2f3fcfe6df31bfbbc2f",
+        "B08": "86e5e78c00e4ed8d5ef1637a6c58ee1dcd1241fc60f6b92c1db6dcbfa429dea1",
+        "SCL": "0a5794d33d248f4beb056b7589685032a11697bfa64e8cf3bf9235c79ad16f4c"
+      },
+      "ndvi_sha256": "7f292400bf2906c1320af45bc667b0eacc329a94602f9f49ba6eb5b88ee36633",
+      "planning_area_valid_fraction": {
+        "min": 0.997069542022016,
+        "median": 1,
+        "max": 1,
+        "zero_areas": 0,
+        "below_50_percent_areas": 0
+      },
+      "routine_comparison_candidate": true
+    },
+    {
+      "date": "2025-11-02",
+      "item_id": "S2A_MSIL2A_20251102T074441_R049_T36LYH_20251102T101610",
+      "platform": "Sentinel-2A",
+      "cloud_cover_percent": 2.789971,
+      "full_scene_valid_fraction": 0.7722193605860631,
+      "asset_sha256": {
+        "B04": "f89052a019c9e4d50ce8a5c00803c498706f8e630939ccb64e7550bd9ecb79ff",
+        "B08": "68a27ba4c6b37e661f29673d096bc08e6b56e0fa7c8c54f72bc1a9f0d50cc270",
+        "SCL": "cdae60495384677f80339243fa3cfafd7a0361117a42a7ca8f5cc7a253644558"
+      },
+      "ndvi_sha256": "b168a6c4cae0ff65f7ddea64defcd7015b790bcc7c3e46fd1354fa88f600af25",
+      "planning_area_valid_fraction": {
+        "min": 0,
+        "median": 0,
+        "max": 1,
+        "zero_areas": 18,
+        "below_50_percent_areas": 22
+      },
+      "routine_comparison_candidate": false
+    },
+    {
+      "date": "2025-11-28",
+      "item_id": "S2B_MSIL2A_20251128T074149_R092_T36LYH_20251128T173905",
+      "platform": "Sentinel-2B",
+      "cloud_cover_percent": 29.646868,
+      "full_scene_valid_fraction": 0.2968806175161994,
+      "asset_sha256": {
+        "B04": "4ece1b78a777843c2f9d02d7e3ed6726f61585f8325767134360865f5c2d0051",
+        "B08": "14c0c275c7bf7bd0ab5503d86ab7ca5f28be18df7b45de77dd97ddafe1eca893",
+        "SCL": "1326ef704346a50919eb862d8dce8c773ccf8f7f231f30c41b0d37142f496078"
+      },
+      "ndvi_sha256": "dd1db20eb53396986417aed94782a121c029c5510f501d61e698c13442414e97",
+      "planning_area_valid_fraction": {
+        "min": 0,
+        "median": 0.18559527967480882,
+        "max": 0.7018086386734421,
+        "zero_areas": 2,
+        "below_50_percent_areas": 24
+      },
+      "routine_comparison_candidate": false
+    }
+  ],
+  "processing_review": {
+    "current_sidecar_status": "review_required",
+    "previous_full_scene_pixel_count": 120560400,
+    "valid_fraction_is_not_city_aoi_coverage": true,
+    "no_binary_available_in_repository_at_phase2_prompt7": true,
+    "independent_source_asset_reacquisition_required": true,
+    "verify_full_asset_sha256": true,
+    "reproduce_full_scene_ndvi_sha256": true,
+    "recompute_city_aoi_valid_pixel_fraction": true,
+    "verify_26_planning_area_zonal_lineage": true,
+    "visual_cloud_haze_shadow_and_edge_review_required": true
+  },
+  "decision": {
+    "citywide_ndvi_publication_approved": false,
+    "ward_rankings_approved": false,
+    "november_2_routine_comparison_approved": false,
+    "november_28_routine_comparison_approved": false,
+    "provisional_status": "pending_reacquisition"
+  },
+  "limitations": [
+    "NDVI describes spectral vegetation greenness, not canopy cover, shade, cooling, LST, air temperature or personal heat exposure.",
+    "Scene-level cloud cover does not certify clear pixels inside the city boundary.",
+    "The 2018 World Bank boundary and its 26 planning areas are provisional; no population joins to the 23 NSO census wards are approved.",
+    "Single dates do not establish a seasonal climatology or long-term trend."
+  ]
+}
