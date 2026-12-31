@@ -16,6 +16,8 @@ jobs:
   investigate:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      LANDSAT_STAC_COLLECTION: landsat-c2l2-st
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
