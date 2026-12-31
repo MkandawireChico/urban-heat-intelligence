@@ -38,3 +38,11 @@ def test_catalogue_targets_surface_temperature_collection():
 def test_platform_identifier_normalization_is_case_insensitive():
     assert "LANDSAT_9".lower().replace("_", "-") == "landsat-9"
     assert "LANDSAT_8".lower().replace("_", "-") == "landsat-8"
+
+
+def test_all_eligible_scenes_are_retained_when_cap_is_large():
+    items = [
+        {"id": "later", "properties": {"datetime": "2025-10-01T00:00:00Z"}},
+        {"id": "earlier", "properties": {"datetime": "2025-09-01T00:00:00Z"}},
+    ]
+    assert [x["id"] for x in select_inspection_sample(items, 300)] == ["earlier", "later"]
