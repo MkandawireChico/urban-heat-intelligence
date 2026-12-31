@@ -147,6 +147,7 @@ export default function InvitationAdmin() {
     const requestId = ++loadRequest.current;
     setBusy(true);
     setError("");
+    setPage({ invitations: [], has_more: false, next_before_created_at: null });
     try {
       const params = new URLSearchParams({ limit: "50" });
       if (before) params.set("before_created_at", before);
@@ -274,12 +275,12 @@ export default function InvitationAdmin() {
     </section>}
     <form className="invitation-create-form" onSubmit={event => void createInvitation(event)} aria-busy={creating}>
       <div className="invitation-form-heading"><div><h2>Create invitation</h2><p>Create a secure link and send it to the invited person through your approved email channel.</p></div><Send size={18}/></div>
-      <label>Email address<input type="email" required minLength={5} maxLength={320} value={email} onChange={event => setEmail(event.target.value)} placeholder="reviewer@example.org"/></label>
-      <fieldset><legend>Assigned roles</legend>
+      <label>Email address<input type="email" required minLength={5} maxLength={320} disabled={creating || busy || Boolean(actionId)} value={email} onChange={event => setEmail(event.target.value)} placeholder="reviewer@example.org"/></label>
+      <fieldset disabled={creating || busy || Boolean(actionId)}><legend>Assigned roles</legend>
         <label><input type="checkbox" checked={roles.includes("artifact_reviewer")} onChange={event => setRoles(current => event.target.checked ? [...current.filter(role => role !== "artifact_reviewer"), "artifact_reviewer"] : current.filter(role => role !== "artifact_reviewer"))}/> Artifact reviewer</label>
         <label><input type="checkbox" checked={roles.includes("artifact_approver")} onChange={event => setRoles(current => event.target.checked ? [...current.filter(role => role !== "artifact_approver"), "artifact_approver"] : current.filter(role => role !== "artifact_approver"))}/> Artifact approver</label>
       </fieldset>
-      <label>Invitation validity<select value={expiry} onChange={event => setExpiry(Number(event.target.value))}><option value={24}>24 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option><option value={120}>5 days</option><option value={168}>7 days</option></select></label>
+      <label>Invitation validity<select disabled={creating || busy || Boolean(actionId)} value={expiry} onChange={event => setExpiry(Number(event.target.value))}><option value={24}>24 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option><option value={120}>5 days</option><option value={168}>7 days</option></select></label>
       <button type="submit" disabled={creating || busy || Boolean(actionId) || !email.trim() || roles.length === 0}>{creating ? "Creating…" : "Create invitation"}</button>
     </form>
     <div className="invitation-list-heading"><div><h2>Issued invitations</h2><p>Newest invitations appear first. Expired invitations are updated by the API when the list loads.</p></div><span>{page.invitations.length} records</span></div>
@@ -296,6 +297,7 @@ export default function InvitationAdmin() {
             <label>
               Replacement validity
               <select
+                disabled={busy || Boolean(actionId)}
                 value={resendExpiry[invitation.invitation_id] ?? 72}
                 onChange={event => setResendExpiry(current => ({
                   ...current,
@@ -311,7 +313,7 @@ export default function InvitationAdmin() {
             </label>
             <button
               type="button"
-              disabled={busy || actionId === invitation.invitation_id || invitation.resend_count >= 5}
+              disabled={busy || Boolean(actionId) || invitation.resend_count >= 5}
               onClick={() => void invitationAction(invitation, "resend")}
             >
               {actionId === invitation.invitation_id
@@ -324,6 +326,7 @@ export default function InvitationAdmin() {
               <label className="invitation-revoke-reason">
                 Revocation reason
                 <input
+                  disabled={busy || Boolean(actionId)}
                   minLength={10}
                   maxLength={2000}
                   value={revokeReasons[invitation.invitation_id] ?? ""}
@@ -341,7 +344,7 @@ export default function InvitationAdmin() {
                 className="invitation-revoke-button"
                 disabled={
                   busy
-                  || actionId === invitation.invitation_id
+                  || Boolean(actionId)
                   || (revokeReasons[invitation.invitation_id] ?? "").trim().length < 10
                 }
                 onClick={() => void invitationAction(invitation, "revoke")}
