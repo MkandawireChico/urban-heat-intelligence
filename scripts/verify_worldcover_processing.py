@@ -24,7 +24,7 @@ def inspect_raster(path: Path) -> dict[str, Any]:
             raise ValueError("Clipped WorldCover must be a single-band EPSG:4326 raster")
         if raster.dtypes[0] != "uint8":
             raise ValueError("Clipped WorldCover must preserve uint8 categorical values")
-        expected = 1 / 3600
+        expected = 1 / 12000
         if abs(raster.res[0] - expected) > 1e-10 or abs(abs(raster.res[1]) - expected) > 1e-10:
             raise ValueError(f"Unexpected native WorldCover pixel size: {raster.res}")
         values = raster.read(1, masked=True)
