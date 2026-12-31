@@ -5,6 +5,7 @@ from scripts.audit_phase2_raster_products import build_report
 
 
 def fixture_data():
+    # Keep this audit suite independent of raster binaries and external services.
     inventory = {
         "audit_date": "2026-12-31",
         "summary": {
