@@ -1,0 +1,18 @@
+{
+  "record_type": "phase3_prompt5_osm_extract_verification",
+  "status": "pending_runtime_payload_verification",
+  "source_provider": "OpenStreetMap contributors",
+  "acquisition_service": "https://overpass-api.de/api/interpreter",
+  "acquisition_method": "16 spatial batches",
+  "osm_base_timestamp": "2026-12-26T06:32:34Z",
+  "retrieved_at_utc": "2026-12-26T06:38:15.397752+00:00",
+  "licence": "Open Database License (ODbL)",
+  "attribution": "© OpenStreetMap contributors",
+  "uncompressed_payload_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
+  "compressed_payload_sha256": "dcde81000c030a06bb4a8e68a7c1ab28091e4f7dc26283b3827e3f297a1515cd",
+  "sidecar_sha256": "836e065d44dcd774801d89b53853868f8512919ee96c1870e4c1bc1b1e9a65dc",
+  "boundary_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+  "runtime_payload_is_git_tracked": false,
+  "full_feature_geometry_verification": "pending_github_actions",
+  "limitations": ["Focused tagged node/way extract, not a complete OSM database.", "Relations and relation-only multipolygons were not queried.", "Geometry QA does not establish mapping completeness or positional accuracy.", "Study boundary is provisional and not authoritative.", "ODbL redistribution and share-alike implications require review."]
+}
