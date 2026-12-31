@@ -1,0 +1,34 @@
+name: Phase 3 Prompt 8 ERA5-Land context evaluation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [phase3/prompt-8-era5-land-context]
+    paths:
+      - scripts/evaluate_era5_land_context.py
+      - qa_tests/test_phase3_prompt8_era5_land.py
+      - .github/workflows/phase3-prompt8-era5-land-context.yml
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate-era5-land:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run ERA5-Land evaluation tests
+        run: python -m unittest qa_tests.test_phase3_prompt8_era5_land -v
+      - name: Probe official catalogues and documentation
+        run: python scripts/evaluate_era5_land_context.py --output reports/phase3_prompt8_era5_land_evaluation.json
+      - name: Upload ERA5-Land evaluation receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase3-prompt8-era5-land-context
+          path: reports/phase3_prompt8_era5_land_evaluation.json
+          if-no-files-found: error
+          retention-days: 90
