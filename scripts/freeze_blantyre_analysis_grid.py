@@ -18,7 +18,6 @@ from heatadapt.analysis_grid import create_analysis_grid
 BOUNDARY = Path("data/boundaries/processed/blantyre_wards_2018.geojson")
 SIDECAR = Path("data/boundaries/processed/blantyre_wards_2018.geojson.json")
 EXPECTED_BOUNDARY_SHA256 = "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291"
-EXPECTED_SIDECAR_SHA256 = "773d7dfa334d5522a93ffc62c8073ff5396015d7"
 EXPECTED_FEATURES = 26
 EXPECTED_ID_FIELD = "CODE"
 TARGET_CRS = "EPSG:32736"
@@ -77,9 +76,9 @@ def freeze(output_dir: Path, boundary_path: Path, sidecar_path: Path) -> dict[st
     if boundary_hash != EXPECTED_BOUNDARY_SHA256:
         raise ValueError(f"Unexpected planning-area boundary checksum: {boundary_hash}")
     sidecar_hash = sha256(sidecar_path)
-    if sidecar_hash != EXPECTED_SIDECAR_SHA256:
-        raise ValueError(f"Unexpected planning-area sidecar checksum: {sidecar_hash}")
     metadata = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    if metadata.get("processing", {}).get("output_sha256") != EXPECTED_BOUNDARY_SHA256:
+        raise ValueError("Boundary sidecar does not attest the pinned GeoJSON checksum")
     if metadata.get("source", {}).get("provider") != "World Bank Data Catalog":
         raise ValueError("Boundary source provider does not match the frozen source record")
     if metadata.get("processing", {}).get("feature_count") != EXPECTED_FEATURES:
