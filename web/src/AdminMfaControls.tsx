@@ -29,7 +29,7 @@ function validateAdminMfaStatus(value: unknown): AdminMfaStatus {
     !payload.verified_factor_types.every(item => typeof item === "string" && ["totp", "phone"].includes(item)) ||
     new Set(payload.verified_factor_types as string[]).size !== payload.verified_factor_types.length ||
     !Number.isSafeInteger(payload.factor_count) || (payload.factor_count as number) < 0 ||
-    (payload.factor_count as number) !== payload.verified_factor_types.length ||
+    (payload.factor_count as number) < payload.verified_factor_types.length ||
     (payload.next_step !== null && typeof payload.next_step !== "string") ||
     (payload.unverified_factors !== undefined && !Array.isArray(payload.unverified_factors))) {
     throw new Error("MFA status fields failed validation.");
