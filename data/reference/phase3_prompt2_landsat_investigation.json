@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase3_prompt2_landsat_investigation",
+  "review_date": "2026-12-31",
+  "status": "pending_catalogue_and_native_pixel_investigation",
+  "study_area": "Blantyre City, Malawi",
+  "catalogue": {
+    "provider": "USGS LandsatLook STAC",
+    "endpoint": "https://landsatlook.usgs.gov/stac-server",
+    "collection": "landsat-c2l2-sr",
+    "product": "Landsat 8/9 Collection 2 Level-2 Surface Temperature (L2SP)",
+    "date_range": ["2018-01-01", "2026-12-31"],
+    "maximum_scene_cloud_percent": 80,
+    "licence": "Public domain, U.S. Government work",
+    "dataset_doi": "10.5066/P9OGBGM6"
+  },
+  "phase2_baseline": {
+    "scene_count": 5,
+    "wrs_path_row": "167/071",
+    "scene_ids": [
+      "LC09_L2SP_167071_20250914_02_T1",
+      "LC08_L2SP_167071_20250922_02_T1",
+      "LC09_L2SP_167071_20251016_02_T1",
+      "LC08_L2SP_167071_20251024_02_T1",
+      "LC09_L2SP_167071_20251101_02_T1"
+    ],
+    "post_qa_union_coverage_fraction": 0.001378170839884721,
+    "post_qa_common_pixels": 0,
+    "coverage_target_fraction": 0.0099,
+    "publication_allowed": false
+  },
+  "inspection_policy": {
+    "all_catalogue_l2sp_intersections_inventoried": true,
+    "sample": "up to two lowest-cloud scenes per calendar month, maximum 48",
+    "native_grid_pixel_inspection": true,
+    "assets": ["lwir11", "qa_pixel", "qa_radsat", "qa"],
+    "qa_pixel_excluded_bits": [0, 1, 2, 3, 4, 5],
+    "qa_radsat_excluded_bit": 9,
+    "st_qa_policy": "exclude fill and zero; retain uncertainty values for sensitivity review",
+    "st_b10_scale": 0.00341802,
+    "st_b10_offset_kelvin": 149
+  },
+  "decision": {
+    "citywide_surface_temperature_publication_allowed": false,
+    "interpolation_to_fill_missing_thermal_data_allowed": false,
+    "brightness_temperature_substitution_allowed": false,
+    "status": "pending_workflow_evidence"
+  },
+  "scientific_notice": "Landsat land-surface temperature is not air temperature, indoor temperature, personal exposure or clinical heat risk."
+}
