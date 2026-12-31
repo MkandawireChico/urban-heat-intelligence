@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "world_bank_blantyre_boundary_source_preservation",
+  "baseline_date": "2026-12-31",
+  "source": {
+    "provider": "World Bank Data Catalog",
+    "dataset": "Malawi City Extents",
+    "dataset_id": "0042046",
+    "source_page": "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents",
+    "download_url": "https://datacatalogfiles.worldbank.org/ddh-published/0042046/1/DR0052566/mwi_blantyrecity.zip",
+    "source_last_updated": "2018-02-24",
+    "licence": "CC BY 4.0",
+    "source_layer": "MWI_BlantyreCity",
+    "source_crs": "EPSG:32736",
+    "source_feature_count": 26,
+    "source_geometry_type": "Polygon",
+    "source_archive_sha256": "8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7"
+  },
+  "verified_delivery": {
+    "filename": "blantyre_boundary_package.zip",
+    "verified_on": "2026-12-21",
+    "size_bytes": 538547,
+    "sha256": "696718b3a8cd996aade0207bb3a8c446e340c51f22ed65e9c7ea51948cd7bedb",
+    "embedded_original_archive": "source_archive_original.zip",
+    "embedded_original_archive_sha256_matches_source": true,
+    "verification_scope": "The recorded delivery-package checksum and embedded original source-archive checksum were verified against the previously recorded values."
+  },
+  "repository_copy": {
+    "baseline_commit": "fd84aa452f811efda453f8908cebebcd92887fb6",
+    "branch": "phase1/prompt-14-original-raster-reproducibility",
+    "tracked_processed_geojson": [
+      {
+        "path": "data/boundaries/processed/blantyre_wards_2018.geojson",
+        "git_blob_sha": "8f73433c64c0b111dd68165c286a0daa9806051a",
+        "size_bytes": 715677,
+        "feature_count": 26,
+        "crs": "EPSG:4326"
+      },
+      {
+        "path": "data/boundaries/processed/blantyre_city_2018.geojson",
+        "git_blob_sha": "c83642fb8f46a643dd27ad84044129fb7278daa4",
+        "size_bytes": 151313,
+        "feature_count": 1,
+        "crs": "EPSG:4326"
+      }
+    ],
+    "tracked_source_metadata": [
+      "data/boundaries/world_bank/blantyre_city_2018.json",
+      "data/boundaries/processed/blantyre_wards_2018.geojson.json",
+      "data/boundaries/processed/blantyre_city_2018.geojson.json",
+      "data/boundaries/BOUNDARY_QA_REPORT.json",
+      "data/boundaries/README.md"
+    ],
+    "not_tracked_in_baseline": [
+      "blantyre_boundary_package.zip",
+      "source_archive_original.zip",
+      "blantyre_boundaries_2018.gpkg",
+      "original shapefile sidecars"
+    ],
+    "note": "Git blob identifiers are Git object SHA-1 values, not file SHA-256 checksums. The verified original archive and GeoPackage remain in the separately supplied delivery package and are not represented as committed binary files."
+  },
+  "structural_validation_record": {
+    "source_features": 26,
+    "processed_planning_area_features": 26,
+    "processed_city_outline_features": 1,
+    "source_crs": "EPSG:32736",
+    "planning_area_geojson_crs": "EPSG:4326",
+    "city_outline_geojson_crs": "EPSG:4326",
+    "valid_geometries": 26,
+    "null_or_empty_geometries": 0,
+    "unique_source_ids": 26,
+    "unique_display_names": 26,
+    "positive_area_overlapping_pairs": 0,
+    "planning_area_union_equals_city_outline": true,
+    "symmetric_difference_area_m2": 0,
+    "planning_area_union_area_km2": 236.3804388281245,
+    "derived_city_area_km2": 236.38043882812389,
+    "scope": "Previously inspected uploaded-package results. This prompt records and protects the evidence; it does not independently rerun geometry validation."
+  },
+  "geographic_status": {
+    "classification": "historical_provisional_planning_areas",
+    "world_bank_polygon_count": 26,
+    "nso_2018_census_ward_count": 23,
+    "crosswalk_status": "unresolved",
+    "current_legal_boundary_confirmed": false,
+    "nso_census_polygon_geometry_obtained": false,
+    "population_join_authorised": false,
+    "policy_facing_ward_analysis_authorised": false
+  },
+  "preservation_rules": [
+    "Keep the original World Bank archive immutable.",
+    "Never overwrite the original archive with a reprojected or repaired derivative.",
+    "Retain original source attributes and identifiers.",
+    "Record checksums for every acquired file and delivery package.",
+    "Treat the dissolved city outline as a derivative of the 26 polygons, not as a separately supplied official boundary.",
+    "Do not label the 26 polygons as NSO census wards.",
+    "Do not join the NSO 2018 ward population table to these polygons without an independently reviewed crosswalk."
+  ]
+}
