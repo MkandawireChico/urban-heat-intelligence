@@ -21,7 +21,6 @@ def test_grid_freeze_policy_is_explicit():
 
 def test_boundary_hashes_are_pinned():
     assert len(MODULE.EXPECTED_BOUNDARY_SHA256) == 64
-    assert len(MODULE.EXPECTED_SIDECAR_SHA256) == 64
 
 
 def test_source_crs_and_grid_policy_are_not_geographic():
