@@ -8,7 +8,7 @@ def test_qa_mask_excludes_cloud_shadow_fill_and_cirrus_bits():
     assert QA_RADSAT_B10_BIT == 512
 
 
-def test_inspection_sample_is_monthly_stratified_and_capped():
+def test_inspection_sample_retains_all_items_when_cap_is_sufficient():
     items = []
     for month in range(1, 13):
         for cloud in (5.0, 20.0, 40.0):
@@ -20,9 +20,11 @@ def test_inspection_sample_is_monthly_stratified_and_capped():
                 }
             })
     selected = select_inspection_sample(items, 48)
-    assert len(selected) == 24
-    assert len({x["properties"]["datetime"][:7] for x in selected}) == 12
-    assert all(x["properties"]["eo:cloud_cover"] in (5.0, 20.0) for x in selected)
+    assert len(selected) == 36
+    assert {x["id"] for x in selected} == {x["id"] for x in items}
+    assert [x["properties"]["datetime"] for x in selected] == sorted(
+        x["properties"]["datetime"] for x in items
+    )
 
 
 def test_st_qa_zero_is_valid_and_only_fill_is_excluded():
