@@ -9,72 +9,6 @@ import pytest
 from scripts import verify_blantyre_osm_extract as verifier
 
 
-def _write_fixture(tmp_path: Path, *, outside: bool = False) -> tuple[Path, Path, Path]:
-    boundary = tmp_path / "boundary.geojson"
-    boundary_doc = {
-        "type": "FeatureCollection",
-        "features": [{
-            "type": "Feature",
-            "properties": {},
-            "geometry": {
-                "type": "Polygon",
-                "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]],
-            },
-        }],
-    }
-    boundary.write_text(json.dumps(boundary_doc), encoding="utf-8")
-    boundary_hash = hashlib.sha256(boundary.read_bytes()).hexdigest()
-
-    point = [2, 2] if outside else [0.5, 0.5]
-    feature = {
-        "type": "Feature",
-        "id": "node/1",
-        "properties": {
-            "osm_type": "node",
-            "osm_id": 1,
-            "osm_reference": "node/1",
-            "tags": {"amenity": "clinic"},
-            "categories": ["amenity"],
-        },
-        "geometry": {"type": "Point", "coordinates": point},
-    }
-    payload = json.dumps(
-        {"type": "FeatureCollection", "features": [feature]},
-        separators=(",", ":"),
-    ).encode("utf-8")
-    osm = tmp_path / "osm.geojson.gz"
-    with gzip.open(osm, "wb") as stream:
-        stream.write(payload)
-    payload_hash = hashlib.sha256(payload).hexdigest()
-
-    sidecar = tmp_path / "osm.geojson.json"
-    sidecar.write_text(json.dumps({
-        "record_type": "openstreetmap_context_extract",
-        "retrieved_at_utc": "2026-12-26T06:38:15.397752+00:00",
-        "source": {
-            "endpoint": "https://overpass-api.de/api/interpreter",
-            "acquisition_method": "16 spatial batches",
-            "batch_count": 16,
-            "osm_base_timestamp": "2026-12-26T06:32:34Z",
-            "licence": verifier.LICENCE,
-            "attribution": verifier.ATTRIBUTION,
-            "boundary_sha256": boundary_hash,
-            "boundary_status": "provisional_not_authoritative",
-        },
-        "results": {
-            "output_sha256": payload_hash,
-            "features_written": 1,
-            "category_feature_counts": {"amenity": 1},
-        },
-    }), encoding="utf-8")
-
-    monkeypatch_values = (verifier.BOUNDARY_SHA, verifier.PAYLOAD_SHA)
-    verifier.BOUNDARY_SHA = boundary_hash
-    verifier.PAYLOAD_SHA = payload_hash
-    # Restore constants after each test through the fixture finalizer.
-    return osm, sidecar, boundary
-
-
 @pytest.fixture
 def pinned_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     boundary = tmp_path / "boundary.geojson"
@@ -145,8 +79,8 @@ def test_verifier_accepts_pinned_gzip_payload(pinned_fixture) -> None:
     assert report["checks"]["within_boundary"] is True
 
 
-def test_verifier_rejects_duplicate_osm_references(pinned_fixture) -> None:
-    osm, sidecar, boundary, payload, feature = pinned_fixture
+def test_verifier_rejects_duplicate_osm_references(pinned_fixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    osm, sidecar, boundary, _, feature = pinned_fixture
     duplicate_payload = json.dumps({
         "type": "FeatureCollection",
         "features": [feature, feature],
@@ -157,13 +91,12 @@ def test_verifier_rejects_duplicate_osm_references(pinned_fixture) -> None:
     side["results"]["output_sha256"] = hashlib.sha256(duplicate_payload).hexdigest()
     side["results"]["features_written"] = 2
     sidecar.write_text(json.dumps(side), encoding="utf-8")
-    monkeypatch_hash = hashlib.sha256(duplicate_payload).hexdigest()
-    verifier.PAYLOAD_SHA = monkeypatch_hash
+    monkeypatch.setattr(verifier, "PAYLOAD_SHA", hashlib.sha256(duplicate_payload).hexdigest())
     with pytest.raises(ValueError, match="Duplicate OSM reference"):
         verifier.verify(osm, sidecar, boundary)
 
 
-def test_verifier_rejects_geometry_outside_boundary(pinned_fixture) -> None:
+def test_verifier_rejects_geometry_outside_boundary(pinned_fixture, monkeypatch: pytest.MonkeyPatch) -> None:
     osm, sidecar, boundary, _, feature = pinned_fixture
     feature["geometry"]["coordinates"] = [2, 2]
     payload = json.dumps(
@@ -175,7 +108,7 @@ def test_verifier_rejects_geometry_outside_boundary(pinned_fixture) -> None:
     side = json.loads(sidecar.read_text(encoding="utf-8"))
     side["results"]["output_sha256"] = hashlib.sha256(payload).hexdigest()
     sidecar.write_text(json.dumps(side), encoding="utf-8")
-    verifier.PAYLOAD_SHA = hashlib.sha256(payload).hexdigest()
+    monkeypatch.setattr(verifier, "PAYLOAD_SHA", hashlib.sha256(payload).hexdigest())
     with pytest.raises(ValueError, match="outside=1"):
         verifier.verify(osm, sidecar, boundary)
 
@@ -189,9 +122,9 @@ def test_verifier_rejects_sidecar_category_count_mismatch(pinned_fixture) -> Non
         verifier.verify(osm, sidecar, boundary)
 
 
-def test_verifier_rejects_unpinned_payload(pinned_fixture) -> None:
+def test_verifier_rejects_unpinned_payload(pinned_fixture, monkeypatch: pytest.MonkeyPatch) -> None:
     osm, sidecar, boundary, _, _ = pinned_fixture
-    verifier.PAYLOAD_SHA = "0" * 64
+    monkeypatch.setattr(verifier, "PAYLOAD_SHA", "0" * 64)
     with pytest.raises(ValueError, match="Pinned payload checksum mismatch"):
         verifier.verify(osm, sidecar, boundary)
 
