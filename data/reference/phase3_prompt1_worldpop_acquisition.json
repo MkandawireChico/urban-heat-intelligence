@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase3_prompt1_worldpop_acquisition",
+  "review_date": "2026-12-31",
+  "status": "pending_workflow_acquisition_and_checksum_verification",
+  "study_area": "Blantyre City, Malawi",
+  "analytical_purpose": "Population context for urban heat evidence screening and, after grid alignment and conservation checks, population-weighted summaries.",
+  "source": {
+    "provider": "WorldPop, University of Southampton",
+    "product": "Malawi constrained population counts, 2024, 3 arc-second",
+    "filename": "mwi_pop_2024_CN_100m_R2025A_v1.tif",
+    "year": 2024,
+    "release": "R2025A",
+    "version": "v1",
+    "release_qualification": "alpha",
+    "doi": "10.5258/SOTON/WP00839",
+    "licence": "CC BY 4.0",
+    "stac_item": "https://api.stac.worldpop.org/collections/MWI/items/mwi_pop_2024_CN_100m_R2025A_v1",
+    "expected_sha256_from_phase2": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88"
+  },
+  "verification": {
+    "binary_acquired": false,
+    "sha256_verified": false,
+    "raster_structure_verified": false,
+    "native_grid_preserved": true,
+    "workflow": ".github/workflows/phase3-prompt1-worldpop-verification.yml",
+    "acquisition_script": "scripts/acquire_worldpop_2024.py",
+    "artifact_name": "phase3-prompt1-worldpop-2024-source"
+  },
+  "acceptance_requirements": [
+    "Resolve the STAC item and HTTPS GeoTIFF asset.",
+    "Download the exact source raster and compute SHA-256.",
+    "Require an exact match to the Phase 2 recorded hash; investigate any mismatch.",
+    "Verify EPSG:4326, one band, 3 arc-second pixel size, readable values and non-negative valid counts.",
+    "Retain source bytes, acquisition JSON, attribution and licence in one artifact."
+  ],
+  "processing_controls": {
+    "population_units": "people per source grid cell",
+    "resampling": "conservative area-weighted remapping; preserve totals",
+    "bilinear_population_interpolation_allowed": false,
+    "nso_23_ward_to_26_planning_area_join_approved": false
+  }
+}
