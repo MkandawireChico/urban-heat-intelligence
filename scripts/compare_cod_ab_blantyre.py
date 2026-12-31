@@ -53,16 +53,24 @@ def choose_resource(resources: list[dict]) -> dict:
         if str(r.get("format", "")).strip().lower() in {"geojson", "json"}
         or "geojson" in str(r.get("name", "")).lower()
     ]
-    if not candidates:
-        raise RuntimeError("No GeoJSON resource found in current HDX package metadata")
-    # Prefer an ADM2-specific resource if the catalogue exposes one.
-    candidates.sort(
-        key=lambda r: (
-            0 if any(x in str(r.get("name", "")).lower() for x in ("adm2", "admin2", "level_2")) else 1,
-            str(r.get("name", "")),
-        )
-    )
-    return candidates[0]
+    inventory = [
+        {
+            "id": r.get("id"),
+            "name": r.get("name"),
+            "format": r.get("format"),
+            "url": r.get("download_url") or r.get("url"),
+        }
+        for r in candidates
+    ]
+    print("HDX GeoJSON resource candidates:", json.dumps(inventory, ensure_ascii=False))
+    adm2 = [
+        r for r in candidates
+        if any(token in str(r.get("name", "")).lower() for token in ("adm2", "admin2", "level_2", "admin_2"))
+    ]
+    if not adm2:
+        raise RuntimeError("No explicitly named ADM2 GeoJSON resource found; refusing to select ADM0/ADM1 by default")
+    adm2.sort(key=lambda r: str(r.get("name", "")))
+    return adm2[0]
 
 
 def read_vector(download_path: Path, work: Path) -> gpd.GeoDataFrame:
