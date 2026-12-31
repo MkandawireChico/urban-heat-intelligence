@@ -10,7 +10,7 @@ Evaluate the Global Human Settlement Layer (GHSL) as a secondary population and 
 
 - Provider: European Commission Joint Research Centre, Global Human Settlement Layer.
 - Product identifier: `GHS_POP_GLOBE_R2023A`.
-- DOI: `10.2905/0C6B9751-A71F-4062-830B-43C9F432370F`.
+- DOI: `10.2905/2FF68A52-5B5B-4A22-8F40-C41DA8332CFE`.
 - Epochs: 1975 to 2030 in five-year intervals.
 - Resolutions: 100 m and 1 km in World Mollweide; 3 and 30 arc-seconds in WGS84.
 - Coordinate systems: ESRI:54009 and EPSG:4326.
