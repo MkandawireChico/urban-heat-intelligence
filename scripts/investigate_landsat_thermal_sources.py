@@ -235,6 +235,8 @@ def main() -> int:
     try:
         items = stac_search(session, list(aoi.bounds))
         filtered = []
+        diagnostics = {"l2sp_id": 0, "supported_platform": 0, "cloud_under_limit": 0,
+                       "has_st_asset": 0, "geometry_intersects": 0}
         for item in items:
             props = item.get("properties", {})
             item_id = item.get("id", "")
@@ -246,16 +248,21 @@ def main() -> int:
                 platform = "landsat-8" if item_id.startswith("LC08_") else "landsat-9" if item_id.startswith("LC09_") else None
             if processing_level != "L2SP":
                 continue
+            diagnostics["l2sp_id"] += 1
             if platform not in ("landsat-8", "landsat-9"):
                 continue
-            if not asset_href(item, "lwir11", "ST_B10"):
-                continue
+            diagnostics["supported_platform"] += 1
             cloud = float(props.get("eo:cloud_cover", props.get("cloud_cover", 100)))
             if cloud > MAX_CLOUD:
                 continue
+            diagnostics["cloud_under_limit"] += 1
+            if not asset_href(item, "lwir11", "ST_B10"):
+                continue
+            diagnostics["has_st_asset"] += 1
             geom = item.get("geometry")
             if not geom or not shape(geom).intersects(aoi):
                 continue
+            diagnostics["geometry_intersects"] += 1
             filtered.append(item)
         filtered.sort(key=lambda x: x.get("properties", {}).get("datetime", ""))
         sample = select_inspection_sample(filtered, MAX_INSPECTIONS)
@@ -276,11 +283,12 @@ def main() -> int:
             "catalogue_item_count_in_bbox": len(items),
             "sample_catalogue_item_ids": [x.get("id") for x in items[:5]],
             "sample_catalogue_property_keys": sorted((items[0].get("properties") or {}).keys()) if items else [],
-            "filter_diagnostics": {
-                "l2sp_by_item_id_count": sum("_L2SP_" in x.get("id", "") for x in items),
-                "platform_lc08_lc09_by_item_id_count": sum(x.get("id", "").startswith(("LC08_", "LC09_")) for x in items),
-                "cloud_metadata_present_count": sum("eo:cloud_cover" in (x.get("properties") or {}) for x in items)
-            },
+            "filter_diagnostics": diagnostics,
+            "aoi_bounds_lonlat": list(aoi.bounds),
+            "sample_item_geometry_bounds": list(shape(items[0]["geometry"]).bounds) if items and items[0].get("geometry") else None,
+            "sample_item_platform": (items[0].get("properties") or {}).get("platform") if items else None,
+            "sample_item_cloud": (items[0].get("properties") or {}).get("eo:cloud_cover") if items else None,
+            "sample_item_asset_keys": sorted(items[0].get("assets", {}).keys()) if items else [],
             "eligible_l2sp_intersecting_scene_count": len(filtered),
             "inspection_sample_count": len(sample),
             "eligible_scene_metadata": metadata,
