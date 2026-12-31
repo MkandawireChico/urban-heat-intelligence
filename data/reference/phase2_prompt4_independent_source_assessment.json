@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase2_prompt4_independent_source_assessment",
+  "review_date": "2026-12-31",
+  "sources": [
+    {
+      "id": "NSO_COD_AB_V02",
+      "title": "Malawi Common Operational Dataset - Administrative Boundaries, version 02",
+      "publisher": "National Statistics Office of Malawi / OCHA HDX",
+      "source_lineage": "NSO source dataset distributed through OCHA HDX",
+      "validity_start": "2023-04-05",
+      "levels": {
+        "ADM1": 3,
+        "ADM2": 32,
+        "ADM3": 433
+      },
+      "city_units": [
+        "Blantyre City",
+        "Lilongwe City",
+        "Mzuzu City",
+        "Zomba City"
+      ],
+      "distribution_mirror": {
+        "name": "mwmapdata",
+        "repository": "https://github.com/bitacanalytics/mwmapdata",
+        "repository_commit": "5c543ddb26e4337db35205338fa1b02c8bb95923",
+        "object": "data/mw_level_2.rda",
+        "blob_sha": "fae1364cdf5475b424d312ac111d8a0d5271453c",
+        "license": "CC BY 4.0",
+        "notes": "Derived sf distribution. Package build script documents transformation to EPSG:4326 and st_make_valid(). Not the raw source shapefile."
+      },
+      "status": "geometry_comparison_workflow_added",
+      "references": [
+        "https://github.com/bitacanalytics/mwmapdata",
+        "https://cran.r-project.org/web/packages/mwmapdata/"
+      ]
+    },
+    {
+      "id": "OCHA_FISS_COD_AB_V01",
+      "title": "Malawi - Subnational Administrative Boundaries",
+      "publisher": "OCHA Field Information Services Section",
+      "source_lineage": "OCHA/WFP country-office boundaries edge-matched to FAO GAUL admin 0",
+      "version": "01",
+      "valid_on": "2025-04-24",
+      "levels": {
+        "ADM1": 3,
+        "ADM2": 32,
+        "ADM3": 432
+      },
+      "resource_id": "2fdb9fc7-9b8a-44d1-a8e9-b5539f34f36b",
+      "resource_sha256": "c30ccc4bc1912d35231a19372f9c733e96c846dcd8c466eed94904040fd6671c",
+      "status": "downloaded_and_compared",
+      "role": "separate current OCHA FISS boundary candidate, not the NSO-sourced COD-AB v02 series",
+      "references": [
+        "https://orionterrametrics.com/data/malawi/boundaries/malawi-subnational-administrative-boundaries-ma9h"
+      ]
+    },
+    {
+      "id": "UN_SALB_MWI",
+      "title": "UN Second Administrative Level Boundaries - Malawi",
+      "national_authority": "National Geospatial Information Authority, Surveys Department, National Spatial Data Centre",
+      "status": "metadata_reviewed_geometry_not_acquired",
+      "temporal_validity": "2002-08-22 to 2022-10-27",
+      "scale": "1:1,000,000",
+      "terms_note": "2026 SALB contribution terms state user access without charge and non-commercial reuse; check the applicable SALB Terms of Use before any use.",
+      "access_result": "The Malawi data page redirected to the UN SALB programme overview and exposed no direct GeoJSON, Shapefile or REST API links in the automated page inspection.",
+      "references": [
+        "https://salb.un.org/en/data/mwi",
+        "https://www.un.org/geospatial/en/salb",
+        "https://salb.un.org/sites/default/files/2026-08/26-0292nve_annex_salb_eng_2026_final.pdf"
+      ]
+    },
+    {
+      "id": "MASDAP_BLANTYRE_BOUNDARY",
+      "title": "blantyre_boundary",
+      "publisher": "MASDAP",
+      "resource_id": "c874a25e-52a1-4fd0-b1a3-49dee9031ce7",
+      "published": "2019-01-16",
+      "crs": "EPSG:32736",
+      "extent": {
+        "xmin": 684256.0625,
+        "xmax": 729506.0625,
+        "ymin": 8228404,
+        "ymax": 8302343.5
+      },
+      "license": "Not specified",
+      "temporal_validity": "Not specified",
+      "status": "catalogue_metadata_reviewed_geometry_not_acquired",
+      "access_result": "MASDAP WFS endpoint redirects HTTP to HTTPS, where the TLS certificate presented an expired-certificate error. No geometry was accepted or compared.",
+      "references": [
+        "https://www.masdap.mw/catalogue/csw_to_extra_format/c874a25e-52a1-4fd0-b1a3-49dee9031ce7/blantyre_boundary.html",
+        "https://directory.spatineo.com/service/24523/"
+      ]
+    }
+  ],
+  "decisions": {
+    "preferred_2018_city_extent_baseline": "World Bank 2018 preserved outline pending project study-area definition",
+    "NSO_COD_AB_V02": "independent national source comparison candidate",
+    "OCHA_FISS_V01": "separate current OCHA boundary candidate, not conflated with NSO v02",
+    "SALB": "metadata-only reference; no geometry admitted",
+    "MASDAP": "catalogue-only reference; no geometry admitted pending secure access and licence clarification",
+    "world_bank_26_polygons": "retain as 26 provisional planning areas",
+    "nso_23_wards": "retain as separate census statistical geography",
+    "ward_crosswalk_authorised": false,
+    "population_join_authorised": false,
+    "boundary_replacement_authorised": false
+  }
+}
