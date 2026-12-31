@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify the pinned Blantyre OpenStreetMap GeoJSON payload and provenance."""
 from __future__ import annotations
-import argparse, hashlib, json
+import argparse, gzip, hashlib, json
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -78,7 +78,7 @@ def verify(osm_path:Path,sidecar_path:Path,boundary_path:Path)->dict[str,Any]:
 
 def main()->int:
  ap=argparse.ArgumentParser(description=__doc__)
- ap.add_argument("--osm",type=Path,default=ROOT/"data/raw/blantyre_osm_context.geojson")
+ ap.add_argument("--osm",type=Path,default=ROOT/"data/raw/blantyre_osm_context.geojson.gz")
  ap.add_argument("--sidecar",type=Path,default=ROOT/"data/raw/blantyre_osm_context.geojson.json")
  ap.add_argument("--boundary",type=Path,default=ROOT/"data/boundaries/processed/blantyre_city_2018.geojson")
  ap.add_argument("--output",type=Path,required=True)
