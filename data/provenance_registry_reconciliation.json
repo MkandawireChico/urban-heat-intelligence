@@ -1,0 +1,338 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "dataset_registry_source_lineage_reconciliation",
+  "snapshot_date": "2026-12-31",
+  "source_system": {
+    "project_id": "vkpurosmomfwuegsjfsz",
+    "schema": "uhi",
+    "table": "dataset_registry",
+    "read_method": "read_only_sql"
+  },
+  "interpretation": "Registry rows are stored artifacts. A source-provenance link records lineage, not independent proof of source acquisition or scientific approval.",
+  "registry_snapshot": {
+    "row_count": 17,
+    "review_required": 17,
+    "published_visibility": 4,
+    "private_visibility": 13,
+    "structured_provider_missing": 17,
+    "structured_source_url_missing": 17,
+    "structured_licence_missing": 17,
+    "structured_acquired_at_missing": 17,
+    "structured_crs_missing": 17,
+    "structured_temporal_bounds_missing": 17,
+    "all_have_checksum_and_file_size": true,
+    "storage_object_match_count": 17
+  },
+  "artifacts": [
+    {
+      "dataset_key": "boundaries:blantyre_city_2018.geojson",
+      "object_path": "published/boundaries/b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73-blantyre_city_2018.geojson",
+      "sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+      "file_size_bytes": 151313,
+      "source_repository_path": "data/boundaries/processed/blantyre_city_2018.geojson",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "boundary_geometry",
+      "storage_visibility": "published",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [],
+      "lineage_status": "unresolved_source_origin",
+      "lineage_relationship": "boundary_artifact_no_matching_source_specific_provenance_record",
+      "lineage_confidence": "unresolved"
+    },
+    {
+      "dataset_key": "boundaries:blantyre_city_2018.geojson.json",
+      "object_path": "published/boundaries/3149fc817bc7360d034689cf2235ede954f7fec2bd3f3f0cbdd0d9c3d2e29810-blantyre_city_2018.geojson.json",
+      "sha256": "3149fc817bc7360d034689cf2235ede954f7fec2bd3f3f0cbdd0d9c3d2e29810",
+      "file_size_bytes": 1886,
+      "source_repository_path": "data/boundaries/processed/blantyre_city_2018.geojson.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "boundary_sidecar",
+      "storage_visibility": "published",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [],
+      "lineage_status": "unresolved_source_origin",
+      "lineage_relationship": "boundary_artifact_no_matching_source_specific_provenance_record",
+      "lineage_confidence": "unresolved"
+    },
+    {
+      "dataset_key": "boundaries:blantyre_wards_2018.geojson",
+      "object_path": "published/boundaries/16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291-blantyre_wards_2018.geojson",
+      "sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291",
+      "file_size_bytes": 715677,
+      "source_repository_path": "data/boundaries/processed/blantyre_wards_2018.geojson",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "boundary_geometry",
+      "storage_visibility": "published",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [],
+      "lineage_status": "unresolved_source_origin",
+      "lineage_relationship": "boundary_artifact_no_matching_source_specific_provenance_record",
+      "lineage_confidence": "unresolved"
+    },
+    {
+      "dataset_key": "boundaries:blantyre_wards_2018.geojson.json",
+      "object_path": "published/boundaries/a7fa790a07948e40739d68e4de6b56664b51407de1e0bc7508de8db36996bc23-blantyre_wards_2018.geojson.json",
+      "sha256": "a7fa790a07948e40739d68e4de6b56664b51407de1e0bc7508de8db36996bc23",
+      "file_size_bytes": 1910,
+      "source_repository_path": "data/boundaries/processed/blantyre_wards_2018.geojson.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "boundary_sidecar",
+      "storage_visibility": "published",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [],
+      "lineage_status": "unresolved_source_origin",
+      "lineage_relationship": "boundary_artifact_no_matching_source_specific_provenance_record",
+      "lineage_confidence": "unresolved"
+    },
+    {
+      "dataset_key": "integrated:analytical_readiness.json",
+      "object_path": "incoming/integrated/e967033cc0a289651aee92fd378f2ed796a65c2d7da55b4587e8246e82b75c17-analytical_readiness.json",
+      "sha256": "e967033cc0a289651aee92fd378f2ed796a65c2d7da55b4587e8246e82b75c17",
+      "file_size_bytes": 39094,
+      "source_repository_path": "data/processed/indicators/analytical_readiness.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "multi_source_readiness_summary",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+        "esa-worldcover-2021-blantyre",
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "lineage_status": "multi_source_dependency_link",
+      "lineage_relationship": "integrated_indicator_output_uses_four_indicator_source_families",
+      "lineage_confidence": "supported_by_indicator_manifest_but_exact_file_dependencies_require_artifact_content_review"
+    },
+    {
+      "dataset_key": "integrated:blantyre_26_area_integrated_dataset.csv",
+      "object_path": "incoming/integrated/2fc56e415a2fa78704a1cd0fa840edee6ef5bf18747586fef04a0b04387a887c-blantyre_26_area_integrated_dataset.csv",
+      "sha256": "2fc56e415a2fa78704a1cd0fa840edee6ef5bf18747586fef04a0b04387a887c",
+      "file_size_bytes": 31181,
+      "source_repository_path": "data/processed/blantyre_26_area_integrated_dataset.csv",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "multi_source_integrated_dataset",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+        "esa-worldcover-2021-blantyre",
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "lineage_status": "multi_source_dependency_link",
+      "lineage_relationship": "integrated_indicator_output_uses_four_indicator_source_families",
+      "lineage_confidence": "supported_by_indicator_manifest_but_exact_file_dependencies_require_artifact_content_review"
+    },
+    {
+      "dataset_key": "integrated:blantyre_26_area_integrated_dataset.json",
+      "object_path": "incoming/integrated/1f482f36fda60cda6da3daf181f10d3a5eec6445ba7b96bea9acef7ac8213b32-blantyre_26_area_integrated_dataset.json",
+      "sha256": "1f482f36fda60cda6da3daf181f10d3a5eec6445ba7b96bea9acef7ac8213b32",
+      "file_size_bytes": 202597,
+      "source_repository_path": "data/processed/blantyre_26_area_integrated_dataset.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "multi_source_integrated_dataset",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+        "esa-worldcover-2021-blantyre",
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "lineage_status": "multi_source_dependency_link",
+      "lineage_relationship": "integrated_indicator_output_uses_four_indicator_source_families",
+      "lineage_confidence": "supported_by_indicator_manifest_but_exact_file_dependencies_require_artifact_content_review"
+    },
+    {
+      "dataset_key": "integrated:indicator_profile.json",
+      "object_path": "incoming/integrated/23db138e26813722e98e09c5f2e8b149550e6837eee2b27848f29d4eff94d610-indicator_profile.json",
+      "sha256": "23db138e26813722e98e09c5f2e8b149550e6837eee2b27848f29d4eff94d610",
+      "file_size_bytes": 143808,
+      "source_repository_path": "data/processed/indicators/indicator_profile.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "multi_source_indicator_profile",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+        "esa-worldcover-2021-blantyre",
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "lineage_status": "multi_source_dependency_link",
+      "lineage_relationship": "integrated_indicator_output_uses_four_indicator_source_families",
+      "lineage_confidence": "supported_by_indicator_manifest_but_exact_file_dependencies_require_artifact_content_review"
+    },
+    {
+      "dataset_key": "integrated:indicator_review_report.json",
+      "object_path": "incoming/integrated/72b8964165f6b49944b0d41f2d83d91a8688d2544a70b700b1e77ebcfd7222cc-indicator_review_report.json",
+      "sha256": "72b8964165f6b49944b0d41f2d83d91a8688d2544a70b700b1e77ebcfd7222cc",
+      "file_size_bytes": 49807,
+      "source_repository_path": "data/processed/indicators/indicator_review_report.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "multi_source_indicator_review_report",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30",
+        "esa-worldcover-2021-blantyre",
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "lineage_status": "multi_source_dependency_link",
+      "lineage_relationship": "integrated_indicator_output_uses_four_indicator_source_families",
+      "lineage_confidence": "supported_by_indicator_manifest_but_exact_file_dependencies_require_artifact_content_review"
+    },
+    {
+      "dataset_key": "osm:blantyre_osm_area_indicators.csv",
+      "object_path": "incoming/osm/bc2db562686075e288cf97dae02994764c508bfa697bff59b27817aa974934f6-blantyre_osm_area_indicators.csv",
+      "sha256": "bc2db562686075e288cf97dae02994764c508bfa697bff59b27817aa974934f6",
+      "file_size_bytes": 16032,
+      "source_repository_path": "data/processed/osm/blantyre_osm_area_indicators.csv",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "derived_source_summary",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_dated_osm_extract",
+      "lineage_confidence": "high_from_group_and_artifact_identity"
+    },
+    {
+      "dataset_key": "osm:blantyre_osm_area_indicators.json",
+      "object_path": "incoming/osm/e7a6a6ec43bad34b1a3d578bb96d73c81db3498e1fe651d024bc1347fa7ce382-blantyre_osm_area_indicators.json",
+      "sha256": "e7a6a6ec43bad34b1a3d578bb96d73c81db3498e1fe651d024bc1347fa7ce382",
+      "file_size_bytes": 44570,
+      "source_repository_path": "data/processed/osm/blantyre_osm_area_indicators.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "derived_source_summary",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "openstreetmap-malawi-blantyre-context"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_dated_osm_extract",
+      "lineage_confidence": "high_from_group_and_artifact_identity"
+    },
+    {
+      "dataset_key": "sentinel2:ndvi_20250904_planning_areas.json",
+      "object_path": "incoming/sentinel2/a14d49d5430e3b1edb13f4cfbfde1bd10d7204acac4677e35fa7213b392f9d11-ndvi_20250904_planning_areas.json",
+      "sha256": "a14d49d5430e3b1edb13f4cfbfde1bd10d7204acac4677e35fa7213b392f9d11",
+      "file_size_bytes": 13173,
+      "source_repository_path": "data/processed/sentinel2/ndvi_20250904_planning_areas.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "dated_derived_summary",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_sentinel2_scene_summaries",
+      "lineage_confidence": "high_from_group_and_artifact_identity"
+    },
+    {
+      "dataset_key": "sentinel2:ndvi_20251016_planning_areas.json",
+      "object_path": "incoming/sentinel2/f60e25dfe7eb950053bcad0cdc232be4fd54df346e025c8369167a499059e4ea-ndvi_20251016_planning_areas.json",
+      "sha256": "f60e25dfe7eb950053bcad0cdc232be4fd54df346e025c8369167a499059e4ea",
+      "file_size_bytes": 13013,
+      "source_repository_path": "data/processed/sentinel2/ndvi_20251016_planning_areas.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "dated_derived_summary",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_sentinel2_scene_summaries",
+      "lineage_confidence": "high_from_group_and_artifact_identity"
+    },
+    {
+      "dataset_key": "sentinel2:ndvi_20251102_planning_areas.json",
+      "object_path": "incoming/sentinel2/81ea3d347420102d874af6f76880339abb1350e91076765abe3ac576ffab88fb-ndvi_20251102_planning_areas.json",
+      "sha256": "81ea3d347420102d874af6f76880339abb1350e91076765abe3ac576ffab88fb",
+      "file_size_bytes": 11856,
+      "source_repository_path": "data/processed/sentinel2/ndvi_20251102_planning_areas.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "dated_derived_summary",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_sentinel2_scene_summaries",
+      "lineage_confidence": "high_from_group_and_artifact_identity"
+    },
+    {
+      "dataset_key": "sentinel2:ndvi_20251128_planning_areas.json",
+      "object_path": "incoming/sentinel2/aa888f56a34b224e3f6774720de8de632ce4b4bd49d7e716a61343eb27a580f8-ndvi_20251128_planning_areas.json",
+      "sha256": "aa888f56a34b224e3f6774720de8de632ce4b4bd49d7e716a61343eb27a580f8",
+      "file_size_bytes": 13059,
+      "source_repository_path": "data/processed/sentinel2/ndvi_20251128_planning_areas.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "dated_derived_summary",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "sentinel-2-l2a-blantyre-2025-09-01_2025-11-30"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_sentinel2_scene_summaries",
+      "lineage_confidence": "high_from_group_and_artifact_identity"
+    },
+    {
+      "dataset_key": "worldcover:worldcover_2021_planning_areas.json",
+      "object_path": "incoming/worldcover/ebce98eec4086f9d44ad7604b233b89259682ebb7e48dfbf572e5dc4bbcee48f-worldcover_2021_planning_areas.json",
+      "sha256": "ebce98eec4086f9d44ad7604b233b89259682ebb7e48dfbf572e5dc4bbcee48f",
+      "file_size_bytes": 27998,
+      "source_repository_path": "data/processed/worldcover/worldcover_2021_planning_areas.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "derived_class_area_summary",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "esa-worldcover-2021-blantyre"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_worldcover_2021",
+      "lineage_confidence": "high_from_group_and_artifact_identity"
+    },
+    {
+      "dataset_key": "worldpop:worldpop_2024_planning_areas.json",
+      "object_path": "incoming/worldpop/35dd4a2e1632dce4c3551dfe9ba73048c55cde625dcabaa102aabf89f787c3e8-worldpop_2024_planning_areas.json",
+      "sha256": "35dd4a2e1632dce4c3551dfe9ba73048c55cde625dcabaa102aabf89f787c3e8",
+      "file_size_bytes": 19777,
+      "source_repository_path": "data/processed/worldpop_2024_planning_areas.json",
+      "source_commit": "afc297172db9f45dfca17068b1658598cd17547f",
+      "artifact_role": "derived_population_summary",
+      "storage_visibility": "private",
+      "review_status": "review_required",
+      "source_provenance_dataset_ids": [
+        "worldpop-malawi-2024-constrained-100m-r2025a-v1"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_worldpop_2024",
+      "lineage_confidence": "high_from_group_and_artifact_identity"
+    }
+  ],
+  "unresolved_boundary_note": "Four boundary objects are registered, but their database metadata and the current source provenance register do not identify an authoritative source acquisition event. Do not attribute these files to the World Bank or MASDAP without checking the source files, sidecars and acquisition history.",
+  "integrated_dependency_note": "The four candidate input provenance IDs reflect the 15-indicator profile composition: two WorldPop, two Sentinel-2, four OSM and seven WorldCover indicators. The exact dependency chain for each of the five integrated outputs must be checked against the artifacts in Prompt 4.",
+  "counts": {
+    "boundary": 4,
+    "integrated": 5,
+    "osm": 2,
+    "sentinel2": 4,
+    "worldcover": 1,
+    "worldpop": 1,
+    "total": 17,
+    "directly_linked_artifacts": 8,
+    "multi_source_candidate_artifacts": 5,
+    "unresolved_boundary_artifacts": 4
+  }
+}

@@ -148,6 +148,7 @@ CATALOGUE_PATH = PROJECT_ROOT / "data" / "catalogue_current.json"
 INTERVENTIONS_PATH = PROJECT_ROOT / "data" / "interventions.json"
 EVIDENCE_PATH = PROJECT_ROOT / "data" / "evidence_register.json"
 SOURCE_PROVENANCE_PATH = PROJECT_ROOT / "data" / "source_provenance_current.json"
+SOURCE_IDENTITY_MAP_PATH = PROJECT_ROOT / "data" / "source_identity_map.json"
 DEFAULT_INTAKE_DIR = PROJECT_ROOT / "data" / "intake" / "uploads"
 INTAKE_STORAGE_PATH = Path(os.getenv("HEATADAPT_INTAKE_DIR", str(DEFAULT_INTAKE_DIR)))
 MAX_GEOJSON_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -455,6 +456,26 @@ class SourceProvenanceEntry(BaseModel):
         return self
 
 
+class SourceProvenanceRecord(BaseModel):
+    """One product-level acquisition, discovery candidate or explicit review event."""
+
+    provenance_dataset_id: str
+    catalogue_source_id: str
+    relationship: str
+    record_status: str
+    provider: str | None
+    licence: str | None
+    source_url: str | None
+    source_version: str | None
+    acquired_at: str | None
+    retrieved_at: str | None
+    recorded_sha256: str | None
+    checksum_scope: str | None
+    artifact_references: list[str]
+    notes: str | None
+    record_details: dict[str, Any]
+
+
 class SourceProvenanceItem(BaseModel):
     dataset_id: str
     title: str
@@ -470,6 +491,8 @@ class SourceProvenanceItem(BaseModel):
     reviewer: str | None
     review_notes: str | None
     missing_fields: list[str]
+    source_record_count: int
+    source_record_ids: list[str]
 
 
 class SourceProvenanceResponse(BaseModel):
@@ -480,6 +503,8 @@ class SourceProvenanceResponse(BaseModel):
     recorded_sources: int
     complete_sources: int
     unrecognized_record_count: int
+    source_record_count: int
+    source_records: list[SourceProvenanceRecord]
     items: list[SourceProvenanceItem]
 
 
@@ -1333,165 +1358,260 @@ def get_catalogue() -> list[DatasetResponse]:
 
 
 def get_source_provenance() -> SourceProvenanceResponse:
-    """Join explicit acquisition records to the catalogue without inventing metadata."""
+    """Join product-level provenance records to catalogue families without losing identity."""
     try:
         payload = json.loads(SOURCE_PROVENANCE_PATH.read_text(encoding="utf-8"))
+        identity_map = json.loads(SOURCE_IDENTITY_MAP_PATH.read_text(encoding="utf-8"))
     except FileNotFoundError as error:
         raise HTTPException(
-            status_code=503, detail="Source provenance manifest is unavailable"
+            status_code=503, detail="Source provenance or identity map is unavailable"
         ) from error
     except (OSError, json.JSONDecodeError) as error:
         raise HTTPException(
-            status_code=503, detail="Source provenance manifest cannot be read"
+            status_code=503, detail="Source provenance or identity map cannot be read"
         ) from error
     if (
         not isinstance(payload, dict)
         or payload.get("schema_version") != "1.0.0"
         or not isinstance(payload.get("records"), list)
+        or not isinstance(identity_map, dict)
+        or identity_map.get("schema_version") != "1.0.0"
+        or not isinstance(identity_map.get("provenance_records"), list)
     ):
         raise HTTPException(
-            status_code=422, detail="Source provenance manifest envelope is invalid"
+            status_code=422, detail="Source provenance or identity map envelope is invalid"
         )
-    artifact = load_sentinel3_screening_artifact()
-    if artifact is not None and not any(isinstance(item, dict) and item.get("dataset_id") == "sentinel3-slstr-lst" for item in payload["records"]):
-        observations = artifact.get("observations", [])
-        acquired_at_values: list[str] = []
-        if isinstance(observations, list):
-            for item in observations:
-                if isinstance(item, dict):
-                    acquired_at_value = item.get("acquired_at")
-                    if isinstance(acquired_at_value, str):
-                        acquired_at_values.append(acquired_at_value)
-        acquired_at = max(acquired_at_values, default=None)
-        payload["records"].append({
-            "dataset_id": "sentinel3-slstr-lst",
-            "source_version": str(artifact.get("processing_baseline", "SL__LST.004.08.00")),
-            "acquired_at": acquired_at,
-            "source_sha256": None,
-            "artifact_reference": "web/public/data/sentinel3_slstr_lst_2025_planning_areas.json",
-            "validation_status": "not_started",
-            "validation_report_sha256": None,
-            "reviewed_at": None,
-            "reviewer": None,
-            "review_notes": "Eleven daytime scenes were screened. Per-scene asset SHA-256 values are embedded in the published artifact. Independent scientific and spatial review is pending.",
-        })
+
     catalogue = get_catalogue()
-    catalogue_ids = {record.dataset_id for record in catalogue}
-    known_event_fields = set(SourceProvenanceEntry.model_fields)
-    entries: list[SourceProvenanceEntry] = []
+    catalogue_by_id = {record.dataset_id: record for record in catalogue}
+    raw_by_id: dict[str, dict[str, Any]] = {}
+    for raw in payload["records"]:
+        if not isinstance(raw, dict):
+            raise HTTPException(status_code=422, detail="Source provenance record must be an object")
+        record_id = raw.get("dataset_id")
+        if not isinstance(record_id, str) or not record_id.strip():
+            raise HTTPException(status_code=422, detail="Source provenance record requires a dataset ID")
+        if record_id in raw_by_id:
+            raise HTTPException(status_code=422, detail="Source provenance contains duplicate dataset IDs")
+        raw_by_id[record_id] = raw
+
+    mapping_by_id = {
+        item.get("provenance_dataset_id"): item
+        for item in identity_map["provenance_records"]
+        if isinstance(item, dict) and isinstance(item.get("provenance_dataset_id"), str)
+    }
+    source_records: list[SourceProvenanceRecord] = []
+    grouped: dict[str, list[SourceProvenanceRecord]] = {}
+    explicit_events: dict[str, SourceProvenanceEntry] = {}
     unrecognized_record_count = 0
-    for item in payload["records"]:
-        if not isinstance(item, dict):
-            raise HTTPException(
-                status_code=422, detail="Source provenance record must be an object"
-            )
-        dataset_id = item.get("dataset_id")
-        if not isinstance(dataset_id, str) or not dataset_id.strip():
-            raise HTTPException(
-                status_code=422, detail="Source provenance record requires a dataset ID"
-            )
-        if dataset_id not in catalogue_ids and set(item) - known_event_fields:
-            unrecognized_record_count += 1
-            continue
-        if dataset_id == "sentinel3-slstr-lst" and set(item) - known_event_fields:
-            published_artifacts = item.get("published_artifacts")
-            artifact_reference = (
-                next(
-                    (
-                        value
-                        for value in published_artifacts
-                        if isinstance(value, str) and value.endswith(".json")
-                    ),
-                    None,
+
+    for record_id, raw in raw_by_id.items():
+        mapping = mapping_by_id.get(record_id)
+        if mapping is None:
+            if record_id not in catalogue_by_id:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Source provenance record has no canonical identity mapping: {record_id}",
                 )
-                if isinstance(published_artifacts, list)
+            try:
+                event = SourceProvenanceEntry.model_validate(raw)
+            except Exception as error:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Unmapped provenance record {record_id} is not a valid catalogue review event: {error}",
+                ) from error
+            explicit_events[record_id] = event
+            source_record = SourceProvenanceRecord(
+                provenance_dataset_id=record_id,
+                catalogue_source_id=record_id,
+                relationship="explicit_catalogue_review_event",
+                record_status="review_event",
+                provider=None,
+                licence=None,
+                source_url=None,
+                source_version=event.source_version,
+                acquired_at=event.acquired_at.isoformat() if event.acquired_at else None,
+                retrieved_at=None,
+                recorded_sha256=event.source_sha256,
+                checksum_scope="source_file" if event.source_sha256 else None,
+                artifact_references=[event.artifact_reference] if event.artifact_reference else [],
+                notes=event.review_notes,
+                record_details=raw,
+            )
+        else:
+            catalogue_source_id = mapping.get("catalogue_source_id")
+            if catalogue_source_id not in catalogue_by_id:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Identity map references unknown catalogue source: {catalogue_source_id}",
+                )
+            recorded_sha = (
+                raw.get("file_sha256")
+                or raw.get("source_file_sha256")
+                or raw.get("clipped_raster_sha256")
+            )
+            checksum_scope = (
+                "derived_clipped_raster" if raw.get("clipped_raster_sha256")
+                else "source_file" if raw.get("file_sha256") or raw.get("source_file_sha256")
+                else "downloaded_asset_set" if raw.get("downloaded_asset_checksums")
                 else None
             )
-            item = {
-                "dataset_id": dataset_id,
-                "source_version": item.get("processing_baseline"),
-                "acquired_at": None,
-                "source_sha256": None,
-                "artifact_reference": artifact_reference,
-                "validation_status": "not_started",
-                "validation_report_sha256": None,
-                "reviewed_at": None,
-                "reviewer": None,
-                "review_notes": item.get("notes")
-                or "Sentinel-3 acquisition metadata is recorded; independent validation and review remain pending.",
-            }
-        try:
-            entries.append(SourceProvenanceEntry.model_validate(item))
-        except Exception as error:
-            raise HTTPException(
-                status_code=422, detail=f"Source provenance record is invalid: {error}"
-            ) from error
-    ids = [entry.dataset_id for entry in entries]
-    if len(ids) != len(set(ids)):
-        raise HTTPException(
-            status_code=422, detail="Source provenance contains duplicate dataset IDs"
+            artifact_references: list[str] = []
+            for field_name in ("summary_artifact", "processed_summary_artifacts", "area_summary_artifacts"):
+                value = raw.get(field_name)
+                if isinstance(value, str):
+                    artifact_references.append(value)
+                elif isinstance(value, list):
+                    artifact_references.extend(item for item in value if isinstance(item, str))
+            source_record = SourceProvenanceRecord(
+                provenance_dataset_id=record_id,
+                catalogue_source_id=catalogue_source_id,
+                relationship=str(mapping.get("relationship", "unspecified")),
+                record_status=(
+                    "candidate_only"
+                    if mapping.get("relationship") == "catalogue_candidate_discovery"
+                    else "acquisition_or_processing_record"
+                ),
+                provider=raw.get("provider") if isinstance(raw.get("provider"), str) else None,
+                licence=raw.get("licence") if isinstance(raw.get("licence"), str) else None,
+                source_url=(
+                    raw.get("source_catalogue_url")
+                    if isinstance(raw.get("source_catalogue_url"), str)
+                    else raw.get("metadata_url") if isinstance(raw.get("metadata_url"), str)
+                    else None
+                ),
+                source_version=next(
+                    (raw[key] for key in ("version", "release", "product_version", "processing_baseline")
+                     if isinstance(raw.get(key), str)),
+                    None,
+                ),
+                acquired_at=raw.get("acquired_at") if isinstance(raw.get("acquired_at"), str) else None,
+                retrieved_at=next(
+                    (raw[key] for key in ("retrieved_at_utc", "discovery_retrieved_date")
+                     if isinstance(raw.get(key), str)),
+                    None,
+                ),
+                recorded_sha256=recorded_sha if isinstance(recorded_sha, str) else None,
+                checksum_scope=checksum_scope,
+                artifact_references=artifact_references,
+                notes=raw.get("notes") if isinstance(raw.get("notes"), str) else None,
+                record_details=raw,
+            )
+        source_records.append(source_record)
+        grouped.setdefault(source_record.catalogue_source_id, []).append(source_record)
+
+    artifact = load_sentinel3_screening_artifact()
+    if artifact is not None and "sentinel3-slstr-lst" in catalogue_by_id and "sentinel3-slstr-lst" not in grouped:
+        observations = artifact.get("observations", [])
+        acquired_at_values = [
+            item.get("acquired_at")
+            for item in observations
+            if isinstance(item, dict) and isinstance(item.get("acquired_at"), str)
+        ] if isinstance(observations, list) else []
+        sentinel3_record = SourceProvenanceRecord(
+            provenance_dataset_id="sentinel3-slstr-lst",
+            catalogue_source_id="sentinel3-slstr-lst",
+            relationship="dynamic_screening_artifact",
+            record_status="acquisition_or_processing_record",
+            provider="European Union Copernicus Programme / European Space Agency",
+            licence="Copernicus Sentinel data access policy; verify product attribution requirements before external redistribution.",
+            source_url="https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-3-slstr-lst-l2-netcdf",
+            source_version=str(artifact.get("processing_baseline", "SL__LST.004.08.00")),
+            acquired_at=max(acquired_at_values, default=None),
+            retrieved_at=None,
+            recorded_sha256=None,
+            checksum_scope=None,
+            artifact_references=["web/public/data/sentinel3_slstr_lst_2025_planning_areas.json"],
+            notes="Eleven daytime scenes were screened. Per-scene asset SHA-256 values are embedded in the published artifact. Independent scientific and spatial review is pending.",
+            record_details={
+                "record_type": artifact.get("record_type"),
+                "status": artifact.get("status"),
+                "observation_count": artifact.get("observation_count"),
+                "planning_areas_with_observations": artifact.get("planning_areas_with_observations"),
+                "processing_baseline": artifact.get("processing_baseline"),
+            },
         )
-    unknown = set(ids) - catalogue_ids
-    if unknown:
-        raise HTTPException(
-            status_code=422, detail="Source provenance references unknown catalogue dataset IDs"
-        )
-    by_id = {entry.dataset_id: entry for entry in entries}
+        source_records.append(sentinel3_record)
+        grouped.setdefault("sentinel3-slstr-lst", []).append(sentinel3_record)
+
     required = (
-        "source_version",
-        "acquired_at",
-        "source_sha256",
-        "artifact_reference",
-        "validation_status",
-        "reviewed_at",
-        "reviewer",
-        "review_notes",
+        "source_version", "acquired_at", "source_sha256", "artifact_reference",
+        "validation_status", "reviewed_at", "reviewer", "review_notes",
     )
     items: list[SourceProvenanceItem] = []
     for record in catalogue:
-        entry = by_id.get(record.dataset_id)
-        values = entry.model_dump() if entry else {}
+        related = grouped.get(record.dataset_id, [])
+        event = explicit_events.get(record.dataset_id)
+        values = event.model_dump() if event else {}
         missing = [
-            field_name
-            for field_name in required
+            field_name for field_name in required
             if values.get(field_name) is None
             or (field_name == "validation_status" and values.get(field_name) == "not_started")
-        ]
-        complete = not missing and values.get("validation_status") in {"passed", "not_applicable"}
+        ] if event else list(required)
+        complete = bool(event) and not missing and values.get("validation_status") in {"passed", "not_applicable"}
         items.append(
             SourceProvenanceItem(
                 dataset_id=record.dataset_id,
                 title=record.title,
                 catalogue_status=record.status,
-                provenance_status="complete"
-                if complete
-                else ("partial" if entry else "not_recorded"),
-                source_version=values.get("source_version"),
-                acquired_at=values.get("acquired_at"),
-                source_sha256=values.get("source_sha256"),
-                artifact_reference=values.get("artifact_reference"),
+                provenance_status="complete" if complete else ("partial" if related else "not_recorded"),
+                source_version=(
+                    values.get("source_version")
+                    or (related[0].source_version if len(related) == 1 else None)
+                ),
+                acquired_at=(
+                    values.get("acquired_at")
+                    or (
+                        datetime.fromisoformat(related[0].acquired_at.replace("Z", "+00:00"))
+                        if len(related) == 1 and related[0].acquired_at
+                        else None
+                    )
+                ),
+                source_sha256=(
+                    values.get("source_sha256")
+                    or (
+                        related[0].recorded_sha256
+                        if len(related) == 1 and related[0].checksum_scope == "source_file"
+                        else None
+                    )
+                ),
+                artifact_reference=(
+                    values.get("artifact_reference")
+                    or (
+                        related[0].artifact_references[0]
+                        if len(related) == 1 and related[0].artifact_references
+                        else None
+                    )
+                ),
                 validation_status=values.get("validation_status", "not_started"),
                 validation_report_sha256=values.get("validation_report_sha256"),
                 reviewed_at=values.get("reviewed_at"),
                 reviewer=values.get("reviewer"),
-                review_notes=values.get("review_notes"),
+                review_notes=values.get("review_notes") or (
+                    related[0].notes if len(related) == 1 else None
+                ),
                 missing_fields=missing,
+                source_record_count=len(related),
+                source_record_ids=[item.provenance_dataset_id for item in related],
             )
         )
-    complete_count = sum(item.provenance_status == "complete" for item in items)
+
     return SourceProvenanceResponse(
         schema_version="1.0.0",
         status="source_provenance_register",
         notice=(
-            "Catalogue status is not acquisition proof. A source is complete only when version, "
-            "timezone-aware acquisition time, SHA-256, artifact reference, validation disposition "
-            "and reviewer history are recorded. No missing field is inferred. Records outside "
-            "the catalogue and review-event schema are excluded from lineage counts."
+            "Catalogue source families are joined to product-level acquisition and discovery records "
+            "through the explicit source identity map. Product records remain separate when several "
+            "belong to one source family. Candidate discovery is not proof of binary acquisition. "
+            "A source family is complete only when a separate review event records all required "
+            "fields and reviewer history. Stored analytical artifacts are reconciled separately."
         ),
         total_sources=len(items),
         recorded_sources=sum(item.provenance_status != "not_recorded" for item in items),
-        complete_sources=complete_count,
+        complete_sources=sum(item.provenance_status == "complete" for item in items),
         unrecognized_record_count=unrecognized_record_count,
+        source_record_count=len(source_records),
+        source_records=source_records,
         items=items,
     )
 

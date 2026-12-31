@@ -1010,22 +1010,51 @@ def test_database_connection_classifies_postgres_sqlstates() -> None:
         assert _database_error_reason(error) == expected
 
 
-def test_source_provenance_register_exposes_missing_lineage_without_inference() -> None:
+def test_source_provenance_register_maps_product_records_to_catalogue_families() -> None:
     response = client.get("/api/v1/source-provenance")
 
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "source_provenance_register"
     assert payload["total_sources"] == len(payload["items"])
-    assert payload["recorded_sources"] == 1
+    assert payload["recorded_sources"] == 7
     assert payload["complete_sources"] == 0
-    assert payload["unrecognized_record_count"] == 9
-    sentinel3 = next(item for item in payload["items"] if item["dataset_id"] == "sentinel3-slstr-lst")
-    assert sentinel3["provenance_status"] == "partial"
-    assert sentinel3["validation_status"] == "not_started"
-    assert sentinel3["source_sha256"] is None
-    assert all(item["provenance_status"] == "not_recorded" for item in payload["items"] if item["dataset_id"] != "sentinel3-slstr-lst")
-    assert all("source_sha256" in item["missing_fields"] for item in payload["items"])
+    assert payload["unrecognized_record_count"] == 0
+    assert payload["source_record_count"] == len(payload["source_records"])
+    assert payload["source_record_count"] == 10
+
+    by_id = {item["dataset_id"]: item for item in payload["items"]}
+    assert by_id["worldpop-population"]["source_record_count"] == 1
+    assert by_id["landsat-collection-2-level-2"]["source_record_count"] == 1
+    assert by_id["sentinel-2-level-2a"]["source_record_count"] == 1
+    assert by_id["openstreetmap-malawi"]["source_record_count"] == 1
+    assert by_id["esa-worldcover-2021"]["source_record_count"] == 1
+    assert by_id["masdap-malawi-spatial-data-platform"]["source_record_count"] == 4
+    assert by_id["sentinel3-slstr-lst"]["source_record_count"] == 1
+    assert all(
+        item["provenance_status"] == "not_recorded"
+        for item in payload["items"]
+        if item["source_record_count"] == 0
+    )
+    masdap = [
+        record for record in payload["source_records"]
+        if record["catalogue_source_id"] == "masdap-malawi-spatial-data-platform"
+    ]
+    assert len(masdap) == 4
+    assert all(record["record_status"] == "candidate_only" for record in masdap)
+    assert by_id["worldpop-population"]["source_sha256"] is not None
+    assert by_id["sentinel3-slstr-lst"]["source_sha256"] is None
+    worldpop_record = next(
+        record for record in payload["source_records"]
+        if record["provenance_dataset_id"] == "worldpop-malawi-2024-constrained-100m-r2025a-v1"
+    )
+    assert worldpop_record["acquired_at"] is None
+    assert worldpop_record["retrieved_at"] is not None
+    assert all(
+        record["catalogue_source_id"] in by_id
+        for record in payload["source_records"]
+    )
+
 
 
 def test_source_provenance_reports_partial_records_and_missing_fields(

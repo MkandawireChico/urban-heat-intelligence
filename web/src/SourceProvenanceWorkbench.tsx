@@ -17,6 +17,25 @@ type Item = {
   reviewer: string | null;
   review_notes: string | null;
   missing_fields: string[];
+  source_record_count: number;
+  source_record_ids: string[];
+};
+type SourceRecord = {
+  provenance_dataset_id: string;
+  catalogue_source_id: string;
+  relationship: string;
+  record_status: string;
+  provider: string | null;
+  licence: string | null;
+  source_url: string | null;
+  source_version: string | null;
+  acquired_at: string | null;
+  retrieved_at: string | null;
+  recorded_sha256: string | null;
+  checksum_scope: string | null;
+  artifact_references: string[];
+  notes: string | null;
+  record_details: Record<string, unknown>;
 };
 type Payload = {
   schema_version: "1.0.0";
@@ -26,6 +45,8 @@ type Payload = {
   recorded_sources: number;
   complete_sources: number;
   unrecognized_record_count: number;
+  source_record_count: number;
+  source_records: SourceRecord[];
   items: Item[];
 };
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -42,6 +63,8 @@ function validate(value: unknown): Payload {
     !Number.isInteger(payload.complete_sources) ||
     typeof payload.unrecognized_record_count !== "number" ||
     !Number.isInteger(payload.unrecognized_record_count) ||
+    !Number.isInteger(payload.source_record_count) ||
+    !Array.isArray(payload.source_records) ||
     payload.unrecognized_record_count < 0 ||
     payload.total_sources !== payload.items.length ||
     (payload.recorded_sources as number) < 0 ||
@@ -63,6 +86,8 @@ function validate(value: unknown): Payload {
       !["not_recorded", "partial", "complete"].includes(String(item.provenance_status)) ||
       !["not_started", "passed", "failed", "not_applicable"].includes(String(item.validation_status)) ||
       !Array.isArray(item.missing_fields) || !item.missing_fields.every(field => typeof field === "string") ||
+      !Number.isInteger(item.source_record_count) || !Array.isArray(item.source_record_ids) ||
+      !item.source_record_ids.every(field => typeof field === "string") ||
       nullableText.some(field => item[field] !== null && typeof item[field] !== "string")
     ) throw new Error(`Source provenance item ${index + 1} has invalid fields.`);
     if (
@@ -76,11 +101,34 @@ function validate(value: unknown): Payload {
   if (new Set(items.map(item => item.dataset_id)).size !== items.length) {
     throw new Error("Source provenance contains duplicate dataset IDs.");
   }
+  const sourceRecords = payload.source_records.map((value, index): SourceRecord => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      throw new Error("Source provenance record " + (index + 1) + " is invalid.");
+    }
+    const record = value as Record<string, unknown>;
+    const nullableText = ["provider", "licence", "source_url", "source_version", "acquired_at",
+      "retrieved_at", "recorded_sha256", "checksum_scope", "notes"];
+    if (
+      typeof record.provenance_dataset_id !== "string" || !record.provenance_dataset_id.trim() ||
+      typeof record.catalogue_source_id !== "string" || !record.catalogue_source_id.trim() ||
+      typeof record.relationship !== "string" || typeof record.record_status !== "string" ||
+      !Array.isArray(record.artifact_references) ||
+      !record.artifact_references.every(item => typeof item === "string") ||
+      typeof record.record_details !== "object" || record.record_details === null ||
+      Array.isArray(record.record_details) ||
+      nullableText.some(field => record[field] !== null && typeof record[field] !== "string")
+    ) throw new Error("Source provenance record " + (index + 1) + " has invalid fields.");
+    return record as unknown as SourceRecord;
+  });
   if (
     payload.recorded_sources !== items.filter(item => item.provenance_status !== "not_recorded").length ||
-    payload.complete_sources !== items.filter(item => item.provenance_status === "complete").length
+    payload.complete_sources !== items.filter(item => item.provenance_status === "complete").length ||
+    payload.source_record_count !== sourceRecords.length ||
+    items.some(item => item.source_record_count !== sourceRecords.filter(record =>
+      record.catalogue_source_id === item.dataset_id
+    ).length)
   ) throw new Error("Source provenance counts do not match the listed records.");
-  return payload as unknown as Payload;
+  return { ...payload, items, source_records: sourceRecords } as unknown as Payload;
 }
 
 export default function SourceProvenanceWorkbench() {
@@ -136,8 +184,9 @@ export default function SourceProvenanceWorkbench() {
     {payload && <>
       <div className="dataset-status-summary">
         <span><strong>{payload.total_sources}</strong> catalogue sources</span>
-        <span><strong>{payload.recorded_sources}</strong> with provenance entries</span>
-        <span><strong>{payload.complete_sources}</strong> complete lineage records</span>
+        <span><strong>{payload.recorded_sources}</strong> catalogue families with provenance</span>
+        <span><strong>{payload.source_record_count}</strong> source-specific records</span>
+        <span><strong>{payload.complete_sources}</strong> complete review events</span>
         <span><strong>{payload.total_sources - payload.recorded_sources}</strong> not recorded</span>
       </div>
       {payload.unrecognized_record_count > 0 && <div className="dataset-state" role="status">
@@ -157,9 +206,22 @@ export default function SourceProvenanceWorkbench() {
             <span><small>Reviewed at</small><strong>{item.reviewed_at ?? "Not recorded"}</strong></span>
             <span><small>Artifact reference</small><strong>{item.artifact_reference ?? "Not recorded"}</strong></span>
           </div>
+          {payload.source_records.filter(record => record.catalogue_source_id === item.dataset_id).length > 0 && <div className="dataset-limitation">
+            <strong>Source-specific records ({item.source_record_count})</strong>
+            {payload.source_records.filter(record => record.catalogue_source_id === item.dataset_id).map(record => <div className="dataset-limitation" key={record.provenance_dataset_id}>
+              <p><strong>{record.provenance_dataset_id}</strong></p>
+              <p>{record.relationship.replaceAll("_", " ")} · {record.record_status.replaceAll("_", " ")}</p>
+              <p>Provider: {record.provider ?? "Not recorded"} · Licence: {record.licence ?? "Not recorded"}</p>
+              <p>Version: {record.source_version ?? "Not recorded"} · Acquired: {record.acquired_at ?? "Not recorded"} · Retrieved: {record.retrieved_at ?? "Not recorded"}</p>
+              <p>Recorded checksum: {record.recorded_sha256 ?? "Not recorded"}{record.checksum_scope ? " (" + record.checksum_scope + ")" : ""}</p>
+              {record.source_url && <p><a href={record.source_url} target="_blank" rel="noreferrer">Source metadata</a></p>}
+              {record.artifact_references.length > 0 && <p>Artifacts: {record.artifact_references.join(", ")}</p>}
+              {record.notes && <p>{record.notes}</p>}
+            </div>)}
+          </div>}
           <div className="dataset-limitation"><strong>Source SHA-256</strong><p className="provenance-hash">{item.source_sha256 ?? "Not recorded"}</p></div>
           {item.validation_report_sha256 && <div className="dataset-limitation"><strong>Validation report SHA-256</strong><p className="provenance-hash">{item.validation_report_sha256}</p></div>}
-          {item.missing_fields.length > 0 && <div className="dataset-limitation"><strong>Outstanding fields</strong><p>{item.missing_fields.join(", ")}</p></div>}
+          {item.missing_fields.length > 0 && <div className="dataset-limitation"><strong>Outstanding formal review-event fields</strong><p>{item.missing_fields.join(", ")}</p></div>}
           {item.review_notes && <div className="dataset-limitation"><strong>Review notes</strong><p>{item.review_notes}</p></div>}
         </article>)}
       </div>
