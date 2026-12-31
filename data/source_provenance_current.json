@@ -357,7 +357,7 @@
       "tile_count": null,
       "tile_ids": [],
       "downloaded_tile_checksums": [],
-      "clipped_raster_sha256": null,
+      "clipped_raster_sha256": "fd3695cf9c3d799dd8174f6e4c7baef4577186baed6eeed286e7f705498d8f66",
       "local_accuracy_assessment": "not_performed",
       "notes": "An ESA WorldCover 2021 v200 26-planning-area summary is available and registered in the private Supabase dataset registry (SHA-256 ebce98eec4086f9d44ad7604b233b89259682ebb7e48dfbf572e5dc4bbcee48f). The processed report records 100% valid classified-pixel coverage. This is raster support, not local thematic accuracy. No Blantyre reference sample, confusion matrix or field validation has been completed. The source geography remains provisional.",
       "processed_summary_artifact": {
