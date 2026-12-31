@@ -29,7 +29,7 @@ The inventory includes all eligible catalogue results returned for the AOI bound
 
 For each sampled scene, the script reads the ST_B10, QA_PIXEL, QA_RADSAT and ST_QA assets using native COG windows. The AOI mask is rasterized on the native scene grid with pixel-centre inclusion. The report records native grid metadata, AOI pixel count, raw ST valid pixels, QA-valid pixels and valid fractions.
 
-The initial conservative QA exclusion removes QA_PIXEL bits 0-5 (fill, dilated cloud, cirrus, cloud, cloud shadow and snow) and Landsat 8/9 QA_RADSAT bit 9 (Band 10 saturation). ST_QA fill and zero are excluded; uncertainty values are retained for later threshold sensitivity analysis. Water is not excluded at this stage because water exclusion is an analytical choice to document separately, not an automatic cloud-quality rule.
+The initial conservative QA exclusion removes QA_PIXEL bits 0-5 (fill, dilated cloud, cirrus, cloud, cloud shadow and snow) and Landsat 8/9 QA_RADSAT bit 9 (Band 10 saturation). ST_QA fill value -9999 is excluded; zero is retained as a valid uncertainty value; uncertainty values are retained for later threshold sensitivity analysis. Water is not excluded at this stage because water exclusion is an analytical choice to document separately, not an automatic cloud-quality rule.
 
 ST_B10 is converted from digital number to Kelvin using USGS scaling: DN × 0.00341802 + 149.0. Preserve native source values and metadata. Do not interpret this surface temperature as air temperature or personal exposure.
 
