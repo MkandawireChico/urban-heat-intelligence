@@ -49,7 +49,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--boundary", type=Path, required=True)
     parser.add_argument("--planning-areas", type=Path, required=True)
-    parser.add_argument("--area-id-field", default="source_id")
+    parser.add_argument("--area-id-field", default="ID_")
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/worldcover"))
     args = parser.parse_args()
     output = args.output_dir
