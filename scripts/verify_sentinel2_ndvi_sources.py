@@ -5,12 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import planetary_computer
 import rasterio
 from pystac_client import Client
 from rasterio.mask import mask
@@ -124,8 +124,8 @@ def main() -> int:
         raise RuntimeError(f"STAC collection did not return exact scene IDs: {missing}")
 
     artifact_root = ROOT / "artifacts/sentinel2"
-    raw_root = artifact_root / "source_assets"
-    output_root = artifact_root / "ndvi"
+    raw_root = Path(tempfile.gettempdir()) / "uhi-sentinel2-prompt3-source-assets"
+    output_root = Path(tempfile.gettempdir()) / "uhi-sentinel2-prompt3-full-ndvi"
     raw_root.mkdir(parents=True, exist_ok=True)
     output_root.mkdir(parents=True, exist_ok=True)
 
@@ -156,7 +156,6 @@ def main() -> int:
 
     for item_id, expected in SCENES.items():
         item = by_id[item_id]
-        planetary_computer.sign_inplace(item)
         props = item.properties
         scene = {
             "item_id": item.id,
@@ -192,7 +191,7 @@ def main() -> int:
             )
             aoi_summary = summarise_aoi(ndvi, inside)
             profile = ds.profile.copy()
-            profile.update(width=ndvi.shape[1], height=ndvi.shape[0], transform=window_transform, compress="deflate", tiled=False)
+            profile.update(width=ndvi.shape[1], height=ndvi.shape[0], transform=window_transform, compress="deflate")
             clipped = np.where(inside, ndvi, ds.nodata if ds.nodata is not None else -9999.0).astype(np.float32)
             clip_path = out_dir / "ndvi_blantyre_window.tif"
             with rasterio.open(clip_path, "w", **profile) as dst:
