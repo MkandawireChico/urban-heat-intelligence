@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "salb_masdap_source_inspection",
+  "generated_at_utc": "2026-12-31T10:15:12.795102+00:00",
+  "study_area": "Blantyre City, Malawi",
+  "salb": {
+    "page_url": "https://salb.un.org/en/data/mwi",
+    "page_retrieved": true,
+    "final_url": "https://www.un.org/geospatial/en/salb",
+    "links": [],
+    "geojson_or_shapefile_links": [],
+    "rest_api_links": [],
+    "page_sha256": "dcdc3c080d2ed7c9525f90cc910a8078de8e91112c58d2aea3f57334d0abe8d6",
+    "status": "redirected_to_programme_overview_no_malawi_download_links_exposed",
+    "metadata_reference": {
+      "national_authority": "National Geospatial Information Authority, Surveys Department, National Spatial Data Centre",
+      "temporal_validity": "2002-08-22 to 2022-10-27",
+      "scale": "1:1,000,000",
+      "geometry_acquired": false
+    }
+  },
+  "masdap": {
+    "catalogue_resource": {
+      "title": "blantyre_boundary",
+      "resource_id": "c874a25e-52a1-4fd0-b1a3-49dee9031ce7",
+      "published": "2019-01-16",
+      "crs": "EPSG:32736",
+      "extent": {
+        "xmin": 684256.0625,
+        "xmax": 729506.0625,
+        "ymin": 8228404,
+        "ymax": 8302343.5
+      },
+      "license": "Not specified",
+      "temporal_validity": "Not specified"
+    },
+    "wfs_url": "http://www.masdap.mw/geoserver/wfs",
+    "capabilities_retrieved": false,
+    "feature_inspections": [],
+    "error": "HTTP endpoint redirected to HTTPS; the HTTPS endpoint presented an expired TLS certificate. No geometry was downloaded or inspected.",
+    "geometry_acquired": false
+  },
+  "decision": {
+    "salb_geometry_accepted": false,
+    "masdap_geometry_accepted": false,
+    "ward_crosswalk_authorised": false,
+    "world_bank_baseline_replaced": false,
+    "reason": "SALB geometry download links were not exposed after redirect. MASDAP geometry could not be retrieved securely and its catalogue licence is unspecified. Neither source is admitted as project boundary geometry."
+  }
+}
