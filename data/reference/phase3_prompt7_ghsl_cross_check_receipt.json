@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase3_prompt7_ghsl_cross_check_runtime_receipt",
+  "workflow_run_id": 53034590817,
+  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53034590817",
+  "tested_commit": "91e8a5badc8aeb506ada28139d9168ce15b01353",
+  "tests_passed": 5,
+  "tests_failed": 0,
+  "artifact": {
+    "id": 18356904717,
+    "name": "phase3-prompt7-ghsl-cross-check",
+    "size_bytes": 3643,
+    "sha256": "05b93eea614a1be8f936e57bf8ef1cc967a1531cc45f08042bc00d83a86a4449",
+    "expires_at": "2027-03-31T20:37:20Z"
+  },
+  "probes": {
+    "official_product_pages": {
+      "http_status": 200,
+      "final_url": "https://joint-research-centre.ec.europa.eu/temporary-unavailability-services_en",
+      "product_metadata_confirmed": false,
+      "reason": "Temporary European Commission service-unavailability page returned."
+    },
+    "aws_registry_pages": {
+      "http_status": 200,
+      "license_confirmed": "CC BY 4.0"
+    },
+    "public_s3_bucket_listings": {
+      "http_status": 200,
+      "truncated": false
+    }
+  },
+  "products": [
+    {
+      "product": "GHS-POP R2023A",
+      "doi": "10.2905/2FF68A52-5B5B-4A22-8F40-C41DA8332CFE",
+      "bucket": "s3://jrc-ghsl/ghs-pop",
+      "listed_objects": 48,
+      "e2020_100m_global_object": "ghs-pop/r2023a/54009/100m/2020/GHS_POP_E2020_GLOBE_R2023A_54009_100_V1_0.tif",
+      "e2020_100m_size_bytes": 5588564329,
+      "e2020_100m_etag": "e396bcd813ad032b2850aaf508e6a8bc-667",
+      "e2020_3arcsec_size_bytes": 12047498632,
+      "raster_acquired": false
+    },
+    {
+      "product": "GHS-BUILT-S R2023A",
+      "doi": "10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA",
+      "bucket": "s3://jrc-ghsl/ghs-built-s",
+      "listed_objects": 49,
+      "e2020_100m_global_object": "ghs-built-s/r2023a/54009/100m/2020/GHS_BUILT_S_E2020_GLOBE_R2023A_54009_100_V1_0.tif",
+      "e2020_100m_size_bytes": 2056653521,
+      "e2020_100m_etag": "790dec6938314dfe2524544b2287832a-246",
+      "e2020_3arcsec_size_bytes": 3260298708,
+      "raster_acquired": false
+    }
+  ],
+  "decisions": {
+    "retain_population_as_secondary_candidate": true,
+    "retain_built_surface_as_secondary_candidate": true,
+    "accepted_project_sources_added": [],
+    "worldpop_2024_replaced": false,
+    "worldcover_2021_replaced": false,
+    "raster_checksum_verified": false,
+    "blantyre_clip_created": false,
+    "analytical_comparison_completed": false
+  },
+  "limitations": [
+    "Global GeoTIFF objects were identified but not downloaded because the 100 m E2020 objects total 7,645,219,850 bytes.",
+    "No Blantyre-specific tile was listed in the public bucket prefix results.",
+    "S3 ETags are not SHA256 checksums.",
+    "No raster grid, CRS, transform, NoData or pixel values were inspected.",
+    "Official JRC product pages redirected to a temporary service-unavailability page during the workflow run."
+  ]
+}
