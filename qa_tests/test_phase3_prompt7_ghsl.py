@@ -35,7 +35,7 @@ class GhslEvaluationTests(unittest.TestCase):
         fake = {"http_status": 503, "_body": b"", "url": "x", "final_url": None,
                 "content_type": None, "bytes_read": 0, "sha256": None,
                 "truncated": False, "elapsed_seconds": 0.1, "error": "unavailable"}
-        with patch.object(ghsl, "fetch", return_value=fake):
+        with patch.object(ghsl, "fetch", side_effect=lambda _url: dict(fake)):
             with patch.object(ghsl, "list_bucket", return_value={
                 "http_status": 503, "keys_returned": 0, "sample_keys": [],
                 "listing_truncated": False, "prefix": "x"
