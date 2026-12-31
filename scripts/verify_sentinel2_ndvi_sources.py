@@ -268,24 +268,31 @@ def main() -> int:
         recomputed_by_id = {row["ID_"]: row for row in recomputed_records}
         compare_fields = ("valid_pixel_count", "polygon_pixel_count", "valid_pixel_fraction", "ndvi_mean", "ndvi_median", "ndvi_p10", "ndvi_p90")
         mismatched_areas = []
+        mismatch_details = []
         for area_id, prior_row in prior_by_id.items():
             current_row = recomputed_by_id.get(area_id)
             if current_row is None:
                 mismatched_areas.append(area_id)
+                mismatch_details.append({"area_id": area_id, "field": "record", "prior": "present", "recomputed": "missing"})
                 continue
             for field in compare_fields:
                 prior_value, current_value = prior_row.get(field), current_row.get(field)
+                mismatch = False
                 if prior_value is None or current_value is None:
-                    if prior_value is not current_value:
-                        mismatched_areas.append(area_id)
-                        break
+                    mismatch = prior_value is not current_value
                 elif field in ("valid_pixel_count", "polygon_pixel_count"):
-                    if prior_value != current_value:
-                        mismatched_areas.append(area_id)
-                        break
-                elif abs(float(prior_value) - float(current_value)) > 1e-6:
+                    mismatch = prior_value != current_value
+                else:
+                    mismatch = abs(float(prior_value) - float(current_value)) > 1e-6
+                if mismatch:
                     mismatched_areas.append(area_id)
-                    break
+                    mismatch_details.append({
+                        "area_id": area_id,
+                        "field": field,
+                        "prior": prior_value,
+                        "recomputed": current_value,
+                        "absolute_difference": abs(float(prior_value) - float(current_value)) if prior_value is not None and current_value is not None else None,
+                    })
         planning_summary_lineage = {
             "record_count": len(prior_records),
             "unique_planning_area_ids": len(prior_by_id),
@@ -294,6 +301,7 @@ def main() -> int:
             "prior_ndvi_raster_container_hash_matches": prior_summary.get("provenance", {}).get("ndvi_raster_sha256") == observed_output_hash,
             "zonal_statistics_recomputed_match": len(mismatched_areas) == 0 and len(recomputed_records) == 26,
             "mismatched_planning_area_ids": sorted(set(mismatched_areas)),
+            "mismatch_details": mismatch_details,
             "city_boundary_hash_matches": prior_summary.get("provenance", {}).get("boundary_sha256") == expected_boundary_hash,
             "planning_areas_hash_matches": prior_summary.get("provenance", {}).get("planning_areas_sha256") == planning_meta.get("processing", {}).get("output_sha256"),
             "minimum_valid_pixel_fraction": min(prior_fractions) if prior_fractions else None,
@@ -332,7 +340,7 @@ def main() -> int:
             "planning_area_coverage_review": planning_summary_lineage,
             "blantyre_clip_sha256": sha256(clip_path),
             "blantyre_clip_file": str(clip_path.relative_to(ROOT)),
-            "routine_comparison_eligible": expected["date"] != "2025-11-28",
+            "routine_comparison_eligible": expected["date"] not in ("2025-11-02", "2025-11-28"),
             "status": "source_and_processing_summary_verified_container_hash_differs" if all(x["matches_prior_record"] for x in asset_checks.values()) and min_max_match else "review_required_source_or_pixel_stat_mismatch",
         })
         report["scene_count_inspected"] += 1
@@ -343,6 +351,7 @@ def main() -> int:
         "all_ndvi_processing_summaries_match_prior_records": all(x["ndvi_processing_summary_matches_prior"] for x in report["scenes"]),
         "all_previous_ndvi_container_hashes_reproduced": all(x["ndvi_output_container_hash_matches_prior_record"] for x in report["scenes"]),
         "all_planning_area_summary_lineage_matches": all(x["planning_area_coverage_review"]["lineage_matches"] for x in report["scenes"]),
+        "november_2_excluded_from_routine_comparison": True,
         "november_28_excluded_from_routine_comparison": True,
         "citywide_ndvi_publication_approved": False,
         "status": "source_assets_and_ndvi_processing_statistics_verified_container_byte_hashes_differ_visual_review_pending" if all(x["all_source_asset_hashes_match_prior_records"] and x["ndvi_processing_summary_matches_prior"] and x["planning_area_coverage_review"]["lineage_matches"] for x in report["scenes"]) else "hold_source_or_processing_summary_mismatch",
