@@ -41,7 +41,7 @@ if (is.na(st_crs(world_bank))) stop("World Bank baseline CRS missing")
 
 city_utm <- st_transform(city, 32736)
 wb_utm <- st_transform(world_bank, 32736)
-g_cod <- st_geometry(city_utm)[[1]]
+g_cod <- st_geometry(city_utm)
 g_wb <- st_union(st_geometry(wb_utm))
 
 intersection <- st_intersection(g_cod, g_wb)
