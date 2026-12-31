@@ -1,13 +1,95 @@
 {
   "schema_version": "1.0.0",
   "record_type": "phase3_prompt6_masdap_candidate_validation",
-  "status": "pending_runtime_validation",
+  "status": "completed_with_access_and_licensing_limitations",
   "study_area": "Blantyre City, Malawi",
+  "workflow": {
+    "run_id": 53033246602,
+    "url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53033246602",
+    "commit_sha": "6550bb7373cc84835b3d052d7f2d74ae069adcb3",
+    "conclusion": "success",
+    "artifact_id": 18356644873,
+    "artifact_name": "phase3-prompt6-masdap-candidate-validation",
+    "artifact_zip_sha256": "24a9bd45c33a4a32ae2ae7fc277349f1de256b21ed40036fcebc141c9586e640",
+    "artifact_zip_bytes": 2727,
+    "report_sha256": "24a9bd45c33a4a32ae2ae7fc277349f1de256b21ed40036fcebc141c9586e640",
+    "report_bytes": 11695,
+    "expires_at": "2027-03-31T20:27:09Z",
+    "generated_at_utc": "2026-12-31T20:28:29.088370+00:00"
+  },
   "candidate_resource_ids": [
     "c874a25e-52a1-4fd0-b1a3-49dee9031ce7",
     "4bf92f18-584a-11e3-b58b-12313d0244c1",
     "acf10dec-b97d-11e3-95bc-12313d0244c1",
     "cd395340-ae21-11e9-a1cd-0242ac160003"
+  ],
+  "candidate_results": [
+    {
+      "key": "blantyre_boundary",
+      "licence": "Not Specified",
+      "decision": "reject_for_geometry_adoption",
+      "http_status": null,
+      "error": "TLS certificate expired",
+      "resource_bytes_acquired": false,
+      "accepted_for_analysis": false
+    },
+    {
+      "key": "srtm_color_relief",
+      "licence": "Not Specified",
+      "decision": "reject_as_terrain_input",
+      "http_status": null,
+      "error": "TLS certificate expired",
+      "resource_bytes_acquired": false,
+      "accepted_for_analysis": false
+    },
+    {
+      "key": "malawi_landcover_2010_scheme_i",
+      "licence": "Not Specified",
+      "decision": "retain_as_historical_candidate_not_acquired",
+      "http_status": null,
+      "error": "TLS certificate expired",
+      "resource_bytes_acquired": false,
+      "accepted_for_analysis": false
+    },
+    {
+      "key": "land_use_land_cover_2016",
+      "licence": "Not Specified",
+      "decision": "reject_pending_provenance_and_licence",
+      "http_status": null,
+      "error": "TLS certificate expired",
+      "resource_bytes_acquired": false,
+      "accepted_for_analysis": false
+    }
+  ],
+  "endpoint_results": [
+    {
+      "name": "legacy_catalogue_api",
+      "outcome": "TLS certificate expired"
+    },
+    {
+      "name": "legacy_wfs_capabilities",
+      "outcome": "TLS certificate expired"
+    },
+    {
+      "name": "legacy_wcs_capabilities",
+      "outcome": "TLS certificate expired"
+    },
+    {
+      "name": "legacy_csw_capabilities",
+      "outcome": "TLS certificate expired"
+    },
+    {
+      "name": "current_portal",
+      "outcome": "TLS hostname mismatch"
+    },
+    {
+      "name": "current_portal_catalogue_api",
+      "outcome": "TLS hostname mismatch"
+    },
+    {
+      "name": "current_portal_wfs_capabilities",
+      "outcome": "timeout"
+    }
   ],
   "accepted_datasets": [],
   "acquired_datasets": [],
@@ -15,10 +97,11 @@
   "world_bank_boundary_preserved": true,
   "worldcover_2021_remains_primary_landcover_reference": true,
   "licence_status": "not_specified_for_all_four_catalogue_records",
+  "tests": "passed",
   "limitations": [
-    "No candidate binary has been acquired or validated.",
-    "No candidate is accepted for analytical use.",
-    "A network or TLS failure does not prove the MASDAP service is offline.",
+    "No candidate binary was downloaded or independently validated.",
+    "The runner could not verify MASDAP metadata pages or services because of TLS certificate expiry, hostname mismatch and timeout errors.",
+    "These runner-side connection failures do not establish that MASDAP is offline.",
     "Written custodian permission and source-level validation are required before acquisition or redistribution."
   ]
 }
