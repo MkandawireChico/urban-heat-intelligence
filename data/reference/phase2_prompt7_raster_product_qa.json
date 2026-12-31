@@ -1,0 +1,120 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase2_prompt7_raster_product_qa",
+  "status": "blocked_pending_raster_binary_reacquisition_and_review",
+  "review_date": "2026-12-31",
+  "baseline": {
+    "crs": "EPSG:32736",
+    "resolution_m": 100,
+    "width": 175,
+    "height": 216,
+    "bounds": {
+      "west": 710300,
+      "south": 8241900,
+      "east": 727800,
+      "north": 8263500
+    },
+    "mask_inside_cells": 23636
+  },
+  "repository_evidence": {
+    "tracked_raster_binary_count": 0,
+    "tracked_raster_sidecar_count": 6,
+    "registered_storage_tiff_count": 0,
+    "pixel_level_inspection_performed": false
+  },
+  "products": {
+    "worldpop": {
+      "file_name": "mwi_pop_2024_CN_100m_R2025A_v1.tif",
+      "sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+      "release_status": "alpha",
+      "prior_local_validation": "passed_local_validation",
+      "current_binary_available": false,
+      "review_status": "review_required"
+    },
+    "landsat": {
+      "scene_count": 5,
+      "post_qa_union_pixels": 362,
+      "post_qa_union_coverage_fraction": 0.001378170839884721,
+      "post_qa_common_pixels": 0,
+      "coverage_target_fraction": 0.0099,
+      "publication_status": "held_insufficient_post_qa_coverage",
+      "scene_transforms_differ": true,
+      "all_scene_asset_hashes_in_central_provenance": false
+    },
+    "sentinel2": {
+      "product_dates": [
+        "2025-09-04",
+        "2025-10-16",
+        "2025-11-02",
+        "2025-11-28"
+      ],
+      "valid_pixel_fractions": [
+        0.49118240317716266,
+        0.5000778199143334,
+        0.7722193605860631,
+        0.2968806175161994
+      ],
+      "all_review_required": true,
+      "november_28_cloud_cover_percent": 29.646868,
+      "november_28_expanded_search_only": true
+    },
+    "worldcover": {
+      "reference_year": 2021,
+      "version": "v200",
+      "resolution_m": 10,
+      "local_accuracy_assessment": "not_performed",
+      "sidecar_checksum": "fd3695cf9c3d799dd8174f6e4c7baef4577186baed6eeed286e7f705498d8f66",
+      "source_provenance_checksum": null,
+      "deployment_manifest_checksum": "fd3695cf9c3d799dd8174f6e4c7baef4577186baed6eeed286e7f705498d8f66"
+    }
+  },
+  "findings": [
+    {
+      "severity": "critical",
+      "topic": "Landsat thermal coverage",
+      "detail": "Post-QA union coverage is 0.13782%, below the recorded 0.99% target."
+    },
+    {
+      "severity": "critical",
+      "topic": "Landsat temporal common support",
+      "detail": "Zero common post-QA pixels across five scenes."
+    },
+    {
+      "severity": "critical",
+      "topic": "Raster binary inspection unavailable",
+      "detail": "No tracked raster binaries or registered storage TIFFs are available for independent pixel-level QA."
+    },
+    {
+      "severity": "high",
+      "topic": "WorldCover checksum reconciliation",
+      "detail": "Sidecar and deployment manifest agree, but source-provenance checksum is null."
+    },
+    {
+      "severity": "high",
+      "topic": "Landsat scene provenance",
+      "detail": "Central provenance lacks per-asset hashes for all five scenes."
+    },
+    {
+      "severity": "medium",
+      "topic": "Sentinel-2 scene review",
+      "detail": "Four NDVI sidecars remain review_required; the 2025-11-28 scene exceeds the standard cloud threshold."
+    },
+    {
+      "severity": "medium",
+      "topic": "WorldCover local accuracy",
+      "detail": "No local reference sample or confusion matrix is recorded."
+    },
+    {
+      "severity": "medium",
+      "topic": "WorldPop release review",
+      "detail": "R2025A v1 is recorded as alpha and remains review_required."
+    }
+  ],
+  "processing_decisions": {
+    "no_resampling_or_publication_until_binary_reacquisition": true,
+    "population": "conservative area-weighted remapping; preserve counts",
+    "continuous": "valid-pixel-aware aggregation; retain NoData and valid fractions",
+    "categorical": "class fractions or documented majority; no bilinear class codes",
+    "qa": "nearest-neighbour or conservative logical aggregation"
+  }
+}
