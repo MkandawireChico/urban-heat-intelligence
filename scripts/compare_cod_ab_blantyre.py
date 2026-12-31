@@ -67,20 +67,40 @@ def choose_resource(resources: list[dict]) -> dict:
         r for r in candidates
         if any(token in str(r.get("name", "")).lower() for token in ("adm2", "admin2", "level_2", "admin_2"))
     ]
-    if not adm2:
-        raise RuntimeError("No explicitly named ADM2 GeoJSON resource found; refusing to select ADM0/ADM1 by default")
-    adm2.sort(key=lambda r: str(r.get("name", "")))
-    return adm2[0]
+    if adm2:
+        adm2.sort(key=lambda r: str(r.get("name", "")))
+        return adm2[0]
+    if len(candidates) == 1:
+        return candidates[0]
+    raise RuntimeError("No explicit ADM2 resource; multiple GeoJSON resources require manual selection")
 
 
 def read_vector(download_path: Path, work: Path) -> gpd.GeoDataFrame:
     if zipfile.is_zipfile(download_path):
-        with zipfile.ZipFile(download_path) as archive:
-            archive.extractall(work / "source")
         extracted = work / "source"
+        extracted.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(download_path) as archive:
+            members = [n for n in archive.namelist() if not n.endswith("/")]
+            print("COD-AB archive members:", json.dumps(members, ensure_ascii=False))
+            for member in members:
+                target = (extracted / member).resolve()
+                if extracted.resolve() not in target.parents and target != extracted.resolve():
+                    raise RuntimeError(f"Unsafe archive member path: {member}")
+                archive.extract(member, extracted)
         geojsons = sorted(extracted.rglob("*.geojson")) + sorted(extracted.rglob("*.json"))
         if geojsons:
-            return gpd.read_file(geojsons[0])
+            preferred = [p for p in geojsons if any(t in p.name.lower() for t in ("adm2", "admin2", "level_2"))]
+            selected = preferred or geojsons
+            frames = [gpd.read_file(path) for path in selected]
+            print("COD-AB GeoJSON layers:", json.dumps([
+                {"file": str(path.relative_to(extracted)), "rows": len(frame), "columns": list(frame.columns),
+                 "sample": frame.drop(columns="geometry").head(3).to_dict(orient="records")}
+                for path, frame in zip(selected, frames)
+            ], default=json_safe, ensure_ascii=False))
+            if len(frames) == 1:
+                return frames[0]
+            import pandas as pd
+            return gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), crs=frames[0].crs)
         shapefiles = sorted(extracted.rglob("*.shp"))
         if shapefiles:
             return gpd.read_file(shapefiles[0])
