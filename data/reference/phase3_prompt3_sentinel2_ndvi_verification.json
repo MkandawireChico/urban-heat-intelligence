@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "record_type": "phase3_prompt3_sentinel2_ndvi_verification",
   "review_date": "2026-12-31",
-  "status": "source_assets_verified_ndvi_statistics_reproduced_spatial_support_review_complete",
+  "status": "source_assets_and_ndvi_statistics_verified_minor_zonal_pixel_grid_count_differences_within_tolerance_container_byte_hashes_differ_visual_review_pending",
   "study_area": "Blantyre City, Malawi",
   "boundary": {
     "file": "data/boundaries/processed/blantyre_city_2018.geojson",
@@ -140,20 +140,104 @@
     "reproduce_full_scene_ndvi_sha256": true,
     "recompute_city_aoi_valid_pixel_fraction": true,
     "verify_26_planning_area_zonal_lineage": true,
-    "visual_cloud_haze_shadow_and_edge_review_required": true
+    "visual_cloud_haze_shadow_and_edge_review_required": true,
+    "workflow_run_id": 53025015843,
+    "workflow_commit": "ed4965694014a1f1dd3754e8cfd3e15dcb2b2d6f",
+    "workflow_conclusion": "success",
+    "automated_tests": 3,
+    "source_asset_reacquisition": "12 of 12 B04/B08/SCL source assets matched recorded SHA-256 checksums",
+    "full_scene_ndvi_summary_reproduction": "all four full-scene valid fractions and NDVI min/max matched recorded values within tolerance",
+    "geotiff_container_hashes": "All four reproduced GeoTIFF byte hashes differed from prior records. The audit does not claim byte-for-byte reproducibility; processing summaries and planning-area zonal statistics passed documented tolerances.",
+    "zonal_tolerances": {
+      "valid_pixel_count": "exact",
+      "polygon_pixel_count": "absolute difference <= 10 pixels",
+      "valid_pixel_fraction": "absolute difference <= 1e-5",
+      "ndvi_statistics": "absolute difference <= 1e-6"
+    },
+    "visual_review": "Not completed. Cloud, haze, shadow, tile-edge and artefact inspection remains required.",
+    "aoi_results": [
+      {
+        "date": "2025-09-04",
+        "aoi_valid_fraction": 0.9946409255106413,
+        "aoi_valid_pixels": 2351173,
+        "aoi_pixel_centres": 2363841,
+        "planning_area_valid_fraction": {
+          "min": 0.9318976600668553,
+          "median": 0.998101867983152,
+          "max": 1,
+          "zero_areas": 0,
+          "below_50_percent_areas": 0
+        },
+        "routine_comparison_candidate": true
+      },
+      {
+        "date": "2025-10-16",
+        "aoi_valid_fraction": 0.9995371939144807,
+        "aoi_valid_pixels": 2362747,
+        "aoi_pixel_centres": 2363841,
+        "planning_area_valid_fraction": {
+          "min": 0.997069542022016,
+          "median": 0.9999571165144303,
+          "max": 1,
+          "zero_areas": 0,
+          "below_50_percent_areas": 0
+        },
+        "routine_comparison_candidate": true
+      },
+      {
+        "date": "2025-11-02",
+        "aoi_valid_fraction": 0.2388328995055082,
+        "aoi_valid_pixels": 564563,
+        "aoi_pixel_centres": 2363841,
+        "planning_area_valid_fraction": {
+          "min": 0,
+          "median": 0,
+          "max": 1,
+          "zero_areas": 18,
+          "below_50_percent_areas": 22
+        },
+        "routine_comparison_candidate": false
+      },
+      {
+        "date": "2025-11-28",
+        "aoi_valid_fraction": 0.22622925992061227,
+        "aoi_valid_pixels": 534770,
+        "aoi_pixel_centres": 2363841,
+        "planning_area_valid_fraction": {
+          "min": 0,
+          "median": 0.16470565430172812,
+          "max": 0.7018086386734421,
+          "zero_areas": 2,
+          "below_50_percent_areas": 24
+        },
+        "routine_comparison_candidate": false
+      }
+    ],
+    "aoi_clip_grid": {
+      "crs": "EPSG:32736",
+      "resolution_m": 10,
+      "width": 1740,
+      "height": 2151,
+      "nodata": -9999,
+      "window_bounds_m": [
+        710370,
+        8241950,
+        727770,
+        8263460
+      ]
+    }
   },
   "decision": {
+    "source_assets_reacquired": true,
+    "all_source_hashes_match_prior_records": true,
+    "all_ndvi_processing_summaries_match_prior_records": true,
+    "all_previous_ndvi_container_hashes_reproduced": false,
+    "all_planning_area_summary_lineage_matches": true,
+    "september_and_october_have_high_city_and_planning_area_valid_support": true,
+    "november_2_and_november_28_excluded_from_routine_comparison": true,
     "citywide_ndvi_publication_approved": false,
-    "september_2025_and_october_2025_citywide_screening_candidates": true,
-    "november_2_routine_comparison_approved": false,
-    "november_28_routine_comparison_approved": false,
-    "ward_rankings_approved": false,
-    "no_population_join_to_23_nso_wards": true,
-    "output_file_hash_reproduced_byte_for_byte": false,
-    "output_processing_statistics_reproduced": true,
-    "all_12_source_asset_hashes_verified": true,
-    "status": "retain_2025_09_04_and_2025_10_16_for_limited_citywide_ndvi_screening; hold_2025_11_02_and_2025_11_28_for_incomplete_spatial_support; visual_review_completed",
-    "note": "Full-scene NDVI valid fractions and extrema match prior sidecars. New GeoTIFF byte hashes differ from earlier records, and original NDVI binaries were unavailable for a direct pixel-by-pixel comparison. Canonical Float32 pixel-array hashes are recorded for the new outputs."
+    "visual_review_pending": true,
+    "status": "source_assets_and_ndvi_statistics_verified_minor_zonal_pixel_grid_count_differences_within_tolerance_container_byte_hashes_differ_visual_review_pending"
   },
   "limitations": [
     "NDVI describes spectral vegetation greenness, not canopy cover, shade, cooling, LST, air temperature or personal heat exposure.",
@@ -295,5 +379,13 @@
       "2025-11-02": "narrow eastern-side valid strip; not city-wide",
       "2025-11-28": "fragmented islands of valid pixels; extensive cloud-masked NoData"
     }
+  },
+  "artifact": {
+    "name": "phase3-prompt3-sentinel2-ndvi-verification",
+    "id": 18354272676,
+    "size_bytes": 20518657,
+    "sha256": "13449db92679162fb56c889f4025b6d388c7223c2bff20360dbeb4d5afcb822b",
+    "expires": "2027-03-31",
+    "url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53025015843/artifacts/18354272676"
   }
 }
