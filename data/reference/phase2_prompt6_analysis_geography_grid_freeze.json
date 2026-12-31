@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase2_prompt6_analysis_geography_grid_freeze",
+  "review_date": "2026-12-31",
+  "status": "frozen_for_reproducible_city_wide_screening_not_authoritative_ward_analysis",
+  "analysis_geography": {
+    "provider": "World Bank Data Catalog",
+    "dataset": "Malawi City Extents",
+    "dataset_id": "0042046",
+    "archive_sha256": "8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7",
+    "boundary_file": "data/boundaries/processed/blantyre_wards_2018.geojson",
+    "boundary_sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291",
+    "feature_count": 26,
+    "identifier_field": "CODE",
+    "classification": "provisional planning areas",
+    "dissolved_union_area_km2": 236.38043882812428
+  },
+  "separate_nso_geography": {
+    "ward_count": 23,
+    "status": "separate statistical reference geography",
+    "crosswalk_approved": false,
+    "population_join_approved": false
+  },
+  "grid": {
+    "crs": "EPSG:32736",
+    "resolution_m": 100,
+    "origin": [
+      0,
+      0
+    ],
+    "buffer_m": 0,
+    "bounds": {
+      "west": 710300,
+      "south": 8241900,
+      "east": 727800,
+      "north": 8263500
+    },
+    "width": 175,
+    "height": 216,
+    "rectangular_cells": 37800,
+    "affine_transform": [
+      100,
+      0,
+      710300,
+      0,
+      -100,
+      8263500
+    ],
+    "template_sha256": "48c022b289f2a1f955389e232bb2959305559bf28f0b9e502746ec1b79d50e59",
+    "template_sidecar_sha256": "ca6097ab58c75bd56926808f0f30f03c376c88e7012e9927096d69f5f20c2c56",
+    "mask_sha256": "19755d1a5aba614fe24d1fcca8059d58d411ce178e542f8293a2b0724596396b",
+    "mask_inside_cells": 23636,
+    "mask_outside_cells": 14164,
+    "mask_total_cells": 37800,
+    "mask_rule": "cell-centre inclusion within dissolved union; all_touched=false"
+  },
+  "rationale": {
+    "coarsest_core_input": "WorldPop 2024 R2025A v1, 3 arc-second, approximately 100 m",
+    "target_reason": "avoid presenting the approximately 100 m population product at artificial 10 m or 30 m precision",
+    "source_grid_caveat": "WorldPop geographic cells are not exactly 100 m square in EPSG:32736; the target grid is a common analysis grid."
+  },
+  "resampling_policy": {
+    "population": "conservative area-weighted remapping; preserve counts; no bilinear interpolation",
+    "continuous": "valid-pixel-aware area-weighted aggregation or averaging; propagate NoData and report valid fraction",
+    "categorical": "class area fractions or documented majority; no bilinear interpolation",
+    "qa": "nearest-neighbour or conservative logical aggregation appropriate to each flag"
+  },
+  "artifact": {
+    "workflow_run_id": 52949970471,
+    "artifact_id": 18322199536,
+    "name": "phase2-prompt6-frozen-grid-and-mask",
+    "archive_sha256": "dfb849987f69022415a8e248abad5c3136dc3a5294fed4792c6c980ee3d99af5",
+    "freeze_report_sha256": "1c87dccf0a9c633df59a387039e35e07818a09bcfda0a48e31d7a4cd29c90906"
+  },
+  "limitations": [
+    "boundary authority is not confirmed",
+    "no NSO ward crosswalk or population join",
+    "100 m does not imply 100 m accuracy",
+    "Landsat LST is not air, indoor, personal or clinical heat risk",
+    "grid template values are markers, not measurements"
+  ]
+}
