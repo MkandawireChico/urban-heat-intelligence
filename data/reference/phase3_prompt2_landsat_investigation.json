@@ -47,7 +47,8 @@
     "qa_radsat_excluded_bit": 9,
     "st_qa_policy": "exclude only fill value -9999; zero is valid and retained",
     "st_b10_scale": 0.00341802,
-    "st_b10_offset_kelvin": 149
+    "st_b10_offset_kelvin": 149,
+    "note": "Final successful workflow audited all 279 eligible scenes, zero inspection failures; artifact JSON independently inspected and its inventory/summary fields reconciled to this manifest."
   },
   "decision": {
     "citywide_surface_temperature_publication_allowed": false,
@@ -83,16 +84,19 @@
     "st_b10_st_emis_mask_mismatch_pixels": 0,
     "st_emsd_valid_pixels_total": 0,
     "median_of_scene_median_st_qa_uncertainty_kelvin": 4.06,
-    "median_of_scene_p90_st_qa_uncertainty_kelvin": 5.9
+    "median_of_scene_p90_st_qa_uncertainty_kelvin": 5.9,
+    "median_st_qa_uncertainty_kelvin_across_scene_medians": 4.06,
+    "median_st_qa_p90_uncertainty_kelvin_across_scene_p90s": 5.9
   },
   "workflow": {
-    "run_id": 53014313875,
-    "run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53014313875",
+    "run_id": 53017368341,
+    "run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53017368341",
     "result": "success",
-    "artifact_id": 18350488465,
+    "tested_commit": "c2d781cb397490047d969c6acbaadaec9a3d8926",
+    "artifact_id": 18351477583,
     "artifact_name": "phase3-prompt2-landsat-thermal-investigation",
-    "artifact_sha256": "4a801cdbd4d73df904e7f6f95e04ad82984a77fbf38f94fea07e732225d0fa2d",
-    "artifact_size_bytes": 123132,
+    "artifact_sha256": "92dee8e36797a791e9f6c8bfc38964008897d6ced6f85b6836d8871ed32b6308",
+    "artifact_size_bytes": 123421,
     "artifact_expires_at": "2027-03-31"
   }
 }
