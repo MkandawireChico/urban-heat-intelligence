@@ -43,3 +43,26 @@ World Bank-derived 2018 boundary: preserved.
 WorldCover 2021: remains the current land-cover reference.
 
 Before reconsidering a candidate, obtain the data custodian's written licence/permission, exact resource URL and version, then validate the downloaded bytes, CRS, extent, geometry or raster grid, class codes, temporal meaning and Blantyre coverage.
+
+
+## Runtime verification result
+
+The GitHub Actions workflow completed successfully on 31 December 2026.
+
+- Run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53033246602
+- Run ID: 53033246602
+- Commit tested: 6550bb7373cc84835b3d052d7f2d74ae069adcb3
+- Artifact: phase3-prompt6-masdap-candidate-validation
+- Artifact ID: 18356644873
+- Artifact ZIP SHA-256: 24a9bd45c33a4a32ae2ae7fc277349f1de256b21ed40036fcebc141c9586e640
+- Artifact ZIP size: 2,727 bytes
+- Artifact expires: 2027-03-31T20:27:09Z
+- All six unit tests passed. The live endpoint probe and report upload steps also completed successfully.
+
+The artifact was downloaded and inspected. Its JSON report covers all four catalogue records and seven service endpoint probes. All four candidate metadata requests failed TLS certificate validation because the legacy host certificate was reported expired. The current portal returned TLS hostname mismatch for the portal and catalogue API; the current WFS capabilities request timed out. The legacy catalogue API, WFS, WCS and CSW probes reported the expired-certificate error.
+
+These are access failures from the GitHub Actions runner. They do not establish that the MASDAP service is offline or that the underlying datasets do not exist. No candidate resource binary was downloaded, and no source bytes, raster grids, vector geometry, class codes or elevation values were independently validated.
+
+The runtime report confirms zero accepted datasets and zero acquired datasets. The World Bank-derived 2018 boundary remains unchanged, and WorldCover 2021 remains the primary land-cover reference. The four catalogue records still show unspecified licences.
+
+The machine-readable receipt now records the actual workflow, artifact, candidate outcomes and endpoint failures. Prompt 6 is complete as a documented screening exercise with access and licensing limitations. It does not certify the four source datasets as validated or suitable for reuse.
