@@ -58,7 +58,32 @@ async function tusUpload(
     apikey: SUPABASE_PUBLISHABLE_KEY,
   };
   const fingerprint = `uhi-tus:${path}:${file.size}:${file.lastModified}`;
+  const validateUploadUrl = (value: string): string => {
+    let parsed: URL;
+    try {
+      parsed = new URL(value, endpoint);
+    } catch {
+      throw new Error("Storage returned an invalid resumable upload URL.");
+    }
+    const expectedOrigin = new URL(endpoint).origin;
+    if (
+      parsed.origin !== expectedOrigin ||
+      parsed.protocol !== "https:" ||
+      !parsed.pathname.startsWith("/storage/v1/upload/resumable/")
+    ) {
+      throw new Error("Storage returned a resumable upload URL outside the configured project.");
+    }
+    return parsed.toString();
+  };
   let uploadUrl = window.sessionStorage.getItem(fingerprint);
+  if (uploadUrl) {
+    try {
+      uploadUrl = validateUploadUrl(uploadUrl);
+    } catch {
+      window.sessionStorage.removeItem(fingerprint);
+      uploadUrl = null;
+    }
+  }
 
   if (!uploadUrl) {
     const metadata = [
@@ -83,12 +108,12 @@ async function tusUpload(
     }
     const location = response.headers.get("Location");
     if (!location) throw new Error("Storage did not return a resumable upload URL.");
-    uploadUrl = new URL(location, endpoint).toString();
+    uploadUrl = validateUploadUrl(location);
     window.sessionStorage.setItem(fingerprint, uploadUrl);
   }
 
   const readOffset = async (): Promise<number> => {
-    const response = await fetch(uploadUrl as string, {
+    const response = await fetch(uploadUrl, {
       method: "HEAD",
       headers: { ...authHeaders, "Tus-Resumable": "1.0.0" },
     });
@@ -111,7 +136,7 @@ async function tusUpload(
 
     for (let attempt = 0; attempt < 4 && !completed; attempt += 1) {
       try {
-        const response = await fetch(uploadUrl as string, {
+        const response = await fetch(uploadUrl, {
           method: "PATCH",
           headers: {
             ...authHeaders,
