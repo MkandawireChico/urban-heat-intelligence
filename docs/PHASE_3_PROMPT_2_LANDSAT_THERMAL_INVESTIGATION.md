@@ -21,7 +21,7 @@ Their recorded post-QA union coverage is 0.137817% of the frozen analysis grid; 
 
 ## Catalogue investigation
 
-The workflow queries the USGS LandsatLook STAC API, collection `landsat-c2l2-sr`, for intersecting Landsat 8/9 items from 2018-01-01 through 2026-12-31. It retains L2SP products with scene cloud cover at or below 80%, intersects the actual preserved Blantyre city polygon, and records item IDs, dates, platforms, WRS path/row, cloud cover and required asset links.
+The workflow queries the USGS LandsatLook STAC API, collection `landsat-c2l2-st` (the dedicated surface-temperature collection, not the separate `landsat-c2l2-sr` surface-reflectance collection), for intersecting Landsat 8/9 items from 2018-01-01 through 2026-12-31. It retains L2SP products with scene cloud cover at or below 80%, intersects the actual preserved Blantyre city polygon, and records item IDs, dates, platforms, WRS path/row, cloud cover and required asset links.
 
 The inventory includes all eligible catalogue results returned for the AOI bounding box. For pixel-level source inspection, up to two lowest-cloud scenes per calendar month are sampled, capped at 48. This stratification avoids selecting only a handful of globally clearest dates. It is a diagnostic sample, not a claim that every available scene was inspected.
 
