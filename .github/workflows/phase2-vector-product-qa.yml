@@ -1,0 +1,43 @@
+name: Phase 2 vector product QA
+
+on:
+  push:
+    branches:
+      - phase2/prompt-8-vector-product-qa
+    paths:
+      - "data/boundaries/**"
+      - "data/reference/blantyre_city_2018_ward_population.csv"
+      - "data/reference/phase2_prompt6_analysis_geography_grid_freeze.json"
+      - "scripts/audit_phase2_vector_products.py"
+      - "qa_tests/test_phase2_prompt8_vector_product_qa.py"
+      - ".github/workflows/phase2-vector-product-qa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vector-product-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install geospatial audit dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "shapely>=2.0,<3" "pyproj>=3.6,<4" pytest
+      - name: Run isolated Prompt 8 tests
+        run: python -m pytest -q --confcutdir=qa_tests qa_tests/test_phase2_prompt8_vector_product_qa.py
+      - name: Generate vector QA report
+        run: python scripts/audit_phase2_vector_products.py
+      - name: Upload vector QA report
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase2-prompt8-vector-product-qa
+          path: data/reference/phase2_prompt8_vector_product_qa.json
+          if-no-files-found: error
+          retention-days: 90
