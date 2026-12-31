@@ -3,89 +3,85 @@
   "record_type": "phase2_prompt4_geometry_comparison_status",
   "review_date": "2026-12-31",
   "study_area": "Blantyre City, Malawi",
-  "status": "partially_complete_cod_ab_outer_extent_comparison_completed",
+  "status": "complete_source_screening_and_available_outer_boundary_comparisons",
   "working_branch": "phase2/prompt-4-geometry-comparison",
   "baseline_branch": "phase2/prompt-3-national-boundary-sources",
-  "implementation": {
-    "acquisition_and_comparison_script": "scripts/compare_cod_ab_blantyre.py",
-    "hosted_workflow": ".github/workflows/phase2-cod-ab-geometry-comparison.yml",
-    "comparison_report": "data/reference/cod_ab_blantyre_geometry_comparison.json",
-    "successful_workflow_run_id": 52945464815,
-    "successful_workflow_head_sha": "fe984ea9dccec66ffce3442c32b2d385f32ba5e7"
-  },
-  "cod_ab_acquisition": {
-    "hdx_dataset_id": "cod-ab-mwi",
-    "dataset_title": "Malawi - Subnational Administrative Boundaries",
-    "dataset_metadata_modified": "2026-12-18T15:25:03.648581",
-    "resource_id": "2fdb9fc7-9b8a-44d1-a8e9-b5539f34f36b",
-    "resource_name": "mwi_admin_boundaries.geojson.zip",
-    "download_bytes": 20662864,
-    "download_sha256": "c30ccc4bc1912d35231a19372f9c733e96c846dcd8c466eed94904040fd6671c",
-    "licence": "Creative Commons Attribution for Intergovernmental Organisations (CC BY-IGO)",
-    "archive_members": [
-      "mwi_admin2.geojson",
-      "mwi_adminlines.geojson",
-      "mwi_admin3.geojson",
-      "mwi_admin1.geojson",
-      "mwi_admin0.geojson",
-      "mwi_adminpoints.geojson"
-    ],
-    "adm2_feature_count": 32,
-    "crs": "EPSG:4326",
-    "geometry_type": "MultiPolygon",
-    "selected_feature": {
-      "name": "Blantyre City",
+  "cod_ab_comparisons": {
+    "nso_v02": {
+      "report": "data/reference/cod_ab_v02_blantyre_geometry_comparison.json",
+      "source": "NSO / OCHA HDX COD-AB version 02, valid 2023-04-05",
+      "distribution": "mwmapdata derived sf object",
+      "selected_feature": "Blantyre City",
+      "pcode": "MW315",
+      "feature_count": 32,
+      "crs": "EPSG:4326",
+      "geometry_valid": true,
+      "comparison_crs": "EPSG:32736",
+      "city_area_km2": 240.2912,
+      "world_bank_area_km2": 236.3804,
+      "intersection_area_km2": 230.188,
+      "union_area_km2": 246.4837,
+      "cod_ab_coverage_of_world_bank_pct": 97.3803,
+      "world_bank_coverage_of_cod_ab_pct": 95.7954,
+      "intersection_over_union": 0.9339,
+      "symmetric_difference_km2": 16.2957,
+      "workflow_run_id": 52946797205,
+      "workflow_conclusion": "success"
+    },
+    "ocha_fiss_v01": {
+      "report": "data/reference/cod_ab_blantyre_geometry_comparison.json",
+      "source": "OCHA Field Information Services Section / WFP CO, edge-matched to FAO GAUL",
+      "selected_feature": "Blantyre City",
       "pcode": "MWI.003.003",
-      "administrative_level": 2,
-      "is_valid": true,
-      "source_version": "1",
-      "source_updated": "2026-12-18 00:00:00",
-      "source_valid_from": null,
-      "source_valid_to": null,
-      "source_area_sqkm": 240.4036899315883,
-      "projected_area_km2": 240.498428
+      "feature_count": 32,
+      "crs": "EPSG:4326",
+      "geometry_valid": true,
+      "comparison_crs": "EPSG:32736",
+      "city_area_km2": 240.498428,
+      "world_bank_area_km2": 236.380439,
+      "intersection_area_km2": 230.304008,
+      "union_area_km2": 246.574859,
+      "cod_ab_coverage_of_world_bank_pct": 97.429385,
+      "world_bank_coverage_of_cod_ab_pct": 95.761128,
+      "intersection_over_union": 0.93401253,
+      "symmetric_difference_km2": 16.270851,
+      "workflow_run_id": 52945464815,
+      "workflow_conclusion": "success",
+      "note": "Separate source series from NSO-sourced v02; do not conflate their codes or lineage."
+    }
+  },
+  "other_sources": {
+    "salb": {
+      "report": "data/reference/salb_masdap_source_inspection.json",
+      "metadata_reviewed": true,
+      "geometry_acquired": false,
+      "reason": "Malawi data page redirects to UN SALB programme overview and exposes no downloadable vector/API links."
     },
-    "separate_blantyre_district_feature": {
-      "name": "Blantyre",
-      "pcode": "MWI.003.002",
-      "note": "Separate ADM2 feature; excluded from the Blantyre City comparison."
-    },
-    "version_identity_caveat": "Prompt 3 secondary catalogue described COD-AB v02. The acquired current HDX package does not explicitly identify package version in the API metadata; the selected feature has version=1. Reconciliation remains open."
+    "masdap": {
+      "report": "data/reference/salb_masdap_source_inspection.json",
+      "metadata_reviewed": true,
+      "geometry_acquired": false,
+      "reason": "WFS HTTP endpoint redirects to HTTPS with expired TLS certificate; catalogue licence and temporal validity are unspecified."
+    }
   },
-  "comparison": {
-    "comparison_crs": "EPSG:32736",
-    "cod_ab_area_km2": 240.498428,
-    "world_bank_area_km2": 236.380439,
-    "intersection_area_km2": 230.304008,
-    "union_area_km2": 246.574859,
-    "cod_ab_coverage_of_world_bank_pct": 97.429385,
-    "world_bank_coverage_of_cod_ab_pct": 95.761128,
-    "intersection_over_union": 0.93401253,
-    "symmetric_difference_km2": 16.270851,
-    "hausdorff_distance_m": 1419.85,
-    "both_geometries_valid": true,
-    "interpretation": "Strong overlap, but the outer boundaries are not identical. The result does not establish legal authority or positional accuracy."
-  },
-  "remaining_work": {
-    "salb_geometry_acquired": false,
-    "salb_comparison_complete": false,
-    "masdap_current_layer_inspection_complete": false,
-    "public_vector_for_23_nso_wards_established": false
-  },
-  "geographic_decisions": {
+  "decisions": {
     "world_bank_26_areas": "retain_as_provisional_planning_areas",
-    "nso_23_wards": "retain_as_separate_statistical_reference",
-    "cod_ab_role": "separate national outer-boundary comparison candidate",
+    "nso_23_wards": "retain_as_separate_census_statistical_geography",
+    "nso_cod_ab_v02": "outer_boundary_comparator",
+    "ocha_fiss_v01": "separate_outer_boundary_comparator",
+    "salb": "metadata_only_reference",
+    "masdap": "catalogue_only_reference",
     "ward_crosswalk_authorised": false,
-    "boundary_replacement_authorised": false,
     "population_join_authorised": false,
+    "boundary_replacement_authorised": false,
     "city_council_dependency": false
   },
   "limitations": [
-    "The 2018 World Bank outline and COD-AB feature updated in 2026 do not have a confirmed common reference epoch.",
-    "The source version identity requires reconciliation with the earlier v02 catalogue description.",
-    "The comparison measures geometric agreement, not legal authority or positional accuracy.",
-    "SALB geometry and current MASDAP individual layers remain uninspected.",
-    "No public vector for the 23 NSO urban wards has been established."
+    "COD-AB v02 comparison used a documented derived R package distribution, not the original raw shapefile.",
+    "COD-AB v02 and current OCHA FISS v01 are separate source series with different lineage and P-code systems.",
+    "SALB vector geometry was not acquired; the published programme scale is 1:1,000,000.",
+    "MASDAP Blantyre boundary geometry was not acquired because the WFS endpoint presented an expired TLS certificate; its catalogue licence is unspecified.",
+    "No public vector for the 23 NSO urban wards has been established.",
+    "Outer-boundary agreement does not establish legal authority or ward-level equivalence."
   ]
 }
