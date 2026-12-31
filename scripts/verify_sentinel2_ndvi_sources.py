@@ -22,10 +22,12 @@ from rasterio.warp import transform_geom
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from heatadapt.sentinel2_download import download_sentinel2_scene_assets
 from heatadapt.sentinel2_processing import process_sentinel2_ndvi
+from heatadapt.sentinel2_zonal import compile_sentinel2_planning_area_ndvi
 
 ROOT = Path(__file__).resolve().parents[1]
 BOUNDARY = ROOT / "data/boundaries/processed/blantyre_city_2018.geojson"
 BOUNDARY_META = ROOT / "data/boundaries/processed/blantyre_city_2018.geojson.json"
+PLANNING_AREAS = ROOT / "data/boundaries/processed/blantyre_wards_2018.geojson"
 STAC_ENDPOINT = "https://planetarycomputer.microsoft.com/api/stac/v1"
 COLLECTION = "sentinel-2-l2a"
 SCENES = {
@@ -246,29 +248,65 @@ def main() -> int:
                 "aoi_window": [int(window.col_off), int(window.row_off), int(window.width), int(window.height)],
             }
         planning_summary_path = ROOT / f"data/processed/sentinel2/ndvi_{expected['date'].replace('-', '')}_planning_areas.json"
-        planning_summary = json.loads(planning_summary_path.read_text(encoding="utf-8"))
-        planning_records = planning_summary.get("records", [])
-        valid_fractions = [float(row["valid_pixel_fraction"]) for row in planning_records]
-        planning_meta_path = ROOT / "data/boundaries/processed/blantyre_wards_2018.geojson.json"
+        prior_summary = json.loads(planning_summary_path.read_text(encoding="utf-8"))
+        prior_records = prior_summary.get("records", [])
+        prior_fractions = [float(row["valid_pixel_fraction"]) for row in prior_records]
+        planning_meta_path = PLANNING_AREAS.with_suffix(PLANNING_AREAS.suffix + ".json")
         planning_meta = json.loads(planning_meta_path.read_text(encoding="utf-8"))
+        recomputed_summary_path = out_dir / "planning_areas_recomputed.json"
+        recomputed_summary = compile_sentinel2_planning_area_ndvi(
+            ndvi_path,
+            ndvi_path.with_suffix(ndvi_path.suffix + ".json"),
+            PLANNING_AREAS,
+            BOUNDARY,
+            recomputed_summary_path,
+            area_id_field="ID_",
+            force=True,
+        )
+        recomputed_records = recomputed_summary.get("records", [])
+        prior_by_id = {row["ID_"]: row for row in prior_records}
+        recomputed_by_id = {row["ID_"]: row for row in recomputed_records}
+        compare_fields = ("valid_pixel_count", "polygon_pixel_count", "valid_pixel_fraction", "ndvi_mean", "ndvi_median", "ndvi_p10", "ndvi_p90")
+        mismatched_areas = []
+        for area_id, prior_row in prior_by_id.items():
+            current_row = recomputed_by_id.get(area_id)
+            if current_row is None:
+                mismatched_areas.append(area_id)
+                continue
+            for field in compare_fields:
+                prior_value, current_value = prior_row.get(field), current_row.get(field)
+                if prior_value is None or current_value is None:
+                    if prior_value is not current_value:
+                        mismatched_areas.append(area_id)
+                        break
+                elif field in ("valid_pixel_count", "polygon_pixel_count"):
+                    if prior_value != current_value:
+                        mismatched_areas.append(area_id)
+                        break
+                elif abs(float(prior_value) - float(current_value)) > 1e-6:
+                    mismatched_areas.append(area_id)
+                    break
         planning_summary_lineage = {
-            "record_count": len(planning_records),
-            "unique_planning_area_ids": len({row.get("ID_") for row in planning_records}),
+            "record_count": len(prior_records),
+            "unique_planning_area_ids": len(prior_by_id),
+            "recomputed_record_count": len(recomputed_records),
             "expected_planning_area_count": 26,
-            "ndvi_raster_hash_matches": planning_summary.get("provenance", {}).get("ndvi_raster_sha256") == observed_output_hash,
-            "city_boundary_hash_matches": planning_summary.get("provenance", {}).get("boundary_sha256") == expected_boundary_hash,
-            "planning_areas_hash_matches": planning_summary.get("provenance", {}).get("planning_areas_sha256") == planning_meta.get("processing", {}).get("output_sha256"),
-            "minimum_valid_pixel_fraction": min(valid_fractions) if valid_fractions else None,
-            "median_valid_pixel_fraction": float(np.median(valid_fractions)) if valid_fractions else None,
-            "maximum_valid_pixel_fraction": max(valid_fractions) if valid_fractions else None,
-            "areas_with_zero_valid_pixels": sum(value == 0 for value in valid_fractions),
-            "areas_below_50_percent_valid": sum(value < 0.5 for value in valid_fractions),
-            "status": planning_summary.get("status"),
+            "prior_ndvi_raster_container_hash_matches": prior_summary.get("provenance", {}).get("ndvi_raster_sha256") == observed_output_hash,
+            "zonal_statistics_recomputed_match": len(mismatched_areas) == 0 and len(recomputed_records) == 26,
+            "mismatched_planning_area_ids": sorted(set(mismatched_areas)),
+            "city_boundary_hash_matches": prior_summary.get("provenance", {}).get("boundary_sha256") == expected_boundary_hash,
+            "planning_areas_hash_matches": prior_summary.get("provenance", {}).get("planning_areas_sha256") == planning_meta.get("processing", {}).get("output_sha256"),
+            "minimum_valid_pixel_fraction": min(prior_fractions) if prior_fractions else None,
+            "median_valid_pixel_fraction": float(np.median(prior_fractions)) if prior_fractions else None,
+            "maximum_valid_pixel_fraction": max(prior_fractions) if prior_fractions else None,
+            "areas_with_zero_valid_pixels": sum(value == 0 for value in prior_fractions),
+            "areas_below_50_percent_valid": sum(value < 0.5 for value in prior_fractions),
+            "status": prior_summary.get("status"),
         }
         planning_summary_lineage["lineage_matches"] = (
             planning_summary_lineage["record_count"] == 26
             and planning_summary_lineage["unique_planning_area_ids"] == 26
-            and planning_summary_lineage["ndvi_raster_hash_matches"]
+            and planning_summary_lineage["zonal_statistics_recomputed_match"]
             and planning_summary_lineage["city_boundary_hash_matches"]
             and planning_summary_lineage["planning_areas_hash_matches"]
         )
