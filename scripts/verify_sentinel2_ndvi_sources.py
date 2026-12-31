@@ -206,6 +206,33 @@ def main() -> int:
                 "dtype": ds.dtypes[0],
                 "aoi_window": [int(window.col_off), int(window.row_off), int(window.width), int(window.height)],
             }
+        planning_summary_path = ROOT / f"data/processed/sentinel2/ndvi_{expected['date'].replace('-', '')}_planning_areas.json"
+        planning_summary = json.loads(planning_summary_path.read_text(encoding="utf-8"))
+        planning_records = planning_summary.get("records", [])
+        valid_fractions = [float(row["valid_pixel_fraction"]) for row in planning_records]
+        planning_meta_path = ROOT / "data/boundaries/processed/blantyre_wards_2018.geojson.json"
+        planning_meta = json.loads(planning_meta_path.read_text(encoding="utf-8"))
+        planning_summary_lineage = {
+            "record_count": len(planning_records),
+            "unique_planning_area_ids": len({row.get("ID_") for row in planning_records}),
+            "expected_planning_area_count": 26,
+            "ndvi_raster_hash_matches": planning_summary.get("provenance", {}).get("ndvi_raster_sha256") == observed_output_hash,
+            "city_boundary_hash_matches": planning_summary.get("provenance", {}).get("boundary_sha256") == expected_boundary_hash,
+            "planning_areas_hash_matches": planning_summary.get("provenance", {}).get("planning_areas_sha256") == planning_meta.get("processing", {}).get("output_sha256"),
+            "minimum_valid_pixel_fraction": min(valid_fractions) if valid_fractions else None,
+            "median_valid_pixel_fraction": float(np.median(valid_fractions)) if valid_fractions else None,
+            "maximum_valid_pixel_fraction": max(valid_fractions) if valid_fractions else None,
+            "areas_with_zero_valid_pixels": sum(value == 0 for value in valid_fractions),
+            "areas_below_50_percent_valid": sum(value < 0.5 for value in valid_fractions),
+            "status": planning_summary.get("status"),
+        }
+        planning_summary_lineage["lineage_matches"] = (
+            planning_summary_lineage["record_count"] == 26
+            and planning_summary_lineage["unique_planning_area_ids"] == 26
+            and planning_summary_lineage["ndvi_raster_hash_matches"]
+            and planning_summary_lineage["city_boundary_hash_matches"]
+            and planning_summary_lineage["planning_areas_hash_matches"]
+        )
         report["scenes"].append({
             "item_id": item_id,
             "date": expected["date"],
@@ -220,6 +247,7 @@ def main() -> int:
             "ndvi_full_scene_valid_fraction_matches_prior": abs(processing["processing"]["valid_pixel_fraction"] - expected["valid_fraction"]) < 1e-9,
             "raster": raster_info,
             "blantyre_aoi": aoi_summary,
+            "planning_area_coverage_review": planning_summary_lineage,
             "blantyre_clip_sha256": sha256(clip_path),
             "blantyre_clip_file": str(clip_path.relative_to(ROOT)),
             "routine_comparison_eligible": expected["date"] != "2025-11-28",
@@ -231,13 +259,14 @@ def main() -> int:
         "source_assets_reacquired": report["scene_count_inspected"] == len(SCENES),
         "all_source_hashes_match_prior_records": all(x["all_source_asset_hashes_match_prior_records"] for x in report["scenes"]),
         "all_ndvi_outputs_match_prior_records": all(x["ndvi_output_matches_prior_record"] for x in report["scenes"]),
+        "all_planning_area_summary_lineage_matches": all(x["planning_area_coverage_review"]["lineage_matches"] for x in report["scenes"]),
         "november_28_excluded_from_routine_comparison": True,
         "citywide_ndvi_publication_approved": False,
         "status": "verified_pending_visual_and_temporal_comparability_review" if all(x["status"] == "verified" for x in report["scenes"]) else "hold_source_or_processing_hash_mismatch",
     }
     (artifact_root / "sentinel2_audit.json").write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
     print(json.dumps({"status": report["decision"]["status"], "scenes": report["scenes"], "decision": report["decision"]}, indent=2))
-    return 0 if report["decision"]["all_source_hashes_match_prior_records"] and report["decision"]["all_ndvi_outputs_match_prior_records"] else 2
+    return 0 if report["decision"]["all_source_hashes_match_prior_records"] and report["decision"]["all_ndvi_outputs_match_prior_records"] and report["decision"]["all_planning_area_summary_lineage_matches"] else 2
 
 if __name__ == "__main__":
     raise SystemExit(main())
