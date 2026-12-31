@@ -75,3 +75,29 @@ The S3 listing is discovery evidence only. This prompt's evaluation does not dow
 - AWS Registry, GHS-BUILT-S: https://registry.opendata.aws/ghs-built-s/
 
 Suggested attribution: `© European Union, Copernicus, European Commission Joint Research Centre (JRC), Global Human Settlement Layer (GHSL); CC BY 4.0`. Include the relevant product citation and access date when a raster is acquired.
+
+
+## Workflow verification results
+
+The final GitHub Actions run completed successfully.
+
+- Run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53034590817
+- Tested commit: `91e8a5badc8aeb506ada28139d9168ce15b01353`
+- Unit tests: 5 passed.
+- Artifact: `phase3-prompt7-ghsl-cross-check`, ID `18356904717`.
+- Artifact ZIP SHA256: `05b93eea614a1be8f936e57bf8ef1cc967a1531cc45f08042bc00d83a86a4449`.
+- Artifact ZIP size: 3,643 bytes.
+- Artifact expires: 2027-03-31.
+
+The workflow's direct probes returned HTTP 200 for both product URLs, both AWS registry pages and both public S3 bucket listings. The product-page responses redirected to the European Commission temporary service-unavailability page. The product pages therefore were not treated as live metadata evidence in the workflow, despite the HTTP 200 status. The AWS registry pages explicitly confirmed CC BY 4.0.
+
+The public bucket listings returned 48 GHS-POP objects and 49 GHS-BUILT-S objects, with no truncated listing. The E2020 100 m global objects were identified:
+
+| Product | Exact object | Global object size |
+|---|---|---:|
+| GHS-POP E2020 100 m | `GHS_POP_E2020_GLOBE_R2023A_54009_100_V1_0.tif` | 5,588,564,329 bytes |
+| GHS-BUILT-S E2020 100 m | `GHS_BUILT_S_E2020_GLOBE_R2023A_54009_100_V1_0.tif` | 2,056,653,521 bytes |
+
+The corresponding global 3 arc-second objects are 12,047,498,632 bytes for GHS-POP and 3,260,298,708 bytes for GHS-BUILT-S. The S3 listing exposed global raster objects, not a Blantyre-specific object. The 100 m global objects total more than 7.6 GB. The workflow therefore recorded exact object identifiers and sizes but did not download multi-gigabyte global rasters into a validation job. The S3 ETags are recorded as object metadata only; they are not represented as SHA256 checksums.
+
+This establishes that the public object stores are reachable and that the E2020 products exist. It does not establish pixel-level validity, local coverage, raster metadata or a Blantyre population/built-up estimate. The official JRC product pages were temporarily unavailable during the run. Raster acquisition, clipping, checksum verification and analytical comparison remain open.
