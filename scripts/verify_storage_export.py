@@ -25,7 +25,16 @@ def verify_export(
 ) -> dict[str, Any]:
     snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
     root = export_dir.resolve()
+    if root.exists() and not root.is_dir():
+        raise ValueError(f"Storage export path is not a directory: {root}")
+
+    objects = snapshot["objects"]
+    names = [item["name"] for item in objects]
+    if len(names) != len(set(names)):
+        raise ValueError("Storage inventory contains duplicate object paths")
+
     results: list[dict[str, Any]] = []
+    expected_names = set(names)
 
     for item in snapshot["objects"]:
         relative_path = Path(item["name"])
@@ -37,6 +46,9 @@ def verify_export(
         expected_size = item.get("registry_size_bytes")
         if expected_sha256 is None and item.get("registry_match"):
             raise ValueError(f"Registered object has no checksum: {item['name']}")
+
+        if candidate.is_symlink():
+            raise ValueError(f"Storage export contains a symlink: {item['name']}")
 
         if not candidate.is_file():
             results.append(
@@ -88,6 +100,15 @@ def verify_export(
             }
         )
 
+    observed_names: set[str] = set()
+    if root.is_dir():
+        for candidate in root.rglob("*"):
+            if candidate.is_symlink():
+                raise ValueError(f"Storage export contains a symlink: {candidate}")
+            if candidate.is_file():
+                observed_names.add(candidate.relative_to(root).as_posix())
+
+    unexpected_names = sorted(observed_names - expected_names)
     summary = {
         "object_count": len(results),
         "verified": sum(row["status"] == "verified" for row in results),
@@ -96,12 +117,14 @@ def verify_export(
         "present_unregistered": sum(
             row["status"] == "present_unregistered" for row in results
         ),
+        "unexpected_export_files": len(unexpected_names),
     }
     return {
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "record_type": "storage_export_byte_verification",
         "export_directory": str(root),
         "summary": summary,
+        "unexpected_files": unexpected_names,
         "objects": results,
     }
 
@@ -128,7 +151,12 @@ def main() -> int:
         args.output.write_text(rendered, encoding="utf-8")
     print(rendered)
 
-    return 1 if report["summary"]["mismatched"] or report["summary"]["missing"] else 0
+    summary = report["summary"]
+    return 1 if (
+        summary["mismatched"]
+        or summary["missing"]
+        or summary["unexpected_export_files"]
+    ) else 0
 
 
 if __name__ == "__main__":

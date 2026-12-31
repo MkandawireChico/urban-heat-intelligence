@@ -85,3 +85,14 @@ The upload and repository-import actions create or refresh `uhi.dataset_registry
 - Public read access is limited to the `published/` prefix.
 - The SHA-256 in an object name is an integrity aid. It does not prove source authenticity, licence compliance or scientific validity.
 - Do not store household-identifiable, patient-level or otherwise sensitive records in the public prefix.
+
+
+## Proposed publication review gate (not applied)
+
+The current database separates Storage publication from scientific approval. The published-prefix policy therefore grants reads based on the path alone. The Phase 1 audit found four published boundary objects whose registry rows are still `review_required`.
+
+A policy replacement is prepared at `docs/sql/PROPOSED_UHI_STORAGE_PUBLICATION_REVIEW_GATE.sql`. The proposal requires an exact current registry row matching the Storage object path, with `visibility = published`, `lifecycle_status = available`, `review_status = approved`, `data_role = published` and a non-null publication timestamp.
+
+The policy preserves the FastAPI resolver's required anonymous Storage operations: list/list_v2 and authenticated object download/info. This is necessary because `src/heatadapt/api.py` first lists `published/<group>` and then downloads the matching object. The existing platform-admin read policy remains separate.
+
+The proposal is not applied and is not a Supabase migration. Before application, review the SQL, create a timestamped migration through the Supabase CLI, run database advisors, and test anonymous access against both a review_required object and an approved object.
