@@ -16,7 +16,7 @@ jobs:
   investigate:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    # Inspect native COG windows through the Planetary Computer distribution mirror.
+    # Inspect native COG windows and temporal common support through the Planetary Computer mirror.
     env:
       LANDSAT_STAC_COLLECTION: landsat-c2-l2
     steps:
