@@ -25,8 +25,9 @@
       "world_bank_coverage_of_cod_ab_pct": 95.7954,
       "intersection_over_union": 0.9339,
       "symmetric_difference_km2": 16.2957,
-      "workflow_run_id": 52946797205,
-      "workflow_conclusion": "success"
+      "workflow_run_id": 52946992092,
+      "workflow_conclusion": "success",
+      "note": "Successful hosted comparison run. A later report-format-only cleanup is queued for verification; it does not change geometry calculations or reported area/overlay metrics."
     },
     "ocha_fiss_v01": {
       "report": "data/reference/cod_ab_blantyre_geometry_comparison.json",
