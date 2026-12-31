@@ -302,6 +302,7 @@ def main() -> int:
             "zonal_statistics_recomputed_match": len(mismatched_areas) == 0 and len(recomputed_records) == 26,
             "mismatched_planning_area_ids": sorted(set(mismatched_areas)),
             "mismatch_details": mismatch_details,
+            "mismatch_details": mismatch_details,
             "city_boundary_hash_matches": prior_summary.get("provenance", {}).get("boundary_sha256") == expected_boundary_hash,
             "planning_areas_hash_matches": prior_summary.get("provenance", {}).get("planning_areas_sha256") == planning_meta.get("processing", {}).get("output_sha256"),
             "minimum_valid_pixel_fraction": min(prior_fractions) if prior_fractions else None,
