@@ -20,7 +20,7 @@ from rasterio.windows import from_bounds
 from shapely.geometry import shape, mapping
 
 STAC = "https://landsatlook.usgs.gov/stac-server"
-COLLECTION = "landsat-c2l2-sr"
+COLLECTION = "landsat-c2l2-st"
 AOI_PATH = "data/boundaries/processed/blantyre_city_2018.geojson"
 START = "2018-01-01T00:00:00Z"
 END = "2026-12-31T23:59:59Z"
@@ -228,6 +228,8 @@ def main() -> int:
             if processing_level != "L2SP":
                 continue
             if platform not in ("landsat-8", "landsat-9"):
+                continue
+            if not asset_href(item, "lwir11", "ST_B10"):
                 continue
             cloud = float(props.get("eo:cloud_cover", props.get("cloud_cover", 100)))
             if cloud > MAX_CLOUD:
