@@ -30,6 +30,11 @@ QA_PIXEL_EXCLUDE_BITS = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (
 QA_RADSAT_B10_BIT = 1 << 9
 
 
+def valid_stqa_mask(values: np.ndarray, nodata: int = -9999) -> np.ndarray:
+    """ST_QA zero is valid; only the documented fill value is invalid."""
+    return values != nodata
+
+
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -154,7 +159,7 @@ def inspect_scene(item: dict, aoi, session: requests.Session) -> dict:
                             raise ValueError(f"{label} georeferencing does not match ST_B10")
                 clear = (qp_values.astype("uint32") & QA_PIXEL_EXCLUDE_BITS) == 0
                 unsaturated = (sat_values.astype("uint32") & QA_RADSAT_B10_BIT) == 0
-                stqa_valid = stqa_values != -9999
+                stqa_valid = valid_stqa_mask(stqa_values, stqa.nodata if stqa.nodata is not None else -9999)
                 qa_valid = st_valid & clear & unsaturated & stqa_valid
                 n_aoi = int(inside.sum())
                 n_st = int(st_valid.sum())
