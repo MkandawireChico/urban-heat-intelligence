@@ -27,7 +27,7 @@ AOI_PATH = "data/boundaries/processed/blantyre_city_2018.geojson"
 START = "2018-01-01T00:00:00Z"
 END = "2026-12-31T23:59:59Z"
 MAX_CLOUD = 80.0
-MAX_INSPECTIONS = 48
+MAX_INSPECTIONS = 300
 QA_PIXEL_EXCLUDE_BITS = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5)
 QA_RADSAT_B10_BIT = 1 << 9
 
@@ -85,7 +85,9 @@ def stac_search(session: requests.Session, bbox: list[float]) -> list[dict]:
 
 
 def select_inspection_sample(items: list[dict], maximum: int) -> list[dict]:
-    """Choose low-cloud scenes across years/months, not simply the globally clearest scenes."""
+    """Inspect every eligible scene when the cap permits; otherwise stratify by month."""
+    if maximum >= len(items):
+        return sorted(items, key=lambda x: x.get("properties", {}).get("datetime", ""))
     buckets: dict[str, list[dict]] = defaultdict(list)
     for item in items:
         dt = item.get("properties", {}).get("datetime", "")
