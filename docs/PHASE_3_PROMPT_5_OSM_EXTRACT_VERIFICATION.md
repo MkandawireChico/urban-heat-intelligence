@@ -12,7 +12,7 @@ Recorded uncompressed GeoJSON SHA-256: 43a942438268325c9b43c8551186dc4a1d9293cc2
 Recorded compressed payload SHA-256: dcde81000c030a06bb4a8e68a7c1ab28091e4f7dc26283b3827e3f297a1515cd.
 Recorded sidecar SHA-256: 836e065d44dcd774801d89b53853868f8512919ee96c1870e4c1bc1b1e9a65dc.
 
-The raw payload and sidecar are runtime files installed from the checksum-pinned deployment data bundle. They are not tracked in Git. The workflow installs this bundle before checking the actual payload bytes.
+The raw payload and sidecar are runtime files installed from the checksum-pinned deployment data bundle. They are not tracked in Git.
 
 ## Boundary and clipping
 
@@ -30,6 +30,8 @@ OSM is volunteered geographic information. Geometry checks do not establish posi
 
 ## Execution
 
-The workflow runs deterministic verifier tests, installs the pinned runtime bundle, verifies the real OSM payload and emits a JSON artifact. A successful commit does not establish data-byte verification. If bundle secrets or installation fail, report the data verification as blocked.
+The workflow tests the verifier with synthetic fixtures for gzip decoding, successful validation, duplicate references, outside-boundary geometry, sidecar category counts and checksum rejection. It installs the checksum-pinned bundle into an isolated temporary data root so pre-existing repository files cannot conflict with immutable bundle contents. It then verifies the actual compressed OSM payload, sidecar and boundary and emits a JSON artifact.
+
+A successful commit does not establish data-byte verification. If bundle secrets or installation fail, report data verification as blocked.
 
 No source data was refreshed. No branch was merged and no deployment was performed.
