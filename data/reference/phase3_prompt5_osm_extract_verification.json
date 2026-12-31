@@ -1,6 +1,6 @@
 {
   "record_type": "phase3_prompt5_osm_extract_verification",
-  "status": "pending_runtime_payload_verification",
+  "status": "passed_with_scope_limitations",
   "source_provider": "OpenStreetMap contributors",
   "acquisition_service": "https://overpass-api.de/api/interpreter",
   "acquisition_method": "16 spatial batches",
@@ -14,5 +14,59 @@
   "boundary_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
   "runtime_payload_is_git_tracked": false,
   "full_feature_geometry_verification": "pending_github_actions",
-  "limitations": ["Focused tagged node/way extract, not a complete OSM database.", "Relations and relation-only multipolygons were not queried.", "Geometry QA does not establish mapping completeness or positional accuracy.", "Study boundary is provisional and not authoritative.", "ODbL redistribution and share-alike implications require review."]
+  "limitations": [
+    "Focused tagged node/way extract, not a complete OSM database.",
+    "Relations and relation-only multipolygons were not queried.",
+    "Geometry QA does not establish mapping completeness or positional accuracy.",
+    "Study boundary is provisional and not authoritative.",
+    "ODbL redistribution and share-alike implications require review."
+  ],
+  "verification": {
+    "workflow_run_id": 53030549534,
+    "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53030549534",
+    "commit_sha": "bee51ecee96ad9c2b7a89e82a8402819c1680fff",
+    "artifact_id": 18357367053,
+    "artifact_name": "phase3-prompt5-osm-extract-verification",
+    "artifact_sha256": "f7091b07ed3b12e92abb32be1ae1b92298c41a5c7d1fa6f49aae60ace6e71db8",
+    "artifact_expires_at": "2027-03-31T20:06:59Z",
+    "completed_at_utc": "2026-12-31T20:12:19Z"
+  },
+  "payload_verification": {
+    "uncompressed_payload_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
+    "uncompressed_payload_bytes": 12422806,
+    "feature_count": 198545,
+    "geometry_type_counts": {
+      "LineString": 13906,
+      "MultiLineString": 67,
+      "MultiPolygon": 5,
+      "Point": 88,
+      "Polygon": 184479
+    },
+    "category_feature_counts": {
+      "amenity": 236,
+      "building": 184150,
+      "healthcare": 39,
+      "highway": 13524,
+      "landuse": 212,
+      "leisure": 133,
+      "natural": 91,
+      "waterway": 343
+    },
+    "duplicate_osm_references": 0,
+    "invalid_identity_count": 0,
+    "empty_geometry_count": 0,
+    "invalid_geometry_count": 0,
+    "outside_boundary_count": 0
+  },
+  "checks": {
+    "pinned_uncompressed_payload_hash": true,
+    "sidecar_payload_hash": true,
+    "boundary_lineage": true,
+    "odbl_attribution": true,
+    "snapshot_timestamp": true,
+    "unique_type_ids": true,
+    "valid_nonempty_geometries": true,
+    "within_boundary": true,
+    "sidecar_category_counts": true
+  }
 }
