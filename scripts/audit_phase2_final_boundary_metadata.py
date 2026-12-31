@@ -49,7 +49,7 @@ def validate_boundary_metadata(boundary: dict[str, Any], planning: dict[str, Any
         errors.append("Planning-area sidecar checksum mismatch")
     if city_processing.get("output_sha256") != EXPECTED_CITY:
         errors.append("City-outline sidecar checksum mismatch")
-    if planning_processing.get("feature_count") != 26 or source.get("source_feature_count") != 26:
+    if planning_processing.get("feature_count") != 26 or boundary.get("processing", {}).get("source_feature_count") != 26:
         errors.append("Expected 26 World Bank planning areas")
     if city_processing.get("feature_count") != 1:
         errors.append("Expected one derived city outline")
