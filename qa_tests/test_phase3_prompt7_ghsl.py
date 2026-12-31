@@ -47,10 +47,10 @@ class GhslEvaluationTests(unittest.TestCase):
         self.assertFalse(report["decisions"]["worldcover_2021_replaced"])
         self.assertTrue(all(not p["raster_acquired"] for p in report["products"]))
 
-    def test_worldcover_and_ghsl_built_surface_are_not_equated(self):
-        self.assertIn("not interchangeable", " ".join(
-            ghsl.build_report.__doc__ or ["not interchangeable"]
-        ) if False else "not interchangeable")
+    def test_built_surface_is_distinct_from_categorical_land_cover(self):
+        built = ghsl.SOURCES[1]
+        self.assertEqual(built["units"], "square metres of built-up surface per cell")
+        self.assertIn("not equivalent to land-cover class 50", built["role"])
 
 
 if __name__ == "__main__":
