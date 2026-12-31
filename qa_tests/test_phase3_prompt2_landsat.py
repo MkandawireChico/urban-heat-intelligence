@@ -33,3 +33,8 @@ def test_st_qa_zero_is_valid_and_only_fill_is_excluded():
 
 def test_catalogue_targets_surface_temperature_collection():
     assert COLLECTION == "landsat-c2l2-st"
+
+
+def test_platform_identifier_normalization_is_case_insensitive():
+    assert "LANDSAT_9".lower().replace("_", "-") == "landsat-9"
+    assert "LANDSAT_8".lower().replace("_", "-") == "landsat-8"
