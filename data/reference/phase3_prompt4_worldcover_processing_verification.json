@@ -1,0 +1,108 @@
+{
+  "record_type": "phase3_prompt4_worldcover_processing_verification",
+  "schema_version": "1.0.0",
+  "status": "source_and_processing_verified_local_accuracy_not_assessed",
+  "reviewed_at_utc": "2026-12-31T19:49:14.007118+00:00",
+  "workflow": {
+    "run_id": 53028047219,
+    "commit_sha": "2f8ec61c27b322dd99beb8d625dd151d93724cb7",
+    "artifact_id": 18354529798,
+    "artifact_name": "phase3-prompt4-worldcover-processing-verification",
+    "artifact_sha256": "fa4d9fba0540ec959f8fa49e324e5061c9a461dca5772a0bd00193b4b49af4b1",
+    "artifact_bytes": 178235903,
+    "expires_at": "2027-03-31T19:48:01Z",
+    "qa_tests_passed": 2
+  },
+  "source": {
+    "provider": "European Space Agency WorldCover",
+    "product": "ESA WorldCover 2021 v200",
+    "reference_year": 2021,
+    "doi": "https://doi.org/10.5281/zenodo.7254221",
+    "licence": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+    "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+    "resolution_m": 10,
+    "tile_count": 1,
+    "tile_id": "ESA_WorldCover_10m_2021_v200_S18E033",
+    "tile_bounds": [
+      33,
+      -18,
+      36,
+      -15
+    ],
+    "source_bytes": 178145414,
+    "source_sha256": "10c42fbe66adeed913f2649ad0414e1f70382df46df616c5b7f89b98e5bca819",
+    "source_url": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_S18E033_Map.tif"
+  },
+  "boundary": {
+    "path": "data/boundaries/processed/blantyre_city_2018.geojson",
+    "sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+    "status": "provisional_2018_world_bank_geometry_not_authoritative",
+    "planning_area_count": 26,
+    "planning_areas_sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291",
+    "planning_area_id_field": "ID_"
+  },
+  "raster": {
+    "path": "artifacts/worldcover/blantyre_worldcover_2021_v200.tif",
+    "sha256": "d37bdf08954effa6e33d3b9baca26e90fa5aae84d1583cef75f035a7b81cd506",
+    "crs": "EPSG:4326",
+    "dtype": "uint8",
+    "width": 1946,
+    "height": 2334,
+    "resolution_degrees": [
+      0.00008333333333333333,
+      0.00008333333333333333
+    ],
+    "nodata": 0,
+    "pixel_count": 4541964,
+    "valid_classified_pixel_count": 2869795,
+    "nodata_pixel_count": 1672169,
+    "valid_classified_pixel_fraction": 0.6318401026516283,
+    "observed_class_codes": [
+      10,
+      20,
+      30,
+      40,
+      50,
+      60,
+      80
+    ]
+  },
+  "planning_area_summary": {
+    "path": "artifacts/worldcover/worldcover_planning_area_summary.json",
+    "sha256": "d95e3e3df7664b9b1a7caf37405e040d0a074879ddfdfd91d43aa96eaeb83142",
+    "area_count": 26,
+    "unique_ids": 26,
+    "valid_pixel_fraction_min": 1,
+    "valid_pixel_fraction_max": 1,
+    "polygon_pixel_count": 2869795,
+    "valid_pixel_count": 2869795,
+    "nodata_pixel_count": 0,
+    "unsupported_class_pixel_count": 0,
+    "geodesic_class_area_km2_total": 236.28872197390984,
+    "aggregate_class_area_km2": {
+      "tree_cover": 64.23274694340499,
+      "shrubland": 22.84484409243905,
+      "grassland": 23.731532118808694,
+      "cropland": 54.994848004317745,
+      "built_up": 69.48129295795756,
+      "bare_or_sparse_vegetation": 0.7778321956125237,
+      "permanent_water_bodies": 0.22562566136927342
+    }
+  },
+  "method": {
+    "source_grid": "native 10 m geographic WorldCover grid, EPSG:4326",
+    "planning_area_inclusion": "pixel centre; all_touched=False",
+    "class_area": "geodesic WGS84 pixel area by raster row",
+    "missing_values": "NoData excluded from class fractions; never converted to a class",
+    "resampling": "No resampling applied to native 10 m categorical source"
+  },
+  "limitations": [
+    "A 100% valid classified-pixel fraction is coverage, not thematic accuracy.",
+    "No local reference sample, confusion matrix or field validation exists for Blantyre.",
+    "WorldCover 2021 is historical and is not a 2026 land-cover survey.",
+    "Class 50 is built-up classification, not a building footprint, condition, occupancy or impervious-surface measurement.",
+    "Class 10 tree cover does not measure canopy height, health, shade access or cooling.",
+    "The 26 World Bank polygons are provisional planning areas, not confirmed legal wards or the separate 23 NSO 2018 wards.",
+    "Class fractions do not establish intervention suitability or heat exposure."
+  ]
+}
