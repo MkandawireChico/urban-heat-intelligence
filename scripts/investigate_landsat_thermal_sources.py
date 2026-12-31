@@ -218,11 +218,18 @@ def main() -> int:
         filtered = []
         for item in items:
             props = item.get("properties", {})
-            if props.get("landsat:processing_level") != "L2SP":
+            item_id = item.get("id", "")
+            processing_level = props.get("landsat:processing_level") or props.get("processing_level")
+            platform = props.get("platform")
+            if processing_level is None and "_L2SP_" in item_id:
+                processing_level = "L2SP"
+            if platform is None:
+                platform = "landsat-8" if item_id.startswith("LC08_") else "landsat-9" if item_id.startswith("LC09_") else None
+            if processing_level != "L2SP":
                 continue
-            if props.get("platform") not in ("landsat-8", "landsat-9"):
+            if platform not in ("landsat-8", "landsat-9"):
                 continue
-            cloud = float(props.get("eo:cloud_cover", 100))
+            cloud = float(props.get("eo:cloud_cover", props.get("cloud_cover", 100)))
             if cloud > MAX_CLOUD:
                 continue
             geom = item.get("geometry")
@@ -236,7 +243,7 @@ def main() -> int:
             p = item.get("properties", {})
             metadata.append({
                 "item_id": item.get("id"), "datetime": p.get("datetime"),
-                "platform": p.get("platform"), "processing_level": p.get("landsat:processing_level"),
+                "platform": p.get("platform") or ("landsat-8" if item.get("id", "").startswith("LC08_") else "landsat-9" if item.get("id", "").startswith("LC09_") else None), "processing_level": p.get("landsat:processing_level") or p.get("processing_level") or ("L2SP" if "_L2SP_" in item.get("id", "") else None),
                 "wrs_path": p.get("landsat:wrs_path"), "wrs_row": p.get("landsat:wrs_row"),
                 "cloud_cover_percent": p.get("eo:cloud_cover"),
                 "collection": item.get("collection"),
@@ -246,6 +253,13 @@ def main() -> int:
         inspections = [inspect_scene(item, aoi, session) for item in sample]
         report.update({
             "catalogue_item_count_in_bbox": len(items),
+            "sample_catalogue_item_ids": [x.get("id") for x in items[:5]],
+            "sample_catalogue_property_keys": sorted((items[0].get("properties") or {}).keys()) if items else [],
+            "filter_diagnostics": {
+                "l2sp_by_item_id_count": sum("_L2SP_" in x.get("id", "") for x in items),
+                "platform_lc08_lc09_by_item_id_count": sum(x.get("id", "").startswith(("LC08_", "LC09_")) for x in items),
+                "cloud_metadata_present_count": sum("eo:cloud_cover" in (x.get("properties") or {}) for x in items)
+            },
             "eligible_l2sp_intersecting_scene_count": len(filtered),
             "inspection_sample_count": len(sample),
             "eligible_scene_metadata": metadata,
