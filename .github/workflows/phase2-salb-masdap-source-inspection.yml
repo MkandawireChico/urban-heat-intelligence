@@ -1,0 +1,36 @@
+name: Phase 2 SALB and MASDAP source inspection
+
+on:
+  push:
+    branches:
+      - phase2/prompt-4-geometry-comparison
+    paths:
+      - "scripts/inspect_salb_masdap_sources.py"
+      - "data/boundaries/processed/blantyre_city_2018.geojson"
+      - ".github/workflows/phase2-salb-masdap-source-inspection.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install inspection dependencies
+        run: |
+          python -m pip install requests geopandas pyogrio shapely pyproj beautifulsoup4
+      - name: Inspect SALB and MASDAP sources
+        run: python scripts/inspect_salb_masdap_sources.py
+      - name: Upload source inspection report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase2-salb-masdap-source-inspection
+          path: data/reference/salb_masdap_source_inspection.json
+          if-no-files-found: warn
