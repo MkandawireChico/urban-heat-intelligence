@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""Investigate Landsat Collection 2 Level-2 thermal coverage over Blantyre."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import sys
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urljoin
+
+import numpy as np
+import rasterio
+import requests
+from rasterio.features import geometry_mask
+from rasterio.windows import from_bounds
+from shapely.geometry import shape, mapping
+
+STAC = "https://landsatlook.usgs.gov/stac-server"
+COLLECTION = "landsat-c2l2-sr"
+AOI_PATH = "data/boundaries/processed/blantyre_city_2018.geojson"
+START = "2018-01-01T00:00:00Z"
+END = "2026-12-31T23:59:59Z"
+MAX_CLOUD = 80.0
+MAX_INSPECTIONS = 48
+QA_PIXEL_EXCLUDE_BITS = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5)
+QA_RADSAT_B10_BIT = 1 << 9
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def read_aoi(path: Path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    geoms = [shape(f["geometry"]) for f in data["features"] if f.get("geometry")]
+    if not geoms:
+        raise ValueError("Blantyre boundary GeoJSON has no geometries")
+    from shapely.ops import unary_union
+    geom = unary_union(geoms)
+    if not geom.is_valid:
+        geom = geom.buffer(0)
+    if geom.is_empty or not geom.is_valid:
+        raise ValueError("Blantyre boundary geometry is empty or invalid")
+    return geom
+
+
+def stac_search(session: requests.Session, bbox: list[float]) -> list[dict]:
+    params = {
+        "collections": COLLECTION,
+        "bbox": ",".join(str(x) for x in bbox),
+        "datetime": f"{START}/{END}",
+        "limit": 100,
+    }
+    url = f"{STAC}/search"
+    items: list[dict] = []
+    pages = 0
+    while url and pages < 30:
+        response = session.get(url, params=params if pages == 0 else None, timeout=90,
+                               headers={"Accept": "application/geo+json"})
+        response.raise_for_status()
+        payload = response.json()
+        items.extend(payload.get("features", []))
+        next_link = next((link for link in payload.get("links", []) if link.get("rel") == "next"), None)
+        url = urljoin(url, next_link["href"]) if next_link else None
+        params = None
+        pages += 1
+    if pages >= 30 and url:
+        raise RuntimeError("STAC pagination exceeded 30 pages; inventory is incomplete")
+    return items
+
+
+def select_inspection_sample(items: list[dict], maximum: int) -> list[dict]:
+    """Choose low-cloud scenes across years/months, not simply the globally clearest scenes."""
+    buckets: dict[str, list[dict]] = defaultdict(list)
+    for item in items:
+        dt = item.get("properties", {}).get("datetime", "")
+        if len(dt) >= 7:
+            buckets[dt[:7]].append(item)
+    chosen = []
+    for month in sorted(buckets):
+        bucket = sorted(buckets[month], key=lambda x: (
+            float(x.get("properties", {}).get("eo:cloud_cover", 100)),
+            x.get("id", "")
+        ))
+        chosen.extend(bucket[:2])
+    chosen = sorted(chosen, key=lambda x: (
+        float(x.get("properties", {}).get("eo:cloud_cover", 100)),
+        x.get("properties", {}).get("datetime", "")
+    ))
+    return chosen[:maximum]
+
+
+def asset_href(item: dict, *names: str) -> str | None:
+    assets = item.get("assets", {})
+    for name in names:
+        asset = assets.get(name)
+        if asset and asset.get("href"):
+            return asset["href"]
+    return None
+
+
+def inspect_scene(item: dict, aoi, session: requests.Session) -> dict:
+    assets = item.get("assets", {})
+    st_url = asset_href(item, "lwir11", "ST_B10")
+    qp_url = asset_href(item, "qa_pixel", "QA_PIXEL")
+    sat_url = asset_href(item, "qa_radsat", "QA_RADSAT")
+    stqa_url = asset_href(item, "qa", "st_qa", "ST_QA")
+    record = {"item_id": item.get("id"), "assets_present": {
+        "st_b10": bool(st_url), "qa_pixel": bool(qp_url),
+        "qa_radsat": bool(sat_url), "st_qa": bool(stqa_url)
+    }}
+    if not all((st_url, qp_url, sat_url, stqa_url)):
+        record["status"] = "required_thermal_or_qa_asset_missing"
+        return record
+    try:
+        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+                          CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".TIF,.tif",
+                          GDAL_HTTP_MULTIRANGE="YES"):
+            with rasterio.open(st_url) as st:
+                if st.crs is None:
+                    raise ValueError("ST_B10 has no CRS")
+                projected = __import__("rasterio.warp", fromlist=["transform_geom"]).transform_geom(
+                    "EPSG:4326", st.crs, mapping(aoi), precision=6
+                )
+                bounds = shape(projected).bounds
+                window = from_bounds(*bounds, transform=st.transform)
+                window = window.round_offsets().round_lengths()
+                window = window.intersection(rasterio.windows.Window(0, 0, st.width, st.height))
+                if window.width <= 0 or window.height <= 0:
+                    record["status"] = "scene_grid_does_not_intersect_aoi"
+                    return record
+                st_values = st.read(1, window=window)
+                transform = st.window_transform(window)
+                inside = geometry_mask([projected], out_shape=st_values.shape,
+                                        transform=transform, invert=True, all_touched=False)
+                st_valid = inside & (st_values != st.nodata if st.nodata is not None else np.ones(st_values.shape, bool))
+                st_valid &= st_values != 0
+                with rasterio.open(qp_url) as qp, rasterio.open(sat_url) as sat, rasterio.open(stqa_url) as stqa:
+                    qp_values = qp.read(1, window=window)
+                    sat_values = sat.read(1, window=window)
+                    stqa_values = stqa.read(1, window=window)
+                    if not (qp_values.shape == sat_values.shape == stqa_values.shape == st_values.shape):
+                        raise ValueError("ST and QA assets have mismatched dimensions or transforms")
+                clear = (qp_values.astype("uint32") & QA_PIXEL_EXCLUDE_BITS) == 0
+                unsaturated = (sat_values.astype("uint32") & QA_RADSAT_B10_BIT) == 0
+                stqa_valid = (stqa_values != -9999) & (stqa_values != 0)
+                qa_valid = st_valid & clear & unsaturated & stqa_valid
+                n_aoi = int(inside.sum())
+                n_st = int(st_valid.sum())
+                n_qa = int(qa_valid.sum())
+                record.update({
+                    "status": "inspected",
+                    "crs": st.crs.to_string(),
+                    "native_resolution": list(st.res),
+                    "native_window_shape": list(st_values.shape),
+                    "aoi_pixels_in_window": n_aoi,
+                    "raw_st_valid_pixels": n_st,
+                    "qa_valid_pixels": n_qa,
+                    "raw_st_valid_fraction_of_aoi_window": n_st / n_aoi if n_aoi else 0,
+                    "qa_valid_fraction_of_aoi_window": n_qa / n_aoi if n_aoi else 0,
+                    "st_dn_min": int(st_values[st_valid].min()) if n_st else None,
+                    "st_dn_max": int(st_values[st_valid].max()) if n_st else None,
+                    "st_kelvin_min": float(st_values[qa_valid].min() * 0.00341802 + 149.0) if n_qa else None,
+                    "st_kelvin_max": float(st_values[qa_valid].max() * 0.00341802 + 149.0) if n_qa else None,
+                    "qa_pixel_excluded_bits": [0, 1, 2, 3, 4, 5],
+                    "qa_radsat_excluded_bit": 9,
+                    "st_qa_nonfill_nonzero_required": True
+                })
+    except Exception as exc:
+        record.update({"status": "inspection_failed", "error": f"{type(exc).__name__}: {exc}"})
+    return record
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--aoi", default=AOI_PATH)
+    parser.add_argument("--output", default="artifacts/landsat/landsat_thermal_investigation.json")
+    args = parser.parse_args()
+    aoi = read_aoi(Path(args.aoi))
+    session = requests.Session()
+    session.headers.update({"User-Agent": "urban-heat-intelligence-landsat-investigation/1.0"})
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    report = {
+        "schema_version": "1.0.0", "record_type": "landsat_thermal_source_investigation",
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "study_area": "Blantyre City, Malawi",
+        "aoi_source": args.aoi,
+        "catalogue": STAC, "collection": COLLECTION,
+        "date_range": [START, END], "max_scene_cloud_percent": MAX_CLOUD,
+        "selection_policy": "All intersecting L2SP scenes with <=80% scene cloud are inventoried; up to two lowest-cloud scenes per calendar month are selected for native thermal/QA coverage inspection, capped at 48.",
+        "qa_policy": {
+            "qa_pixel_excluded_bits": [0, 1, 2, 3, 4, 5],
+            "qa_radsat_excluded_bit": 9,
+            "st_qa": "exclude fill and zero; retain original ST_QA values for further uncertainty threshold review",
+            "st_b10_scale": 0.00341802, "st_b10_offset_kelvin": 149.0
+        },
+        "status": "failed"
+    }
+    try:
+        items = stac_search(session, list(aoi.bounds))
+        filtered = []
+        for item in items:
+            props = item.get("properties", {})
+            if props.get("landsat:processing_level") != "L2SP":
+                continue
+            if props.get("platform") not in ("landsat-8", "landsat-9"):
+                continue
+            cloud = float(props.get("eo:cloud_cover", 100))
+            if cloud > MAX_CLOUD:
+                continue
+            geom = item.get("geometry")
+            if not geom or not shape(geom).intersects(aoi):
+                continue
+            filtered.append(item)
+        filtered.sort(key=lambda x: x.get("properties", {}).get("datetime", ""))
+        sample = select_inspection_sample(filtered, MAX_INSPECTIONS)
+        metadata = []
+        for item in filtered:
+            p = item.get("properties", {})
+            metadata.append({
+                "item_id": item.get("id"), "datetime": p.get("datetime"),
+                "platform": p.get("platform"), "processing_level": p.get("landsat:processing_level"),
+                "wrs_path": p.get("landsat:wrs_path"), "wrs_row": p.get("landsat:wrs_row"),
+                "cloud_cover_percent": p.get("eo:cloud_cover"),
+                "collection": item.get("collection"),
+                "assets": {k: v.get("href") for k, v in item.get("assets", {}).items()
+                           if k in ("lwir11", "qa_pixel", "qa_radsat", "qa", "mtl.json")}
+            })
+        inspections = [inspect_scene(item, aoi, session) for item in sample]
+        report.update({
+            "catalogue_item_count_in_bbox": len(items),
+            "eligible_l2sp_intersecting_scene_count": len(filtered),
+            "inspection_sample_count": len(sample),
+            "eligible_scene_metadata": metadata,
+            "inspection_results": inspections,
+            "inspected_scene_count": sum(x.get("status") == "inspected" for x in inspections),
+            "inspection_failure_count": sum(x.get("status") == "inspection_failed" for x in inspections),
+            "raw_st_positive_scene_count": sum(x.get("raw_st_valid_pixels", 0) > 0 for x in inspections),
+            "qa_positive_scene_count": sum(x.get("qa_valid_pixels", 0) > 0 for x in inspections),
+            "aoi_union_qa_coverage_not_computed": True,
+            "note": "Scene-level cloud cover is not AOI pixel coverage. Per-scene fractions use native scene pixels whose centres fall inside the Blantyre polygon. The 48-scene sample is stratified by month and cloud rank, not a complete pixel audit of every catalogue item.",
+            "status": "catalogue_inventory_and_sample_pixel_inspection_complete"
+        })
+    except Exception as exc:
+        report["error"] = f"{type(exc).__name__}: {exc}"
+    output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({k: report.get(k) for k in (
+        "status", "catalogue_item_count_in_bbox", "eligible_l2sp_intersecting_scene_count",
+        "inspection_sample_count", "inspected_scene_count", "inspection_failure_count",
+        "raw_st_positive_scene_count", "qa_positive_scene_count", "error"
+    )}, indent=2))
+    return 0 if report["status"] == "catalogue_inventory_and_sample_pixel_inspection_complete" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
