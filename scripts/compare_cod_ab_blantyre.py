@@ -112,9 +112,18 @@ def read_vector(download_path: Path, work: Path) -> gpd.GeoDataFrame:
 
 
 def json_safe(value):
+    if value is None:
+        return None
+    try:
+        if value != value:
+            return None
+    except (TypeError, ValueError):
+        pass
     if hasattr(value, "item"):
-        return value.item()
-    return str(value)
+        value = value.item()
+        if value is None or value != value:
+            return None
+    return value if isinstance(value, (str, int, float, bool)) else str(value)
 
 
 def main() -> None:
