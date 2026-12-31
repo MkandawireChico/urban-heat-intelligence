@@ -33,7 +33,10 @@ def test_every_static_provenance_record_has_one_explicit_parent() -> None:
     }
 
     assert mapped_ids == provenance_ids
-    assert all(record["catalogue_source_id"] in catalogue_ids for record in mapping["provenance_records"])
+    assert all(
+        record["catalogue_source_id"] in catalogue_ids
+        for record in mapping["provenance_records"]
+    )
     assert len(mapping["provenance_records"]) == len(provenance_ids)
 
 
@@ -48,7 +51,10 @@ def test_masdap_candidate_records_share_platform_parent_without_claiming_acquisi
     assert {record["catalogue_source_id"] for record in masdap_records} == {
         "masdap-malawi-spatial-data-platform"
     }
-    assert all(record["relationship"] == "catalogue_candidate_discovery" for record in masdap_records)
+    assert all(
+        record["relationship"] == "catalogue_candidate_discovery"
+        for record in masdap_records
+    )
     assert all(record["binary_checksum_recorded"] is False for record in masdap_records)
 
 
