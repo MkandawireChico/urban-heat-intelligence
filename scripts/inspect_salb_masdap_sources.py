@@ -24,7 +24,7 @@ from pyproj import Transformer
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data/reference/salb_masdap_source_inspection.json"
 SALB_URL = "https://salb.un.org/en/data/mwi"
-MASDAP_WFS = "https://www.masdap.mw/geoserver/wfs"
+MASDAP_WFS = "http://www.masdap.mw/geoserver/wfs"
 WORLD_BANK = ROOT / "data/boundaries/processed/blantyre_city_2018.geojson"
 TIMEOUT = 45
 HEADERS = {"User-Agent": "UrbanHeatIntelligence/1.0 (research source inspection)"}
