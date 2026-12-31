@@ -488,10 +488,10 @@
       "description_candidate": "26-area NDVI summary derived from a single Sentinel-2 L2A scene.",
       "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
       "structured_field_candidates": {
-        "provider_name": "Copernicus Sentinel-2 via Microsoft Planetary Computer",
+        "provider_name": "Copernicus Sentinel-2",
         "source_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
-        "licence": "Copernicus Sentinel data terms; retain attribution and verify applicable conditions",
-        "attribution": "Copernicus Sentinel data (2025); confirm exact required notice before redistribution",
+        "licence": "Copernicus Sentinel Data legal notice: free, full and open access; attribution required",
+        "attribution": "Contains modified Copernicus Sentinel data 2025",
         "crs": null,
         "temporal_start": "2025-09-04",
         "temporal_end": "2025-09-04",
@@ -513,7 +513,10 @@
         ],
         "review_status": "review_required",
         "integrated_in_current_join": true,
-        "geography_status": "provisional_not_authoritative"
+        "geography_status": "provisional_not_authoritative",
+        "access_platform": "Microsoft Planetary Computer",
+        "source_crs": "EPSG:32736",
+        "attribution_basis": "European Commission Sentinel Data Legal Notice, modified-data notice"
       },
       "decision_status": "candidate_only_not_applied",
       "preserve_current": {
@@ -531,10 +534,10 @@
       "description_candidate": "26-area NDVI summary derived from a single Sentinel-2 L2A scene.",
       "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
       "structured_field_candidates": {
-        "provider_name": "Copernicus Sentinel-2 via Microsoft Planetary Computer",
+        "provider_name": "Copernicus Sentinel-2",
         "source_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
-        "licence": "Copernicus Sentinel data terms; retain attribution and verify applicable conditions",
-        "attribution": "Copernicus Sentinel data (2025); confirm exact required notice before redistribution",
+        "licence": "Copernicus Sentinel Data legal notice: free, full and open access; attribution required",
+        "attribution": "Contains modified Copernicus Sentinel data 2025",
         "crs": null,
         "temporal_start": "2025-10-16",
         "temporal_end": "2025-10-16",
@@ -556,7 +559,10 @@
         ],
         "review_status": "review_required",
         "integrated_in_current_join": true,
-        "geography_status": "provisional_not_authoritative"
+        "geography_status": "provisional_not_authoritative",
+        "access_platform": "Microsoft Planetary Computer",
+        "source_crs": "EPSG:32736",
+        "attribution_basis": "European Commission Sentinel Data Legal Notice, modified-data notice"
       },
       "decision_status": "candidate_only_not_applied",
       "preserve_current": {
@@ -574,10 +580,10 @@
       "description_candidate": "26-area NDVI summary derived from a single Sentinel-2 L2A scene.",
       "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
       "structured_field_candidates": {
-        "provider_name": "Copernicus Sentinel-2 via Microsoft Planetary Computer",
+        "provider_name": "Copernicus Sentinel-2",
         "source_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
-        "licence": "Copernicus Sentinel data terms; retain attribution and verify applicable conditions",
-        "attribution": "Copernicus Sentinel data (2025); confirm exact required notice before redistribution",
+        "licence": "Copernicus Sentinel Data legal notice: free, full and open access; attribution required",
+        "attribution": "Contains modified Copernicus Sentinel data 2025",
         "crs": null,
         "temporal_start": "2025-11-02",
         "temporal_end": "2025-11-02",
@@ -599,7 +605,10 @@
         ],
         "review_status": "review_required",
         "integrated_in_current_join": false,
-        "geography_status": "provisional_not_authoritative"
+        "geography_status": "provisional_not_authoritative",
+        "access_platform": "Microsoft Planetary Computer",
+        "source_crs": "EPSG:32736",
+        "attribution_basis": "European Commission Sentinel Data Legal Notice, modified-data notice"
       },
       "decision_status": "candidate_only_not_applied",
       "preserve_current": {
@@ -617,10 +626,10 @@
       "description_candidate": "26-area NDVI summary derived from a single Sentinel-2 L2A scene.",
       "geographic_scope_candidate": "Blantyre, Malawi; provisional World Bank 2018 26-polygon geography; not confirmed NSO census wards",
       "structured_field_candidates": {
-        "provider_name": "Copernicus Sentinel-2 via Microsoft Planetary Computer",
+        "provider_name": "Copernicus Sentinel-2",
         "source_url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
-        "licence": "Copernicus Sentinel data terms; retain attribution and verify applicable conditions",
-        "attribution": "Copernicus Sentinel data (2025); confirm exact required notice before redistribution",
+        "licence": "Copernicus Sentinel Data legal notice: free, full and open access; attribution required",
+        "attribution": "Contains modified Copernicus Sentinel data 2025",
         "crs": null,
         "temporal_start": "2025-11-28",
         "temporal_end": "2025-11-28",
@@ -642,7 +651,10 @@
         ],
         "review_status": "review_required",
         "integrated_in_current_join": false,
-        "geography_status": "provisional_not_authoritative"
+        "geography_status": "provisional_not_authoritative",
+        "access_platform": "Microsoft Planetary Computer",
+        "source_crs": "EPSG:32736",
+        "attribution_basis": "European Commission Sentinel Data Legal Notice, modified-data notice"
       },
       "decision_status": "candidate_only_not_applied",
       "preserve_current": {
@@ -700,7 +712,7 @@
         "provider_name": "WorldPop, University of Southampton",
         "source_url": "https://hub.worldpop.org/geodata/summary?id=74254",
         "licence": "CC BY 4.0",
-        "attribution": "WorldPop, University of Southampton",
+        "attribution": "WorldPop, University of Southampton. Bondarenko et al. (2025), DOI: 10.5258/SOTON/WP00839",
         "crs": null,
         "temporal_start": "2024-01-01",
         "temporal_end": "2024-12-31",
@@ -737,7 +749,7 @@
         "provider_name": "OpenStreetMap contributors; Geofabrik (extract distributor)",
         "source_url": "https://download.geofabrik.de/africa/malawi.html",
         "licence": "Open Database License (ODbL) 1.0",
-        "attribution": "© OpenStreetMap contributors",
+        "attribution": "© OpenStreetMap contributors; https://www.openstreetmap.org/copyright",
         "crs": null,
         "temporal_start": "2026-12-26",
         "temporal_end": "2026-12-26",
@@ -752,7 +764,8 @@
         "source_file_bytes": 12422806,
         "uncompressed_geojson_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
         "source_feature_count": 198545,
-        "odbl_compliance_review": "required"
+        "odbl_compliance_review": "required before public redistribution of derived database content",
+        "distribution_source": "Geofabrik"
       },
       "decision_status": "candidate_only_not_applied",
       "preserve_current": {
@@ -773,7 +786,7 @@
         "provider_name": "OpenStreetMap contributors; Geofabrik (extract distributor)",
         "source_url": "https://download.geofabrik.de/africa/malawi.html",
         "licence": "Open Database License (ODbL) 1.0",
-        "attribution": "© OpenStreetMap contributors",
+        "attribution": "© OpenStreetMap contributors; https://www.openstreetmap.org/copyright",
         "crs": null,
         "temporal_start": "2026-12-26",
         "temporal_end": "2026-12-26",
@@ -788,7 +801,8 @@
         "source_file_bytes": 12422806,
         "uncompressed_geojson_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
         "source_feature_count": 198545,
-        "odbl_compliance_review": "required"
+        "odbl_compliance_review": "required before public redistribution of derived database content",
+        "distribution_source": "Geofabrik"
       },
       "decision_status": "candidate_only_not_applied",
       "preserve_current": {
@@ -815,5 +829,64 @@
       "status": "needs_canonical_source_event",
       "evidence": "Boundary QA report records World Bank catalogue URL, CC BY 4.0, source archive checksum and delivery-package verification. Source identity map still has no acquisition event."
     }
-  }
+  },
+  "verified_source_evidence": [
+    {
+      "provider": "World Bank Data Catalog",
+      "url": "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents",
+      "verified_claims": [
+        "Malawi City Extents includes city and ward polygons",
+        "Licence is CC BY 4.0",
+        "Blantyre package last updated 24 February 2018"
+      ],
+      "limitation": "Source licensing and package lineage do not establish current legal boundary authority or NSO census-ward equivalence."
+    },
+    {
+      "provider": "WorldPop",
+      "url": "https://hub.worldpop.org/geodata/summary?id=74254",
+      "verified_claims": [
+        "2024 Malawi population counts at 3 arc-second resolution in WGS84",
+        "R2025A v1 alpha release",
+        "DOI 10.5258/SOTON/WP00839",
+        "CC BY 4.0"
+      ],
+      "limitation": "Modelled estimates, not census counts."
+    },
+    {
+      "provider": "European Commission Copernicus",
+      "url": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+      "verified_claims": [
+        "Free, full and open access to Sentinel data subject to the legal notice",
+        "Modified Sentinel data distributed publicly must use the notice Contains modified Copernicus Sentinel data [Year]"
+      ],
+      "limitation": "This is the Sentinel data legal notice, not a blanket CC BY licence."
+    },
+    {
+      "provider": "ESA WorldCover",
+      "url": "https://esa-worldcover.org/en/data-access",
+      "verified_claims": [
+        "WorldCover 2021 v200 product",
+        "CC BY 4.0",
+        "Specified map attribution text"
+      ],
+      "limitation": "Global product licence does not establish local thematic accuracy."
+    },
+    {
+      "provider": "OpenStreetMap Foundation",
+      "url": "https://osmfoundation.org/wiki/Licence/Attribution_Guidelines",
+      "verified_claims": [
+        "OSM data is distributed under ODbL 1.0",
+        "Public use requires OpenStreetMap attribution",
+        "Attribution should link to copyright/licence information"
+      ],
+      "limitation": "ODbL share-alike obligations for derived databases need separate compatibility review."
+    }
+  ],
+  "audit_notes": [
+    "This plan contains metadata candidates, not approved database updates.",
+    "Do not set temporal_start, temporal_end or acquired_at from Storage created_at, updated_at or published_at timestamps.",
+    "Keep CRS null for tabular JSON/CSV summaries that contain no geometry. Record source raster CRS in metadata instead.",
+    "Do not assign a single provider, source URL or licence to multi-source integrated outputs.",
+    "Preserve all existing review_status, visibility, lifecycle_status, data_role and is_current values."
+  ]
 }
