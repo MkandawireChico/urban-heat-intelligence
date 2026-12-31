@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "cod_ab_v02_blantyre_city_geometry_comparison",
+  "generated_at_utc": "2026-12-31 10:20:16 UTC",
+  "source": {
+    "publisher": "National Statistics Office of Malawi / OCHA HDX",
+    "dataset": "Malawi Common Operational Dataset - Administrative Boundaries",
+    "version": "02",
+    "valid_from": "2023-04-05",
+    "distribution": "mwmapdata R package derived sf object",
+    "distribution_repository": "https://github.com/bitacanalytics/mwmapdata",
+    "distribution_commit": "5c543ddb26e4337db35205338fa1b02c8bb95923",
+    "object_path": "data/mw_level_2.rda",
+    "object_blob_sha": "fae1364cdf5475b424d312ac111d8a0d5271453c",
+    "downloaded_object_sha256": "16b5815770775288d674fac85ef22042c71fc652eec761b1bbe1bbe51a6041cb",
+    "license": "CC BY 4.0 (as stated by mwmapdata distribution)",
+    "package_build_notes": "The package maintainer documents rebuilding the object from OCHA HDX / NSO COD-AB v02 shapefiles, retaining core fields, transforming to EPSG:4326 and applying st_make_valid(). This is a derived distribution, not the original raw shapefile."
+  },
+  "layer": {
+    "feature_count": 32,
+    "crs": "EPSG:4326",
+    "geometry_types": [
+      "MULTIPOLYGON"
+    ],
+    "all_geometries_valid": true,
+    "name_field": "ADM2_EN",
+    "code_field": "ADM2_PCODE"
+  },
+  "selected_feature": {
+    "name": "Blantyre City",
+    "pcode": "MW315",
+    "geometry_type": "MULTIPOLYGON",
+    "is_valid": true,
+    "area_km2": 240.2912
+  },
+  "comparison": {
+    "comparison_crs": "EPSG:32736",
+    "cod_ab_v02_area_km2": 240.2912,
+    "world_bank_2018_area_km2": 236.3804,
+    "intersection_area_km2": 230.188,
+    "union_area_km2": 246.4837,
+    "cod_ab_coverage_of_world_bank_pct": 97.3803,
+    "world_bank_coverage_of_cod_ab_pct": 95.7954,
+    "intersection_over_union": 0.9339,
+    "symmetric_difference_km2": 16.2957,
+    "both_geometries_valid": true
+  },
+  "interpretation": {
+    "status": "comparison_completed",
+    "note": "This is the NSO-sourced COD-AB v02 packaged geometry. It is distinct from the current OCHA FISS v01 resource downloaded from the HDX package endpoint earlier in Prompt 4. Outer-boundary agreement does not establish ward-level equivalence or legal authority."
+  }
+}
