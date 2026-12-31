@@ -53,13 +53,16 @@ def normalize_name(value: str) -> str:
 
 def assess(source_dir: Path, repo_root: Path, output: Path) -> dict[str, Any]:
     import geopandas as gpd
-    import pandas as pd
 
     source_inventory = download_source(source_dir)
     source_path = source_dir / f"{SOURCE_STEM}.shp"
     candidate = gpd.read_file(source_path)
-    if candidate.crs is None or candidate.crs.to_epsg() != EXPECTED_EPSG:
-        raise ValueError(f"Expected source EPSG:{EXPECTED_EPSG}; received {candidate.crs}")
+    if candidate.crs is None or candidate.crs.name != "Arc 1950 / UTM zone 36S":
+        raise ValueError(f"Expected Arc 1950 / UTM zone 36S source CRS; received {candidate.crs}")
+    # The supplied PRJ WKT omits an EPSG authority node. The companion ArcGIS
+    # metadata explicitly records EPSG:20936, so assign that declared identifier
+    # only after validating the descriptive CRS name above.
+    candidate = candidate.set_crs(EXPECTED_EPSG, allow_override=True)
     required = {"DIST_NAME", "TA_CODE", "TA_NAME", "geometry"}
     if not required.issubset(candidate.columns):
         raise ValueError(f"Candidate is missing fields: {sorted(required - set(candidate.columns))}")
