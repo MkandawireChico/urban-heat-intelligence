@@ -68,8 +68,8 @@
         "source_area_sqkm": 240.4036899315883,
         "source_version": "1",
         "source_updated": "2026-12-18 00:00:00",
-        "source_valid_from": "None",
-        "source_valid_to": "None",
+        "source_valid_from": null,
+        "source_valid_to": null,
         "administrative_level": "2"
       }
     ]
