@@ -4,52 +4,39 @@ Audit date: 31 December 2026
 Project: `vkpurosmomfwuegsjfsz`
 Bucket: `uhi-datasets`
 
-## 1. Verification result
+## Verification result
 
-The live Storage inventory contains 22 objects, of which 17 have registry rows. All 17 registered objects pass two metadata checks:
-
-- Storage metadata size equals the registry file size.
-- The 64-character SHA-256 prefix in the object filename equals the registry SHA-256 field.
-
-These checks establish consistency between recorded metadata fields. They do not establish byte-level integrity.
+The live Storage inventory contains 22 objects, of which 17 have registry rows. All 17 registered objects pass two metadata checks: Storage metadata size equals registry file size, and the SHA-256 prefix in each object filename equals the registry SHA-256 field. These checks establish metadata consistency, not byte-level integrity.
 
 | Check | Result |
 |---|---:|
 | Registered Storage objects | 17 |
-| Matching Storage metadata sizes | 17 |
+| Matching metadata sizes | 17 |
 | Filename hash prefixes matching registry SHA-256 | 17 |
-| Runtime manifest checksums matching registry SHA-256 | 15 |
-| Registered artifacts absent from runtime manifest | 2 |
-| Storage byte streams independently hashed | 0 |
-| Byte-level checks still pending | 17 |
+| Runtime manifest checksums matching registry declarations | 15 |
+| Supplementary Sentinel-2 summaries outside runtime manifest | 2 |
+| Storage byte streams independently hashed in this audit | 0 |
+| Registered Storage byte checks pending | 17 |
 
-## 2. Runtime manifest gaps
+## Runtime manifest scope
 
-The deployment manifest contains 40 runtime file checksum declarations and 6 processing-input declarations.
+Two registered Sentinel-2 summaries are outside `runtime_files`: 2025-11-02 and 2025-11-28. This is a scope difference, not an automatic deployment defect. The current integrated 26-area dataset uses the 2025-09-04 and 2025-10-16 summaries. Deployment provisioning rebuilds those two NDVI summaries. The separate repository import allowlist includes all four summaries for private Storage intake.
 
-Two registered Sentinel-2 summary artifacts have no entry in `runtime_files`:
+The other 15 registered artifacts have source-repository paths in the runtime manifest, and each manifest checksum equals its registry checksum. This compares declarations. It is not a fresh hash of repository bytes.
 
-- `sentinel2:ndvi_20251102_planning_areas.json`
-- `sentinel2:ndvi_20251128_planning_areas.json`
+## Deployment archive
 
-The other 15 registered artifacts have a corresponding source-repository path in the runtime manifest, and the manifest checksum equals the registry checksum. This is a comparison of declarations, not a fresh hash of repository bytes.
+The unregistered deployment ZIP has separate checksum evidence in `docs/DEPLOYMENT_DATA_PROVISIONING.md`:
 
-These two November artifacts were not part of the current 15-indicator manifest, but they are present in Storage and the registry. Their omission from the runtime manifest should be an explicit retention/deployment decision, not an accidental omission.
+- SHA-256: `a2268cb20946b1911342d6e5f6d04bf5626bb781194cb3ac90d87cbaa1bdcd27`.
+- Storage metadata size: 12,499,813 bytes.
+- The documentation records an independent download and checksum verification on 28 December 2026.
 
-## 3. Unregistered objects
+The object-name digest matches the documented checksum. This audit did not download the ZIP again. The prior verification is historical evidence, not a fresh byte-level result. The ZIP has no registry row.
 
-Five Storage objects have no registry row:
+## Byte-level verification boundary
 
-- Four incoming boundary copies. Each has a published counterpart with matching size and ETag. Byte identity remains unverified.
-- One deployment ZIP of 12,499,813 bytes. No registry checksum is recorded. Its multipart ETag is not a SHA-256 checksum.
-
-Do not delete or overwrite these objects until retention, provenance and deployment-archive ownership are established.
-
-## 4. Byte-level verification boundary
-
-No Storage download operation is exposed through the connected Supabase tools. No object bytes were downloaded, and no SHA-256 value was independently recomputed for Storage.
-
-The object filename prefix, registry checksum and Storage size are separate metadata claims. Matching claims do not prove the bytes are intact. The report records byte-level status as pending for all 17 registered objects.
+No Storage download operation is exposed through the connected Supabase tools. No object bytes were downloaded during this audit. SHA-256 verification remains pending for all 17 registered objects.
 
 A repeatable local verifier is included at `scripts/verify_storage_export.py`. Export the bucket with object paths preserved, then run:
 
@@ -57,19 +44,16 @@ A repeatable local verifier is included at `scripts/verify_storage_export.py`. E
 python scripts/verify_storage_export.py --export-dir /path/to/uhi-datasets-export
 ```
 
-The verifier computes SHA-256 and byte size from each exported object. It reports missing files, checksum mismatches and size mismatches. It does not upload, delete or modify Supabase objects.
+The verifier computes SHA-256 and byte size for each exported object. It reports missing files and checksum or size mismatches. It does not upload, delete or modify Supabase objects.
 
-## 5. Acceptance status
+## Acceptance status
 
 - Metadata size reconciliation: 17/17 pass.
 - Registry checksum versus filename prefix: 17/17 pass.
-- Registry checksum versus runtime manifest declaration: 15 pass, 2 absent.
+- Registry checksum versus runtime manifest declaration: 15 match; 2 supplementary November summaries are outside the runtime manifest.
 - Actual Storage byte checksum: pending for all 17 registered objects.
-- Unregistered objects: 5 require retention/provenance decisions.
+- Four incoming boundary copies require retention decisions.
+- Deployment ZIP has a documented prior checksum verification, but no registry row.
 - Supabase: read-only. No bucket, object, policy or registry changes.
-- Deployment and connected branch: unchanged.
 - Tests: added, not run in this audit session.
 
-## Outcome
-
-The registry, object metadata and hash-prefixed naming convention are internally consistent for all 17 registered objects. Two registered November Sentinel-2 summaries are missing from the runtime manifest. Byte-level verification remains open until an authorized Storage export is available.

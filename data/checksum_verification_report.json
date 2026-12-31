@@ -318,7 +318,11 @@
       "etag": "\"c69aa1472971b960a5932fbdb6a73daa-2\"",
       "filename_sha256_prefix": "uhi",
       "checksum_expectation": "none_recorded_in_registry",
-      "byte_level_status": "pending_storage_export"
+      "byte_level_status": "pending_storage_export",
+      "documented_sha256": "a2268cb20946b1911342d6e5f6d04bf5626bb781194cb3ac90d87cbaa1bdcd27",
+      "filename_digest_matches_documented_sha256": true,
+      "prior_independent_download_verification_documented": true,
+      "prior_verification_date": "2026-12-28"
     },
     {
       "storage_path": "incoming/boundaries/16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291-blantyre_wards_2018.geojson",
@@ -357,12 +361,12 @@
     {
       "dataset_key": "sentinel2:ndvi_20251102_planning_areas.json",
       "repository_path": "data/processed/sentinel2/ndvi_20251102_planning_areas.json",
-      "reason": "Registered Storage artifact has no entry in deployment_data_manifest.runtime_files."
+      "reason": "Supplementary November summary. The current integrated join uses only 2025-09-04 and 2025-10-16; deployment provisioning rebuilds those two NDVI summaries only. All four summaries remain in the separate 17-product Storage import allowlist."
     },
     {
       "dataset_key": "sentinel2:ndvi_20251128_planning_areas.json",
       "repository_path": "data/processed/sentinel2/ndvi_20251128_planning_areas.json",
-      "reason": "Registered Storage artifact has no entry in deployment_data_manifest.runtime_files."
+      "reason": "Supplementary November summary. The current integrated join uses only 2025-09-04 and 2025-10-16; deployment provisioning rebuilds those two NDVI summaries only. All four summaries remain in the separate 17-product Storage import allowlist."
     }
   ],
   "boundary_duplicate_metadata_pairs": [
@@ -400,7 +404,18 @@
     "Matching a SHA-256 string in an object filename to the registry checksum is a metadata consistency check only. It does not prove the object bytes match the checksum.",
     "Matching byte size and ETag between incoming and published copies does not prove byte identity. ETags are not treated as SHA-256.",
     "The deployment ZIP has no registry checksum and its multipart ETag is not a content hash.",
-    "The deployment manifest contains 40 runtime file checksum declarations and 6 processing-input checksum declarations. The two November Sentinel-2 registered summary artifacts are absent from runtime_files."
+    "The deployment manifest contains 40 runtime file checksum declarations and 6 processing-input checksum declarations. The two November Sentinel-2 registered summary artifacts are absent from runtime_files.",
+    "The deployment ZIP has no registry row, but deployment documentation records its SHA-256, matching object-name digest, size and a prior independent download verification on 2026-12-28. The current audit did not download the ZIP again."
   ],
-  "next_verification_method": "Export the uhi-datasets bucket with object paths preserved, then run scripts/verify_storage_export.py against the export directory. The script computes SHA-256 and byte sizes for each exported object."
+  "next_verification_method": "Export the uhi-datasets bucket with object paths preserved, then run scripts/verify_storage_export.py against the export directory. The script computes SHA-256 and byte sizes for each exported object.",
+  "deployment_archive": {
+    "storage_path": "deployment/uhi-deployment-data-a2268cb20946b1911342d6e5f6d04bf5626bb781194cb3ac90d87cbaa1bdcd27.zip",
+    "size_bytes": 12499813,
+    "documented_sha256": "a2268cb20946b1911342d6e5f6d04bf5626bb781194cb3ac90d87cbaa1bdcd27",
+    "filename_digest_matches_documented_sha256": true,
+    "prior_independent_download_verification_documented": true,
+    "prior_verification_date": "2026-12-28",
+    "current_audit_byte_reverification": false,
+    "registry_row_present": false
+  }
 }
