@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase3_prompt6_masdap_candidate_validation",
+  "status": "pending_runtime_validation",
+  "study_area": "Blantyre City, Malawi",
+  "candidate_resource_ids": [
+    "c874a25e-52a1-4fd0-b1a3-49dee9031ce7",
+    "4bf92f18-584a-11e3-b58b-12313d0244c1",
+    "acf10dec-b97d-11e3-95bc-12313d0244c1",
+    "cd395340-ae21-11e9-a1cd-0242ac160003"
+  ],
+  "accepted_datasets": [],
+  "acquired_datasets": [],
+  "boundary_replacement_authorised": false,
+  "world_bank_boundary_preserved": true,
+  "worldcover_2021_remains_primary_landcover_reference": true,
+  "licence_status": "not_specified_for_all_four_catalogue_records",
+  "limitations": [
+    "No candidate binary has been acquired or validated.",
+    "No candidate is accepted for analytical use.",
+    "A network or TLS failure does not prove the MASDAP service is offline.",
+    "Written custodian permission and source-level validation are required before acquisition or redistribution."
+  ]
+}
