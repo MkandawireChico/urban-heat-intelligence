@@ -1,0 +1,42 @@
+name: Phase 2 ward crosswalk candidate assessment
+
+on:
+  push:
+    branches:
+      - phase2/prompt-5-ward-crosswalk-decision
+    paths:
+      - "scripts/assess_blantyre_ward_crosswalk.py"
+      - "tests/test_phase2_prompt5_crosswalk.py"
+      - "data/boundaries/NSO_2018_WARD_REFERENCE.json"
+      - "data/boundaries/processed/blantyre_wards_2018.geojson"
+      - "data/boundaries/processed/blantyre_wards_2018.geojson.json"
+      - "data/reference/blantyre_city_2018_ward_population.csv"
+      - ".github/workflows/phase2-ward-crosswalk-assessment.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  assess:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install geospatial dependencies
+        run: python -m pip install --upgrade pip geopandas==1.0.1
+      - name: Run focused tests
+        run: python -m unittest tests.test_phase2_prompt5_crosswalk -v
+      - name: Run candidate geometry comparison
+        run: python scripts/assess_blantyre_ward_crosswalk.py
+      - name: Upload comparison report
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase2-prompt5-candidate-geometry-comparison
+          path: data/reference/phase2_prompt5_candidate_geometry_comparison.json
+          if-no-files-found: error
