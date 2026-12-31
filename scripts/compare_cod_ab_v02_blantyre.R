@@ -94,7 +94,6 @@ report <- list(
     world_bank_coverage_of_cod_ab_pct = round(area_intersection / area_cod * 100, 6),
     intersection_over_union = round(area_intersection / area_union, 8),
     symmetric_difference_km2 = round(as.numeric(st_area(symdiff)) / 1e6, 6),
-    hausdorff_distance_m = NULL,
     both_geometries_valid = isTRUE(st_is_valid(city)[[1]]) && isTRUE(st_is_valid(world_bank)[[1]])
   ),
   interpretation = list(
