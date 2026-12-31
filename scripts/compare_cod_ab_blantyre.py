@@ -146,9 +146,11 @@ def main() -> None:
         if not name_fields:
             raise RuntimeError(f"Could not identify ADM2 name field; fields={source_fields}")
         name_field = name_fields[0]
-        city_rows = source[source[name_field].astype(str).str.strip().str.casefold().isin(
-            {"blantyre city", "blantyre"}
-        )].copy()
+        # Exact city-district match only. "Blantyre" is a separate ADM2
+        # district and must not be unioned with "Blantyre City".
+        city_rows = source[
+            source[name_field].astype(str).str.strip().str.casefold().eq("blantyre city")
+        ].copy()
         if city_rows.empty:
             raise RuntimeError(
                 f"No Blantyre city feature found in {name_field}; "
