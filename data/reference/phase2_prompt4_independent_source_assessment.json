@@ -62,7 +62,7 @@
       "status": "metadata_reviewed_geometry_not_acquired",
       "temporal_validity": "2002-08-22 to 2022-10-27",
       "scale": "1:1,000,000",
-      "terms_note": "2026 SALB contribution terms state user access without charge and non-commercial reuse; check the applicable SALB Terms of Use before any use.",
+      "terms_note": "The 2026 document located is Terms for the Contribution of Data. It describes non-commercial use by users as a condition of contribution, but the separate applicable Terms of Use were not retrieved. Confirm the governing terms before reuse.",
       "access_result": "The Malawi data page redirected to the UN SALB programme overview and exposed no direct GeoJSON, Shapefile or REST API links in the automated page inspection.",
       "references": [
         "https://salb.un.org/en/data/mwi",
