@@ -105,9 +105,9 @@ def select_inspection_sample(items: list[dict], maximum: int) -> list[dict]:
 
 
 def asset_href(item: dict, *names: str) -> str | None:
-    assets = item.get("assets", {})
+    assets = {key.lower(): value for key, value in item.get("assets", {}).items()}
     for name in names:
-        asset = assets.get(name)
+        asset = assets.get(name.lower())
         if asset and asset.get("href"):
             return asset["href"]
     return None
@@ -245,7 +245,8 @@ def main() -> int:
             if processing_level is None and "_L2SP_" in item_id:
                 processing_level = "L2SP"
             if platform is None:
-                platform = "landsat-8" if item_id.startswith("LC08_") else "landsat-9" if item_id.startswith("LC09_") else None
+                platform = "LANDSAT_8" if item_id.startswith("LC08_") else "LANDSAT_9" if item_id.startswith("LC09_") else None
+            platform = str(platform).lower().replace("_", "-") if platform else None
             if processing_level != "L2SP":
                 continue
             diagnostics["l2sp_id"] += 1
