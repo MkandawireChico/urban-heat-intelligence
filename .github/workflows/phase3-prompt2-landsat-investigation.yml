@@ -16,7 +16,7 @@ jobs:
   investigate:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    # Inspect native COG windows and temporal common support through the Planetary Computer mirror.
+    # Inspect native COG windows, all intersecting WRS path-rows and temporal common support.
     env:
       LANDSAT_STAC_COLLECTION: landsat-c2-l2
     steps:
