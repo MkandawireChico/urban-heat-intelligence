@@ -63,7 +63,7 @@
     "deployment_archive": {
       "path": "deployment/uhi-deployment-data-a2268cb20946b1911342d6e5f6d04bf5626bb781194cb3ac90d87cbaa1bdcd27.zip",
       "size_bytes": 12499813,
-      "sha256": "a2268cb20946b1911342d6e5f6d5f6d04bf5626bb781194cb3ac90d87cbaa1bdcd27",
+      "sha256": "a2268cb20946b1911342d6e5f6d04bf5626bb781194cb3ac90d87cbaa1bdcd27",
       "prior_independent_verification_date": "2026-12-28",
       "reverified_in_this_audit": false
     },
