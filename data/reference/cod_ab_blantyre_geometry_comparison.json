@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "cod_ab_blantyre_geometry_comparison",
+  "generated_at_utc": "2026-12-31T10:10:09.728624+00:00",
+  "dataset": {
+    "id": "cod-ab-mwi",
+    "title": "Malawi - Subnational Administrative Boundaries",
+    "metadata_modified": "2026-12-18T15:25:03.648581",
+    "metadata_revision": null,
+    "license_title": "Creative Commons Attribution for Intergovernmental Organisations (CC BY-IGO)",
+    "resource_id": "2fdb9fc7-9b8a-44d1-a8e9-b5539f34f36b",
+    "resource_name": "mwi_admin_boundaries.geojson.zip",
+    "resource_format": "GeoJSON",
+    "resource_url": "https://data.humdata.org/dataset/20eb8e5b-134d-41d8-a56f-4f358f7faf16/resource/2fdb9fc7-9b8a-44d1-a8e9-b5539f34f36b/download/mwi_admin_boundaries.geojson.zip",
+    "download_bytes": 20662864,
+    "download_sha256": "c30ccc4bc1912d35231a19372f9c733e96c846dcd8c466eed94904040fd6671c"
+  },
+  "source_layer": {
+    "feature_count_total": 32,
+    "crs": "EPSG:4326",
+    "geometry_types": [
+      "MultiPolygon"
+    ],
+    "fields": [
+      "adm2_pcode",
+      "adm2_name",
+      "adm2_name1",
+      "adm2_name2",
+      "adm2_name3",
+      "adm2_type",
+      "adm2_srcid",
+      "adm1_pcode",
+      "adm1_name",
+      "adm1_name1",
+      "adm1_name2",
+      "adm1_name3",
+      "adm1_type",
+      "adm1_srcid",
+      "adm0_pcode",
+      "adm0_name",
+      "adm0_name1",
+      "adm0_name2",
+      "adm0_name3",
+      "adm0_type",
+      "adm0_srcid",
+      "version",
+      "updated",
+      "valid_from",
+      "valid_to",
+      "lang",
+      "lang1",
+      "lang2",
+      "lang3",
+      "area_sqkm",
+      "level",
+      "geometry"
+    ],
+    "adm2_name_field": "adm2_name",
+    "adm2_pcode_field": "adm2_pcode",
+    "blantyre_feature_count": 1,
+    "blantyre_features": [
+      {
+        "name": "Blantyre City",
+        "pcode": "MWI.003.003",
+        "geometry_type": "MultiPolygon",
+        "is_valid": true,
+        "area_km2_projected": 240.498428,
+        "source_area_sqkm": 240.4036899315883,
+        "source_version": "1",
+        "source_updated": "2026-12-18 00:00:00",
+        "source_valid_from": "None",
+        "source_valid_to": "None",
+        "administrative_level": "2"
+      }
+    ]
+  },
+  "comparison": {
+    "comparison_crs": "EPSG:32736",
+    "world_bank_feature_count": 1,
+    "cod_ab_area_km2": 240.498428,
+    "world_bank_area_km2": 236.380439,
+    "intersection_area_km2": 230.304008,
+    "union_area_km2": 246.574859,
+    "cod_ab_coverage_of_world_bank_pct": 97.429385,
+    "world_bank_coverage_of_cod_ab_pct": 95.761128,
+    "intersection_over_union": 0.93401253,
+    "symmetric_difference_km2": 16.270851,
+    "hausdorff_distance_m": 1419.85,
+    "both_geometries_valid": true
+  },
+  "interpretation": {
+    "status": "comparison_completed",
+    "ward_crosswalk_authorised": false,
+    "replacement_authorised": false,
+    "note": "This compares city outer extents only. It does not establish equivalence of the 26 World Bank planning areas and NSO's 23 census wards."
+  }
+}
