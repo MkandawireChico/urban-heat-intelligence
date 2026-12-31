@@ -17,7 +17,7 @@ The audit now has a reconciled source identity map, 17-artifact registry lineage
 
 | Area | Reconciled result | Acceptance |
 |---|---|---|
-| Static source identity | 10 provenance records map to 11 catalogue families; zero unmapped IDs | Pass |
+| Static source identity | 10 provenance records map to 7 of 11 static catalogue families; zero unmapped IDs. Conditional Sentinel-3 adds an eighth family when its screening artifact passes validation | Pass |
 | API identity-map declaration | Current API consumes the map; stale false/unresolved flags corrected | Pass |
 | Registry artifact lineage | 12 direct source links, 5 provisional multi-source links, zero unresolved boundary links | Partial |
 | Supabase registry | 17 current rows, all review_required | Blocked |
@@ -84,7 +84,7 @@ Integrated products have multiple source licences. Do not force one licence into
 - No review or visibility state changed.
 - No deployment was performed.
 - No update was made to the connected branch.
-- Staged branch is 136 commits ahead and zero behind the connected branch.
+- Staged branch is 137 commits ahead and zero behind the connected branch.
 
 ## Final status
 
