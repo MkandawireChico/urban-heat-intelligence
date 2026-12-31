@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "record_type": "phase3_prompt3_sentinel2_ndvi_verification",
   "review_date": "2026-12-31",
-  "status": "pending_native_source_reacquisition_and_pixel_qa",
+  "status": "source_assets_verified_ndvi_statistics_reproduced_spatial_support_review_complete",
   "study_area": "Blantyre City, Malawi",
   "boundary": {
     "file": "data/boundaries/processed/blantyre_city_2018.geojson",
@@ -144,15 +144,156 @@
   },
   "decision": {
     "citywide_ndvi_publication_approved": false,
-    "ward_rankings_approved": false,
+    "september_2025_and_october_2025_citywide_screening_candidates": true,
     "november_2_routine_comparison_approved": false,
     "november_28_routine_comparison_approved": false,
-    "provisional_status": "pending_reacquisition"
+    "ward_rankings_approved": false,
+    "no_population_join_to_23_nso_wards": true,
+    "output_file_hash_reproduced_byte_for_byte": false,
+    "output_processing_statistics_reproduced": true,
+    "all_12_source_asset_hashes_verified": true,
+    "status": "retain_2025_09_04_and_2025_10_16_for_limited_citywide_ndvi_screening; hold_2025_11_02_and_2025_11_28_for_incomplete_spatial_support; visual_review_completed",
+    "note": "Full-scene NDVI valid fractions and extrema match prior sidecars. New GeoTIFF byte hashes differ from earlier records, and original NDVI binaries were unavailable for a direct pixel-by-pixel comparison. Canonical Float32 pixel-array hashes are recorded for the new outputs."
   },
   "limitations": [
     "NDVI describes spectral vegetation greenness, not canopy cover, shade, cooling, LST, air temperature or personal heat exposure.",
     "Scene-level cloud cover does not certify clear pixels inside the city boundary.",
     "The 2018 World Bank boundary and its 26 planning areas are provisional; no population joins to the 23 NSO census wards are approved.",
-    "Single dates do not establish a seasonal climatology or long-term trend."
-  ]
+    "Single dates do not establish a seasonal climatology or long-term trend.",
+    "The older full-scene NDVI GeoTIFF binaries were unavailable. The new output container SHA-256 values differ from prior sidecars; the audit does not claim byte-identical or full pixel-array equality to the unavailable originals.",
+    "Visual review and spatial support identify only 2025-09-04 and 2025-10-16 as city-wide NDVI screening candidates. Two individual dates do not establish a seasonal climatology or trend."
+  ],
+  "verification": {
+    "workflow": {
+      "run_id": 53024394750,
+      "run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53024394750",
+      "result": "success",
+      "tests_passed": 4,
+      "artifact_id": 18352659916,
+      "artifact_name": "phase3-prompt3-sentinel2-ndvi-verification",
+      "artifact_sha256": "18965fe723291245b52a20b2a8806647611541001de13e1d860510b7e8a5f9ed",
+      "artifact_size_bytes": 20518827,
+      "artifact_expires_at": "2027-03-31"
+    },
+    "source_asset_reacquisition": {
+      "expected_assets": 12,
+      "downloaded_assets": 12,
+      "sha256_matches": 12,
+      "sha256_mismatches": 0
+    },
+    "raster_grid": {
+      "crs": "EPSG:32736",
+      "width": 10980,
+      "height": 10980,
+      "pixel_size_m": [
+        10,
+        -10
+      ],
+      "bounds": [
+        699960,
+        8190220,
+        809760,
+        8300020
+      ],
+      "dtype": "float32",
+      "nodata": -9999,
+      "blantyre_window_pixels": [
+        1740,
+        2151
+      ]
+    },
+    "zonal_reconciliation": {
+      "planning_area_count": 26,
+      "unique_area_ids": 26,
+      "all_four_summaries_recomputed": true,
+      "within_tolerance": true,
+      "maximum_edge_cell_count_difference": 10,
+      "maximum_ndvi_statistic_absolute_difference": 0.00002884119749069214,
+      "tolerance": {
+        "max_count_difference_pixels": 10,
+        "max_statistic_absolute_difference": 0.00005
+      },
+      "note": "GeoTIFF output container hashes differ from older reports. Prior zonal statistics recompute within small edge-cell tolerance; no claim of byte-identical raster output."
+    }
+  },
+  "aoi_pixel_qa": {
+    "2025-09-04": {
+      "aoi_pixel_centres": 2363841,
+      "valid_aoi_pixels": 2351173,
+      "valid_aoi_fraction": 0.9946409255106413,
+      "ndvi_mean": 0.19765943555416524,
+      "ndvi_median": 0.18653777241706848,
+      "ndvi_minimum": -0.1853993535041809,
+      "ndvi_maximum": 0.6918215155601501,
+      "planning_area_min_valid_fraction": 0.9318976600668553,
+      "planning_area_zero_valid_count": 0,
+      "planning_area_below_50_percent_count": 0,
+      "ndvi_output_container_sha256": "b20095c82f3b21af458e8ce3167566c5a8dd692b59f6d559f5355c973b549bca",
+      "ndvi_pixel_array_sha256": "e95464b234f56d31f19683cd28ab3a12d82af8790434d328a64a01854da2a3b1",
+      "blantyre_clip_sha256": "70905fde39e41396cd7296b55c77d982f70a62accc78d11fe4f0edddb7164207",
+      "routine_comparison_candidate": true,
+      "visual_review": "broad city coverage; small masked patches"
+    },
+    "2025-10-16": {
+      "aoi_pixel_centres": 2363841,
+      "valid_aoi_pixels": 2362747,
+      "valid_aoi_fraction": 0.9995371939144807,
+      "ndvi_mean": 0.19812339748110508,
+      "ndvi_median": 0.17741934955120087,
+      "ndvi_minimum": -0.2359481155872345,
+      "ndvi_maximum": 0.7091102600097656,
+      "planning_area_min_valid_fraction": 0.997069542022016,
+      "planning_area_zero_valid_count": 0,
+      "planning_area_below_50_percent_count": 0,
+      "ndvi_output_container_sha256": "cc1cd6ceb1cc27de1007e97a5097213ee1105d9fffe14054deb58de7e11b1193",
+      "ndvi_pixel_array_sha256": "a8344a8412becaec729e4f08106446beb1b7d4ecc9bb5f1c927cdc6c0644bbeb",
+      "blantyre_clip_sha256": "bface3a6a0bc4d14d443747c6b4e0da407177a316ef9768637026a61c257ea8d",
+      "routine_comparison_candidate": true,
+      "visual_review": "broad city coverage; very high valid support"
+    },
+    "2025-11-02": {
+      "aoi_pixel_centres": 2363841,
+      "valid_aoi_pixels": 564563,
+      "valid_aoi_fraction": 0.2388328995055082,
+      "ndvi_mean": 0.17960947321084825,
+      "ndvi_median": 0.15891072154045105,
+      "ndvi_minimum": -0.1516508162021637,
+      "ndvi_maximum": 0.6460947394371033,
+      "planning_area_min_valid_fraction": 0,
+      "planning_area_zero_valid_count": 18,
+      "planning_area_below_50_percent_count": 22,
+      "ndvi_output_container_sha256": "d9a3e3ffc6a6958b3da78b3951a8efcfe8f407aa3a327f76dbb227658cd361a3",
+      "ndvi_pixel_array_sha256": "649d3724778878854a643ff77661d75c26dab83b49ab5451bad00c1611785356",
+      "blantyre_clip_sha256": "f291753087bd34eecc8d27c330e41174a3d5fa0a150f531975b7d39f1b66a863",
+      "routine_comparison_candidate": false,
+      "visual_review": "only a narrow eastern-side strip remains valid"
+    },
+    "2025-11-28": {
+      "aoi_pixel_centres": 2363841,
+      "valid_aoi_pixels": 534770,
+      "valid_aoi_fraction": 0.22622925992061227,
+      "ndvi_mean": 0.26296333433015046,
+      "ndvi_median": 0.2405949905514717,
+      "ndvi_minimum": -0.3057471215724945,
+      "ndvi_maximum": 0.706606924533844,
+      "planning_area_min_valid_fraction": 0,
+      "planning_area_zero_valid_count": 2,
+      "planning_area_below_50_percent_count": 24,
+      "ndvi_output_container_sha256": "e4a71acdfc7b5a2ec235ac6cf03284f0eb5053ae2ece68f089057f9c27a2076d",
+      "ndvi_pixel_array_sha256": "b3a2a709005e14d9d4205c09db2363f94a2fe05fa338bc89dbfc1402c4a15b30",
+      "blantyre_clip_sha256": "1d9c06ebb314026608669a23fbe04f4009a9e0cca39b187c5d98cc38a58d300c",
+      "routine_comparison_candidate": false,
+      "visual_review": "fragmented valid patches; extensive NoData"
+    }
+  },
+  "visual_review": {
+    "completed": true,
+    "method": "visual inspection of four Blantyre-window NDVI quicklooks derived from the reacquired sources",
+    "findings": {
+      "2025-09-04": "broad coverage across Blantyre; small masked patches",
+      "2025-10-16": "broad coverage across Blantyre; very high valid support",
+      "2025-11-02": "narrow eastern-side valid strip; not city-wide",
+      "2025-11-28": "fragmented islands of valid pixels; extensive cloud-masked NoData"
+    }
+  }
 }
