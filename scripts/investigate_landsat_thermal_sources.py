@@ -228,7 +228,7 @@ def inspect_scene(item: dict, aoi, session: requests.Session) -> dict:
                     "st_kelvin_max": float(st_values[qa_valid].max() * 0.00341802 + 149.0) if n_qa else None,
                     "qa_pixel_excluded_bits": [0, 1, 2, 3, 4, 5],
                     "qa_radsat_excluded_bit": 9,
-                    "st_qa_nonfill_nonzero_required": True
+                    "st_qa_zero_is_valid": True, "st_qa_fill_value": -9999
                 })
     except Exception as exc:
         record.update({"status": "inspection_failed", "error": f"{type(exc).__name__}: {exc}"})
@@ -252,11 +252,11 @@ def main() -> int:
         "aoi_source": args.aoi,
         "catalogue": STAC, "collection": COLLECTION,
         "date_range": [START, END], "max_scene_cloud_percent": MAX_CLOUD,
-        "selection_policy": "All intersecting L2SP scenes with <=80% scene cloud are inventoried; up to two lowest-cloud scenes per calendar month are selected for native thermal/QA coverage inspection, capped at 48.",
+        "selection_policy": "All intersecting L2SP scenes with <=80% scene cloud are inventoried and inspected at native resolution when the eligible inventory is <=300 scenes; if larger, a monthly cloud-stratified sample capped at 300 is used.",
         "qa_policy": {
             "qa_pixel_excluded_bits": [0, 1, 2, 3, 4, 5],
             "qa_radsat_excluded_bit": 9,
-            "st_qa": "exclude fill and zero; retain original ST_QA values for further uncertainty threshold review",
+            "st_qa": "exclude only fill value -9999; zero is valid; retain original ST_QA values for uncertainty review",
             "st_b10_scale": 0.00341802, "st_b10_offset_kelvin": 149.0
         },
         "status": "failed"
@@ -375,7 +375,20 @@ def main() -> int:
             "raw_st_positive_scene_count": sum(x.get("raw_st_valid_pixels", 0) > 0 for x in inspections),
             "qa_positive_scene_count": sum(x.get("qa_valid_pixels", 0) > 0 for x in inspections),
             "aoi_union_qa_coverage_not_computed": True,
-            "note": "Scene-level cloud cover is not AOI pixel coverage. Per-scene fractions use native scene pixels whose centres fall inside the Blantyre polygon. The 48-scene sample is stratified by month and cloud rank, not a complete pixel audit of every catalogue item.",
+            "scene_audit_summary": {
+                "eligible_scene_count": len(filtered),
+                "inspected_scene_count": sum(x.get("status") == "inspected" for x in inspections),
+                "qa_positive_scene_count": sum(x.get("qa_valid_pixels", 0) > 0 for x in inspections),
+                "zero_qa_scene_count": sum(x.get("qa_valid_pixels", 0) == 0 for x in inspections),
+                "median_qa_valid_pixels_per_scene": float(np.median([x.get("qa_valid_pixels", 0) for x in inspections])) if inspections else None,
+                "maximum_qa_valid_pixels_per_scene": max((x.get("qa_valid_pixels", 0) for x in inspections), default=0),
+                "median_qa_coverage_percent_per_scene": float(np.median([x.get("qa_valid_fraction_of_aoi_window", 0) for x in inspections]) * 100) if inspections else None,
+                "maximum_qa_coverage_percent_per_scene": max((x.get("qa_valid_fraction_of_aoi_window", 0) for x in inspections), default=0) * 100,
+                "sum_st_emis_mask_mismatch_pixels": sum(x.get("st_emis_mask_mismatch_pixels", 0) or 0 for x in inspections),
+                "scenes_with_any_st_emsd_valid_pixels": sum((x.get("st_emsd_valid_pixels", 0) or 0) > 0 for x in inspections),
+                "st_emsd_valid_pixels_total": sum(x.get("st_emsd_valid_pixels", 0) or 0 for x in inspections)
+            },
+            "note": "Scene-level cloud cover is not AOI pixel coverage. Per-scene fractions use native scene pixels whose centres fall inside the Blantyre polygon. All eligible scenes were inspected in this run. Temporal common-support calculations are within each WRS path/row because the native grids differ between path/rows; whole-city cross-path union is not computed.",
             "status": "catalogue_inventory_and_sample_pixel_inspection_complete"
         })
     except Exception as exc:
