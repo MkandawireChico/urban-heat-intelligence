@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Audit raster provenance and readiness against the frozen Blantyre grid.
 
+The output is a readiness decision, not a substitute for pixel-level QA.
+
 This audit deliberately separates metadata evidence from pixel-level inspection.
 It never promotes a sidecar or summary table into proof that a GeoTIFF is present.
 """
