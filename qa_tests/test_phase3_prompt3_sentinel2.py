@@ -27,3 +27,19 @@ def test_aoi_summary_rejects_shape_mismatch():
 def test_aoi_summary_rejects_empty_boundary_mask():
     with pytest.raises(ValueError, match="no pixel centres"):
         summarise_aoi(np.ones((2, 2)), np.zeros((2, 2), dtype=bool))
+
+
+def test_zonal_reconciliation_accepts_only_small_edge_differences():
+    from scripts.verify_sentinel2_ndvi_sources import zonal_differences_within_tolerance
+
+    assert zonal_differences_within_tolerance([
+        {"field": "polygon_pixel_count", "absolute_difference": 10},
+        {"field": "valid_pixel_count", "absolute_difference": 10},
+        {"field": "ndvi_mean", "absolute_difference": 0.00004},
+    ])
+    assert not zonal_differences_within_tolerance([
+        {"field": "polygon_pixel_count", "absolute_difference": 11},
+    ])
+    assert not zonal_differences_within_tolerance([
+        {"field": "ndvi_mean", "absolute_difference": 0.00006},
+    ])
