@@ -16,7 +16,7 @@ jobs:
   investigate:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    # Keep the full native-scene coverage diagnostic bounded and retain QA sidecars.
+    # Inspect native COG windows through the Planetary Computer distribution mirror.
     env:
       LANDSAT_STAC_COLLECTION: landsat-c2-l2
     steps:
