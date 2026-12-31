@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./auth/AuthContext";
 import type { FormEvent } from "react";
-import { AlertCircle, CheckCircle2, FileUp, RefreshCw, ShieldAlert } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileUp, ShieldAlert } from "lucide-react";
 
 type IntakeRecord = {
   dataset_id: string;

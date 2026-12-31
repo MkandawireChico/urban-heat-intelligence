@@ -487,7 +487,7 @@ function WorkspacePage({ path }: { path: string }) {
       ) : path === "/heat-exposure" ? <SpatialIndicatorsWorkbench mode="heat"/> : path === "/population" ? <PopulationIndicatorsWorkbench/> : path === "/wards" ? <WardProfiles/> : <section className="panel empty-state-panel"><div className="large-empty-icon"><Icon size={25}/></div><h2>This section is not yet available</h2><p>Required source data has not yet passed review.</p><div className="empty-state-checks"><span><Check size={14}/> Source provenance</span><span><Check size={14}/> Quality checks</span><span><Check size={14}/> Reproducible processing</span></div></section>}
   </div>;
 }
-function Sidebar({ open, onClose, closeButtonRef }: { open: boolean; onClose: () => void; closeButtonRef: RefObject<HTMLButtonElement> }) {
+function Sidebar({ open, onClose, closeButtonRef }: { open: boolean; onClose: () => void; closeButtonRef: RefObject<HTMLButtonElement | null> }) {
   const groups = ["WORKSPACE", "PLANNING", "GOVERNANCE", "ADMINISTRATION"];
   const { isPlatformAdmin } = useAuth();
   return <>

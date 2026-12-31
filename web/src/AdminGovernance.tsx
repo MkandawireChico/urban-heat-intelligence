@@ -32,6 +32,16 @@ async function readPayload(response: Response): Promise<Record<string, unknown>>
 }
 function dateLabel(value?: string | null) { return value ? new Date(value).toLocaleString() : "Not recorded"; }
 
+function payloadMessage(payload: Record<string, unknown>, fallback: string): string {
+  return typeof payload.message === "string" && payload.message.trim() ? payload.message : fallback;
+}
+
+function recoveryProofVerified(payload: Record<string, unknown>): boolean {
+  const recovery = payload.recovery;
+  return typeof recovery === "object" && recovery !== null && !Array.isArray(recovery) &&
+    (recovery as Record<string, unknown>).status === "verified";
+}
+
 function validateRequests<T>(
   value: unknown,
   idField: string,
@@ -211,7 +221,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
       const payload = await readPayload(await fetch(API_BASE + "/api/v1/admin/succession-requests/" + encodeURIComponent(row.succession_id) + "/" + action, {
         method: "POST", headers: authHeaders(), body: JSON.stringify(body),
       }));
-      setNotice(payload.message ?? "Succession request updated.");
+      setNotice(payloadMessage(payload, "Succession request updated."));
       setDecisionReasons(current => ({ ...current, [row.succession_id]: "" }));
       await load();
     } catch (reasonValue) { setError(reasonValue instanceof Error ? reasonValue.message : "Succession action failed."); }
@@ -245,8 +255,8 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ recovery_token: proofToken.trim(), email: proofEmail.trim() }),
       }));
-      setProofVerified(payload.recovery?.status === "verified");
-      setNotice(payload.message ?? "Recovery proof verified. Set a new password below.");
+      setProofVerified(recoveryProofVerified(payload));
+      setNotice(payloadMessage(payload, "Recovery proof verified. Set a new password below."));
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Recovery verification failed."); }
     finally { mutationInFlight.current = false; setWorking(""); }
   }
@@ -261,7 +271,7 @@ export default function AdminGovernance({ recoveryOnly = false }: { recoveryOnly
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ recovery_token: proofToken.trim(), email: proofEmail.trim(), new_password: newPassword }),
       }));
-      setNotice(payload.message ?? "Password updated. Sign in again.");
+      setNotice(payloadMessage(payload, "Password updated. Sign in again."));
       setProofToken(""); setProofEmail(""); setNewPassword(""); setProofVerified(false);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Password recovery failed."); }
     finally { mutationInFlight.current = false; setWorking(""); }

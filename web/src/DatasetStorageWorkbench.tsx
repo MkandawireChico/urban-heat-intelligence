@@ -317,7 +317,6 @@ export default function DatasetStorageWorkbench() {
       !ALLOWED_EXTENSIONS.some(extension => file.name.toLowerCase().endsWith(extension))
     );
     if (invalidFile) {
-      const lowerName = invalidFile.name.toLowerCase();
       const reason = invalidFile.size === 0
         ? "is empty. Select a file containing data."
         : invalidFile.size > MAX_FILE_BYTES
