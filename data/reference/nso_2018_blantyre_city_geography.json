@@ -1,0 +1,111 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "nso_2018_blantyre_city_census_geography_reference",
+  "review_date": "2026-12-31",
+  "source": {
+    "provider": "National Statistical Office of Malawi",
+    "publication": "2018 Malawi Population and Housing Census: Blantyre City Report",
+    "publication_date": "2021-02",
+    "census_reference_period": "2018-09-03/2018-09-23",
+    "source_url": "https://cms.nsomalawi.mw/api/download/305/2018-Census-District-Report-Blantyre-City.pdf",
+    "official_report_page": "https://nsomalawi.mw/statistical-report/district-and-constituency-reports-2018-census/",
+    "relevant_sections": [
+      {
+        "content": "Map of Blantyre City Showing Wards",
+        "printed_page": "viii",
+        "pdf_page": 10
+      },
+      {
+        "content": "Table 1.1: Population Distribution for Blantyre City, Malawi 2018",
+        "printed_page": 2,
+        "pdf_page": 12
+      },
+      {
+        "content": "Table 1.3: Population Density by Ward",
+        "printed_page": 1 (report pagination appears inconsistent),
+        "pdf_page": 17
+      }
+    ],
+    "source_type": "official statistical report and PDF map",
+    "source_geometry_supplied": false,
+    "licence_or_reuse_terms": "No explicit licence statement identified in the reviewed report. Confirm reuse terms with NSO before redistributing report extracts or map artwork."
+  },
+  "geographic_interpretation": {
+    "city": "Blantyre City",
+    "reported_unit_label": "Ward",
+    "reported_unit_count": 23,
+    "definition_source": "NSO, 2018 Malawi Population and Housing Census: Spatial Distribution of Population including Urbanization Report, July 2020, section 2.1",
+    "definition": "A ward is a subdivision of a city, municipal and town council, usually represented by a councillor.",
+    "hierarchy_note": "The NSO thematic report distinguishes urban wards from rural Traditional Authorities and Sub-Traditional Authorities. These terms are not interchangeable.",
+    "terminology_caveat": "The Blantyre City Report labels its map as ward divisions and Table 1.1 as wards, but the map legend uses 'TA Boundary' and some table headings use 'TA'. The thematic report defines TA as Traditional Authority and defines Ward separately. This inconsistency is retained as an unresolved source-documentation issue; no boundary semantics are inferred from the legend alone.",
+    "geometry_status": "The report provides a static map image in PDF form. No NSO vector boundary file, ward codes, coordinate reference system, scale metadata or machine-readable ward geometries were identified in the reviewed public NSO material.",
+    "crosswalk_status": "not_created",
+    "crosswalk_reason": "A names-and-counts table and static map do not establish polygon identity or boundary correspondence with the 26 World Bank polygons."
+  },
+  "city_total_2018": {
+    "population": 800264,
+    "male": 401172,
+    "female": 399092
+  },
+  "wards": [
+    {"ward_name":"Michiru Ward","population":83987,"male":41821,"female":42166},
+    {"ward_name":"Mbayani Ward","population":69764,"male":35098,"female":34666},
+    {"ward_name":"Misesa Ward","population":69660,"male":35145,"female":34515},
+    {"ward_name":"Nkolokoti Ward","population":57763,"male":29132,"female":28631},
+    {"ward_name":"South Lunzu Ward","population":53831,"male":26502,"female":27329},
+    {"ward_name":"Namiyango Ward","population":48642,"male":24736,"female":23906},
+    {"ward_name":"Mapanga Ward","population":42233,"male":21250,"female":20983},
+    {"ward_name":"Mzedi Ward","population":38474,"male":19402,"female":19072},
+    {"ward_name":"Soche West Ward","population":37847,"male":18871,"female":18976},
+    {"ward_name":"Ndirande Gamulani Ward","population":35822,"male":18337,"female":17485},
+    {"ward_name":"Ndirande Matope Ward","population":33549,"male":17281,"female":16268},
+    {"ward_name":"Ndirande Makata Ward","population":28468,"male":14660,"female":13808},
+    {"ward_name":"Chilomoni Ward","population":28214,"male":13876,"female":14338},
+    {"ward_name":"Blantyre South Ward","population":26317,"male":13155,"female":13162},
+    {"ward_name":"Chigumula Ward","population":24869,"male":12273,"female":12596},
+    {"ward_name":"Green Corner Ward","population":22609,"male":11297,"female":11312},
+    {"ward_name":"Blantyre City Centre Ward","population":21179,"male":10524,"female":10655},
+    {"ward_name":"Bangwe Mthandizi Ward","population":19942,"male":9935,"female":10007},
+    {"ward_name":"Bangwe Ward","population":18815,"male":9302,"female":9513},
+    {"ward_name":"Namalimwe Ward","population":11323,"male":5499,"female":5824},
+    {"ward_name":"Nyambadwe Ward","population":9928,"male":5007,"female":4921},
+    {"ward_name":"Soche East Ward","population":9590,"male":4438,"female":5152},
+    {"ward_name":"Limbe Central Ward","population":7438,"male":3631,"female":3807}
+  ],
+  "validation_expectations": {
+    "ward_record_count": 23,
+    "sum_population": 800264,
+    "sum_male": 401172,
+    "sum_female": 399092,
+    "male_plus_female_equals_total": true,
+    "interpretation": "Arithmetic reconciliation of the transcription only. It does not validate spatial boundaries, positional accuracy, ward codes or equivalence to the World Bank polygons."
+  },
+  "comparison_constraints": [
+    "Do not equate NSO wards with rural Traditional Authorities.",
+    "Do not infer polygon identity from similar names or approximate positions on the PDF map.",
+    "Do not join these population counts to the 26 World Bank planning-area polygons without a separately reviewed spatial crosswalk.",
+    "Do not treat the NSO 2018 counts as current population estimates.",
+    "Do not digitise the PDF map and present the result as an official NSO vector boundary.",
+    "Keep the 26 World Bank polygons classified as provisional planning areas pending the later spatial comparison and crosswalk decision."
+  ],
+  "related_sources": [
+    {
+      "provider": "National Statistical Office of Malawi",
+      "publication": "2018 Malawi Population and Housing Census: Spatial Distribution of Population including Urbanization Report",
+      "publication_date": "2020-07",
+      "url": "https://cms.nsomalawi.mw/api/download/263/Spatial_Distribution_of_Population_Including_Urbanization_Report.pdf",
+      "relevance": "Defines Ward as a city/municipal/town council subdivision and distinguishes wards from rural Traditional Authorities."
+    },
+    {
+      "provider": "University of Pennsylvania Libraries guide to East View Census GIS",
+      "url": "https://guides.library.upenn.edu/EastViewCensusGIS/Malawi2018CensusData",
+      "relevance": "Describes a licensed reprocessed 2018 census GIS collection whose ADM3 geography is Traditional Authority. This is not evidence of a public NSO Blantyre City ward vector."
+    },
+    {
+      "provider": "World Bank Data Catalog",
+      "dataset": "Malawi City Extents",
+      "url": "https://datacatalog.worldbank.org/search/dataset/0042046/malawi-city-extents",
+      "relevance": "Separate historical candidate geography; 26 Blantyre polygons; not established as NSO census wards."
+    }
+  ]
+}
