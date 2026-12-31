@@ -1017,11 +1017,11 @@ def test_source_provenance_register_maps_product_records_to_catalogue_families()
     payload = response.json()
     assert payload["status"] == "source_provenance_register"
     assert payload["total_sources"] == len(payload["items"])
-    assert payload["recorded_sources"] == 7
+    assert payload["recorded_sources"] == 8
     assert payload["complete_sources"] == 0
     assert payload["unrecognized_record_count"] == 0
     assert payload["source_record_count"] == len(payload["source_records"])
-    assert payload["source_record_count"] == 10
+    assert payload["source_record_count"] == 11
 
     by_id = {item["dataset_id"]: item for item in payload["items"]}
     assert by_id["worldpop-population"]["source_record_count"] == 1
@@ -1029,6 +1029,7 @@ def test_source_provenance_register_maps_product_records_to_catalogue_families()
     assert by_id["sentinel-2-level-2a"]["source_record_count"] == 1
     assert by_id["openstreetmap-malawi"]["source_record_count"] == 1
     assert by_id["esa-worldcover-2021"]["source_record_count"] == 1
+    assert by_id["world-bank-malawi-city-extents"]["source_record_count"] == 1
     assert by_id["masdap-malawi-spatial-data-platform"]["source_record_count"] == 4
     assert by_id["sentinel3-slstr-lst"]["source_record_count"] == 1
     assert all(
@@ -1043,6 +1044,7 @@ def test_source_provenance_register_maps_product_records_to_catalogue_families()
     assert len(masdap) == 4
     assert all(record["record_status"] == "candidate_only" for record in masdap)
     assert by_id["worldpop-population"]["source_sha256"] is not None
+    assert by_id["world-bank-malawi-city-extents"]["source_sha256"] == "8687565564d0516b1f77a9ce64c09ca5d260e6e952ee8a7b550ed66dbe8cebc7"
     assert by_id["sentinel3-slstr-lst"]["source_sha256"] is None
     worldpop_record = next(
         record for record in payload["source_records"]

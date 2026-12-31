@@ -28,22 +28,25 @@ def test_every_registry_artifact_has_explicit_lineage_disposition() -> None:
     assert dispositions == {
         "direct_source_family_link",
         "multi_source_dependency_link",
-        "unresolved_source_origin",
     }
-    assert sum(item["lineage_status"] == "direct_source_family_link" for item in payload["artifacts"]) == 8
+    assert sum(item["lineage_status"] == "direct_source_family_link" for item in payload["artifacts"]) == 12
     assert sum(item["lineage_status"] == "multi_source_dependency_link" for item in payload["artifacts"]) == 5
-    assert sum(item["lineage_status"] == "unresolved_source_origin" for item in payload["artifacts"]) == 4
+    assert sum(item["lineage_status"] == "unresolved_source_origin" for item in payload["artifacts"]) == 0
 
 
-def test_boundary_artifacts_are_not_given_invented_source_provenance() -> None:
+def test_boundary_artifacts_link_to_verified_world_bank_source_evidence() -> None:
     payload = json.loads(
         (ROOT / "data/provenance_registry_reconciliation.json").read_text(encoding="utf-8")
     )
     boundaries = [item for item in payload["artifacts"] if item["artifact_role"].startswith("boundary_")]
 
     assert len(boundaries) == 4
-    assert all(item["source_provenance_dataset_ids"] == [] for item in boundaries)
-    assert all(item["lineage_status"] == "unresolved_source_origin" for item in boundaries)
+    assert all(
+        item["source_provenance_dataset_ids"] == ["world-bank-malawi-city-extents-blantyre-2018"]
+        for item in boundaries
+    )
+    assert all(item["lineage_status"] == "direct_source_family_link" for item in boundaries)
+    assert all("not_legal_authority" in item["lineage_confidence"] for item in boundaries)
 
 
 def test_integrated_artifacts_keep_multi_source_links_provisional() -> None:

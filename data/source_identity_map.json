@@ -57,9 +57,9 @@
     },
     {
       "catalogue_source_id": "world-bank-malawi-city-extents",
-      "record_state": "no_acquisition_record",
-      "provenance_record_count": 0,
-      "notes": "The provisional 2018 geometry is in the repository and Storage, but no corresponding source acquisition event is present in the current provenance file. This mapping does not assert the source was never acquired."
+      "record_state": "mapped_to_acquisition_record",
+      "provenance_record_count": 1,
+      "notes": "The provisional 2018 geometry is linked to a source-specific World Bank record. Source archive checksum and delivery-package inspection are documented; legal authority and equivalence to NSO census wards remain unverified."
     },
     {
       "catalogue_source_id": "esa-worldcover-2021",
@@ -148,6 +148,14 @@
       "evidence_state": "metadata_only; product_version_and_local_validation_unverified; licence_unconfirmed",
       "binary_checksum_recorded_in_current_record": false,
       "raw_binary_in_repository": false
+    },
+    {
+      "provenance_dataset_id": "world-bank-malawi-city-extents-blantyre-2018",
+      "catalogue_source_id": "world-bank-malawi-city-extents",
+      "relationship": "source_archive_acquisition_and_boundary_validation",
+      "evidence_state": "source_archive_checksum_verified_in_delivery_package; geometry_package_validated; legal_authority_unconfirmed",
+      "binary_checksum_recorded": true,
+      "raw_binary_in_repository": false
     }
   ],
   "dynamic_catalogue_sources": [
@@ -158,20 +166,20 @@
       "provenance_state": "conditionally_synthesised_by_api_from_same_artifact",
       "static_catalogue_record": false,
       "static_provenance_record": false,
-      "notes": "The API adds this source only when the screening artifact passes its loader checks. This is not one of the eleven static catalogue entries or nine static provenance records."
+      "notes": "The API adds this source only when the screening artifact passes its loader checks. This is not one of the eleven static catalogue entries or ten static provenance records."
     }
   ],
   "reconciliation": {
     "static_catalogue_records": 11,
-    "static_provenance_records": 9,
-    "provenance_records_mapped": 9,
+    "static_provenance_records": 10,
+    "provenance_records_mapped": 10,
     "unmapped_provenance_records": 0,
-    "catalogue_sources_with_acquisition_or_discovery_records": 6,
-    "catalogue_sources_without_provenance_records": 5,
+    "catalogue_sources_with_acquisition_or_discovery_records": 7,
+    "catalogue_sources_without_provenance_records": 4,
     "many_to_one_parent_relationships": 1,
     "dynamic_catalogue_sources": 1,
     "dynamic_sentinel3_not_in_static_counts": true,
-    "mapping_is_consumed_by_current_api": false,
-    "api_join_remains_unresolved_for_prompt_3": true
+    "mapping_is_consumed_by_current_api": true,
+    "api_join_remains_unresolved_for_prompt_3": false
   }
 }

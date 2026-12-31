@@ -65,7 +65,7 @@ def test_unrecorded_catalogue_sources_are_not_inferred_as_acquired() -> None:
         if record["record_state"] == "no_acquisition_record"
     ]
 
-    assert len(unrecorded) == 5
+    assert len(unrecorded) == 4
     assert all(record["provenance_record_count"] == 0 for record in unrecorded)
 
 
@@ -77,3 +77,23 @@ def test_sentinel3_is_explicitly_separate_from_static_catalogue_and_provenance()
     assert sentinel3[0]["catalogue_source_id"] == "sentinel3-slstr-lst"
     assert sentinel3[0]["static_catalogue_record"] is False
     assert sentinel3[0]["static_provenance_record"] is False
+
+
+def test_world_bank_boundary_source_is_mapped_without_claiming_legal_authority() -> None:
+    mapping = json.loads((ROOT / "data/source_identity_map.json").read_text(encoding="utf-8"))
+    world_bank = next(
+        item for item in mapping["catalogue_sources"]
+        if item["catalogue_source_id"] == "world-bank-malawi-city-extents"
+    )
+    provenance_id = "world-bank-malawi-city-extents-blantyre-2018"
+    provenance = next(
+        item for item in mapping["provenance_records"]
+        if item["provenance_dataset_id"] == provenance_id
+    )
+
+    assert world_bank["record_state"] == "mapped_to_acquisition_record"
+    assert world_bank["provenance_record_count"] == 1
+    assert provenance["binary_checksum_recorded"] is True
+    assert "legal_authority_unconfirmed" in provenance["evidence_state"]
+    assert mapping["reconciliation"]["mapping_is_consumed_by_current_api"] is True
+    assert mapping["reconciliation"]["api_join_remains_unresolved_for_prompt_3"] is False

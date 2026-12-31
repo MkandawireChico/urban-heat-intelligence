@@ -505,8 +505,9 @@
     "processed_crs": "EPSG:4326",
     "geometries_valid": true,
     "ward_union_city_symmetric_difference_area_m2": 0,
-    "matching_source_provenance_record_present": false,
-    "authority_status": "provisional_not_authoritative"
+    "matching_source_provenance_record_present": true,
+    "authority_status": "provisional_not_authoritative",
+    "source_provenance_dataset_id": "world-bank-malawi-city-extents-blantyre-2018"
   },
   "deployment_bundle": {
     "manifest_runtime_files": 40,
@@ -551,9 +552,9 @@
       "detail": "The processing sidecar and deployment manifest record the clipped raster checksum, while source_provenance_current.json records null."
     },
     {
-      "severity": "high_provenance",
-      "topic": "Boundary source lineage",
-      "detail": "Boundary QA documents World Bank source metadata, licence, source archive checksum and package verification. The source acquisition is not linked in source_provenance_current.json or the canonical source identity map."
+      "severity": "medium_governance",
+      "topic": "Boundary authority and currency",
+      "detail": "Source archive and package lineage are now linked to the World Bank catalogue record. Legal authority, positional accuracy, current planning status and NSO census-ward equivalence remain unverified."
     },
     {
       "severity": "medium_scope",

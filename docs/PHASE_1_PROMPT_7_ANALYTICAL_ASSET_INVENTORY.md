@@ -70,7 +70,7 @@ The boundary QA report records the World Bank Data Catalog's Malawi City Extents
 
 The package check reports 26 valid ward geometries, EPSG:32736 source geometry, EPSG:4326 processed GeoJSON, matching source IDs and a ward union equal to the city outline. This establishes package integrity and internal structure, not legal authority or equivalence to NSO census wards.
 
-A matching World Bank acquisition record is absent from `source_provenance_current.json` and the canonical source identity map. The source evidence exists, but the provenance register does not link it.
+Prompt 9 added `world-bank-malawi-city-extents-blantyre-2018` to the current provenance register and identity map, using the source archive checksum and package inspection evidence recorded here. This closes the source-link gap. Legal authority, positional accuracy and equivalence to NSO census wards remain unverified.
 
 ## 4. Deployment bundle relationship
 

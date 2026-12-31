@@ -26,7 +26,7 @@ Registry composition: 4 boundary artifacts, 5 integrated artifacts, 2 OSM summar
 
 ### Artifact lineage
 
-Eight source-specific artifacts map directly by their registry group and artifact identity: two OSM, four Sentinel-2, one WorldCover and one WorldPop output.
+Twelve source-specific artifacts map directly by their registry group and artifact identity: four boundary artifacts, two OSM summaries, four Sentinel-2 summaries, one WorldCover summary and one WorldPop summary.
 
 Five integrated artifacts are linked to the four input source-product records represented by the 15-indicator profile. This is a candidate multi-source dependency map, not a claim that every input contributed to every output. Prompt 4 must verify exact dependencies from artifact contents.
 

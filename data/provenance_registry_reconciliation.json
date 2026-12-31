@@ -34,10 +34,12 @@
       "artifact_role": "boundary_geometry",
       "storage_visibility": "published",
       "review_status": "review_required",
-      "source_provenance_dataset_ids": [],
-      "lineage_status": "unresolved_source_origin",
-      "lineage_relationship": "boundary_artifact_no_matching_source_specific_provenance_record",
-      "lineage_confidence": "unresolved"
+      "source_provenance_dataset_ids": [
+        "world-bank-malawi-city-extents-blantyre-2018"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_world_bank_malawi_city_extents_2018_source_archive",
+      "lineage_confidence": "high_for_source_archive_and_geometry_integrity_not_legal_authority"
     },
     {
       "dataset_key": "boundaries:blantyre_city_2018.geojson.json",
@@ -49,10 +51,12 @@
       "artifact_role": "boundary_sidecar",
       "storage_visibility": "published",
       "review_status": "review_required",
-      "source_provenance_dataset_ids": [],
-      "lineage_status": "unresolved_source_origin",
-      "lineage_relationship": "boundary_artifact_no_matching_source_specific_provenance_record",
-      "lineage_confidence": "unresolved"
+      "source_provenance_dataset_ids": [
+        "world-bank-malawi-city-extents-blantyre-2018"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_world_bank_malawi_city_extents_2018_source_archive",
+      "lineage_confidence": "high_for_source_archive_and_geometry_integrity_not_legal_authority"
     },
     {
       "dataset_key": "boundaries:blantyre_wards_2018.geojson",
@@ -64,10 +68,12 @@
       "artifact_role": "boundary_geometry",
       "storage_visibility": "published",
       "review_status": "review_required",
-      "source_provenance_dataset_ids": [],
-      "lineage_status": "unresolved_source_origin",
-      "lineage_relationship": "boundary_artifact_no_matching_source_specific_provenance_record",
-      "lineage_confidence": "unresolved"
+      "source_provenance_dataset_ids": [
+        "world-bank-malawi-city-extents-blantyre-2018"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_world_bank_malawi_city_extents_2018_source_archive",
+      "lineage_confidence": "high_for_source_archive_and_geometry_integrity_not_legal_authority"
     },
     {
       "dataset_key": "boundaries:blantyre_wards_2018.geojson.json",
@@ -79,10 +85,12 @@
       "artifact_role": "boundary_sidecar",
       "storage_visibility": "published",
       "review_status": "review_required",
-      "source_provenance_dataset_ids": [],
-      "lineage_status": "unresolved_source_origin",
-      "lineage_relationship": "boundary_artifact_no_matching_source_specific_provenance_record",
-      "lineage_confidence": "unresolved"
+      "source_provenance_dataset_ids": [
+        "world-bank-malawi-city-extents-blantyre-2018"
+      ],
+      "lineage_status": "direct_source_family_link",
+      "lineage_relationship": "derived_from_world_bank_malawi_city_extents_2018_source_archive",
+      "lineage_confidence": "high_for_source_archive_and_geometry_integrity_not_legal_authority"
     },
     {
       "dataset_key": "integrated:analytical_readiness.json",
