@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase3_prompt8_era5_land_runtime_receipt",
+  "workflow_run_id": 53034940044,
+  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53034940044",
+  "tested_commit": "969183342dcdcff6346ccb5ab3432c0bd8354736",
+  "tests_passed": 5,
+  "tests_failed": 0,
+  "workflow_steps_successful": 6,
+  "artifact": {
+    "id": 18358631216,
+    "name": "phase3-prompt8-era5-land-context",
+    "size_bytes": 3486,
+    "sha256": "23284ea52bc9b39a3c472f174cdba027ea0718c68d4c3566b4f8195fc321af78",
+    "expires_at": "2027-03-31T20:40:09Z",
+    "downloaded_and_inspected": true
+  },
+  "probes": [
+    {
+      "name": "ECMWF ERA5-Land overview",
+      "http_status": 200,
+      "era5_land_mention": true
+    },
+    {
+      "name": "CDS ERA5-Land monthly means catalogue",
+      "http_status": 200,
+      "era5_land_mention": true,
+      "cc_by_4_0_mention": true
+    },
+    {
+      "name": "CDS ERA5-Land hourly catalogue",
+      "http_status": 200,
+      "era5_land_mention": true,
+      "cc_by_4_0_mention": true
+    },
+    {
+      "name": "Google Earth Engine monthly aggregate catalogue",
+      "http_status": 200,
+      "era5_land_mention": true
+    },
+    {
+      "name": "Google Earth Engine hourly catalogue",
+      "http_status": 200,
+      "era5_land_mention": true
+    },
+    {
+      "name": "ERA5-Land data documentation",
+      "http_status": null,
+      "error": "HTTP 403 from GitHub Actions runner"
+    },
+    {
+      "name": "ERA5-Land hourly time-series product guide",
+      "http_status": null,
+      "error": "HTTP 403 from GitHub Actions runner"
+    }
+  ],
+  "decisions": {
+    "retained_as_regional_context_candidate": true,
+    "accepted_project_source_added": false,
+    "time_series_or_raster_downloaded": false,
+    "blantyre_extract_created": false,
+    "station_validation_completed": false,
+    "neighbourhood_heat_or_lst_claims_authorised": false
+  },
+  "selected_variables": {
+    "primary_mean_state": [
+      "2m_temperature",
+      "2m_dewpoint_temperature",
+      "10m_u_component_of_wind",
+      "10m_v_component_of_wind"
+    ],
+    "separate_accumulation_handling": [
+      "total_precipitation",
+      "surface_solar_radiation_downwards",
+      "surface_sensible_heat_flux"
+    ],
+    "secondary": [
+      "volumetric_soil_water_layer_1"
+    ]
+  },
+  "limitations": [
+    "Approximately 9 km native grid and 0.1 degree CDS grid are too coarse for neighbourhood or street-scale meteorology.",
+    "No Blantyre grid-cell extraction or cell-count assessment was produced.",
+    "No station validation or source-data checksum was produced.",
+    "Accumulated precipitation, radiation and sensible heat flux require forecast-step-aware processing.",
+    "ERA5-Land 2 m air temperature is not Landsat land surface temperature or personal exposure."
+  ]
+}
