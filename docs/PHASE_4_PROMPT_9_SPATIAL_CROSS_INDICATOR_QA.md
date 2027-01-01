@@ -102,7 +102,7 @@ The workflow runs five focused tests, compiles JSON and CSV outputs, writes SHA-
 GitHub Actions run [53184911714](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53184911714) completed successfully.
 
 - Tests: 5 passed.
-- All 26 planning-area IDs matched across six source summary families (WorldPop, WorldCover, four NDVI dates and OSM).
+- All 26 planning-area IDs matched across seven source summaries (WorldPop, WorldCover, four NDVI dates and OSM).
 - No duplicate, missing or unexpected planning-area IDs.
 - Both boundary hashes verified.
 - Both distinct grid definitions verified.
