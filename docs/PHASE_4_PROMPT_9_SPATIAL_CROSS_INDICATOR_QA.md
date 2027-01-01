@@ -134,3 +134,19 @@ The original integrated planning-area OSM indicators are based on the verified 2
 The newer archive does not, by itself, update the Prompt 9 planning-area counts or densities. The current Prompt 9 OSM area indicators therefore remain explicitly dated 26 December 2026. The machine-readable QA output records the newer archive and flags the area-summary refresh as pending. Do not describe the OSM area indicators as current to 1 January until the archived payload has been extracted, revalidated, reaggregated across all 26 planning areas and independently checked.
 
 The earlier verification response incorrectly stated the Prompt 9 technical documentation was missing. The documentation already existed on this branch. This addendum corrects the actual remaining delivery issue: transparent reconciliation of the newer OSM source archive with the older area-summary product.
+
+
+## Reconciled QA execution: 1 January 2027, 19:12 UTC
+
+The updated workflow run [53186034635](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53186034635) completed successfully after adding the OSM source-freshness test.
+
+- Focused tests: 6 passed.
+- All 26 planning-area joins and boundary checks passed.
+- The QA report explicitly records the 26 December 2026 OSM area-summary date and the newer 1 January 2027 archived source snapshot.
+- The report does not claim the newer OSM payload has been aggregated into area indicators.
+- Artifact ID: 18420481068.
+- Artifact ZIP SHA-256: 7069e6dce5d09b47b15b15c5b668a82753280edeabe63a81fb49d512e7ffbe05.
+- JSON SHA-256: 56d0ebdac06b79e37bd44d05733fb2e209eeb773a03ec4748ef31f5feb99b6e8.
+- CSV SHA-256: ed21852cb4c4fabcb966cc8b6eca8813881df5eaba116d5f9d6c6638ab857092.
+
+The artifact ZIP was downloaded. Its SHA-256 matched GitHub's artifact digest. All three expected files were present, and the JSON and CSV checksums matched the embedded manifest.
