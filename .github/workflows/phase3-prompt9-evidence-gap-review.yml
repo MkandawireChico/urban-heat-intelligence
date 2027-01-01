@@ -1,0 +1,34 @@
+name: Phase 3 Prompt 9 evidence gap review
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [phase3/prompt-9-evidence-gap-review]
+    paths:
+      - scripts/review_evidence_gaps.py
+      - qa_tests/test_phase3_prompt9_evidence_gaps.py
+      - .github/workflows/phase3-prompt9-evidence-gap-review.yml
+
+permissions:
+  contents: read
+
+jobs:
+  review-evidence-gaps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run evidence gap review tests
+        run: python -m unittest qa_tests.test_phase3_prompt9_evidence_gaps -v
+      - name: Probe official DEM and thermal catalogues
+        run: python scripts/review_evidence_gaps.py --output reports/phase3_prompt9_evidence_gap_review.json
+      - name: Upload evidence gap review receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase3-prompt9-evidence-gap-review
+          path: reports/phase3_prompt9_evidence_gap_review.json
+          if-no-files-found: error
+          retention-days: 90
