@@ -1,9 +1,12 @@
 {
   "schema_version": "1.0.0",
   "record_type": "phase4_prompt3_alternative_landsat_acquisition_inventory",
-  "status": "awaiting_live_catalogue_audit",
+  "status": "pixel_qa_completed_fixed_grid_union_below_project_screen",
   "study_area": "Blantyre City, Malawi",
-  "search_window_utc": ["2018-01-01T00:00:00Z", "2026-12-31T23:59:59Z"],
+  "search_window_utc": [
+    "2018-01-01T00:00:00Z",
+    "2026-12-31T23:59:59Z"
+  ],
   "catalogue": "Microsoft Planetary Computer STAC, landsat-c2-l2",
   "source_authority": "USGS Landsat Collection 2 Level-2",
   "baseline_scene_ids": [
@@ -14,10 +17,17 @@
     "LC09_L2SP_167071_20251101_02_T1"
   ],
   "eligibility": {
-    "platforms": ["landsat-8", "landsat-9"],
+    "platforms": [
+      "landsat-8",
+      "landsat-9"
+    ],
     "processing_level": "L2SP",
     "required_thermal_asset": "lwir11 / ST_B10",
-    "required_qa_assets": ["qa_pixel", "qa_radsat", "qa / st_qa"]
+    "required_qa_assets": [
+      "qa_pixel",
+      "qa_radsat",
+      "qa / st_qa"
+    ]
   },
   "frozen_grid": {
     "crs": "EPSG:32736",
@@ -26,13 +36,35 @@
     "temporal_union_threshold_fraction": 0.0099,
     "minimum_valid_cells": 2601
   },
-  "pixel_level_qa_performed": false,
-  "corrected_grid_union_recomputed": false,
+  "pixel_level_qa_performed": true,
+  "corrected_grid_union_recomputed": true,
   "composite_approved": false,
   "publication_status": "hold",
   "workflow": {
-    "name": "phase4-prompt3-alternative-landsat.yml",
-    "artifact_name": "phase4-prompt3-alternative-landsat-inventory",
-    "result": "pending"
+    "name": "phase4-final-acceptance-review.yml",
+    "run_id": 53196712777,
+    "result": "success",
+    "artifact_id": 18423808644,
+    "artifact_sha256": "9a5e1aac661dd6a1c5dcb59b39eac327a4db0f7079e72208333b5092cbe91dd7"
+  },
+  "corrected_grid_results": {
+    "workflow_run_id": 53196712777,
+    "workflow_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53196712777",
+    "artifact_id": 18423808644,
+    "artifact_sha256": "9a5e1aac661dd6a1c5dcb59b39eac327a4db0f7079e72208333b5092cbe91dd7",
+    "selected_scenes": 6,
+    "processed_scenes": 6,
+    "failed_scenes": 0,
+    "study_area_cells": 262633,
+    "raw_st_union_cells": 936,
+    "post_qa_union_cells": 838,
+    "post_qa_union_fraction": 0.0031907642984697277,
+    "post_qa_common_cells": 0,
+    "minimum_union_cells": 2601,
+    "temporal_union_screen_passed": false,
+    "planning_areas_with_support": 9,
+    "planning_areas_without_support": 17,
+    "composite_approved": false,
+    "publication_status": "hold"
   }
 }
