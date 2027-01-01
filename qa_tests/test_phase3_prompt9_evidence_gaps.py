@@ -17,7 +17,7 @@ class EvidenceGapReviewTests(unittest.TestCase):
         }.issubset(domains))
 
     def test_terrain_candidate_is_not_misrepresented_as_bare_earth(self):
-        report = review.build_report()
+        report = review.build_report(include_probes=False)
         dem = report["candidate_evaluations"]["copernicus_dem_glo30"]
         self.assertIn("Digital Surface Model", dem["known_semantics"])
         self.assertIn("not bare-earth", dem["known_semantics"])
