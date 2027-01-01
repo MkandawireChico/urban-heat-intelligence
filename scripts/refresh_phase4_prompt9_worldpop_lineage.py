@@ -106,15 +106,15 @@ def refresh(source_root: Path, prompt9_root: Path, output_root: Path) -> dict[st
     output_csv = output_root / cross_csv_path.name
     output_json = output_root / cross_json_path.name
     output_checksums = output_root / checksums_path.name
-    cross.to_csv(output_csv, index=False, lineterminator="\\n")
-    output_json.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    cross.to_csv(output_csv, index=False, lineterminator="\n")
+    output_json.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     checks = {
         "csv_bytes": output_csv.stat().st_size,
         "csv_sha256": sha256(output_csv),
         "json_bytes": output_json.stat().st_size,
         "json_sha256": sha256(output_json),
     }
-    output_checksums.write_text(json.dumps(checks, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    output_checksums.write_text(json.dumps(checks, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     receipt = {
         "record_type": "phase4_prompt9_worldpop_lineage_refresh",
         "status": "reconciled",
@@ -134,7 +134,7 @@ def refresh(source_root: Path, prompt9_root: Path, output_root: Path) -> dict[st
         },
     }
     (output_root / "phase4_prompt9_worldpop_lineage_refresh_receipt.json").write_text(
-        json.dumps(receipt, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+        json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     return receipt
 
