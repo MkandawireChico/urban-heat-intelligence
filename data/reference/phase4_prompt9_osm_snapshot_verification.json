@@ -1,0 +1,53 @@
+{
+  "boundary": {
+    "geometry_valid": true,
+    "sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+    "status": "provisional_not_authoritative"
+  },
+  "geometry_qa": {
+    "category_feature_counts": {
+      "amenity": 236,
+      "building": 184150,
+      "healthcare": 39,
+      "highway": 13526,
+      "landuse": 212,
+      "leisure": 133,
+      "natural": 91,
+      "waterway": 343
+    },
+    "empty_geometry_count": 0,
+    "geometry_type_counts": {
+      "LineString": 13908,
+      "MultiLineString": 67,
+      "MultiPolygon": 5,
+      "Point": 88,
+      "Polygon": 184479
+    },
+    "invalid_geometry_count": 0,
+    "invalid_identity_count": 0,
+    "outside_boundary_count": 0,
+    "unique_osm_references": 198547
+  },
+  "limitations": [
+    "Focused tagged OSM node/way extract, not a complete OSM database.",
+    "Relations and relation-only multipolygons are omitted.",
+    "OSM is volunteered geographic information; completeness and positional quality are unknown.",
+    "The study boundary is provisional and is not an authoritative current city or legal ward boundary.",
+    "Mapped counts do not establish service quality, accessibility, heat exposure, health risk or intervention suitability.",
+    "Retain ODbL attribution and review share-alike obligations before redistribution."
+  ],
+  "record_type": "phase4_prompt9_osm_snapshot_verification",
+  "source": {
+    "acquisition_method": "16 spatial batches",
+    "attribution": "\u00a9 OpenStreetMap contributors",
+    "batch_count": 16,
+    "feature_count": 198547,
+    "licence": "Open Database License (ODbL)",
+    "metadata_sha256": "310751eda30a81a82024528b6110867a7c7ef2d7f7ccfda03db144bdd550db5b",
+    "osm_base_timestamp": "2027-01-01T05:41:48Z",
+    "payload_sha256": "a14258c827212d6a4fc75a09716d953e6f659473171ece26dc1c8e4cabe1d8e7",
+    "provider": "OpenStreetMap contributors",
+    "retrieved_at_utc": "2027-01-01T05:45:33.818229+00:00"
+  },
+  "status": "passed"
+}
