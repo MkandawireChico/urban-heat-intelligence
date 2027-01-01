@@ -314,7 +314,7 @@ def compile_osm_area_indicators(
                     }:
                         healthcare_refs.add(str(reference))
                         healthcare_counts[value] = healthcare_counts.get(value, 0) + 1
-            if tags.get("healthcare"):
+            if tags.get("healthcare") and str(reference) not in healthcare_refs:
                 representative = geographic_geometry.representative_point()
                 if geographic_polygon.contains(representative):
                     healthcare_refs.add(str(reference))
