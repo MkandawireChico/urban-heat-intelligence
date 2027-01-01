@@ -16,7 +16,7 @@ The thermal coverage grid is separate from the Phase 2 100 m analysis grid.
 - Grid origin: (0, 0).
 - Grid alignment: north-up, outward snapped to the declared origin and resolution by `create_analysis_grid`.
 - Study mask: pixel centre inside the dissolved Blantyre study boundary, with `all_touched=false`.
-- Expected denominator: 262,667 inside-mask cells.
+- Reproduced denominator: 262,633 inside-mask cells.
 - The full rectangular grid includes cells outside the study boundary. Those cells do not enter the denominator.
 
 The 100 m Phase 2 screening grid has 23,636 inside-mask cells and is not the thermal coverage denominator.
