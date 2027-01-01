@@ -57,7 +57,13 @@ def test_refresh_reconciles_prompt9_worldpop_to_current_frozen_grid(tmp_path):
 
     receipt = refresh(source, prompt9, output)
     refreshed = pd.read_csv(output / "phase4_prompt9_planning_area_cross_indicator_qa.csv")
-    report = json.loads((output / "phase4_prompt9_spatial_cross_indicator_qa.json").read_text())
+    def reject_nonstandard_json_constant(value):
+        raise ValueError(f"Non-standard JSON constant: {value}")
+
+    report = json.loads(
+        (output / "phase4_prompt9_spatial_cross_indicator_qa.json").read_text(),
+        parse_constant=reject_nonstandard_json_constant,
+    )
 
     assert receipt["status"] == "reconciled"
     assert receipt["population_grid_cells"] == 23636
