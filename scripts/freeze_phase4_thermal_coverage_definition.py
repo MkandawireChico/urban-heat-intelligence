@@ -84,7 +84,6 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
         }
 
     baseline_fraction = 0.001378170839884721
-    implied_baseline_numerator = round(baseline_fraction * denominator)
     matched_candidate = denominator if denominator in CANDIDATE_STUDY_CELLS else None
     target_minimum = minimum_valid_cells(denominator)
     report = {
@@ -117,10 +116,9 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
         },
         "baseline_reconciliation": {
             "phase3_prompt2_baseline_union_coverage_fraction": baseline_fraction,
-            "baseline_valid_cells_implied_at_rebuilt_denominator": implied_baseline_numerator,
-            "candidate_denominators": {str(candidate): round(baseline_fraction * candidate) for candidate in CANDIDATE_STUDY_CELLS},
-            "fraction_discriminates_candidates": False,
-            "interpretation": "The recorded rounded coverage fraction implies 362 cells for both candidate denominators; only the correctly projected native study mask resolves the denominator.",
+            "legacy_implied_valid_cells": 362,
+            "corrected_grid_union_valid_cells": None,
+            "interpretation": "The recorded coverage fraction belongs to the legacy EPSG:32636 grid. Recompute per-scene masks on EPSG:32736 before carrying the numerator or fraction forward.",
         },
         "separate_diagnostics": {
             "common_scene_intersection": "report separately; never substitute for temporal union coverage",
