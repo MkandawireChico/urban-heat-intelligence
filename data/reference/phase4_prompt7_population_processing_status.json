@@ -1,11 +1,12 @@
 {
   "schema_version": "1.0.0",
   "record_type": "phase4_prompt7_population_processing_status",
-  "status": "implementation_added_live_processing_pending",
+  "status": "live_processing_complete_review_required",
   "source": {
     "dataset": "WorldPop Malawi constrained population counts 2024 R2025A v1 alpha",
     "doi": "10.5258/SOTON/WP00839",
     "expected_sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+    "verified_sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
     "licence": "CC BY 4.0",
     "modelled_estimates_not_census_observations": true
   },
@@ -25,13 +26,33 @@
     "fully_missing_cells_imputed": false,
     "partial_cell_uniform_density_sensitivity": true
   },
+  "results": {
+    "supported_cells": 21583,
+    "supported_fraction": 0.91314097139956,
+    "full_support_cells": 19281,
+    "full_support_fraction": 0.8157471653410052,
+    "partial_support_cells": 2302,
+    "partial_support_fraction": 0.09739380605855474,
+    "missing_cells": 2053,
+    "missing_fraction": 0.08685902860044001,
+    "observed_support_population_sum": 977811.1548319,
+    "full_support_only_population_sum": 974412.4419330219,
+    "partial_cell_uniform_density_adjusted_total": 980050.3435407345,
+    "source_grid_centre_mask_population_sum": 977270.9500134368,
+    "target_grid_difference": 540.2048184631858,
+    "target_grid_relative_difference": 0.0005527687264783205,
+    "planning_area_count": 26,
+    "planning_area_overlap_cells": 0,
+    "unassigned_study_cells": 0,
+    "planning_area_sums_reconcile": true
+  },
   "deliverables": {
     "aligned_population_raster": true,
     "valid_source_fraction_raster": true,
     "valid_support_mask": true,
     "planning_area_summary_csv": true,
     "missingness_and_conservation_report": true,
-    "live_blantyre_outputs_generated": false
+    "live_blantyre_outputs_generated": true
   },
   "geography": {
     "planning_area_count": 26,
@@ -43,8 +64,24 @@
   "publication_status": "review_required",
   "workflow": {
     "path": ".github/workflows/phase4-prompt7-population-processing.yml",
-    "run_id": null,
-    "result": "pending"
+    "run_id": 53178425166,
+    "result": "success",
+    "focused_tests": "3 passed",
+    "url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53178425166"
+  },
+  "artifact": {
+    "id": 18415609878,
+    "name": "phase4-prompt7-worldpop-aligned-products",
+    "size_bytes": 27442828,
+    "sha256": "6094bbdce548f7f8cfb34fa78385e6430473e72ff8b4962096febbd21923f33c",
+    "expires": "2027-04-01T18:10:36Z",
+    "independently_downloaded_and_verified": true
+  },
+  "output_checksums": {
+    "worldpop_2024_planning_area_population.csv": "ba330245891fee073798dd377cdfbb1a171d2428c35553e490c9770a84d9c0eb",
+    "worldpop_2024_population_count_100m_epsg32736.tif": "e342c199164e7c84a6b2f7245863904def2dbd3f9f822ec29cfbfbd96fc044fa",
+    "worldpop_2024_valid_mask_100m_epsg32736.tif": "d4f5c992d8e079ec720e3b909f2f1d17c7166ad5a51d2ed2be15e80fcbc1c87d",
+    "worldpop_2024_valid_source_fraction_100m_epsg32736.tif": "27180d72c51436bd284a2d9cdc03393b07125201b6273b33c2f402251f9f6538"
   },
   "merge_or_deployment_performed": false
 }
