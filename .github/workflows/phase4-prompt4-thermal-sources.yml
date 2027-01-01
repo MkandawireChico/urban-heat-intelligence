@@ -1,0 +1,40 @@
+name: Phase 4 Prompt 4 - alternative thermal sources
+
+on:
+  push:
+    branches:
+      - phase4/prompt-4-alternative-thermal-sources
+    paths:
+      - ".github/workflows/phase4-prompt4-thermal-sources.yml"
+      - "scripts/audit_phase4_prompt4_thermal_sources.py"
+      - "qa_tests/test_phase4_prompt4_thermal_sources.py"
+      - "docs/PHASE_4_PROMPT_4_ALTERNATIVE_THERMAL_SOURCES.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalogue-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project dependencies
+        run: python -m pip install -e ".[api,geo,dev]"
+      - name: Run focused tests
+        run: python -m pytest qa_tests/test_phase4_prompt4_thermal_sources.py -q
+      - name: Query independent thermal product catalogues
+        run: python scripts/audit_phase4_prompt4_thermal_sources.py
+      - name: Upload source inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-prompt4-alternative-thermal-source-inventory
+          path: reports/phase4_prompt4_thermal_sources/
+          if-no-files-found: error
+          retention-days: 90
