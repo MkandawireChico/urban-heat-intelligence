@@ -44,7 +44,9 @@
     "planning_area_count": 26,
     "planning_area_overlap_cells": 0,
     "unassigned_study_cells": 0,
-    "planning_area_sums_reconcile": true
+    "planning_area_sums_reconcile": true,
+    "zero_source_support_cells": 2051,
+    "positive_source_support_without_count_result_cells": 2
   },
   "deliverables": {
     "aligned_population_raster": true,
@@ -64,24 +66,24 @@
   "publication_status": "review_required",
   "workflow": {
     "path": ".github/workflows/phase4-prompt7-population-processing.yml",
-    "run_id": 53178425166,
+    "run_id": 53179369036,
     "result": "success",
-    "focused_tests": "3 passed",
-    "url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53178425166"
+    "focused_tests": "4 passed",
+    "url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53179369036"
   },
   "artifact": {
-    "id": 18415609878,
+    "id": 18417936666,
     "name": "phase4-prompt7-worldpop-aligned-products",
-    "size_bytes": 27442828,
-    "sha256": "6094bbdce548f7f8cfb34fa78385e6430473e72ff8b4962096febbd21923f33c",
-    "expires": "2027-04-01T18:10:36Z",
+    "size_bytes": 27443413,
+    "sha256": "7772edbb0289166ad3093e915ea96e3b2f0ecc17b21700be8c93d8ed76033e59",
+    "expires": "2027-04-01T18:18:06Z",
     "independently_downloaded_and_verified": true
   },
   "output_checksums": {
     "worldpop_2024_planning_area_population.csv": "ba330245891fee073798dd377cdfbb1a171d2428c35553e490c9770a84d9c0eb",
     "worldpop_2024_population_count_100m_epsg32736.tif": "e342c199164e7c84a6b2f7245863904def2dbd3f9f822ec29cfbfbd96fc044fa",
-    "worldpop_2024_valid_mask_100m_epsg32736.tif": "d4f5c992d8e079ec720e3b909f2f1d17c7166ad5a51d2ed2be15e80fcbc1c87d",
-    "worldpop_2024_valid_source_fraction_100m_epsg32736.tif": "27180d72c51436bd284a2d9cdc03393b07125201b6273b33c2f402251f9f6538"
+    "worldpop_2024_valid_mask_100m_epsg32736.tif": "ecc7292c04d7c26a9e3f4f285dd19df02278ec1e25ee34b5f104acda739bb75b",
+    "worldpop_2024_valid_source_fraction_100m_epsg32736.tif": "a5910d2865130958b12ca51224fd949ed8e700cb894db4ccb7e67a6a06f84ddb"
   },
   "merge_or_deployment_performed": false
 }
