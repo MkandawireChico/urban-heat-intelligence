@@ -4,7 +4,7 @@ import numpy as np
 import rasterio
 from rasterio.transform import from_origin
 
-from scripts.build_phase4_prompt7_population_products import remap_population_counts
+from scripts.build_phase4_prompt7_population_products import encode_support_layers, remap_population_counts
 
 
 def test_population_count_sum_is_conserved_on_aligned_coarsening():
@@ -48,3 +48,12 @@ def test_fully_missing_source_support_stays_empty():
     )
     assert population[0, 0] == -9999.0
     assert support[0, 0] == 0.0
+
+
+
+def test_support_layers_distinguish_missing_cells_from_outside_area():
+    study = np.array([[True, True], [True, False]], dtype=bool)
+    fraction = np.array([[1.0, 0.0], [0.45, 0.0]], dtype=np.float32)
+    support_fraction, support_mask = encode_support_layers(study, fraction)
+    assert support_fraction.tolist() == [[1.0, 0.0], [0.45, -1.0]]
+    assert support_mask.tolist() == [[1, 0], [1, 255]]
