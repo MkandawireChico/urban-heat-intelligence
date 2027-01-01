@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Review remaining Blantyre urban-heat evidence gaps and probe justified source candidates."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+UA = "UrbanHeatIntelligence/1.0 (Phase 3 evidence-gap review)"
+TIMEOUT = 35
+AOI_BBOX = "34.80,-16.00,35.20,-15.50"
+
+GAPS = [
+    {
+        "domain": "Population distribution",
+        "current_evidence": "WorldPop 2024 constrained population counts, 100 m; national source verified in Prompt 1.",
+        "gap": "Local age, health, income, disability and household-level vulnerability are not represented.",
+        "candidate": "NSO census small-area tables or validated local administrative statistics.",
+        "decision": "Do not infer social vulnerability from population counts. Require public, documented geography, date, definitions and disclosure-safe licence.",
+        "priority": "high",
+        "status": "unfilled; data access and privacy review required",
+    },
+    {
+        "domain": "Land cover and vegetation",
+        "current_evidence": "WorldCover 2021 classes; Sentinel-2 NDVI for two high-coverage 2025 dates; OSM natural/leisure/landuse features.",
+        "gap": "No direct canopy height, shade, street-tree inventory or current tree-cover reference.",
+        "candidate": "Local tree inventory or independently validated canopy-height/tree-cover product.",
+        "decision": "Do not treat NDVI, WorldCover tree class or OSM tags as measured shade or canopy height. Avoid duplicating existing vegetation proxies without a distinct use.",
+        "priority": "medium",
+        "status": "unfilled; no sufficiently validated city-wide candidate accepted",
+    },
+    {
+        "domain": "Urban form and building morphology",
+        "current_evidence": "OSM building footprints and roads; WorldCover built-up class.",
+        "gap": "Building height, floor count, roof material, street-canyon geometry and footprint completeness are unknown.",
+        "candidate": "Validated building-height or building-morphology dataset; local building inventory if licensed.",
+        "decision": "OSM footprints do not establish complete building coverage or building heights. GHSL built-up surface is a coarse built-up proxy, not a substitute for building-level morphology.",
+        "priority": "high",
+        "status": "unfilled; no local height source verified",
+    },
+    {
+        "domain": "Terrain and elevation",
+        "current_evidence": "No accepted elevation raster or terrain derivatives in the source inventory.",
+        "gap": "Elevation, slope and aspect are absent. These support terrain context and drainage/topographic interpretation.",
+        "candidate": "Copernicus DEM GLO-30 Public, with GLO-90 as fallback if 30 m Malawi tile is unavailable.",
+        "decision": "Justified distinct source gap. GLO-30 is a DSM, not bare-earth terrain; inspect exact tile availability, quality layers, vertical datum and edge coverage before accepting. Do not use coloured relief products as elevation data.",
+        "priority": "medium",
+        "status": "candidate; exact Blantyre tile availability must be confirmed",
+    },
+    {
+        "domain": "Meteorological background",
+        "current_evidence": "ERA5-Land catalogue and methodology reviewed in Prompt 8; no Blantyre values downloaded.",
+        "gap": "No local station-validated time series or local observations.",
+        "candidate": "ERA5-Land monthly means for regional context; Malawi Department of Climate Change and Meteorological Services station observations if obtainable with provenance and permission.",
+        "decision": "ERA5-Land remains a coarse regional candidate. It does not resolve neighbourhood conditions. Station data require station metadata, completeness, units, quality flags and reuse terms.",
+        "priority": "high",
+        "status": "candidate only; no new source accepted",
+    },
+    {
+        "domain": "Thermal observations",
+        "current_evidence": "Landsat 8/9 L2 surface temperature has extremely sparse QA-valid Blantyre coverage; Prompt 2 found 2.846% union coverage for path/row 167/071 across 278 scenes and zero pixels valid across all scenes.",
+        "gap": "No defensible city-wide, temporally consistent LST surface.",
+        "candidate": "NASA ECOSTRESS tiled L2 LST&E V003, 70 m, as opportunistic supplementary snapshots.",
+        "decision": "A distinct thermal source is justified for investigation. ISS sampling, cloud/QC masks, historical data gaps and variable overpass times prevent assuming regular coverage. Inspect actual CMR granules and per-scene AOI coverage before any acquisition or city-wide claim.",
+        "priority": "high",
+        "status": "candidate; actual granule coverage probe required",
+    },
+    {
+        "domain": "Health and heat vulnerability",
+        "current_evidence": "Population counts and healthcare OSM features only.",
+        "gap": "No validated heat-health outcomes, age-specific population, clinical risk or household exposure.",
+        "candidate": "Public, aggregated health or census indicators with documented definitions and governance.",
+        "decision": "Do not construct clinical risk or social vulnerability scores from proxies. Require ethical, legal, spatial and temporal suitability review.",
+        "priority": "high",
+        "status": "unfilled; no approved dataset",
+    },
+]
+
+PROBES = [
+    {"name": "Copernicus DEM product and licensing", "url": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM"},
+    {"name": "Copernicus DEM public AWS registry", "url": "https://registry.opendata.aws/copernicus-dem/"},
+    {"name": "Copernicus DEM 30 m public bucket readme", "url": "https://copernicus-dem-30m.s3.amazonaws.com/readme.html"},
+    {"name": "Copernicus DEM 30 m STAC root", "url": "https://copernicus-dem-30m-stac.s3.amazonaws.com/"},
+    {"name": "NASA ECOSTRESS tiled LST&E V003 catalogue", "url": "https://data.nasa.gov/dataset/ecostress-tiled-land-surface-temperature-and-emissivity-instantaneous-l2-global-70-m-v003"},
+    {"name": "NASA CMR ECOSTRESS Blantyre granule search", "url": "https://cmr.earthdata.nasa.gov/search/granules.json?" + urllib.parse.urlencode({"short_name": "ECO_L2T_LSTE", "version": "003", "bounding_box": AOI_BBOX, "page_size": "200", "sort_key": "-start_date"})},
+]
+
+def probe(item: dict[str, str]) -> dict[str, Any]:
+    started = time.monotonic()
+    request = urllib.request.Request(item["url"], headers={"User-Agent": UA, "Accept": "application/json, text/html, */*"})
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            body = response.read(5_000_001)
+            decoded = body.decode("utf-8", errors="replace")
+            result: dict[str, Any] = {
+                **item,
+                "http_status": response.status,
+                "final_url": response.geturl(),
+                "content_type": response.headers.get("Content-Type"),
+                "bytes_read": len(body),
+                "sha256": hashlib.sha256(body).hexdigest(),
+                "truncated": len(body) > 5_000_000,
+                "elapsed_seconds": round(time.monotonic() - started, 3),
+                "error": None,
+            }
+            if "cmr.earthdata.nasa.gov" in item["url"]:
+                try:
+                    payload = json.loads(decoded)
+                    entries = payload.get("feed", {}).get("entry", [])
+                    result["granule_count_returned"] = len(entries)
+                    result["granule_samples"] = [
+                        {
+                            "id": entry.get("id"),
+                            "title": entry.get("title"),
+                            "time_start": entry.get("time_start"),
+                            "time_end": entry.get("time_end"),
+                            "granule_size": entry.get("granule_size"),
+                            "links": [
+                                link.get("href") for link in entry.get("links", [])
+                                if link.get("rel", "").endswith("/data#")
+                            ][:3],
+                        }
+                        for entry in entries[:20]
+                    ]
+                    result["hits"] = payload.get("feed", {}).get("hits")
+                    result["cmr_parse_error"] = None
+                except (json.JSONDecodeError, AttributeError, TypeError) as exc:
+                    result["granule_count_returned"] = None
+                    result["granule_samples"] = []
+                    result["hits"] = None
+                    result["cmr_parse_error"] = f"{type(exc).__name__}: {exc}"
+            else:
+                lower = decoded.lower()
+                result["copernicus_dem_mention"] = "copernicus dem" in lower or "copernicus_dem" in lower
+                result["global_coverage_mention"] = "global" in lower or "worldwide" in lower
+                result["dsm_mention"] = "digital surface model" in lower or "dsm" in lower
+                result["ecostress_mention"] = "ecostress" in lower
+                result["v003_mention"] = "v003" in lower or "version 3" in lower
+            return result
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return {
+            **item, "http_status": None, "final_url": None, "content_type": None,
+            "bytes_read": 0, "sha256": None, "truncated": False,
+            "elapsed_seconds": round(time.monotonic() - started, 3),
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+def build_report() -> dict[str, Any]:
+    results = [probe(item) for item in PROBES]
+    cmr = next((item for item in results if "cmr.earthdata.nasa.gov" in item["url"]), {})
+    dem_registry = next((item for item in results if "registry.opendata.aws" in item["url"]), {})
+    return {
+        "schema_version": "1.0.0",
+        "record_type": "phase3_prompt9_evidence_gap_review",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "study_area": "Blantyre City, Malawi",
+        "baseline_commit": "83a69c96e394aa1fd1f85d838e518294f5304c2a",
+        "evidence_gap_matrix": GAPS,
+        "candidate_evaluations": {
+            "copernicus_dem_glo30": {
+                "provider": "Copernicus / DLR / Airbus; public AWS distribution via Sinergise",
+                "product": "Copernicus DEM GLO-30 Public",
+                "doi": "10.5270/ESA-c5d3d65",
+                "resolution": "1 arc-second, approximately 30 m",
+                "coverage": "Global only for tiles released in the public GLO-30 subset; verify Malawi tile presence.",
+                "format": "Cloud Optimized GeoTIFF",
+                "licence": "Free public use under the Copernicus DEM GLO-30 Public licence; preserve required attribution and conditions.",
+                "aws_bucket": "s3://copernicus-dem-30m",
+                "blantyre_tile_query": "Copernicus DSM tile around 15.8 S, 35.0 E; exact product tile and availability must be confirmed from STAC/tile index.",
+                "known_semantics": "Digital Surface Model including buildings and vegetation, not bare-earth DTM.",
+                "probe_status": dem_registry.get("http_status"),
+                "accepted": False,
+                "reason": "Terrain is a distinct gap, but the exact Malawi tile, source layer, coverage and quality have not yet been verified.",
+            },
+            "ecostress_l2t_lste_v003": {
+                "provider": "NASA / JPL ECOSTRESS; LP DAAC distribution",
+                "product": "ECO_L2T_LSTE Version 3",
+                "doi": "10.5067/ECOSTRESS/ECO_L2T_LSTE.003",
+                "resolution": "70 m; tiled MGRS COGs",
+                "coverage": "Mission latitude range includes Malawi; actual Blantyre granules depend on orbital sampling and cloud/QC.",
+                "licence": "NASA government work; catalogue identifies USA.gov government-works terms.",
+                "cmr_query_bbox": AOI_BBOX,
+                "cmr_http_status": cmr.get("http_status"),
+                "cmr_granules_returned": cmr.get("granule_count_returned"),
+                "cmr_total_hits": cmr.get("hits"),
+                "granule_samples": cmr.get("granule_samples", []),
+                "known_semantics": "Instantaneous LST and emissivity; not air temperature or personal exposure. Cloud and quality flags must be applied.",
+                "accepted": False,
+                "reason": "Catalogue and granule search do not replace AOI pixel-level QA, temporal representativeness and coverage assessment.",
+            },
+        },
+        "overall_decision": {
+            "new_sources_accepted": [],
+            "new_source_bytes_acquired": False,
+            "terrain_candidate_retained": True,
+            "ecostress_candidate_retained": True,
+            "existing_sources_replaced": [],
+            "citywide_landsat_lst_authorised": False,
+            "neighbourhood_air_temperature_or_clinical_risk_authorised": False,
+            "next_required_work": [
+                "Confirm Copernicus DEM GLO-30 Malawi tile availability; if unavailable, assess GLO-90 and NASADEM/SRTM alternatives before selection.",
+                "For ECOSTRESS, inspect all matching granules, download only justified Blantyre tiles, apply QC/cloud/obstruction masks, calculate valid coverage within the city boundary and compare observation times.",
+                "Seek official local station metadata and permitted observations before any local meteorological calibration.",
+                "Keep age, health, income and household vulnerability claims out of the analysis until suitable public and governed data are available.",
+            ],
+        },
+        "probes": results,
+        "limitations": [
+            "A catalogue hit is not evidence of valid AOI pixel coverage.",
+            "No DEM or ECOSTRESS raster was downloaded in this review.",
+            "No terrain derivatives, thermal statistics, station comparison or vulnerability model were produced.",
+            "The NASA CMR bounding box is a discovery filter and includes area outside the city polygon; every granule still requires exact AOI intersection and pixel QA.",
+            "The Copernicus GLO-30 public collection has incomplete global tile release; global product naming does not guarantee Malawi availability.",
+        ],
+    }
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    report = build_report()
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "record_type": report["record_type"],
+        "probes": [{"name": p["name"], "http_status": p["http_status"], "error": p["error"]} for p in report["probes"]],
+        "ecostress_granules_returned": report["candidate_evaluations"]["ecostress_l2t_lste_v003"]["cmr_granules_returned"],
+        "new_sources_accepted": report["overall_decision"]["new_sources_accepted"],
+        "output": str(args.output),
+    }, indent=2))
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
