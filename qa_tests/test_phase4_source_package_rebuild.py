@@ -52,10 +52,12 @@ def test_rejects_unsafe_package_paths(tmp_path: Path) -> None:
     (tmp_path / "source_package_manifest.json").write_text(json.dumps({
         "record_type": "blantyre_phase3_source_package_manifest",
         "file_count": 53,
-        "files": [{"path": "../escape", "sha256": "0" * 64, "bytes": 1}],
+        "files": [{"path": "../escape", "sha256": "0" * 64, "bytes": 1}] + [
+            {"path": f"placeholder_{i}", "sha256": "0" * 64, "bytes": 0} for i in range(52)
+        ],
         "boundary": {"sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73"},
         "openstreetmap_verification": {"osm_base_timestamp": "2027-01-01T05:41:48Z", "feature_count": 198547},
     }))
     (tmp_path / "SHA256SUMS.txt").write_text("")
-    with pytest.raises(ValueError, match="53-file"):
+    with pytest.raises(ValueError, match="Unsafe path"):
         verify_package_manifest(tmp_path)
