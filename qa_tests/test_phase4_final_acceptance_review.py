@@ -65,3 +65,9 @@ def test_thermal_publication_hold_cannot_be_removed():
     report = load_report()
     report["overall_decision"]["thermal_publication_hold"] = False
     assert any("publication hold" in error for error in validate_review(report))
+
+
+def test_ndvi_exact_aoi_coverage_replaces_rectangular_window_denominator():
+    report = load_report()
+    report["sentinel2_ndvi"]["exact_aoi_coverage"]["union_valid_pixels"] = 100
+    assert any("exact AOI union support" in error for error in validate_review(report))
