@@ -1,0 +1,113 @@
+name: Phase 4 Prompt 9 - refresh OSM area indicators from archived snapshot
+
+on:
+  push:
+    branches:
+      - phase4/prompt9-osm-refresh
+    paths:
+      - ".github/workflows/phase4-prompt9-osm-refresh.yml"
+      - "scripts/compile_blantyre_osm_area_indicators.py"
+      - "src/heatadapt/osm_area_indicators.py"
+      - "scripts/verify_phase4_prompt9_osm_refresh.py"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  refresh-osm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install geospatial dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[geo]"
+      - name: Download the immutable Phase 3 source-package artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 53095662865 \
+            --repo MkandawireChico/urban-heat-intelligence \
+            --name phase3-prompt10-blantyre-source-package \
+            --dir "${RUNNER_TEMP}/phase3-source-artifact"
+          PACKAGE="$(find "${RUNNER_TEMP}/phase3-source-artifact" -maxdepth 2 -type f -name 'phase3_blantyre_source_package.zip' -print -quit)"
+          test -n "$PACKAGE"
+          echo "PACKAGE=$PACKAGE" >> "$GITHUB_ENV"
+          echo "238b28fd82b78b377899224ad252c6e29feefe638f557033bf9accd74927324c  $PACKAGE" | sha256sum --check
+      - name: Extract only the archived OSM source and metadata
+        run: |
+          mkdir -p artifacts/osm
+          OSM_PATH="$(unzip -Z1 "$PACKAGE" | grep -E '(^|/)blantyre_osm_context.geojson$' | head -n 1)"
+          META_PATH="$(unzip -Z1 "$PACKAGE" | grep -E '(^|/)blantyre_osm_context.geojson.json$' | head -n 1)"
+          OSM_GZ_PATH="$(unzip -Z1 "$PACKAGE" | grep -E '(^|/)blantyre_osm_context.geojson.gz$' | head -n 1)"
+          if [ -n "$OSM_PATH" ]; then
+            unzip -p "$PACKAGE" "$OSM_PATH" > artifacts/osm/blantyre_osm_context.geojson
+          elif [ -n "$OSM_GZ_PATH" ]; then
+            unzip -p "$PACKAGE" "$OSM_GZ_PATH" | gzip -dc > artifacts/osm/blantyre_osm_context.geojson
+          else
+            echo "No archived Blantyre OSM GeoJSON payload found" >&2
+            unzip -Z1 "$PACKAGE" | grep -i osm | head -n 80 >&2
+            exit 1
+          fi
+          test -n "$META_PATH"
+          unzip -p "$PACKAGE" "$META_PATH" > artifacts/osm/blantyre_osm_context.geojson.json
+          echo "OSM payload source path: ${OSM_PATH:-$OSM_GZ_PATH}"
+          echo "OSM metadata source path: $META_PATH"
+      - name: Verify the 1 January snapshot and frozen boundary lineage
+        run: |
+          python scripts/verify_phase4_prompt9_osm_refresh.py \
+            --osm artifacts/osm/blantyre_osm_context.geojson \
+            --metadata artifacts/osm/blantyre_osm_context.geojson.json \
+            --boundary data/boundaries/processed/blantyre_city_2018.geojson \
+            --output artifacts/osm/osm_snapshot_verification.json
+      - name: Rebuild all 26 planning-area OSM indicators
+        run: |
+          python scripts/compile_blantyre_osm_area_indicators.py \
+            --osm-geojson artifacts/osm/blantyre_osm_context.geojson \
+            --osm-metadata artifacts/osm/blantyre_osm_context.geojson.json \
+            --planning-areas data/boundaries/processed/blantyre_wards_2018.geojson \
+            --planning-areas-metadata data/boundaries/processed/blantyre_wards_2018.geojson.json \
+            --osm-study-boundary data/boundaries/processed/blantyre_city_2018.geojson \
+            --id-field ID_ \
+            --json-output artifacts/osm/blantyre_osm_area_indicators.json \
+            --csv-output artifacts/osm/blantyre_osm_area_indicators.csv
+      - name: Cross-check output timestamp, count, IDs and checksums
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("artifacts/osm")
+          source = json.loads((root / "blantyre_osm_context.geojson.json").read_text())
+          report = json.loads((root / "blantyre_osm_area_indicators.json").read_text())
+          qa = json.loads((root / "osm_snapshot_verification.json").read_text())
+          assert source["source"]["osm_base_timestamp"] == "2027-01-01T05:41:48Z"
+          assert int(source["results"]["features_written"]) == 198547
+          assert report["area_count"] == 26 and len(report["records"]) == 26
+          assert report["provenance"]["osm_base_timestamp"] == "2027-01-01T05:41:48Z"
+          assert qa["status"] == "passed"
+          ids = [str(row["ID_"]) for row in report["records"]]
+          assert len(set(ids)) == 26
+          checksums = {}
+          for name in ("blantyre_osm_context.geojson", "blantyre_osm_context.geojson.json",
+                       "osm_snapshot_verification.json", "blantyre_osm_area_indicators.json",
+                       "blantyre_osm_area_indicators.csv"):
+              checksums[name] = hashlib.sha256((root / name).read_bytes()).hexdigest()
+          (root / "output_checksums.json").write_text(json.dumps(checksums, indent=2, sort_keys=True) + "\n")
+          print(json.dumps({"timestamp": report["provenance"]["osm_base_timestamp"],
+                            "feature_count": source["results"]["features_written"],
+                            "planning_areas": report["area_count"],
+                            "checksums": checksums}, indent=2))
+          PY
+      - name: Upload refreshed OSM source, summaries and QA
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-prompt9-osm-refresh
+          path: artifacts/osm/
+          if-no-files-found: error
+          retention-days: 90
