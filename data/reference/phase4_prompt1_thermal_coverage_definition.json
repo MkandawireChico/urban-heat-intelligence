@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0.0",
   "record_type": "phase4_prompt1_thermal_coverage_definition",
-  "status": "pending_corrected_southern_hemisphere_grid_rebuild",
+  "status": "denominator_reproduced_epsg32736",
   "study_area": "Blantyre City, Malawi",
-  "expected_study_area_cells": 262667,
+  "expected_study_area_cells": 262633,
   "alternative_previously_reported_cell_count": 262646,
   "grid": {
     "crs": "EPSG:32736",
@@ -27,11 +27,15 @@
     "threshold_type": "project-defined screening requirement, not a published scientific standard"
   },
   "baseline_reconciliation": {
-    "phase3_prompt2_baseline_union_fraction": 0.001378170839884721,
-    "implied_valid_union_cells_for_262646": 362,
-    "implied_valid_union_cells_for_262667": 362,
-    "fraction_discriminates_candidates": false,
-    "resolution_method": "rebuild rasterized pixel-centre study mask in EPSG:32736"
+    "legacy_grid_crs": "EPSG:32636",
+    "legacy_grid_denominator": 262667,
+    "legacy_union_coverage_fraction": 0.001378170839884721,
+    "legacy_implied_union_valid_cells": 362,
+    "corrected_grid_crs": "EPSG:32736",
+    "corrected_grid_denominator": 262633,
+    "corrected_grid_union_valid_cells": "not yet recomputed; source masks must be reprojected to corrected grid",
+    "historical_262646_status": "superseded; lineage not independently verified",
+    "historical_262667_status": "superseded; generated on EPSG:32636 diagnostic grid"
   },
   "separate_diagnostics": [
     "common-scene intersection",
@@ -46,8 +50,11 @@
     "26 planning areas remain separate from 23 NSO census wards; no crosswalk is approved."
   ],
   "candidate_study_area_cells": [
+    262633
+  ],
+  "denominator_resolution": "reproduced_from_dissolved_world_bank_26_polygon_boundary_in_epsg32736",
+  "historical_superseded_study_area_cell_counts": [
     262646,
     262667
-  ],
-  "denominator_resolution": "pending"
+  ]
 }
