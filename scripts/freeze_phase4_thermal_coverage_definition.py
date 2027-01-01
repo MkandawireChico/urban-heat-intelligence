@@ -101,6 +101,7 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
         "study_area_cells": denominator,
         "candidate_study_area_cells": list(CANDIDATE_STUDY_CELLS),
         "historical_superseded_study_area_cell_counts": list(HISTORICAL_STUDY_CELL_COUNTS),
+        "historical_superseded_study_area_cell_counts": list(HISTORICAL_STUDY_CELL_COUNTS),
         "matched_candidate_study_area_cells": matched_candidate,
         "grid_template": {
             "file": grid_path.name,
