@@ -11,14 +11,17 @@ on:
       - "qa_tests/test_phase4_final_acceptance_review.py"
       - "scripts/build_phase4_prompt3_pixel_qa_selection.py"
       - "qa_tests/test_phase4_prompt3_pixel_qa.py"
+      - "scripts/refresh_phase4_prompt9_worldpop_lineage.py"
+      - "qa_tests/test_phase4_prompt9_worldpop_lineage_refresh.py"
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   acceptance-review:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,11 +30,42 @@ jobs:
           cache: pip
       - name: Install project and geospatial dependencies
         run: python -m pip install -e ".[geo,dev]"
+      - name: Download verified Prompt 10 source rebuild artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh run download 53194646915
+          --repo ${{ github.repository }}
+          --name phase4-prompt10-rebuilt-available-source-products
+          --dir artifacts/source_rebuild
+      - name: Download prior Prompt 9 cross-indicator artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh run download 53190250992
+          --repo ${{ github.repository }}
+          --name phase4-prompt9-spatial-cross-indicator-qa
+          --dir artifacts/prompt9
+      - name: Refresh Prompt 9 population lineage
+        run: >-
+          python scripts/refresh_phase4_prompt9_worldpop_lineage.py
+          --source-root artifacts/source_rebuild
+          --prompt9-root artifacts/prompt9
+          --output-root artifacts/refreshed_prompt9
       - name: Validate final acceptance register
         run: python scripts/validate_phase4_final_acceptance_review.py
-      - name: Run acceptance and Landsat selection tests
+      - name: Run acceptance, Landsat and lineage refresh tests
         run: >-
           python -m pytest
           qa_tests/test_phase4_final_acceptance_review.py
           qa_tests/test_phase4_prompt3_pixel_qa.py
+          qa_tests/test_phase4_prompt9_worldpop_lineage_refresh.py
           -q
+
+      - name: Upload refreshed cross-indicator evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-final-acceptance-refreshed-cross-indicator
+          path: artifacts/refreshed_prompt9/
+          if-no-files-found: error
+          retention-days: 90
