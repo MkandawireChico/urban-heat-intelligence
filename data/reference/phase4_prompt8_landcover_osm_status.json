@@ -1,7 +1,7 @@
 {
   "record_type": "phase4_prompt8_landcover_osm_status",
   "schema_version": "1.0.0",
-  "status": "pending_execution",
+  "status": "review_required_local_landcover_accuracy_and_osm_completeness_not_established",
   "branch": "phase4/prompt-8-land-cover-osm",
   "workflow": ".github/workflows/phase4-prompt8-landcover-osm.yml",
   "planning_area_count": 26,
@@ -11,7 +11,23 @@
     "resolution_m": 10,
     "doi": "10.5281/zenodo.7254221",
     "licence": "CC BY 4.0",
-    "local_accuracy_status": "not_available_no_local_reference_sample_or_confusion_matrix"
+    "local_accuracy_status": "not_available_no_local_reference_sample_or_confusion_matrix",
+    "classified_area_km2": 236.2887219739099,
+    "valid_classified_pixel_count": 2869795,
+    "valid_coverage_min": 1,
+    "valid_coverage_max": 1,
+    "unsupported_class_pixel_count": 0,
+    "raster_sha256": "d37bdf08954effa6e33d3b9baca26e90fa5aae84d1583cef75f035a7b81cd506",
+    "tile_sha256": "10c42fbe66adeed913f2649ad0414e1f70382df46df616c5b7f89b98e5bca819",
+    "class_area_shares": {
+      "built_up": 0.29405251498050516,
+      "tree_cover": 0.2718400878671531,
+      "cropland": 0.2327442780379085,
+      "grassland": 0.10043446813948674,
+      "shrubland": 0.09668190636268073,
+      "bare_or_sparse_vegetation": 0.003291871863856494,
+      "permanent_water_bodies": 0.0009548727484089831
+    }
   },
   "openstreetmap": {
     "provider": "OpenStreetMap contributors",
@@ -25,7 +41,23 @@
     "uncompressed_payload_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
     "compressed_payload_sha256": "dcde81000c030a06bb4a8e68a7c1ab28091e4f7dc26283b3827e3f297a1515cd",
     "feature_count": 198545,
-    "live_refresh_status": "rate_limited_http_429_reused_checksum_pinned_snapshot"
+    "live_refresh_status": "rate_limited_http_429_reused_checksum_pinned_snapshot",
+    "planning_area_records": 26,
+    "healthcare_mapped_object_count_across_areas": 45,
+    "healthcare_count_per_area_min": 0,
+    "healthcare_count_per_area_max": 15,
+    "building_density_per_km2_min": 318.4792144637711,
+    "building_density_per_km2_max": 1974.9176666709131,
+    "road_length_density_km_per_km2_min": 5.213005547582738,
+    "road_length_density_km_per_km2_max": 14.947579152410531,
+    "amenity_object_count_across_areas": 236,
+    "geometry_qa": {
+      "duplicate_osm_references": 0,
+      "invalid_identity_count": 0,
+      "empty_geometry_count": 0,
+      "invalid_geometry_count": 0,
+      "outside_boundary_count": 0
+    }
   },
   "governance": {
     "planning_areas_are_provisional": true,
@@ -33,9 +65,9 @@
     "thermal_publication_hold_blocks_this_workflow": false,
     "merge_or_deployment_performed": false
   },
-  "workflow_run_id": null,
-  "artifact_id": null,
-  "artifact_sha256": null,
+  "workflow_run_id": 53182755676,
+  "artifact_id": 18418388336,
+  "artifact_sha256": "1d8a917882361af882c736e276f8015da2c62a935b046c69e2a728b612de5acc",
   "limitations": [
     "WorldCover 2021 is a modelled classification, not measured ground truth or a current survey.",
     "No local Blantyre reference sample, confusion matrix or field validation is available.",
@@ -44,5 +76,19 @@
     "ODbL attribution and share-alike obligations apply.",
     "The 26 planning areas are not the separate 23 NSO 2018 wards.",
     "No heat exposure, health risk or intervention suitability inference is authorised by these outputs."
-  ]
+  ],
+  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53182755676",
+  "qa_tests_passed": 16,
+  "qa_test_warnings": 2,
+  "artifact_name": "phase4-prompt8-landcover-osm-products",
+  "artifact_size_bytes": 202602820,
+  "artifact_expires_at": "2027-04-01T18:45:40Z",
+  "outputs": {
+    "validation_report_sha256": "c1cc23a3b6e2ca64e7bdff3473efda546bbdf3f6a652e2152f59154fbdc706dd",
+    "worldcover_class_area_totals_csv_sha256": "8f3403c8beb32290af9ae5984ec6771e60485df9519f7d2f3a8955201947c546",
+    "worldcover_planning_area_class_summary_csv_sha256": "a28fa572ad0da2667869c5d6fe3be48b841ebed6a71bc9a3c7565e9ef2b26ae5",
+    "osm_planning_area_summary_sha256": "b5cafd8df8131610bdb4f2b9cb58803f5399fe6e3b8326be03e3d780e961b06a",
+    "osm_planning_area_csv_sha256": "e01887b3c72c2e7403e5ca588016600e3708ea43ddc567f0337aeab88b02b968",
+    "osm_snapshot_verification_sha256": "0f87c23d38009c229469cd86b1a09afa995f37d1f744c6bacdbc7904522fa9bb"
+  }
 }
