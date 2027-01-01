@@ -72,7 +72,7 @@
     }
   },
   "sentinel2_ndvi": {
-    "status": "visual_review_completed_review_required",
+    "status": "exact_aoi_support_audited_visual_review_complete_review_required",
     "dates": [
       "2025-09-04",
       "2025-10-16"
@@ -121,12 +121,60 @@
       "observations": "City-shaped clipped footprint is visible with spatially varying greenness and scattered small NoData gaps. No large rectangular internal seam is evident at overview scale.",
       "limits": "Visual inspection is not ground validation and cannot establish canopy, shade, cooling or vegetation classification accuracy."
     },
-    "coverage_denominator_warning": "63.14% is relative to the rectangular raster window, not the exact study-boundary pixel count. Do not label it Blantyre AOI coverage. Recompute using the exact boundary mask before reporting AOI coverage.",
+    "coverage_denominator_warning": "The earlier 63.14% figure is relative to the rectangular raster window and is not Blantyre AOI coverage. Exact pixel-centre support has now been calculated against the study boundary mask; use the exact_aoi_coverage values below.",
     "seasonal_comparison_approved": false,
     "output_sha256": {
       "median_raster": "2c9261406031a5354053a103f2f5edda59a5e40d1f82da271794103ec9306fad",
       "observation_count": "cac28dbcf6aaa5beda4ba04ec7c3b170a31413f2fde6929d9aa9db6b27b8009f",
       "processing_json": "a045bfae492d21cb7dd2eea0fedc728d36cfa59fab7e7e5eaa60cd6a9c3f2536"
+    },
+    "exact_aoi_coverage": {
+      "workflow_run_id": 53197340120,
+      "workflow_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53197340120",
+      "artifact_id": 18424169930,
+      "artifact_sha256": "3832ed8824091148c9e2a6bfa85626828fba989e7a596870fba25858d64330c8",
+      "grid": {
+        "crs": "EPSG:32736",
+        "resolution_m": 10,
+        "width": 1740,
+        "height": 2151,
+        "transform": [
+          10,
+          0,
+          710370,
+          0,
+          -10,
+          8263460
+        ]
+      },
+      "study_area_pixels": 2363842,
+      "union_valid_pixels": 2363013,
+      "union_valid_fraction": 0.9996492997416917,
+      "common_valid_pixels": 2350907,
+      "common_valid_fraction": 0.9945279760660822,
+      "scene_support": [
+        {
+          "date": "2025-09-04",
+          "valid_pixels": 2351173,
+          "valid_fraction": 0.9946405047376263
+        },
+        {
+          "date": "2025-10-16",
+          "valid_pixels": 2362747,
+          "valid_fraction": 0.9995367710701477
+        }
+      ],
+      "planning_area_count": 26,
+      "planning_area_union_coverage_fraction": 1,
+      "planning_area_overlap_cells": 4,
+      "planning_areas_with_union_support_at_or_above_95_percent": 26,
+      "minimum_planning_area_union_fraction": 0.9973331815631784,
+      "planning_areas_with_common_support_at_or_above_95_percent": 25,
+      "minimum_planning_area_common_fraction": 0.9318462329647724,
+      "output_sha256": {
+        "csv": "f1852469f77758bdf985a8db09880251bde4226ccfc1bcad58aaca8ab65edea9",
+        "json": "1021089b84fe59775a637bd80120459f806028c4c3c2cf69accebf666afa5e22"
+      }
     }
   },
   "worldcover": {
@@ -296,5 +344,14 @@
     ],
     "thermal_publication_hold": true,
     "merge_or_deployment_performed": false
+  },
+  "validation": {
+    "workflow_run_id": 53197340120,
+    "workflow_result": "success",
+    "tests_passed": 19,
+    "tests_failed": 0,
+    "source_rebuild_run_id": 53194646915,
+    "prompt9_lineage_refresh_run_id": 53196810481,
+    "landsat_support_audit_run_id": 53196712777
   }
 }
