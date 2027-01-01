@@ -321,7 +321,7 @@ def build_population_products(
             "missing_cells_population_unestimated": int(missing.sum()),
             "zero_source_support_cells": int((study_mask & (target_support <= 0.0)).sum()),
             "positive_source_support_without_count_result_cells": int((study_mask & (target_support > 0.0) & ~supported).sum()),
-            "sensitivity_note": "Adjusted total equals full-support counts plus partial-cell counts divided by their valid-source fraction. This assumes uniform population density within partially supported cells. Fully missing cells are not imputed.",
+            "sensitivity_note": "Adjusted total equals full-support counts plus partial-cell counts divided by their valid-source fraction. This assumes uniform population density within partially supported cells. Cells without a remapped count are excluded, including zero-source-support cells and tiny positive-support slivers where the sum resampler produced NoData; none are imputed.",
             "planning_area_observed_support_sum": area_source_total,
         },
         "conservation_diagnostic": {
@@ -354,7 +354,7 @@ def build_population_products(
             "The 26 World Bank polygons are provisional planning areas, not confirmed legal wards.",
             "The separate 23 NSO 2018 wards have no approved crosswalk to the 26 planning areas; no NSO population join is performed.",
             "Partial-cell density scaling is sensitivity analysis only and is not an observed population count.",
-            "No population is imputed into fully missing cells.",
+            "No population is imputed into cells with zero source support or cells where the count resampler produced no result.",
             "A 100 m target grid does not imply 100 m positional or thematic accuracy.",
             "Population totals do not establish heat exposure, vulnerability, health risk or intervention suitability.",
         ],
