@@ -53,6 +53,35 @@ def load_grid(record_path: Path) -> tuple[dict[str, Any], rasterio.Affine]:
     return record, transform
 
 
+def remap_population_counts(
+    source_values: np.ndarray,
+    source_valid: np.ndarray,
+    source_transform: rasterio.Affine,
+    source_crs: rasterio.crs.CRS,
+    source_nodata: float,
+    target_shape: tuple[int, int],
+    target_transform: rasterio.Affine,
+    target_crs: rasterio.crs.CRS,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return overlap-weighted population counts and valid-source fractions."""
+    height, width = target_shape
+    population = np.full((height, width), OUTPUT_NODATA, dtype=np.float32)
+    reproject(
+        source=source_values, destination=population,
+        src_transform=source_transform, src_crs=source_crs, src_nodata=source_nodata,
+        dst_transform=target_transform, dst_crs=target_crs,
+        dst_nodata=OUTPUT_NODATA, resampling=Resampling.sum, init_dest_nodata=True,
+    )
+    support = np.zeros((height, width), dtype=np.float32)
+    reproject(
+        source=source_valid.astype(np.float32), destination=support,
+        src_transform=source_transform, src_crs=source_crs, src_nodata=None,
+        dst_transform=target_transform, dst_crs=target_crs,
+        dst_nodata=0.0, resampling=Resampling.average, init_dest_nodata=True,
+    )
+    return population, support
+
+
 def build_population_products(
     source_path: Path,
     boundary_path: Path,
@@ -78,8 +107,10 @@ def build_population_products(
     id_field = "CODE"
     if id_field not in frame.columns:
         raise ValueError("Stable planning-area CODE field is missing")
+    if frame[id_field].isna().any():
+        raise ValueError("Planning-area identifiers must be present and unique")
     ids = frame[id_field].astype(str)
-    if ids.isna().any() or ids.duplicated().any():
+    if ids.duplicated().any():
         raise ValueError("Planning-area identifiers must be present and unique")
     if frame.geometry.isna().any() or frame.geometry.is_empty.any() or not frame.geometry.is_valid.all():
         raise ValueError("Planning-area geometries must be valid and non-empty")
@@ -119,32 +150,9 @@ def build_population_products(
         if np.any(src_valid & (src_values < 0)):
             raise ValueError("WorldPop contains negative valid population counts")
 
-        target_population = np.full((height, width), OUTPUT_NODATA, dtype=np.float32)
-        reproject(
-            source=src_values,
-            destination=target_population,
-            src_transform=src.transform,
-            src_crs=src.crs,
-            src_nodata=src.nodata,
-            dst_transform=target_transform,
-            dst_crs=target_crs,
-            dst_nodata=OUTPUT_NODATA,
-            resampling=Resampling.sum,
-            init_dest_nodata=True,
-        )
-        source_valid_fraction = src_valid.astype(np.float32)
-        target_support = np.zeros((height, width), dtype=np.float32)
-        reproject(
-            source=source_valid_fraction,
-            destination=target_support,
-            src_transform=src.transform,
-            src_crs=src.crs,
-            src_nodata=None,
-            dst_transform=target_transform,
-            dst_crs=target_crs,
-            dst_nodata=0.0,
-            resampling=Resampling.average,
-            init_dest_nodata=True,
+        target_population, target_support = remap_population_counts(
+            src_values, src_valid, src.transform, src.crs, src.nodata,
+            (height, width), target_transform, target_crs,
         )
 
         # Independent source-grid centre-in-boundary total for a transparent
@@ -327,7 +335,7 @@ def build_population_products(
         ],
     }
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
-    report["output_checksums"][report_path.name] = sha256(report_path)
+    report["report_file_sha256"] = sha256(report_path)
     return report
 
 
