@@ -39,7 +39,7 @@ Review the remaining evidence gaps after Prompts 1–8. Evaluate only sources wi
 - Official product page: https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
 - AWS registry: https://registry.opendata.aws/copernicus-dem/
 
-The product is a Digital Surface Model. It includes buildings and vegetation. It is not a bare-earth Digital Terrain Model. The public GLO-30 collection has incomplete global tile release. Global coverage claims do not guarantee a public Malawi tile. The exact tile around 15.8° S, 35.0° E, source layers, vertical datum and edge coverage must be confirmed before acquisition. GLO-90 is the fallback if GLO-30 is unavailable. Do not substitute the MASDAP colour-relief layer for numerical elevation.
+The product is a Digital Surface Model. It includes buildings and vegetation. It is not a bare-earth Digital Terrain Model. The public GLO-30 collection has incomplete global tile release. Global coverage claims do not guarantee a public Malawi tile. The city bounding box spans four 1° tiles: S16/E034, S16/E035, S15/E034 and S15/E035. The workflow checks the public tile index and sends HEAD requests to all four GLO-30 and GLO-90 object paths. The exact source layers, vertical datum and edge coverage still require review before acquisition. GLO-90 is the fallback if GLO-30 is unavailable. Do not substitute the MASDAP colour-relief layer for numerical elevation.
 
 Terrain is a distinct, justified evidence gap. Elevation and slope provide physical context. They do not directly measure urban heat, shade or personal exposure.
 
@@ -64,7 +64,7 @@ ECOSTRESS is a justified thermal candidate because Landsat ST does not provide a
 
 ## Workflow and reproducibility
 
-The workflow runs `scripts/review_evidence_gaps.py`, executes unit tests and probes official Copernicus, AWS, NASA catalogue and NASA CMR endpoints. The JSON artifact records HTTP status, final URL, response size and SHA256. For the NASA CMR response, it records total hits and a limited sample of granule identifiers and metadata.
+The workflow runs `scripts/review_evidence_gaps.py`, executes unit tests and probes official Copernicus, AWS, NASA catalogue and NASA CMR endpoints. It checks the Copernicus GLO-30 tile index and HEAD status for four required GLO-30 and four fallback GLO-90 tile objects. The JSON artifact records HTTP status, final URL, response size and SHA256. For the NASA CMR response, it records total hits and a limited sample of granule identifiers and metadata.
 
 A CMR bounding-box hit is not proof of valid pixels inside the city boundary. No DEM or ECOSTRESS raster is downloaded in this prompt. No terrain derivatives, thermal statistics, local station comparison or vulnerability model is produced.
 
