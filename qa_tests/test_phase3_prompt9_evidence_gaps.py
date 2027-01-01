@@ -58,6 +58,18 @@ class EvidenceGapReviewTests(unittest.TestCase):
         self.assertIsNone(result["http_status"])
         self.assertIn("OSError", result["error"])
 
+    def test_dem_tile_manifest_covers_all_four_blantyre_tiles(self):
+        self.assertEqual(
+            {tile["name"] for tile in review.DEM_TILE_OBJECTS},
+            {"S16_E034", "S16_E035", "S15_E034", "S15_E035"},
+        )
+        self.assertEqual(len(review.DEM_TILE_OBJECTS), 4)
+
+    def test_no_source_is_accepted_without_acquisition(self):
+        report = review.build_report(include_probes=False)
+        self.assertEqual(report["overall_decision"]["new_sources_accepted"], [])
+        self.assertFalse(report["overall_decision"]["new_source_bytes_acquired"])
+
     def test_no_false_citywide_thermal_or_clinical_claim(self):
         report = review.build_report(include_probes=False)
         decision = report["overall_decision"]
