@@ -27,6 +27,19 @@
       "shrubland": 0.09668190636268073,
       "bare_or_sparse_vegetation": 0.003291871863856494,
       "permanent_water_bodies": 0.0009548727484089831
+    },
+    "review": {
+      "status": "review_required_local_accuracy_not_assessed",
+      "source_rebuild_workflow_run_id": 53194646915,
+      "source_rebuild_artifact_id": 18423362645,
+      "source_rebuild_artifact_sha256": "51ad6d45a1e3a23a940e28f405dbf9155f689f4b9132d53a86c1eef64c9109a3",
+      "classified_pixels": 2869795,
+      "classified_area_km2": 236.288722,
+      "planning_area_count": 26,
+      "unsupported_class_pixels": 0,
+      "local_reference_sample_available": false,
+      "confusion_matrix_available": false,
+      "interpretation": "Coverage and class-code reconciliation pass. Local thematic accuracy remains unassessed without an independent reference sample and confusion matrix."
     }
   },
   "openstreetmap": {
@@ -36,12 +49,12 @@
     "attribution": "© OpenStreetMap contributors",
     "relations_included": false,
     "completeness_status": "unknown_volunteered_geographic_information",
-    "snapshot_base_timestamp": "2026-12-26T06:32:34Z",
-    "retrieved_at_utc": "2026-12-26T06:38:15.397752+00:00",
-    "uncompressed_payload_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
+    "snapshot_base_timestamp": "2027-01-01T05:41:48Z",
+    "retrieved_at_utc": "2027-01-01T05:45:33.818229+00:00",
+    "uncompressed_payload_sha256": "a14258c827212d6a4fc75a09716d953e6f659473171ece26dc1c8e4cabe1d8e7",
     "compressed_payload_sha256": "dcde81000c030a06bb4a8e68a7c1ab28091e4f7dc26283b3827e3f297a1515cd",
-    "feature_count": 198545,
-    "live_refresh_status": "rate_limited_http_429_reused_checksum_pinned_snapshot",
+    "feature_count": 198547,
+    "live_refresh_status": "verified_checksum_pinned_2027_01_01_snapshot_reprocessed_from_raw_geojson",
     "planning_area_records": 26,
     "healthcare_mapped_object_count_across_areas": 45,
     "healthcare_count_per_area_min": 0,
@@ -57,6 +70,25 @@
       "empty_geometry_count": 0,
       "invalid_geometry_count": 0,
       "outside_boundary_count": 0
+    },
+    "previous_snapshot": {
+      "base_timestamp": "2026-12-26T06:32:34Z",
+      "feature_count": 198545,
+      "payload_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5"
+    },
+    "source_rebuild_workflow_run_id": 53194646915,
+    "source_rebuild_artifact_id": 18423362645,
+    "source_rebuild_artifact_sha256": "51ad6d45a1e3a23a940e28f405dbf9155f689f4b9132d53a86c1eef64c9109a3",
+    "healthcare_count_per_area_zero": 15,
+    "completeness_review": {
+      "status": "review_required_completeness_unknown",
+      "relations_included": false,
+      "independent_authoritative_inventory_available": false,
+      "mapped_healthcare_objects_total": 45,
+      "planning_areas_with_zero_mapped_healthcare_objects": 15,
+      "mapped_amenity_objects_total": 236,
+      "planning_areas_with_zero_mapped_amenity_objects": 1,
+      "interpretation": "Geometry and internal consistency checks pass. Completeness cannot be estimated without independent authoritative inventory. Zero mapped objects do not establish absence on the ground."
     }
   },
   "governance": {
