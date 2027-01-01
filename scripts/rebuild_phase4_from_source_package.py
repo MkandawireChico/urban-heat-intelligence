@@ -21,6 +21,7 @@ from heatadapt.worldcover_processing import clip_worldcover_mosaic, compile_worl
 
 
 EXPECTED_BOUNDARY_SHA256 = "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73"
+EXPECTED_PLANNING_AREAS_SHA256 = "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291"
 EXPECTED_WORLDPOP_SHA256 = "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88"
 EXPECTED_WORLDCOVER_SHA256 = "10c42fbe66adeed913f2649ad0414e1f70382df46df616c5b7f89b98e5bca819"
 EXPECTED_OSM_TIMESTAMP = "2027-01-01T05:41:48Z"
@@ -87,14 +88,17 @@ def verify_package_manifest(package_root: Path, *, expected_file_count: int = 53
 def run_rebuild(repo_root: Path, package_root: Path, ndvi_manifest: Path, output_root: Path) -> dict[str, Any]:
     package = verify_package_manifest(package_root)
     boundary = repo_root / "data/boundaries/processed/blantyre_city_2018.geojson"
+    planning_areas = repo_root / "data/boundaries/processed/blantyre_wards_2018.geojson"
     grid_record = repo_root / "data/reference/phase2_prompt6_analysis_geography_grid_freeze.json"
     if sha256(boundary) != EXPECTED_BOUNDARY_SHA256:
-        raise ValueError("Repository boundary does not match the verified source package")
+        raise ValueError("Repository dissolved boundary does not match the verified source package")
+    if sha256(planning_areas) != EXPECTED_PLANNING_AREAS_SHA256:
+        raise ValueError("Repository 26-area planning geography does not match the frozen population grid")
 
     worldpop_dir = output_root / "worldpop"
     population = build_population_products(
         package_root / "worldpop/mwi_pop_2024_CN_100m_R2025A_v1.tif",
-        boundary,
+        planning_areas,
         grid_record,
         worldpop_dir,
         force=True,
@@ -105,7 +109,6 @@ def run_rebuild(repo_root: Path, package_root: Path, ndvi_manifest: Path, output
     worldcover_manifest = package_root / "worldcover/tiles/worldcover_download_manifest.json"
     worldcover_raster = worldcover_dir / "blantyre_worldcover_2021_v200.tif"
     clip_report = clip_worldcover_mosaic(worldcover_manifest, boundary, worldcover_raster, force=True)
-    planning_areas = repo_root / "data/boundaries/processed/blantyre_wards_2018.geojson"
     worldcover_summary_path = worldcover_dir / "worldcover_planning_area_summary.json"
     worldcover_summary = compile_worldcover_area_summary(
         worldcover_raster,
