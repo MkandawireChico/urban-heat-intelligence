@@ -16,7 +16,8 @@ def test_thermal_grid_uses_southern_hemisphere_utm_zone_36():
 
 
 def test_corrected_denominator_and_historical_counts_are_recorded():
-    assert CANDIDATE_STUDY_CELLS == (262_633,)\n    assert HISTORICAL_STUDY_CELL_COUNTS == (262_646, 262_667)
+    assert CANDIDATE_STUDY_CELLS == (262_633,)
+    assert HISTORICAL_STUDY_CELL_COUNTS == (262_646, 262_667)
 
 
 def test_project_target_requires_ceiling_to_whole_valid_cells():
