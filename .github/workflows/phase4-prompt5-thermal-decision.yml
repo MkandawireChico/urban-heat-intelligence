@@ -25,8 +25,8 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - name: Install project dependencies
-        run: python -m pip install -e ".[dev]"
+      - name: Install test runner
+        run: python -m pip install "pytest>=8,<10"
       - name: Validate fail-closed thermal decision
         run: python scripts/validate_phase4_prompt5_thermal_decision.py
       - name: Run focused tests
