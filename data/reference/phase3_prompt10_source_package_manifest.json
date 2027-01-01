@@ -1,0 +1,253 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "blantyre_phase3_source_package_manifest",
+  "status": "source_inventory_reconciled_package_build_not_yet_verified",
+  "study_area": "Blantyre City, Malawi",
+  "last_updated_utc": "2027-01-01",
+  "boundary": {
+    "path": "data/boundaries/processed/blantyre_city_2018.geojson",
+    "sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+    "provider": "World Bank Data Catalog, Malawi City Extents 2018, dataset 0042046",
+    "licence": "CC BY 4.0",
+    "status": "provisional_not_authoritative",
+    "planning_area_count": 26,
+    "planning_areas_path": "data/boundaries/processed/blantyre_wards_2018.geojson",
+    "planning_areas_sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291",
+    "legal_ward_status": false,
+    "separate_nso_ward_count": 23,
+    "crosswalk_approved": false
+  },
+  "accepted_sources": [
+    {
+      "dataset_id": "worldpop-malawi-2024-constrained-100m-r2025a-v1",
+      "status": "source_bytes_acquired_and_sha256_verified",
+      "provider": "WorldPop, University of Southampton",
+      "doi": "10.5258/SOTON/WP00839",
+      "licence": "CC BY 4.0",
+      "attribution": "WorldPop, University of Southampton",
+      "file_name": "mwi_pop_2024_CN_100m_R2025A_v1.tif",
+      "bytes": 29076731,
+      "sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+      "raster": {
+        "width": 3895,
+        "height": 9314,
+        "bands": 1,
+        "crs": "EPSG:4326",
+        "dtype": "float32",
+        "nodata": -99999
+      },
+      "artifact": {
+        "run_id": 53009906130,
+        "id": 18349175267,
+        "sha256": "54352920bbab0ee7aae9f677bc2d3489b516f4a379ddecfd497ffa8dad32b0e3",
+        "expires": "2027-03-31"
+      },
+      "limitations": [
+        "R2025A v1 is an alpha release.",
+        "Modelled population counts are not census observations."
+      ]
+    },
+    {
+      "dataset_id": "sentinel-2-l2a-blantyre-2025",
+      "status": "four_source_scenes_and_ndvi_processing_verified; raw_assets_to_be_retained_in_prompt10_artifact",
+      "provider": "Copernicus Sentinel-2 via Microsoft Planetary Computer",
+      "collection": "sentinel-2-l2a",
+      "licence": "Copernicus Sentinel data terms",
+      "attribution": "Contains modified Copernicus Sentinel data 2025",
+      "scenes": [
+        {
+          "date": "2025-09-04",
+          "routine_comparison_candidate": true,
+          "source_asset_sha256": {
+            "B04": "78087ebc085831748d83b58059dd896799c882b9c1677c0f6ce6842b485f698c",
+            "B08": "89fc9380c851e92a625075d5e2a81c15d22d0ce27042b0297cf49bba04b4227d",
+            "SCL": "739cbf743e5bf8a812a070757b12128fb2135cb94cfa612cc69d554bba456fc3"
+          },
+          "ndvi_pixel_array_sha256": "not_recorded_in_prompt3_receipt",
+          "ndvi_container_sha256": "63046079192aa330848fcc1a49c9997547dd47757c77ca1a5a1ce1a8356e477f"
+        },
+        {
+          "date": "2025-10-16",
+          "routine_comparison_candidate": true,
+          "source_asset_sha256": {
+            "B04": "1e98cc03842ca344d42a5b30c0de99c72ebc167e3f93e2f3fcfe6df31bfbbc2f",
+            "B08": "86e5e78c00e4ed8d5ef1637a6c58ee1dcd1241fc60f6b92c1db6dcbfa429dea1",
+            "SCL": "0a5794d33d248f4beb056b7589685032a11697bfa64e8cf3bf9235c79ad16f4c"
+          },
+          "ndvi_container_sha256": "7f292400bf2906c1320af45bc667b0eacc329a94602f9f49ba6eb5b88ee36633"
+        },
+        {
+          "date": "2025-11-02",
+          "routine_comparison_candidate": false,
+          "reason": "poor Blantyre AOI coverage",
+          "ndvi_container_sha256": "b168a6c4cae0ff65f7ddea64defcd7015b790bcc7c3e46fd1354fa88f600af25"
+        },
+        {
+          "date": "2025-11-28",
+          "routine_comparison_candidate": false,
+          "reason": "poor Blantyre AOI coverage",
+          "ndvi_container_sha256": "dd1db20eb53396986417aed94782a121c029c5510f501d61e698c13442414e97"
+        }
+      ],
+      "artifact": {
+        "run_id": 53025015843,
+        "id": 18354272676,
+        "sha256": "13449db92679162fb56c889f4025b6d388c7223c2bff20360dbeb4d5afcb822b",
+        "expires": "90 days from run"
+      },
+      "limitations": [
+        "NDVI measures spectral greenness, not canopy height, shade or cooling.",
+        "Visual cloud, haze, shadow and edge review remains required.",
+        "The two November dates are excluded from routine comparison."
+      ]
+    },
+    {
+      "dataset_id": "esa-worldcover-2021-blantyre",
+      "status": "source_tile_and_blantyre_clip_checksum_verified",
+      "provider": "ESA WorldCover consortium",
+      "doi": "10.5281/zenodo.7254221",
+      "licence": "CC BY 4.0",
+      "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+      "tile": "ESA_WorldCover_10m_2021_v200_S18E033",
+      "source_bytes": 178145414,
+      "source_sha256": "10c42fbe66adeed913f2649ad0414e1f70382df46df616c5b7f89b98e5bca819",
+      "clipped_raster_sha256": "d37bdf08954effa6e33d3b9baca26e90fa5aae84d1583cef75f035a7b81cd506",
+      "planning_area_summary_sha256": "d95e3e3df7664b9b1a7caf37405e040d0a074879ddfdfd91d43aa96eaeb83142",
+      "artifact": {
+        "run_id": 53028047219,
+        "id": 18354529798,
+        "sha256": "fa4d9fba0540ec959f8fa49e324e5061c9a461dca5772a0bd00193b4b49af4b1",
+        "expires": "2027-03-31"
+      },
+      "limitations": [
+        "No Blantyre local accuracy assessment.",
+        "2021 is not a 2026 land-cover survey."
+      ]
+    },
+    {
+      "dataset_id": "openstreetmap-blantyre-context",
+      "status": "source_payload_verified_but_not_in_prompt5_artifact",
+      "provider": "OpenStreetMap contributors via Overpass API",
+      "licence": "Open Database License (ODbL)",
+      "attribution": "© OpenStreetMap contributors",
+      "endpoint": "https://overpass-api.de/api/interpreter",
+      "snapshot_timestamp": "2026-12-26T06:32:34Z",
+      "retrieval_timestamp": "2026-12-26T06:38:15.397752+00:00",
+      "uncompressed_bytes": 12422806,
+      "uncompressed_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
+      "feature_count": 198545,
+      "geometry_type_counts": {
+        "LineString": 13906,
+        "MultiLineString": 67,
+        "MultiPolygon": 5,
+        "Point": 88,
+        "Polygon": 184479
+      },
+      "artifact": {
+        "run_id": 53030549534,
+        "id": 18357367053,
+        "sha256": "f7091b07ed3b12e92abb32be1ae1b92298c41a5c7d1fa6f49aae60ace6e71db8",
+        "contents": "verification JSON only"
+      },
+      "archival_status": "raw_payload_missing_from_prompt5_artifact; Prompt 10 workflow is designed to reacquire a new live snapshot",
+      "limitations": [
+        "Nodes and ways only; relations omitted.",
+        "Focused tag query, not a complete OSM database.",
+        "Review ODbL share-alike obligations before redistribution."
+      ]
+    },
+    {
+      "dataset_id": "copernicus-dem-glo30-blantyre",
+      "status": "four_source_tiles_downloaded_and_metadata_verified",
+      "provider": "Copernicus / DLR / Airbus",
+      "doi": "10.5270/ESA-c5d3d65",
+      "licence": "Copernicus DEM GLO-30 Public licence",
+      "attribution": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+      "horizontal_crs": "EPSG:4326",
+      "vertical_datum": "EGM2008 (EPSG:3855)",
+      "vertical_units": "metres",
+      "dtype": "float32",
+      "source_bytes": 152611416,
+      "tiles": [
+        {
+          "tile": "S16_E034",
+          "bytes": 43104677,
+          "sha256": "52e02aac261100a51e052a9e37b49dfdd00a1ac47caab85e2c76fc69a81c08ae"
+        },
+        {
+          "tile": "S16_E035",
+          "bytes": 35967629,
+          "sha256": "639ad27dd4207d1137d323178afd9e10b1dc9535c19db41e68fadc0c836332ca"
+        },
+        {
+          "tile": "S15_E034",
+          "bytes": 37132945,
+          "sha256": "cbc269218f8f92ea82104d9c1a0cc178a6355e2052b3ac23726e30daff4f5142"
+        },
+        {
+          "tile": "S15_E035",
+          "bytes": 36406165,
+          "sha256": "0b44a841ce228f71a01756f6d3a8ecf7c9067baf37e5f934d2e0c0e15cc88f21"
+        }
+      ],
+      "artifact": {
+        "run_id": 53092912113,
+        "id": 18383400481,
+        "sha256": "8472345b428aaa921711d7ed5e6c0d477d7359f7b62d632d9d24c0f0d9eacad7",
+        "expires": "2027-04-01"
+      },
+      "limitations": [
+        "DSM, not bare-earth DTM.",
+        "No city-polygon clipping or analysis-grid alignment yet."
+      ]
+    }
+  ],
+  "held_or_candidate_sources": [
+    {
+      "dataset": "Landsat 8/9 Collection 2 Level-2 Surface Temperature",
+      "status": "held",
+      "reason": "Sparse QA-valid coverage; no city-wide LST publication."
+    },
+    {
+      "dataset": "ECOSTRESS ECO_L2T_LSTE V003",
+      "status": "candidate_only",
+      "reason": "CMR granules found, but no authenticated raster download or pixel-level QA."
+    },
+    {
+      "dataset": "GHSL GHS-POP and GHS-BUILT-S",
+      "status": "candidate_only",
+      "reason": "Global object sizes known; no Blantyre raster acquired."
+    },
+    {
+      "dataset": "ERA5-Land",
+      "status": "regional_context_candidate_only",
+      "reason": "No Blantyre extraction or station validation."
+    },
+    {
+      "dataset": "MASDAP records",
+      "status": "rejected_or_retained_candidate_only",
+      "reason": "Licence, provenance or access requirements not met."
+    }
+  ],
+  "prompt10_workflow": {
+    "run_id": 53095279551,
+    "result": "failure",
+    "first_attempt_tests": {
+      "passed": 28,
+      "failed": 1
+    },
+    "failure": "A brittle test asserted a citywide string inside the manifest builder rather than checking the held-thermal decision.",
+    "correction_commit": "c382a4c55746d40b0aa120ec7b346c2c478857a5",
+    "correction_status": "committed_to_prompt10_branch; no subsequent workflow run observed",
+    "source_acquisition_steps": "skipped_after_test_failure",
+    "package_archive_created": false
+  },
+  "remaining_work": [
+    "Rerun the Prompt 10 workflow after the QA assertion correction.",
+    "Reacquire and archive a fresh OSM snapshot; the Prompt 5 raw payload was not in its artifact.",
+    "Retain the four Sentinel-2 scenes' raw B04/B08/SCL assets in the final package.",
+    "Verify all source files and package archive checksums in the final run.",
+    "Record the final artifact ID, ZIP SHA-256 and package manifest in the repository."
+  ],
+  "scientific_notice": "Landsat LST is not air temperature, indoor temperature, personal exposure or clinical risk. NDVI is not shade or cooling. Population, land cover, OSM and terrain context do not establish heat exposure, health risk or intervention suitability."
+}
