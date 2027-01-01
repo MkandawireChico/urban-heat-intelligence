@@ -59,17 +59,26 @@ jobs:
           --aoi data/boundaries/processed/blantyre_city_2018.geojson
           --output reports/phase4_prompt3_pixel_qa/selection.json
       - name: Download and process six alternative scenes with pixel QA
-        run: >-
-          python -m heatadapt.landsat_pipeline
-          --selection reports/phase4_prompt3_pixel_qa/selection.json
-          --scene-root data/raw/phase4_prompt3_pixel_qa/scenes
-          --output-dir data/processed/phase4_prompt3_pixel_qa/lst
-          --quality-output reports/phase4_prompt3_pixel_qa/scene_quality.json
-          --run-output reports/phase4_prompt3_pixel_qa/pipeline_run.json
-          --minimum-valid-pixel-fraction 0.0
-          --maximum-uncertainty-kelvin 2.0
-          --minimum-scenes 2
-          --force
+        shell: bash
+        run: |
+          set +e
+          python -m heatadapt.landsat_pipeline \
+            --selection reports/phase4_prompt3_pixel_qa/selection.json \
+            --scene-root data/raw/phase4_prompt3_pixel_qa/scenes \
+            --output-dir data/processed/phase4_prompt3_pixel_qa/lst \
+            --quality-output reports/phase4_prompt3_pixel_qa/scene_quality.json \
+            --run-output reports/phase4_prompt3_pixel_qa/pipeline_run.json \
+            --minimum-valid-pixel-fraction 0.0 \
+            --maximum-uncertainty-kelvin 2.0 \
+            --minimum-scenes 2 \
+            --force
+          status=$?
+          set -e
+          if [ "$status" -eq 2 ]; then
+            echo "::warning::Scene rasters differ in native grid alignment. Continue to the explicit nearest-neighbour fixed-grid support audit; do not approve a composite."
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
       - name: Calculate fixed-grid union, common and planning-area support
         run: >-
           python scripts/thermal_coverage_audit.py
