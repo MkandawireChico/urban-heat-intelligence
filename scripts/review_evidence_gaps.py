@@ -156,10 +156,19 @@ def probe(item: dict[str, str]) -> dict[str, Any]:
                 result["ecostress_mention"] = "ecostress" in lower
                 result["v003_mention"] = "v003" in lower or "version 3" in lower
             return result
+    except urllib.error.HTTPError as exc:
+        return {
+            **item, "http_status": exc.code, "final_url": exc.geturl(),
+            "content_type": exc.headers.get("Content-Type"),
+            "content_length": exc.headers.get("Content-Length"),
+            "bytes_read": 0, "sha256": None, "truncated": False,
+            "elapsed_seconds": round(time.monotonic() - started, 3),
+            "error": f"HTTPError: {exc.code} {exc.reason}",
+        }
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         return {
             **item, "http_status": None, "final_url": None, "content_type": None,
-            "bytes_read": 0, "sha256": None, "truncated": False,
+            "bytes_read": 0, "content_length": None, "sha256": None, "truncated": False,
             "elapsed_seconds": round(time.monotonic() - started, 3),
             "error": f"{type(exc).__name__}: {exc}",
         }
