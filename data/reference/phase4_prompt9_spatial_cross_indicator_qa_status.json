@@ -6,7 +6,7 @@
   "workflow": ".github/workflows/phase4-prompt9-spatial-cross-indicator-qa.yml",
   "workflow_run_id": 53184911714,
   "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53184911714",
-  "qa_tests_passed": 5,
+  "qa_tests_passed": 6,
   "qa_tests_failed": 0,
   "artifact": {
     "id": 18419439154,
@@ -109,5 +109,19 @@
     "OSM completeness is unknown.",
     "The input years and acquisition dates do not form a common temporal baseline.",
     "No thermal values, composite heat-risk score, vulnerability ranking or intervention ranking are published."
-  ]
+  ],
+  "source_freshness": {
+    "osm_area_summary_snapshot": "2026-12-26T06:32:34Z",
+    "latest_archived_osm_snapshot": {
+      "base_timestamp": "2027-01-01T05:41:48Z",
+      "feature_count": 198547,
+      "source_package_branch": "phase3/prompt-10-source-package",
+      "source_package_run_id": 53095662865,
+      "artifact_id": 18384552674,
+      "package_sha256": "238b28fd82b78b377899224ad252c6e29feefe638f557033bf9accd74927324c"
+    },
+    "area_summary_matches_latest_archived_snapshot": false,
+    "refresh_required_before_representing_osm_as_current": true,
+    "note": "The newer archived payload has not been reprocessed into Prompt 9 planning-area summaries."
+  }
 }
