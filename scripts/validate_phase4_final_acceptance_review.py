@@ -29,6 +29,17 @@ def validate_review(report: dict[str, Any]) -> list[str]:
         errors.append("Two-scene NDVI evidence must not approve seasonal comparison")
     if "rectangular raster window" not in ndvi.get("coverage_denominator_warning", ""):
         errors.append("NDVI coverage denominator warning is missing")
+    exact_aoi = ndvi.get("exact_aoi_coverage", {})
+    if exact_aoi.get("study_area_pixels") != 2363842:
+        errors.append("NDVI exact AOI pixel denominator is missing or changed")
+    if exact_aoi.get("union_valid_pixels") != 2363013:
+        errors.append("NDVI exact AOI union support is missing or changed")
+    if exact_aoi.get("common_valid_pixels") != 2350907:
+        errors.append("NDVI exact AOI common support is missing or changed")
+    if exact_aoi.get("planning_area_count") != 26:
+        errors.append("NDVI exact AOI report must include all 26 planning areas")
+    if exact_aoi.get("planning_areas_with_union_support_at_or_above_95_percent") != 26:
+        errors.append("NDVI union support must be reported for all 26 planning areas")
 
     worldcover = report.get("worldcover", {})
     if worldcover.get("local_reference_sample_available") is not False:
