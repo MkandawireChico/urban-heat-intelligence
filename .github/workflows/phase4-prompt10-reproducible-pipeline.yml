@@ -10,7 +10,7 @@ on:
       - "qa_tests/test_phase4_prompt10_reproducible_pipeline.py"
       - "qa_tests/test_phase4_prompt6_real_ndvi_inputs.py"
       - "scripts/prepare_phase4_prompt6_real_ndvi_inputs.py"
-      - "data/reference/phase4_prompt*.json"
+      - "data/reference/phase4_prompt[1-9]*.json"
       - "scripts/freeze_phase4_thermal_coverage_definition.py"
       - "scripts/audit_aster_ged_emissivity_support.py"
       - "scripts/audit_alternative_landsat_acquisitions.py"
