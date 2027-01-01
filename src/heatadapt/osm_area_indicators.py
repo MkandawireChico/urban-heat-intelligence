@@ -259,6 +259,7 @@ def compile_osm_area_indicators(
         road_count = 0
         road_length_m = 0.0
         amenity_counts: dict[str, int] = {}
+        healthcare_counts: dict[str, int] = {}
         landuse_area_by_type: dict[str, float] = {}
         natural_area_by_type: dict[str, float] = {}
         amenity_total = 0
@@ -266,6 +267,7 @@ def compile_osm_area_indicators(
         building_refs: set[str] = set()
         road_refs: set[str] = set()
         amenity_refs: set[str] = set()
+        healthcare_refs: set[str] = set()
 
         for reference, tags, geometry, geographic_geometry in zip(
             osm_refs, osm_tags, osm_geometries, osm_geometries_wgs84, strict=True
@@ -306,6 +308,18 @@ def compile_osm_area_indicators(
                     value = str(tags["amenity"])
                     amenity_refs.add(str(reference))
                     amenity_counts[value] = amenity_counts.get(value, 0) + 1
+                    if value in {
+                        "hospital", "clinic", "doctors", "dentist", "pharmacy",
+                        "health_centre", "nursing_home"
+                    }:
+                        healthcare_refs.add(str(reference))
+                        healthcare_counts[value] = healthcare_counts.get(value, 0) + 1
+            if tags.get("healthcare"):
+                representative = geographic_geometry.representative_point()
+                if geographic_polygon.contains(representative):
+                    healthcare_refs.add(str(reference))
+                    value = str(tags["healthcare"])
+                    healthcare_counts[value] = healthcare_counts.get(value, 0) + 1
 
         building_count = len(building_refs)
         road_count = len(road_refs)
@@ -334,6 +348,11 @@ def compile_osm_area_indicators(
                 "mapped_amenity_count": amenity_total,
                 "mapped_amenity_count_per_km2": _safe_ratio(amenity_total, area_km2),
                 "mapped_amenity_counts_by_type": dict(sorted(amenity_counts.items())),
+                "mapped_healthcare_facility_count": len(healthcare_refs),
+                "mapped_healthcare_facility_count_per_km2": _safe_ratio(
+                    len(healthcare_refs), area_km2
+                ),
+                "mapped_healthcare_counts_by_type": dict(sorted(healthcare_counts.items())),
                 "mapped_landuse_polygon_area_m2_by_type": dict(
                     sorted(landuse_area_by_type.items())
                 ),
@@ -387,6 +406,10 @@ def compile_osm_area_indicators(
                 "feature representative point must be strictly inside planning area; "
                 "boundary points are excluded"
             ),
+            "healthcare_assignment": (
+                "unique features with healthcare=* or selected healthcare amenity values; "
+                "representative point must be strictly inside planning area"
+            ),
             "landuse_natural_measurement": (
                 "tagged polygon area clipped to planning area, grouped by OSM tag value; "
                 "overlapping mapped polygons are not dissolved"
@@ -423,8 +446,8 @@ def compile_osm_area_indicators(
                 "walkability, traffic or access."
             ),
             (
-                "Amenity counts describe mapped OSM features, not deduplicated facilities, "
-                "service capacity, opening status, quality or travel-time accessibility."
+                "Amenity and healthcare counts describe mapped OSM features, not deduplicated "
+                "facilities, service capacity, opening status, quality or travel-time accessibility."
             ),
             (
                 "Land-use and natural polygon areas describe tagged OSM geometries, not "
