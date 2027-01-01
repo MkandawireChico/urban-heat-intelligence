@@ -83,12 +83,13 @@ def remap_population_counts(
 
 
 def encode_support_layers(
-    study_mask: np.ndarray, source_support_fraction: np.ndarray
+    study_mask: np.ndarray,
+    source_support_fraction: np.ndarray,
+    count_available: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Encode missing support as zero and outside-study cells as explicit NoData."""
-    supported = study_mask & (source_support_fraction > 0.0)
+    """Encode count availability separately from source fraction and outside area."""
     fraction = np.where(study_mask, source_support_fraction, -1.0).astype(np.float32)
-    mask = np.where(study_mask, supported.astype(np.uint8), 255).astype(np.uint8)
+    mask = np.where(study_mask, count_available.astype(np.uint8), 255).astype(np.uint8)
     return fraction, mask
 
 
@@ -189,7 +190,7 @@ def build_population_products(
     full = study_mask & (target_support >= FULL_SUPPORT_THRESHOLD)
     partial = supported & ~full
     missing = study_mask & ~supported
-    support_fraction_output, valid_mask = encode_support_layers(study_mask, target_support)
+    support_fraction_output, valid_mask = encode_support_layers(study_mask, target_support, supported)
 
     profile = {
         "driver": "GTiff", "height": height, "width": width, "count": 1,
@@ -304,6 +305,8 @@ def build_population_products(
             "full_support_cells": int(full.sum()),
             "partial_support_cells": int(partial.sum()),
             "missing_cells": int(missing.sum()),
+            "zero_source_support_cells": int((study_mask & (target_support <= 0.0)).sum()),
+            "positive_source_support_without_count_result_cells": int((study_mask & (target_support > 0.0) & ~supported).sum()),
             "supported_fraction_of_study_grid": float(supported.sum() / study_mask.sum()),
             "full_support_fraction_of_study_grid": float(full.sum() / study_mask.sum()),
             "partial_support_fraction_of_study_grid": float(partial.sum() / study_mask.sum()),
@@ -316,6 +319,8 @@ def build_population_products(
             "partial_cell_uniform_density_adjustment_only": partial_scaled_count,
             "partial_cell_uniform_density_adjusted_total": full_count + partial_scaled_count,
             "missing_cells_population_unestimated": int(missing.sum()),
+            "zero_source_support_cells": int((study_mask & (target_support <= 0.0)).sum()),
+            "positive_source_support_without_count_result_cells": int((study_mask & (target_support > 0.0) & ~supported).sum()),
             "sensitivity_note": "Adjusted total equals full-support counts plus partial-cell counts divided by their valid-source fraction. This assumes uniform population density within partially supported cells. Fully missing cells are not imputed.",
             "planning_area_observed_support_sum": area_source_total,
         },
