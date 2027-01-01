@@ -39,7 +39,7 @@ def test_verifies_source_package_files_and_rejects_modified_source(tmp_path: Pat
     (tmp_path / "worldcover/tiles").mkdir(parents=True)
     (tmp_path / "worldpop/mwi_pop_2024_CN_100m_R2025A_v1.tif").write_bytes(b"source")
     (tmp_path / "worldcover/tiles/ESA_WorldCover_10m_2021_v200_S18E033.tif").write_bytes(b"source")
-    result = verify_package_manifest(tmp_path)
+    result = verify_package_manifest(tmp_path, expected_file_count=1)
     assert result["source_file_count"] == 1
     assert result["worldpop_sha256"] == source_hash
     (tmp_path / "source.bin").write_bytes(b"tampered")
