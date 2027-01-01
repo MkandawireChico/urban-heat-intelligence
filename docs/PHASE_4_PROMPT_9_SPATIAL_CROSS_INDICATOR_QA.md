@@ -1,0 +1,127 @@
+# Phase 4 Prompt 9: spatial alignment and cross-indicator QA
+
+Review date: 1 January 2027  
+Branch: `phase4/prompt-9-spatial-cross-indicator-qa`
+
+## Objective
+
+Validate spatial compatibility, planning-area identity, support and temporal interpretation across the outputs produced in Phase 4 Prompts 1–8. Produce one reproducible planning-area QA table without pretending the source rasters share a cell grid or a common observation date.
+
+This is a provenance and compatibility assessment. It does not approve indicators or publish heat-risk results.
+
+## Frozen geography and grids
+
+The shared planning-area join key is `ID_` across 26 provisional World Bank-derived planning areas.
+
+- Planning-area geometry SHA-256: `16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291`.
+- Dissolved study-boundary SHA-256: `b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73`.
+
+Two grids are intentionally distinct:
+
+| Use | CRS | Resolution | Dimensions | Inside-mask cells |
+|---|---|---:|---:|---:|
+| Population and Phase 2 planning-area analytical grid | EPSG:32736 | 100 m | 175 × 216 | 23,636 |
+| Thermal coverage grid | EPSG:32736 | 30 m | 580 × 718 | 262,633 |
+
+A shared CRS does not mean cell alignment. The transforms, origins, resolutions and study-mask denominators differ. Prompt 9 therefore performs no raster-cell join, resampling or forced raster alignment. It joins independently calculated planning-area summaries by exact `ID_` only. Thermal remains a separate evidence stream and contributes no per-area thermal values to the integrated table.
+
+## Source compatibility checks
+
+The builder validates:
+- 26 unique, non-empty `ID_` values in every input.
+- Exact membership equality across WorldPop, WorldCover, all four Sentinel-2 NDVI dates and OSM.
+- The expected planning-area and dissolved-boundary SHA-256 values.
+- WorldPop valid plus NoData pixel-count reconciliation and valid-fraction reconciliation.
+- WorldCover class fractions summing to one, valid support fractions and zero unsupported class codes.
+- NDVI valid fractions, finite statistics, the [-1, 1] range and ordered p10/median/p90 values.
+- Positive OSM planning-area denominators and preservation of unknown completeness status.
+- The separate frozen 100 m and 30 m grid definitions and the thermal 0.990% project-defined target.
+
+The package records support, source dates and provenance. It does not treat differing pixel counts as errors because source resolutions and zonal sampling differ. It does not turn missing values into zero.
+
+## Verified support results
+
+A 95% area-level valid-pixel fraction is used as a descriptive support screen in this QA report. It is not a universal scientific acceptance standard.
+
+| Source | Areas at or above 95% | Areas below 95% | Minimum valid fraction |
+|---|---:|---:|---:|
+| WorldPop 2024 | 13/26 | 13/26 | 53.16% |
+| WorldCover 2021 | 26/26 | 0/26 | 100% |
+| Sentinel-2 NDVI, 4 Sep 2025 | 25/26 | 1/26 | 93.19% |
+| Sentinel-2 NDVI, 16 Oct 2025 | 26/26 | 0/26 | 99.71% |
+| Sentinel-2 NDVI, 2 Nov 2025 | 4/26 | 22/26 | 0% |
+| Sentinel-2 NDVI, 28 Nov 2025 | 0/26 | 26/26 | 0% |
+
+WorldPop valid fractions range from 53.16% to 100%, with a median of 95.50%. Missing population cells are not imputed. The WorldPop product is a modelled estimate, not census observation.
+
+WorldCover's 100% classified-pixel coverage does not establish local classification accuracy. No Blantyre reference sample or confusion matrix exists.
+
+The September and October NDVI scenes have broad area support, though September has one area below 95%. The November scenes have weak support: only four areas meet 95% on 2 November, and none meet 95% on 28 November. Do not use the November scenes for an area-wide comparison or describe September-to-November values as a validated seasonal trend. NDVI represents spectral greenness, not canopy, shade or cooling.
+
+OSM has 26 area records and its completeness status remains unknown. The source is volunteered geographic information. A mapped zero does not establish real-world absence.
+
+## Temporal compatibility
+
+The joined indicators are asynchronous:
+- WorldCover: 2021.
+- WorldPop: 2024.
+- Sentinel-2: four individual acquisitions from September to November 2025.
+- OSM: snapshot base timestamp 26 December 2026.
+
+These dates do not form a common temporal baseline. The integrated table is a collection of separately dated contextual indicators, not a simultaneous city-state observation. The September and October NDVI difference is retained as descriptive-only metadata and is not a validated vegetation trend.
+
+## Thermal evidence boundary
+
+The corrected 30 m EPSG:32736 thermal grid has 262,633 study-mask cells. The project-defined temporal-union screen is 0.990%, equivalent to at least 2,601 distinct post-QA valid cells. This threshold is not a published scientific standard.
+
+Prompt 5's thermal publication hold remains in force. No accepted citywide thermal layer is available to join. No thermal gap filling, heat-risk score, population-weighted heat-risk estimate or intervention ranking is generated by Prompt 9.
+
+## Outputs
+
+- `scripts/build_phase4_prompt9_spatial_cross_indicator_qa.py`
+- `qa_tests/test_phase4_prompt9_spatial_cross_indicator_qa.py`
+- `.github/workflows/phase4-prompt9-spatial-cross-indicator-qa.yml`
+- `data/reference/phase4_prompt9_spatial_cross_indicator_qa_status.json`
+- JSON QA report: `phase4_prompt9_spatial_cross_indicator_qa.json`
+- CSV table: `phase4_prompt9_planning_area_cross_indicator_qa.csv`
+- Output checksum manifest: `phase4_prompt9_output_checksums.json`
+
+## Reproducible execution
+
+Run the GitHub Actions workflow `Phase 4 Prompt 9 - spatial cross-indicator QA` or execute:
+
+```bash
+python -m pytest qa_tests/test_phase4_prompt9_spatial_cross_indicator_qa.py -q
+python scripts/build_phase4_prompt9_spatial_cross_indicator_qa.py
+```
+
+The workflow runs five focused tests, compiles JSON and CSV outputs, writes SHA-256 checksums and uploads a 90-day artifact. It does not deploy or merge.
+
+## Verified execution: 1 January 2027
+
+GitHub Actions run [53184911714](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53184911714) completed successfully.
+
+- Tests: 5 passed.
+- All 26 planning-area IDs matched across six source summary families (WorldPop, WorldCover, four NDVI dates and OSM).
+- No duplicate, missing or unexpected planning-area IDs.
+- Both boundary hashes verified.
+- Both distinct grid definitions verified.
+- Population support reconciliation, WorldCover class-fraction checks and NDVI value/range checks passed.
+- JSON report and CSV summary generated and uploaded.
+
+Artifact:
+- ID: `18419439154`.
+- Name: `phase4-prompt9-spatial-cross-indicator-qa`.
+- Size: 12,070 bytes.
+- SHA-256: `da3d80747aecd9abef7391642204e857e6ea6a75d39813ac9da083f024f96ad7`.
+- [Download workflow artifact](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53184911714/artifacts/18419439154).
+
+Output checksums:
+- JSON: `40fb0434f11199f9b36cc043de1e2722afddd389c983e345960739b4d448a143`.
+- CSV: `ed21852cb4c4fabcb966cc8b6eca8813881df5eaba116d5f9d6c6638ab857092`.
+
+## Status and interpretation
+
+Processing and structural QA are complete. The integrated output remains `review_required_temporal_support_and_source_fitness_are_not_equivalent`.
+
+Prompt 9 does not resolve WorldPop missingness, WorldCover local accuracy, OSM completeness, weak November NDVI coverage, the provisional planning-area legal status or the thermal evidence hold. The 26 planning areas are not the separate 23 NSO wards. No composite score or ranking is approved. No merge or deployment was performed.
