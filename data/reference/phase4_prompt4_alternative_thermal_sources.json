@@ -1,0 +1,71 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase4_prompt4_alternative_thermal_source_inventory",
+  "study_area": "Blantyre, Malawi",
+  "spatial_query_bbox_wgs84": [
+    34.9,
+    -15.9,
+    35.2,
+    -15.6
+  ],
+  "temporal_window_utc": [
+    "2025-09-01T00:00:00Z",
+    "2025-11-30T23:59:59Z"
+  ],
+  "catalogue_results": [
+    {
+      "product": "ECOSTRESS Tiled L2 LSTE",
+      "short_name": "ECO_L2T_LSTE",
+      "version": "002",
+      "granule_count": 58,
+      "status": "granules_found",
+      "native_product_resolution_m": 70
+    },
+    {
+      "product": "MODIS Terra daily LST",
+      "short_name": "MOD11A1",
+      "version": "061",
+      "granule_count": 91,
+      "status": "granules_found",
+      "native_product_resolution_m": 1000
+    },
+    {
+      "product": "VIIRS Suomi-NPP daily LST",
+      "short_name": "VNP21A1D",
+      "version": "002",
+      "granule_count": 90,
+      "status": "granules_found",
+      "native_product_resolution_m": 1000
+    },
+    {
+      "product": "Sentinel-3 SLSTR L2 LST",
+      "collection_id": "sentinel-3-slstr-lst-l2-netcdf",
+      "granule_count": 53,
+      "status": "granules_found",
+      "nominal_resolution_m": 1000
+    }
+  ],
+  "query_errors": [],
+  "pixel_level_qa_performed": false,
+  "native_raster_downloaded": false,
+  "coverage_or_representativeness_established": false,
+  "publication_status": "hold",
+  "workflow": {
+    "run_id": 53172535771,
+    "run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53172535771",
+    "result": "success",
+    "tests_passed": 3,
+    "artifact_id": 18414666604,
+    "artifact_name": "phase4-prompt4-alternative-thermal-source-inventory",
+    "artifact_sha256": "b80319b78afd60400a283464adf3d813dbcb613e4430e4e2b0158745c9a7b82a",
+    "inventory_file_sha256": "b4b7208c98e49fc24f4dca690f3af5f48da4a4a445c8d81b4eab74f849d03be5"
+  },
+  "limitations": [
+    "CMR spatial discovery used a bounding box; exact granule footprint and pixel intersection with the dissolved study boundary were not assessed.",
+    "Granule counts indicate catalogue availability, not valid thermal pixel coverage.",
+    "Sentinel-3 count includes day and night candidate granules; it is not comparable to the prior 11-scene daytime screening.",
+    "Product-specific raster QA, uncertainty, cloud, geolocation and emissivity screening remain pending.",
+    "ASTER GED is historical emissivity evidence, not contemporaneous LST.",
+    "LST is not air temperature, indoor temperature, personal exposure or clinical heat risk."
+  ]
+}
