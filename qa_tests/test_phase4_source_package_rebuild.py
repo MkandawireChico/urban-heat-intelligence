@@ -44,7 +44,7 @@ def test_verifies_source_package_files_and_rejects_modified_source(tmp_path: Pat
     assert result["worldpop_sha256"] == source_hash
     (tmp_path / "source.bin").write_bytes(b"tampered")
     with pytest.raises(ValueError, match="checksum mismatch"):
-        verify_package_manifest(tmp_path)
+        verify_package_manifest(tmp_path, expected_file_count=1)
     monkeypatch.undo()
 
 
