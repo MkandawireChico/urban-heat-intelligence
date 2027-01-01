@@ -31,7 +31,7 @@ jobs:
       - name: Install geospatial and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[geo]" "pytest>=8,<10"
+          python -m pip install -e ".[api,geo]" "pytest>=8,<10"
       - name: Run Prompt 8 and existing OSM indicator tests
         run: |
           python -m pytest -q qa_tests/test_phase4_prompt8_landcover_osm_products.py tests/test_osm_area_indicators.py
