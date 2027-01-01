@@ -4,6 +4,7 @@ from scripts.freeze_phase4_thermal_coverage_definition import (
     COVERAGE_TARGET,
     CANDIDATE_STUDY_CELLS,
     HISTORICAL_STUDY_CELL_COUNTS,
+    HISTORICAL_STUDY_CELL_COUNTS,
     TARGET_CRS,
     minimum_valid_cells,
 )
