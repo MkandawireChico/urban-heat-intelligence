@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   spatial-cross-indicator-qa:
@@ -29,12 +30,50 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Retrieve and verify refreshed 1 January OSM area summaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/phase4-prompt9-osm-refresh
+          gh run download 53187726390 --repo MkandawireChico/urban-heat-intelligence --name phase4-prompt9-osm-refresh --dir /tmp/phase4-prompt9-osm-refresh
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path('/tmp/phase4-prompt9-osm-refresh')
+          manifest = json.loads((root / 'output_checksums.json').read_text())
+          for name, expected in manifest.items():
+              actual = hashlib.sha256((root / name).read_bytes()).hexdigest()
+              if actual != expected:
+                  raise SystemExit(f'{name} checksum mismatch: {actual}')
+          summary = json.loads((root / 'blantyre_osm_area_indicators.json').read_text())
+          verification = json.loads((root / 'osm_snapshot_verification.json').read_text())
+          provenance = summary['provenance']
+          source = verification['source']
+          qa = verification['geometry_qa']
+          assert summary['area_count'] == 26 and len(summary['records']) == 26
+          assert provenance['osm_base_timestamp'] == '2027-01-01T05:41:48Z'
+          assert provenance['osm_geojson_sha256'] == 'a14258c827212d6a4fc75a09716d953e6f659473171ece26dc1c8e4cabe1d8e7'
+          assert source['feature_count'] == 198547 and qa['unique_osm_references'] == 198547
+          assert verification['status'] == 'passed' and qa['invalid_geometry_count'] == 0
+          assert qa['invalid_identity_count'] == 0 and qa['outside_boundary_count'] == 0
+          assert verification['boundary']['sha256'] == 'b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73'
+          destination = Path('data/processed/osm')
+          destination.mkdir(parents=True, exist_ok=True)
+          (destination / 'blantyre_osm_area_indicators.json').write_text(json.dumps(summary, indent=2, sort_keys=True) + '\\n')
+          Path('data/reference/phase4_prompt9_osm_snapshot_verification.json').write_text(json.dumps(verification, indent=2, sort_keys=True) + '\\n')
+          print('Verified refreshed OSM snapshot and installed 26 planning-area summaries.')
+          PY
       - name: Install test dependency
         run: python -m pip install --upgrade pip pytest
       - name: Run Prompt 9 spatial QA tests
         run: python -m pytest qa_tests/test_phase4_prompt9_spatial_cross_indicator_qa.py -q
       - name: Compile cross-indicator QA report
         run: python scripts/build_phase4_prompt9_spatial_cross_indicator_qa.py --output-dir artifacts/phase4_prompt9
+      - name: Preserve refreshed OSM inputs with the QA outputs
+        run: |
+          cp data/processed/osm/blantyre_osm_area_indicators.json artifacts/phase4_prompt9/
+          cp data/reference/phase4_prompt9_osm_snapshot_verification.json artifacts/phase4_prompt9/
       - name: Upload QA report, planning-area table and checksums
         uses: actions/upload-artifact@v4
         with:
