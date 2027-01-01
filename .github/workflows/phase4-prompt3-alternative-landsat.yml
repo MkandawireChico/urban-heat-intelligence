@@ -1,4 +1,4 @@
-name: Phase 4 Prompt 3 - alternative Landsat acquisition inventory
+name: Phase 4 Prompt 3 - alternative Landsat pixel QA
 
 on:
   push:
@@ -7,16 +7,20 @@ on:
     paths:
       - ".github/workflows/phase4-prompt3-alternative-landsat.yml"
       - "scripts/audit_alternative_landsat_acquisitions.py"
+      - "scripts/build_phase4_prompt3_pixel_qa_selection.py"
+      - "scripts/thermal_coverage_audit.py"
+      - "scripts/freeze_phase4_thermal_coverage_definition.py"
       - "qa_tests/test_phase4_prompt3_alternative_landsat.py"
+      - "qa_tests/test_phase4_prompt3_pixel_qa.py"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  test-and-inventory:
+  pixel-qa:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,15 +28,94 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install geospatial dependencies
-        run: python -m pip install -e ".[geo,dev]"
+        run: python -m pip install -e ".[api,geo,dev]"
       - name: Run focused tests
-        run: python -m pytest qa_tests/test_phase4_prompt3_alternative_landsat.py qa_tests/test_phase4_prompt1_thermal_coverage.py qa_tests/test_phase4_prompt2_aster_ged.py -q
-      - name: Run live alternative acquisition inventory
-        run: python scripts/audit_alternative_landsat_acquisitions.py --output artifacts/phase4_prompt3/alternative_landsat_inventory.json
-      - name: Upload inventory
+        run: >-
+          python -m pytest
+          qa_tests/test_phase4_prompt3_alternative_landsat.py
+          qa_tests/test_phase4_prompt3_pixel_qa.py
+          qa_tests/test_phase4_prompt1_thermal_coverage.py -q
+      - name: Provision checksum-pinned study boundaries
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          HEATADAPT_DATA_BUNDLE_SHA256: ${{ secrets.HEATADAPT_DATA_BUNDLE_SHA256 }}
+        run: python -m heatadapt.deployment_data fetch-and-install
+      - name: Rebuild and verify frozen EPSG:32736 grid
+        run: python scripts/freeze_phase4_thermal_coverage_definition.py
+      - name: Build fixed alternative-scene selection
+        run: >-
+          python scripts/build_phase4_prompt3_pixel_qa_selection.py
+          --aoi data/boundaries/processed/blantyre_city_2018.geojson
+          --output reports/phase4_prompt3_pixel_qa/selection.json
+      - name: Download and process six alternative scenes with pixel QA
+        run: >-
+          python -m heatadapt.landsat_pipeline
+          --selection reports/phase4_prompt3_pixel_qa/selection.json
+          --scene-root data/raw/phase4_prompt3_pixel_qa/scenes
+          --output-dir data/processed/phase4_prompt3_pixel_qa/lst
+          --quality-output reports/phase4_prompt3_pixel_qa/scene_quality.json
+          --run-output reports/phase4_prompt3_pixel_qa/pipeline_run.json
+          --minimum-valid-pixel-fraction 0.0
+          --maximum-uncertainty-kelvin 2.0
+          --minimum-scenes 2
+          --force
+      - name: Calculate fixed-grid union, common and planning-area support
+        run: >-
+          python scripts/thermal_coverage_audit.py
+          --selection reports/phase4_prompt3_pixel_qa/selection.json
+          --pipeline-run reports/phase4_prompt3_pixel_qa/pipeline_run.json
+          --scene-root data/raw/phase4_prompt3_pixel_qa/scenes
+          --study-boundary data/boundaries/processed/blantyre_city_2018.geojson
+          --planning-areas data/boundaries/processed/blantyre_wards_2018.geojson
+          --output-dir reports/phase4_prompt3_pixel_qa/coverage
+          --target-crs EPSG:32736
+          --resolution-m 30
+      - name: Evaluate frozen coverage screen without approving a composite
+        run: |
+          python - <<'PY'
+          import json
+          import math
+          from pathlib import Path
+
+          path = Path("reports/phase4_prompt3_pixel_qa/coverage/landsat_coverage_diagnostic.json")
+          report = json.loads(path.read_text(encoding="utf-8"))
+          overall = report["overall"]
+          denominator = overall["study_area_pixels"]
+          if denominator != 262633:
+              raise SystemExit(f"Frozen-grid denominator mismatch: {denominator}")
+          minimum = math.ceil(0.00990 * denominator)
+          union = overall["post_qa_union_pixels"]
+          decision = {
+              "record_type": "phase4_prompt3_alternative_landsat_pixel_qa_decision",
+              "grid_crs": report["target_grid"]["crs"],
+              "grid_resolution_m": report["target_grid"]["resolution_m"],
+              "study_area_cells": denominator,
+              "project_union_target_fraction": 0.00990,
+              "minimum_union_valid_cells": minimum,
+              "post_qa_union_valid_cells": union,
+              "post_qa_union_coverage_fraction": overall["post_qa_union_coverage_fraction"],
+              "post_qa_common_valid_cells": overall["post_qa_common_pixels"],
+              "post_qa_common_coverage_fraction": overall["post_qa_common_coverage_fraction"],
+              "temporal_union_screen_passed": union >= minimum,
+              "composite_approved": False,
+              "publication_status": "hold",
+              "reason": "Union screening is one necessary support diagnostic; seasonal comparability, spatial representativeness and scientific review remain separate gates.",
+              "scene_count": overall["scene_count_processed"],
+          }
+          out = Path("reports/phase4_prompt3_pixel_qa/phase4_prompt3_pixel_qa_decision.json")
+          out.write_text(json.dumps(decision, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          print(json.dumps(decision, indent=2))
+          PY
+      - name: Upload pixel QA evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase4-prompt3-alternative-landsat-inventory
-          path: artifacts/phase4_prompt3/alternative_landsat_inventory.json
-          if-no-files-found: error
+          name: phase4-prompt3-alternative-landsat-pixel-qa
+          path: |
+            reports/phase4_prompt3_pixel_qa/
+            data/processed/phase4_prompt3_pixel_qa/lst/*.json
+            data/raw/phase4_prompt3_pixel_qa/scenes/*/scene_metadata.json
+            data/raw/phase4_prompt3_pixel_qa/scenes/*/mtl.json
+          if-no-files-found: warn
           retention-days: 90
