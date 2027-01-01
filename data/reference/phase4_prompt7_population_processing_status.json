@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase4_prompt7_population_processing_status",
+  "status": "implementation_added_live_processing_pending",
+  "source": {
+    "dataset": "WorldPop Malawi constrained population counts 2024 R2025A v1 alpha",
+    "doi": "10.5258/SOTON/WP00839",
+    "expected_sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+    "licence": "CC BY 4.0",
+    "modelled_estimates_not_census_observations": true
+  },
+  "target_grid": {
+    "crs": "EPSG:32736",
+    "resolution_m": 100,
+    "width": 175,
+    "height": 216,
+    "study_mask_cells": 23636,
+    "grid_record": "data/reference/phase2_prompt6_analysis_geography_grid_freeze.json",
+    "boundary_sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291"
+  },
+  "processing": {
+    "population_resampling": "GDAL Resampling.sum overlap-weighted source-count remapping",
+    "validity_support": "GDAL Resampling.average over binary source-validity mask",
+    "bilinear_population_interpolation": false,
+    "fully_missing_cells_imputed": false,
+    "partial_cell_uniform_density_sensitivity": true
+  },
+  "deliverables": {
+    "aligned_population_raster": true,
+    "valid_source_fraction_raster": true,
+    "valid_support_mask": true,
+    "planning_area_summary_csv": true,
+    "missingness_and_conservation_report": true,
+    "live_blantyre_outputs_generated": false
+  },
+  "geography": {
+    "planning_area_count": 26,
+    "planning_areas_are_legal_wards": false,
+    "separate_nso_ward_count": 23,
+    "nso_crosswalk_approved": false,
+    "nso_population_join_performed": false
+  },
+  "publication_status": "review_required",
+  "workflow": {
+    "path": ".github/workflows/phase4-prompt7-population-processing.yml",
+    "run_id": null,
+    "result": "pending"
+  },
+  "merge_or_deployment_performed": false
+}
