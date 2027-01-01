@@ -1,42 +1,52 @@
 {
   "schema_version": "1.0.0",
   "record_type": "phase4_prompt10_reproducible_pipeline_status",
-  "status": "completed_reproducible_evidence_pipeline_review_required_products_retained",
+  "status": "completed_reproducible_evidence_pipeline_with_real_ndvi_products_review_required",
   "branch": "phase4/prompt-10-reproducible-pipeline",
   "workflow": ".github/workflows/phase4-prompt10-reproducible-pipeline.yml",
   "script": "scripts/build_phase4_prompt10_reproducible_pipeline.py",
   "tests": "qa_tests/test_phase4_prompt10_reproducible_pipeline.py",
   "documentation": "docs/PHASE_4_PROMPT_10_REPRODUCIBLE_PIPELINE.md",
-  "scope": "repository evidence reconciliation and regression testing; not a full reacquisition of every raw raster",
+  "scope": "repository evidence reconciliation, stage regression testing, and integration of verified real-scene Sentinel-2 NDVI products; not a full reacquisition of every raw raster",
   "merge_or_deployment_performed": false,
-  "workflow_run_id": 53191362573,
-  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53191362573",
+  "workflow_run_id": 53193747009,
+  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53193747009",
   "workflow_result": "success",
-  "tests_passed": 48,
+  "tests_passed": 49,
   "tests_failed": 0,
   "test_warnings": 31,
   "artifact": {
-    "id": 18422875145,
+    "id": 18423486200,
     "name": "phase4-prompt10-reproducible-pipeline",
-    "size_bytes": 6728,
-    "sha256": "2b9bc198e54eac37b231ffd7d2b760a45863c627e7e0350a65fc52404e9a7a32",
-    "expires_at": "2027-04-01T19:57:14Z",
+    "size_bytes": 6948,
+    "sha256": "64c5487d384cb6923f2bb5c21f2b0dc6cbd0d8a22cf7e8b2a09c5bef68a02ee9",
+    "expires_at": "2027-04-01T20:16:48Z",
     "independently_downloaded_and_verified": true
   },
   "output_checksums": {
-    "phase4_prompt10_delivery_assessment.json": "d88924fbf908b82ea84e72b91d4a23c49edfa8ec12a092d4860941685a8a13d3",
-    "phase4_prompt10_pipeline_manifest.json": "0a7377f6274c4a6da8071ceacc797f99a25f54720c34a9bf0f1b00d81d9ab608",
-    "phase4_prompt10_product_register.csv": "d50c49b9ed65faf3c2acf547e59ce997701c74f6ec2064bcadef00f289d12b6c"
+    "phase4_prompt10_delivery_assessment.json": "105c8903f86e6fd25484601296b5e55cd0f8d1a4922ebfa305221c851e841158",
+    "phase4_prompt10_pipeline_manifest.json": "9dc10d5c54cc4a577878e0c03cdd511cedc326e3aacdd210089bbb52f8be47d6",
+    "phase4_prompt10_product_register.csv": "3d240837f4467c064b7612ba19068fef222cda7ce7e46e9a4332417e6ed8e291"
   },
   "product_classification_counts": {
     "accepted": 0,
     "review_required": 5,
     "analytically_held": 4
   },
-  "execution_mode": "repository_evidence_reconciliation",
+  "execution_mode": "repository_evidence_reconciliation_with_verified_ndvi_products",
   "source_status_records_verified": 9,
   "planning_area_count": 26,
   "osm_snapshot": "2027-01-01T05:41:48Z",
   "thermal_publication_status": "hold",
-  "full_raw_raster_rebuild": false
+  "full_raw_raster_rebuild": false,
+  "real_ndvi_rebuild": {
+    "workflow_run_id": 53193117339,
+    "artifact_id": 18422382926,
+    "artifact_sha256": "d4a9071874ef02d8c8bbb818f622635d9dca492f6388c0e93aabb4d4a30ee4c6",
+    "scenes": [
+      "2025-09-04",
+      "2025-10-16"
+    ],
+    "status": "review_required"
+  }
 }
