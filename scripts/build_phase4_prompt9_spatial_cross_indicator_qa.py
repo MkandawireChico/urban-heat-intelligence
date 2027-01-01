@@ -178,7 +178,7 @@ def compile_spatial_cross_indicator_qa(data_root: Path) -> dict[str, Any]:
             "osm_building_count_per_km2": number(osm.get("mapped_building_count_per_km2"), f"{identifier} OSM building density"),
             "osm_building_footprint_fraction": number(osm.get("mapped_building_footprint_fraction"), f"{identifier} OSM building footprint fraction"),
             "osm_road_length_km_per_km2": number(osm.get("mapped_road_length_km_per_km2"), f"{identifier} OSM road density"),
-            "osm_healthcare_mapped_object_count": int(number(osm.get("mapped_healthcare_facility_count", osm.get("mapped_healthcare_count", 0)), f"{identifier} OSM healthcare count")),
+            "osm_healthcare_mapped_object_count": number(osm.get("mapped_healthcare_facility_count", osm.get("mapped_healthcare_count")), f"{identifier} OSM healthcare count", optional=True),
             "osm_completeness_status": osm.get("osm_completeness_status", "unknown"),
         })
 
@@ -248,7 +248,7 @@ def compile_spatial_cross_indicator_qa(data_root: Path) -> dict[str, Any]:
         "thermal_evidence": {
             "grid_definition_frozen": True,
             "study_mask_cells": thermal.get("expected_study_area_cells"),
-            "target_union_fraction": thermal.get("acceptance", {}).get("target_union_fraction", 0.0099),
+            "target_union_fraction": thermal.get("acceptance_rule", {}).get("target_fraction", 0.0099),
             "accepted_citywide_thermal_layer_present": False,
             "reason": "Prompt 5 thermal evidence gate remains held; no citywide thermal values are joined to these area summaries.",
         },
