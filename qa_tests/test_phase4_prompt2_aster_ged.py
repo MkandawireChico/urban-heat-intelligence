@@ -43,9 +43,9 @@ def test_aster_ged_support_audit_uses_native_grid_and_reports_overlap(tmp_path):
     obs = tmp_path / "obs.tif"
     st = tmp_path / "st.tif"
     emis = tmp_path / "emis.tif"
-    _write(b13, np.array([[960, 0], [960, 960]], dtype="uint16"), transform=native_transform, crs="EPSG:4326")
-    _write(b14, np.array([[963, 963], [0, 963]], dtype="uint16"), transform=native_transform, crs="EPSG:4326")
-    _write(obs, np.array([[1, 1], [1, 0]], dtype="uint8"), transform=native_transform, crs="EPSG:4326")
+    _write(b13, np.array([[960, 0], [960, 960]], dtype="uint16"), transform=native_transform, crs="EPSG:4326", nodata=65535)
+    _write(b14, np.array([[963, 963], [0, 963]], dtype="uint16"), transform=native_transform, crs="EPSG:4326", nodata=65535)
+    _write(obs, np.array([[1, 1], [1, 0]], dtype="uint8"), transform=native_transform, crs="EPSG:4326", nodata=255)
     landsat_values = np.array([[1, 1, 0, 0], [1, 1, 0, 0], [0, 0, 1, 1], [0, 0, 1, 1]], dtype="uint8")
     _write(st, landsat_values, transform=landsat_transform, crs="EPSG:4326")
     _write(emis, landsat_values.copy(), transform=landsat_transform, crs="EPSG:4326")
