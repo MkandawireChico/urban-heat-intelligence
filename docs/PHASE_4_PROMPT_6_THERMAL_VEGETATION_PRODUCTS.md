@@ -19,7 +19,7 @@ The builder writes:
 
 The median is a descriptive within-window summary of supplied scenes. It is not a seasonal baseline, annual average, trend or measured cooling surface. Source scenes retain their review_required status. The builder does not convert missing pixels to zero.
 
-The current source inventory includes stronger Sentinel-2 candidates dated 2025-09-04 and 2025-10-16. November candidates have much lower valid support and should not be silently included. Actual product generation requires the corresponding raster files and verified processing reports. This branch's automated tests use synthetic fixtures only and do not claim a new Blantyre raster export.
+The current source inventory includes stronger Sentinel-2 candidates dated 2025-09-04 and 2025-10-16. November candidates have much lower valid support and are excluded from the primary summary. A dedicated real-scene rebuild has now reacquired the source assets, verified B04/B08/SCL checksums, reproduced full-scene NDVI processing summaries and planning-area lineage, and generated two checksum-verified Blantyre AOI clips with processing sidecars. The outputs remain review_required.
 
 ## Thermal support outputs
 
@@ -49,3 +49,12 @@ The focused tests validate checksum checks, grid consistency, missing-data handl
 A dedicated GitHub Actions workflow now reacquires the exact four Sentinel-2 L2A scenes, verifies B04/B08/SCL source checksums, reproduces full-scene NDVI, and checks the existing 26-area lineage. It then prepares only the two previously approved routine-comparison candidates (2025-09-04 and 2025-10-16), verifies each Blantyre clip checksum, writes explicit processing sidecars, and runs the Prompt 6 multi-scene product builder. The 2025-11-02 and 2025-11-28 scenes remain excluded from the two-scene summary.
 
 Workflow: `.github/workflows/phase4-prompt6-real-ndvi-rebuild.yml`. The resulting within-window median, valid-observation count and per-scene masks retain `review_required` status. The workflow does not approve citywide NDVI publication or infer seasonal change, canopy, shade or cooling. It uploads the compact AOI clips, audit, input manifest and generated products; full source assets are reacquired during the run but are not copied into the output artifact.
+
+
+## Verified real-scene execution: 1 January 2027
+
+GitHub Actions run [53193117339](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53193117339) completed successfully. The workflow ran two focused preparation tests, reacquired all four exact Sentinel-2 source scenes, verified all recorded B04/B08/SCL source hashes, reproduced NDVI processing statistics and 26-area lineage, and built the Prompt 6 products from the two routine-eligible scenes.
+
+The generated product report records two scenes, 3,742,740 pixels in the rectangular raster window, 2,363,013 union-valid pixels (63.1359% of that rectangular window), and 2,350,907 pixels with two valid observations. This percentage is not city-boundary coverage or planning-area support. The two AOI scene clips report 99.4641% and 99.9537% valid fractions under the exact Blantyre boundary mask. The median raster, valid-observation count and two per-scene masks were generated and uploaded as artifact [phase4-prompt6-real-sentinel2-ndvi-products](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53193117339), ID 18422382926, SHA-256 d4a9071874ef02d8c8bbb818f622635d9dca492f6388c0e93aabb4d4a30ee4c6.
+
+All source hashes, NDVI summary checks and planning-area lineage checks passed. Previous GeoTIFF container byte hashes did not reproduce, although NDVI summary statistics matched. Visual review remains outstanding. The products retain review_required status. Two dates within one September-October window do not establish a seasonal comparison, trend or annual baseline. November scenes remain excluded. Thermal publication remains on hold.
