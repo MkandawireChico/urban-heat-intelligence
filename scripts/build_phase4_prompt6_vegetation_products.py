@@ -99,7 +99,12 @@ def build_products(manifest_path: Path, output_dir: Path, *, force: bool = False
 
     with rasterio.open(loaded[0][0]["ndvi_path"]) as src:
         profile = src.profile.copy()
-    profile.update(driver="GTiff", count=1, compress="deflate", tiled=True, BIGTIFF="IF_SAFER")
+    # Source rasters may carry tiny or incompatible tile dimensions. Do not
+    # inherit their block layout into outputs; striped GeoTIFFs work for both
+    # small test fixtures and full-resolution production rasters.
+    profile.pop("blockxsize", None)
+    profile.pop("blockysize", None)
+    profile.update(driver="GTiff", count=1, compress="deflate", tiled=False, BIGTIFF="IF_SAFER")
     profile.update(dtype="float32", nodata=-9999.0)
     with rasterio.open(median_path, "w", **profile) as dst:
         dst.write(median, 1)
