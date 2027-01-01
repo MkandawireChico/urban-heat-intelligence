@@ -36,7 +36,7 @@ The audit:
 7. Reports ASTER-only support, Landsat-only support, overlap and fractions in both directions.
 8. Labels the result diagnostic-only. The projected mask does not create higher-resolution emissivity information.
 
-The audit uses source raster masks and positive `num_obs`. It does not infer valid support from a colour stretch or from a scene-level statistic.
+The audit requires valid source masks and stored values greater than zero for both emissivity bands, plus positive `num_obs`. It also requires exact grid alignment between Landsat `ST_B10` and `ST_EMIS`. It does not infer valid support from a colour stretch or from a scene-level statistic.
 
 ## Current conclusion
 
@@ -62,7 +62,7 @@ Landsat land-surface temperature is not air temperature, indoor temperature, per
 ## Reproducibility
 
 - Earth Engine native export: `scripts/earth_engine/export_aster_ged_blantyre.js`\n- Audit: `scripts/audit_aster_ged_emissivity_support.py`
-- Tests: `qa_tests/test_phase4_prompt2_aster_ged.py`
+- Tests: `qa_tests/test_phase4_prompt2_aster_ged.py` (synthetic native-grid and cross-grid checks).
 - Workflow: `.github/workflows/phase4-prompt2-aster-ged-audit.yml`
 - Machine-readable decision: `data/reference/phase4_prompt2_aster_ged_emissivity.json`
 
