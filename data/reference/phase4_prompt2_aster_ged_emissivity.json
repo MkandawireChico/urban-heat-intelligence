@@ -65,5 +65,14 @@
     "ASTER GED is ancillary emissivity evidence, not contemporaneous surface temperature.",
     "Projection to Landsat grid is a footprint comparison and does not create 30 m information.",
     "Landsat LST is not air temperature, indoor temperature, personal exposure or clinical heat risk."
-  ]
+  ],
+  "workflow": {
+    "run_id": 53098965964,
+    "run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53098965964",
+    "result": "success",
+    "tests_passed": 9,
+    "warnings": 2,
+    "tested_commit": "b78b833134d0be7829068b826ce145d33dcffe93",
+    "real_blantyre_native_raster_audit": "pending_earth_engine_export_and_verified_raster_inputs"
+  }
 }
