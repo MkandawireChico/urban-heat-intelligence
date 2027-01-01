@@ -87,17 +87,25 @@ PROBES = [
     {"name": "Copernicus DEM product and licensing", "url": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM"},
     {"name": "Copernicus DEM public AWS registry", "url": "https://registry.opendata.aws/copernicus-dem/"},
     {"name": "Copernicus DEM 30 m public bucket readme", "url": "https://copernicus-dem-30m.s3.amazonaws.com/readme.html"},
-    {"name": "Copernicus DEM 30 m STAC root", "url": "https://copernicus-dem-30m-stac.s3.amazonaws.com/"},
+    {"name": "Copernicus DEM 30 m tile index", "url": "https://copernicus-dem-30m.s3.amazonaws.com/tileList.txt"},
+    {"name": "Copernicus GLO-30 tile S16 E034", "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S16_00_E034_00_DEM/Copernicus_DSM_COG_10_S16_00_E034_00_DEM.tif", "method": "HEAD"},
+    {"name": "Copernicus GLO-30 tile S16 E035", "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S16_00_E035_00_DEM/Copernicus_DSM_COG_10_S16_00_E035_00_DEM.tif", "method": "HEAD"},
+    {"name": "Copernicus GLO-30 tile S15 E034", "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S15_00_E034_00_DEM/Copernicus_DSM_COG_10_S15_00_E034_00_DEM.tif", "method": "HEAD"},
+    {"name": "Copernicus GLO-30 tile S15 E035", "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S15_00_E035_00_DEM/Copernicus_DSM_COG_10_S15_00_E035_00_DEM.tif", "method": "HEAD"},
+    {"name": "Copernicus GLO-90 tile S16 E034", "url": "https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_S16_00_E034_00_DEM/Copernicus_DSM_COG_30_S16_00_E034_00_DEM.tif", "method": "HEAD"},
+    {"name": "Copernicus GLO-90 tile S16 E035", "url": "https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_S16_00_E035_00_DEM/Copernicus_DSM_COG_30_S16_00_E035_00_DEM.tif", "method": "HEAD"},
+    {"name": "Copernicus GLO-90 tile S15 E034", "url": "https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_S15_00_E034_00_DEM/Copernicus_DSM_COG_30_S15_00_E034_00_DEM.tif", "method": "HEAD"},
+    {"name": "Copernicus GLO-90 tile S15 E035", "url": "https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_S15_00_E035_00_DEM/Copernicus_DSM_COG_30_S15_00_E035_00_DEM.tif", "method": "HEAD"},
     {"name": "NASA ECOSTRESS tiled LST&E V003 catalogue", "url": "https://data.nasa.gov/dataset/ecostress-tiled-land-surface-temperature-and-emissivity-instantaneous-l2-global-70-m-v003"},
-    {"name": "NASA CMR ECOSTRESS Blantyre granule search", "url": "https://cmr.earthdata.nasa.gov/search/granules.json?" + urllib.parse.urlencode({"short_name": "ECO_L2T_LSTE", "version": "003", "bounding_box": AOI_BBOX, "page_size": "200", "sort_key": "-start_date"})},
+    {"name": "NASA CMR ECOSTRESS Blantyre granule search", "url": "https://cmr.earthdata.nasa.gov/search/granules.json?" + urllib.parse.urlencode({"short_name": "ECO_L2T_LSTE", "version": "003", "bounding_box": AOI_BBOX, "page_size": "10", "sort_key": "-start_date"})},
 ]
 
 def probe(item: dict[str, str]) -> dict[str, Any]:
     started = time.monotonic()
-    request = urllib.request.Request(item["url"], headers={"User-Agent": UA, "Accept": "application/json, text/html, */*"})
+    request = urllib.request.Request(item["url"], headers={"User-Agent": UA, "Accept": "application/json, text/html, */*"}, method=item.get("method", "GET"))
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-            body = response.read(5_000_001)
+            body = response.read(5_000_001) if item.get("method") != "HEAD" else b""
             decoded = body.decode("utf-8", errors="replace")
             result: dict[str, Any] = {
                 **item,
@@ -105,12 +113,16 @@ def probe(item: dict[str, str]) -> dict[str, Any]:
                 "final_url": response.geturl(),
                 "content_type": response.headers.get("Content-Type"),
                 "bytes_read": len(body),
-                "sha256": hashlib.sha256(body).hexdigest(),
+                "content_length": response.headers.get("Content-Length"),
+                "sha256": hashlib.sha256(body).hexdigest() if body else None,
                 "truncated": len(body) > 5_000_000,
                 "elapsed_seconds": round(time.monotonic() - started, 3),
                 "error": None,
             }
-            if "cmr.earthdata.nasa.gov" in item["url"]:
+            if item["name"] == "Copernicus DEM 30 m tile index":
+                result["contains_blantyre_30m_tiles"] = all(token in decoded for token in ("S16_00_E034_00", "S16_00_E035_00", "S15_00_E034_00", "S15_00_E035_00"))
+                result["blantyre_tile_tokens_found"] = [token for token in ("S16_00_E034_00", "S16_00_E035_00", "S15_00_E034_00", "S15_00_E035_00") if token in decoded]
+            elif "cmr.earthdata.nasa.gov" in item["url"]:
                 try:
                     payload = json.loads(decoded)
                     entries = payload.get("feed", {}).get("entry", [])
@@ -156,6 +168,9 @@ def build_report(*, include_probes: bool = True) -> dict[str, Any]:
     results = [probe(item) for item in PROBES] if include_probes else []
     cmr = next((item for item in results if "cmr.earthdata.nasa.gov" in item["url"]), {})
     dem_registry = next((item for item in results if "registry.opendata.aws" in item["url"]), {})
+    dem_tile_index = next((item for item in results if item["name"] == "Copernicus DEM 30 m tile index"), {})
+    dem_30m_tiles = [item for item in results if item["name"].startswith("Copernicus GLO-30 tile")]
+    dem_90m_tiles = [item for item in results if item["name"].startswith("Copernicus GLO-90 tile")]
     return {
         "schema_version": "1.0.0",
         "record_type": "phase3_prompt9_evidence_gap_review",
@@ -173,7 +188,12 @@ def build_report(*, include_probes: bool = True) -> dict[str, Any]:
                 "format": "Cloud Optimized GeoTIFF",
                 "licence": "Free public use under the Copernicus DEM GLO-30 Public licence; preserve required attribution and conditions.",
                 "aws_bucket": "s3://copernicus-dem-30m",
-                "blantyre_tile_query": "Copernicus DSM tile around 15.8 S, 35.0 E; exact product tile and availability must be confirmed from STAC/tile index.",
+                "blantyre_tile_query": "Four 1x1 degree tiles are needed for the 34.8–35.2 E, 16.0–15.5 S bounding box: S16/E034, S16/E035, S15/E034 and S15/E035.",
+                "tile_index_http_status": dem_tile_index.get("http_status"),
+                "tile_index_contains_all_four": dem_tile_index.get("contains_blantyre_30m_tiles"),
+                "tile_head_checks": [{"name": item["name"], "http_status": item["http_status"], "content_length": item.get("content_length")} for item in dem_30m_tiles],
+                "all_four_tile_objects_available": len(dem_30m_tiles) == 4 and all(item["http_status"] == 200 for item in dem_30m_tiles),
+                "glo90_tile_head_checks": [{"name": item["name"], "http_status": item["http_status"], "content_length": item.get("content_length")} for item in dem_90m_tiles],
                 "known_semantics": "Digital Surface Model including buildings and vegetation, not bare-earth DTM.",
                 "probe_status": dem_registry.get("http_status"),
                 "accepted": False,
