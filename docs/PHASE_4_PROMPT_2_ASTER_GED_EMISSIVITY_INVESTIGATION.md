@@ -17,11 +17,11 @@ The prior Earth Engine native-grid check used `NASA/ASTER_GED/AG100_003`. The re
 - Band 14 stored values ranged from 963 to 983 in valid pixels.
 - `num_obs` ranged from 0 to 1.
 
-These values are retained as prior diagnostic evidence. The underlying native raster exports and their checksums are not present in the current repository. Therefore this prompt does not claim a fresh independent reproduction of the 0.2283% statistic.
+The official Earth Engine catalogue describes AG100 V003 as a 111.32 m product derived from clear-sky ASTER observations collected from 2000 through 2008. Emissivity bands 13 and 14 are stored as integer values with a 0.001 scale factor; `num_obs` records the number of observations per pixel. These product characteristics matter: ASTER GED is a historical ancillary emissivity dataset, not a contemporaneous surface-temperature image.\n\nThese Blantyre values are retained as prior diagnostic evidence. The underlying native raster exports and their checksums are not present in the current repository. Therefore this prompt does not claim a fresh independent reproduction of the 0.2283% statistic.
 
 The full Landsat audit inspected 279 eligible L2SP scenes. `ST_B10` and `ST_EMIS` masks matched exactly in every audited AOI window. `ST_EMSD` had no valid pixels under the recorded validity rule. This pattern is consistent with missing emissivity support in the Landsat surface-temperature processing chain. It does not prove ASTER GED is the sole cause of each missing Landsat pixel.
 
-## Method implemented
+## Method implemented\n\nThe Earth Engine export script `scripts/earth_engine/export_aster_ged_blantyre.js` selects the official Band 13, Band 14, standard-deviation and observation-count bands. It prints the native projection and valid-support diagnostics, then exports the original native projection without forcing a 30 m resample. The exported image carries a joint-valid flag and a NoData sentinel. The exported GeoTIFFs should be checksum-recorded before running the local audit.
 
 `scripts/audit_aster_ged_emissivity_support.py` accepts the native ASTER GED Band 13, Band 14 and `num_obs` rasters, a Landsat `ST_B10` raster, the corresponding `ST_EMIS` raster and the preserved study boundary.
 
@@ -61,9 +61,10 @@ Landsat land-surface temperature is not air temperature, indoor temperature, per
 
 ## Reproducibility
 
-- Audit: `scripts/audit_aster_ged_emissivity_support.py`
+- Earth Engine native export: `scripts/earth_engine/export_aster_ged_blantyre.js`\n- Audit: `scripts/audit_aster_ged_emissivity_support.py`
 - Tests: `qa_tests/test_phase4_prompt2_aster_ged.py`
 - Workflow: `.github/workflows/phase4-prompt2-aster-ged-audit.yml`
 - Machine-readable decision: `data/reference/phase4_prompt2_aster_ged_emissivity.json`
 
 The workflow runs deterministic tests. A data audit is only emitted when all six raster/boundary inputs are supplied from verified source exports.
+\n## Dataset reference\n\nGoogle Earth Engine Data Catalog, AG100: ASTER Global Emissivity Dataset 100-meter V003, dataset ID `NASA/ASTER_GED/AG100_003`, DOI `10.5067/COMMUNITY/ASTER_GED/AG100.003`. The catalogue reports 111.32 m pixel size, emissivity scale 0.001 and source period 2000-2008.\n
