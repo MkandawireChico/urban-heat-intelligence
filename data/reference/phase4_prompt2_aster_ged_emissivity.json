@@ -5,15 +5,41 @@
   "study_area": "Blantyre City, Malawi",
   "aster_ged": {
     "dataset": "NASA/ASTER_GED/AG100_003",
-    "prior_native_transform": [0.001, 0, -180, 0, -0.001, 80],
+    "prior_native_transform": [
+      0.001,
+      0,
+      -180,
+      0,
+      -0.001,
+      80
+    ],
     "prior_nominal_scale_m_at_equator": 111.3195,
     "prior_valid_coverage_fraction": 0.0022825097,
     "prior_valid_coverage_percent": 0.22825097,
-    "band13_valid_value_range": [960, 985],
-    "band14_valid_value_range": [963, 983],
-    "num_obs_range": [0, 1],
+    "band13_valid_value_range": [
+      960,
+      985
+    ],
+    "band14_valid_value_range": [
+      963,
+      983
+    ],
+    "num_obs_range": [
+      0,
+      1
+    ],
     "native_raster_exports_available_in_repository": false,
-    "independent_reproduction_status": "pending"
+    "independent_reproduction_status": "pending",
+    "catalogue_metadata": {
+      "nominal_pixel_size_m": 111.32,
+      "source_period_start": "2000-01-01",
+      "source_period_end": "2008-12-31",
+      "emissivity_scale_factor": 0.001,
+      "num_obs_description": "Number of ASTER observations contributing per pixel",
+      "doi": "10.5067/COMMUNITY/ASTER_GED/AG100.003"
+    },
+    "native_export_script": "scripts/earth_engine/export_aster_ged_blantyre.js",
+    "local_audit_script": "scripts/audit_aster_ged_emissivity_support.py"
   },
   "landsat": {
     "eligible_scenes_inspected": 279,
