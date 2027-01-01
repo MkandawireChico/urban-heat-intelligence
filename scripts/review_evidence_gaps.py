@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import time
 import urllib.error
 import urllib.parse
@@ -173,8 +174,89 @@ def probe(item: dict[str, str]) -> dict[str, Any]:
             "error": f"{type(exc).__name__}: {exc}",
         }
 
-def build_report(*, include_probes: bool = True) -> dict[str, Any]:
+DEM_TILE_OBJECTS = [
+    {"name": "S16_E034", "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S16_00_E034_00_DEM/Copernicus_DSM_COG_10_S16_00_E034_00_DEM.tif"},
+    {"name": "S16_E035", "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S16_00_E035_00_DEM/Copernicus_DSM_COG_10_S16_00_E035_00_DEM.tif"},
+    {"name": "S15_E034", "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S15_00_E034_00_DEM/Copernicus_DSM_COG_10_S15_00_E034_00_DEM.tif"},
+    {"name": "S15_E035", "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_S15_00_E035_00_DEM/Copernicus_DSM_COG_10_S15_00_E035_00_DEM.tif"},
+]
+
+def download_and_validate_dem_tiles(output_dir: Path) -> dict[str, Any]:
+    """Download the four public GLO-30 COG tiles and validate their raster metadata."""
+    try:
+        import numpy as np
+        import rasterio
+    except ImportError as exc:
+        raise RuntimeError("rasterio and numpy are required for DEM validation") from exc
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    records: list[dict[str, Any]] = []
+    for tile in DEM_TILE_OBJECTS:
+        filename = tile["name"].lower() + "_copernicus_dem_glo30.tif"
+        destination = output_dir / filename
+        temporary = output_dir / (filename + ".part")
+        digest = hashlib.sha256()
+        byte_count = 0
+        request = urllib.request.Request(tile["url"], headers={"User-Agent": UA})
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response, temporary.open("wb") as target:
+            if response.status != 200:
+                raise RuntimeError(f"{tile['name']} download returned HTTP {response.status}")
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                target.write(chunk)
+                digest.update(chunk)
+                byte_count += len(chunk)
+        os.replace(temporary, destination)
+
+        with rasterio.open(destination) as dataset:
+            if dataset.driver != "GTiff" or dataset.count != 1:
+                raise RuntimeError(f"{tile['name']} is not a single-band GeoTIFF")
+            if dataset.crs is None or dataset.crs.to_epsg() != 4326:
+                raise RuntimeError(f"{tile['name']} CRS is not EPSG:4326")
+            if dataset.width <= 0 or dataset.height <= 0:
+                raise RuntimeError(f"{tile['name']} has invalid raster dimensions")
+            band = dataset.read(1, masked=True)
+            valid_count = int(np.ma.count(band))
+            if valid_count == 0:
+                raise RuntimeError(f"{tile['name']} contains no valid elevation pixels")
+            minimum = float(band.min())
+            maximum = float(band.max())
+            records.append({
+                "tile": tile["name"],
+                "source_url": tile["url"],
+                "filename": filename,
+                "bytes": byte_count,
+                "sha256": digest.hexdigest(),
+                "driver": dataset.driver,
+                "crs": dataset.crs.to_string(),
+                "width": dataset.width,
+                "height": dataset.height,
+                "band_count": dataset.count,
+                "dtype": dataset.dtypes[0],
+                "nodata": dataset.nodata,
+                "transform": list(dataset.transform)[:6],
+                "bounds": [dataset.bounds.left, dataset.bounds.bottom, dataset.bounds.right, dataset.bounds.top],
+                "valid_pixel_count": valid_count,
+                "elevation_min": minimum,
+                "elevation_max": maximum,
+                "units": "metres, subject to product vertical datum metadata",
+            })
+    return {
+        "product": "Copernicus DEM GLO-30 Public",
+        "acquisition_method": "Direct HTTPS download from public AWS S3 COG object URLs",
+        "source_tile_count": len(records),
+        "all_tiles_downloaded_and_validated": len(records) == 4,
+        "licence": "Copernicus DEM GLO-30 Public licence; retain required attribution and conditions",
+        "attribution": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+        "doi": "10.5270/ESA-c5d3d65",
+        "tiles": records,
+    }
+
+def build_report(*, include_probes: bool = True, download_dem_dir: Path | None = None) -> dict[str, Any]:
     results = [probe(item) for item in PROBES] if include_probes else []
+    dem_acquisition = download_and_validate_dem_tiles(download_dem_dir) if download_dem_dir else None
     cmr = next((item for item in results if "cmr.earthdata.nasa.gov" in item["url"]), {})
     dem_registry = next((item for item in results if "registry.opendata.aws" in item["url"]), {})
     dem_tile_index = next((item for item in results if item["name"] == "Copernicus DEM 30 m tile index"), {})
@@ -205,8 +287,8 @@ def build_report(*, include_probes: bool = True) -> dict[str, Any]:
                 "glo90_tile_head_checks": [{"name": item["name"], "http_status": item["http_status"], "content_length": item.get("content_length")} for item in dem_90m_tiles],
                 "known_semantics": "Digital Surface Model including buildings and vegetation, not bare-earth DTM.",
                 "probe_status": dem_registry.get("http_status"),
-                "accepted": False,
-                "reason": "Terrain is a distinct gap, but the exact Malawi tile, source layer, coverage and quality have not yet been verified.",
+                "accepted": bool(dem_acquisition and dem_acquisition["all_tiles_downloaded_and_validated"]),
+                "reason": ("All four Malawi GLO-30 tiles were downloaded and their raster metadata validated." if dem_acquisition and dem_acquisition["all_tiles_downloaded_and_validated"] else "Terrain is a distinct gap; source tiles require download and raster validation."),
             },
             "ecostress_l2t_lste_v003": {
                 "provider": "NASA / JPL ECOSTRESS; LP DAAC distribution",
@@ -218,7 +300,7 @@ def build_report(*, include_probes: bool = True) -> dict[str, Any]:
                 "cmr_query_bbox": AOI_BBOX,
                 "cmr_http_status": cmr.get("http_status"),
                 "cmr_granules_returned": cmr.get("granule_count_returned"),
-                "cmr_total_hits": cmr.get("hits"),
+                "cmr_total_hits": cmr.get("cmr_total_hits_header") or cmr.get("hits"),
                 "granule_samples": cmr.get("granule_samples", []),
                 "known_semantics": "Instantaneous LST and emissivity; not air temperature or personal exposure. Cloud and quality flags must be applied.",
                 "accepted": False,
@@ -226,8 +308,9 @@ def build_report(*, include_probes: bool = True) -> dict[str, Any]:
             },
         },
         "overall_decision": {
-            "new_sources_accepted": [],
-            "new_source_bytes_acquired": False,
+            "new_sources_accepted": (["Copernicus DEM GLO-30 Public"] if dem_acquisition and dem_acquisition["all_tiles_downloaded_and_validated"] else []),
+            "new_source_bytes_acquired": bool(dem_acquisition and dem_acquisition["all_tiles_downloaded_and_validated"]),
+            "dem_acquisition": dem_acquisition,
             "terrain_candidate_retained": True,
             "ecostress_candidate_retained": True,
             "existing_sources_replaced": [],
@@ -253,8 +336,9 @@ def build_report(*, include_probes: bool = True) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--download-dem-dir", type=Path)
     args = parser.parse_args()
-    report = build_report()
+    report = build_report(download_dem_dir=args.download_dem_dir)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({
@@ -262,6 +346,7 @@ def main() -> int:
         "probes": [{"name": p["name"], "http_status": p["http_status"], "error": p["error"]} for p in report["probes"]],
         "ecostress_granules_returned": report["candidate_evaluations"]["ecostress_l2t_lste_v003"]["cmr_granules_returned"],
         "new_sources_accepted": report["overall_decision"]["new_sources_accepted"],
+        "dem_tiles_acquired": report["overall_decision"]["dem_acquisition"]["source_tile_count"] if report["overall_decision"]["dem_acquisition"] else 0,
         "output": str(args.output),
     }, indent=2))
     return 0
