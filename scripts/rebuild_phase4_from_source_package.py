@@ -5,12 +5,19 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from scripts.build_phase4_prompt6_vegetation_products import build_products as build_ndvi
-from scripts.build_phase4_prompt7_population_products import build_population_products
-from scripts.build_phase4_prompt8_landcover_osm_products import build as build_landcover_osm
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from build_phase4_prompt6_vegetation_products import build_products as build_ndvi
+from build_phase4_prompt7_population_products import build_population_products
+from build_phase4_prompt8_landcover_osm_products import build as build_landcover_osm
+from verify_worldcover_processing import inspect_raster
+from heatadapt.osm_area_indicators import compile_osm_area_indicators, write_osm_area_indicators
+from heatadapt.worldcover_processing import clip_worldcover_mosaic, compile_worldcover_area_summary
 
 
 EXPECTED_BOUNDARY_SHA256 = "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73"
@@ -93,32 +100,76 @@ def run_rebuild(repo_root: Path, package_root: Path, ndvi_manifest: Path, output
         force=True,
     )
 
+    worldcover_dir = output_root / "worldcover"
+    worldcover_dir.mkdir(parents=True, exist_ok=True)
+    worldcover_manifest = package_root / "worldcover/tiles/worldcover_download_manifest.json"
+    worldcover_raster = worldcover_dir / "blantyre_worldcover_2021_v200.tif"
+    clip_report = clip_worldcover_mosaic(worldcover_manifest, boundary, worldcover_raster, force=True)
+    planning_areas = repo_root / "data/boundaries/processed/blantyre_wards_2018.geojson"
+    worldcover_summary_path = worldcover_dir / "worldcover_planning_area_summary.json"
+    worldcover_summary = compile_worldcover_area_summary(
+        worldcover_raster,
+        worldcover_raster.with_suffix(worldcover_raster.suffix + ".json"),
+        planning_areas,
+        boundary,
+        worldcover_summary_path,
+        area_id_field="ID_",
+        force=True,
+    )
+    worldcover_report = json.loads((package_root / "worldcover/verification.json").read_text(encoding="utf-8"))
+    worldcover_report["reviewed_at_utc"] = datetime.now(UTC).isoformat()
+    worldcover_report["boundary"]["path"] = str(boundary)
+    worldcover_report["boundary"]["sha256"] = sha256(boundary)
+    worldcover_report["boundary"]["planning_area_count"] = worldcover_summary["area_count"]
+    worldcover_report["boundary"]["planning_areas_sha256"] = sha256(planning_areas)
+    worldcover_report["raster"] = {
+        **inspect_raster(worldcover_raster),
+        "sha256": sha256(worldcover_raster),
+        "path": str(worldcover_raster),
+    }
+    worldcover_report["summary"] = {
+        "path": str(worldcover_summary_path),
+        "sha256": sha256(worldcover_summary_path),
+        "valid_coverage_min": min(row["valid_pixel_fraction"] for row in worldcover_summary["records"]),
+        "valid_coverage_max": max(row["valid_pixel_fraction"] for row in worldcover_summary["records"]),
+        "unsupported_class_pixel_count": sum(row["unsupported_class_pixel_count"] for row in worldcover_summary["records"]),
+    }
+    worldcover_report_path = worldcover_dir / "verification.json"
+    worldcover_report_path.write_text(
+        json.dumps(worldcover_report, indent=2, sort_keys=True) + "\\n",
+        encoding="utf-8",
+    )
+
     osm_geojson = package_root / "osm/blantyre_osm_context.geojson"
     osm_metadata = osm_geojson.with_suffix(osm_geojson.suffix + ".json")
-    osm_summary = repo_root / "data/processed/osm/blantyre_osm_area_indicators.json"
-    osm_csv = repo_root / "data/processed/osm/blantyre_osm_area_indicators.csv"
-    osm_payload = json.loads(osm_summary.read_text(encoding="utf-8"))
-    if osm_payload.get("provenance", {}).get("osm_geojson_sha256") != sha256(osm_geojson):
-        raise ValueError("Packaged OSM extract does not match the 26-area indicator summary")
-    if osm_payload.get("provenance", {}).get("osm_base_timestamp") != EXPECTED_OSM_TIMESTAMP:
-        raise ValueError("OSM indicator summary is not from the verified source package snapshot")
+    osm_dir = output_root / "osm"
+    osm_summary_path = osm_dir / "blantyre_osm_area_indicators.json"
+    osm_csv_path = osm_dir / "blantyre_osm_area_indicators.csv"
+    osm_report = compile_osm_area_indicators(
+        osm_geojson,
+        osm_metadata,
+        planning_areas,
+        planning_areas.with_suffix(planning_areas.suffix + ".json"),
+        boundary,
+        id_field="ID_",
+    )
+    write_osm_area_indicators(osm_report, osm_summary_path, osm_csv_path, force=True)
 
     landcover_osm_dir = output_root / "landcover_osm"
-    import argparse
     landcover_osm = build_landcover_osm(argparse.Namespace(
-        worldcover_report=package_root / "worldcover/verification.json",
-        worldcover_summary=package_root / "worldcover/worldcover_planning_area_summary.json",
+        worldcover_report=worldcover_report_path,
+        worldcover_summary=worldcover_summary_path,
         osm_geojson=osm_geojson,
         osm_metadata=osm_metadata,
-        osm_summary=osm_summary,
-        osm_csv=osm_csv,
+        osm_summary=osm_summary_path,
+        osm_csv=osm_csv_path,
         output_dir=landcover_osm_dir,
     ))
 
     ndvi_dir = output_root / "sentinel2_ndvi"
     ndvi = build_ndvi(ndvi_manifest, ndvi_dir, force=True)
 
-    product_dirs = {"worldpop": worldpop_dir, "landcover_osm": landcover_osm_dir, "sentinel2_ndvi": ndvi_dir}
+    product_dirs = {"worldpop": worldpop_dir, "worldcover": worldcover_dir, "osm": osm_dir, "landcover_osm": landcover_osm_dir, "sentinel2_ndvi": ndvi_dir}
     outputs = {}
     for key, folder in product_dirs.items():
         outputs[key] = {
@@ -148,8 +199,10 @@ def run_rebuild(repo_root: Path, package_root: Path, ndvi_manifest: Path, output
             "worldcover_and_osm": {
                 "status": landcover_osm["status"],
                 "worldcover_area_km2": landcover_osm["sources"]["worldcover"]["valid_classified_area_km2"],
+                "worldcover_pixel_count": worldcover_report["raster"]["valid_classified_pixel_count"],
                 "osm_feature_count": landcover_osm["sources"]["openstreetmap"]["feature_count"],
                 "osm_snapshot": landcover_osm["sources"]["openstreetmap"]["snapshot_base_timestamp"],
+                "osm_area_summary_rebuilt_from_raw_geojson": True,
                 "planning_area_count": 26,
             },
             "sentinel2_ndvi": {
@@ -163,7 +216,7 @@ def run_rebuild(repo_root: Path, package_root: Path, ndvi_manifest: Path, output
         "thermal_status": "analytically_held_no_corrected_grid_pixel_qa_or_citywide_thermal_product",
         "products": outputs,
         "limitations": [
-            "This rebuild covers available WorldPop, WorldCover, OSM and Sentinel-2 sources in the verified source package.",
+            "This rebuild verifies the 53-file source package, reprocesses WorldPop, clips and re-aggregates the native WorldCover tile, rebuilds 26-area OSM indicators from the raw GeoJSON extract, and rebuilds the two-scene Sentinel-2 NDVI summary from checksum-verified scene inputs.",
             "Landsat and ASTER GED thermal products are not rebuilt because their evidence gates remain held and verified native raster inputs are unavailable.",
             "WorldPop remains an alpha modelled estimate with missing spatial support.",
             "WorldCover 2021 lacks local Blantyre accuracy validation.",
