@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "record_type": "phase4_prompt5_thermal_evidence_decision",
   "study_area": "Blantyre City, Malawi",
-  "decision_status": "not_accepted_pending_verified_fixed_grid_pixel_qa",
+  "decision_status": "not_accepted_corrected_grid_union_below_project_screen",
   "publication_status": "hold",
   "decision_scope": "Whether available thermal evidence supports a city-wide 30 m-aligned analytical product or a defensible supplementary thermal analysis.",
   "frozen_acceptance_basis": {
@@ -87,11 +87,12 @@
     "ecostress_priority_for_supplementary_raster_qa": true,
     "modis_viirs_sentinel3_role": "contextual_only_pending_product_specific_review",
     "next_required_evidence": [
-      "Complete and verify the six-scene Landsat pixel-QA workflow on the frozen EPSG:32736 grid.",
-      "Report corrected-grid temporal union, common-scene intersection, per-scene support and per-area support for all 26 provisional planning areas.",
-      "Assess temporal comparability, spatial distribution, QA uncertainty and whether support is sufficient for the intended analytical claim.",
-      "If Landsat remains inadequate, acquire and QA ECOSTRESS native rasters as supplementary snapshots without presenting resampled pixels as added detail.",
-      "Keep all products held until a separate evidence review explicitly approves a narrowly defined use."
+      "Review the six-scene fixed-grid coverage artifact and preserve its 838-cell union and zero common-scene intersection as the current thermal evidence result.",
+      "Investigate why all three 2026 scenes have zero post-QA support under the 2 K uncertainty screen; do not relax the threshold without a documented scientific rationale.",
+      "Assess whether the two September 2024 scenes have a defensible, narrowly scoped supplementary use. Their common-scene support across the six-scene set is zero and they do not pass the project-wide union screen.",
+      "If additional thermal evidence is required, acquire and QA ECOSTRESS native rasters as supplementary snapshots. Do not present resampled pixels as added spatial detail.",
+      "Complete the ASTER GED native export and support audit as ancillary emissivity evidence only.",
+      "Keep the citywide thermal product held until a separate evidence review approves a narrowly defined analytical use."
     ]
   },
   "scientific_restrictions": [
