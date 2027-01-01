@@ -16,7 +16,26 @@
     "mask_rule": "pixel centre inside dissolved study boundary; all_touched=false",
     "denominator_source": "rebuild from checksum-pinned study boundary in Phase 4 Prompt 1 workflow",
     "crs_description": "WGS 84 / UTM zone 36S",
-    "filename": "blantyre_thermal_coverage_grid_30m_epsg32736.tif"
+    "filename": "blantyre_thermal_coverage_grid_30m_epsg32736.tif",
+    "width": 580,
+    "height": 718,
+    "rectangular_cells": 416440,
+    "bounds": {
+      "west": 710370,
+      "south": 8241930,
+      "east": 727770,
+      "north": 8263470
+    },
+    "transform": [
+      30,
+      0,
+      710370,
+      0,
+      -30,
+      8263470
+    ],
+    "template_sha256": "a6eb58c03ebfa931a3bdc7e051002b526e6d9c64a6f52a6c6b0ffbcd99de2774",
+    "boundary_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73"
   },
   "acceptance_rule": {
     "measure": "unique post-QA valid cells in temporal union",
@@ -35,7 +54,8 @@
     "corrected_grid_denominator": 262633,
     "corrected_grid_union_valid_cells": null,
     "historical_262646_status": "superseded; lineage not independently verified",
-    "historical_262667_status": "superseded; generated on EPSG:32636 diagnostic grid"
+    "historical_262667_status": "superseded; generated on EPSG:32636 diagnostic grid",
+    "corrected_grid_union_coverage_fraction": null
   },
   "separate_diagnostics": [
     "common-scene intersection",
@@ -56,5 +76,15 @@
   "historical_superseded_study_area_cell_counts": [
     262646,
     262667
-  ]
+  ],
+  "workflow": {
+    "run_id": 53098805622,
+    "run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53098805622",
+    "result": "success",
+    "focused_tests": "8 passed",
+    "artifact_id": 18384568830,
+    "artifact_name": "phase4-prompt1-thermal-coverage-definition",
+    "artifact_sha256": "c9b3e87e320a6d021b42dfd2d6a565b8a8494113d118fd1ea24f6becd2fd88ba",
+    "grid_sha256": "a6eb58c03ebfa931a3bdc7e051002b526e6d9c64a6f52a6c6b0ffbcd99de2774"
+  }
 }
