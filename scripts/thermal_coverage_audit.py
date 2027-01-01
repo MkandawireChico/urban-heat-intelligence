@@ -84,6 +84,9 @@ def reproject_valid_mask(path: Path, grid_path: Path) -> tuple[np.ndarray, dict[
     return destination.astype(bool), metadata
 
 
+DEFAULT_TARGET_CRS = "EPSG:32736"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--selection", required=True, type=Path)
@@ -92,7 +95,7 @@ def main() -> int:
     parser.add_argument("--study-boundary", required=True, type=Path)
     parser.add_argument("--planning-areas", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
-    parser.add_argument("--target-crs", default="EPSG:32636")
+    parser.add_argument("--target-crs", default=DEFAULT_TARGET_CRS)
     parser.add_argument("--resolution-m", type=float, default=30.0)
     args = parser.parse_args()
 
