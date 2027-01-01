@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Catalogue-level screening of non-Landsat thermal sources for Blantyre."""
+"""Catalogue-level screening of non-Landsat thermal sources for Blantyre. Version 1.1."""
 from __future__ import annotations
 
 import argparse
