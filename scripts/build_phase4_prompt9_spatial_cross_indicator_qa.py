@@ -237,6 +237,20 @@ def compile_spatial_cross_indicator_qa(data_root: Path) -> dict[str, Any]:
             "worldcover_2021": coverage_stats(worldcover_fractions),
             **{f"sentinel2_ndvi_{date}": coverage_stats(values) for date, values in ndvi_coverage.items()},
         },
+        "source_freshness": {
+            "osm_area_summary_snapshot": osm_payload.get("provenance", {}).get("osm_base_timestamp"),
+            "latest_archived_osm_snapshot": {
+                "base_timestamp": "2027-01-01T05:41:48Z",
+                "feature_count": 198547,
+                "source_package_branch": "phase3/prompt-10-source-package",
+                "source_package_run_id": 53095662865,
+                "artifact_id": 18384552674,
+                "package_sha256": "238b28fd82b78b377899224ad252c6e29feefe638f557033bf9accd74927324c"
+            },
+            "area_summary_matches_latest_archived_snapshot": False,
+            "refresh_required_before_representing_osm_as_current": True,
+            "interpretation": "The integrated OSM area indicators retain the 2026-12-26 snapshot. A later 2027-01-01 source archive exists, but its feature payload has not been reprocessed into planning-area summaries. Do not label the current OSM area indicators as based on the latest archive."
+        },
         "temporal_alignment": {
             "worldcover_reference_year": 2021,
             "worldpop_data_year": 2024,
