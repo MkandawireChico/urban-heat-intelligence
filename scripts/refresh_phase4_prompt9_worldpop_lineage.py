@@ -66,7 +66,7 @@ def refresh(source_root: Path, prompt9_root: Path, output_root: Path) -> dict[st
         )
 
     report = json.loads(cross_json_path.read_text(encoding="utf-8"))
-    report["areas"] = cross.to_dict(orient="records")
+    report["areas"] = cross.astype(object).where(pd.notna(cross), None).to_dict(orient="records")
     fractions = population["valid_cell_fraction"].astype(float).tolist()
     ordered = sorted(fractions)
     report.setdefault("source_support", {})["worldpop_2024"] = {
