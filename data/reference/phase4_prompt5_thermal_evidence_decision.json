@@ -20,15 +20,18 @@
   },
   "evidence_assessment": {
     "landsat_8_9_collection_2_level_2": {
-      "status": "held_pending_corrected_grid_pixel_qa",
+      "status": "held_corrected_grid_union_below_project_screen",
       "baseline_scenes": 5,
       "alternative_shortlist_scenes": 6,
-      "corrected_grid_post_qa_union_cells": null,
-      "corrected_grid_post_qa_union_fraction": null,
-      "common_scene_intersection_cells": null,
-      "per_planning_area_support_available": false,
-      "acceptance_threshold_met": null,
-      "reason": "The prior 362-cell union and 0.137817% fraction were calculated on the superseded EPSG:32636 grid. The six-scene alternative shortlist has not completed a verified pixel-level QA run on the frozen EPSG:32736 grid."
+      "corrected_grid_post_qa_union_cells": 838,
+      "corrected_grid_post_qa_union_fraction": 0.0031907642984697277,
+      "common_scene_intersection_cells": 0,
+      "per_planning_area_support_available": true,
+      "acceptance_threshold_met": false,
+      "reason": "Six alternative scenes were processed and their valid masks reprojected by nearest neighbour to the frozen EPSG:32736 30 m grid. The post-QA temporal union is 838 of 262,633 cells (0.319%), below the project-defined 2,601-cell (0.990%) screen. The common-scene intersection is zero; 17 of 26 planning areas have no post-QA support. The screen is not met and no composite is approved.",
+      "workflow_run_id": 53196712777,
+      "artifact_id": 18423808644,
+      "artifact_sha256": "9a5e1aac661dd6a1c5dcb59b39eac327a4db0f7079e72208333b5092cbe91dd7"
     },
     "aster_ged_emissivity": {
       "status": "not_eligible_as_contemporaneous_lst",
