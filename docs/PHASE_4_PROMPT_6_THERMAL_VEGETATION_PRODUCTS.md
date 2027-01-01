@@ -42,3 +42,10 @@ A seasonal comparison is not approved. The two stronger 2025 Sentinel-2 scenes f
 ## Validation
 
 The focused tests validate checksum checks, grid consistency, missing-data handling and output construction. They use synthetic rasters. They do not validate real Blantyre scenes, replace visual review or approve a published vegetation or thermal product.
+
+
+## Real-scene rebuild workflow added: 1 January 2027
+
+A dedicated GitHub Actions workflow now reacquires the exact four Sentinel-2 L2A scenes, verifies B04/B08/SCL source checksums, reproduces full-scene NDVI, and checks the existing 26-area lineage. It then prepares only the two previously approved routine-comparison candidates (2025-09-04 and 2025-10-16), verifies each Blantyre clip checksum, writes explicit processing sidecars, and runs the Prompt 6 multi-scene product builder. The 2025-11-02 and 2025-11-28 scenes remain excluded from the two-scene summary.
+
+Workflow: `.github/workflows/phase4-prompt6-real-ndvi-rebuild.yml`. The resulting within-window median, valid-observation count and per-scene masks retain `review_required` status. The workflow does not approve citywide NDVI publication or infer seasonal change, canopy, shade or cooling. It uploads the compact AOI clips, audit, input manifest and generated products; full source assets are reacquired during the run but are not copied into the output artifact.
