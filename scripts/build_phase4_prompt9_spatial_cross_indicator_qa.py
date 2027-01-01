@@ -90,7 +90,7 @@ def compile_spatial_cross_indicator_qa(data_root: Path) -> dict[str, Any]:
     source_rows = {
         "worldpop_2024": records(pop_payload, "WorldPop"),
         "worldcover_2021": records(wc_payload, "WorldCover"),
-        "osm_2026_12_26": records(osm_payload, "OSM"),
+        "osm_2027_01_01": records(osm_payload, "OSM"),
         **{f"ndvi_{date}": records(payload, f"NDVI {date}") for date, payload in ndvi_payloads.items()},
     }
     expected_ids = set(source_rows["worldpop_2024"])
@@ -139,7 +139,7 @@ def compile_spatial_cross_indicator_qa(data_root: Path) -> dict[str, Any]:
     for identifier in sorted(expected_ids):
         pop = source_rows["worldpop_2024"][identifier]
         wc = source_rows["worldcover_2021"][identifier]
-        osm = source_rows["osm_2026_12_26"][identifier]
+        osm = source_rows["osm_2027_01_01"][identifier]
         row: dict[str, Any] = {"ID_": identifier}
 
         pop_fraction = check_fraction(pop.get("valid_fraction"), f"{identifier} WorldPop valid_fraction")
@@ -212,6 +212,14 @@ def compile_spatial_cross_indicator_qa(data_root: Path) -> dict[str, Any]:
             "areas_below_95_percent": sum(value < 0.95 for value in values),
         }
 
+    osm_provenance = osm_payload.get("provenance", {})
+    expected_osm_timestamp = "2027-01-01T05:41:48Z"
+    expected_osm_payload_sha256 = "a14258c827212d6a4fc75a09716d953e6f659473171ece26dc1c8e4cabe1d8e7"
+    if osm_provenance.get("osm_base_timestamp") != expected_osm_timestamp:
+        raise ValueError("Prompt 9 requires the verified 2027-01-01 OSM planning-area summary")
+    if osm_provenance.get("osm_geojson_sha256") != expected_osm_payload_sha256:
+        raise ValueError("OSM area summary does not match the verified refreshed source payload")
+
     summary = {
         "record_type": "phase4_prompt9_spatial_cross_indicator_qa",
         "schema_version": "1.0.0",
@@ -238,18 +246,19 @@ def compile_spatial_cross_indicator_qa(data_root: Path) -> dict[str, Any]:
             **{f"sentinel2_ndvi_{date}": coverage_stats(values) for date, values in ndvi_coverage.items()},
         },
         "source_freshness": {
-            "osm_area_summary_snapshot": osm_payload.get("provenance", {}).get("osm_base_timestamp"),
-            "latest_archived_osm_snapshot": {
-                "base_timestamp": "2027-01-01T05:41:48Z",
-                "feature_count": 198547,
-                "source_package_branch": "phase3/prompt-10-source-package",
-                "source_package_run_id": 53095662865,
-                "artifact_id": 18384552674,
-                "package_sha256": "238b28fd82b78b377899224ad252c6e29feefe638f557033bf9accd74927324c"
+            "osm_area_summary_snapshot": osm_provenance.get("osm_base_timestamp"),
+            "osm_feature_count": 198547,
+            "osm_payload_sha256": osm_provenance.get("osm_geojson_sha256"),
+            "refreshed_area_summary_artifact": {
+                "workflow_run_id": 53187726390,
+                "artifact_id": 18420947505,
+                "artifact_name": "phase4-prompt9-osm-refresh",
+                "artifact_sha256": "e12dbeaba2335d9b2b0f9674200563ce60d25ec9c7338785879118b0299506e3",
+                "summary_json_sha256": "9f7b507f1a78821aeed8ee4211921c424cdf3605ee415c6132c138c851f1fc35"
             },
-            "area_summary_matches_latest_archived_snapshot": False,
-            "refresh_required_before_representing_osm_as_current": True,
-            "interpretation": "The integrated OSM area indicators retain the 2026-12-26 snapshot. A later 2027-01-01 source archive exists, but its feature payload has not been reprocessed into planning-area summaries. Do not label the current OSM area indicators as based on the latest archive."
+            "area_summary_matches_latest_archived_snapshot": True,
+            "refresh_required_before_representing_osm_as_current": False,
+            "interpretation": "The 1 January 2027 OSM source payload was revalidated and reaggregated into all 26 planning-area summaries. OSM completeness and positional quality remain unknown; the snapshot is current only to its recorded base timestamp."
         },
         "temporal_alignment": {
             "worldcover_reference_year": 2021,
@@ -279,7 +288,7 @@ def compile_spatial_cross_indicator_qa(data_root: Path) -> dict[str, Any]:
             "NDVI measures spectral greenness, not canopy, shade, cooling or personal exposure.",
             "OSM mapping completeness is unknown; mapped zero is not ground absence.",
             "Different raster resolutions and transforms are not cell-aligned by sharing a CRS.",
-            "The 2021, 2024, 2025 and 2026 observations do not form a common temporal baseline.",
+            "The 2021, 2024, 2025 and 2027 observations do not form a common temporal baseline.",
             "No composite heat-risk score, vulnerability ranking, intervention ranking or causal effect is calculated.",
         ],
         "areas": area_rows,
