@@ -19,7 +19,13 @@
     "licence": "Open Database License (ODbL)",
     "attribution": "© OpenStreetMap contributors",
     "relations_included": false,
-    "completeness_status": "unknown_volunteered_geographic_information"
+    "completeness_status": "unknown_volunteered_geographic_information",
+    "snapshot_base_timestamp": "2026-12-26T06:32:34Z",
+    "retrieved_at_utc": "2026-12-26T06:38:15.397752+00:00",
+    "uncompressed_payload_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
+    "compressed_payload_sha256": "dcde81000c030a06bb4a8e68a7c1ab28091e4f7dc26283b3827e3f297a1515cd",
+    "feature_count": 198545,
+    "live_refresh_status": "rate_limited_http_429_reused_checksum_pinned_snapshot"
   },
   "governance": {
     "planning_areas_are_provisional": true,
