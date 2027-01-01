@@ -54,6 +54,7 @@ def test_fully_missing_source_support_stays_empty():
 def test_support_layers_distinguish_missing_cells_from_outside_area():
     study = np.array([[True, True], [True, False]], dtype=bool)
     fraction = np.array([[1.0, 0.0], [0.45, 0.0]], dtype=np.float32)
-    support_fraction, support_mask = encode_support_layers(study, fraction)
+    count_available = np.array([[True, False], [True, False]], dtype=bool)
+    support_fraction, support_mask = encode_support_layers(study, fraction, count_available)
     assert np.allclose(support_fraction, [[1.0, 0.0], [0.45, -1.0]])
     assert support_mask.tolist() == [[1, 0], [1, 255]]
