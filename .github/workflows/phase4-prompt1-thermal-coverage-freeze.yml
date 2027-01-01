@@ -1,0 +1,45 @@
+name: Phase 4 Prompt 1 - freeze thermal coverage definition
+
+on:
+  push:
+    branches:
+      - phase4/prompt-1-thermal-coverage-freeze
+    paths:
+      - ".github/workflows/phase4-prompt1-thermal-coverage-freeze.yml"
+      - "scripts/freeze_phase4_thermal_coverage_definition.py"
+      - "qa_tests/test_phase4_prompt1_thermal_coverage.py"
+      - "src/heatadapt/analysis_grid.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  freeze-coverage-definition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install geospatial dependencies
+        run: python -m pip install -e ".[geo]"
+      - name: Run focused tests
+        run: python -m pytest qa_tests/test_phase4_prompt1_thermal_coverage.py -q
+      - name: Provision checksum-pinned study boundary
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          HEATADAPT_DATA_BUNDLE_SHA256: ${{ secrets.HEATADAPT_DATA_BUNDLE_SHA256 }}
+        run: python -m heatadapt.deployment_data fetch-and-install
+      - name: Rebuild fixed thermal grid and verify denominator
+        run: python scripts/freeze_phase4_thermal_coverage_definition.py
+      - name: Upload grid and coverage definition
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-prompt1-thermal-coverage-definition
+          path: reports/phase4_prompt1/
+          if-no-files-found: error
+          retention-days: 30
