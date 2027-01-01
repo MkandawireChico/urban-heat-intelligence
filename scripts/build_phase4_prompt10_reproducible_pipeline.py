@@ -100,8 +100,8 @@ def classify_products(s: dict[int, dict[str, Any]]) -> list[dict[str, str]]:
          "status": s[4].get("status", "unknown"),
          "reason": "ECOSTRESS, MODIS, VIIRS and Sentinel-3 candidates lack native raster QA, measured support and representativeness assessment."},
         {"product": "Sentinel-2 NDVI scene products", "classification": "review_required",
-         "status": s[6].get("status", "unknown"),
-         "reason": "Verified scene rasters and sidecars were unavailable to the Prompt 6 builder. November support is inadequate for area-wide comparison."},
+         "status": "review_required_two_scene_within_window_summary",
+         "reason": "Two checksum-verified Blantyre NDVI scenes (2025-09-04 and 2025-10-16) now produce a within-window median, observation-count raster and scene masks. The outputs remain review-required; two dates do not establish seasonal conditions, and the reported 63.14% union is a rectangular raster-window fraction, not city-boundary coverage."},
         {"product": "WorldPop 2024 aligned population", "classification": "review_required",
          "status": s[7].get("status", "unknown"),
          "reason": "Processing completed, but source is an alpha modelled estimate; 2,053 of 23,636 cells lack counts and 13 areas fall below the descriptive 95% support screen."},
@@ -137,8 +137,19 @@ def build_assessment(root: Path) -> tuple[dict[str, Any], dict[str, Any], list[d
         raise ValueError("Frozen thermal boundary checksum mismatch")
     if p5.get("decision_status") != "not_accepted_pending_verified_fixed_grid_pixel_qa" or p5.get("publication_status") != "hold":
         raise ValueError("Thermal hold changed; explicit evidence review is required")
-    if p6.get("vegetation", {}).get("real_scene_products_generated") is not False:
-        raise ValueError("Prompt 6 scene-product status changed; update the delivery classification")
+    vegetation = p6.get("vegetation", {})
+    real_products = vegetation.get("real_scene_products")
+    if vegetation.get("real_scene_products_generated") is not True or not isinstance(real_products, dict):
+        raise ValueError("Prompt 6 real-scene NDVI products and provenance are required")
+    if (
+        real_products.get("workflow_run_id") != 53193117339
+        or real_products.get("artifact_id") != 18422382926
+        or real_products.get("source_asset_checksums_verified") is not True
+        or real_products.get("ndvi_processing_summaries_verified") is not True
+        or real_products.get("planning_area_lineage_verified") is not True
+        or real_products.get("scene_dates") != ["2025-09-04", "2025-10-16"]
+    ):
+        raise ValueError("Prompt 6 real-scene NDVI provenance does not match the verified run")
     if p7.get("results", {}).get("planning_area_count") != 26 or p8.get("planning_area_count") != 26:
         raise ValueError("Population and land-cover summaries must cover 26 planning areas")
     if p9.get("geography", {}).get("planning_area_count") != 26:
@@ -211,7 +222,7 @@ def build_assessment(root: Path) -> tuple[dict[str, Any], dict[str, Any], list[d
         "reproducibility_limits": [
             "This run verifies repository records and prior artifact references; it does not reacquire every original satellite and population raster.",
             "Full source rasters are retained in stage-specific GitHub Actions artifacts rather than all being committed to Git.",
-            "Prompt 6 real Sentinel-2 scene products were not generated because verified scene rasters and sidecars were unavailable to that workflow.",
+            "Prompt 6 generated two real Sentinel-2 NDVI scene products; they remain review-required and are not a seasonal comparison or citywide publication approval.",
             "No citywide thermal product is accepted. No thermal interpolation, seasonal comparison, trend or composite score is generated.",
         ],
     }
@@ -235,7 +246,7 @@ def build_assessment(root: Path) -> tuple[dict[str, Any], dict[str, Any], list[d
         "outstanding_requirements": [
             "Complete corrected-grid Landsat pixel QA and assess the 2,601-cell temporal-union screen.",
             "Acquire and audit native ASTER GED export if emissivity context is still needed; do not treat it as contemporaneous LST.",
-            "Acquire and process verified Sentinel-2 scene rasters and sidecars before publishing NDVI scene products.",
+            "Complete visual review and assess the two-scene NDVI products before any publication; do not describe the within-window summary as a seasonal baseline or trend.",
             "Review WorldPop missingness and alpha-model limitations before analytical use.",
             "Obtain local WorldCover reference samples or a confusion matrix before making local accuracy claims.",
             "Document OSM relation omissions, completeness and positional uncertainty; preserve ODbL attribution.",
