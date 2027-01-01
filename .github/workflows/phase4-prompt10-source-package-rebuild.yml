@@ -1,0 +1,90 @@
+name: Phase 4 Prompt 10 - rebuild available products from verified source package
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - phase4/prompt-10-reproducible-pipeline
+    paths:
+      - "scripts/rebuild_phase4_from_source_package.py"
+      - "qa_tests/test_phase4_source_package_rebuild.py"
+      - ".github/workflows/phase4-prompt10-source-package-rebuild.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  rebuild-available-source-products:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install geospatial and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[geo,dev]"
+      - name: Test source-package integrity checks
+        run: python -m pytest qa_tests/test_phase4_source_package_rebuild.py -q
+      - name: Download the verified Blantyre source package
+        uses: actions/download-artifact@v4
+        with:
+          name: phase3-prompt10-blantyre-source-package
+          run-id: 53095662865
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: artifacts/source_package_download
+      - name: Download verified real-scene Sentinel-2 NDVI inputs
+        uses: actions/download-artifact@v4
+        with:
+          name: phase4-prompt6-real-sentinel2-ndvi-products
+          run-id: 53193117339
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: artifacts
+      - name: Verify and extract the complete source package
+        run: |
+          echo "238b28fd82b78b377899224ad252c6e29feefe638f557033bf9accd74927324c  artifacts/source_package_download/phase3_blantyre_source_package.zip" | sha256sum -c -
+          mkdir -p artifacts/source_package_extracted
+          unzip -q artifacts/source_package_download/phase3_blantyre_source_package.zip -d artifacts/source_package_extracted
+          PACKAGE="artifacts/source_package_extracted/phase3_blantyre_source_package"
+          test -f "$PACKAGE/source_package_manifest.json"
+          (cd "$PACKAGE" && sha256sum -c SHA256SUMS.txt)
+      - name: Rebuild population, land-cover, OSM and NDVI products
+        run: |
+          python scripts/rebuild_phase4_from_source_package.py \
+            --repo-root . \
+            --package-root artifacts/source_package_extracted/phase3_blantyre_source_package \
+            --ndvi-manifest artifacts/phase4_prompt6_inputs/phase4_prompt6_vegetation_input_manifest.json \
+            --output-root artifacts/phase4_source_package_rebuild
+      - name: Verify rebuilt outputs and delivery receipt
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path("artifacts/phase4_source_package_rebuild")
+          receipt = json.loads((root / "phase4_source_package_rebuild_receipt.json").read_text())
+          assert receipt["source_package"]["source_file_count"] == 53
+          assert receipt["source_package"]["osm_snapshot_timestamp"] == "2027-01-01T05:41:48Z"
+          assert receipt["rebuilds"]["worldpop_2024"]["status"] == "review_required"
+          assert receipt["rebuilds"]["worldcover_and_osm"]["planning_area_count"] == 26
+          assert receipt["rebuilds"]["sentinel2_ndvi"]["scene_count"] == 2
+          for group in receipt["products"].values():
+              for name, record in group.items():
+                  path = root / name
+                  assert path.is_file(), name
+                  assert hashlib.sha256(path.read_bytes()).hexdigest() == record["sha256"], name
+          print(json.dumps({"status": receipt["status"], "source_files": receipt["source_package"]["source_file_count"],
+                            "rebuilds": receipt["rebuilds"]}, indent=2))
+          PY
+      - name: Upload rebuilt available-source products and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-prompt10-rebuilt-available-source-products
+          path: artifacts/phase4_source_package_rebuild/**
+          if-no-files-found: error
+          retention-days: 90
