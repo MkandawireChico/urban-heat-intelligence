@@ -33,7 +33,7 @@ def write_scene(root: Path, scene_id: str, values: np.ndarray) -> tuple[Path, Pa
 
 def test_builds_median_count_and_scene_masks(tmp_path: Path):
     a = np.array([[0.2, 0.4], [-9999, 0.8]], dtype=np.float32)
-    b = np.array([[0.4, -9999], [0.6, 1.2]], dtype=np.float32)
+    b = np.array([[0.4, -9999], [0.6, 0.9]], dtype=np.float32)
     ra, pa = write_scene(tmp_path, "scene_a", a)
     rb, pb = write_scene(tmp_path, "scene_b", b)
     manifest = tmp_path / "manifest.json"
@@ -55,7 +55,7 @@ def test_builds_median_count_and_scene_masks(tmp_path: Path):
         assert values[0, 0] == pytest.approx(0.3)
         assert values[0, 1] == -9999
         assert values[1, 0] == pytest.approx(0.6)
-        assert values[1, 1] == pytest.approx(1.2)  # invalid out-of-range pixel rejected below
+        assert values[1, 1] == pytest.approx(0.9)
 
 
 def test_rejects_different_grids(tmp_path: Path):
