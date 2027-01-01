@@ -26,7 +26,7 @@ The 0.990% temporal-union requirement is a project-defined screen, not a publish
 
 ## Known delivery limitations
 
-- Prompt 6 real Sentinel-2 NDVI rasters and sidecars were not available to the builder; no real-scene vegetation composite is claimed.
+- Prompt 6 now has two checksum-verified real Sentinel-2 AOI scene rasters and a within-window median, valid-observation count and per-scene masks. These remain review_required; visual review is pending and the two dates do not establish seasonal conditions.
 - WorldPop 2024 R2025A v1 is an alpha modelled estimate. 2,053 of 23,636 target cells (8.69%) have no population count; 13 planning areas fall below the descriptive 95% support screen.
 - WorldCover 2021 has no local Blantyre reference sample or confusion matrix. Classified-pixel coverage is not thematic accuracy.
 - OSM planning-area summaries use the revalidated 1 January 2027 snapshot (198,547 features). Completeness and positional quality remain unknown; the focused extract omits relations and relation-only multipolygons. Retain OpenStreetMap attribution and review ODbL obligations.
@@ -59,3 +59,12 @@ The artifact is [phase4-prompt10-reproducible-pipeline](https://github.com/Mkand
 The delivery assessment records zero accepted products, five review-required products and four analytically held products. This is intentional: the Prompt 10 orchestration verifies reproducibility and evidence lineage; it does not confer analytical acceptance. The run reconciles nine status records, 26 planning areas and the 1 January 2027 OSM snapshot. The thermal publication hold remains active.
 
 The pipeline run is an evidence-reconciliation and regression run, not a full reacquisition or raw-raster rebuild. Source rasters remain in their stage-specific retained artifacts where available. No merge or deployment was performed.
+
+
+## Real Sentinel-2 NDVI rebuild and integrated verification: 1 January 2027
+
+The dedicated Prompt 6 rebuild workflow [53193117339](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53193117339) completed successfully. It reacquired and checksum-verified all four recorded Sentinel-2 scenes, reproduced NDVI processing summaries and 26-area lineage, then generated AOI clips and multi-scene products for 2025-09-04 and 2025-10-16. November scenes remain excluded. The 63.1359% union-valid fraction refers to the rectangular 10 m raster window, not the study-boundary area. Product status remains review_required; visual review is outstanding.
+
+The integrated Prompt 10 workflow [53193747009](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53193747009) passed 49 tests with zero failures and 31 warnings. It verifies all nine Phase 4 status records, includes the new real-scene NDVI provenance test, assembles the product register and delivery assessment, and verifies generated output checksums. The Prompt 6 artifact is ID 18422382926, SHA-256 d4a9071874ef02d8c8bbb818f622635d9dca492f6388c0e93aabb4d4a30ee4c6. The Prompt 10 artifact is ID 18423486200, SHA-256 64c5487d384cb6923f2bb5c21f2b0dc6cbd0d8a22cf7e8b2a09c5bef68a02ee9.
+
+This is not yet a complete raw-data rebuild across every Phase 4 source. Prompt 7 population and Prompt 8 land-cover/OSM products still rely on their separately recorded source and processing artifacts. The integrated Prompt 10 workflow remains evidence reconciliation plus regression testing, not a single end-to-end reacquisition of every source. Corrected-grid thermal QA, ASTER GED native export, visual NDVI review, local WorldCover accuracy assessment and OSM completeness review remain outstanding. No merge or deployment was performed.
