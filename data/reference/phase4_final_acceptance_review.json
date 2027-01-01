@@ -346,12 +346,14 @@
     "merge_or_deployment_performed": false
   },
   "validation": {
-    "workflow_run_id": 53197340120,
+    "workflow_run_id": 53197546774,
+    "workflow_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53197546774",
     "workflow_result": "success",
-    "tests_passed": 19,
+    "tests_passed": 20,
     "tests_failed": 0,
     "source_rebuild_run_id": 53194646915,
-    "prompt9_lineage_refresh_run_id": 53196810481,
+    "prompt9_lineage_refresh_run_id": 53197340120,
+    "ndvi_exact_aoi_audit_run_id": 53197340120,
     "landsat_support_audit_run_id": 53196712777
   }
 }
