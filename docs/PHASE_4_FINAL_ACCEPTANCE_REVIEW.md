@@ -104,3 +104,8 @@ python -m pytest qa_tests/test_phase4_final_acceptance_review.py qa_tests/test_p
 ```
 
 The validator enforces source support reconciliation, the NDVI denominator warning, local-accuracy and OSM-completeness limitations, the Prompt 9 lineage hold, and the thermal publication hold.
+
+
+## Final validation
+
+The final acceptance workflow [53197546774](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53197546774) completed successfully: 20 tests passed, zero failed. The workflow downloads the verified Prompt 10 and Prompt 9 artifacts, refreshes the WorldPop fields, calculates exact AOI NDVI support from the two scene masks, validates the acceptance register and uploads the resulting evidence. The Landsat fixed-grid audit is recorded separately in workflow [53196712777](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53196712777).
