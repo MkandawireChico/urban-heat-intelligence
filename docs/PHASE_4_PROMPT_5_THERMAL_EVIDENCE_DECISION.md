@@ -96,4 +96,4 @@ The 26 World Bank planning polygons remain provisional. They are not confirmed N
 
 ## Reproducibility
 
-The machine-readable decision is stored at `data/reference/phase4_prompt5_thermal_evidence_decision.json`. The workflow validates the decision record and its acceptance invariants. This validation does not perform raster QA or change the hold decision.
+The machine-readable decision is stored at `data/reference/phase4_prompt5_thermal_evidence_decision.json`. The workflow runs `scripts/validate_phase4_prompt5_thermal_decision.py` and the focused pytest suite to validate the decision record and its acceptance invariants. This validation does not perform raster QA or change the hold decision.
