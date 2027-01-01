@@ -39,7 +39,7 @@ Review the remaining evidence gaps after Prompts 1–8. Evaluate only sources wi
 - Official product page: https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
 - AWS registry: https://registry.opendata.aws/copernicus-dem/
 
-The product is a Digital Surface Model. It includes buildings and vegetation. It is not a bare-earth Digital Terrain Model. The public GLO-30 collection has incomplete global tile release. Global coverage claims do not guarantee a public Malawi tile. The city bounding box spans four 1° tiles: S16/E034, S16/E035, S15/E034 and S15/E035. The workflow checks the public tile index and sends HEAD requests to all four GLO-30 and GLO-90 object paths. The exact source layers, vertical datum and edge coverage still require review before acquisition. GLO-90 is the fallback if GLO-30 is unavailable. Do not substitute the MASDAP colour-relief layer for numerical elevation.
+The product is a Digital Surface Model. It includes buildings and vegetation. It is not a bare-earth Digital Terrain Model. The public GLO-30 collection has incomplete global tile release. Global coverage claims do not guarantee a public Malawi tile. The city bounding box spans four 1° tiles: S16/E034, S16/E035, S15/E034 and S15/E035. The workflow checks the public tile index and sends HEAD requests to all four GLO-30 and GLO-90 object paths. The four required GLO-30 tiles were downloaded and passed metadata validation. The Copernicus product specification identifies EGM2008 vertical datum (EPSG:3855) and metres. The raster files do not themselves expose a vertical CRS in their horizontal GeoTIFF CRS field. Exact city-polygon clipping, pixel-centre coverage, seam handling and terrain derivatives remain for the next processing stage. GLO-90 is the fallback if GLO-30 is unavailable. Do not substitute the MASDAP colour-relief layer for numerical elevation.
 
 Terrain is a distinct, justified evidence gap. Elevation and slope provide physical context. They do not directly measure urban heat, shade or personal exposure.
 
@@ -70,8 +70,46 @@ A CMR bounding-box hit is not proof of valid pixels inside the city boundary. No
 
 ## Decision
 
-- No new source is accepted in Prompt 9.
-- Retain Copernicus DEM GLO-30 and ECOSTRESS V003 as candidates pending exact tile/granule and pixel-level validation.
+- Accept Copernicus DEM GLO-30 Public as a source after downloading and validating all four required Blantyre-area tiles.
+- Retain ECOSTRESS V003 as a candidate. Ten CMR granule records were returned, but no ECOSTRESS source bytes were acquired and no pixel-level coverage was validated.
 - Preserve WorldPop, WorldCover, Sentinel-2 and OSM as existing evidence sources.
 - Keep Landsat city-wide LST, neighbourhood air temperature, personal exposure and clinical risk claims unauthorised.
 - Prompt 10 must checksum and register every source actually accepted. Candidate sources without acquired and validated bytes must remain explicitly outside the accepted package.
+
+
+## Verified acquisition and workflow results
+
+The final GitHub Actions run completed successfully.
+
+- Run: https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53092912113
+- Tested commit: `0fde3c468ce569e3d9f8badeaf7ad40602d0eb8f`.
+- Unit tests: 8 passed.
+- Workflow steps: all completed successfully.
+- Artifact: `phase3-prompt9-evidence-gap-review`, ID `18383400481`.
+- Artifact size: 152,504,017 bytes.
+- Artifact SHA256: `8472345b428aaa921711d7ed5e6c0d477d7359f7b62d632d9d24c0f0d9eacad7`.
+- Artifact expires: 2027-04-01.
+- Artifact was downloaded and inspected. Its local SHA256 matches the GitHub artifact digest.
+
+### Copernicus DEM GLO-30 acquisition
+
+The public tile index and all four GLO-30 object HEAD checks returned HTTP 200. The four GLO-90 fallback object checks also returned HTTP 200.
+
+Four GLO-30 Cloud Optimized GeoTIFFs were downloaded. Each is 3,600 × 3,600 pixels, one Float32 band, EPSG:4326, with 12,960,000 valid raster pixels and no declared NoData value. Total source bytes: 152,611,416. Total raster pixels: 51,840,000.
+
+| Tile | Bytes | SHA256 |
+|---|---:|---|
+| S16/E034 | 43,104,677 | `52e02aac261100a51e052a9e37b49dfdd00a1ac47caab85e2c76fc69a81c08ae` |
+| S16/E035 | 35,967,629 | `639ad27dd4207d1137d323178afd9e10b1dc9535c19db41e68fadc0c836332ca` |
+| S15/E034 | 37,132,945 | `cbc269218f8f92ea82104d9c1a0cc178a6355e2052b3ac23726e30daff4f5142` |
+| S15/E035 | 36,406,165 | `0b44a841ce228f71a01756f6d3a8ecf7c9067baf37e5f934d2e0c0e15cc88f21` |
+
+The four files and JSON acquisition receipt are stored in the GitHub Actions artifact. Prompt 10 must add these exact files and hashes to the durable source manifest, verify the artifact-to-source hashes, and complete city-boundary clipping and grid alignment. No city-wide terrain statistic is claimed in Prompt 9.
+
+### ECOSTRESS discovery result
+
+NASA CMR returned 10 granule records on the first page for the Blantyre bounding-box query. The sampled records include observations on 8, 15 and 19 December 2026. The total hit count was not available in the returned response headers. The CMR query bounding box extends beyond the official city polygon. No ECOSTRESS data files were downloaded because the returned LP DAAC data links use protected storage. ECOSTRESS remains unaccepted.
+
+### Other evidence gaps
+
+No validated building-height, canopy-height, local weather-station, heat-health or household-vulnerability source was added. WorldPop population counts are not a social vulnerability dataset. NDVI and WorldCover do not measure shade or canopy height. OSM building footprints do not provide complete building morphology.
