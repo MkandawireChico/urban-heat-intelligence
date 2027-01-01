@@ -1,0 +1,52 @@
+name: Phase 4 Prompt 7 - WorldPop population processing
+
+on:
+  push:
+    branches:
+      - phase4/prompt-7-population-processing
+    paths:
+      - ".github/workflows/phase4-prompt7-population-processing.yml"
+      - "scripts/build_phase4_prompt7_population_products.py"
+      - "qa_tests/test_phase4_prompt7_population_products.py"
+      - "docs/PHASE_4_PROMPT_7_POPULATION_PROCESSING.md"
+      - "data/reference/phase4_prompt7_population_processing_status.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  population-processing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install geospatial and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "numpy>=2,<3" "rasterio>=1.4.4,<1.5" "geopandas>=1.0,<2" "shapely>=2,<3" "pyproj>=3.6,<4" requests pytest
+      - name: Run deterministic population remapping tests
+        run: python -m pytest qa_tests/test_phase4_prompt7_population_products.py -q
+      - name: Acquire and checksum-verify WorldPop 2024
+        run: python scripts/acquire_worldpop_2024.py --output-dir artifacts/worldpop
+      - name: Align population counts and build planning-area summaries
+        run: |
+          python scripts/build_phase4_prompt7_population_products.py \
+            --source artifacts/worldpop/mwi_pop_2024_CN_100m_R2025A_v1.tif \
+            --boundary data/boundaries/processed/blantyre_wards_2018.geojson \
+            --grid-record data/reference/phase2_prompt6_analysis_geography_grid_freeze.json \
+            --output-dir artifacts/phase4_prompt7_population
+      - name: Upload source, aligned products and QA receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-prompt7-worldpop-aligned-products
+          path: |
+            artifacts/worldpop/mwi_pop_2024_CN_100m_R2025A_v1.tif
+            artifacts/worldpop/worldpop_2024_acquisition.json
+            artifacts/phase4_prompt7_population/*
+          if-no-files-found: error
+          retention-days: 90
