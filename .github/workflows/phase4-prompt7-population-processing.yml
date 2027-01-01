@@ -8,8 +8,6 @@ on:
       - ".github/workflows/phase4-prompt7-population-processing.yml"
       - "scripts/build_phase4_prompt7_population_products.py"
       - "qa_tests/test_phase4_prompt7_population_products.py"
-      - "docs/PHASE_4_PROMPT_7_POPULATION_PROCESSING.md"
-      - "data/reference/phase4_prompt7_population_processing_status.json"
   workflow_dispatch:
 
 permissions:
