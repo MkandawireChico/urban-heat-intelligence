@@ -9,18 +9,18 @@
   "documentation": "docs/PHASE_4_PROMPT_10_REPRODUCIBLE_PIPELINE.md",
   "scope": "repository evidence reconciliation, stage regression testing, and integration of verified real-scene Sentinel-2 NDVI products; not a full reacquisition of every raw raster",
   "merge_or_deployment_performed": false,
-  "workflow_run_id": 53195044446,
-  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53195044446",
+  "workflow_run_id": 53195165426,
+  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53195165426",
   "workflow_result": "success",
   "tests_passed": 52,
   "tests_failed": 0,
   "test_warnings": 37,
   "artifact": {
-    "id": 18422543929,
+    "id": 18423252643,
     "name": "phase4-prompt10-reproducible-pipeline",
     "size_bytes": 7343,
-    "sha256": "532add4fddc94f154e67a94a4ff3a00d6b3ee8fba4af417cf54347228026733e",
-    "expires_at": "2027-04-01T20:27:33Z",
+    "sha256": "416b5b861e348416eb9ff5699ad8154d53081a88dae75d939e8da446554b1a77",
+    "expires_at": "2027-04-01T20:28:38Z",
     "independently_downloaded_and_verified": true
   },
   "output_checksums": {
