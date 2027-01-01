@@ -73,6 +73,7 @@ def test_duplicate_planning_area_id_is_rejected(tmp_path: Path) -> None:
 def test_refreshed_osm_snapshot_is_reaggregated_into_all_planning_areas() -> None:
     result = compile_spatial_cross_indicator_qa(ROOT / "data")
     freshness = result["source_freshness"]
+    assert result["planning_area_count"] == 26
     assert freshness["osm_area_summary_snapshot"] == "2027-01-01T05:41:48Z"
     assert freshness["osm_feature_count"] == 198547
     assert freshness["osm_payload_sha256"] == "a14258c827212d6a4fc75a09716d953e6f659473171ece26dc1c8e4cabe1d8e7"
