@@ -160,7 +160,7 @@ def main() -> int:
         raise RuntimeError(f"STAC collection did not return exact scene IDs: {missing}")
 
     artifact_root = ROOT / "artifacts/sentinel2"
-    raw_root = Path(tempfile.gettempdir()) / "uhi-sentinel2-prompt3-source-assets"
+    raw_root = artifact_root / "source_assets"
     output_root = Path(tempfile.gettempdir()) / "uhi-sentinel2-prompt3-full-ndvi"
     raw_root.mkdir(parents=True, exist_ok=True)
     output_root.mkdir(parents=True, exist_ok=True)
