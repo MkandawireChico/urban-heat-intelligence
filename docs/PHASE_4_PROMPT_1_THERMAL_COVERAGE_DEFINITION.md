@@ -11,7 +11,7 @@ Freeze a reproducible project screening rule for the spatial union of QA-valid L
 
 The thermal coverage grid is separate from the Phase 2 100 m analysis grid.
 
-- Target CRS: EPSG:32636.
+- Target CRS: EPSG:32736 (WGS 84 / UTM zone 36S). Blantyre lies south of the equator; EPSG:32636 is the northern-hemisphere CRS and is not valid for this study grid.
 - Nominal cell size: 30 m.
 - Grid origin: (0, 0).
 - Grid alignment: north-up, outward snapped to the declared origin and resolution by `create_analysis_grid`.
@@ -25,7 +25,9 @@ The 100 m Phase 2 screening grid has 23,636 inside-mask cells and is not the the
 
 The project-defined target is 0.990% temporal-union coverage. This is an explicit project screening requirement. It is not a published scientific standard.
 
-For a denominator of 262,667 cells:
+For either documented candidate denominator, 262,646 or 262,667 cells:
+
+`ceil(262,646 × 0.00990) = 2,601`
 
 `ceil(262,667 × 0.00990) = 2,601`
 
@@ -35,9 +37,9 @@ This threshold does not establish persistent coverage, spatial representativenes
 
 ## Reconciliation of the denominator
 
-The Phase 3 Prompt 2 manifest records the five-scene baseline union fraction as 0.001378170839884721. Applied to 262,667 cells, this fraction corresponds to 362 valid union cells. The alternative denominator 262,646 does not reproduce the recorded fraction with the same integer numerator.
+The Phase 3 Prompt 2 manifest records the five-scene baseline union fraction as 0.001378170839884721. Rounded to whole cells, this corresponds to 362 valid union cells under either candidate denominator, 262,646 or 262,667. The fraction alone does not distinguish the two candidates.
 
-An earlier note reported 262,646 AOI cells. This value is retained as a discrepancy, not silently overwritten. The workflow rebuilds the 30 m grid from the pinned study boundary and verifies whether the rasterized centre-in-polygon mask contains exactly 262,667 cells. The generated artifact records the boundary checksum, grid transform, dimensions, mask rule, grid checksum and final denominator. If the rebuild returns another count, the workflow fails and the denominator stays unresolved.
+An earlier note reported 262,646 AOI cells; a later planning note reported 262,667. Both remain candidates until the corrected EPSG:32736 grid is rebuilt. The workflow records the boundary checksum, grid transform, dimensions, mask rule, grid checksum and final denominator. A denominator outside both documented candidates fails the workflow and requires investigation.
 
 ## Required supporting diagnostics
 
