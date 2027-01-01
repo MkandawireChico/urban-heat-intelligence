@@ -152,8 +152,8 @@ def probe(item: dict[str, str]) -> dict[str, Any]:
             "error": f"{type(exc).__name__}: {exc}",
         }
 
-def build_report() -> dict[str, Any]:
-    results = [probe(item) for item in PROBES]
+def build_report(*, include_probes: bool = True) -> dict[str, Any]:
+    results = [probe(item) for item in PROBES] if include_probes else []
     cmr = next((item for item in results if "cmr.earthdata.nasa.gov" in item["url"]), {})
     dem_registry = next((item for item in results if "registry.opendata.aws" in item["url"]), {})
     return {
