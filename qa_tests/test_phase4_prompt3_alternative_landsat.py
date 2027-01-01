@@ -21,7 +21,7 @@ def feature(item_id: str, date: str, *, level: str = "L2SP",
 def test_classify_keeps_only_intersecting_l2sp_landsat8_and9_with_thermal_asset():
     aoi = __import__("shapely.geometry", fromlist=["box"]).box(34.97, -15.83, 35.03, -15.77)
     items = [
-        feature("LC08_L2SP_167071_20250914_02_T1", "2025-09-14T08:00:00Z"),
+        feature("LC09_L2SP_167071_20250914_02_T1", "2025-09-14T08:00:00Z", platform="landsat-9"),
         feature("LC09_L2SP_167071_20261001_02_T1", "2026-10-01T08:00:00Z", platform="landsat-9"),
         feature("LC08_L2SR_167071_20261010_02_T1", "2026-10-10T08:00:00Z", level="L2SR"),
         feature("LC08_L2SP_167071_20261011_02_T1", "2026-10-11T08:00:00Z",
