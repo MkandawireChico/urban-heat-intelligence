@@ -35,12 +35,22 @@ jobs:
           qa_tests/test_phase4_prompt3_alternative_landsat.py
           qa_tests/test_phase4_prompt3_pixel_qa.py
           qa_tests/test_phase4_prompt1_thermal_coverage.py -q
-      - name: Provision checksum-pinned study boundaries
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          HEATADAPT_DATA_BUNDLE_SHA256: ${{ secrets.HEATADAPT_DATA_BUNDLE_SHA256 }}
-        run: python -m heatadapt.deployment_data fetch-and-install
+      - name: Verify checked-in boundary checksums
+        run: |
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          expected = {
+              "data/boundaries/processed/blantyre_city_2018.geojson": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+              "data/boundaries/processed/blantyre_wards_2018.geojson": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291",
+          }
+          for name, digest in expected.items():
+              actual = hashlib.sha256(Path(name).read_bytes()).hexdigest()
+              if actual != digest:
+                  raise SystemExit(f"Boundary checksum mismatch: {name}: {actual}")
+              print(f"Verified {name}: {actual}")
+          PY
       - name: Rebuild and verify frozen EPSG:32736 grid
         run: python scripts/freeze_phase4_thermal_coverage_definition.py
       - name: Build fixed alternative-scene selection
