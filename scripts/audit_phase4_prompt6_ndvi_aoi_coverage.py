@@ -98,7 +98,8 @@ def summarise_masks(
         "planning_area_union_pixels": area_union_cells,
         "planning_area_coverage_of_study_mask": area_union_cells / total,
         "planning_area_pixel_sum": area_cell_total,
-        "planning_area_overlap_or_gap_pixels": total - area_union_cells,
+        "planning_area_union_missing_study_pixels": total - area_union_cells,
+        "planning_area_overlap_cells": area_cell_total - area_union_cells,
         "areas": areas,
         "limitations": [
             "This is spatial support QA for two dates, not a seasonal comparison or annual baseline.",
