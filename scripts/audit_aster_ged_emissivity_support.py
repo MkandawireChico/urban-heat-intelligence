@@ -94,8 +94,8 @@ def audit(
     if not geometries:
         raise ValueError("Boundary GeoJSON contains no polygon geometry")
 
-    b13, m13 = _read_mask(ged_band13_path)
-    b14, m14 = _read_mask(ged_band14_path)
+    b13, m13 = _read_mask(ged_band13_path, positive_only=True)
+    b14, m14 = _read_mask(ged_band14_path, positive_only=True)
     observations, mobs = _read_mask(ged_num_obs_path, positive_only=True)
     with rasterio.open(ged_band13_path) as native:
         native_crs = native.crs
@@ -138,6 +138,14 @@ def audit(
             invert=True,
             all_touched=False,
         )
+    with rasterio.open(landsat_st_b10_path) as st_source, rasterio.open(landsat_st_emis_path) as emis_source:
+        if (
+            st_source.crs != emis_source.crs
+            or st_source.transform != emis_source.transform
+            or st_source.width != emis_source.width
+            or st_source.height != emis_source.height
+        ):
+            raise ValueError("Landsat ST_B10 and ST_EMIS rasters are not aligned to the same grid")
     if landsat_b10.shape != landsat_emis.shape:
         raise ValueError("Landsat ST_B10 and ST_EMIS rasters have different shapes")
     if not np.array_equal(landsat_b10, landsat_emis):
@@ -173,7 +181,7 @@ def audit(
             "joint_valid_fraction_of_native_aoi": _safe_fraction(
                 int(ged_joint.sum()), int(native_aoi.sum())
             ),
-            "validity_rule": "source raster mask valid for both emissivity bands and num_obs > 0",
+            "validity_rule": "source raster mask valid and stored value > 0 for both emissivity bands; source mask valid and num_obs > 0",
         },
         "landsat_scene": {
             "st_b10": landsat_meta,
