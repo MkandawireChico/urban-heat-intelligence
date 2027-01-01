@@ -114,7 +114,7 @@ def main() -> int:
     args = parser.parse_args()
     aoi = load_aoi(args.aoi)
     session = requests.Session()
-    session.headers["User-Agent"] = "urban-heat-intelligence-phase4-prompt3/1.0"
+    session.headers["User-Agent"] = "urban-heat-intelligence-phase4-prompt3/1.1"
     items = []
     for scene_id in CANDIDATE_IDS:
         response = session.get(
