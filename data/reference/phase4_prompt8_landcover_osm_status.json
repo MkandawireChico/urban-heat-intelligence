@@ -1,0 +1,42 @@
+{
+  "record_type": "phase4_prompt8_landcover_osm_status",
+  "schema_version": "1.0.0",
+  "status": "pending_execution",
+  "branch": "phase4/prompt-8-land-cover-osm",
+  "workflow": ".github/workflows/phase4-prompt8-landcover-osm.yml",
+  "planning_area_count": 26,
+  "worldcover": {
+    "product": "ESA WorldCover 2021 v200",
+    "reference_year": 2021,
+    "resolution_m": 10,
+    "doi": "10.5281/zenodo.7254221",
+    "licence": "CC BY 4.0",
+    "local_accuracy_status": "not_available_no_local_reference_sample_or_confusion_matrix"
+  },
+  "openstreetmap": {
+    "provider": "OpenStreetMap contributors",
+    "acquisition": "16 spatial batches",
+    "licence": "Open Database License (ODbL)",
+    "attribution": "© OpenStreetMap contributors",
+    "relations_included": false,
+    "completeness_status": "unknown_volunteered_geographic_information"
+  },
+  "governance": {
+    "planning_areas_are_provisional": true,
+    "nso_23_ward_crosswalk_approved": false,
+    "thermal_publication_hold_blocks_this_workflow": false,
+    "merge_or_deployment_performed": false
+  },
+  "workflow_run_id": null,
+  "artifact_id": null,
+  "artifact_sha256": null,
+  "limitations": [
+    "WorldCover 2021 is a modelled classification, not measured ground truth or a current survey.",
+    "No local Blantyre reference sample, confusion matrix or field validation is available.",
+    "OSM is volunteered geographic information with unknown completeness.",
+    "The focused OSM query omits relations and relation-only multipolygons.",
+    "ODbL attribution and share-alike obligations apply.",
+    "The 26 planning areas are not the separate 23 NSO 2018 wards.",
+    "No heat exposure, health risk or intervention suitability inference is authorised by these outputs."
+  ]
+}
