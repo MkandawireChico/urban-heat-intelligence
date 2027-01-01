@@ -21,14 +21,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install raster validation dependency
+        run: python -m pip install rasterio==1.4.3
       - name: Run evidence gap review tests
         run: python -m unittest qa_tests.test_phase3_prompt9_evidence_gaps -v
       - name: Probe official DEM and thermal catalogues
-        run: python scripts/review_evidence_gaps.py --output reports/phase3_prompt9_evidence_gap_review.json
+        run: python scripts/review_evidence_gaps.py --output reports/phase3_prompt9_evidence_gap_review.json --download-dem-dir reports/copernicus_dem_glo30
       - name: Upload evidence gap review receipt
         uses: actions/upload-artifact@v4
         with:
           name: phase3-prompt9-evidence-gap-review
-          path: reports/phase3_prompt9_evidence_gap_review.json
+          path: |
+            reports/phase3_prompt9_evidence_gap_review.json
+            reports/copernicus_dem_glo30/*.tif
           if-no-files-found: error
           retention-days: 90
