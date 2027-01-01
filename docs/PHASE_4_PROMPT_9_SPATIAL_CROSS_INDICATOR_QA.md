@@ -95,7 +95,7 @@ python -m pytest qa_tests/test_phase4_prompt9_spatial_cross_indicator_qa.py -q
 python scripts/build_phase4_prompt9_spatial_cross_indicator_qa.py
 ```
 
-The workflow runs five focused tests, compiles JSON and CSV outputs, writes SHA-256 checksums and uploads a 90-day artifact. It does not deploy or merge.
+The workflow runs six focused tests, compiles JSON and CSV outputs, writes SHA-256 checksums and uploads a 90-day artifact. It does not deploy or merge.
 
 ## Verified execution: 1 January 2027
 
@@ -159,3 +159,18 @@ The newer OSM snapshot has now been revalidated and reaggregated into all 26 pla
 The refresh workflow is run [53187726390](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53187726390), artifact 18420947505. Its archive SHA-256 is e12dbeaba2335d9b2b0f9674200563ce60d25ec9c7338785879118b0299506e3. The area-summary JSON SHA-256 is 9f7b507f1a78821aeed8ee4211921c424cdf3605ee415c6132c138c851f1fc35.
 
 The Prompt 9 QA workflow now retrieves the immutable refresh artifact, validates its embedded file checksums and source verification report, installs the refreshed 26-area summary as the OSM input, and includes both refreshed inputs in the resulting QA artifact. OSM completeness, positional quality, relation omissions and the provisional boundary limitations remain unchanged. “Current” refers only to the recorded 1 January 2027 snapshot, not a live feed.
+
+
+## Final refreshed-source QA execution: 1 January 2027, 19:45 UTC
+
+The Prompt 9 workflow retrieved the immutable OSM refresh artifact, checked every file against its embedded SHA-256 manifest, validated the source verification report and installed the refreshed area summary before running the cross-indicator tests.
+
+GitHub Actions run [53190007444](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53190007444) completed successfully. All six focused tests passed. The QA report covers all 26 planning areas and records the OSM summary snapshot as 2027-01-01T05:41:48Z, with 198,547 source features. The refreshed source summary and source verification report are included in the QA artifact.
+
+- Artifact ID: 18422136572.
+- Artifact ZIP SHA-256: b7c22ad50103dfbdbb5048a3c4a2d2058b65a39c30f1f77def0d28e311e1f3d2.
+- QA JSON SHA-256: c136c0d29c679f6bea888ab1e55a6c579782a1f6bcfc7b3108a91af65d2ab062.
+- Planning-area CSV SHA-256: 0fb1de20d7a3d8b690c45f7b0d104002c9da5d7d30b233bbe0dab438b522cd90.
+- Refreshed OSM summary JSON SHA-256: 9f7b507f1a78821aeed8ee4211921c424cdf3605ee415c6132c138c851f1fc35.
+
+The report status remains `review_required_temporal_support_and_source_fitness_are_not_equivalent`. The OSM freshness mismatch is resolved, but OSM completeness and positional accuracy remain unknown. WorldPop support gaps, weak November NDVI coverage, WorldCover local accuracy, asynchronous source dates, provisional planning areas and the thermal publication hold remain open constraints. No composite score, ranking, merge or deployment was created.
