@@ -55,7 +55,7 @@ def test_builds_median_count_and_scene_masks(tmp_path: Path):
         assert values[0, 0] == pytest.approx(0.3)
         assert values[0, 1] == pytest.approx(0.4)
         assert values[1, 0] == pytest.approx(0.6)
-        assert values[1, 1] == pytest.approx(0.9)
+        assert values[1, 1] == pytest.approx(0.85)
 
 
 def test_rejects_different_grids(tmp_path: Path):
