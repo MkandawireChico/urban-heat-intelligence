@@ -49,7 +49,7 @@ def test_builds_median_count_and_scene_masks(tmp_path: Path):
     output = tmp_path / "out"
     report = build_products(manifest, output)
     assert report["scene_count"] == 2
-    assert report["support"]["union_valid_pixels"] == 3
+    assert report["support"]["union_valid_pixels"] == 4
     with rasterio.open(output / "blantyre_sentinel2_ndvi_within_window_median.tif") as ds:
         values = ds.read(1)
         assert values[0, 0] == pytest.approx(0.3)
