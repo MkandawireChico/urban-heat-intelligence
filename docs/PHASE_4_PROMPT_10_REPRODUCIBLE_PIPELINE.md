@@ -1,0 +1,50 @@
+# Phase 4 Prompt 10: assemble the reproducible processing pipeline
+
+## Objective
+
+Integrate the documented Phase 4 acquisition, preprocessing, analysis and validation evidence into a reproducible, machine-readable delivery package. Distinguish reproducible processing from analytical acceptance. Do not promote held products, invent missing rasters or imply a complete raw-data rebuild when source files remain in retained workflow artifacts.
+
+## Scope and execution model
+
+The Prompt 10 runner performs repository evidence reconciliation. It verifies all nine Phase 4 status records, frozen geography, OSM freshness, thermal publication status, stage lineage and recorded artifact references. It builds a machine-readable pipeline manifest, a delivery assessment, a product register CSV and SHA-256 checksums for all generated outputs.
+
+The workflow also runs focused regression tests for Phase 4 Prompts 1–9 and Prompt 10 itself. The workflow does not silently reacquire every source raster or rerun unavailable scene processing. Full source rasters are retained in stage-specific GitHub Actions artifacts rather than committed to Git. Their run IDs, artifact IDs and checksums remain part of the provenance chain where recorded.
+
+## Frozen geography
+
+Two grids remain intentionally separate:
+- Thermal evidence: EPSG:32736, 30 m, 262,633 study-mask cells, grid template SHA-256 a6eb58c03ebfa931a3bdc7e051002b526e6d9c64a6f52a6c6b0ffbcd99de2774.
+- Population and planning-area indicators: EPSG:32736, 100 m, 175 × 216, 23,636 study-mask cells.
+
+The planning geography contains 26 provisional World Bank-derived planning areas. The separate NSO reference contains 23 wards. No approved crosswalk exists. The pipeline performs no cell-level join between the 30 m and 100 m grids.
+
+## Stage and product policy
+
+The product register separates accepted, review-required and analytically held products. No Phase 4 product is promoted to unrestricted analytical acceptance by this orchestration run. Processed products with explicit source, missingness, local accuracy, completeness or temporal limitations remain review-required. Thermal evidence and alternatives without verified pixel-level support remain analytically held.
+
+The 0.990% temporal-union requirement is a project-defined screen, not a published scientific standard. It requires at least 2,601 unique post-QA cells on the frozen 262,633-cell thermal grid. No accepted corrected-grid union result is recorded. The thermal publication hold remains active.
+
+## Known delivery limitations
+
+- Prompt 6 real Sentinel-2 NDVI rasters and sidecars were not available to the builder; no real-scene vegetation composite is claimed.
+- WorldPop 2024 R2025A v1 is an alpha modelled estimate. 2,053 of 23,636 target cells (8.69%) have no population count; 13 planning areas fall below the descriptive 95% support screen.
+- WorldCover 2021 has no local Blantyre reference sample or confusion matrix. Classified-pixel coverage is not thematic accuracy.
+- OSM planning-area summaries use the revalidated 1 January 2027 snapshot (198,547 features). Completeness and positional quality remain unknown; the focused extract omits relations and relation-only multipolygons. Retain OpenStreetMap attribution and review ODbL obligations.
+- Source dates are asynchronous: WorldCover 2021, WorldPop 2024, Sentinel-2 acquisitions in 2025 and OSM snapshot 1 January 2027.
+- ASTER GED is historical emissivity, not contemporaneous LST. ECOSTRESS, MODIS, VIIRS and Sentinel-3 records are catalogue candidates without native raster QA.
+- LST is not air temperature, indoor temperature, personal exposure or clinical heat risk. NDVI is spectral greenness, not canopy, shade or cooling.
+- No heat-risk score, vulnerability ranking, intervention ranking, NSO population join, thermal gap filling, merge or deployment is authorised.
+
+## Execution
+
+Run the Phase 4 Prompt 10 GitHub Actions workflow. For a local run, install the project geospatial and development dependencies, run the Prompt 10 tests, then execute the manifest builder. The workflow runs the focused regression suite for Prompts 1–10, assembles the manifest and report, verifies output checksums and uploads the delivery package. No merge or deployment occurs.
+
+## Acceptance criteria
+
+- All nine prior status records are present and parse as JSON objects.
+- Frozen grid, boundary checksum, planning-area count and OSM snapshot reconcile.
+- Thermal publication hold and non-approval constraints are preserved.
+- Every product has an explicit classification and reason.
+- Missing source rasters and artifact-only provenance are disclosed.
+- Tests pass and every generated output checksum verifies.
+- The final delivery assessment does not claim unrestricted analytical readiness.
