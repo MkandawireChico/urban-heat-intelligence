@@ -24,7 +24,7 @@ class EvidenceGapReviewTests(unittest.TestCase):
         self.assertFalse(dem["accepted"])
 
     def test_ecostress_is_not_assumed_to_have_city_coverage(self):
-        report = review.build_report()
+        report = review.build_report(include_probes=False)
         eco = report["candidate_evaluations"]["ecostress_l2t_lste_v003"]
         self.assertIn("actual Blantyre granules", eco["coverage"])
         self.assertFalse(eco["accepted"])
@@ -59,7 +59,7 @@ class EvidenceGapReviewTests(unittest.TestCase):
         self.assertIn("OSError", result["error"])
 
     def test_no_false_citywide_thermal_or_clinical_claim(self):
-        report = review.build_report()
+        report = review.build_report(include_probes=False)
         decision = report["overall_decision"]
         self.assertFalse(decision["citywide_landsat_lst_authorised"])
         self.assertFalse(decision["neighbourhood_air_temperature_or_clinical_risk_authorised"])
