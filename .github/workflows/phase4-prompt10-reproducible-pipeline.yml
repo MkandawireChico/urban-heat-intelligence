@@ -8,6 +8,8 @@ on:
       - ".github/workflows/phase4-prompt10-reproducible-pipeline.yml"
       - "scripts/build_phase4_prompt10_reproducible_pipeline.py"
       - "qa_tests/test_phase4_prompt10_reproducible_pipeline.py"
+      - "qa_tests/test_phase4_prompt6_real_ndvi_inputs.py"
+      - "scripts/prepare_phase4_prompt6_real_ndvi_inputs.py"
       - "data/reference/phase4_prompt*.json"
       - "scripts/freeze_phase4_thermal_coverage_definition.py"
       - "scripts/audit_aster_ged_emissivity_support.py"
@@ -46,6 +48,7 @@ jobs:
             qa_tests/test_phase4_prompt4_thermal_sources.py \
             qa_tests/test_phase4_prompt5_thermal_decision.py \
             qa_tests/test_phase4_prompt6_vegetation_products.py \
+            qa_tests/test_phase4_prompt6_real_ndvi_inputs.py \
             qa_tests/test_phase4_prompt7_population_products.py \
             qa_tests/test_phase4_prompt8_landcover_osm_products.py \
             qa_tests/test_phase4_prompt9_spatial_cross_indicator_qa.py \
@@ -70,6 +73,8 @@ jobs:
           assert len(manifest["source_status_files"]) == 9
           assert report["pipeline_execution"]["status"] == "passed"
           assert report["pipeline_execution"]["thermal_publication_status"] == "hold"
+          ndvi = next(row for row in manifest["product_register"] if row["product"] == "Sentinel-2 NDVI scene products")
+          assert ndvi["classification"] == "review_required"
           print("Phase 4 manifest, delivery assessment and checksums verified.")
           PY
       - name: Upload reproducibility manifest and delivery assessment
