@@ -68,3 +68,13 @@ def test_duplicate_planning_area_id_is_rejected(tmp_path: Path) -> None:
     path.write_text(json.dumps(payload))
     with pytest.raises(ValueError, match="duplicate ID_"):
         compile_spatial_cross_indicator_qa(data_copy)
+
+
+def test_latest_archived_osm_snapshot_is_flagged_as_not_yet_summarised() -> None:
+    result = compile_spatial_cross_indicator_qa(ROOT / "data")
+    freshness = result["source_freshness"]
+    assert freshness["osm_area_summary_snapshot"] == "2026-12-26T06:32:34Z"
+    assert freshness["latest_archived_osm_snapshot"]["base_timestamp"] == "2027-01-01T05:41:48Z"
+    assert freshness["latest_archived_osm_snapshot"]["feature_count"] == 198547
+    assert freshness["area_summary_matches_latest_archived_snapshot"] is False
+    assert freshness["refresh_required_before_representing_osm_as_current"] is True
