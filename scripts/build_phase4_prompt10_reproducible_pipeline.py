@@ -129,6 +129,20 @@ def build_assessment(root: Path) -> tuple[dict[str, Any], dict[str, Any], list[d
         status_files.append({"path": relative, "sha256": sha256_file(path), "bytes": path.stat().st_size})
 
     p1, p5, p6, p7, p8, p9 = (statuses[i] for i in (1, 5, 6, 7, 8, 9))
+    pipeline_status_path = root / "data/reference/phase4_prompt10_reproducible_pipeline_status.json"
+    if not pipeline_status_path.is_file():
+        raise FileNotFoundError("Missing Prompt 10 pipeline status and source-package rebuild receipt")
+    pipeline_status = read_json(pipeline_status_path)
+    source_rebuild = pipeline_status.get("source_package_rebuild")
+    if (
+        pipeline_status.get("available_source_products_rebuilt") is not True
+        or not isinstance(source_rebuild, dict)
+        or source_rebuild.get("workflow_result") != "success"
+        or source_rebuild.get("source_files_verified") != 53
+        or source_rebuild.get("output_files_verified") != 19
+        or source_rebuild.get("artifact_independently_downloaded_and_verified") is not True
+    ):
+        raise ValueError("Verified available-source product rebuild provenance is required")
     if p1.get("expected_study_area_cells") != 262633:
         raise ValueError("Thermal grid denominator must remain 262,633 cells")
     if p1.get("grid", {}).get("crs") != "EPSG:32736":
@@ -193,8 +207,17 @@ def build_assessment(root: Path) -> tuple[dict[str, Any], dict[str, Any], list[d
         "schema_version": "1.0.0",
         "record_type": "phase4_prompt10_reproducible_pipeline_manifest",
         "study_area": "Blantyre City, Malawi",
-        "execution_mode": "repository_evidence_reconciliation",
-        "scope": "Verify Phase 4 source records, stage lineage, frozen geography, artifact references and product decisions.",
+        "execution_mode": "verified_source_package_product_rebuild_plus_repository_evidence_reconciliation",
+        "scope": "Rebuild available WorldPop, WorldCover, OSM and Sentinel-2 products from the checksum-verified 53-file source package, then reconcile Phase 4 source records, stage lineage, frozen geography, artifact references and product decisions.",
+        "source_package_rebuild": {
+            "workflow_run_id": source_rebuild["workflow_run_id"],
+            "artifact_id": source_rebuild["artifact_id"],
+            "artifact_sha256": source_rebuild["artifact_sha256"],
+            "source_file_count": source_rebuild["source_files_verified"],
+            "output_file_count": source_rebuild["output_files_verified"],
+            "source_package_archive_sha256": source_rebuild["source_package_archive_sha256"],
+            "thermal_products_rebuilt": False,
+        },
         "source_status_files": status_files,
         "processing_script_inventory": scripts,
         "stage_statuses": [
@@ -220,8 +243,9 @@ def build_assessment(root: Path) -> tuple[dict[str, Any], dict[str, Any], list[d
         "product_register": products,
         "classification_counts": counts,
         "reproducibility_limits": [
-            "This run verifies repository records and prior artifact references; it does not reacquire every original satellite and population raster.",
-            "Full source rasters are retained in stage-specific GitHub Actions artifacts rather than all being committed to Git.",
+            "Available WorldPop, WorldCover, OSM and Sentinel-2 products were rebuilt from the checksum-verified source package and real-scene NDVI artifact.",
+            "The source package was acquired in a separate source-package workflow; this rebuild verifies and processes its 53 source files rather than repeating every provider acquisition.",
+            "Landsat and ASTER GED thermal products remain analytically held and were not rebuilt; corrected-grid pixel QA and native ASTER GED export are still outstanding.",
             "Prompt 6 generated two real Sentinel-2 NDVI scene products; they remain review-required and are not a seasonal comparison or citywide publication approval.",
             "No citywide thermal product is accepted. No thermal interpolation, seasonal comparison, trend or composite score is generated.",
         ],
@@ -231,15 +255,21 @@ def build_assessment(root: Path) -> tuple[dict[str, Any], dict[str, Any], list[d
         "record_type": "phase4_prompt10_delivery_assessment",
         "status": "completed_with_review_required_and_analytically_held_products",
         "pipeline_execution": {
-            "mode": "repository_evidence_reconciliation",
+            "mode": "verified_source_package_product_rebuild_plus_repository_evidence_reconciliation",
             "status": "passed",
             "phase4_status_records_verified": len(statuses),
             "planning_area_count": 26,
             "osm_snapshot": OSM_TIMESTAMP,
+            "available_source_products_rebuilt": True,
+            "source_package_rebuild_run_id": source_rebuild["workflow_run_id"],
+            "source_package_rebuild_artifact_id": source_rebuild["artifact_id"],
+            "source_package_files_verified": source_rebuild["source_files_verified"],
+            "rebuilt_output_files_verified": source_rebuild["output_files_verified"],
+            "thermal_products_rebuilt": False,
             "thermal_publication_status": "hold",
         },
         "product_classification_counts": counts,
-        "delivery_decision": "The Phase 4 evidence package is reproducibly inventoried and internally reconciled, but is not a fully rebuilt raw-data pipeline and is not ready for unrestricted analytical publication.",
+        "delivery_decision": "Available WorldPop, WorldCover, OSM and Sentinel-2 products have been rebuilt from the verified source package. Thermal products remain analytically held, and all available products retain review-required status; the package is not ready for unrestricted analytical publication.",
         "accepted_products": [],
         "review_required_products": [p["product"] for p in products if p["classification"] == "review_required"],
         "analytically_held_products": [p["product"] for p in products if p["classification"] == "analytically_held"],
