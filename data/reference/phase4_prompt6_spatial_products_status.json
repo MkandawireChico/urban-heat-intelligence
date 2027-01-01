@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase4_prompt6_spatial_products_status",
+  "status": "vegetation_builder_implemented_real_scene_products_pending",
+  "thermal_publication_status": "hold",
+  "seasonal_comparison_status": "not_approved",
+  "grid": {
+    "crs": "EPSG:32736",
+    "resolution_m": 30,
+    "study_area_cells": 262633,
+    "grid_template_sha256": "a6eb58c03ebfa931a3bdc7e051002b526e6d9c64a6f52a6c6b0ffbcd99de2774"
+  },
+  "vegetation": {
+    "builder": "scripts/build_phase4_prompt6_vegetation_products.py",
+    "minimum_scene_count": 2,
+    "source_scene_candidates": [
+      {"acquired_at": "2025-09-04", "inventory_valid_fraction": 0.994641, "status": "candidate"},
+      {"acquired_at": "2025-10-16", "inventory_valid_fraction": 0.999537, "status": "candidate"},
+      {"acquired_at": "2025-11-02", "inventory_valid_fraction": 0.238833, "status": "exclude_from_primary_summary_pending_review"},
+      {"acquired_at": "2025-11-28", "inventory_valid_fraction": 0.226229, "status": "exclude_from_primary_summary_pending_review"}
+    ],
+    "real_scene_products_generated": false,
+    "reason": "Verified scene rasters and processing sidecars are not available in this branch workflow input; do not manufacture an output from catalogue metadata."
+  },
+  "thermal": {
+    "citywide_composite_generated": false,
+    "valid_pixel_masks_generated": false,
+    "corrected_grid_pixel_qa_verified": false,
+    "reason": "Prompt 5 did not accept thermal evidence. Corrected-grid Landsat QA and per-area support remain outstanding."
+  },
+  "seasonal_comparison": {
+    "generated": false,
+    "reason": "Two stronger snapshots within a single September-November window do not establish seasonal sampling or representative seasonal conditions."
+  },
+  "scientific_restrictions": [
+    "NDVI is spectral vegetation greenness, not canopy, shade, cooling or thermal exposure.",
+    "Do not carry the legacy 362-cell Landsat union from EPSG:32636 to the corrected EPSG:32736 grid.",
+    "Do not interpolate or manufacture thermal observations.",
+    "A 30 m alignment grid does not imply 30 m thermal measurement detail.",
+    "The 26 planning areas are provisional and are not the 23 NSO census wards."
+  ]
+}
