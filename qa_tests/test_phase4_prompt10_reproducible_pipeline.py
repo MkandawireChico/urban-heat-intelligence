@@ -65,3 +65,17 @@ def test_missing_status_file_fails_closed(tmp_path: Path) -> None:
     (tmp_path / STATUS_FILES[9]).unlink()
     with pytest.raises(FileNotFoundError):
         build_assessment(tmp_path)
+
+
+def test_real_scene_ndvi_products_are_provenance_verified() -> None:
+    _, report, products = build_assessment(ROOT)
+    ndvi = next(p for p in products if p["product"] == "Sentinel-2 NDVI scene products")
+    status = json.loads((ROOT / STATUS_FILES[6]).read_text())
+    provenance = status["vegetation"]["real_scene_products"]
+    assert ndvi["classification"] == "review_required"
+    assert provenance["source_asset_checksums_verified"] is True
+    assert provenance["ndvi_processing_summaries_verified"] is True
+    assert provenance["planning_area_lineage_verified"] is True
+    assert provenance["scene_dates"] == ["2025-09-04", "2025-10-16"]
+    assert provenance["artifact_sha256"] == "d4a9071874ef02d8c8bbb818f622635d9dca492f6388c0e93aabb4d4a30ee4c6"
+    assert report["pipeline_execution"]["thermal_publication_status"] == "hold"
