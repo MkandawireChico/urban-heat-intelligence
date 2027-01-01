@@ -165,10 +165,10 @@ The Prompt 9 QA workflow now retrieves the immutable refresh artifact, validates
 
 The Prompt 9 workflow retrieved the immutable OSM refresh artifact, checked every file against its embedded SHA-256 manifest, validated the source verification report and installed the refreshed area summary before running the cross-indicator tests.
 
-GitHub Actions run [53190007444](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53190007444) completed successfully. All six focused tests passed. The QA report covers all 26 planning areas and records the OSM summary snapshot as 2027-01-01T05:41:48Z, with 198,547 source features. The refreshed source summary and source verification report are included in the QA artifact.
+GitHub Actions run [53190250992](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53190250992) completed successfully after committing the refreshed OSM summary and source verification report to the Prompt 9 branch. All six focused tests passed. The QA report covers all 26 planning areas and records the OSM summary snapshot as 2027-01-01T05:41:48Z, with 198,547 source features. The refreshed source summary and source verification report are included in the QA artifact.
 
-- Artifact ID: 18422136572.
-- Artifact ZIP SHA-256: b7c22ad50103dfbdbb5048a3c4a2d2058b65a39c30f1f77def0d28e311e1f3d2.
+- Artifact ID: 18421369702.
+- Artifact ZIP SHA-256: 0cf9b2c6354a39d92fde4ad9ac3604d2feff7762ec9b7dc59ad42c3ec86db442.
 - QA JSON SHA-256: c136c0d29c679f6bea888ab1e55a6c579782a1f6bcfc7b3108a91af65d2ab062.
 - Planning-area CSV SHA-256: 0fb1de20d7a3d8b690c45f7b0d104002c9da5d7d30b233bbe0dab438b522cd90.
 - Refreshed OSM summary JSON SHA-256: 9f7b507f1a78821aeed8ee4211921c424cdf3605ee415c6132c138c851f1fc35.
