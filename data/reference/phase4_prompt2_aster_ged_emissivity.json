@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase4_prompt2_aster_ged_emissivity_investigation",
+  "status": "prior_diagnostic_evidence_retained_native_raster_reproduction_pending",
+  "study_area": "Blantyre City, Malawi",
+  "aster_ged": {
+    "dataset": "NASA/ASTER_GED/AG100_003",
+    "prior_native_transform": [0.001, 0, -180, 0, -0.001, 80],
+    "prior_nominal_scale_m_at_equator": 111.3195,
+    "prior_valid_coverage_fraction": 0.0022825097,
+    "prior_valid_coverage_percent": 0.22825097,
+    "band13_valid_value_range": [960, 985],
+    "band14_valid_value_range": [963, 983],
+    "num_obs_range": [0, 1],
+    "native_raster_exports_available_in_repository": false,
+    "independent_reproduction_status": "pending"
+  },
+  "landsat": {
+    "eligible_scenes_inspected": 279,
+    "st_b10_st_emis_mask_mismatch_pixels": 0,
+    "st_emsd_valid_pixels_total": 0,
+    "citywide_surface_temperature_status": "held"
+  },
+  "interpretation": {
+    "finding": "ASTER GED support limitation is consistent with the Landsat ST_B10/ST_EMIS missing-data pattern.",
+    "causal_confidence": "not_proven",
+    "exclusive_cause_claim_allowed": false,
+    "substitution_or_gap_filling_allowed": false
+  },
+  "next_evidence_required": [
+    "Version-pinned native ASTER GED Band 13 and Band 14 exports",
+    "Version-pinned native ASTER GED num_obs export",
+    "Checksums and complete native-grid metadata",
+    "Same-boundary native-grid support count",
+    "Nearest-neighbour footprint overlap against multiple Landsat ST_B10 and ST_EMIS masks",
+    "Separate path/row and acquisition-date diagnostics"
+  ],
+  "scientific_limits": [
+    "ASTER GED is ancillary emissivity evidence, not contemporaneous surface temperature.",
+    "Projection to Landsat grid is a footprint comparison and does not create 30 m information.",
+    "Landsat LST is not air temperature, indoor temperature, personal exposure or clinical heat risk."
+  ]
+}
