@@ -136,7 +136,7 @@ def run_rebuild(repo_root: Path, package_root: Path, ndvi_manifest: Path, output
     }
     worldcover_report_path = worldcover_dir / "verification.json"
     worldcover_report_path.write_text(
-        json.dumps(worldcover_report, indent=2, sort_keys=True) + "\\n",
+        json.dumps(worldcover_report, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
 
