@@ -81,3 +81,39 @@ The workflow artifact contains:
 Run .github/workflows/phase4-prompt7-population-processing.yml.
 
 The workflow runs deterministic remapping tests, reacquires and checksum-verifies WorldPop, creates aligned products and uploads the full source and QA package. No application deployment or branch merge is performed by this workflow.
+
+
+## Verified execution results (2027-01-01)
+
+The completed GitHub Actions run is [53178425166](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53178425166). The workflow passed all three focused tests, reacquired the WorldPop source with the expected SHA-256, generated all four analytical products and uploaded the artifact.
+
+### Support and missingness
+
+- Study-grid cells: 23,636.
+- Supported cells: 21,583 (91.3141%).
+- Full-support cells (valid-source fraction >= 0.999): 19,281 (81.5747%).
+- Partial-support cells: 2,302 (9.7394%).
+- Fully missing cells: 2,053 (8.6859%).
+- Modelled population count on supported cells: 977,811.15.
+- Full-support-only sum: 974,412.44.
+- Partial-cell uniform-density adjusted total: 980,050.34. This is a sensitivity result, not the primary estimate; fully missing cells remain unestimated.
+
+Missingness is not evenly distributed. The lowest support fractions in the planning-area summary include Ndirande South (59.33%), Ndirande North (69.92%), Chilomoni (74.81%) and Mapanga (79.82%). Inspect the CSV and valid-source-fraction raster before any planning-area comparison or population-weighted indicator is approved.
+
+### Conservation and polygon checks
+
+The source-grid centre-in-boundary total is 977,270.95. The aligned target-grid total is 977,811.15, a difference of 540.20 (0.0553%). This is a diagnostic comparison between different source and target cell-centre masks, not an exact conservation proof.
+
+The 26 planning-area masks have zero overlapping cells and zero unassigned study-grid cells. Their observed-support totals reconcile to the aligned study-grid total.
+
+### Artifact and integrity verification
+
+- Artifact ID: 18415609878.
+- Artifact name: phase4-prompt7-worldpop-aligned-products.
+- Artifact size: 27,442,828 bytes.
+- GitHub artifact ZIP SHA-256: 6094bbdce548f7f8cfb34fa78385e6430473e72ff8b4962096febbd21923f33c.
+- The artifact was downloaded and its ZIP checksum matched the GitHub digest.
+- The embedded WorldPop source checksum and all four generated product checksums were independently verified against the processing report.
+- The artifact contains the source raster, acquisition receipt, aligned population raster, support-fraction raster, support mask, planning-area CSV and processing JSON.
+
+The product status remains review_required because 8.69% of study-grid cells have no valid source support and WorldPop R2025A v1 is an alpha modelled dataset. This is a successful processing and QA package, not approval for publication or population-weighted heat-risk claims.
