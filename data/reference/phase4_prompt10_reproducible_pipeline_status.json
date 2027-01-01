@@ -9,22 +9,23 @@
   "documentation": "docs/PHASE_4_PROMPT_10_REPRODUCIBLE_PIPELINE.md",
   "scope": "repository evidence reconciliation, stage regression testing, and integration of verified real-scene Sentinel-2 NDVI products; not a full reacquisition of every raw raster",
   "merge_or_deployment_performed": false,
-  "workflow_run_id": 53193747009,
-  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53193747009",
+  "workflow_run_id": 53193890834,
+  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53193890834",
   "workflow_result": "success",
-  "tests_passed": 49,
+  "tests_passed": 51,
   "tests_failed": 0,
-  "test_warnings": 31,
+  "test_warnings": 37,
   "artifact": {
-    "id": 18423486200,
+    "id": 18422959620,
     "name": "phase4-prompt10-reproducible-pipeline",
     "size_bytes": 6948,
-    "sha256": "64c5487d384cb6923f2bb5c21f2b0dc6cbd0d8a22cf7e8b2a09c5bef68a02ee9",
-    "expires_at": "2027-04-01T20:16:48Z",
+    "sha256": "d923f7855afd815ee9847bc450742e467d88978afd5a7679ca091e854cdd0288",
+    "expires_at": "2027-04-01T20:17:59Z",
     "independently_downloaded_and_verified": true
   },
   "output_checksums": {
     "phase4_prompt10_delivery_assessment.json": "105c8903f86e6fd25484601296b5e55cd0f8d1a4922ebfa305221c851e841158",
+    "phase4_prompt10_output_checksums.json": "6bbb8ba8501501a1ef8933f36986a3b8276381ee49ea6cd7ddf0473a1d6c039a",
     "phase4_prompt10_pipeline_manifest.json": "9dc10d5c54cc4a577878e0c03cdd511cedc326e3aacdd210089bbb52f8be47d6",
     "phase4_prompt10_product_register.csv": "3d240837f4467c064b7612ba19068fef222cda7ce7e46e9a4332417e6ed8e291"
   },
@@ -33,7 +34,7 @@
     "review_required": 5,
     "analytically_held": 4
   },
-  "execution_mode": "repository_evidence_reconciliation_with_verified_ndvi_products",
+  "execution_mode": "verified_source_package_product_rebuild_plus_repository_evidence_reconciliation",
   "source_status_records_verified": 9,
   "planning_area_count": 26,
   "osm_snapshot": "2027-01-01T05:41:48Z",
@@ -48,5 +49,65 @@
       "2025-10-16"
     ],
     "status": "review_required"
+  },
+  "available_source_products_rebuilt": true,
+  "source_package_rebuild": {
+    "workflow_run_id": 53194646915,
+    "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53194646915",
+    "workflow_result": "success",
+    "artifact_id": 18423362645,
+    "artifact_name": "phase4-prompt10-rebuilt-available-source-products",
+    "artifact_size_bytes": 9021795,
+    "artifact_sha256": "51ad6d45a1e3a23a940e28f405dbf9155f689f4b9132d53a86c1eef64c9109a3",
+    "artifact_expires_at": "2027-04-01T20:24:13Z",
+    "artifact_independently_downloaded_and_verified": true,
+    "source_package_run_id": 53095662865,
+    "source_package_artifact_id": 18384552674,
+    "source_package_archive_sha256": "238b28fd82b78b377899224ad252c6e29feefe638f557033bf9accd74927324c",
+    "source_package_manifest_sha256": "d5996fc0b584d74087b50df7c3e5944abc928edef6de3a10d6a369df0d27f9a7",
+    "source_files_verified": 53,
+    "source_file_bytes": 1888377137,
+    "output_files_verified": 19,
+    "output_file_bytes": 9192037,
+    "copernicus_dem_tiles_verified": 4,
+    "worldpop": {
+      "status": "review_required",
+      "study_grid_cells": 23636,
+      "supported_cells": 21583,
+      "missing_cells": 2053,
+      "population_sum_supported_cells": 977811.1548319
+    },
+    "worldcover": {
+      "status": "review_required",
+      "classified_pixels": 2869795,
+      "classified_area_km2": 236.2887219739099,
+      "planning_areas": 26,
+      "local_accuracy_assessed": false
+    },
+    "osm": {
+      "status": "review_required",
+      "features": 198547,
+      "planning_areas": 26,
+      "base_timestamp": "2027-01-01T05:41:48Z",
+      "area_summary_rebuilt_from_raw_geojson": true,
+      "completeness": "unknown"
+    },
+    "sentinel2_ndvi": {
+      "status": "review_required",
+      "scene_dates": [
+        "2025-09-04",
+        "2025-10-16"
+      ],
+      "scenes": 2,
+      "union_valid_pixels": 2363013,
+      "raster_grid_pixels": 3742740,
+      "union_valid_fraction_of_rectangular_raster_window": 0.6313591112393594,
+      "pixels_with_two_or_more_observations": 2350907
+    },
+    "thermal_products": {
+      "status": "analytically_held",
+      "reason": "Corrected-grid Landsat pixel QA and native ASTER GED export remain outstanding."
+    },
+    "merge_or_deployment_performed": false
   }
 }
