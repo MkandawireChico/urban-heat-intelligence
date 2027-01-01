@@ -198,11 +198,13 @@ def build_audit(
     json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     import pandas as pd
     pd.DataFrame(report["areas"]).to_csv(csv_path, index=False, lineterminator="\n")
-    report["outputs"] = {
-        json_path.name: sha256(json_path),
-        csv_path.name: sha256(csv_path),
-    }
+    report["outputs"] = {csv_path.name: sha256(csv_path)}
     json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    checksums_path = output_dir / "sentinel2_ndvi_exact_aoi_coverage_checksums.json"
+    checksums_path.write_text(json.dumps({
+        "json_sha256": sha256(json_path),
+        "csv_sha256": sha256(csv_path),
+    }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report
 
 
