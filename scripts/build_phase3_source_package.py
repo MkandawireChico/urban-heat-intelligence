@@ -220,7 +220,7 @@ def create_manifest(dem_records: list[dict[str, Any]], osm_record: dict[str, Any
             "provider": "OpenStreetMap contributors via Overpass API",
             "licence": "Open Database License (ODbL)",
             "attribution": "© OpenStreetMap contributors",
-            "source_files": [osm_record["path"], osm_record["sidecar_path"]],
+            "source_files": [osm_record["path"], osm_record["compressed_path"], osm_record["sidecar_path"]],
             "snapshot_timestamp": osm_record["osm_base_timestamp"],
             "limitations": ["Focused tagged node/way extract; relations are omitted.", "Mapping completeness and positional accuracy are not established.", "Review ODbL share-alike obligations before redistribution."]
         },
@@ -301,7 +301,6 @@ def main() -> int:
     osm_record["compressed_path"] = str(compressed.relative_to(PACKAGE))
     osm_record["compressed_bytes"] = compressed.stat().st_size
     osm_record["compressed_sha256"] = sha256_file(compressed)
-    osm_raw.unlink()
 
     dem_records = acquire_dem(PACKAGE / "copernicus_dem_glo30")
     manifest = create_manifest(dem_records, osm_record)
