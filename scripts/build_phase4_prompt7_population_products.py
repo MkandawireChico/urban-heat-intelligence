@@ -82,6 +82,16 @@ def remap_population_counts(
     return population, support
 
 
+def encode_support_layers(
+    study_mask: np.ndarray, source_support_fraction: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Encode missing support as zero and outside-study cells as explicit NoData."""
+    supported = study_mask & (source_support_fraction > 0.0)
+    fraction = np.where(study_mask, source_support_fraction, -1.0).astype(np.float32)
+    mask = np.where(study_mask, supported.astype(np.uint8), 255).astype(np.uint8)
+    return fraction, mask
+
+
 def build_population_products(
     source_path: Path,
     boundary_path: Path,
@@ -179,7 +189,7 @@ def build_population_products(
     full = study_mask & (target_support >= FULL_SUPPORT_THRESHOLD)
     partial = supported & ~full
     missing = study_mask & ~supported
-    valid_mask = supported.astype(np.uint8)
+    support_fraction_output, valid_mask = encode_support_layers(study_mask, target_support)
 
     profile = {
         "driver": "GTiff", "height": height, "width": width, "count": 1,
@@ -194,12 +204,19 @@ def build_population_products(
             resampling="GDAL Resampling.sum; overlap-weighted source-count remapping",
             source_sha256=source_hash, grid_crs="EPSG:32736", grid_resolution_m="100",
         )
-    with rasterio.open(support_path, "w", **profile, dtype="float32", nodata=0.0) as dst:
-        dst.write(np.where(study_mask, target_support, 0.0).astype(np.float32), 1)
-        dst.update_tags(quantity="valid_source_area_fraction", units="fraction_0_to_1")
-    with rasterio.open(mask_path, "w", **profile, dtype="uint8", nodata=0) as dst:
+    with rasterio.open(support_path, "w", **profile, dtype="float32", nodata=-1.0) as dst:
+        dst.write(support_fraction_output, 1)
+        dst.update_tags(
+            quantity="valid_source_area_fraction", units="fraction_0_to_1",
+            missing_inside_study_area="0", outside_study_area="-1 (NoData)",
+        )
+    with rasterio.open(mask_path, "w", **profile, dtype="uint8", nodata=255) as dst:
         dst.write(valid_mask, 1)
-        dst.update_tags(quantity="population_valid_support_mask", units="boolean")
+        dst.update_tags(
+            quantity="population_valid_support_mask", units="boolean",
+            no_valid_source_support="0", valid_source_support="1",
+            outside_study_area="255 (NoData)",
+        )
 
     area_rows: list[dict[str, Any]] = []
     owner_count = np.zeros((height, width), dtype=np.uint8)
