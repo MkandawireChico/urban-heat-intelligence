@@ -231,7 +231,8 @@ def build_population_products(
             "valid_cell_fraction": float(area_supported.sum() / area_mask.sum()) if area_mask.any() else 0.0,
             "worldpop_modelled_count_observed_support": observed_total,
             "worldpop_modelled_count_full_support_only": full_only_total,
-            "partial_cell_uniform_density_sensitivity": partial_scaled_total,
+            "partial_cell_population_uniform_density_adjustment": partial_scaled_total,
+            "worldpop_modelled_count_partial_cell_adjusted_total": full_only_total + partial_scaled_total,
             "sensitivity_excludes_fully_missing_cells": True,
         })
 
@@ -295,8 +296,10 @@ def build_population_products(
         "population_totals": {
             "observed_support_sum": total_count,
             "full_support_cells_only_sum": full_count,
-            "partial_cell_uniform_density_sensitivity_sum": partial_scaled_count,
-            "sensitivity_note": "Partial-cell scaling assumes uniform population density within each partially supported target cell. Fully missing cells are not imputed.",
+            "partial_cell_uniform_density_adjustment_only": partial_scaled_count,
+            "partial_cell_uniform_density_adjusted_total": full_count + partial_scaled_count,
+            "missing_cells_population_unestimated": int(missing.sum()),
+            "sensitivity_note": "Adjusted total equals full-support counts plus partial-cell counts divided by their valid-source fraction. This assumes uniform population density within partially supported cells. Fully missing cells are not imputed.",
             "planning_area_observed_support_sum": area_source_total,
         },
         "conservation_diagnostic": {
@@ -335,7 +338,6 @@ def build_population_products(
         ],
     }
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
-    report["report_file_sha256"] = sha256(report_path)
     return report
 
 
