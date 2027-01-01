@@ -63,8 +63,14 @@ def build_selection(items: list[dict[str, Any]], aoi) -> dict[str, Any]:
             raise ValueError(f"Candidate {scene_id} is missing required assets: {missing_assets}")
         path = props.get("landsat:wrs_path")
         row = props.get("landsat:wrs_row")
-        if path != 167 or row != 71:
+        try:
+            path_number = int(path)
+            row_number = int(row)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Candidate {scene_id} has invalid WRS path/row {path}/{row}") from exc
+        if path_number != 167 or row_number != 71:
             raise ValueError(f"Candidate {scene_id} has unexpected WRS path/row {path}/{row}")
+        path, row = path_number, row_number
         selected.append({
             "item_id": scene_id,
             "collection_id": COLLECTION,
