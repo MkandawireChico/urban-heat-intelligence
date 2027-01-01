@@ -48,6 +48,8 @@ def build_selection(items: list[dict[str, Any]], aoi) -> dict[str, Any]:
         props = item.get("properties", {})
         assets = item.get("assets", {})
         level = props.get("landsat:processing_level") or props.get("processing_level")
+        if not level and "_L2SP_" in scene_id:
+            level = "L2SP"
         platform = str(props.get("platform", "")).lower().replace("_", "-")
         if not platform:
             platform = "landsat-8" if scene_id.startswith("LC08_") else "landsat-9"
