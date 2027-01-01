@@ -66,7 +66,7 @@ class Phase3SourcePackageTests(unittest.TestCase):
         text = ast.get_source_segment(source, create_manifest)
         self.assertIn('"status": "held"', text)
         self.assertIn('"status": "candidate_only"', text)
-        self.assertIn('"citywide', text.lower())
+        self.assertIn("sparse qa-valid spatial coverage", text.lower())
 
     def test_package_scientific_notice_preserves_temperature_distinctions(self):
         import ast
