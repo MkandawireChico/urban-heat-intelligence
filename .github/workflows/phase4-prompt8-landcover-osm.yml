@@ -1,0 +1,81 @@
+name: Phase 4 Prompt 8 - land-cover and OSM processing
+
+on:
+  push:
+    branches:
+      - phase4/prompt-8-land-cover-osm
+    paths:
+      - ".github/workflows/phase4-prompt8-landcover-osm.yml"
+      - "scripts/verify_worldcover_processing.py"
+      - "scripts/acquire_blantyre_osm_context.py"
+      - "scripts/compile_blantyre_osm_area_indicators.py"
+      - "scripts/build_phase4_prompt8_landcover_osm_products.py"
+      - "src/heatadapt/osm_area_indicators.py"
+      - "src/heatadapt/osm_context.py"
+      - "qa_tests/test_phase4_prompt8_landcover_osm_products.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  landcover-osm-processing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install geospatial and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[geo]" "pytest>=8,<10"
+      - name: Run Prompt 8 and existing OSM indicator tests
+        run: |
+          python -m pytest -q qa_tests/test_phase4_prompt8_landcover_osm_products.py tests/test_osm_area_indicators.py
+      - name: Reacquire and verify ESA WorldCover 2021
+        run: |
+          python scripts/verify_worldcover_processing.py \
+            --boundary data/boundaries/processed/blantyre_city_2018.geojson \
+            --planning-areas data/boundaries/processed/blantyre_wards_2018.geojson \
+            --area-id-field ID_ \
+            --output-dir artifacts/worldcover
+      - name: Acquire dated OpenStreetMap node and way snapshot
+        run: |
+          python scripts/acquire_blantyre_osm_context.py \
+            --boundary data/boundaries/processed/blantyre_city_2018.geojson \
+            --output artifacts/osm/blantyre_osm_context.geojson \
+            --force
+      - name: Compile OSM planning-area spatial indicators
+        run: |
+          python scripts/compile_blantyre_osm_area_indicators.py \
+            --osm-geojson artifacts/osm/blantyre_osm_context.geojson \
+            --osm-metadata artifacts/osm/blantyre_osm_context.geojson.json \
+            --planning-areas data/boundaries/processed/blantyre_wards_2018.geojson \
+            --planning-areas-metadata data/boundaries/processed/blantyre_wards_2018.geojson.json \
+            --osm-study-boundary data/boundaries/processed/blantyre_city_2018.geojson \
+            --id-field ID_ \
+            --json-output artifacts/osm/osm_planning_area_indicators.json \
+            --csv-output artifacts/osm/osm_planning_area_indicators.csv
+      - name: Build class-area tables and cross-source QA receipt
+        run: |
+          python scripts/build_phase4_prompt8_landcover_osm_products.py \
+            --worldcover-report artifacts/worldcover/verification.json \
+            --worldcover-summary artifacts/worldcover/worldcover_planning_area_summary.json \
+            --osm-geojson artifacts/osm/blantyre_osm_context.geojson \
+            --osm-metadata artifacts/osm/blantyre_osm_context.geojson.json \
+            --osm-summary artifacts/osm/osm_planning_area_indicators.json \
+            --osm-csv artifacts/osm/osm_planning_area_indicators.csv \
+            --output-dir artifacts/phase4_prompt8
+      - name: Upload complete source snapshot and processing outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-prompt8-landcover-osm-products
+          path: |
+            artifacts/worldcover/
+            artifacts/osm/
+            artifacts/phase4_prompt8/
+          if-no-files-found: error
+          retention-days: 90
