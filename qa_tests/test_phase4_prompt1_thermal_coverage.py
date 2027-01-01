@@ -1,0 +1,26 @@
+import pytest
+
+from scripts.freeze_phase4_thermal_coverage_definition import (
+    COVERAGE_TARGET,
+    EXPECTED_STUDY_CELLS,
+    minimum_valid_cells,
+)
+
+
+def test_frozen_thermal_grid_denominator():
+    assert EXPECTED_STUDY_CELLS == 262_667
+
+
+def test_project_target_requires_ceiling_to_whole_valid_cells():
+    assert COVERAGE_TARGET == 0.00990
+    assert minimum_valid_cells(262_667) == 2_601
+
+
+def test_recorded_phase2_baseline_fraction_implies_362_cells():
+    assert round(0.001378170839884721 * 262_667) == 362
+
+
+@pytest.mark.parametrize("denominator,target", [(0, 0.01), (10, 0), (10, 1.1), (10, float("nan"))])
+def test_invalid_coverage_threshold_inputs_are_rejected(denominator, target):
+    with pytest.raises(ValueError):
+        minimum_valid_cells(denominator, target)
