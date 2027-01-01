@@ -1,0 +1,32 @@
+name: Phase 3 Prompt 10 - independent package archive verification
+
+on:
+  push:
+    paths:
+      - "scripts/verify_phase3_prompt10_downloaded_package.py"
+      - ".github/workflows/phase3-prompt10-independent-package-verification.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify-downloaded-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download completed Prompt 10 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: phase3-prompt10-blantyre-source-package
+          run-id: 53095662865
+          repository: MkandawireChico/urban-heat-intelligence
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/downloaded_prompt10
+      - name: Verify package archive, manifest and every source checksum
+        run: python scripts/verify_phase3_prompt10_downloaded_package.py
