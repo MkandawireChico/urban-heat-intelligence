@@ -14,8 +14,8 @@ from rasterio.features import geometry_mask
 
 from heatadapt.analysis_grid import create_analysis_grid
 
-EXPECTED_STUDY_CELLS = 262_667
-TARGET_CRS = "EPSG:32636"
+CANDIDATE_STUDY_CELLS = (262_646, 262_667)
+TARGET_CRS = "EPSG:32736"
 RESOLUTION_M = 30.0
 ORIGIN_X = 0.0
 ORIGIN_Y = 0.0
@@ -50,7 +50,7 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
         raise ValueError("Study boundary must contain polygonal geometry")
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    grid_path = output_dir / "blantyre_thermal_coverage_grid_30m_epsg32636.tif"
+    grid_path = output_dir / "blantyre_thermal_coverage_grid_30m_epsg32736.tif"
     grid = create_analysis_grid(
         boundary_path,
         grid_path,
@@ -84,12 +84,13 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
         }
 
     baseline_fraction = 0.001378170839884721
-    implied_baseline_numerator = round(baseline_fraction * EXPECTED_STUDY_CELLS)
+    implied_baseline_numerator = round(baseline_fraction * denominator)
+    matched_candidate = denominator if denominator in CANDIDATE_STUDY_CELLS else None
     target_minimum = minimum_valid_cells(denominator)
     report = {
         "schema_version": "1.0.0",
         "record_type": "phase4_prompt1_thermal_coverage_definition",
-        "status": "denominator_reproduced" if denominator == EXPECTED_STUDY_CELLS else "denominator_mismatch",
+        "status": "denominator_resolved" if matched_candidate is not None else "denominator_mismatch",
         "study_boundary": {
             "file": boundary_path.as_posix(),
             "sha256": sha256(boundary_path),
@@ -98,7 +99,8 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
         },
         "fixed_grid": grid_details,
         "study_area_cells": denominator,
-        "expected_study_area_cells": EXPECTED_STUDY_CELLS,
+        "candidate_study_area_cells": list(CANDIDATE_STUDY_CELLS),
+        "matched_candidate_study_area_cells": matched_candidate,
         "grid_template": {
             "file": grid_path.name,
             "sha256": sha256(grid_path),
@@ -115,10 +117,10 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
         },
         "baseline_reconciliation": {
             "phase3_prompt2_baseline_union_coverage_fraction": baseline_fraction,
-            "expected_baseline_valid_cells_if_denominator_is_262667": implied_baseline_numerator,
-            "previously_reported_alternative_denominator": 262646,
-            "alternative_denominator_status": "not accepted; differs from the denominator implied by the recorded baseline fraction and requires explicit raster lineage",
-            "denominator_difference_cells": EXPECTED_STUDY_CELLS - 262646,
+            "baseline_valid_cells_implied_at_rebuilt_denominator": implied_baseline_numerator,
+            "candidate_denominators": {str(candidate): round(baseline_fraction * candidate) for candidate in CANDIDATE_STUDY_CELLS},
+            "fraction_discriminates_candidates": False,
+            "interpretation": "The recorded rounded coverage fraction implies 362 cells for both candidate denominators; only the correctly projected native study mask resolves the denominator.",
         },
         "separate_diagnostics": {
             "common_scene_intersection": "report separately; never substitute for temporal union coverage",
@@ -135,10 +137,10 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
     }
     output = output_dir / "phase4_prompt1_thermal_coverage_definition.json"
     output.write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
-    if denominator != EXPECTED_STUDY_CELLS:
+    if matched_candidate is None:
         raise ValueError(
-            f"Thermal grid denominator mismatch: rebuilt {denominator:,}; "
-            f"expected {EXPECTED_STUDY_CELLS:,}. See {output}"
+            f"Thermal grid denominator {denominator:,} matches neither documented candidate "
+            f"{CANDIDATE_STUDY_CELLS}. See {output}"
         )
     return report
 
