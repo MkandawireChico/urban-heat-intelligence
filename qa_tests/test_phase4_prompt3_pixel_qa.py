@@ -70,3 +70,12 @@ def test_l2sp_level_is_inferred_from_canonical_scene_id_when_stac_property_is_ab
     report = build_selection(items, box(34.98, -15.82, 35.02, -15.78))
     assert report["selected_scene_count"] == 6
     assert all(row["processing_level"] == "L2SP" for row in report["selected_scenes"])
+
+
+def test_wrs_path_and_row_accept_stac_zero_padded_string_values():
+    items = [make_item(scene_id) for scene_id in CANDIDATE_IDS]
+    for item in items:
+        item["properties"]["landsat:wrs_row"] = "071"
+    report = build_selection(items, box(34.98, -15.82, 35.02, -15.78))
+    assert report["selected_scene_count"] == 6
+    assert all(row["wrs_path"] == 167 and row["wrs_row"] == 71 for row in report["selected_scenes"])
