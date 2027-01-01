@@ -4,20 +4,20 @@
   "status": "review_required_temporal_support_and_source_fitness_are_not_equivalent",
   "branch": "phase4/prompt-9-spatial-cross-indicator-qa",
   "workflow": ".github/workflows/phase4-prompt9-spatial-cross-indicator-qa.yml",
-  "workflow_run_id": 53186034635,
-  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53186034635",
+  "workflow_run_id": 53190007444,
+  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53190007444",
   "qa_tests_passed": 6,
   "qa_tests_failed": 0,
   "artifact": {
-    "id": 18420481068,
+    "id": 18422136572,
     "name": "phase4-prompt9-spatial-cross-indicator-qa",
-    "size_bytes": 12436,
-    "sha256": "7069e6dce5d09b47b15b15c5b668a82753280edeabe63a81fb49d512e7ffbe05",
-    "expires_at": "2027-04-01T19:12:41Z"
+    "size_bytes": 22556,
+    "sha256": "b7c22ad50103dfbdbb5048a3c4a2d2058b65a39c30f1f77def0d28e311e1f3d2",
+    "expires_at": "2027-04-01T19:45:40Z"
   },
   "output_checksums": {
-    "json_sha256": "56d0ebdac06b79e37bd44d05733fb2e209eeb773a03ec4748ef31f5feb99b6e8",
-    "csv_sha256": "ed21852cb4c4fabcb966cc8b6eca8813881df5eaba116d5f9d6c6638ab857092"
+    "json_sha256": "c136c0d29c679f6bea888ab1e55a6c579782a1f6bcfc7b3108a91af65d2ab062",
+    "csv_sha256": "0fb1de20d7a3d8b690c45f7b0d104002c9da5d7d30b233bbe0dab438b522cd90"
   },
   "geography": {
     "planning_area_count": 26,
@@ -90,7 +90,7 @@
     "worldcover": 2021,
     "worldpop": 2024,
     "sentinel2": "2025-09-04; 2025-10-16; 2025-11-02; 2025-11-28",
-    "osm_snapshot": "2026-12-26T06:32:34Z",
+    "osm_snapshot": "2027-01-01T05:41:48Z",
     "common_temporal_baseline": false
   },
   "thermal_publication_status": "held_no_accepted_citywide_thermal_layer",
@@ -106,12 +106,12 @@
     "WorldPop is modelled and 13 planning areas have less than 95% source support.",
     "WorldCover coverage does not establish local thematic accuracy.",
     "November 2025 NDVI has inadequate support for area-wide comparison.",
-    "OSM completeness is unknown.",
     "The input years and acquisition dates do not form a common temporal baseline.",
-    "No thermal values, composite heat-risk score, vulnerability ranking or intervention ranking are published."
+    "No thermal values, composite heat-risk score, vulnerability ranking or intervention ranking are published.",
+    "OSM completeness and positional quality remain unknown; the focused extract omits relations and relation-only multipolygons."
   ],
   "source_freshness": {
-    "osm_area_summary_snapshot": "2026-12-26T06:32:34Z",
+    "osm_area_summary_snapshot": "2027-01-01T05:41:48Z",
     "latest_archived_osm_snapshot": {
       "base_timestamp": "2027-01-01T05:41:48Z",
       "feature_count": 198547,
@@ -120,8 +120,25 @@
       "artifact_id": 18384552674,
       "package_sha256": "238b28fd82b78b377899224ad252c6e29feefe638f557033bf9accd74927324c"
     },
-    "area_summary_matches_latest_archived_snapshot": false,
-    "refresh_required_before_representing_osm_as_current": true,
-    "note": "The newer archived payload has not been reprocessed into Prompt 9 planning-area summaries."
+    "refreshed_area_summary": {
+      "workflow_run_id": 53187726390,
+      "artifact_id": 18420947505,
+      "artifact_sha256": "e12dbeaba2335d9b2b0f9674200563ce60d25ec9c7338785879118b0299506e3",
+      "summary_json_sha256": "9f7b507f1a78821aeed8ee4211921c424cdf3605ee415c6132c138c851f1fc35"
+    },
+    "area_summary_matches_latest_archived_snapshot": true,
+    "refresh_required_before_representing_osm_as_current": false,
+    "note": "The 1 January 2027 OSM source payload was revalidated and reaggregated into all 26 planning-area summaries. Completeness and positional quality remain unknown."
+  },
+  "osm_refresh_verification": {
+    "status": "passed",
+    "base_timestamp": "2027-01-01T05:41:48Z",
+    "feature_count": 198547,
+    "unique_osm_references": 198547,
+    "invalid_geometries": 0,
+    "invalid_identities": 0,
+    "outside_boundary_features": 0,
+    "boundary_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+    "summary_json_sha256": "9f7b507f1a78821aeed8ee4211921c424cdf3605ee415c6132c138c851f1fc35"
   }
 }
