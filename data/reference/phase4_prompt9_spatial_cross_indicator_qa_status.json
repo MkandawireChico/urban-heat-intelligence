@@ -16,8 +16,8 @@
     "expires_at": "2027-04-01T19:47:45Z"
   },
   "output_checksums": {
-    "json_sha256": "c136c0d29c679f6bea888ab1e55a6c579782a1f6bcfc7b3108a91af65d2ab062",
-    "csv_sha256": "0fb1de20d7a3d8b690c45f7b0d104002c9da5d7d30b233bbe0dab438b522cd90"
+    "json_sha256": "30089acec06fd237695207039c1e3d523336cbddbb13448ab28660fd81a303b5",
+    "csv_sha256": "6e2dbbce89b4598af6e1490674cc0c82bf3555ecc98921ac9d00a27432a9b744"
   },
   "geography": {
     "planning_area_count": 26,
@@ -44,10 +44,10 @@
   },
   "support": {
     "worldpop_2024": {
-      "areas_at_or_above_95_percent": 13,
-      "areas_below_95_percent": 13,
-      "minimum": 0.5316455696202531,
-      "median": 0.9549507273580479,
+      "areas_at_or_above_95_percent": 15,
+      "areas_below_95_percent": 11,
+      "minimum": 0.5933075933075933,
+      "median": 0.9822090288533242,
       "maximum": 1
     },
     "worldcover_2021": {
@@ -103,12 +103,12 @@
   "limitations": [
     "Area summaries are joined by exact ID_ only; source rasters are not forced onto a common cell grid.",
     "The 100 m and 30 m grids differ in resolution, transform and denominator.",
-    "WorldPop is modelled and 13 planning areas have less than 95% source support.",
     "WorldCover coverage does not establish local thematic accuracy.",
     "November 2025 NDVI has inadequate support for area-wide comparison.",
     "The input years and acquisition dates do not form a common temporal baseline.",
     "No thermal values, composite heat-risk score, vulnerability ranking or intervention ranking are published.",
-    "OSM completeness and positional quality remain unknown; the focused extract omits relations and relation-only multipolygons."
+    "OSM completeness and positional quality remain unknown; the focused extract omits relations and relation-only multipolygons.",
+    "The refreshed WorldPop planning-area fields reconcile to the current 23,636-cell grid; 11 planning areas remain below the internal 95% support screen."
   ],
   "source_freshness": {
     "osm_area_summary_snapshot": "2027-01-01T05:41:48Z",
@@ -128,7 +128,17 @@
     },
     "area_summary_matches_latest_archived_snapshot": true,
     "refresh_required_before_representing_osm_as_current": false,
-    "note": "The 1 January 2027 OSM source payload was revalidated and reaggregated into all 26 planning-area summaries. Completeness and positional quality remain unknown."
+    "note": "The 1 January 2027 OSM source payload was revalidated and reaggregated into all 26 planning-area summaries. Completeness and positional quality remain unknown.",
+    "worldpop_rebuilt_area_summary": {
+      "source_package_workflow_run_id": 53194646915,
+      "source_package_artifact_id": 18423362645,
+      "source_package_artifact_sha256": "51ad6d45a1e3a23a940e28f405dbf9155f689f4b9132d53a86c1eef64c9109a3",
+      "population_grid_cells": 23636,
+      "supported_cells": 21583,
+      "missing_cells": 2053,
+      "area_summary_csv_sha256": "ba330245891fee073798dd377cdfbb1a171d2428c35553e490c9770a84d9c0eb",
+      "reconciled_to_current_rebuild": true
+    }
   },
   "osm_refresh_verification": {
     "status": "passed",
@@ -140,5 +150,20 @@
     "outside_boundary_features": 0,
     "boundary_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
     "summary_json_sha256": "9f7b507f1a78821aeed8ee4211921c424cdf3605ee415c6132c138c851f1fc35"
+  },
+  "lineage_refresh": {
+    "status": "reconciled",
+    "workflow_run_id": 53197340120,
+    "workflow_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53197340120",
+    "artifact_id": 18424851386,
+    "artifact_sha256": "5f4c86b57d65769444245198689be4fb35849cabbd475608c764fc7516e1c135",
+    "source_package_workflow_run_id": 53194646915,
+    "source_package_artifact_id": 18423362645,
+    "population_grid_cells": 23636,
+    "supported_cells": 21583,
+    "missing_cells": 2053,
+    "areas_below_95_percent": 11,
+    "refreshed_csv_sha256": "6e2dbbce89b4598af6e1490674cc0c82bf3555ecc98921ac9d00a27432a9b744",
+    "refreshed_json_sha256": "30089acec06fd237695207039c1e3d523336cbddbb13448ab28660fd81a303b5"
   }
 }
