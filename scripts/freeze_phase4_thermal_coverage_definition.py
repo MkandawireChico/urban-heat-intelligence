@@ -14,7 +14,8 @@ from rasterio.features import geometry_mask
 
 from heatadapt.analysis_grid import create_analysis_grid
 
-CANDIDATE_STUDY_CELLS = (262_646, 262_667)
+CANDIDATE_STUDY_CELLS = (262_633,)
+HISTORICAL_STUDY_CELL_COUNTS = (262_646, 262_667)
 TARGET_CRS = "EPSG:32736"
 RESOLUTION_M = 30.0
 ORIGIN_X = 0.0
@@ -100,6 +101,7 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
         "fixed_grid": grid_details,
         "study_area_cells": denominator,
         "candidate_study_area_cells": list(CANDIDATE_STUDY_CELLS),
+        "historical_superseded_study_area_cell_counts": list(HISTORICAL_STUDY_CELL_COUNTS),
         "matched_candidate_study_area_cells": matched_candidate,
         "grid_template": {
             "file": grid_path.name,
@@ -117,10 +119,14 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
         },
         "baseline_reconciliation": {
             "phase3_prompt2_baseline_union_coverage_fraction": baseline_fraction,
-            "baseline_valid_cells_implied_at_rebuilt_denominator": implied_baseline_numerator,
-            "candidate_denominators": {str(candidate): round(baseline_fraction * candidate) for candidate in CANDIDATE_STUDY_CELLS},
-            "fraction_discriminates_candidates": False,
-            "interpretation": "The recorded rounded coverage fraction implies 362 cells for both candidate denominators; only the correctly projected native study mask resolves the denominator.",
+            "legacy_grid_crs": "EPSG:32636",
+            "legacy_coverage_fraction": baseline_fraction,
+            "legacy_implied_valid_cells": 362,
+            "new_grid_crs": TARGET_CRS,
+            "new_grid_denominator": denominator,
+            "new_grid_valid_cell_count": None,
+            "new_grid_coverage_fraction": None,
+            "interpretation": "The legacy fraction belongs to the earlier EPSG:32636 diagnostic grid. Recompute the original per-scene masks on EPSG:32736 before carrying its numerator or fraction forward.",
         },
         "separate_diagnostics": {
             "common_scene_intersection": "report separately; never substitute for temporal union coverage",
