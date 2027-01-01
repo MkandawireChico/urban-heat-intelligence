@@ -93,10 +93,10 @@ The completed GitHub Actions run is [53178425166](https://github.com/MkandawireC
 - Supported cells: 21,583 (91.3141%).
 - Full-support cells (valid-source fraction >= 0.999): 19,281 (81.5747%).
 - Partial-support cells: 2,302 (9.7394%).
-- Fully missing cells: 2,053 (8.6859%).
+- Cells without a remapped population count: 2,053 (8.6859%). Of these, 2,051 have zero source support; 2 have tiny positive source-support fractions but the sum resampler returned NoData.
 - Modelled population count on supported cells: 977,811.15.
 - Full-support-only sum: 974,412.44.
-- Partial-cell uniform-density adjusted total: 980,050.34. This is a sensitivity result, not the primary estimate; fully missing cells remain unestimated.
+- Partial-cell uniform-density adjusted total: 980,050.34. This is a sensitivity result, not the primary estimate. It excludes all 2,053 cells without a remapped count.
 
 Missingness is not evenly distributed. The lowest support fractions in the planning-area summary include Ndirande South (59.33%), Ndirande North (69.92%), Chilomoni (74.81%) and Mapanga (79.82%). Inspect the CSV and valid-source-fraction raster before any planning-area comparison or population-weighted indicator is approved.
 
@@ -104,7 +104,7 @@ Missingness is not evenly distributed. The lowest support fractions in the plann
 
 The source-grid centre-in-boundary total is 977,270.95. The aligned target-grid total is 977,811.15, a difference of 540.20 (0.0553%). This is a diagnostic comparison between different source and target cell-centre masks, not an exact conservation proof.
 
-The 26 planning-area masks have zero overlapping cells and zero unassigned study-grid cells. Their observed-support totals reconcile to the aligned study-grid total.
+The 26 planning-area masks have zero overlapping cells and zero unassigned study-grid cells. Their observed-support totals reconcile to the aligned study-grid total. The valid-source-fraction raster stores zero for the 2,051 cells with no source support and preserves the two tiny positive-support slivers. The binary count-availability mask stores 0 for all 2,053 cells without a remapped count, 1 for cells with a count, and 255 as NoData outside the study boundary.
 
 ### Artifact and integrity verification
 
@@ -116,4 +116,7 @@ The 26 planning-area masks have zero overlapping cells and zero unassigned study
 - The embedded WorldPop source checksum and all four generated product checksums were independently verified against the processing report.
 - The artifact contains the source raster, acquisition receipt, aligned population raster, support-fraction raster, support mask, planning-area CSV and processing JSON.
 
-The product status remains review_required because 8.69% of study-grid cells have no valid source support and WorldPop R2025A v1 is an alpha modelled dataset. This is a successful processing and QA package, not approval for publication or population-weighted heat-risk claims.
+The product status remains review_required because 8.69% of study-grid cells have no remapped population count, source support is spatially uneven, and WorldPop R2025A v1 is an alpha modelled dataset. This is a successful processing and QA package, not approval for publication or population-weighted heat-risk claims.
+
+
+The final rerun after the support-mask correction is [53179369036](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53179369036), with 4 focused tests passing. Its artifact was downloaded and verified again. The valid-source-fraction raster uses -1 as NoData outside the study boundary and retains zero values inside the boundary; the binary count-availability mask uses 255 as outside-area NoData, 1 for a valid remapped count and 0 where no count result exists.
