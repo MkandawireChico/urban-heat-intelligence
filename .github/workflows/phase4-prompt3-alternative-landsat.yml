@@ -3,7 +3,7 @@ name: Phase 4 Prompt 3 - alternative Landsat pixel QA
 on:
   push:
     branches:
-      - phase4/prompt-3-alternative-landsat-acquisitions
+      - phase4/final-acceptance-review
     paths:
       - ".github/workflows/phase4-prompt3-alternative-landsat.yml"
       - "scripts/audit_alternative_landsat_acquisitions.py"
