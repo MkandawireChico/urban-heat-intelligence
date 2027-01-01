@@ -4,16 +4,16 @@
   "status": "review_required_temporal_support_and_source_fitness_are_not_equivalent",
   "branch": "phase4/prompt-9-spatial-cross-indicator-qa",
   "workflow": ".github/workflows/phase4-prompt9-spatial-cross-indicator-qa.yml",
-  "workflow_run_id": 53190007444,
-  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53190007444",
+  "workflow_run_id": 53190250992,
+  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53190250992",
   "qa_tests_passed": 6,
   "qa_tests_failed": 0,
   "artifact": {
-    "id": 18422136572,
+    "id": 18421369702,
     "name": "phase4-prompt9-spatial-cross-indicator-qa",
     "size_bytes": 22556,
-    "sha256": "b7c22ad50103dfbdbb5048a3c4a2d2058b65a39c30f1f77def0d28e311e1f3d2",
-    "expires_at": "2027-04-01T19:45:40Z"
+    "sha256": "0cf9b2c6354a39d92fde4ad9ac3604d2feff7762ec9b7dc59ad42c3ec86db442",
+    "expires_at": "2027-04-01T19:47:45Z"
   },
   "output_checksums": {
     "json_sha256": "c136c0d29c679f6bea888ab1e55a6c579782a1f6bcfc7b3108a91af65d2ab062",
