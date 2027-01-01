@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import rasterio
 from rasterio.transform import from_origin
 
 from scripts.build_phase4_prompt7_population_products import remap_population_counts
@@ -11,7 +12,7 @@ def test_population_count_sum_is_conserved_on_aligned_coarsening():
     valid = np.ones((2, 2), dtype=bool)
     population, support = remap_population_counts(
         values, valid, from_origin(0, 200, 100, 100),
-        __import__("rasterio").crs.CRS.from_epsg(32736), -9999.0,
+        rasterio.crs.CRS.from_epsg(32736), -9999.0,
         (1, 1), from_origin(0, 200, 200, 200),
         __import__("rasterio").crs.CRS.from_epsg(32736),
     )
