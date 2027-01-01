@@ -70,11 +70,14 @@ def test_duplicate_planning_area_id_is_rejected(tmp_path: Path) -> None:
         compile_spatial_cross_indicator_qa(data_copy)
 
 
-def test_latest_archived_osm_snapshot_is_flagged_as_not_yet_summarised() -> None:
+def test_refreshed_osm_snapshot_is_reaggregated_into_all_planning_areas() -> None:
     result = compile_spatial_cross_indicator_qa(ROOT / "data")
     freshness = result["source_freshness"]
-    assert freshness["osm_area_summary_snapshot"] == "2026-12-26T06:32:34Z"
+    assert freshness["osm_area_summary_snapshot"] == "2027-01-01T05:41:48Z"
     assert freshness["latest_archived_osm_snapshot"]["base_timestamp"] == "2027-01-01T05:41:48Z"
     assert freshness["latest_archived_osm_snapshot"]["feature_count"] == 198547
-    assert freshness["area_summary_matches_latest_archived_snapshot"] is False
-    assert freshness["refresh_required_before_representing_osm_as_current"] is True
+    assert freshness["area_summary_matches_latest_archived_snapshot"] is True
+    assert freshness["refresh_required_before_representing_osm_as_current"] is False
+    assert freshness["osm_feature_count"] == 198547
+    assert freshness["osm_payload_sha256"] == "a14258c827212d6a4fc75a09716d953e6f659473171ece26dc1c8e4cabe1d8e7"
+    assert freshness["refreshed_area_summary_artifact"]["artifact_id"] == 18420947505
