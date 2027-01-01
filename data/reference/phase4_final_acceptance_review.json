@@ -1,0 +1,236 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase4_final_acceptance_review",
+  "created_at_utc": "2027-01-01T20:45:00Z",
+  "source_rebuild": {
+    "workflow_run_id": 53194646915,
+    "workflow_result": "success",
+    "artifact_id": 18423362645,
+    "artifact_sha256": "51ad6d45a1e3a23a940e28f405dbf9155f689f4b9132d53a86c1eef64c9109a3",
+    "source_files_verified": 53,
+    "output_files_verified": 19
+  },
+  "review_status": "review_complete_with_analytical_holds_and_lineage_issue",
+  "population": {
+    "status": "review_required_nonuniform_spatial_support",
+    "grid": {
+      "crs": "EPSG:32736",
+      "resolution_m": 100,
+      "width": 175,
+      "height": 216,
+      "study_mask_cells": 23636
+    },
+    "supported_cells": 21583,
+    "missing_cells": 2053,
+    "overall_supported_fraction": 0.91314097139956,
+    "areas_below_95_percent": 11,
+    "areas_below_80_percent": 4,
+    "area_support_median": 0.9822090288533242,
+    "lowest_support_areas": [
+      {
+        "area_id": "AFRMWI31536",
+        "area_name": "Ndirande South planning area",
+        "support_fraction": 0.5933075933075933,
+        "missing_cells": 316
+      },
+      {
+        "area_id": "AFRMWI31535",
+        "area_name": "Ndirande North planning area",
+        "support_fraction": 0.6991869918699187,
+        "missing_cells": 370
+      },
+      {
+        "area_id": "AFRMWI31540",
+        "area_name": "Chilomoni planning area",
+        "support_fraction": 0.7481259370310342,
+        "missing_cells": 168
+      },
+      {
+        "area_id": "AFRMWI31533",
+        "area_name": "Mapanga planning area",
+        "support_fraction": 0.7981868348443043,
+        "missing_cells": 512
+      },
+      {
+        "area_id": "AFRMWI31544",
+        "area_name": "Chichiri planning area",
+        "support_fraction": 0.8717241379310345,
+        "missing_cells": 93
+      }
+    ],
+    "observed_support_population_sum": 977811.1548319,
+    "full_support_only_population_sum": 974412.4419330219,
+    "partial_cell_adjusted_sensitivity_total": 980050.3435407345,
+    "partial_cell_adjustment_is_sensitivity_only": true,
+    "zero_support_cells_imputed": false,
+    "assessment": "11 of 26 planning areas fall below the internal 95% support screen; four fall below 80%. Lowest support is 59.33% in Ndirande South. Missingness is spatially uneven. Treat totals as supported modelled estimates, not a complete population count.",
+    "source_sha256": "44a4f8a9ead22000bcfdf0df81861194cffe55757a02c1ebc5289f572bc06b88",
+    "output_sha256": {
+      "count_raster": "e342c199164e7c84a6b2f7245863904def2dbd3f9f822ec29cfbfbd96fc044fa",
+      "valid_source_fraction": "a5910d2865130958b12ca51224fd949ed8e700cb894db4ccb7e67a6a06f84ddb",
+      "area_csv": "ba330245891fee073798dd377cdfbb1a171d2428c35553e490c9770a84d9c0eb"
+    }
+  },
+  "sentinel2_ndvi": {
+    "status": "visual_review_completed_review_required",
+    "dates": [
+      "2025-09-04",
+      "2025-10-16"
+    ],
+    "scene_count": 2,
+    "grid": {
+      "crs": "EPSG:32736",
+      "resolution_m": 10,
+      "width": 1740,
+      "height": 2151,
+      "rectangular_pixels": 3742740
+    },
+    "union_valid_pixels": 2363013,
+    "union_fraction_of_rectangular_window": 0.6313591112393594,
+    "pixels_with_two_observations": 2350907,
+    "pixels_with_one_observation": 12106,
+    "ndvi_distribution": {
+      "min": -0.19901043176651,
+      "p01": 0.026877466589212418,
+      "median": 0.1825183928012848,
+      "mean": 0.19786295294761658,
+      "p99": 0.46823570132255554,
+      "max": 0.6888604164123535,
+      "negative_fraction": 0.003401166222953492
+    },
+    "scenes": [
+      {
+        "date": "2025-09-04",
+        "mean": 0.1976594477891922,
+        "median": 0.18653777241706848,
+        "valid_pixels": 2351173,
+        "valid_fraction_of_rectangular_window": 0.6281956534517492,
+        "source_sha256": "bafdba7ccc1b301d6724b2dd341890c66a6268e201065eb7345d09256f8c9af3"
+      },
+      {
+        "date": "2025-10-16",
+        "mean": 0.19812341034412384,
+        "median": 0.17741934955120087,
+        "valid_pixels": 2362747,
+        "valid_fraction_of_rectangular_window": 0.6312880403127121,
+        "source_sha256": "35b885bf608fba024af3a3b3acbcf0faa150088ad77db1812e4cda9606c3d75e"
+      }
+    ],
+    "visual_review": {
+      "overview_created": true,
+      "observations": "City-shaped clipped footprint is visible with spatially varying greenness and scattered small NoData gaps. No large rectangular internal seam is evident at overview scale.",
+      "limits": "Visual inspection is not ground validation and cannot establish canopy, shade, cooling or vegetation classification accuracy."
+    },
+    "coverage_denominator_warning": "63.14% is relative to the rectangular raster window, not the exact study-boundary pixel count. Do not label it Blantyre AOI coverage. Recompute using the exact boundary mask before reporting AOI coverage.",
+    "seasonal_comparison_approved": false,
+    "output_sha256": {
+      "median_raster": "2c9261406031a5354053a103f2f5edda59a5e40d1f82da271794103ec9306fad",
+      "observation_count": "cac28dbcf6aaa5beda4ba04ec7c3b170a31413f2fde6929d9aa9db6b27b8009f",
+      "processing_json": "a045bfae492d21cb7dd2eea0fedc728d36cfa59fab7e7e5eaa60cd6a9c3f2536"
+    }
+  },
+  "worldcover": {
+    "status": "review_required_local_accuracy_not_assessed",
+    "product": "ESA WorldCover 2021 v200",
+    "resolution_m": 10,
+    "planning_areas": 26,
+    "classified_pixels": 2869795,
+    "classified_area_km2": 236.288722,
+    "valid_pixel_coverage_all_areas": true,
+    "unsupported_class_pixels": 0,
+    "local_reference_sample_available": false,
+    "confusion_matrix_available": false,
+    "area_by_class_km2": {
+      "tree_cover": 64.232747,
+      "shrubland": 22.844844,
+      "grassland": 23.731532,
+      "cropland": 54.994848,
+      "built_up": 69.481293,
+      "bare_or_sparse_vegetation": 0.777832,
+      "permanent_water_bodies": 0.225626
+    },
+    "assessment": "Spatial coverage and class-code reconciliation pass. Local thematic accuracy cannot be assessed without an independent Blantyre reference sample and confusion matrix. Built-up is not a building-footprint measurement; tree cover is not canopy height, shade or cooling.",
+    "source_tile_sha256": "10c42fbe66adeed913f2649ad0414e1f70382df46df616c5b7f89b98e5bca819",
+    "clipped_raster_sha256": "d37bdf08954effa6e33d3b9baca26e90fa5aae84d1583cef75f035a7b81cd506"
+  },
+  "openstreetmap": {
+    "status": "review_required_completeness_unknown",
+    "snapshot_base_timestamp": "2027-01-01T05:41:48Z",
+    "retrieved_at_utc": "2027-01-01T05:45:33.818229+00:00",
+    "raw_source_features": 198547,
+    "planning_area_count": 26,
+    "planning_area_union_coverage_fraction": 1,
+    "relations_included": false,
+    "healthcare_mapped_objects_total": 45,
+    "planning_areas_with_zero_healthcare_objects": 15,
+    "amenity_mapped_objects_total": 236,
+    "planning_areas_with_zero_amenity_objects": 1,
+    "building_count_density_per_km2": {
+      "min": 318.4792144637711,
+      "median": 802.5442494927388,
+      "max": 1974.9176666709131
+    },
+    "road_length_density_km_per_km2": {
+      "min": 5.213005547582738,
+      "median": 10.582680247507255,
+      "max": 14.947579152410531
+    },
+    "geometry_qa": {
+      "duplicate_references": 0,
+      "invalid_geometries": 0,
+      "empty_geometries": 0,
+      "outside_boundary": 0
+    },
+    "assessment": "Geometric clipping and internal geometry checks pass. Completeness remains unknown because OSM is volunteered mapping, the focused extract omits relations and no independent authoritative facility, building or road inventory was supplied. Zero mapped healthcare objects do not establish absence on the ground.",
+    "osm_geojson_sha256": "a14258c827212d6a4fc75a09716d953e6f659473171ece26dc1c8e4cabe1d8e7",
+    "area_summary_sha256": "9f7b507f1a78821aeed8ee4211921c424cdf3605ee415c6132c138c851f1fc35"
+  },
+  "cross_indicator_reconciliation": {
+    "status": "stale_worldpop_lineage_detected",
+    "current_population_grid_cells": 23636,
+    "prior_cross_indicator_csv_population_cells": 28675,
+    "prior_cross_indicator_csv_supported_cells": 24855,
+    "prior_cross_indicator_csv_area_count": 26,
+    "finding": "Stored Prompt 9 cross-indicator CSV totals 28,675 population grid cells, while the verified rebuild uses the frozen 23,636-cell grid. Its WorldPop support totals do not reconcile to the current product. Rebuild Prompt 9 summaries from the latest source-package outputs before combined planning-area comparisons.",
+    "combined_priority_or_ranking_approved": false
+  },
+  "landsat": {
+    "status": "held_pixel_qa_not_completed",
+    "workflow_run_id": 53195658527,
+    "workflow_result": "failure_before_scene_download",
+    "failure": "Fixed-scene selection rejected an STAC item because the item did not repeat the L2SP level encoded in its canonical scene ID.",
+    "code_fix_commit": "1423b9161ad13e0ffbf5e67313d95bd1a3bbd7df",
+    "rerun_verified": false,
+    "corrected_grid": {
+      "crs": "EPSG:32736",
+      "resolution_m": 30,
+      "study_mask_cells": 262633,
+      "union_target_cells": 2601
+    },
+    "publication_status": "hold"
+  },
+  "aster_ged": {
+    "status": "held_native_export_not_available",
+    "dataset": "NASA/ASTER_GED/AG100_003",
+    "native_export_script": "scripts/earth_engine/export_aster_ged_blantyre.js",
+    "native_band13_band14_numobs_rasters_available": false,
+    "native_grid_support_reproduced": false,
+    "execution_constraint": "Earth Engine export requires an authenticated session in the configured Cloud project and a Drive export task. No Earth Engine connector or service-account credentials are available in this workflow.",
+    "interpretation": "Historical emissivity is ancillary evidence, not contemporaneous land-surface temperature. Do not use as a thermal substitute or gap fill."
+  },
+  "overall_decision": {
+    "accepted_products": 0,
+    "review_required_products": [
+      "WorldPop 2024",
+      "Sentinel-2 NDVI 2025-09-04 and 2025-10-16",
+      "ESA WorldCover 2021",
+      "OpenStreetMap 2027-01-01 snapshot"
+    ],
+    "analytically_held_products": [
+      "Landsat surface temperature",
+      "ASTER GED emissivity support pending native export"
+    ],
+    "thermal_publication_hold": true,
+    "merge_or_deployment_performed": false
+  }
+}
