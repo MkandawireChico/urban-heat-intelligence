@@ -1,5 +1,6 @@
 import pytest
 
+from scripts.thermal_coverage_audit import DEFAULT_TARGET_CRS
 from scripts.freeze_phase4_thermal_coverage_definition import (
     COVERAGE_TARGET,
     CANDIDATE_STUDY_CELLS,
@@ -11,6 +12,7 @@ from scripts.freeze_phase4_thermal_coverage_definition import (
 
 def test_thermal_grid_uses_southern_hemisphere_utm_zone_36():
     assert TARGET_CRS == "EPSG:32736"
+    assert DEFAULT_TARGET_CRS == "EPSG:32736"
 
 
 def test_historical_denominator_candidates_are_both_retained():
