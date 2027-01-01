@@ -10,7 +10,7 @@
     "source_files_verified": 53,
     "output_files_verified": 19
   },
-  "review_status": "review_complete_with_analytical_holds_and_lineage_issue",
+  "review_status": "review_complete_with_analytical_holds",
   "population": {
     "status": "review_required_nonuniform_spatial_support",
     "grid": {
@@ -186,28 +186,92 @@
     "area_summary_sha256": "9f7b507f1a78821aeed8ee4211921c424cdf3605ee415c6132c138c851f1fc35"
   },
   "cross_indicator_reconciliation": {
-    "status": "stale_worldpop_lineage_detected",
-    "current_population_grid_cells": 23636,
+    "status": "reconciled_current_worldpop_lineage",
     "prior_cross_indicator_csv_population_cells": 28675,
-    "prior_cross_indicator_csv_supported_cells": 24855,
-    "prior_cross_indicator_csv_area_count": 26,
-    "finding": "Stored Prompt 9 cross-indicator CSV totals 28,675 population grid cells, while the verified rebuild uses the frozen 23,636-cell grid. Its WorldPop support totals do not reconcile to the current product. Rebuild Prompt 9 summaries from the latest source-package outputs before combined planning-area comparisons.",
+    "current_population_grid_cells": 23636,
+    "refreshed_cross_indicator_csv_population_cells": 23636,
+    "refreshed_supported_cells": 21583,
+    "refreshed_missing_cells": 2053,
+    "areas_below_95_percent": 11,
+    "refresh_workflow_run_id": 53196810481,
+    "refresh_workflow_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53196810481",
+    "refresh_artifact_id": 18424835943,
+    "refresh_artifact_sha256": "d3a3feb3bba37e17ba2911cc8f99c09b02d5e7b52570e7c81a1d232c4c4a83a9",
+    "refreshed_csv_sha256": "6e2dbbce89b4598af6e1490674cc0c82bf3555ecc98921ac9d00a27432a9b744",
+    "refreshed_json_sha256": "c5ccef0aabd21d4a38c62b8fac39c6afa9021e3b5b93a2ca3338aa7e0ac7555f",
+    "finding": "The original Prompt 9 CSV used stale WorldPop grid lineage (28,675 cells). A reproducible refresh replaced all 26 WorldPop planning-area fields using the verified Prompt 10 source-package rebuild. The refreshed CSV now reconciles exactly to 23,636 cells, including 21,583 supported and 2,053 missing. Eleven areas remain below the internal 95% support screen.",
     "combined_priority_or_ranking_approved": false
   },
   "landsat": {
-    "status": "held_pixel_qa_not_completed",
-    "workflow_run_id": 53195658527,
-    "workflow_result": "failure_before_scene_download",
-    "failure": "Fixed-scene selection rejected an STAC item because the item did not repeat the L2SP level encoded in its canonical scene ID.",
-    "code_fix_commit": "1423b9161ad13e0ffbf5e67313d95bd1a3bbd7df",
-    "rerun_verified": false,
+    "status": "held_insufficient_corrected_grid_union_coverage",
+    "workflow_run_id": 53196712777,
+    "workflow_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53196712777",
+    "workflow_result": "success",
+    "artifact_id": 18423808644,
+    "artifact_sha256": "9a5e1aac661dd6a1c5dcb59b39eac327a4db0f7079e72208333b5092cbe91dd7",
+    "selected_scene_count": 6,
+    "processed_scene_count": 6,
+    "failed_scene_count": 0,
+    "native_scene_grid_compatibility": false,
+    "fixed_grid_mask_reprojection": "nearest-neighbour to frozen EPSG:32736 30 m grid",
     "corrected_grid": {
       "crs": "EPSG:32736",
       "resolution_m": 30,
       "study_mask_cells": 262633,
       "union_target_cells": 2601
     },
-    "publication_status": "hold"
+    "raw_st_union_cells": 936,
+    "raw_st_union_fraction": 0.0035639085720377867,
+    "raw_st_common_cells": 771,
+    "raw_st_common_fraction": 0.0029356554583772794,
+    "post_qa_union_valid_cells": 838,
+    "post_qa_union_coverage_fraction": 0.0031907642984697277,
+    "post_qa_common_valid_cells": 0,
+    "post_qa_common_coverage_fraction": 0,
+    "temporal_union_screen_passed": false,
+    "planning_areas_with_any_post_qa_support": 9,
+    "planning_areas_with_zero_post_qa_support": 17,
+    "scene_support": [
+      {
+        "date": "2024-09-19",
+        "scene_id": "LC08_L2SP_167071_20240919_02_T1",
+        "raw_st_valid_cells": 833,
+        "post_qa_valid_cells": 833
+      },
+      {
+        "date": "2024-09-27",
+        "scene_id": "LC09_L2SP_167071_20240927_02_T1",
+        "raw_st_valid_cells": 828,
+        "post_qa_valid_cells": 828
+      },
+      {
+        "date": "2024-11-06",
+        "scene_id": "LC08_L2SP_167071_20241106_02_T1",
+        "raw_st_valid_cells": 804,
+        "post_qa_valid_cells": 512
+      },
+      {
+        "date": "2026-09-01",
+        "scene_id": "LC09_L2SP_167071_20260901_02_T1",
+        "raw_st_valid_cells": 860,
+        "post_qa_valid_cells": 0
+      },
+      {
+        "date": "2026-10-19",
+        "scene_id": "LC09_L2SP_167071_20261019_02_T1",
+        "raw_st_valid_cells": 893,
+        "post_qa_valid_cells": 0
+      },
+      {
+        "date": "2026-11-28",
+        "scene_id": "LC08_L2SP_167071_20261128_02_T1",
+        "raw_st_valid_cells": 864,
+        "post_qa_valid_cells": 0
+      }
+    ],
+    "reason": "The six-scene temporal union contains 838 unique post-QA cells (0.319%), below the project-defined 2,601-cell threshold (0.990%). The common-scene intersection is zero and 17 of 26 planning areas have no post-QA support. The 2026 scenes have no pixels remaining after the 2 K ST_QA uncertainty screen.",
+    "publication_status": "hold",
+    "composite_approved": false
   },
   "aster_ged": {
     "status": "held_native_export_not_available",
@@ -227,8 +291,8 @@
       "OpenStreetMap 2027-01-01 snapshot"
     ],
     "analytically_held_products": [
-      "Landsat surface temperature",
-      "ASTER GED emissivity support pending native export"
+      "Landsat surface temperature: corrected-grid union threshold not met and common-scene intersection is zero",
+      "ASTER GED emissivity support: native export pending"
     ],
     "thermal_publication_hold": true,
     "merge_or_deployment_performed": false
