@@ -42,12 +42,25 @@ jobs:
             --planning-areas data/boundaries/processed/blantyre_wards_2018.geojson \
             --area-id-field ID_ \
             --output-dir artifacts/worldcover
-      - name: Acquire dated OpenStreetMap node and way snapshot
+      - name: Install checksum-pinned dated OSM snapshot from project data bundle
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          HEATADAPT_DATA_BUNDLE_SHA256: ${{ secrets.HEATADAPT_DATA_BUNDLE_SHA256 }}
         run: |
-          python scripts/acquire_blantyre_osm_context.py \
+          mkdir -p "${RUNNER_TEMP}/uhi-prompt8-data/data" artifacts/osm
+          cp data/deployment_data_manifest.json "${RUNNER_TEMP}/uhi-prompt8-data/data/deployment_data_manifest.json"
+          python -c "from pathlib import Path; from heatadapt.deployment_data import fetch_and_install; fetch_and_install(Path('${RUNNER_TEMP}/uhi-prompt8-data'))"
+          cp "${RUNNER_TEMP}/uhi-prompt8-data/data/raw/blantyre_osm_context.geojson.gz" artifacts/osm/
+          cp "${RUNNER_TEMP}/uhi-prompt8-data/data/raw/blantyre_osm_context.geojson.json" artifacts/osm/
+          gzip -dc artifacts/osm/blantyre_osm_context.geojson.gz > artifacts/osm/blantyre_osm_context.geojson
+      - name: Verify pinned OSM payload, timestamp, geometry and ODbL provenance
+        run: |
+          python scripts/verify_blantyre_osm_extract.py \
+            --osm artifacts/osm/blantyre_osm_context.geojson.gz \
+            --sidecar artifacts/osm/blantyre_osm_context.geojson.json \
             --boundary data/boundaries/processed/blantyre_city_2018.geojson \
-            --output artifacts/osm/blantyre_osm_context.geojson \
-            --force
+            --output artifacts/osm/osm_snapshot_verification.json
       - name: Compile OSM planning-area spatial indicators
         run: |
           python scripts/compile_blantyre_osm_area_indicators.py \
