@@ -1,14 +1,125 @@
 {
   "schema_version": "1.0.0",
-  "record_type": "phase3_prompt9_evidence_gap_review_planned_receipt",
+  "record_type": "phase3_prompt9_evidence_gap_review_runtime_receipt",
   "baseline_commit": "83a69c96e394aa1fd1f85d838e518294f5304c2a",
-  "new_sources_accepted": [],
-  "new_source_bytes_acquired": false,
-  "terrain_candidate": "Copernicus DEM GLO-30 Public; exact Malawi tile not yet verified",
-  "thermal_candidate": "NASA ECOSTRESS ECO_L2T_LSTE V003; actual granules and AOI pixel coverage not yet verified",
-  "workflow_run_id": null,
-  "artifact_id": null,
+  "tested_commit": "0fde3c468ce569e3d9f8badeaf7ad40602d0eb8f",
+  "workflow": {
+    "run_id": 53092912113,
+    "url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53092912113",
+    "conclusion": "success",
+    "tests_passed": 8,
+    "tests_failed": 0,
+    "all_steps_successful": true
+  },
+  "artifact": {
+    "id": 18383400481,
+    "name": "phase3-prompt9-evidence-gap-review",
+    "size_bytes": 152504017,
+    "sha256": "8472345b428aaa921711d7ed5e6c0d477d7359f7b62d632d9d24c0f0d9eacad7",
+    "expires_at": "2027-04-01T05:12:19Z",
+    "downloaded_and_inspected": true,
+    "local_sha256_matches_github_digest": true
+  },
+  "copernicus_dem_glo30": {
+    "accepted": true,
+    "product": "Copernicus DEM GLO-30 Public",
+    "doi": "10.5270/ESA-c5d3d65",
+    "licence": "Copernicus DEM GLO-30 Public licence",
+    "vertical_datum": "EGM2008 (EPSG:3855)",
+    "vertical_unit": "metres",
+    "horizontal_crs": "EPSG:4326",
+    "resolution": "1 arc-second, approximately 30 m",
+    "format": "Cloud Optimized GeoTIFF",
+    "acquisition_method": "Direct HTTPS download from public AWS S3 bucket",
+    "total_source_bytes": 152611416,
+    "total_pixels": 51840000,
+    "tiles": [
+      {
+        "tile": "S16_E034",
+        "bytes": 43104677,
+        "width": 3600,
+        "height": 3600,
+        "bands": 1,
+        "dtype": "float32",
+        "nodata": null,
+        "valid_pixel_count": 12960000,
+        "sha256": "52e02aac261100a51e052a9e37b49dfdd00a1ac47caab85e2c76fc69a81c08ae"
+      },
+      {
+        "tile": "S16_E035",
+        "bytes": 35967629,
+        "width": 3600,
+        "height": 3600,
+        "bands": 1,
+        "dtype": "float32",
+        "nodata": null,
+        "valid_pixel_count": 12960000,
+        "sha256": "639ad27dd4207d1137d323178afd9e10b1dc9535c19db41e68fadc0c836332ca"
+      },
+      {
+        "tile": "S15_E034",
+        "bytes": 37132945,
+        "width": 3600,
+        "height": 3600,
+        "bands": 1,
+        "dtype": "float32",
+        "nodata": null,
+        "valid_pixel_count": 12960000,
+        "sha256": "cbc269218f8f92ea82104d9c1a0cc178a6355e2052b3ac23726e30daff4f5142"
+      },
+      {
+        "tile": "S15_E035",
+        "bytes": 36406165,
+        "width": 3600,
+        "height": 3600,
+        "bands": 1,
+        "dtype": "float32",
+        "nodata": null,
+        "valid_pixel_count": 12960000,
+        "sha256": "0b44a841ce228f71a01756f6d3a8ecf7c9067baf37e5f934d2e0c0e15cc88f21"
+      }
+    ],
+    "city_polygon_clip_completed": false,
+    "analysis_grid_alignment_completed": false,
+    "terrain_derivatives_completed": false
+  },
+  "ecostress": {
+    "accepted": false,
+    "product": "ECO_L2T_LSTE V003",
+    "doi": "10.5067/ECOSTRESS/ECO_L2T_LSTE.003",
+    "cmr_http_status": 200,
+    "records_returned_first_page": 10,
+    "total_hits": null,
+    "observation_dates": [
+      "2026-12-08",
+      "2026-12-15",
+      "2026-12-19"
+    ],
+    "data_files_downloaded": false,
+    "reason": "CMR returned discovery records but the data links use protected LP DAAC storage; no authenticated raster download or pixel-level QA was completed."
+  },
+  "other_gaps": [
+    "Building height and morphology",
+    "Canopy height and shade",
+    "Local station observations",
+    "Age and socio-economic vulnerability",
+    "Heat-health outcomes and household exposure"
+  ],
+  "decisions": {
+    "new_sources_accepted": [
+      "Copernicus DEM GLO-30 Public"
+    ],
+    "new_source_bytes_acquired": true,
+    "ecostress_retained_as_candidate": true,
+    "no_source_replacements": true,
+    "citywide_landsat_lst_authorised": false,
+    "neighbourhood_air_temperature_or_clinical_risk_authorised": false
+  },
   "limitations": [
-    "This initial receipt records the review plan only. Runtime endpoint results will be recorded in the workflow artifact and then appended after verification."
+    "The DEM files are DSM data, not bare-earth DTM.",
+    "No exact city-polygon clip, coverage fraction, mosaic seam review, reprojection or terrain derivative was produced.",
+    "No ECOSTRESS raster was downloaded; 10 CMR records are only the first result page.",
+    "No local station validation or social vulnerability dataset was added.",
+    "Prompt 10 must register source checksums and acquisition provenance in the durable source package."
   ]
 }
