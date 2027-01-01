@@ -1,17 +1,22 @@
 {
   "schema_version": "1.0.0",
   "record_type": "phase4_prompt1_thermal_coverage_definition",
-  "status": "pending_reproducible_grid_rebuild",
+  "status": "pending_corrected_southern_hemisphere_grid_rebuild",
   "study_area": "Blantyre City, Malawi",
   "expected_study_area_cells": 262667,
   "alternative_previously_reported_cell_count": 262646,
   "grid": {
-    "crs": "EPSG:32636",
+    "crs": "EPSG:32736",
     "resolution_m": 30,
-    "origin": [0, 0],
+    "origin": [
+      0,
+      0
+    ],
     "alignment": "north-up, outward snapped to origin and resolution",
     "mask_rule": "pixel centre inside dissolved study boundary; all_touched=false",
-    "denominator_source": "rebuild from checksum-pinned study boundary in Phase 4 Prompt 1 workflow"
+    "denominator_source": "rebuild from checksum-pinned study boundary in Phase 4 Prompt 1 workflow",
+    "crs_description": "WGS 84 / UTM zone 36S",
+    "filename": "blantyre_thermal_coverage_grid_30m_epsg32736.tif"
   },
   "acceptance_rule": {
     "measure": "unique post-QA valid cells in temporal union",
@@ -23,8 +28,10 @@
   },
   "baseline_reconciliation": {
     "phase3_prompt2_baseline_union_fraction": 0.001378170839884721,
-    "implied_valid_union_cells_if_denominator_262667": 362,
-    "262646_denominator_status": "unresolved historical discrepancy; not silently substituted"
+    "implied_valid_union_cells_for_262646": 362,
+    "implied_valid_union_cells_for_262667": 362,
+    "fraction_discriminates_candidates": false,
+    "resolution_method": "rebuild rasterized pixel-centre study mask in EPSG:32736"
   },
   "separate_diagnostics": [
     "common-scene intersection",
@@ -37,5 +44,10 @@
     "No interpolation to fill missing thermal observations.",
     "Landsat LST is not air temperature, indoor temperature, personal exposure or clinical heat risk.",
     "26 planning areas remain separate from 23 NSO census wards; no crosswalk is approved."
-  ]
+  ],
+  "candidate_study_area_cells": [
+    262646,
+    262667
+  ],
+  "denominator_resolution": "pending"
 }
