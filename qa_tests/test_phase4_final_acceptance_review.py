@@ -43,10 +43,22 @@ def test_osm_completeness_and_relation_limitation_remain_explicit():
     assert any("relation omission" in error for error in validate_review(report))
 
 
-def test_stale_cross_indicator_lineage_blocks_combined_ranking():
+def test_refreshed_cross_indicator_lineage_must_match_current_population_grid():
+    report = load_report()
+    report["cross_indicator_reconciliation"]["refreshed_cross_indicator_csv_population_cells"] = 28675
+    assert any("does not reconcile" in error for error in validate_review(report))
+
+
+def test_combined_priority_ranking_remains_unapproved():
     report = load_report()
     report["cross_indicator_reconciliation"]["combined_priority_or_ranking_approved"] = True
     assert any("ranking" in error for error in validate_review(report))
+
+
+def test_landsat_union_and_common_scene_gates_remain_failed():
+    report = load_report()
+    report["landsat"]["post_qa_union_valid_cells"] = 2601
+    assert any("threshold failure" in error for error in validate_review(report))
 
 
 def test_thermal_publication_hold_cannot_be_removed():
