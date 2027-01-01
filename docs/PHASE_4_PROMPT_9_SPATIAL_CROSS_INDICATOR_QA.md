@@ -150,3 +150,12 @@ The updated workflow run [53186034635](https://github.com/MkandawireChico/urban-
 - CSV SHA-256: ed21852cb4c4fabcb966cc8b6eca8813881df5eaba116d5f9d6c6638ab857092.
 
 The artifact ZIP was downloaded. Its SHA-256 matched GitHub's artifact digest. All three expected files were present, and the JSON and CSV checksums matched the embedded manifest.
+
+
+## OSM refresh reconciliation: 1 January 2027
+
+The newer OSM snapshot has now been revalidated and reaggregated into all 26 planning-area summaries. The refreshed summary provenance records base timestamp 2027-01-01T05:41:48Z, 198,547 unique OSM references and payload SHA-256 a14258c827212d6a4fc75a09716d953e6f659473171ece26dc1c8e4cabe1d8e7. The source archive verification found zero invalid geometries, zero invalid identities and zero features outside the provisional study boundary.
+
+The refresh workflow is run [53187726390](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53187726390), artifact 18420947505. Its archive SHA-256 is e12dbeaba2335d9b2b0f9674200563ce60d25ec9c7338785879118b0299506e3. The area-summary JSON SHA-256 is 9f7b507f1a78821aeed8ee4211921c424cdf3605ee415c6132c138c851f1fc35.
+
+The Prompt 9 QA workflow now retrieves the immutable refresh artifact, validates its embedded file checksums and source verification report, installs the refreshed 26-area summary as the OSM input, and includes both refreshed inputs in the resulting QA artifact. OSM completeness, positional quality, relation omissions and the provisional boundary limitations remain unchanged. “Current” refers only to the recorded 1 January 2027 snapshot, not a live feed.
