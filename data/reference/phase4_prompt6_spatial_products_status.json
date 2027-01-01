@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "record_type": "phase4_prompt6_spatial_products_status",
-  "status": "real_scene_ndvi_products_generated_review_required",
+  "status": "real_scene_ndvi_exact_aoi_reviewed_thermal_support_screen_failed",
   "thermal_publication_status": "hold",
   "seasonal_comparison_status": "not_approved",
   "grid": {
@@ -77,7 +77,7 @@
         "scene_2025_09_04_valid_pixels": 2351173,
         "scene_2025_10_16_valid_pixels": 2362747
       },
-      "interpretation_limit": "The 63.1359% union fraction uses the rectangular 10 m raster window denominator. It is not study-boundary coverage or planning-area support. NDVI is spectral greenness, not canopy, shade, biomass, cooling or heat risk.",
+      "interpretation_limit": "The earlier 63.1359% value uses the rectangular raster-window denominator only. Exact pixel-centre rasterization of the study boundary gives 99.9649% union support and 99.4528% common support. NDVI remains spectral greenness, not canopy, shade, biomass, cooling or heat risk.",
       "product_report": "phase4_prompt6_vegetation_products.json",
       "product_report_sha256": "a045bfae492d21cb7dd2eea0fedc728d36cfa59fab7e7e5eaa60cd6a9c3f2536",
       "input_manifest": "phase4_prompt6_vegetation_input_manifest.json",
@@ -94,14 +94,69 @@
       "artifact_size_bytes": 41686664,
       "artifact_sha256": "d4a9071874ef02d8c8bbb818f622635d9dca492f6388c0e93aabb4d4a30ee4c6",
       "artifact_expires_at": "2027-04-01T20:11:39Z",
-      "artifact_independently_downloaded_and_verified": true
+      "artifact_independently_downloaded_and_verified": true,
+      "exact_aoi_coverage": {
+        "workflow_run_id": 53197340120,
+        "artifact_id": 18424169930,
+        "artifact_sha256": "3832ed8824091148c9e2a6bfa85626828fba989e7a596870fba25858d64330c8",
+        "grid": {
+          "crs": "EPSG:32736",
+          "resolution_m": 10,
+          "width": 1740,
+          "height": 2151,
+          "transform": [
+            10,
+            0,
+            710370,
+            0,
+            -10,
+            8263460
+          ]
+        },
+        "study_area_pixels": 2363842,
+        "union_valid_pixels": 2363013,
+        "union_valid_fraction": 0.9996492997416917,
+        "common_valid_pixels": 2350907,
+        "common_valid_fraction": 0.9945279760660822,
+        "scene_2025_09_04_valid_fraction": 0.9946405047376263,
+        "scene_2025_10_16_valid_fraction": 0.9995367710701477,
+        "planning_area_count": 26,
+        "planning_area_union_coverage_fraction": 1,
+        "planning_area_overlap_cells": 4,
+        "areas_union_at_or_above_95_percent": 26,
+        "minimum_area_union_fraction": 0.9973331815631784,
+        "areas_common_at_or_above_95_percent": 25,
+        "minimum_area_common_fraction": 0.9318462329647724,
+        "csv_sha256": "f1852469f77758bdf985a8db09880251bde4226ccfc1bcad58aaca8ab65edea9",
+        "json_sha256": "1021089b84fe59775a637bd80120459f806028c4c3c2cf69accebf666afa5e22"
+      }
+    },
+    "visual_review": {
+      "status": "completed_review_required",
+      "overview_reviewed": true,
+      "observations": "City-shaped AOI footprint is visible with spatial variation and scattered small NoData gaps; no large rectangular internal seam is evident at overview scale.",
+      "limitations": "Visual review is not ground validation and does not establish canopy, shade, cooling or vegetation classification accuracy."
     }
   },
   "thermal": {
     "citywide_composite_generated": false,
-    "valid_pixel_masks_generated": false,
-    "corrected_grid_pixel_qa_verified": false,
-    "reason": "Prompt 5 did not accept thermal evidence. Corrected-grid Landsat QA and per-area support remain outstanding."
+    "valid_pixel_masks_generated": true,
+    "corrected_grid_pixel_qa_verified": true,
+    "reason": "Six alternative scenes were processed and masks reprojected to the frozen EPSG:32736 30 m grid. Post-QA union support is 838 cells (0.319%), below the 2,601-cell (0.990%) project screen; common-scene support is zero. Keep thermal publication on hold.",
+    "support_audit": {
+      "workflow_run_id": 53196712777,
+      "artifact_id": 18423808644,
+      "artifact_sha256": "9a5e1aac661dd6a1c5dcb59b39eac327a4db0f7079e72208333b5092cbe91dd7",
+      "study_grid_cells": 262633,
+      "raw_st_union_cells": 936,
+      "post_qa_union_cells": 838,
+      "post_qa_union_fraction": 0.0031907642984697277,
+      "post_qa_common_cells": 0,
+      "minimum_union_cells": 2601,
+      "union_screen_passed": false,
+      "planning_areas_with_any_support": 9,
+      "planning_areas_with_zero_support": 17
+    }
   },
   "seasonal_comparison": {
     "generated": false,
