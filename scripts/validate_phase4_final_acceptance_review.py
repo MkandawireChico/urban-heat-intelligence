@@ -43,13 +43,26 @@ def validate_review(report: dict[str, Any]) -> list[str]:
         errors.append("OSM completeness must remain unknown")
 
     cross = report.get("cross_indicator_reconciliation", {})
-    if cross.get("current_population_grid_cells") == cross.get("prior_cross_indicator_csv_population_cells"):
-        errors.append("Prompt 9 cross-indicator lineage discrepancy was not detected")
+    if cross.get("status") != "reconciled_current_worldpop_lineage":
+        errors.append("Prompt 9 WorldPop lineage refresh is not recorded as reconciled")
+    if cross.get("current_population_grid_cells") != 23636:
+        errors.append("Current WorldPop grid denominator differs from 23,636 cells")
+    if cross.get("refreshed_cross_indicator_csv_population_cells") != 23636:
+        errors.append("Refreshed Prompt 9 CSV does not reconcile to the current grid")
+    if cross.get("refreshed_supported_cells") != 21583 or cross.get("refreshed_missing_cells") != 2053:
+        errors.append("Refreshed Prompt 9 supported/missing cell totals do not reconcile")
     if cross.get("combined_priority_or_ranking_approved") is not False:
         errors.append("Combined priority/ranking must remain unapproved")
 
-    if report.get("landsat", {}).get("publication_status") != "hold":
+    landsat = report.get("landsat", {})
+    if landsat.get("publication_status") != "hold":
         errors.append("Landsat thermal publication hold was removed")
+    if landsat.get("post_qa_union_valid_cells", 0) >= landsat.get("corrected_grid", {}).get("union_target_cells", 2601):
+        errors.append("Landsat temporal-union threshold failure is not reflected")
+    if landsat.get("post_qa_common_valid_cells") != 0:
+        errors.append("Landsat common-scene intersection should remain zero")
+    if landsat.get("temporal_union_screen_passed") is not False:
+        errors.append("Landsat temporal-union screen must remain failed")
     if report.get("aster_ged", {}).get("native_grid_support_reproduced") is not False:
         errors.append("ASTER GED native support must not be claimed as reproduced")
 
