@@ -13,6 +13,8 @@ on:
       - "qa_tests/test_phase4_prompt3_pixel_qa.py"
       - "scripts/refresh_phase4_prompt9_worldpop_lineage.py"
       - "qa_tests/test_phase4_prompt9_worldpop_lineage_refresh.py"
+      - "scripts/audit_phase4_prompt6_ndvi_aoi_coverage.py"
+      - "qa_tests/test_phase4_prompt6_ndvi_aoi_coverage.py"
 
 permissions:
   contents: read
@@ -52,6 +54,13 @@ jobs:
           --source-root artifacts/source_rebuild
           --prompt9-root artifacts/prompt9
           --output-root artifacts/refreshed_prompt9
+      - name: Calculate exact AOI support for the two Sentinel-2 scenes
+        run: >-
+          python scripts/audit_phase4_prompt6_ndvi_aoi_coverage.py
+          --mask-dir artifacts/source_rebuild/sentinel2_ndvi
+          --study-boundary data/boundaries/processed/blantyre_city_2018.geojson
+          --planning-areas data/boundaries/processed/blantyre_wards_2018.geojson
+          --output-dir artifacts/ndvi_aoi_coverage
       - name: Validate final acceptance register
         run: python scripts/validate_phase4_final_acceptance_review.py
       - name: Run acceptance, Landsat and lineage refresh tests
@@ -60,6 +69,7 @@ jobs:
           qa_tests/test_phase4_final_acceptance_review.py
           qa_tests/test_phase4_prompt3_pixel_qa.py
           qa_tests/test_phase4_prompt9_worldpop_lineage_refresh.py
+          qa_tests/test_phase4_prompt6_ndvi_aoi_coverage.py
           -q
 
       - name: Upload refreshed cross-indicator evidence
@@ -67,5 +77,13 @@ jobs:
         with:
           name: phase4-final-acceptance-refreshed-cross-indicator
           path: artifacts/refreshed_prompt9/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload exact AOI NDVI coverage evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-final-acceptance-ndvi-aoi-coverage
+          path: artifacts/ndvi_aoi_coverage/
           if-no-files-found: error
           retention-days: 90
