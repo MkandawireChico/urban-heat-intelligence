@@ -48,3 +48,14 @@ Run the Phase 4 Prompt 10 GitHub Actions workflow. For a local run, install the 
 - Missing source rasters and artifact-only provenance are disclosed.
 - Tests pass and every generated output checksum verifies.
 - The final delivery assessment does not claim unrestricted analytical readiness.
+
+
+## Verified execution results: 1 January 2027
+
+GitHub Actions run [53191362573](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53191362573) completed successfully. The workflow ran all focused Phase 4 Prompt 1–10 regression tests: 48 passed, zero failed, with 31 warnings. It assembled the manifest, delivery assessment and product register, then verified every generated output checksum.
+
+The artifact is [phase4-prompt10-reproducible-pipeline](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53191362573), ID 18422875145, SHA-256 2b9bc198e54eac37b231ffd7d2b760a45863c627e7e0350a65fc52404e9a7a32. The archive was independently downloaded and its checksum matched the GitHub artifact digest. The three generated output checksums are recorded in data/reference/phase4_prompt10_reproducible_pipeline_status.json.
+
+The delivery assessment records zero accepted products, five review-required products and four analytically held products. This is intentional: the Prompt 10 orchestration verifies reproducibility and evidence lineage; it does not confer analytical acceptance. The run reconciles nine status records, 26 planning areas and the 1 January 2027 OSM snapshot. The thermal publication hold remains active.
+
+The pipeline run is an evidence-reconciliation and regression run, not a full reacquisition or raw-raster rebuild. Source rasters remain in their stage-specific retained artifacts where available. No merge or deployment was performed.
