@@ -16,8 +16,8 @@
     "expires_at": "2027-04-01T19:12:41Z"
   },
   "output_checksums": {
-    "json_sha256": "pending_artifact_independent_verification",
-    "csv_sha256": "pending_artifact_independent_verification"
+    "json_sha256": "56d0ebdac06b79e37bd44d05733fb2e209eeb773a03ec4748ef31f5feb99b6e8",
+    "csv_sha256": "ed21852cb4c4fabcb966cc8b6eca8813881df5eaba116d5f9d6c6638ab857092"
   },
   "geography": {
     "planning_area_count": 26,
