@@ -1,0 +1,33 @@
+name: Phase 4 Prompt 5 - thermal evidence decision
+
+on:
+  push:
+    branches:
+      - phase4/prompt-5-thermal-evidence-decision
+    paths:
+      - ".github/workflows/phase4-prompt5-thermal-decision.yml"
+      - "scripts/validate_phase4_prompt5_thermal_decision.py"
+      - "qa_tests/test_phase4_prompt5_thermal_decision.py"
+      - "docs/PHASE_4_PROMPT_5_THERMAL_EVIDENCE_DECISION.md"
+      - "data/reference/phase4_prompt5_thermal_evidence_decision.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-decision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Validate fail-closed thermal decision
+        run: python scripts/validate_phase4_prompt5_thermal_decision.py
+      - name: Run focused tests
+        run: python -m pytest qa_tests/test_phase4_prompt5_thermal_decision.py -q
