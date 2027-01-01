@@ -14,6 +14,7 @@ on:
       - "src/heatadapt/sentinel2_processing.py"
       - "qa_tests/test_phase3_prompt10_source_package.py"
       - ".github/workflows/phase3-prompt10-source-package.yml"
+      - ".github/workflows/phase3-prompt10-final-package.yml"
       - "data/boundaries/processed/blantyre_city_2018.geojson"
       - "data/boundaries/processed/blantyre_city_2018.geojson.json"
       - "data/boundaries/processed/blantyre_wards_2018.geojson"
