@@ -60,8 +60,8 @@ jobs:
           assert verification['boundary']['sha256'] == 'b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73'
           destination = Path('data/processed/osm')
           destination.mkdir(parents=True, exist_ok=True)
-          (destination / 'blantyre_osm_area_indicators.json').write_text(json.dumps(summary, indent=2, sort_keys=True) + '\\n')
-          Path('data/reference/phase4_prompt9_osm_snapshot_verification.json').write_text(json.dumps(verification, indent=2, sort_keys=True) + '\\n')
+          (destination / 'blantyre_osm_area_indicators.json').write_text(json.dumps(summary, indent=2, sort_keys=True) + chr(10))
+          Path('data/reference/phase4_prompt9_osm_snapshot_verification.json').write_text(json.dumps(verification, indent=2, sort_keys=True) + chr(10))
           print('Verified refreshed OSM snapshot and installed 26 planning-area summaries.')
           PY
       - name: Install test dependency
