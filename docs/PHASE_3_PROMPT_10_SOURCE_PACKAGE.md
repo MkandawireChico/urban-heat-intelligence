@@ -61,15 +61,22 @@ The package is not committed as large binary files to Git. The acquisition recei
 
 ## Execution status at 2027-01-01
 
-The first GitHub Actions run (ID 53095279551) installed dependencies successfully and ran the QA suite. Twenty-eight tests passed and one new Prompt 10 test failed because its assertion expected the literal word "citywide" inside the manifest-building function. The package logic itself was not reached. The assertion was corrected in commit c382a4c55746d40b0aa120ec7b346c2c478857a5. The branch has not produced a subsequent successful workflow run, so no final package archive or package-level checksum receipt is claimed.
+The successful package build is GitHub Actions run 53095662865 on commit 0d4ddd1d3dc4cf0a0df9e8671bbcfc2e522e2aa1.
 
-The source inventory and known checksums are consolidated in data/reference/phase3_prompt10_source_package_manifest.json. The current provenance registry was reconciled through Prompt 9 in data/source_provenance_current.json.
+- Workflow conclusion: success.
+- All package acquisition and verification steps completed.
+- Five accepted source groups were assembled.
+- Four Sentinel-2 scenes were retained with their B04, B08 and SCL assets and NDVI products.
+- Four Copernicus DEM GLO-30 tiles were retained.
+- The new OSM snapshot contains 198,547 valid features. Its base timestamp is 2027-01-01T05:41:48Z.
+- Package manifest records 53 source files and 1,888,377,137 source bytes.
+- Package ZIP size: 1,692,381,292 bytes.
+- Package ZIP SHA-256: 238b28fd82b78b377899224ad252c6e29feefe638f557033bf9accd74927324c.
+- GitHub Actions artifact ID: 18384552674.
+- GitHub artifact ZIP size: 1,692,557,367 bytes.
+- GitHub artifact ZIP digest: ddc79c47ed836c0888744d118f7f52596ea79718b5a1f61f6861fb8b16f4fb33.
+- Artifact expiry: 2027-04-01T05:39:05Z.
 
-Outstanding acceptance gates:
+The GitHub Actions job log confirms the package ZIP checksum and successful artifact upload. The connector download attempt failed, so an independent post-download inspection is not claimed. A separate verification workflow and script have been added to download the exact completed artifact, test ZIP integrity, compare the package checksum, and verify every source file against the embedded manifest and SHA256SUMS. That independent workflow must complete successfully before post-download integrity is marked verified.
 
-- Run the corrected workflow and require all tests and source acquisition steps to pass.
-- Reacquire the OSM source because the Prompt 5 verification artifact did not include its raw GeoJSON payload.
-- Verify that the final package contains the Sentinel-2 source assets as well as the NDVI outputs.
-- Inspect the final ZIP, verify its SHA-256 against the GitHub artifact, and commit the resulting package receipt.
-
-Until these gates pass, Prompt 10 is implementation-complete but package-verification-pending. No merge or deployment has occurred.
+The package is not committed as large binary files. The archive remains available through the GitHub Actions artifact until its expiry. No merge or deployment has occurred.
