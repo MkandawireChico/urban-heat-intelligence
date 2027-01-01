@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "record_type": "phase4_prompt6_spatial_products_status",
-  "status": "vegetation_builder_implemented_real_scene_products_pending",
+  "status": "real_scene_ndvi_products_generated_review_required",
   "thermal_publication_status": "hold",
   "seasonal_comparison_status": "not_approved",
   "grid": {
@@ -14,13 +14,88 @@
     "builder": "scripts/build_phase4_prompt6_vegetation_products.py",
     "minimum_scene_count": 2,
     "source_scene_candidates": [
-      {"acquired_at": "2025-09-04", "inventory_valid_fraction": 0.994641, "status": "candidate"},
-      {"acquired_at": "2025-10-16", "inventory_valid_fraction": 0.999537, "status": "candidate"},
-      {"acquired_at": "2025-11-02", "inventory_valid_fraction": 0.238833, "status": "exclude_from_primary_summary_pending_review"},
-      {"acquired_at": "2025-11-28", "inventory_valid_fraction": 0.226229, "status": "exclude_from_primary_summary_pending_review"}
+      {
+        "acquired_at": "2025-09-04",
+        "inventory_valid_fraction": 0.994641,
+        "status": "candidate"
+      },
+      {
+        "acquired_at": "2025-10-16",
+        "inventory_valid_fraction": 0.999537,
+        "status": "candidate"
+      },
+      {
+        "acquired_at": "2025-11-02",
+        "inventory_valid_fraction": 0.238833,
+        "status": "exclude_from_primary_summary_pending_review"
+      },
+      {
+        "acquired_at": "2025-11-28",
+        "inventory_valid_fraction": 0.226229,
+        "status": "exclude_from_primary_summary_pending_review"
+      }
     ],
-    "real_scene_products_generated": false,
-    "reason": "Verified scene rasters and processing sidecars are not available in this branch workflow input; do not manufacture an output from catalogue metadata."
+    "real_scene_products_generated": true,
+    "reason": "Two real Blantyre AOI NDVI clips and processing sidecars were independently rebuilt from reacquired Sentinel-2 B04/B08/SCL assets. Source asset checksums, full-scene NDVI processing summaries and 26-area lineage passed. Outputs remain review_required.",
+    "real_scene_products": {
+      "workflow_run_id": 53193117339,
+      "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53193117339",
+      "workflow_result": "success",
+      "tests_passed": 2,
+      "tests_failed": 0,
+      "source_asset_checksums_verified": true,
+      "ndvi_processing_summaries_verified": true,
+      "planning_area_lineage_verified": true,
+      "all_previous_ndvi_container_hashes_reproduced": false,
+      "scene_dates": [
+        "2025-09-04",
+        "2025-10-16"
+      ],
+      "excluded_scene_dates": {
+        "2025-11-02": "poor Blantyre AOI support; excluded from routine comparison",
+        "2025-11-28": "poor Blantyre AOI support and high scene cloud; excluded from routine comparison"
+      },
+      "grid": {
+        "crs": "EPSG:32736",
+        "resolution_m": 10,
+        "width": 1740,
+        "height": 2151,
+        "transform": [
+          10,
+          0,
+          710370,
+          0,
+          -10,
+          8263460
+        ],
+        "raster_grid_pixels": 3742740
+      },
+      "support": {
+        "union_valid_pixels": 2363013,
+        "union_valid_fraction_of_rectangular_raster_window": 0.6313591112393594,
+        "pixels_with_two_or_more_observations": 2350907,
+        "scene_2025_09_04_valid_pixels": 2351173,
+        "scene_2025_10_16_valid_pixels": 2362747
+      },
+      "interpretation_limit": "The 63.1359% union fraction uses the rectangular 10 m raster window denominator. It is not study-boundary coverage or planning-area support. NDVI is spectral greenness, not canopy, shade, biomass, cooling or heat risk.",
+      "product_report": "phase4_prompt6_vegetation_products.json",
+      "product_report_sha256": "a045bfae492d21cb7dd2eea0fedc728d36cfa59fab7e7e5eaa60cd6a9c3f2536",
+      "input_manifest": "phase4_prompt6_vegetation_input_manifest.json",
+      "input_manifest_sha256": "21dc0b43985e046c2c046c876796f56351138c4512484c6a50a58acaf0320af7",
+      "output_checksums": {
+        "blantyre_sentinel2_ndvi_within_window_median.tif": "2c9261406031a5354053a103f2f5edda59a5e40d1f82da271794103ec9306fad",
+        "blantyre_sentinel2_ndvi_valid_observation_count.tif": "cac28dbcf6aaa5beda4ba04ec7c3b170a31413f2fde6929d9aa9db6b27b8009f",
+        "ndvi_valid_mask_2025-09-04.tif": "a4d7c9853ba0295c5f89751badb211f91fa6cbd624e1afb7b78d35852becba6a",
+        "ndvi_valid_mask_2025-10-16.tif": "dec7c7ad605a9600d39522a907290fedf914bac996beb698e3cc22fe1047c72c"
+      },
+      "source_audit_sha256": "753d43da7d5ebfe7149f588464fa0b0adabfa003a759d42bee148f24e65463b5",
+      "artifact_id": 18422382926,
+      "artifact_name": "phase4-prompt6-real-sentinel2-ndvi-products",
+      "artifact_size_bytes": 41686664,
+      "artifact_sha256": "d4a9071874ef02d8c8bbb818f622635d9dca492f6388c0e93aabb4d4a30ee4c6",
+      "artifact_expires_at": "2027-04-01T20:11:39Z",
+      "artifact_independently_downloaded_and_verified": true
+    }
   },
   "thermal": {
     "citywide_composite_generated": false,
