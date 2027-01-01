@@ -125,3 +125,12 @@ Output checksums:
 Processing and structural QA are complete. The integrated output remains `review_required_temporal_support_and_source_fitness_are_not_equivalent`.
 
 Prompt 9 does not resolve WorldPop missingness, WorldCover local accuracy, OSM completeness, weak November NDVI coverage, the provisional planning-area legal status or the thermal evidence hold. The 26 planning areas are not the separate 23 NSO wards. No composite score or ranking is approved. No merge or deployment was performed.
+
+
+## OSM freshness reconciliation addendum: 1 January 2027
+
+The original integrated planning-area OSM indicators are based on the verified 26 December 2026 snapshot (2026-12-26T06:32:34Z, 198,545 features). A newer source archive was subsequently assembled by Phase 3 Prompt 10. Its OSM snapshot base timestamp is 2027-01-01T05:41:48Z and its feature count is 198,547. The source package is GitHub Actions run [53095662865](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53095662865), artifact 18384552674, package ZIP SHA-256 238b28fd82b78b377899224ad252c6e29feefe638f557033bf9accd74927324c.
+
+The newer archive does not, by itself, update the Prompt 9 planning-area counts or densities. The current Prompt 9 OSM area indicators therefore remain explicitly dated 26 December 2026. The machine-readable QA output records the newer archive and flags the area-summary refresh as pending. Do not describe the OSM area indicators as current to 1 January until the archived payload has been extracted, revalidated, reaggregated across all 26 planning areas and independently checked.
+
+The earlier verification response incorrectly stated the Prompt 9 technical documentation was missing. The documentation already existed on this branch. This addendum corrects the actual remaining delivery issue: transparent reconciliation of the newer OSM source archive with the older area-summary product.
