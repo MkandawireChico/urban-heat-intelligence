@@ -303,39 +303,59 @@
       "discovery_script": "scripts/discover_sentinel2_scenes.py",
       "download_command": "heatadapt-download-sentinel2",
       "processing_command": "heatadapt-process-sentinel2-ndvi",
-      "discovery_status": "four_processed_planning_area_summaries_registered_two_integrated_two_not_integrated",
+      "discovery_status": "four_scenes_source_assets_and_processing_verified_in_prompt3_artifact",
       "scene_count": null,
       "scene_ids": [],
-      "downloaded_asset_checksums": [],
+      "downloaded_asset_checksums": [
+        {
+          "scene_id": "S2C_MSIL2A_20250904T073631_R092_T36LYH_20250904T124917",
+          "B04": "78087ebc085831748d83b58059dd896799c882b9c1677c0f6ce6842b485f698c",
+          "B08": "89fc9380c851e92a625075d5e2a81c15d22d0ce27042b0297cf49bba04b4227d",
+          "SCL": "739cbf743e5bf8a812a070757b12128fb2135cb94cfa612cc69d554bba456fc3"
+        },
+        {
+          "scene_id": "S2A_MSIL2A_20251016T075451_R092_T36LYH_20251016T103126",
+          "B04": "1e98cc03842ca344d42a5b30c0de99c72ebc167e3f93e2f3fcfe6df31bfbbc2f",
+          "B08": "86e5e78c00e4ed8d5ef1637a6c58ee1dcd1241fc60f6b92c1db6dcbfa429dea1",
+          "SCL": "0a5794d33d248f4beb056b7589685032a11697bfa64e8cf3bf9235c79ad16f4c"
+        },
+        {
+          "scene_id": "S2A_MSIL2A_20251102T074441_R049_T36LYH_20251102T101610",
+          "B04": "f89052a019c9e4d50ce8a5c00803c498706f8e630939ccb64e7550bd9ecb79ff",
+          "B08": "68a27ba4c6b37e661f29673d096bc08e6b56e0fa7c8c54f72bc1a9f0d50cc270",
+          "SCL": "cdae60495384677f80339243fa3cfafd7a0361117a42a7ca8f5cc7a253644558"
+        },
+        {
+          "scene_id": "S2B_MSIL2A_20251128T074149_R092_T36LYH_20251128T173905",
+          "B04": "4ece1b78a777843c2f9d02d7e3ed6726f61585f832576713436086f5c2d0051",
+          "B08": "14c0c275c7bf7bd0ab5503d86ab7ca5f28be18df7b45de77dd97ddafe1eca893",
+          "SCL": "1326ef704346a50919eb862d8dce8c773ccf8f7f231f30c41b0d37142f496078"
+        }
+      ],
       "notes": "Four Sentinel-2 NDVI planning-area summary artifacts are registered in the private Supabase dataset registry and remain review_required. The current integrated 26-area dataset uses two single-scene summaries: 2025-09-04 (S2C_MSIL2A_20250904T073631_R092_T36LYH_20250904T124917) and 2025-10-16 (S2A_MSIL2A_20251016T075451_R092_T36LYH_20251016T103126). Additional 2025-11-02 and 2025-11-28 summaries are registered but are not included in the current integrated join. NDVI is spectral greenness, not canopy, shade, air temperature or measured cooling. All outputs inherit the provisional 26-area geography and require source/quality review.",
       "processed_summary_artifacts": [
         {
           "date": "2025-09-04",
-          "file_name": "ndvi_20250904_planning_areas.json",
-          "sha256": "a14d49d5430e3b1edb13f4cfbfde1bd10d7204acac4677e35fa7213b392f9d11",
-          "integrated_dataset_field_prefix": "ndvi_sep",
-          "scene_id": "S2C_MSIL2A_20250904T073631_R092_T36LYH_20250904T124917"
+          "ndvi_sha256": "63046079192aa330848fcc1a49c9997547dd47757c77ca1a5a1ce1a8356e477f",
+          "routine_comparison_candidate": true
         },
         {
           "date": "2025-10-16",
-          "file_name": "ndvi_20251016_planning_areas.json",
-          "sha256": "f60e25dfe7eb950053bcad0cdc232be4fd54df346e025c8369167a499059e4ea",
-          "integrated_dataset_field_prefix": "ndvi_oct",
-          "scene_id": "S2A_MSIL2A_20251016T075451_R092_T36LYH_20251016T103126"
+          "ndvi_sha256": "7f292400bf2906c1320af45bc667b0eacc329a94602f9f49ba6eb5b88ee36633",
+          "routine_comparison_candidate": true
         },
         {
           "date": "2025-11-02",
-          "file_name": "ndvi_20251102_planning_areas.json",
-          "sha256": "81ea3d347420102d874af6f76880339abb1350e91076765abe3ac576ffab88fb",
-          "integrated_into_current_join": false
+          "ndvi_sha256": "b168a6c4cae0ff65f7ddea64defcd7015b790bcc7c3e46fd1354fa88f600af25",
+          "routine_comparison_candidate": false
         },
         {
           "date": "2025-11-28",
-          "file_name": "ndvi_20251128_planning_areas.json",
-          "sha256": "aa888f56a34b224e3f6774720de8de632ce4b4bd49d7e716a61343eb27a580f8",
-          "integrated_into_current_join": false
+          "ndvi_sha256": "dd1db20eb53396986417aed94782a121c029c5510f501d61e698c13442414e97",
+          "routine_comparison_candidate": false
         }
-      ]
+      ],
+      "attribution": "Contains modified Copernicus Sentinel data 2025"
     },
     {
       "dataset_id": "esa-worldcover-2021-blantyre",
@@ -353,11 +373,17 @@
       "boundary_file": "data/boundaries/processed/blantyre_city_2018.geojson",
       "boundary_status": "provisional_not_authoritative",
       "discovery_script": "scripts/discover_worldcover.py",
-      "discovery_status": "processed_26_area_summary_registered_review_required",
+      "discovery_status": "source_tile_clipped_raster_and_26_area_summary_verified_in_prompt4_artifact",
       "tile_count": null,
       "tile_ids": [],
-      "downloaded_tile_checksums": [],
-      "clipped_raster_sha256": "fd3695cf9c3d799dd8174f6e4c7baef4577186baed6eeed286e7f705498d8f66",
+      "downloaded_tile_checksums": [
+        {
+          "tile_id": "ESA_WorldCover_10m_2021_v200_S18E033",
+          "bytes": 178145414,
+          "sha256": "10c42fbe66adeed913f2649ad0414e1f70382df46df616c5b7f89b98e5bca819"
+        }
+      ],
+      "clipped_raster_sha256": "d37bdf08954effa6e33d3b9baca26e90fa5aae84d1583cef75f035a7b81cd506",
       "local_accuracy_assessment": "not_performed",
       "notes": "An ESA WorldCover 2021 v200 26-planning-area summary is available and registered in the private Supabase dataset registry (SHA-256 ebce98eec4086f9d44ad7604b233b89259682ebb7e48dfbf572e5dc4bbcee48f). The processed report records 100% valid classified-pixel coverage. This is raster support, not local thematic accuracy. No Blantyre reference sample, confusion matrix or field validation has been completed. The source geography remains provisional.",
       "processed_summary_artifact": {
@@ -372,22 +398,22 @@
     },
     {
       "dataset_id": "openstreetmap-malawi-blantyre-context",
-      "provider": "OpenStreetMap contributors; public Malawi extract distributed by Geofabrik",
-      "source_catalogue_url": "https://download.geofabrik.de/africa/malawi.html",
-      "technical_documentation_url": "https://download.geofabrik.de/technical.html",
-      "licence": "Open Database License (ODbL) 1.0",
+      "provider": "OpenStreetMap contributors",
+      "source_catalogue_url": "https://overpass-api.de/api/interpreter",
+      "technical_documentation_url": "https://wiki.openstreetmap.org/wiki/Overpass_API",
+      "licence": "Open Database License (ODbL)",
       "attribution": "© OpenStreetMap contributors",
-      "country_extract_format": "OSM PBF",
-      "planned_local_extraction_boundary": "data/boundaries/processed/blantyre_city_2018.geojson",
+      "country_extract_format": "GeoJSON FeatureCollection; focused tagged nodes and ways, locally clipped",
+      "planned_local_extraction_boundary": "World Bank Malawi City Extents 2018 Blantyre dissolved boundary; provisional, not authoritative",
       "boundary_status": "provisional_not_authoritative",
       "existing_alternative_workflow": "scripts/acquire_blantyre_osm_context.py",
       "existing_alternative_endpoint": "https://overpass-api.de/api/interpreter",
-      "acquisition_status": "downloaded_clipped_and_processed",
+      "acquisition_status": "verified_by_prompt5_github_actions_extract_not_in_prompt5_artifact",
       "retrieved_at_utc": "2026-12-26T06:38:15.397752+00:00",
       "geofabrik_file_modified_at": null,
       "osm_replication_timestamp": "2026-12-26T06:32:34Z",
       "source_file_bytes": 12422806,
-      "source_file_sha256": "dcde81000c030a06bb4a8e68a7c1ab28091e4f7dc26283b3827e3f297a1515cd",
+      "source_file_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
       "clipped_output_sha256": "43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5",
       "osm_feature_count": 198545,
       "category_counts": {
@@ -400,8 +426,8 @@
         "natural": 91,
         "waterway": 343
       },
-      "notes": "A clipped Blantyre OSM extract was acquired from the public Malawi Geofabrik source and processed from a dated OSM snapshot (base timestamp 2026-12-26T06:32:34Z; retrieved 2026-12-26T06:38:15.397752Z). The gzip extract is 12,422,806 bytes and expands to 204,374,202 bytes; Gzip file SHA-256 dcde81000c030a06bb4a8e68a7c1ab28091e4f7dc26283b3827e3f297a1515cd; uncompressed GeoJSON SHA-256 43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5. It contains 198,545 features. The 26-area indicator reports are registered in Supabase and remain review_required; completeness and positional accuracy are unknown. A remote real-data audit built a 3,404,424-byte interactive overlay with 13,761 simplified road, amenity and healthcare features. It omits 184,150 individual building footprints from the map payload; area-level building indicators remain available. ODbL attribution and share-alike obligations apply. Absence from OSM is not evidence of real-world absence.",
-      "uncompressed_file_bytes": 204374202,
+      "notes": "Prompt 5 verified the focused Overpass extract at the recorded OSM base timestamp. The 12,422,806-byte GeoJSON payload passed its SHA-256, boundary, ODbL attribution, identity, geometry and category-count checks. The Prompt 5 workflow artifact contains the verification receipt rather than the raw payload. The raw payload is not included in the durable source package yet. Nodes and ways only; relations and relation-only multipolygons are omitted.",
+      "uncompressed_file_bytes": 12422806,
       "area_summary_artifacts": {
         "json": {
           "file_name": "blantyre_osm_area_indicators.json",
@@ -419,7 +445,8 @@
         "omitted_building_features": 184150,
         "response_bytes": 3404424,
         "all_source_and_boundary_checksums_validated": true
-      }
+      },
+      "binary_download_status": "verified_in_prompt5_workflow_but_source_payload_not_archived"
     },
     {
       "provider": "National Spatial Data Center / MASDAP GeoNode catalogue",
@@ -533,6 +560,52 @@
       "documentation": "data/boundaries/BOUNDARY_QA_REPORT.json",
       "boundary_status": "provisional_not_authoritative",
       "notes": "The source archive was extracted from the uploaded delivery package and its SHA-256 matched the checksum recorded in the boundary QA report on 2026-12-21. The package inspection verified 26 source and processed polygon features, source and processed CRS, matching source IDs, valid geometries and equality of the ward union and dissolved city outline. These checks establish package integrity and internal structural consistency. They do not establish legal authority, positional accuracy, current planning status or equivalence to NSO census wards."
+    },
+    {
+      "dataset_id": "copernicus-dem-glo30-blantyre",
+      "provider": "Copernicus / DLR / Airbus; public AWS S3 distribution",
+      "source_catalogue_url": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+      "doi": "10.5270/ESA-c5d3d65",
+      "product": "Copernicus DEM GLO-30 Public",
+      "data_year": "TanDEM-X acquisition 2011-2015, product release 2021_1",
+      "resolution": "1 arc-second, approximately 30 m",
+      "horizontal_crs": "EPSG:4326",
+      "vertical_datum": "EGM2008 (EPSG:3855)",
+      "vertical_units": "metres",
+      "data_type": "Float32",
+      "format": "Cloud Optimized GeoTIFF",
+      "licence": "Copernicus DEM GLO-30 Public licence",
+      "attribution": "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+      "acquisition_status": "four_required_blantyre_tiles_downloaded_and_raster_metadata_verified_prompt9",
+      "tile_count": 4,
+      "source_bytes": 152611416,
+      "total_pixels": 51840000,
+      "tile_checksums": [
+        {
+          "tile": "S16_E034",
+          "bytes": 43104677,
+          "sha256": "52e02aac261100a51e052a9e37b49dfdd00a1ac47caab85e2c76fc69a81c08ae"
+        },
+        {
+          "tile": "S16_E035",
+          "bytes": 35967629,
+          "sha256": "639ad27dd4207d1137d323178afd9e10b1dc9535c19db41e68fadc0c836332ca"
+        },
+        {
+          "tile": "S15_E034",
+          "bytes": 37132945,
+          "sha256": "cbc269218f8f92ea82104d9c1a0cc178a6355e2052b3ac23726e30daff4f5142"
+        },
+        {
+          "tile": "S15_E035",
+          "bytes": 36406165,
+          "sha256": "0b44a841ce228f71a01756f6d3a8ecf7c9067baf37e5f934d2e0c0e15cc88f21"
+        }
+      ],
+      "clipped_output_sha256": null,
+      "notes": "Source tiles and checksums are preserved in the Prompt 9 workflow artifact. They have not yet been clipped to the exact city polygon or aligned to the project analysis grid. Copernicus DEM is a DSM, not a bare-earth DTM."
     }
-  ]
+  ],
+  "phase3_prompt10_status": "source_package_build_pending_runtime_reacquisition_and_osm_payload_archival",
+  "last_updated_utc": "2027-01-01T05:40:00Z"
 }
