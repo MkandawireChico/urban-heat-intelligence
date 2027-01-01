@@ -85,7 +85,6 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
         }
 
     baseline_fraction = 0.001378170839884721
-    implied_baseline_numerator = round(baseline_fraction * denominator)
     matched_candidate = denominator if denominator in CANDIDATE_STUDY_CELLS else None
     target_minimum = minimum_valid_cells(denominator)
     report = {
