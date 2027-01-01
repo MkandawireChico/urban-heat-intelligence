@@ -14,7 +14,8 @@ from rasterio.features import geometry_mask
 
 from heatadapt.analysis_grid import create_analysis_grid
 
-CANDIDATE_STUDY_CELLS = (262_646, 262_667)
+CANDIDATE_STUDY_CELLS = (262_633,)
+HISTORICAL_STUDY_CELL_COUNTS = (262_646, 262_667)
 TARGET_CRS = "EPSG:32736"
 RESOLUTION_M = 30.0
 ORIGIN_X = 0.0
@@ -99,6 +100,7 @@ def build_report(boundary_path: Path, output_dir: Path) -> dict[str, Any]:
         "fixed_grid": grid_details,
         "study_area_cells": denominator,
         "candidate_study_area_cells": list(CANDIDATE_STUDY_CELLS),
+        "historical_superseded_study_area_cell_counts": list(HISTORICAL_STUDY_CELL_COUNTS),
         "matched_candidate_study_area_cells": matched_candidate,
         "grid_template": {
             "file": grid_path.name,
