@@ -163,7 +163,7 @@ def build_audit(
             ))
 
         for path in masks:
-            match = re.search(r"_(20\\d{6})T", path.name)
+            match = re.search(r"_(20\d{6})T", path.name)
             if not match:
                 raise ValueError(f"Cannot parse acquisition date from {path.name}")
             date = datetime.strptime(match.group(1), "%Y%m%d").date().isoformat()
@@ -194,14 +194,14 @@ def build_audit(
     output_dir.mkdir(parents=True, exist_ok=True)
     json_path = output_dir / "sentinel2_ndvi_exact_aoi_coverage.json"
     csv_path = output_dir / "sentinel2_ndvi_planning_area_coverage.csv"
-    json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     import pandas as pd
-    pd.DataFrame(report["areas"]).to_csv(csv_path, index=False, lineterminator="\\n")
+    pd.DataFrame(report["areas"]).to_csv(csv_path, index=False, lineterminator="\n")
     report["outputs"] = {
         json_path.name: sha256(json_path),
         csv_path.name: sha256(csv_path),
     }
-    json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report
 
 
