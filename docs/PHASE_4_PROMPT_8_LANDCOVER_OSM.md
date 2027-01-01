@@ -40,8 +40,11 @@ A valid classified-pixel coverage rate is not thematic accuracy. Global product 
 ## OpenStreetMap source and method
 
 - Provider: OpenStreetMap contributors.
-- Acquisition: HTTPS Overpass API, 16 spatial batches.
-- Snapshot: preserve the Overpass `osm_base_timestamp` and retrieval timestamp in the metadata sidecar.
+- Original acquisition: HTTPS Overpass API, 16 spatial batches.
+- Pinned snapshot used by this workflow: Overpass base timestamp 2026-12-26T06:32:34Z; retrieval timestamp 2026-12-26T06:38:15.397752+00:00.
+- The original uncompressed payload SHA-256 is `43a942438268325c9b43c8551186dc4a1d9293cc21260b5ff463a96f33a4a9f5`; the compressed payload SHA-256 is `dcde81000c030a06bb4a8e68a7c1ab28091e4f7dc26283b3827e3f297a1515cd`.
+- A fresh Overpass request during Prompt 8 returned HTTP 429. The workflow therefore installs the previously verified snapshot from the checksum-pinned project data bundle. It does not repeatedly retry or silently substitute a different extract.
+- Preserve the original Overpass `osm_base_timestamp` and retrieval timestamp in the metadata sidecar.
 - Attribution: © OpenStreetMap contributors.
 - Licence: Open Database License (ODbL).
 - Acquisition queries tagged nodes and ways, then clips returned geometries to the provisional study boundary.
@@ -68,7 +71,7 @@ Run `.github/workflows/phase4-prompt8-landcover-osm.yml`.
 The workflow:
 1. Runs Prompt 8 validation tests and existing OSM indicator tests.
 2. Reacquires and verifies ESA WorldCover 2021 v200.
-3. Acquires a dated OSM node/way snapshot.
+3. Installs and checksum-verifies the dated OSM snapshot from the project data bundle, then verifies feature geometry, timestamp and ODbL metadata.
 4. Compiles planning-area OSM indicators.
 5. Builds WorldCover aggregate and per-area CSV tables.
 6. Writes a machine-readable cross-source validation report.
