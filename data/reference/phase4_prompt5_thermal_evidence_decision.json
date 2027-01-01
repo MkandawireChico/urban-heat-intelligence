@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase4_prompt5_thermal_evidence_decision",
+  "study_area": "Blantyre City, Malawi",
+  "decision_status": "not_accepted_pending_verified_fixed_grid_pixel_qa",
+  "publication_status": "hold",
+  "decision_scope": "Whether available thermal evidence supports a city-wide 30 m-aligned analytical product or a defensible supplementary thermal analysis.",
+  "frozen_acceptance_basis": {
+    "grid_crs": "EPSG:32736",
+    "grid_description": "WGS 84 / UTM zone 36S",
+    "grid_resolution_m": 30,
+    "study_area_cells": 262633,
+    "temporal_union_target_fraction": 0.0099,
+    "temporal_union_target_percent": 0.99,
+    "minimum_unique_post_qa_valid_cells": 2601,
+    "integer_rule": "ceil(target_fraction * study_area_cells)",
+    "threshold_status": "project_defined_screening_requirement_not_published_scientific_standard",
+    "grid_template_sha256": "a6eb58c03ebfa931a3bdc7e051002b526e6d9c64a6f52a6c6b0ffbcd99de2774",
+    "boundary_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73"
+  },
+  "evidence_assessment": {
+    "landsat_8_9_collection_2_level_2": {
+      "status": "held_pending_corrected_grid_pixel_qa",
+      "baseline_scenes": 5,
+      "alternative_shortlist_scenes": 6,
+      "corrected_grid_post_qa_union_cells": null,
+      "corrected_grid_post_qa_union_fraction": null,
+      "common_scene_intersection_cells": null,
+      "per_planning_area_support_available": false,
+      "acceptance_threshold_met": null,
+      "reason": "The prior 362-cell union and 0.137817% fraction were calculated on the superseded EPSG:32636 grid. The six-scene alternative shortlist has not completed a verified pixel-level QA run on the frozen EPSG:32736 grid."
+    },
+    "aster_ged_emissivity": {
+      "status": "not_eligible_as_contemporaneous_lst",
+      "native_raster_audit_complete": false,
+      "reason": "ASTER GED is historical emissivity derived from 2000-2008 observations, not contemporaneous land-surface temperature. The native Blantyre export and audit are still pending."
+    },
+    "ecostress_l2t_lste_v002": {
+      "status": "catalogue_candidate_only",
+      "candidate_granules": 58,
+      "native_raster_downloaded": false,
+      "pixel_level_qa_complete": false,
+      "fixed_grid_support_measured": false,
+      "reason": "Catalogue availability does not establish exact study-boundary intersection, quality-screened pixel support or representativeness."
+    },
+    "modis_mod11a1_v061": {
+      "status": "contextual_candidate_only",
+      "candidate_granules": 91,
+      "native_raster_downloaded": false,
+      "pixel_level_qa_complete": false,
+      "fixed_grid_support_measured": false,
+      "reason": "The nominal 1 km product grid is too coarse for neighbourhood-scale intervention ranking; no raster QA has been completed."
+    },
+    "viirs_vnp21a1d_v002": {
+      "status": "contextual_candidate_only",
+      "candidate_granules": 90,
+      "native_raster_downloaded": false,
+      "pixel_level_qa_complete": false,
+      "fixed_grid_support_measured": false,
+      "reason": "The nominal 1 km product grid is too coarse for neighbourhood-scale intervention ranking; no raster QA has been completed."
+    },
+    "sentinel_3_slstr_l2_lst": {
+      "status": "review_required_context_only",
+      "catalogue_candidate_granules": 53,
+      "catalogue_includes_day_and_night": true,
+      "native_raster_pixel_qa_for_prompt5_complete": false,
+      "reason": "The catalogue inventory mixes day and night. Earlier daytime screening remains review_required and has not passed the frozen 30 m-grid acceptance protocol."
+    }
+  },
+  "separate_required_measures": {
+    "temporal_union": "Unique cells with at least one post-QA valid observation across the accepted acquisition set.",
+    "common_scene_intersection": "Cells valid in every scene included in the defined comparison set.",
+    "per_scene_support": "Post-QA valid cells and fraction for each acquisition.",
+    "per_planning_area_support": "Temporal-union and common support within each of the 26 provisional planning polygons.",
+    "rule": "Do not substitute catalogue counts, scene cloud metadata, raw ST_B10 validity, or nominal scene footprints for post-QA pixel support."
+  },
+  "decision": {
+    "citywide_thermal_product_accepted": false,
+    "landsat_composite_approved": false,
+    "seasonal_comparison_approved": false,
+    "trend_analysis_approved": false,
+    "alternative_source_approved_as_landsat_replacement": false,
+    "interpolation_or_gap_filling_permitted": false,
+    "ecostress_priority_for_supplementary_raster_qa": true,
+    "modis_viirs_sentinel3_role": "contextual_only_pending_product_specific_review",
+    "next_required_evidence": [
+      "Complete and verify the six-scene Landsat pixel-QA workflow on the frozen EPSG:32736 grid.",
+      "Report corrected-grid temporal union, common-scene intersection, per-scene support and per-area support for all 26 provisional planning areas.",
+      "Assess temporal comparability, spatial distribution, QA uncertainty and whether support is sufficient for the intended analytical claim.",
+      "If Landsat remains inadequate, acquire and QA ECOSTRESS native rasters as supplementary snapshots without presenting resampled pixels as added detail.",
+      "Keep all products held until a separate evidence review explicitly approves a narrowly defined use."
+    ]
+  },
+  "scientific_restrictions": [
+    "Passing the temporal-union threshold alone does not approve a composite, seasonal comparison, trend or representativeness claim.",
+    "The 30 m alignment grid does not imply independent 30 m thermal measurement detail.",
+    "Do not interpolate or manufacture thermal observations.",
+    "LST is not air temperature, indoor temperature, personal exposure or clinical heat risk.",
+    "The 26 World Bank planning polygons remain provisional and are not the 23 NSO census wards; no official crosswalk is approved."
+  ],
+  "provenance": {
+    "prompt1_grid_definition": "data/reference/phase4_prompt1_thermal_coverage_definition.json",
+    "prompt3_landsat_inventory_and_qa_plan": "docs/PHASE_4_PROMPT_3_ALTERNATIVE_LANDSAT_ACQUISITIONS.md",
+    "prompt4_alternative_thermal_inventory": "data/reference/phase4_prompt4_alternative_thermal_sources.json",
+    "prompt4_workflow_run_id": 53172535771
+  }
+}
