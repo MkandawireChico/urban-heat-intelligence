@@ -85,5 +85,18 @@
     "worldpop_2024_valid_mask_100m_epsg32736.tif": "ecc7292c04d7c26a9e3f4f285dd19df02278ec1e25ee34b5f104acda739bb75b",
     "worldpop_2024_valid_source_fraction_100m_epsg32736.tif": "a5910d2865130958b12ca51224fd949ed8e700cb894db4ccb7e67a6a06f84ddb"
   },
-  "merge_or_deployment_performed": false
+  "merge_or_deployment_performed": false,
+  "review": {
+    "status": "review_required_nonuniform_spatial_support",
+    "source_rebuild_workflow_run_id": 53194646915,
+    "source_rebuild_artifact_id": 18423362645,
+    "source_rebuild_artifact_sha256": "51ad6d45a1e3a23a940e28f405dbf9155f689f4b9132d53a86c1eef64c9109a3",
+    "areas_below_95_percent_support": 11,
+    "areas_below_80_percent_support": 4,
+    "area_support_median": 0.9822090288533242,
+    "minimum_area_support": 0.5933075933075933,
+    "minimum_area_id": "AFRMWI31536",
+    "minimum_area_name": "Ndirande South planning area",
+    "interpretation": "Spatially uneven source support remains. The observed-support population sum is not a complete population count. Partial-cell uniform-density adjustment is sensitivity-only. No missing cells are imputed."
+  }
 }
