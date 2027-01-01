@@ -65,4 +65,4 @@ Do not join the 26 planning areas to the separate 23 NSO census wards. No crossw
 - Tests: `qa_tests/test_phase4_prompt1_thermal_coverage.py`.
 - Workflow: `.github/workflows/phase4-prompt1-thermal-coverage-freeze.yml`.
 - Output: `phase4_prompt1_thermal_coverage_definition.json` and the rebuilt grid GeoTIFF.
-- The workflow must pass the denominator reproduction check before the definition is marked reproduced.
+- Successful workflow run: `53098805622` (8 focused tests passed; grid build and artifact upload succeeded).\n- Artifact: `phase4-prompt1-thermal-coverage-definition`, ID `18384568830`, SHA-256 `c9b3e87e320a6d021b42dfd2d6a565b8a8494113d118fd1ea24f6becd2fd88ba`.\n- Grid SHA-256: `a6eb58c03ebfa931a3bdc7e051002b526e6d9c64a6f52a6c6b0ffbcd99de2774`.\n- Boundary SHA-256: `b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73`.\n- Corrected grid: 580 × 718 cells, bounds 710370, 8241930, 727770, 8263470 metres.\n\nThe denominator is now reproduced. The old 0.137817% union fraction still belongs to the legacy EPSG:32636 grid. Recompute the five-scene QA masks on EPSG:32736 before reporting a corrected-grid union fraction.
