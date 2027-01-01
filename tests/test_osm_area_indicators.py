@@ -258,6 +258,9 @@ def test_osm_area_indicators_calculate_building_road_and_amenity_metrics(
     assert records["A"]["mapped_building_count"] == 1
     assert records["A"]["mapped_amenity_counts_by_type"] == {"school": 1}
     assert records["B"]["mapped_amenity_counts_by_type"] == {"clinic": 1}
+    assert records["A"]["mapped_healthcare_facility_count"] == 0
+    assert records["B"]["mapped_healthcare_facility_count"] == 1
+    assert records["B"]["mapped_healthcare_counts_by_type"] == {"clinic": 1}
     assert records["A"]["osm_completeness_status"] == ("unknown_volunteered_geographic_information")
     assert records["A"]["mapped_landuse_polygon_area_m2_by_type"]["grass"] > 0
     assert records["B"]["mapped_natural_polygon_area_m2_by_type"]["wood"] > 0
