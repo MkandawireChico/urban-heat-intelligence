@@ -25,11 +25,9 @@ The 100 m Phase 2 screening grid has 23,636 inside-mask cells and is not the the
 
 The project-defined target is 0.990% temporal-union coverage. This is an explicit project screening requirement. It is not a published scientific standard.
 
-For either documented candidate denominator, 262,646 or 262,667 cells:
+The corrected EPSG:32736 grid contains 262,633 inside-mask cells:
 
-`ceil(262,646 × 0.00990) = 2,601`
-
-`ceil(262,667 × 0.00990) = 2,601`
+`ceil(262,633 × 0.00990) = 2,601`
 
 The union passes this numerical screen when at least 2,601 distinct cells contain one or more post-QA valid LST observations. Count each cell once in the temporal union, regardless of the number of dates with valid observations.
 
@@ -37,9 +35,9 @@ This threshold does not establish persistent coverage, spatial representativenes
 
 ## Reconciliation of the denominator
 
-The Phase 3 Prompt 2 manifest records the five-scene baseline union fraction as 0.001378170839884721. Rounded to whole cells, this corresponds to 362 valid union cells under either candidate denominator, 262,646 or 262,667. The fraction alone does not distinguish the two candidates.
+The legacy thermal coverage audit used EPSG:32636, the northern-hemisphere UTM CRS, for Blantyre. Its recorded fraction of 0.001378170839884721 corresponds to 362 cells on the 262,667-cell legacy grid. That numerator and fraction are not carried forward as if they were measured on the corrected EPSG:32736 grid.
 
-An earlier note reported 262,646 AOI cells; a later planning note reported 262,667. Both remain candidates until the corrected EPSG:32736 grid is rebuilt. The workflow records the boundary checksum, grid transform, dimensions, mask rule, grid checksum and final denominator. A denominator outside both documented candidates fails the workflow and requires investigation.
+The corrected workflow rebuilds the 30 m grid from the preserved World Bank-derived dissolved 26-polygon boundary in EPSG:32736, using a pixel-centre mask (`all_touched=false`). The reproduced denominator is 262,633. The earlier counts 262,646 and 262,667 are retained as superseded legacy values. The 262,667 count arose from the earlier EPSG:32636 diagnostic grid. The previous 262,646 note has no independently verified lineage and is also superseded. The output records the boundary checksum, grid transform, dimensions, mask rule and grid checksum.
 
 ## Required supporting diagnostics
 
