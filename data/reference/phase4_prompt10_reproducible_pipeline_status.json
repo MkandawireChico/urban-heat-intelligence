@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase4_prompt10_reproducible_pipeline_status",
+  "status": "implementation_committed_workflow_pending",
+  "branch": "phase4/prompt-10-reproducible-pipeline",
+  "workflow": ".github/workflows/phase4-prompt10-reproducible-pipeline.yml",
+  "script": "scripts/build_phase4_prompt10_reproducible_pipeline.py",
+  "tests": "qa_tests/test_phase4_prompt10_reproducible_pipeline.py",
+  "documentation": "docs/PHASE_4_PROMPT_10_REPRODUCIBLE_PIPELINE.md",
+  "scope": "repository evidence reconciliation and regression testing; not a full reacquisition of every raw raster",
+  "merge_or_deployment_performed": false
+}
