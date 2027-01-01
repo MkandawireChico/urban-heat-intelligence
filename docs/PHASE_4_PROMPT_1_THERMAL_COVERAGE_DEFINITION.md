@@ -1,0 +1,68 @@
+# Phase 4, Prompt 1: thermal coverage definition and grid reconciliation
+
+Review date: 1 January 2027  
+Working branch: `phase4/prompt-1-thermal-coverage-freeze`
+
+## Purpose
+
+Freeze a reproducible project screening rule for the spatial union of QA-valid Landsat surface-temperature observations. Rebuild the study grid from the checksum-pinned Blantyre study boundary before accepting the denominator.
+
+## Grid definition
+
+The thermal coverage grid is separate from the Phase 2 100 m analysis grid.
+
+- Target CRS: EPSG:32636.
+- Nominal cell size: 30 m.
+- Grid origin: (0, 0).
+- Grid alignment: north-up, outward snapped to the declared origin and resolution by `create_analysis_grid`.
+- Study mask: pixel centre inside the dissolved Blantyre study boundary, with `all_touched=false`.
+- Expected denominator: 262,667 inside-mask cells.
+- The full rectangular grid includes cells outside the study boundary. Those cells do not enter the denominator.
+
+The 100 m Phase 2 screening grid has 23,636 inside-mask cells and is not the thermal coverage denominator.
+
+## Acceptance threshold
+
+The project-defined target is 0.990% temporal-union coverage. This is an explicit project screening requirement. It is not a published scientific standard.
+
+For a denominator of 262,667 cells:
+
+`ceil(262,667 × 0.00990) = 2,601`
+
+The union passes this numerical screen when at least 2,601 distinct cells contain one or more post-QA valid LST observations. Count each cell once in the temporal union, regardless of the number of dates with valid observations.
+
+This threshold does not establish persistent coverage, spatial representativeness, seasonal comparability, a valid city-wide composite or suitability for health-risk inference.
+
+## Reconciliation of the denominator
+
+The Phase 3 Prompt 2 manifest records the five-scene baseline union fraction as 0.001378170839884721. Applied to 262,667 cells, this fraction corresponds to 362 valid union cells. The alternative denominator 262,646 does not reproduce the recorded fraction with the same integer numerator.
+
+An earlier note reported 262,646 AOI cells. This value is retained as a discrepancy, not silently overwritten. The workflow rebuilds the 30 m grid from the pinned study boundary and verifies whether the rasterized centre-in-polygon mask contains exactly 262,667 cells. The generated artifact records the boundary checksum, grid transform, dimensions, mask rule, grid checksum and final denominator. If the rebuild returns another count, the workflow fails and the denominator stays unresolved.
+
+## Required supporting diagnostics
+
+Report these separately from the acceptance measure:
+
+1. Common-scene intersection across all dates.
+2. Per-scene valid support.
+3. Temporal-union support within each of the 26 provisional planning areas.
+4. The number of areas with zero support and the distribution of area-level coverage.
+5. Source-grid, reprojection and QA lineage.
+
+Do not join the 26 planning areas to the separate 23 NSO census wards. No crosswalk is approved.
+
+## Scientific restrictions
+
+- No interpolation to fill missing thermal observations.
+- No city-wide thermal composite, seasonal comparison or trend follows from passing the union threshold alone.
+- Landsat land-surface temperature is not air temperature, indoor temperature, personal exposure or clinical heat risk.
+- The 26 source polygons are provisional planning areas, not confirmed legal wards.
+- A temporal union shows coverage on at least one date. It does not show simultaneous or persistent coverage.
+
+## Reproducibility
+
+- Script: `scripts/freeze_phase4_thermal_coverage_definition.py`.
+- Tests: `qa_tests/test_phase4_prompt1_thermal_coverage.py`.
+- Workflow: `.github/workflows/phase4-prompt1-thermal-coverage-freeze.yml`.
+- Output: `phase4_prompt1_thermal_coverage_definition.json` and the rebuilt grid GeoTIFF.
+- The workflow must pass the denominator reproduction check before the definition is marked reproduced.
