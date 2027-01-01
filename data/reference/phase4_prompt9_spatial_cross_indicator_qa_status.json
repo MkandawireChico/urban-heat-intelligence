@@ -1,0 +1,113 @@
+{
+  "record_type": "phase4_prompt9_spatial_cross_indicator_qa_status",
+  "schema_version": "1.0.0",
+  "status": "review_required_temporal_support_and_source_fitness_are_not_equivalent",
+  "branch": "phase4/prompt-9-spatial-cross-indicator-qa",
+  "workflow": ".github/workflows/phase4-prompt9-spatial-cross-indicator-qa.yml",
+  "workflow_run_id": 53184911714,
+  "workflow_run_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53184911714",
+  "qa_tests_passed": 5,
+  "qa_tests_failed": 0,
+  "artifact": {
+    "id": 18419439154,
+    "name": "phase4-prompt9-spatial-cross-indicator-qa",
+    "size_bytes": 12070,
+    "sha256": "da3d80747aecd9abef7391642204e857e6ea6a75d39813ac9da083f024f96ad7",
+    "expires_at": "2027-04-01T19:03:35Z"
+  },
+  "output_checksums": {
+    "json_sha256": "40fb0434f11199f9b36cc043de1e2722afddd389c983e345960739b4d448a143",
+    "csv_sha256": "ed21852cb4c4fabcb966cc8b6eca8813881df5eaba116d5f9d6c6638ab857092"
+  },
+  "geography": {
+    "planning_area_count": 26,
+    "planning_area_boundary_sha256": "16ec7bab325f59f5103d128ff11c4b867c68d2f6afc9e5df6acdc44dd9a28291",
+    "dissolved_study_boundary_sha256": "b88967c7e14981801d9b7a4e730a504f15018f4afb9aa610b215a2615396cc73",
+    "ids_match_all_sources": true
+  },
+  "grids": {
+    "population_and_planning_area_indicators": {
+      "crs": "EPSG:32736",
+      "resolution_m": 100,
+      "width": 175,
+      "height": 216,
+      "study_mask_cells": 23636
+    },
+    "thermal": {
+      "crs": "EPSG:32736",
+      "resolution_m": 30,
+      "width": 580,
+      "height": 718,
+      "study_mask_cells": 262633
+    },
+    "cell_level_join_permitted": false
+  },
+  "support": {
+    "worldpop_2024": {
+      "areas_at_or_above_95_percent": 13,
+      "areas_below_95_percent": 13,
+      "minimum": 0.5316455696202531,
+      "median": 0.9549507273580479,
+      "maximum": 1
+    },
+    "worldcover_2021": {
+      "areas_at_or_above_95_percent": 26,
+      "areas_below_95_percent": 0,
+      "minimum": 1,
+      "median": 1,
+      "maximum": 1
+    },
+    "sentinel2_ndvi_20250904": {
+      "areas_at_or_above_95_percent": 25,
+      "areas_below_95_percent": 1,
+      "minimum": 0.9318976600668553,
+      "median": 0.9982844838465421,
+      "maximum": 1
+    },
+    "sentinel2_ndvi_20251016": {
+      "areas_at_or_above_95_percent": 26,
+      "areas_below_95_percent": 0,
+      "minimum": 0.997069542022016,
+      "median": 1,
+      "maximum": 1
+    },
+    "sentinel2_ndvi_20251102": {
+      "areas_at_or_above_95_percent": 4,
+      "areas_below_95_percent": 22,
+      "minimum": 0,
+      "median": 0,
+      "maximum": 1
+    },
+    "sentinel2_ndvi_20251128": {
+      "areas_at_or_above_95_percent": 0,
+      "areas_below_95_percent": 26,
+      "minimum": 0,
+      "median": 0.18559527967480882,
+      "maximum": 0.7018086386734421
+    }
+  },
+  "temporal_alignment": {
+    "worldcover": 2021,
+    "worldpop": 2024,
+    "sentinel2": "2025-09-04; 2025-10-16; 2025-11-02; 2025-11-28",
+    "osm_snapshot": "2026-12-26T06:32:34Z",
+    "common_temporal_baseline": false
+  },
+  "thermal_publication_status": "held_no_accepted_citywide_thermal_layer",
+  "governance": {
+    "planning_areas_are_provisional": true,
+    "nso_23_ward_crosswalk_approved": false,
+    "composite_score_or_ranking_created": false,
+    "merge_or_deployment_performed": false
+  },
+  "limitations": [
+    "Area summaries are joined by exact ID_ only; source rasters are not forced onto a common cell grid.",
+    "The 100 m and 30 m grids differ in resolution, transform and denominator.",
+    "WorldPop is modelled and 13 planning areas have less than 95% source support.",
+    "WorldCover coverage does not establish local thematic accuracy.",
+    "November 2025 NDVI has inadequate support for area-wide comparison.",
+    "OSM completeness is unknown.",
+    "The input years and acquisition dates do not form a common temporal baseline.",
+    "No thermal values, composite heat-risk score, vulnerability ranking or intervention ranking are published."
+  ]
+}
