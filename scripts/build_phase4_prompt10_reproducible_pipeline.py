@@ -165,6 +165,8 @@ def build_assessment(root: Path) -> tuple[dict[str, Any], dict[str, Any], list[d
     for prompt, payload in statuses.items():
         artifact = get_artifact(payload)
         workflow = payload.get("workflow", {})
+        if not isinstance(workflow, dict):
+            workflow = {}
         if artifact or workflow.get("run_id") or payload.get("workflow_run_id"):
             artifacts.append({
                 "prompt": prompt,
