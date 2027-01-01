@@ -1,4 +1,4 @@
-name: Phase 4 Prompt 10 - rebuild available products from verified source package
+name: Phase 4 Prompt 10 - rebuild available products from verified source package v2
 
 on:
   workflow_dispatch:
@@ -72,7 +72,10 @@ jobs:
           assert receipt["source_package"]["osm_snapshot_timestamp"] == "2027-01-01T05:41:48Z"
           assert receipt["rebuilds"]["worldpop_2024"]["status"] == "review_required"
           assert receipt["rebuilds"]["worldcover_and_osm"]["planning_area_count"] == 26
+          assert receipt["rebuilds"]["worldcover_and_osm"]["osm_area_summary_rebuilt_from_raw_geojson"] is True
+          assert receipt["rebuilds"]["worldcover_and_osm"]["osm_snapshot"] == "2027-01-01T05:41:48Z"
           assert receipt["rebuilds"]["sentinel2_ndvi"]["scene_count"] == 2
+          assert receipt["rebuilds"]["worldpop_2024"]["supported_cells"] > 0
           for group in receipt["products"].values():
               for name, record in group.items():
                   path = root / name
