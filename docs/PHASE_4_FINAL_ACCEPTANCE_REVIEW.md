@@ -16,9 +16,11 @@ The observed-support sum is 977,811.15 modelled people. The full-support-only su
 
 ### Sentinel-2 NDVI
 
-The 4 September and 16 October 2025 scenes were visually reviewed at overview scale. The city-shaped footprint is visible, with spatial variation and scattered small NoData gaps. The median raster has a median NDVI of 0.1825 and a mean of 0.1979. Of 2,363,013 union-valid pixels, 2,350,907 have observations from both scenes.
+The 4 September and 16 October 2025 scenes were visually reviewed at overview scale. The city-shaped footprint is visible, with spatial variation and scattered small NoData gaps. The median raster has a median NDVI of 0.1825 and a mean of 0.1979.
 
-The previously quoted 63.14% support is a fraction of the rectangular raster window, not the exact Blantyre boundary. Do not describe the value as AOI coverage. Recalculate support against the exact study-boundary mask before publishing coverage. Two dates do not establish a seasonal comparison, trend or annual baseline. NDVI is spectral greenness, not canopy, shade or measured cooling.
+The exact pixel-centre study-boundary mask contains 2,363,842 pixels. The two-scene union has 2,363,013 valid pixels (99.9649%); the common intersection has 2,350,907 pixels (99.4528%). Per-scene AOI support is 99.4641% on 4 September and 99.9537% on 16 October. All 26 planning areas have at least 99.7333% union support; 25 of 26 have at least 95% common support. The planning-area union covers the study mask, with four overlapping pixels.
+
+The earlier 63.14% value was a fraction of the rectangular raster window, not AOI coverage. The exact AOI audit now replaces that denominator. Two dates still do not establish a seasonal comparison, trend or annual baseline. NDVI is spectral greenness, not canopy, shade or measured cooling. Exact AOI audit workflow [53197340120](https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53197340120), artifact 18424169930, SHA-256 `3832ed8824091148c9e2a6bfa85626828fba989e7a596870fba25858d64330c8`.
 
 ### ESA WorldCover 2021
 
@@ -98,7 +100,7 @@ Run:
 
 ```bash
 python scripts/validate_phase4_final_acceptance_review.py
-python -m pytest qa_tests/test_phase4_final_acceptance_review.py qa_tests/test_phase4_prompt3_pixel_qa.py qa_tests/test_phase4_prompt9_worldpop_lineage_refresh.py -q
+python -m pytest qa_tests/test_phase4_final_acceptance_review.py qa_tests/test_phase4_prompt3_pixel_qa.py qa_tests/test_phase4_prompt9_worldpop_lineage_refresh.py qa_tests/test_phase4_prompt6_ndvi_aoi_coverage.py -q
 ```
 
 The validator enforces source support reconciliation, the NDVI denominator warning, local-accuracy and OSM-completeness limitations, the Prompt 9 lineage hold, and the thermal publication hold.
