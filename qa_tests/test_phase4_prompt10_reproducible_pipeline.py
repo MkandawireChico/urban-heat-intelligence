@@ -79,3 +79,15 @@ def test_real_scene_ndvi_products_are_provenance_verified() -> None:
     assert provenance["scene_dates"] == ["2025-09-04", "2025-10-16"]
     assert provenance["artifact_sha256"] == "d4a9071874ef02d8c8bbb818f622635d9dca492f6388c0e93aabb4d4a30ee4c6"
     assert report["pipeline_execution"]["thermal_publication_status"] == "hold"
+
+
+def test_available_source_package_rebuild_is_verified() -> None:
+    manifest, report, _ = build_assessment(ROOT)
+    rebuild = manifest["source_package_rebuild"]
+    assert rebuild["workflow_run_id"] == 53194646915
+    assert rebuild["artifact_id"] == 18423362645
+    assert rebuild["source_file_count"] == 53
+    assert rebuild["output_file_count"] == 19
+    assert report["pipeline_execution"]["available_source_products_rebuilt"] is True
+    assert report["pipeline_execution"]["thermal_products_rebuilt"] is False
+    assert "Thermal products remain analytically held" in report["delivery_decision"]
