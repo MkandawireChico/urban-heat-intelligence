@@ -28,7 +28,7 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def verify_package_manifest(package_root: Path) -> dict[str, Any]:
+def verify_package_manifest(package_root: Path, *, expected_file_count: int = 53) -> dict[str, Any]:
     manifest_path = package_root / "source_package_manifest.json"
     sums_path = package_root / "SHA256SUMS.txt"
     if not manifest_path.is_file() or not sums_path.is_file():
@@ -36,8 +36,8 @@ def verify_package_manifest(package_root: Path) -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("record_type") != "blantyre_phase3_source_package_manifest":
         raise ValueError("Unexpected source package manifest record type")
-    if manifest.get("file_count") != 53 or len(manifest.get("files", [])) != 53:
-        raise ValueError("Expected the 53-file verified Blantyre source package")
+    if manifest.get("file_count") != expected_file_count or len(manifest.get("files", [])) != expected_file_count:
+        raise ValueError(f"Expected a {expected_file_count}-file verified Blantyre source package")
     if manifest.get("boundary", {}).get("sha256") != EXPECTED_BOUNDARY_SHA256:
         raise ValueError("Source package boundary checksum differs from the frozen boundary")
     osm = manifest.get("openstreetmap_verification", {})
