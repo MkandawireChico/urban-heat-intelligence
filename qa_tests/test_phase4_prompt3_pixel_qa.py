@@ -8,6 +8,8 @@ from scripts.build_phase4_prompt3_pixel_qa_selection import (
     REQUIRED_ASSETS,
     build_selection,
 )
+from shapely.geometry import box
+
 
 
 def make_item(scene_id: str) -> dict:
@@ -60,3 +62,12 @@ def test_selection_rejects_missing_pixel_qa_asset():
     del items[0]["assets"]["qa_pixel"]
     with pytest.raises(ValueError, match="missing required assets"):
         build_selection(items, box(34.97, -15.83, 35.03, -15.77))
+
+
+def test_l2sp_level_is_inferred_from_canonical_scene_id_when_stac_property_is_absent():
+    items = [make_item(scene_id) for scene_id in CANDIDATE_IDS]
+    for item in items:
+        item["properties"].pop("landsat:processing_level", None)
+    report = build_selection(items, box(34.98, -15.82, 35.02, -15.78))
+    assert report["selected_scene_count"] == 6
+    assert all(row["processing_level"] == "L2SP" for row in report["selected_scenes"])
