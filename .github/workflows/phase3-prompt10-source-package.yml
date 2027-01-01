@@ -1,4 +1,4 @@
-name: Phase 3 Prompt 10 - Blantyre source package and checksum verification
+name: Phase 3 Prompt 10 - Blantyre source package and checksum verification (revised QA gate)
 
 on:
   workflow_dispatch:
