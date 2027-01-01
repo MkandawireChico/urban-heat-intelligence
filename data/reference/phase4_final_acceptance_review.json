@@ -241,12 +241,12 @@
     "refreshed_supported_cells": 21583,
     "refreshed_missing_cells": 2053,
     "areas_below_95_percent": 11,
-    "refresh_workflow_run_id": 53196810481,
-    "refresh_workflow_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53196810481",
-    "refresh_artifact_id": 18424835943,
-    "refresh_artifact_sha256": "d3a3feb3bba37e17ba2911cc8f99c09b02d5e7b52570e7c81a1d232c4c4a83a9",
+    "refresh_workflow_run_id": 53197340120,
+    "refresh_workflow_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53197340120",
+    "refresh_artifact_id": 18424851386,
+    "refresh_artifact_sha256": "5f4c86b57d65769444245198689be4fb35849cabbd475608c764fc7516e1c135",
     "refreshed_csv_sha256": "6e2dbbce89b4598af6e1490674cc0c82bf3555ecc98921ac9d00a27432a9b744",
-    "refreshed_json_sha256": "c5ccef0aabd21d4a38c62b8fac39c6afa9021e3b5b93a2ca3338aa7e0ac7555f",
+    "refreshed_json_sha256": "30089acec06fd237695207039c1e3d523336cbddbb13448ab28660fd81a303b5",
     "finding": "The original Prompt 9 CSV used stale WorldPop grid lineage (28,675 cells). A reproducible refresh replaced all 26 WorldPop planning-area fields using the verified Prompt 10 source-package rebuild. The refreshed CSV now reconciles exactly to 23,636 cells, including 21,583 supported and 2,053 missing. Eleven areas remain below the internal 95% support screen.",
     "combined_priority_or_ranking_approved": false
   },
@@ -346,8 +346,8 @@
     "merge_or_deployment_performed": false
   },
   "validation": {
-    "workflow_run_id": 53197546774,
-    "workflow_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53197546774",
+    "workflow_run_id": 53197696687,
+    "workflow_url": "https://github.com/MkandawireChico/urban-heat-intelligence/actions/runs/53197696687",
     "workflow_result": "success",
     "tests_passed": 20,
     "tests_failed": 0,
