@@ -1,33 +1,43 @@
-# Phase 4, Prompt 3: alternative Landsat acquisition inventory
+# Phase 4, Prompt 3: alternative Landsat acquisitions and pixel-level QA
 
-## Purpose
+## Catalogue inventory
 
-Determine whether the full Landsat 8/9 Collection 2 Level-2 catalogue contains additional L2SP acquisitions over the provisional Blantyre study extent beyond the five September-November 2025 baseline scenes. Preserve all candidate dates and WRS path/row identities for later native-pixel evaluation.
+Microsoft Planetary Computer STAC collection `landsat-c2-l2` was queried for 2018-01-01 through 2026-12-31. The inventory retains Landsat 8/9 L2SP scenes whose footprints intersect the provisional Blantyre study extent. Scene cloud percentage is retained as metadata and is not treated as pixel QA.
 
-## Method
+The successful catalogue run identified 309 eligible L2SP scenes, including 304 nonbaseline acquisitions. WRS path/row 167/071 accounts for 308 scenes; one scene belongs to 168/071. All 309 eligible records exposed the required QA asset metadata.
 
-- Query Microsoft Planetary Computer STAC collection `landsat-c2-l2` for 2018-01-01 through 2026-12-31.
-- Use the preserved Blantyre boundary bounds for catalogue discovery, then require exact scene-footprint intersection with the dissolved study geometry.
-- Retain Landsat 8 and Landsat 9 L2SP items with an ST_B10 / lwir11 asset.
-- Record scene cloud percentage without filtering it. Whole-scene cloud percentage is metadata, not study-area pixel QA.
-- Record required QA asset availability, acquisition date, platform and WRS path/row.
-- Compare the inventory with the five-scene September-November 2025 baseline.
+## Pixel-level QA shortlist
 
-## Important distinction
+A fixed six-scene shortlist is evaluated from the same WRS path/row and September-November seasonal window:
 
-This prompt is a catalogue inventory, not a pixel-support audit. It does not download every candidate raster, run QA_PIXEL / QA_RADSAT / ST_QA masks, calculate temporal union or common support, or resample native masks onto the frozen 30 m EPSG:32736 grid. A scene listed as eligible is a candidate for native-pixel review only.
+| Acquisition | Scene ID | Scene cloud metadata |
+|---|---|---:|
+| 2024-09-19 | LC08_L2SP_167071_20240919_02_T1 | 0.03% |
+| 2024-09-27 | LC09_L2SP_167071_20240927_02_T1 | 0.06% |
+| 2024-11-06 | LC08_L2SP_167071_20241106_02_T1 | 0.54% |
+| 2026-09-01 | LC09_L2SP_167071_20260901_02_T1 | 1.27% |
+| 2026-10-19 | LC09_L2SP_167071_20261019_02_T1 | 0.99% |
+| 2026-11-28 | LC08_L2SP_167071_20261128_02_T1 | 1.11% |
 
-## Acceptance and publication
+The shortlist is a processing-efficiency choice, not a scientific acceptance decision. Cloud metadata does not replace QA_PIXEL, QA_RADSAT or ST_QA. The workflow downloads ST_B10 and all three QA assets plus MTL metadata, applies the existing QA policy and 2 K ST_QA uncertainty screen, then measures valid support on the fixed grid.
 
-The frozen denominator is 262,633 study-area cells. The project-defined temporal-union screening threshold is 0.99%, or at least 2,601 unique post-QA valid cells. Prompt 3 does not relax this threshold. A catalogue inventory cannot establish whether the threshold passes. City-wide Landsat LST publication, seasonal comparisons, trends and composites remain on hold pending a separate pixel-level audit on the corrected grid.
+## Fixed-grid evaluation
 
-## Scientific restrictions
+- CRS: EPSG:32736 (WGS 84 / UTM zone 36S).
+- Resolution: 30 m.
+- Study-area denominator: 262,633 cells.
+- Project-defined temporal-union screen: 0.99%, requiring at least 2,601 unique post-QA valid cells.
+- Reported separately: each scene's support, temporal union, common-scene intersection and support within each of the 26 provisional planning areas.
+- The workflow fails closed if the reconstructed study-area denominator differs from 262,633.
 
-- No interpolation or manufactured thermal observations.
-- No substitution of brightness temperature or raw radiance for L2SP surface temperature.
-- LST is not air temperature, indoor temperature, personal exposure or clinical risk.
-- The 26 source planning polygons are not confirmed NSO wards and no crosswalk is implied.
+The 30 m delivery grid is an analytical alignment grid. It does not imply independent 30 m thermal measurement detail.
+
+## Decision rules
+
+A temporal-union screen pass is not approval of a composite, seasonal comparison, trend or city-wide representativeness. The workflow always leaves `composite_approved=false` and `publication_status=hold`. A separate scientific review must assess spatial distribution, temporal comparability, per-area support and whether the intended analysis is defensible.
+
+No interpolation or manufactured thermal observations are permitted. Landsat LST is not air temperature, indoor temperature, personal exposure or clinical heat risk. The 26 planning polygons remain provisional and are not crosswalked to the 23 NSO census wards.
 
 ## Reproducibility
 
-The workflow tests the catalogue classification logic, then runs a live STAC inventory and uploads the JSON report as a workflow artifact. The report includes the complete returned catalogue metadata, eligible candidates, counts by year/month and WRS path/row, and a SHA-256 digest printed by the workflow.
+The GitHub Actions workflow runs focused tests, provisions checksum-pinned boundary data, rebuilds the frozen grid, retrieves the fixed STAC items, downloads and processes the six scenes, runs the pixel-level QA audit, and uploads reports, source metadata and support rasters. Signed asset query strings are not written into the selection file or provenance metadata.
