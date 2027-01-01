@@ -8,7 +8,6 @@ from scripts.build_phase4_prompt3_pixel_qa_selection import (
     REQUIRED_ASSETS,
     build_selection,
 )
-from shapely.geometry import box
 
 
 
