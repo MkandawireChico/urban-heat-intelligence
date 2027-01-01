@@ -22,9 +22,9 @@
     "measure": "unique post-QA valid cells in temporal union",
     "target_fraction": 0.0099,
     "target_percent": 0.99,
-    "minimum_valid_cells_if_denominator_262667": 2601,
     "integer_rule": "ceil(target_fraction * denominator)",
-    "threshold_type": "project-defined screening requirement, not a published scientific standard"
+    "threshold_type": "project-defined screening requirement, not a published scientific standard",
+    "minimum_valid_cells": 2601
   },
   "baseline_reconciliation": {
     "legacy_grid_crs": "EPSG:32636",
@@ -33,7 +33,7 @@
     "legacy_implied_union_valid_cells": 362,
     "corrected_grid_crs": "EPSG:32736",
     "corrected_grid_denominator": 262633,
-    "corrected_grid_union_valid_cells": "not yet recomputed; source masks must be reprojected to corrected grid",
+    "corrected_grid_union_valid_cells": null,
     "historical_262646_status": "superseded; lineage not independently verified",
     "historical_262667_status": "superseded; generated on EPSG:32636 diagnostic grid"
   },
