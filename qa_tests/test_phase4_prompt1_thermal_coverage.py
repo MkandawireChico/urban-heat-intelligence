@@ -2,22 +2,30 @@ import pytest
 
 from scripts.freeze_phase4_thermal_coverage_definition import (
     COVERAGE_TARGET,
-    EXPECTED_STUDY_CELLS,
+    CANDIDATE_STUDY_CELLS,
+    TARGET_CRS,
     minimum_valid_cells,
 )
 
 
-def test_frozen_thermal_grid_denominator():
-    assert EXPECTED_STUDY_CELLS == 262_667
+def test_thermal_grid_uses_southern_hemisphere_utm_zone_36():
+    assert TARGET_CRS == "EPSG:32736"
+
+
+def test_historical_denominator_candidates_are_both_retained():
+    assert CANDIDATE_STUDY_CELLS == (262_646, 262_667)
 
 
 def test_project_target_requires_ceiling_to_whole_valid_cells():
     assert COVERAGE_TARGET == 0.00990
+    assert minimum_valid_cells(262_646) == 2_601
     assert minimum_valid_cells(262_667) == 2_601
 
 
-def test_recorded_phase2_baseline_fraction_implies_362_cells():
-    assert round(0.001378170839884721 * 262_667) == 362
+def test_recorded_baseline_fraction_does_not_discriminate_denominators():
+    fraction = 0.001378170839884721
+    assert round(fraction * 262_646) == 362
+    assert round(fraction * 262_667) == 362
 
 
 @pytest.mark.parametrize("denominator,target", [(0, 0.01), (10, 0), (10, 1.1), (10, float("nan"))])
