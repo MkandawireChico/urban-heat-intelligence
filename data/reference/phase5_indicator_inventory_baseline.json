@@ -1,0 +1,356 @@
+{
+  "schema_version": "1.0.0",
+  "record_type": "phase5_indicator_inventory_baseline",
+  "phase": "5",
+  "prompt": 1,
+  "baseline_ref": "phase4/final-acceptance-review",
+  "baseline_commit_evidence": {
+    "integrated_dataset_path": "data/processed/blantyre_26_area_integrated_dataset.csv",
+    "integrated_dataset_sha256": "2fc56e415a2fa78704a1cd0fa840edee6ef5bf18747586fef04a0b04387a887c",
+    "planning_area_count": 26,
+    "boundary_version": "blantyre-wards-2018-provisional-v1",
+    "indicator_manifest_path": "data/processed/indicators/indicator_manifest.json",
+    "indicator_manifest_sha256": "7428cb3a386d77e3476ff84e46f10fc908eb71a238e0246aac60c147420a7bc7",
+    "indicator_profile_path": "data/processed/indicators/indicator_profile.json",
+    "indicator_profile_sha256": "23db138e26813722e98e09c5f2e8b149550e6837eee2b27848f29d4eff94d610",
+    "registry_execution_report_path": "data/processed/indicators/registry_execution_report.json",
+    "review_manifest_path": "data/processed/indicators/indicator_review_manifest.json",
+    "review_status": {
+      "approved_for_screening": 0,
+      "review_required": 15,
+      "rejected": 0
+    },
+    "current_comparison_approvals": 0
+  },
+  "source_groups": [
+    {
+      "source_id": "worldpop-global-demographic-data",
+      "provider": "WorldPop, University of Southampton",
+      "release": "Global2 R2025A v1 2024 constrained",
+      "reference_period": "2024",
+      "spatial_resolution": "approximately 100 m",
+      "source_status": "review_required",
+      "evidence": "Phase 4 final acceptance: 23,636 grid cells; 21,583 supported; 2,053 missing; 91.3141% overall support; 11/26 areas below 95%; four below 80%; modelled alpha estimate, not census."
+    },
+    {
+      "source_id": "sentinel-2",
+      "provider": "Copernicus Sentinel-2 Level-2A",
+      "release": "Sentinel-2 L2A",
+      "reference_periods": [
+        "2025-09-04",
+        "2025-10-16"
+      ],
+      "spatial_resolution": "10 m NDVI inputs",
+      "source_status": "review_required",
+      "evidence": "Exact AOI support audit: union 99.9649%; common intersection 99.4528%; single-scene snapshots, not a seasonal trend; NDVI is spectral greenness, not canopy, shade or cooling."
+    },
+    {
+      "source_id": "esa-worldcover",
+      "provider": "ESA WorldCover consortium",
+      "release": "2021 v200",
+      "reference_period": "2021",
+      "spatial_resolution": "10 m",
+      "source_status": "review_required",
+      "evidence": "2,869,795 classified pixels; 100% classified-pixel coverage across 26 areas; local accuracy unassessed because no independent reference sample or confusion matrix exists."
+    },
+    {
+      "source_id": "openstreetmap",
+      "provider": "OpenStreetMap contributors; Geofabrik extract",
+      "release": "2026-12-26 spatial extract",
+      "reference_period": "2026-12-26",
+      "spatial_resolution": "tagged vector features",
+      "source_status": "review_required",
+      "evidence": "Volunteered geographic information; geometry QA passes but completeness and local positional accuracy remain unknown; relations omitted; mapped absence is not real-world absence."
+    }
+  ],
+  "indicators": [
+    {
+      "indicator_id": "worldpop_population_estimate",
+      "name": "WorldPop 2024 population estimate",
+      "domain": "population_exposure",
+      "source_id": "worldpop-global-demographic-data",
+      "unit": "people",
+      "reference_period": "2024",
+      "numerator": "sum of valid WorldPop people-per-cell values",
+      "denominator": "planning-area population surface support",
+      "spatial_method": "100 m people-per-cell sum for cell centres inside each planning area",
+      "aggregation": "sum of valid people-per-cell values",
+      "coverage_field": "worldpop_valid_fraction",
+      "construct_scope": "modelled resident population distribution; potential exposure denominator, not direct heat exposure",
+      "known_gaps": [
+        "modelled alpha estimate",
+        "spatially uneven missingness",
+        "partial support excluded",
+        "26-area boundary provisional"
+      ]
+    },
+    {
+      "indicator_id": "worldpop_population_density",
+      "name": "WorldPop 2024 population density",
+      "domain": "population_exposure",
+      "source_id": "worldpop-global-demographic-data",
+      "unit": "people_per_km2",
+      "reference_period": "2024",
+      "numerator": "sum of valid WorldPop people-per-cell values",
+      "denominator": "EPSG:32736 planning-area polygon area in km2",
+      "spatial_method": "population estimate divided by validated planning-area polygon area",
+      "aggregation": "population estimate / planning-area km2",
+      "coverage_field": "worldpop_valid_fraction",
+      "construct_scope": "modelled population concentration; not a measure of heat exposure or vulnerability",
+      "known_gaps": [
+        "modelled alpha estimate",
+        "spatially uneven missingness",
+        "area denominator is provisional geography"
+      ]
+    },
+    {
+      "indicator_id": "ndvi_sep_mean",
+      "name": "September 2025 mean NDVI",
+      "domain": "heat_hazard",
+      "source_id": "sentinel-2",
+      "unit": "NDVI",
+      "reference_period": "2025-09-04",
+      "numerator": "sum of valid NDVI pixel values",
+      "denominator": "valid NDVI pixel count",
+      "spatial_method": "mean of valid NDVI pixels within each planning-area polygon",
+      "aggregation": "area pixel-centre mean",
+      "coverage_field": "ndvi_sep_valid_pixel_fraction",
+      "construct_scope": "spectral greenness proxy; not direct heat hazard, canopy, shade or cooling",
+      "known_gaps": [
+        "single scene",
+        "temporal comparability not established",
+        "atmospheric and seasonal comparability needed"
+      ]
+    },
+    {
+      "indicator_id": "ndvi_oct_mean",
+      "name": "October 2025 mean NDVI",
+      "domain": "heat_hazard",
+      "source_id": "sentinel-2",
+      "unit": "NDVI",
+      "reference_period": "2025-10-16",
+      "numerator": "sum of valid NDVI pixel values",
+      "denominator": "valid NDVI pixel count",
+      "spatial_method": "mean of valid NDVI pixels within each planning-area polygon",
+      "aggregation": "area pixel-centre mean",
+      "coverage_field": "ndvi_oct_valid_pixel_fraction",
+      "construct_scope": "spectral greenness proxy; not direct heat hazard, canopy, shade or cooling",
+      "known_gaps": [
+        "single scene",
+        "different date from September",
+        "not an approved change series"
+      ]
+    },
+    {
+      "indicator_id": "worldcover_tree_cover_fraction",
+      "name": "ESA WorldCover tree cover fraction",
+      "domain": "adaptive_capacity",
+      "source_id": "esa-worldcover",
+      "unit": "fraction",
+      "reference_period": "2021",
+      "numerator": "valid WorldCover class 10 tree-cover pixel area",
+      "denominator": "valid classified WorldCover pixel area",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "aggregation": "class pixel area / valid classified pixel area",
+      "coverage_field": "worldcover_valid_pixel_fraction",
+      "construct_scope": "modelled land-cover class fraction; not canopy height, shade access or cooling",
+      "known_gaps": [
+        "local thematic accuracy unassessed",
+        "not a tree inventory"
+      ]
+    },
+    {
+      "indicator_id": "worldcover_shrubland_fraction",
+      "name": "ESA WorldCover shrubland fraction",
+      "domain": "heat_hazard",
+      "source_id": "esa-worldcover",
+      "unit": "fraction",
+      "reference_period": "2021",
+      "numerator": "valid WorldCover class 20 shrubland pixel area",
+      "denominator": "valid classified WorldCover pixel area",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "aggregation": "class pixel area / valid classified pixel area",
+      "coverage_field": "worldcover_valid_pixel_fraction",
+      "construct_scope": "land-cover composition; no direct heat-risk interpretation",
+      "known_gaps": [
+        "local thematic accuracy unassessed"
+      ]
+    },
+    {
+      "indicator_id": "worldcover_grassland_fraction",
+      "name": "ESA WorldCover grassland fraction",
+      "domain": "adaptive_capacity",
+      "source_id": "esa-worldcover",
+      "unit": "fraction",
+      "reference_period": "2021",
+      "numerator": "valid WorldCover class 30 grassland pixel area",
+      "denominator": "valid classified WorldCover pixel area",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "aggregation": "class pixel area / valid classified pixel area",
+      "coverage_field": "worldcover_valid_pixel_fraction",
+      "construct_scope": "land-cover composition; not measured shade or cooling",
+      "known_gaps": [
+        "local thematic accuracy unassessed"
+      ]
+    },
+    {
+      "indicator_id": "worldcover_cropland_fraction",
+      "name": "ESA WorldCover cropland fraction",
+      "domain": "adaptive_capacity",
+      "source_id": "esa-worldcover",
+      "unit": "fraction",
+      "reference_period": "2021",
+      "numerator": "valid WorldCover class 40 cropland pixel area",
+      "denominator": "valid classified WorldCover pixel area",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "aggregation": "class pixel area / valid classified pixel area",
+      "coverage_field": "worldcover_valid_pixel_fraction",
+      "construct_scope": "land-cover composition; adaptation relevance is context-dependent",
+      "known_gaps": [
+        "local thematic accuracy unassessed",
+        "not a direct adaptation-capacity measure"
+      ]
+    },
+    {
+      "indicator_id": "worldcover_built_up_fraction",
+      "name": "ESA WorldCover built-up fraction",
+      "domain": "heat_hazard",
+      "source_id": "esa-worldcover",
+      "unit": "fraction",
+      "reference_period": "2021",
+      "numerator": "valid WorldCover class 50 built-up pixel area",
+      "denominator": "valid classified WorldCover pixel area",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "aggregation": "class pixel area / valid classified pixel area",
+      "coverage_field": "worldcover_valid_pixel_fraction",
+      "construct_scope": "modelled built-up land-cover class; not building footprints, density or condition",
+      "known_gaps": [
+        "local thematic accuracy unassessed",
+        "not a building inventory"
+      ]
+    },
+    {
+      "indicator_id": "worldcover_bare_sparse_fraction",
+      "name": "ESA WorldCover bare or sparse vegetation fraction",
+      "domain": "heat_hazard",
+      "source_id": "esa-worldcover",
+      "unit": "fraction",
+      "reference_period": "2021",
+      "numerator": "valid WorldCover class 60 bare/sparse vegetation pixel area",
+      "denominator": "valid classified WorldCover pixel area",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "aggregation": "class pixel area / valid classified pixel area",
+      "coverage_field": "worldcover_valid_pixel_fraction",
+      "construct_scope": "land-cover composition; not a measured surface-temperature indicator",
+      "known_gaps": [
+        "local thematic accuracy unassessed"
+      ]
+    },
+    {
+      "indicator_id": "worldcover_water_fraction",
+      "name": "ESA WorldCover permanent water fraction",
+      "domain": "adaptive_capacity",
+      "source_id": "esa-worldcover",
+      "unit": "fraction",
+      "reference_period": "2021",
+      "numerator": "valid WorldCover class 80 permanent-water pixel area",
+      "denominator": "valid classified WorldCover pixel area",
+      "spatial_method": "valid-classified-pixel fraction within each planning area",
+      "aggregation": "class pixel area / valid classified pixel area",
+      "coverage_field": "worldcover_valid_pixel_fraction",
+      "construct_scope": "mapped permanent-water fraction; does not establish accessible water or cooling benefit",
+      "known_gaps": [
+        "local thematic accuracy unassessed",
+        "accessibility and seasonality not represented"
+      ]
+    },
+    {
+      "indicator_id": "osm_building_footprint_fraction",
+      "name": "Mapped OSM building-footprint fraction",
+      "domain": "heat_hazard",
+      "source_id": "openstreetmap",
+      "unit": "fraction",
+      "reference_period": "2026-12-26",
+      "numerator": "clipped mapped building-footprint area",
+      "denominator": "planning-area area",
+      "spatial_method": "planning-area clipping and projected-density calculation",
+      "aggregation": "clipped mapped building area / planning-area area",
+      "construct_scope": "mapped building footprint coverage; not roof material, occupancy, building condition or heat exposure",
+      "known_gaps": [
+        "OSM completeness unknown",
+        "relations excluded",
+        "positional accuracy unverified"
+      ]
+    },
+    {
+      "indicator_id": "osm_road_length_density",
+      "name": "Mapped OSM road-length density",
+      "domain": "access",
+      "source_id": "openstreetmap",
+      "unit": "km_per_km2",
+      "reference_period": "2026-12-26",
+      "numerator": "mapped clipped road length in km",
+      "denominator": "planning-area area in km2",
+      "spatial_method": "planning-area clipping and projected-density calculation",
+      "aggregation": "mapped road length / planning-area area",
+      "construct_scope": "mapped road network intensity; not road quality, walkability or service access",
+      "known_gaps": [
+        "OSM completeness unknown",
+        "road tagging and topology vary"
+      ]
+    },
+    {
+      "indicator_id": "osm_building_density",
+      "name": "Mapped OSM building density",
+      "domain": "heat_hazard",
+      "source_id": "openstreetmap",
+      "unit": "buildings_per_km2",
+      "reference_period": "2026-12-26",
+      "numerator": "mapped building count",
+      "denominator": "planning-area area in km2",
+      "spatial_method": "planning-area clipping and projected-density calculation",
+      "aggregation": "mapped building count / planning-area area",
+      "construct_scope": "mapped building concentration; not occupancy, condition or built-form morphology",
+      "known_gaps": [
+        "OSM completeness unknown",
+        "relations excluded",
+        "positional accuracy unverified"
+      ]
+    },
+    {
+      "indicator_id": "osm_amenity_density",
+      "name": "Mapped OSM amenity density",
+      "domain": "access",
+      "source_id": "openstreetmap",
+      "unit": "amenities_per_km2",
+      "reference_period": "2026-12-26",
+      "numerator": "mapped amenity count",
+      "denominator": "planning-area area in km2",
+      "spatial_method": "planning-area clipping and projected-density calculation",
+      "aggregation": "mapped amenity count / planning-area area",
+      "construct_scope": "mapped amenity concentration; not service availability, capacity, quality or equitable access",
+      "known_gaps": [
+        "OSM completeness unknown",
+        "tagging and feature inclusion rules require review"
+      ]
+    }
+  ],
+  "baseline_findings": [
+    "The code-generated registry defines 15 indicators and writes per-indicator CSV source files, a manifest, profile and review report.",
+    "The current review manifest contains 15 review entries; all 15 remain review_required.",
+    "The profile defines source, version, period, unit, spatial method, resolution, aggregation and limitations. It does not carry a consistent explicit numerator/denominator pair for every OSM density indicator.",
+    "Current indicator review criteria are source_authority, construct_validity, geographic_allocation, temporal_relevance, denominator_integrity, privacy_and_ethics, uncertainty_and_missingness, representativeness, transferability and decision_relevance.",
+    "Current review engine supports pass, concern, fail and not_assessed verdicts; five critical criteria are source authority, construct validity, geographic allocation, denominator integrity and privacy/ethics.",
+    "Current review report is conservative and no indicator has been approved for screening.",
+    "No heat-risk score, composite vulnerability score, or planning-area ranking is approved."
+  ],
+  "constraints": [
+    "Do not equate the 26 provisional planning areas with the 23 NSO census wards.",
+    "Do not infer heat hazard, exposure, vulnerability or intervention cooling from descriptive proxy indicators alone.",
+    "Do not treat OSM zero counts as real-world absence or OSM counts as complete inventories.",
+    "Do not treat WorldCover full pixel coverage as local thematic accuracy.",
+    "Do not treat NDVI as canopy, shade or cooling.",
+    "Do not interpret modelled WorldPop estimates as census counts or complete population totals.",
+    "No approval status changes in Prompt 1; approval requires later evidence-based review."
+  ]
+}
